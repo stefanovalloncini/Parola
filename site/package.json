@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "playwright test",
-    "gate": "pnpm check && pnpm lint && pnpm format:check && pnpm build && pnpm test"
+    "gate": "pnpm check && pnpm lint && pnpm format:check && pnpm build && pnpm test",
+    "brand": "node --experimental-strip-types scripts/brand-assets.ts",
+    "og": "node --experimental-strip-types scripts/og-image.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
