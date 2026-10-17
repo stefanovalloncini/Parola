@@ -4127,6 +4127,17 @@
         }
       }
     },
+    "Parakeet can't dictate in %@. Whisper will be used.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet non può dettare in %@. Verrà usato Whisper."
+          }
+        }
+      }
+    },
     "Parent page": {
       "extractionState": "manual",
       "localizations": {

@@ -58,7 +58,7 @@ final class UserSettings {
         let id = ModelCatalog.defaultModelID(
             for: TranscriptionOptions(), configuration: configuration, isInstalled: isInstalled
         )
-        return ModelCatalog.canStream(id: id) ? id : ModelCatalog.fallbackModelID
+        return ModelCatalog.canStream(id: id, for: .take) ? id : ModelCatalog.fallbackModelID
     }
 
     var language: String? {

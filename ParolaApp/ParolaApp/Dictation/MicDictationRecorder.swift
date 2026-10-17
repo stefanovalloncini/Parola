@@ -22,6 +22,7 @@ actor MicDictationRecorder: DictationRecorder {
     private let makeStreamingSession: (@Sendable (_ deviceUID: String?, _ serializer: DecodeSerializer) -> any StreamingTranscriber)?
     private let decodeSerializer = DecodeSerializer()
     private let warmFallbackModel: @Sendable (String) async -> Void
+    private let chooseModel: @Sendable (_ picked: String, _ language: String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
 
     private var capturing: (id: UUID, take: MicTake)?
@@ -41,7 +42,8 @@ actor MicDictationRecorder: DictationRecorder {
         clock: any Clock<Duration> = ContinuousClock(),
         makeStreamingSession: (@Sendable () -> any StreamingTranscriber)? = nil,
         makeSerializedSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)? = nil,
-        warmFallbackModel: (@Sendable (String) async -> Void)? = nil
+        warmFallbackModel: (@Sendable (String) async -> Void)? = nil,
+        chooseModel: (@Sendable (String, String?) -> DictationModelChoice)? = nil
     ) {
         defaults = Settings(
             model: model, language: language, initialPrompt: initialPrompt, deviceUID: deviceUID,
@@ -51,6 +53,7 @@ actor MicDictationRecorder: DictationRecorder {
         self.fallbackSession = fallbackSession
         self.onRunEnded = onRunEnded
         self.warmFallbackModel = warmFallbackModel ?? { await fallbackSession.prewarm(modelName: $0) }
+        self.chooseModel = chooseModel ?? { ModelCatalog.dictationModel(picked: $0, language: $1) }
         self.workflowResolver = workflowResolver
         self.downloadProgress = downloadProgress
         self.clock = clock
@@ -90,6 +93,7 @@ actor MicDictationRecorder: DictationRecorder {
             makeStreamingSession: makeStreamingSession,
             decodeSerializer: decodeSerializer,
             warmFallbackModel: warmFallbackModel,
+            chooseModel: chooseModel,
             onRunEnded: onRunEnded,
             onPartial: { [weak self] text in await self?.broadcastPartial(text, from: id) }
         )
@@ -156,7 +160,7 @@ actor MicDictationRecorder: DictationRecorder {
     static func makeDefaultSession(
         clock: any Clock<Duration>, deviceUID: String?, serializer: DecodeSerializer
     ) -> any StreamingTranscriber {
-        StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, decodeSerializer: serializer)
+        StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, purpose: .dictation, decodeSerializer: serializer)
     }
 
     /// Dictation audio is scratch: it goes once read or given up on. Only a file named for dictation, never a test fixture.
@@ -186,10 +190,12 @@ private actor MicTake {
     private let makeStreamingSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)?
     private let decodeSerializer: DecodeSerializer
     private let warmFallbackModel: @Sendable (String) async -> Void
+    private let chooseModel: @Sendable (String, String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
     private let onPartial: @Sendable (String) async -> Void
 
     private var effectiveLanguage: String?
+    private var effectiveModel: String?
     private var fallbackSource: (any LiveAudioSource)?
     private var stoppedFallbackURL: URL?
     private var streamingSession: (any StreamingTranscriber)?
@@ -209,11 +215,14 @@ private actor MicTake {
         makeStreamingSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)?,
         decodeSerializer: DecodeSerializer,
         warmFallbackModel: @escaping @Sendable (String) async -> Void,
+        chooseModel: @escaping @Sendable (String, String?) -> DictationModelChoice,
         onRunEnded: (@Sendable () -> Void)?,
         onPartial: @escaping @Sendable (String) async -> Void
     ) {
         self.settings = settings
         self.effectiveLanguage = settings.language
+        self.effectiveModel = settings.model
+        self.chooseModel = chooseModel
         self.workflowResolver = workflowResolver
         self.downloadProgress = downloadProgress
         self.fallbackSession = fallbackSession
@@ -235,12 +244,23 @@ private actor MicTake {
     }
 
     private var useStreaming: Bool {
-        guard settings.streamingEnabled, let model = settings.model else { return false }
-        return ModelCatalog.canStream(id: model)
+        guard settings.streamingEnabled, let model = effectiveModel else { return false }
+        return ModelCatalog.canStream(id: model, for: .dictation)
     }
 
     private func options() -> TranscriptionOptions {
-        Self.options(for: settings, language: effectiveLanguage)
+        var options = Self.options(for: settings, language: effectiveLanguage)
+        options.model = effectiveModel
+        return options
+    }
+
+    private func resolveModel() {
+        guard let picked = settings.model else { return }
+        let choice = chooseModel(picked, effectiveLanguage)
+        effectiveModel = choice.model
+        if choice.replacedParakeet {
+            ParolaLog.notice(.dictation, "dictation language not on Parakeet, using Whisper")
+        }
     }
 
     private func resolveLanguageOverride() async {
@@ -260,6 +280,7 @@ private actor MicTake {
         isStarting = true
         defer { isStarting = false }
         await resolveLanguageOverride()
+        resolveModel()
         if discardRequested { throw CancellationError() }
         if useStreaming {
             try await startStreaming()
@@ -386,7 +407,7 @@ private actor MicTake {
 
     private func startFallback() async throws {
         guard fallbackSource == nil else { return }
-        if let model = settings.model {
+        if let model = effectiveModel {
             let warm = warmFallbackModel
             Task { await warm(model) }
         }

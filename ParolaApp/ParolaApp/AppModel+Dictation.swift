@@ -297,6 +297,7 @@ extension AppModel {
         let residency = modelResidency
         guard let name = AppModel.streamingPrewarmCandidate(
             model: selectedModel,
+            language: selectedLanguage,
             useStreaming: useStreaming,
             isInstalled: { residency.isInstalled($0) }
         ) else {
@@ -313,22 +314,25 @@ extension AppModel {
         model: String,
         useStreaming: Bool,
         language: String?,
-        isInstalled: Bool
+        isInstalled: Bool,
+        whisperFallbackInstalled: Bool = false
     ) -> [String] {
         var warnings: [String] = []
         let label = modelLabel(model)
         let variant = ModelCatalog.variant(id: model)
+        let languageName = language.flatMap { LanguageDisplay.name(for: $0) ?? $0 }
         if let language,
            let caps = ModelCatalog.staticCapabilities(forID: model),
            !caps.supportedLanguages.allows(language) {
-            if caps.supportedLanguages.isEnglishOnly {
+            if variant?.engineID == .parakeet, whisperFallbackInstalled, let languageName {
+                warnings.append(String(localized: "Parakeet can't dictate in \(languageName). Whisper will be used."))
+            } else if caps.supportedLanguages.isEnglishOnly {
                 warnings.append(String(localized: "\(label) is English-only. Dictation in other languages won't work."))
             } else {
-                let languageName = LanguageDisplay.name(for: language) ?? language
-                warnings.append(String(localized: "\(label) doesn't support \(languageName). Dictation in that language won't work."))
+                warnings.append(String(localized: "\(label) doesn't support \(languageName ?? language). Dictation in that language won't work."))
             }
         }
-        if !ModelCatalog.canStream(id: model) {
+        if !ModelCatalog.canStream(id: model, for: .dictation) {
             warnings.append(String(localized: "\(label) doesn't stream: no live preview, and the text arrives only after processing."))
         } else if !useStreaming {
             warnings.append(String(localized: "Streaming is off in General settings, so dictation shows no live preview."))
@@ -345,17 +349,22 @@ extension AppModel {
             model: selectedModel,
             useStreaming: useStreaming,
             language: selectedLanguage,
-            isInstalled: installed
+            isInstalled: installed,
+            whisperFallbackInstalled: ModelCatalog.dictationModel(
+                picked: selectedModel, language: selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
+            ).replacedParakeet
         )
     }
 
     static func streamingPrewarmCandidate(
         model: String,
+        language: String? = nil,
         useStreaming: Bool,
         isInstalled: (String) -> Bool
     ) -> String? {
-        guard useStreaming, ModelCatalog.canStream(id: model), isInstalled(model) else { return nil }
-        return model
+        let name = ModelCatalog.dictationModel(picked: model, language: language, isInstalled: isInstalled).model
+        guard useStreaming, ModelCatalog.canStream(id: name, for: .dictation), isInstalled(name) else { return nil }
+        return name
     }
 
 

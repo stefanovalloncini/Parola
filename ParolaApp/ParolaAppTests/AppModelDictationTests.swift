@@ -45,7 +45,7 @@ struct AppModelDictationTests {
         let parakeetItalian = AppModel.dictationModelWarnings(
             model: "nvidia_parakeet-tdt-0.6b-v2", useStreaming: true, language: "it", isInstalled: true)
         #expect(parakeetItalian.contains { $0.contains("English-only") })
-        #expect(parakeetItalian.contains { $0.contains("live preview") })
+        #expect(!parakeetItalian.contains { $0.contains("doesn't stream") })
 
         let streamingOff = AppModel.dictationModelWarnings(
             model: "openai_whisper-tiny", useStreaming: false, language: nil, isInstalled: true)
@@ -531,7 +531,7 @@ struct AppModelDictationTests {
         model.stopDictation()
     }
 
-    @Test("prewarm candidate is the model only for installed streaming WhisperKit variants")
+    @Test("prewarm candidate is the model only for installed streaming Whisper and Parakeet variants")
     func prewarmCandidateGates() {
         let whisper = "openai_whisper-large-v3_turbo"
         let parakeet = "nvidia_parakeet-tdt-0.6b-v2"
@@ -539,7 +539,7 @@ struct AppModelDictationTests {
         #expect(AppModel.streamingPrewarmCandidate(model: whisper, useStreaming: true, isInstalled: { _ in true }) == whisper)
         #expect(AppModel.streamingPrewarmCandidate(model: whisper, useStreaming: false, isInstalled: { _ in true }) == nil)
         #expect(AppModel.streamingPrewarmCandidate(model: whisper, useStreaming: true, isInstalled: { _ in false }) == nil)
-        #expect(AppModel.streamingPrewarmCandidate(model: parakeet, useStreaming: true, isInstalled: { _ in true }) == nil)
+        #expect(AppModel.streamingPrewarmCandidate(model: parakeet, useStreaming: true, isInstalled: { _ in true }) == parakeet)
         #expect(
             AppModel.streamingPrewarmCandidate(model: "legacy-dir", useStreaming: true, isInstalled: { _ in true }) == "legacy-dir",
             "installed ids outside the catalog are legacy WhisperKit dirs and stream"

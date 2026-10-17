@@ -17,9 +17,10 @@ public protocol StreamingSpeakerLabeler: Sendable {
     ) async -> String?
 }
 
-/// What a streaming session is for. Captions are the only purpose a Parakeet or Apple Speech model can serve.
+/// What a streaming session is for. Record takes need Whisper; dictation also runs on Parakeet; captions on any engine.
 public enum StreamingPurpose: Sendable {
     case take
+    case dictation
     case captions
 }
 
@@ -158,7 +159,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
         let modelName = options.model ?? ModelCatalog.fallbackModelID
         let engine = ModelCatalog.variant(id: modelName)?.engineID ?? .whisperKit
-        if purpose == .take, !ModelCatalog.canStream(id: modelName), let variant = ModelCatalog.variant(id: modelName) {
+        if !ModelCatalog.canStream(id: modelName, for: purpose), let variant = ModelCatalog.variant(id: modelName) {
             ParolaLog.notice(.streaming, "engine \(variant.engineID) cannot stream")
             throw ParolaError.unsupportedForEngine(
                 "Live transcription runs on Whisper models; \(variant.displayName) can't stream. Pick a Whisper model and try again."

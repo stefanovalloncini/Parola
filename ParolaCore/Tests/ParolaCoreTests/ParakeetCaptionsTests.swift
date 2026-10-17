@@ -869,9 +869,24 @@ struct ParakeetCaptionsSessionTests {
         }
     }
 
-    @Test("a dictation or live take on Parakeet is still refused")
+    @Test("a Record take on Parakeet is still refused")
     func takesStayRefused() async {
         let text = await Self.rejection(TranscriptionOptions(model: Self.v3), purpose: .take)
+        #expect(text?.contains("can't stream") == true, "\(text ?? "nil")")
+    }
+
+    @Test("dictation gets past the stream guard on Parakeet and meets the language and translate checks")
+    func dictationReachesAdmission() async {
+        let language = await Self.rejection(TranscriptionOptions(model: Self.v2, language: "it"), purpose: .dictation)
+        #expect(language?.hasSuffix("does not support \"it\"") == true, "\(language ?? "nil")")
+        let translate = await Self.rejection(TranscriptionOptions(model: Self.v3, task: .translate), purpose: .dictation)
+        #expect(translate == FixedFailureText.cannotTranslate("Parakeet"), "\(translate ?? "nil")")
+    }
+
+    @Test("Apple Speech cannot dictate live")
+    func dictationRefusesAppleSpeech() async throws {
+        let apple = try #require(ModelCatalog.all.first { $0.engineID == .appleSpeech })
+        let text = await Self.rejection(TranscriptionOptions(model: apple.id), purpose: .dictation)
         #expect(text?.contains("can't stream") == true, "\(text ?? "nil")")
     }
 

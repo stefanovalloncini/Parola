@@ -210,10 +210,38 @@ public enum ModelCatalog {
         all.first { $0.id == id }
     }
 
-    /// Whether a live take can run on this model: only Whisper streams. Ids outside the catalog
-    /// are legacy WhisperKit directories, so they stream too.
-    public static func canStream(id: String) -> Bool {
-        (variant(id: id)?.engineID ?? .whisperKit) == .whisperKit
+    /// Whether a live session of `purpose` can run on this model. Record needs the batch segmentation, word
+    /// timings and diarization a saved take carries, which only Whisper's live decode gives; dictation and captions
+    /// need text only, so Parakeet serves them too. Ids outside the catalog are legacy WhisperKit directories.
+    public static func canStream(id: String, for purpose: StreamingPurpose) -> Bool {
+        let engine = variant(id: id)?.engineID ?? .whisperKit
+        switch purpose {
+        case .take: return engine == .whisperKit
+        case .dictation: return engine == .whisperKit || engine == .parakeet
+        case .captions: return true
+        }
+    }
+
+    /// The model a dictation take runs on: the picked one, or the recommended installed Whisper when the picked
+    /// Parakeet can't speak `language`. With no Whisper installed the pick stays, and the session rejects the language.
+    /// Auto (nil) is accepted: v3 transcribes whichever of its 25 languages it hears, v2 only English.
+    public static func dictationModel(
+        picked: String,
+        language: String?,
+        configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
+    ) -> DictationModelChoice {
+        guard variant(id: picked)?.engineID == .parakeet,
+              !ParakeetTranscriber.accepts(language: language, forModel: picked)
+        else { return DictationModelChoice(model: picked, replacedParakeet: false) }
+        let whisper = configuration.filterAllowed(all).filter {
+            $0.engineID == .whisperKit && isInstalled($0.id)
+                && staticCapabilities(for: $0)?.supportedLanguages.allows(language ?? "") == true
+        }
+        guard let chosen = whisper.first(where: { $0.category == .recommended }) ?? whisper.first else {
+            return DictationModelChoice(model: picked, replacedParakeet: false)
+        }
+        return DictationModelChoice(model: chosen.id, replacedParakeet: true)
     }
 
     /// Entries kept for people who already downloaded them; the pickers list them only when installed.
@@ -299,4 +327,9 @@ public enum ModelCatalog {
                 return (category, sorted)
             }
     }
+}
+
+public struct DictationModelChoice: Equatable, Sendable {
+    public let model: String
+    public let replacedParakeet: Bool
 }

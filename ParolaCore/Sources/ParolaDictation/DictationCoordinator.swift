@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ParolaCore
 
 public actor DictationCoordinator {
@@ -11,6 +12,8 @@ public actor DictationCoordinator {
 
     public private(set) var state: State = .idle
     public private(set) var mode: DictationMode
+
+    private static let signposter = OSSignposter(subsystem: "app.parola.core", category: "dictation")
 
     private let hotkey: any HotkeyMonitor
     private let recorder: any DictationRecorder
@@ -504,6 +507,7 @@ public actor DictationCoordinator {
         jobs[id] = Job(settle: settle)
         let binding = Task { await bindTake(configuration) }
         let startedAt = ContinuousClock.now
+        let release = Self.signposter.beginInterval("release-to-insert")
         await publishState()
         await mediaSession?.exitRecording(holder: .dictation)
         let take: DictationTake
@@ -511,12 +515,14 @@ public actor DictationCoordinator {
             take = try await recorder.stopCapture()
         } catch {
             binding.cancel()
+            Self.signposter.endInterval("release-to-insert", release)
             await failJob(id, error, startedAt: startedAt)
             await finishEnding(token)
             return
         }
         guard jobs[id] != nil else {
             binding.cancel()
+            Self.signposter.endInterval("release-to-insert", release)
             await take.discard()
             await finishEnding(token)
             return
@@ -525,7 +531,7 @@ public actor DictationCoordinator {
         jobs[id]?.take = take
         jobs[id]?.finalizing = finalizing
         completions[id] = Task {
-            await complete(id, finalizing: finalizing, binding: binding, after: previous, startedAt: startedAt)
+            await complete(id, finalizing: finalizing, binding: binding, after: previous, startedAt: startedAt, release: release)
             completions[id] = nil
         }
         await finishEnding(token)
@@ -544,9 +550,13 @@ public actor DictationCoordinator {
         finalizing: Task<String, any Error>,
         binding: Task<DictationTakeBinding, Never>,
         after previous: AsyncStream<Void>?,
-        startedAt: ContinuousClock.Instant
+        startedAt: ContinuousClock.Instant,
+        release: OSSignpostIntervalState
     ) async {
+        defer { Self.signposter.endInterval("release-to-insert", release) }
+        let finalize = Self.signposter.beginInterval("finalize")
         let raw = await finalizing.result
+        Self.signposter.endInterval("finalize", finalize)
         if let previous { for await _ in previous {} }
         guard jobs[id] != nil else { return }
         let bound = await binding.value
@@ -556,6 +566,8 @@ public actor DictationCoordinator {
                 let processed = await bound.postProcessor.process(trimmed)
                 let final = processed.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !final.isEmpty, jobs[id] != nil {
+                    let insert = Self.signposter.beginInterval("insert")
+                    defer { Self.signposter.endInterval("insert", insert) }
                     try await bound.inserter.insert(final)
                 }
             }

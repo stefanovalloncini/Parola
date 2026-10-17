@@ -30,7 +30,7 @@ struct UserSettingsTests {
         let id = UserSettings.defaultModelID(
             configuration: ManagedConfiguration(plistOverride: [:]), isInstalled: { _ in false }
         )
-        #expect(ModelCatalog.canStream(id: id))
+        #expect(ModelCatalog.canStream(id: id, for: .take))
         #expect(id == ModelCatalog.fallbackModelID)
     }
 

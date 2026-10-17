@@ -254,10 +254,53 @@ struct ModelCatalogLookupTests {
     @Test("only Whisper streams, and an id outside the catalog is a legacy Whisper directory that does")
     func canStreamFollowsTheEngine() throws {
         let apple = try #require(ModelCatalog.all.first { $0.engineID == .appleSpeech })
-        #expect(ModelCatalog.canStream(id: "openai_whisper-tiny"))
-        #expect(ModelCatalog.canStream(id: "openai_whisper-large-v3_turbo"))
-        #expect(!ModelCatalog.canStream(id: apple.id))
-        #expect(!ModelCatalog.canStream(id: "nvidia_parakeet-tdt-0.6b-v3"))
-        #expect(ModelCatalog.canStream(id: "openai_whisper-custom-finetune"))
+        #expect(ModelCatalog.canStream(id: "openai_whisper-tiny", for: .take))
+        #expect(ModelCatalog.canStream(id: "openai_whisper-large-v3_turbo", for: .take))
+        #expect(!ModelCatalog.canStream(id: apple.id, for: .take))
+        #expect(!ModelCatalog.canStream(id: "nvidia_parakeet-tdt-0.6b-v3", for: .take))
+        #expect(ModelCatalog.canStream(id: "openai_whisper-custom-finetune", for: .take))
+    }
+
+    @Test("what each purpose can stream: Record only Whisper, dictation adds Parakeet, captions take anything")
+    func streamTable() throws {
+        let apple = try #require(ModelCatalog.all.first { $0.engineID == .appleSpeech }).id
+        let v2 = "nvidia_parakeet-tdt-0.6b-v2"
+        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+        let whisper = "openai_whisper-large-v3_turbo"
+        let rows: [(String, take: Bool, dictation: Bool, captions: Bool)] = [
+            (whisper, true, true, true), (v2, false, true, true), (v3, false, true, true), (apple, false, false, true),
+        ]
+        for row in rows {
+            #expect(ModelCatalog.canStream(id: row.0, for: .take) == row.take, "\(row.0) take")
+            #expect(ModelCatalog.canStream(id: row.0, for: .dictation) == row.dictation, "\(row.0) dictation")
+            #expect(ModelCatalog.canStream(id: row.0, for: .captions) == row.captions, "\(row.0) captions")
+        }
+        #expect(ModelCatalog.canStream(id: "openai_whisper-custom-finetune", for: .dictation))
+    }
+
+    @Test("a Parakeet pick keeps its language, falls back to the recommended installed Whisper otherwise")
+    func dictationModelFallback() {
+        let v2 = "nvidia_parakeet-tdt-0.6b-v2"
+        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+        let turbo = "openai_whisper-large-v3_turbo"
+        let config = makeConfig([:])
+        func choose(_ picked: String, _ language: String?, installed: Set<String>) -> DictationModelChoice {
+            ModelCatalog.dictationModel(picked: picked, language: language, configuration: config, isInstalled: { installed.contains($0) })
+        }
+        let everything: Set<String> = [turbo, "openai_whisper-small", "openai_whisper-tiny.en"]
+
+        #expect(choose(v3, "it", installed: everything) == .init(model: v3, replacedParakeet: false))
+        #expect(choose(v3, nil, installed: everything) == .init(model: v3, replacedParakeet: false))
+        #expect(choose(v2, nil, installed: everything) == .init(model: v2, replacedParakeet: false))
+        #expect(choose(v2, "en", installed: everything) == .init(model: v2, replacedParakeet: false))
+        #expect(choose(v2, "it", installed: everything) == .init(model: turbo, replacedParakeet: true))
+        #expect(choose(v3, "ja", installed: everything) == .init(model: turbo, replacedParakeet: true))
+        #expect(choose(v2, "it", installed: ["openai_whisper-small"]) == .init(model: "openai_whisper-small", replacedParakeet: true))
+        #expect(
+            choose(v2, "it", installed: ["openai_whisper-tiny.en"]) == .init(model: v2, replacedParakeet: false),
+            "an English-only Whisper can't take Italian either, so the Parakeet rejection stands"
+        )
+        #expect(choose(v2, "it", installed: []) == .init(model: v2, replacedParakeet: false))
+        #expect(choose(turbo, "it", installed: everything) == .init(model: turbo, replacedParakeet: false))
     }
 }
