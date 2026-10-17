@@ -10,8 +10,10 @@ struct SegmentCard: View {
     var qcIssues: [SubtitleQC.Issue] = []
     let translation: String?
     let translationSideBySide: Bool
+    var reading: ReadingHighlight.Marks?
 
     @Environment(AppModel.self) private var model
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovering: Bool = false
     @State private var inlineEdit = InlineEdit()
     @State private var draftText: String = ""
@@ -59,6 +61,9 @@ struct SegmentCard: View {
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.regular)
         .background(cardBackground)
+        .background {
+            if readingWashesCard { ReadingHighlightStyle.wash(increasedContrast: contrast == .increased) }
+        }
         .contentShape(Rectangle())
         // .textSelection consumes plain taps, so only a simultaneous tap also seeks from clicks on the text.
         .simultaneousGesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .subviews : .all)
@@ -145,13 +150,26 @@ struct SegmentCard: View {
         }
     }
 
+    private var readingWash: Color { ReadingHighlightStyle.wash(increasedContrast: contrast == .increased) }
+
+    /// Word and synthetic karaoke draw the text themselves, so under them the whole card carries the reading wash.
+    private var readingWashesCard: Bool {
+        guard reading?.original != nil, !isEditing else { return false }
+        return showsWordKaraoke || (isCurrent && model.karaokeHighlight && model.player != nil)
+    }
+
     private func translationText(_ text: String) -> some View {
-        Text(Self.displayText(text))
+        Text(translationAttributed(text))
             .font(DS.Font.transcript(serif: serif))
             .lineSpacing(DS.Spacing.transcriptLeading)
             .foregroundStyle(DS.Color.secondaryText)
             .textSelection(.enabled)
             .axLeaf("Card.Text.Translation")
+    }
+
+    private func translationAttributed(_ text: String) -> AttributedString {
+        guard let range = reading?.translation else { return AttributedString(Self.displayText(text)) }
+        return ReadingHighlightStyle.attributed(text, extent: .range(range), wash: readingWash)
     }
 
     private var labelledSpeaker: (raw: String, label: String)? {
@@ -320,7 +338,7 @@ struct SegmentCard: View {
                 .lineSpacing(DS.Spacing.transcriptLeading)
                 .textSelection(.enabled)
         } else {
-            Text(Self.displayText(segment.text))
+            Text(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
                 .font(DS.Font.transcript(serif: serif))
                 .lineSpacing(DS.Spacing.transcriptLeading)
                 .textSelection(.enabled)
@@ -628,7 +646,9 @@ struct SegmentCard: View {
         return Text(TranscriptSearchHighlight.attributed(
             segment.text,
             matches: segmentMatches,
-            currentMatchID: model.currentMatch?.id
+            currentMatchID: model.currentMatch?.id,
+            reading: reading?.original.flatMap { ReadingHighlightStyle.bodyRange(of: $0, in: segment.text) },
+            readingWash: readingWash
         ))
     }
 
@@ -740,6 +760,7 @@ extension SegmentCard: Equatable {
             && lhs.qcIssues == rhs.qcIssues
             && lhs.translation == rhs.translation
             && lhs.translationSideBySide == rhs.translationSideBySide
+            && lhs.reading == rhs.reading
     }
 }
 

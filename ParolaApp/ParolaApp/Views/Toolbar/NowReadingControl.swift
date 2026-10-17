@@ -50,7 +50,9 @@ extension AppModel {
         }
         switch item.source {
         case .summary: setTranscriptPaneMode(.summary)
-        case .transcript, .translation: setTranscriptPaneMode(.transcript)
+        case .transcript, .translation:
+            setTranscriptPaneMode(.transcript)
+            readAloud.requestReveal()
         }
     }
 }

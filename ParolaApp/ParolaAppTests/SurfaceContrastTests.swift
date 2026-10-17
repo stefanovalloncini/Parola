@@ -15,7 +15,7 @@ struct SurfaceContrastTests {
     /// The inspector and menu chrome measure darker than any flat token — no token matches them.
     private static let chromeMaterial = ThemeColor.dynamic(light: RGBA(0.898, 0.898, 0.906), dark: RGBA(0.173, 0.169, 0.165))
 
-    private static func pair(_ color: ThemeColor) -> (light: RGBA, dark: RGBA)? {
+    static func pair(_ color: ThemeColor) -> (light: RGBA, dark: RGBA)? {
         guard case .dynamic(let light, let dark) = color else { return nil }
         return (light, dark)
     }

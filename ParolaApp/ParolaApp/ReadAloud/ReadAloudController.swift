@@ -92,7 +92,12 @@ final class ReadAloudController {
         didSet { if oldValue != state { stateChanged() } }
     }
     private(set) var item: Item?
-    private(set) var readingAnchors: [ReadingUnit.Anchored] = []
+    private(set) var readingAnchors: [ReadingUnit.Anchored] = [] {
+        didSet { if oldValue != readingAnchors { publishHighlight() } }
+    }
+    private(set) var isFollowing = false
+    private(set) var revealPending = false
+    private(set) var revealToken = 0
     private(set) var speed: Double = 1
     private(set) var sentenceStarted = false
     var voicePrompt: VoicePrompt?
@@ -117,6 +122,9 @@ final class ReadAloudController {
     @ObservationIgnored private var introductionProvider: @MainActor () -> Bool = { false }
     @ObservationIgnored private var activityToken: (any NSObjectProtocol)?
     @ObservationIgnored private var playersProvider: @MainActor () -> [PlayerHandle] = { [] }
+    @ObservationIgnored private var highlightSlots: [Int: ReadingHighlightSlot] = [:]
+    @ObservationIgnored private var publishedParts: [Int: ReadingHighlight.Part] = [:]
+    @ObservationIgnored private var viewedEntryKey: String?
 
     init(environment: ReadAloudEnvironment) {
         self.environment = environment
@@ -242,6 +250,8 @@ final class ReadAloudController {
         self.plan = plan
         tearDownSession()
         readingAnchors = []
+        isFollowing = true
+        revealPending = false
         let voice = plan.voice
         let voiceName = ReadAloudVoices.spokenName(of: voice, language: plan.language, in: environment.appleVoices())
         item = Item(
@@ -370,6 +380,7 @@ final class ReadAloudController {
         item = nil
         plan = nil
         readingAnchors = []
+        endFollowing()
         sentenceStarted = false
         await ending?.stop()
     }
@@ -439,12 +450,96 @@ final class ReadAloudController {
         item = nil
         plan = nil
         readingAnchors = []
+        endFollowing()
         sentenceStarted = false
     }
 
     func refreshVoices() {
         environment.refreshVoices()
         voicesRevision += 1
+    }
+
+    // MARK: - Highlight and following
+
+    func highlights(entryID: String, paneMode: AppModel.TranscriptPaneMode) -> ReadingHighlight? {
+        guard paneMode == .transcript, let item, item.entryID == entryID else { return nil }
+        switch item.source {
+        case .transcript, .translation: break
+        case .summary: return nil
+        }
+        return ReadingHighlight(entryID: entryID, anchors: readingAnchors)
+    }
+
+    /// One observable cell per segment, so a sentence change wakes the cards that gain or lose the highlight and no others.
+    func highlightSlot(forSegment id: Int) -> ReadingHighlightSlot {
+        if let slot = highlightSlots[id] { return slot }
+        let slot = ReadingHighlightSlot(part: publishedParts[id])
+        highlightSlots[id] = slot
+        return slot
+    }
+
+    private func publishHighlight() {
+        var next: [Int: ReadingHighlight.Part] = [:]
+        if let item, item.source != .summary, let highlight = ReadingHighlight(entryID: item.entryID, anchors: readingAnchors) {
+            next = highlight.parts
+        }
+        let changed = Set(publishedParts.keys).union(next.keys)
+        publishedParts = next
+        for id in changed {
+            guard let slot = highlightSlots[id], slot.part != next[id] else { continue }
+            slot.part = next[id]
+        }
+    }
+
+    func userScrolled() {
+        guard item != nil, isFollowing else { return }
+        isFollowing = false
+    }
+
+    func requestReveal() {
+        guard item != nil else { return }
+        isFollowing = true
+        revealPending = true
+        revealToken += 1
+    }
+
+    func consumeReveal() {
+        revealPending = false
+    }
+
+    /// Test mode: scrolls the transcript on request, as the user or as the app would.
+    struct ScrollRequest: Equatable {
+        enum Destination: Equatable { case top, bottom }
+        let id: Int
+        let destination: Destination
+        let asUser: Bool
+    }
+
+    private(set) var scrollRequest: ScrollRequest?
+
+    func requestScroll(to destination: ScrollRequest.Destination, asUser: Bool) {
+        scrollRequest = ScrollRequest(id: (scrollRequest?.id ?? 0) + 1, destination: destination, asUser: asUser)
+    }
+
+    var currentHighlight: ReadingHighlight? {
+        guard let item, item.source != .summary else { return nil }
+        return ReadingHighlight(entryID: item.entryID, anchors: readingAnchors)
+    }
+
+    /// Arriving at an entry the user was not watching leaves following off, so coming back never jumps; an Open in flight keeps it.
+    func transcriptViewShown(entryKey: String) {
+        guard viewedEntryKey != entryKey else { return }
+        viewedEntryKey = entryKey
+        if !revealPending, isFollowing { isFollowing = false }
+    }
+
+    func transcriptViewHidden() {
+        viewedEntryKey = nil
+    }
+
+    private func endFollowing() {
+        isFollowing = false
+        revealPending = false
     }
 
     // MARK: - Voices
@@ -637,6 +732,7 @@ final class ReadAloudController {
         plan = nil
         item = nil
         readingAnchors = []
+        endFollowing()
         sentenceStarted = false
         state = .idle
     }

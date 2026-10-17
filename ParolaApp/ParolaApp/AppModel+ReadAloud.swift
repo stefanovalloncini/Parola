@@ -41,6 +41,18 @@ extension AppModel {
         return nil
     }
 
+    var readingViewKey: String { selectedEntryID ?? Self.unsavedReadingID }
+
+    func readingHighlights() -> ReadingHighlight? {
+        readAloud.highlights(entryID: readingViewKey, paneMode: transcriptPaneMode)
+    }
+
+    func readingScrolledByUser() { readAloud.userScrolled() }
+    func followReading() { readAloud.requestReveal() }
+    func readingRevealConsumed() { readAloud.consumeReveal() }
+    func readingViewShown() { readAloud.transcriptViewShown(entryKey: readingViewKey) }
+    func readingViewHidden() { readAloud.transcriptViewHidden() }
+
     func wireReadAloud() {
         readAloud.bind(
             blocked: { [weak self] in self?.readingBlockedReason },

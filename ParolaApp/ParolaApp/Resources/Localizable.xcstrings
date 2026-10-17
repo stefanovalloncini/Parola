@@ -3298,6 +3298,17 @@
         }
       }
     },
+    "Back to reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla lettura"
+          }
+        }
+      }
+    },
     "Back to Results": {
       "extractionState": "manual",
       "localizations": {

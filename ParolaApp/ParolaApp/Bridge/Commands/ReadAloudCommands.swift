@@ -136,6 +136,24 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "scrollTranscript",
+                area: .test,
+                summary: "Test mode: scrolls the open transcript to its top or bottom. asUser: true counts as a user scroll (the reading stops following and the Back to reading pill shows); otherwise it is a scroll the app makes itself. Replies {requested}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "to", kind: .string(enum: ["top", "bottom"]), required: true, summary: "Where to scroll"),
+                    .init(name: "asUser", kind: .boolean, required: false, summary: "Count it as a user scroll", defaultValue: .bool(false)),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    let destination: ReadAloudController.ScrollRequest.Destination = try args.string("to") == "top" ? .top : .bottom
+                    let asUser = (try args.optionalBool("asUser")) ?? false
+                    ctx.model.readAloud.requestScroll(to: destination, asUser: asUser)
+                    return .object(["requested": .bool(true), "asUser": .bool(asUser)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "listVoices",
                 area: .readAloud,
                 summary: "Lists the voices that read a language: apple:auto first, then each installed Apple voice in ranking order, with the voice's VoiceID, name, quality and whether it can read aloud. Also replies the language's saved voice.",
@@ -327,6 +345,22 @@ extension ParolaAutomationServer {
             "controlVisible": .bool(model.nowReadingLayout != .hidden),
             "activityHeld": .bool(controller.activityHeld),
             "blockedReason": model.readingBlockedReason.map { .string($0.rawValue) } ?? .null,
+            "isFollowing": .bool(controller.isFollowing),
+            "highlight": controller.currentHighlight.map(Self.highlightValue) ?? .null,
+        ])
+    }
+
+    private static func highlightValue(_ highlight: ReadingHighlight) -> AutomationValue {
+        .object([
+            "entryID": .string(highlight.entryID),
+            "spans": .array(highlight.spans.map { span in
+                .object([
+                    "segmentID": .int(span.segmentID),
+                    "location": .int(span.range.location),
+                    "length": .int(span.range.length),
+                    "inTranslation": .bool(span.inTranslation),
+                ])
+            }),
         ])
     }
 

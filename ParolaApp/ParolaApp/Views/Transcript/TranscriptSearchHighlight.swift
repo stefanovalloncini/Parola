@@ -16,10 +16,15 @@ enum TranscriptSearchHighlight {
     static func attributed(
         _ rawText: String,
         matches: [TranscriptMatch],
-        currentMatchID: TranscriptMatch.ID?
+        currentMatchID: TranscriptMatch.ID?,
+        reading: Range<Int>? = nil,
+        readingWash: Color? = nil
     ) -> AttributedString {
         let body = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         var attributed = AttributedString(body)
+        if let reading, let readingWash {
+            ReadingHighlightStyle.paint(&attributed, offsets: reading, wash: readingWash)
+        }
         paint(
             in: &attributed,
             runOffsets: 0..<body.count,

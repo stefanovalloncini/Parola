@@ -2,6 +2,10 @@ import SwiftUI
 import ParolaCore
 
 struct ContinuousTranscriptView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scrollPosition = ScrollPosition()
+    @State private var follow = ReadingFollowMetrics()
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -12,6 +16,12 @@ struct ContinuousTranscriptView: View {
                         .padding(.horizontal, DS.Spacing.large)
                         .padding(.vertical, DS.Spacing.large)
                     Spacer(minLength: 0)
+                }
+            }
+            .scrollPosition($scrollPosition)
+            .readingFollow(metrics: follow, position: $scrollPosition) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .top)
                 }
             }
         }
@@ -31,6 +41,8 @@ struct ContinuousChunks: View {
         var text: AttributedString
         var translation: AttributedString?
         let runs: [TranscriptSegment.ID: SegmentRun]
+        /// Where each segment's translation sits in `translation`, for the reading highlight.
+        var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
         /// The speaker this run belongs to, so the chunk can offer to assign it.
         var speaker: String?
 
@@ -59,10 +71,21 @@ struct ContinuousChunks: View {
     nonisolated static let softSegmentCap = 40
     nonisolated static let hardSegmentCap = 48
 
+    struct PaintedReading: Equatable {
+        let chunk: Int
+        let offsets: Range<Int>
+        let inTranslation: Bool
+    }
+
     let scrollProxy: ScrollViewProxy
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(ReadingFollowMetrics.self) private var follow: ReadingFollowMetrics?
+    @State private var paintedReading: [PaintedReading] = []
+    @State private var readingChunkID: Chunk.ID?
+    @State private var readingInTranslation = false
     @State private var chunks: [Chunk] = []
     @State private var chunkIndexBySegment: [TranscriptSegment.ID: Int] = [:]
     @State private var highlightedSegmentID: TranscriptSegment.ID?
@@ -96,12 +119,15 @@ struct ContinuousChunks: View {
         .onChange(of: chunkIndexBySegment) { _, _ in scrollToPendingReveal() }
         .onChange(of: model.favoritesOnly) { _, _ in rebuildChunks() }
         .onChange(of: model.selectedEntryFavorites) { _, _ in rebuildChunks() }
+        .onChange(of: contrast) { _, _ in applyReadingHighlight() }
+        .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
         .background {
             ChunkFollower(
                 moveHighlight: {
                     applyHighlight()
                     followCurrentSegment()
                 },
+                moveReading: { applyReadingHighlight() },
                 reveal: { await revealPendingSegment() }
             )
         }
@@ -132,17 +158,19 @@ struct ContinuousChunks: View {
         let text = model.matches.isEmpty
             ? chunk.text
             : Self.searched(chunk, matches: model.match(in:), currentMatchID: model.currentMatch?.id)
+        let probeOriginal = readingChunkID == chunk.id && !readingInTranslation
+        let probeTranslation = readingChunkID == chunk.id && readingInTranslation
         Group {
             if let translation = chunk.translation, model.translationSideBySide {
                 HStack(alignment: .top, spacing: DS.Spacing.regular) {
-                    chunkText(text)
-                    chunkText(translation)
+                    chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                    chunkText(translation, probe: probeTranslation ? chunk.id : nil)
                 }
             } else {
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    chunkText(text)
+                    chunkText(text, probe: probeOriginal ? chunk.id : nil)
                     if let translation = chunk.translation {
-                        chunkText(translation)
+                        chunkText(translation, probe: probeTranslation ? chunk.id : nil)
                     }
                 }
             }
@@ -161,7 +189,7 @@ struct ContinuousChunks: View {
         ))
     }
 
-    private func chunkText(_ text: AttributedString) -> some View {
+    private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
         Text(text)
             .font(model.transcriptCompact ? DS.Font.transcriptCompact(serif: serif) : DS.Font.transcript(serif: serif))
             .lineSpacing(model.transcriptCompact ? DS.Spacing.transcriptLeadingCompact : DS.Spacing.transcriptLeading)
@@ -169,6 +197,9 @@ struct ContinuousChunks: View {
             // Definite height; without it the inspector's constraint pass re-typesets the chunk Text in a loop (main-thread freeze on long audio).
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if let probe { ReadingAnchorProbe(key: probe) }
+            }
     }
 
     /// A search result writes its segment before this view is built, so the jump is read here rather
@@ -183,6 +214,7 @@ struct ContinuousChunks: View {
             try? await Task.sleep(for: .milliseconds(16))
         } while chunkIndexBySegment[id] == nil && !Task.isCancelled && ContinuousClock.now < deadline
         guard revealAwaitingChunk == id, let chunkID = chunkIndexBySegment[id] else { return }
+        model.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             scrollProxy.scrollTo(chunkID, anchor: .center)
         }
@@ -190,6 +222,7 @@ struct ContinuousChunks: View {
 
     private func scrollToPendingReveal() {
         guard let id = revealAwaitingChunk, let chunkID = chunkIndexBySegment[id] else { return }
+        model.readingScrolledByUser()
         scrollProxy.scrollTo(chunkID, anchor: .center)
     }
 
@@ -202,6 +235,9 @@ struct ContinuousChunks: View {
             chunks = []
             chunkIndexBySegment = [:]
             highlightedSegmentID = nil
+            paintedReading = []
+            readingChunkID = nil
+            follow?.expect(nil)
             return
         }
         let useSpeakerColor = model.transcriptSpeakers.count >= 2
@@ -279,8 +315,93 @@ struct ContinuousChunks: View {
         chunks = built
         chunkIndexBySegment = Self.chunkIndexBySegment(for: built)
         highlightedSegmentID = nil
+        paintedReading = []
         gate.applied(signature)
         applyHighlight()
+        applyReadingHighlight()
+    }
+
+    private func applyReadingHighlight() {
+        var updated = chunks
+        for painted in paintedReading where updated.indices.contains(painted.chunk) {
+            if painted.inTranslation {
+                guard var text = updated[painted.chunk].translation else { continue }
+                ReadingHighlightStyle.paint(&text, offsets: painted.offsets, wash: nil)
+                updated[painted.chunk].translation = text
+            } else {
+                ReadingHighlightStyle.paint(&updated[painted.chunk].text, offsets: painted.offsets, wash: nil)
+            }
+        }
+        let placement = Self.readingPlacement(
+            for: model.readingHighlights(), in: updated, chunkIndexBySegment: chunkIndexBySegment,
+            sideBySide: model.translationSideBySide
+        )
+        let wash = ReadingHighlightStyle.wash(increasedContrast: contrast == .increased)
+        for painted in placement.painted {
+            if painted.inTranslation {
+                guard var text = updated[painted.chunk].translation else { continue }
+                ReadingHighlightStyle.paint(&text, offsets: painted.offsets, wash: wash)
+                updated[painted.chunk].translation = text
+            } else {
+                ReadingHighlightStyle.paint(&updated[painted.chunk].text, offsets: painted.offsets, wash: wash)
+            }
+        }
+        if !paintedReading.isEmpty || !placement.painted.isEmpty { chunks = updated }
+        paintedReading = placement.painted
+        readingChunkID = placement.target?.key
+        readingInTranslation = placement.targetInTranslation
+        follow?.expect(placement.target)
+    }
+
+    struct ReadingPlacement: Equatable {
+        var painted: [PaintedReading] = []
+        var target: ReadingFollowMetrics.Target?
+        var targetInTranslation = false
+    }
+
+    /// Which character spans of which chunks carry the wash, and where the first one sits in its chunk.
+    static func readingPlacement(
+        for highlight: ReadingHighlight?,
+        in chunks: [Chunk],
+        chunkIndexBySegment: [TranscriptSegment.ID: Int],
+        sideBySide: Bool
+    ) -> ReadingPlacement {
+        guard let highlight else { return ReadingPlacement() }
+        var placement = ReadingPlacement()
+        for segmentID in Set(highlight.spans.map(\.segmentID)) {
+            guard let index = chunkIndexBySegment[segmentID], chunks.indices.contains(index) else { continue }
+            let part = highlight.spans(for: segmentID)
+            let marks = ReadingHighlight.Part(entryID: highlight.entryID, spans: part, isPrimary: false).marks(sideBySide: sideBySide)
+            let chunk = chunks[index]
+            if let extent = marks.original, let run = chunk.runs[segmentID],
+               let offsets = Self.chunkOffsets(of: extent, in: run) {
+                placement.painted.append(PaintedReading(chunk: index, offsets: offsets, inTranslation: false))
+            }
+            if let range = marks.translation, let run = chunk.translationRuns[segmentID],
+               let offsets = Self.chunkOffsets(of: .range(range), in: run) {
+                placement.painted.append(PaintedReading(chunk: index, offsets: offsets, inTranslation: true))
+            }
+        }
+        guard let primary = highlight.primarySegmentID, let index = chunkIndexBySegment[primary],
+              let first = placement.painted.first(where: { $0.chunk == index }) else { return placement }
+        let length = Double(first.inTranslation ? (chunks[index].translation?.characters.count ?? 0) : chunks[index].text.characters.count)
+        guard length > 0 else { return placement }
+        let low = Double(first.offsets.lowerBound) / length
+        let high = max(Double(first.offsets.upperBound) / length, low)
+        placement.target = ReadingFollowMetrics.Target(key: chunks[index].id, span: low...min(high, 1))
+        placement.targetInTranslation = first.inTranslation
+        return placement
+    }
+
+    /// A span of a segment's stored text as chunk character offsets; the run may start with the space joining it to the segment before.
+    nonisolated static func chunkOffsets(of extent: ReadingHighlight.Extent, in run: SegmentRun) -> Range<Int>? {
+        guard let body = ReadingHighlightStyle.bodyRange(of: extent, in: run.rawText) else { return nil }
+        let bodyCount = run.rawText.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let prefix = run.offsets.count - bodyCount
+        guard prefix >= 0 else { return nil }
+        let lower = run.offsets.lowerBound + prefix + body.lowerBound
+        let upper = run.offsets.lowerBound + prefix + body.upperBound
+        return upper <= run.offsets.upperBound ? lower..<upper : nil
     }
 
     nonisolated static func contentSignature(
@@ -324,6 +445,7 @@ struct ContinuousChunks: View {
         guard let id = model.currentSegmentID,
               model.player?.timeControlStatus == .playing || model.findIsOpen,
               let chunkID = chunkIndexBySegment[id] else { return }
+        model.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             scrollProxy.scrollTo(chunkID, anchor: .center)
         }
@@ -350,6 +472,7 @@ struct ContinuousChunks: View {
         var translatedPrefix = AttributedString()
         var translatedSegments = 0
         var runs: [TranscriptSegment.ID: SegmentRun] = [:]
+        var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
         var offset = 0
         var segmentCount = 0
         var lastEndedSentence = false
@@ -366,6 +489,7 @@ struct ContinuousChunks: View {
                 text: text,
                 translation: translatedSegments == 0 ? nil : translated,
                 runs: runs,
+                translationRuns: translationRuns,
                 speaker: chunkSpeaker
             ))
             text = AttributedString()
@@ -373,6 +497,7 @@ struct ContinuousChunks: View {
             translatedPrefix = AttributedString()
             translatedSegments = 0
             runs = [:]
+            translationRuns = [:]
             offset = 0
             segmentCount = 0
         }
@@ -432,6 +557,12 @@ struct ContinuousChunks: View {
                 let startsTranslatedLine = translated.characters.isEmpty || translated.characters.last == "\n"
                 var translatedPiece = AttributedString(startsTranslatedLine ? translation : " " + translation)
                 translatedPiece.foregroundColor = translationColor
+                let translatedStart = translated.characters.count
+                translationRuns[seg.id] = SegmentRun(
+                    offsets: translatedStart..<translatedStart + translatedPiece.characters.count,
+                    baseColor: translationColor,
+                    rawText: translations[seg.id] ?? translation
+                )
                 translated.append(translatedPiece)
                 translatedSegments += 1
             }
@@ -531,6 +662,7 @@ private struct ChunkSpeakerAssignment: ViewModifier {
 /// Reads the playhead so the chunk list's own body doesn't; the highlight moves and the scroll follows from here.
 private struct ChunkFollower: View {
     let moveHighlight: () -> Void
+    let moveReading: () -> Void
     let reveal: () async -> Void
 
     @Environment(AppModel.self) private var model
@@ -539,6 +671,7 @@ private struct ChunkFollower: View {
         Color.clear
             .frame(width: 0, height: 0)
             .onChange(of: model.currentSegmentID) { _, _ in moveHighlight() }
+            .onChange(of: model.readingHighlights(), initial: true) { _, _ in moveReading() }
             .task(id: model.pendingRevealSegmentID) { await reveal() }
     }
 }

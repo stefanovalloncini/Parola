@@ -58,7 +58,7 @@ struct ReadAloudCommandsTests {
     func catalog() throws {
         let rig = try makeRig()
         let names = Set(rig.server.commandNames())
-        for name in ["readAloud", "pauseReading", "resumeReading", "skipReading", "setReadingSpeed", "stopReading", "waitForReadingState", "installMockVoice", "listVoices", "chooseVoice", "previewVoice"] {
+        for name in ["readAloud", "pauseReading", "resumeReading", "skipReading", "setReadingSpeed", "stopReading", "waitForReadingState", "installMockVoice", "scrollTranscript", "listVoices", "chooseVoice", "previewVoice"] {
             #expect(names.contains(name), "\(name)")
         }
     }
@@ -277,6 +277,48 @@ struct ReadAloudCommandsTests {
         let rig = try makeRig(mode: .normal)
         await #expect(throws: AutomationError.self) {
             _ = try await self.run(rig, "installMockVoice")
+        }
+    }
+
+    @Test("getState reports following and the highlighted sentence, and scrollTranscript is a test-mode request")
+    func followingAndHighlightInState() async throws {
+        let rig = try makeRig()
+        load(rig.model)
+        _ = try await run(rig, "installMockVoice", ["msPerUnit": .int(600_000)])
+        _ = try await run(rig, "readAloud")
+        _ = try await run(rig, "waitForReadingState", ["state": .string("reading")])
+
+        func reading() throws -> [String: AutomationValue] {
+            guard case .object(let state) = rig.server.snapshotState(), case .object(let reading)? = state["readAloud"] else {
+                throw AutomationError.notFound(kind: "field", id: "readAloud")
+            }
+            return reading
+        }
+        let started = try reading()
+        #expect(started["isFollowing"] == .bool(true))
+        guard case .object(let highlight)? = started["highlight"], case .array(let spans)? = highlight["spans"],
+              case .object(let span)? = spans.first else {
+            Issue.record("no highlight in getState")
+            return
+        }
+        #expect(span["segmentID"] == .int(0))
+        #expect(span["inTranslation"] == .bool(false))
+
+        let scrolled = try await run(rig, "scrollTranscript", ["to": .string("bottom"), "asUser": .bool(true)])
+        #expect(try field(scrolled, "requested") == .bool(true))
+        #expect(rig.model.readAloud.scrollRequest?.asUser == true)
+
+        _ = try await run(rig, "stopReading")
+        let stopped = try reading()
+        #expect(stopped["isFollowing"] == .bool(false))
+        #expect(stopped["highlight"] == .null)
+    }
+
+    @Test("scrolling the transcript is for test mode only")
+    func scrollNeedsTestMode() async throws {
+        let rig = try makeRig(mode: .normal)
+        await #expect(throws: AutomationError.self) {
+            _ = try await self.run(rig, "scrollTranscript", ["to": .string("top")])
         }
     }
 

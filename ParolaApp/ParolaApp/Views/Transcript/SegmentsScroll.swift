@@ -24,12 +24,15 @@ struct SegmentsScroll: View {
     }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredSpeaker: String?
     @State private var derived = Derived()
     @State private var qcByID: [Int: [SubtitleQC.Issue]] = [:]
     @State private var deriveTask: Task<Void, Never>?
     @State private var qcTask: Task<Void, Never>?
     @State private var qcEntryID: LibraryEntry.ID?
+    @State private var scrollPosition = ScrollPosition()
+    @State private var follow = ReadingFollowMetrics()
 
     private var speakerFilterBinding: Binding<String?> {
         Binding(
@@ -87,9 +90,18 @@ struct SegmentsScroll: View {
                 .padding(.vertical, DS.Spacing.regular)
                 .frame(maxWidth: .infinity)
             }
+            .scrollPosition($scrollPosition)
             .background {
                 PlaybackFollower(proxy: proxy, speakerFilter: speakerFilterBinding) { id in
                     derived.visible.contains { $0.id == id }
+                }
+                SegmentReadingTarget(metrics: follow) { id in
+                    derived.visible.first { $0.id == id }
+                }
+            }
+            .readingFollow(metrics: follow, position: $scrollPosition) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .center)
                 }
             }
             .onChange(of: speakerFilter) { _, newValue in
@@ -232,16 +244,50 @@ private struct CurrentSegmentCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        SegmentCard(
+        BodyProbe.hit("CurrentSegmentCard", model)
+        let part = model.readAloud.highlightSlot(forSegment: segment.id).part
+        let reading = part?.entryID == model.readingViewKey ? part : nil
+        return SegmentCard(
             segment: segment,
             isCurrent: model.currentSegmentID == segment.id,
             hoveredSpeaker: hoveredSpeaker,
             confidenceBucket: confidenceBucket,
             qcIssues: qcIssues,
             translation: translation,
-            translationSideBySide: translationSideBySide
+            translationSideBySide: translationSideBySide,
+            reading: reading?.marks(sideBySide: translationSideBySide)
         )
         .equatable()
+        .background {
+            if reading?.isPrimary == true { ReadingAnchorProbe(key: segment.id) }
+        }
+    }
+}
+
+/// Tells the follow logic which card holds the sentence; a zero-size view so the highlight leaves the scroll's body alone.
+private struct SegmentReadingTarget: View {
+    let metrics: ReadingFollowMetrics
+    let segment: (TranscriptSegment.ID) -> TranscriptSegment?
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let primary = model.readingHighlights()?.spans.first
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: primary, initial: true) { _, primary in
+                metrics.expect(primary.flatMap(target))
+            }
+    }
+
+    private func target(for span: ReadingHighlight.Span) -> ReadingFollowMetrics.Target? {
+        guard let segment = segment(span.segmentID) else { return nil }
+        let text = span.inTranslation ? (model.transcript?.translation?.segments[span.segmentID] ?? "") : segment.text
+        let length = Double((text as NSString).length)
+        guard length > 0, span.range.length > 0 else { return ReadingFollowMetrics.Target(key: span.segmentID, span: 0...1) }
+        let low = min(Double(span.range.location) / length, 1)
+        let high = min(Double(span.range.location + span.range.length) / length, 1)
+        return ReadingFollowMetrics.Target(key: span.segmentID, span: low...max(high, low))
     }
 }
 
@@ -259,6 +305,7 @@ private struct PlaybackFollower: View {
             .frame(width: 0, height: 0)
             .onChange(of: model.currentSegmentID) { _, id in
                 guard let id, model.player?.timeControlStatus == .playing || model.findIsOpen else { return }
+                model.readingScrolledByUser()
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(id, anchor: .center)
                 }
@@ -279,6 +326,7 @@ private struct PlaybackFollower: View {
             try? await Task.sleep(for: .milliseconds(16))
         } while !(isShown(id)) && !Task.isCancelled && ContinuousClock.now < deadline
         guard isShown(id) else { return }
+        model.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             proxy.scrollTo(id, anchor: .center)
         }
