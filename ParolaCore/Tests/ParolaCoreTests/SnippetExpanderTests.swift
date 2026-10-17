@@ -5,17 +5,14 @@ import Testing
 
 struct StubClipboard: ClipboardReader {
     let value: String?
-    func currentText() -> String? { value }
+    func currentText() async -> String? { value }
 }
 
-struct StubSelection: SelectionReader {
+struct StubSelectionSource: DictationContextSource {
     let value: String?
-    func currentSelection() -> String? { value }
-}
-
-struct StubAppContext: AppContextReader {
-    let value: String?
-    func frontmostAppName() -> String? { value }
+    func currentSelection() async -> String? { value }
+    func clipboardContents() async -> String? { nil }
+    func windowOCR() async -> String? { nil }
 }
 
 @Suite("SnippetExpander")
@@ -104,64 +101,110 @@ struct SnippetExpanderTests {
         #expect(out == "hello S.")
     }
 
-    @Test("expands {{SELECTION}} from the selection reader")
+    @Test("expands {{SELECTION}} from the selection source")
     func selectionPlaceholder() async {
         let expander = SnippetExpander(
             snippets: [Snippet(trigger: "quote", replacement: "> {{SELECTION}}")],
-            selection: StubSelection(value: "hi there")
+            selectionSource: StubSelectionSource(value: "hi there")
         )
         let out = await expander.process("Please quote here")
         #expect(out == "Please > hi there here")
     }
 
-    @Test("expands {{APP}} from the app context reader")
+    @Test("{{SELECTION}} is empty when the take's app has none")
+    func selectionOfAnotherAppIsEmpty() async {
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "quote", replacement: "[{{SELECTION}}]")],
+            selectionSource: StubSelectionSource(value: nil)
+        )
+        #expect(await expander.process("quote") == "[]")
+    }
+
+    @Test("expands {{APP}} to the take's app name")
     func appPlaceholder() async {
         let expander = SnippetExpander(
             snippets: [Snippet(trigger: "where", replacement: "writing in {{APP}}")],
-            appContext: StubAppContext(value: "Notes")
+            appName: "Notes"
         )
-        let out = await expander.process("typed where now")
-        #expect(out == "typed writing in Notes now")
+        #expect(await expander.process("typed where now") == "typed writing in Notes now")
+        #expect(await SnippetExpander(snippets: expander.snippets).process("where") == "writing in ")
     }
 
-    @Test("{{CURSOR}} is replaced with the cursor marker sentinel")
+    @Test("targeting swaps the app name and the selection source for one take")
+    func targetingOneTake() async {
+        let base = SnippetExpander(
+            snippets: [Snippet(trigger: "ctx", replacement: "{{APP}}:{{SELECTION}}")],
+            selectionSource: StubSelectionSource(value: "base")
+        )
+        let take = base.targeting(appName: "Mail", selectionSource: StubSelectionSource(value: "mine"))
+        #expect(await take.process("ctx") == "Mail:mine")
+        #expect(await base.process("ctx") == ":base")
+    }
+
+    @Test("{{DATE}} and {{TIME}} use the injected clock")
+    func dateAndTimePlaceholders() async {
+        let fixed = Date(timeIntervalSince1970: 1_715_000_000)
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "stamp", replacement: "{{DATE}}|{{TIME}}")],
+            now: { fixed }
+        )
+        let out = await expander.process("stamp")
+        let date = DateFormatter()
+        date.dateStyle = .long
+        date.timeStyle = .none
+        let time = DateFormatter()
+        time.dateStyle = .none
+        time.timeStyle = .short
+        #expect(out == "\(date.string(from: fixed))|\(time.string(from: fixed))")
+    }
+
+    @Test("{{CURSOR}} expands to nothing")
     func cursorPlaceholder() async {
         let expander = SnippetExpander(snippets: [
             Snippet(trigger: "sig", replacement: "Best,\n{{CURSOR}}\nStefano")
         ])
-        let out = await expander.process("typed sig here")
-        #expect(out.contains(SnippetMarker.cursor))
+        #expect(await expander.process("typed sig here") == "typed Best,\n\nStefano here")
     }
 
-    @Test("expandAtInsert snippets are skipped at process time")
-    func expandAtInsertSkipsDefault() async {
-        let snippet = Snippet(trigger: "paste", replacement: "{{CLIPBOARD}}", expandAtInsert: true)
+    @Test("a placeholder is read only when its snippet fires")
+    func placeholdersReadLazily() async {
+        let counter = ReadCounter()
         let expander = SnippetExpander(
-            snippets: [snippet],
-            clipboard: StubClipboard(value: "at-process")
+            snippets: [Snippet(trigger: "paste", replacement: "{{CLIPBOARD}}")],
+            clipboard: CountingClipboard(counter: counter)
         )
-        let out = await expander.process("now paste me")
-        #expect(out == "now paste me")
+        _ = await expander.process("nothing to expand")
+        #expect(await counter.reads == 0)
+        _ = await expander.process("paste")
+        #expect(await counter.reads == 1)
     }
 
-    @Test("deferredOnly() expands only insert-time snippets")
-    func deferredOnlyExpandsInsertTime() async {
-        let snippet = Snippet(trigger: "paste", replacement: "{{CLIPBOARD}}", expandAtInsert: true)
-        let expander = SnippetExpander(
-            snippets: [snippet],
-            clipboard: StubClipboard(value: "fresh-paste")
-        )
-        let deferred = expander.deferredOnly()
-        let out = await deferred.process("now paste me")
-        #expect(out == "now fresh-paste me")
-    }
-
-    @Test("snippet decodes without expandAtInsert field for backward compat")
+    @Test("snippet JSON with the retired expandAtInsert key still imports and drops the key")
     func snippetDecodesLegacy() throws {
-        let json = #"{"id":"00000000-0000-0000-0000-000000000001","trigger":"x","replacement":"y","enabled":true}"#
-        let data = Data(json.utf8)
-        let decoded = try JSONDecoder().decode(Snippet.self, from: data)
-        #expect(decoded.expandAtInsert == false)
+        let json = #"{"id":"00000000-0000-0000-0000-000000000001","trigger":"x","replacement":"y","enabled":true,"expandAtInsert":true}"#
+        let decoded = try JSONDecoder().decode(Snippet.self, from: Data(json.utf8))
         #expect(decoded.trigger == "x")
+        #expect(decoded.enabled)
+        let encoded = String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self)
+        #expect(!encoded.contains("expandAtInsert"))
+    }
+
+    @Test("snippet JSON without enabled defaults to enabled")
+    func snippetDecodesWithoutEnabled() throws {
+        let json = #"{"id":"00000000-0000-0000-0000-000000000001","trigger":"x","replacement":"y"}"#
+        #expect(try JSONDecoder().decode(Snippet.self, from: Data(json.utf8)).enabled)
+    }
+}
+
+private actor ReadCounter {
+    private(set) var reads = 0
+    func bump() { reads += 1 }
+}
+
+private struct CountingClipboard: ClipboardReader {
+    let counter: ReadCounter
+    func currentText() async -> String? {
+        await counter.bump()
+        return "clip"
     }
 }

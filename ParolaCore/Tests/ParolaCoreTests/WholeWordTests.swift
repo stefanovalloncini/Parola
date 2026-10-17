@@ -88,7 +88,7 @@ struct WholeWordTests {
 
     @Test("dictation literalWord keeps its exact-scalar matching")
     func literalWordUnchanged() {
-        let rule = ReplacementRule(find: "caf\u{E9}", replace: "bar", match: .literalWord(underscoreIsWordCharacter: false), caseSensitive: false)
+        let rule = ReplacementRule(find: "caf\u{E9}", replace: "bar", match: .literalWord, caseSensitive: false)
         #expect(rule.compiled()?.apply(to: "cafe\u{301}") == "cafe\u{301}")
     }
 

@@ -54,6 +54,19 @@ public struct DictationWorkflow: Codable, Sendable, Hashable {
     }
 }
 
+/// The prompt, language and insertion one take uses, each field settled by ``DictationWorkflowMap/resolve(in:bundleID:url:)``.
+public struct ResolvedWorkflow: Sendable, Hashable {
+    public var promptID: String?
+    public var language: String?
+    public var insertion: DictationInsertionMode?
+
+    public init(promptID: String? = nil, language: String? = nil, insertion: DictationInsertionMode? = nil) {
+        self.promptID = promptID
+        self.language = language
+        self.insertion = insertion
+    }
+}
+
 public enum DictationWorkflowMap {
     public static func decode(legacy data: Data) -> [String: [DictationWorkflow]] {
         if let arrayShaped = try? JSONDecoder().decode([String: [DictationWorkflow]].self, from: data) {
@@ -79,6 +92,21 @@ public enum DictationWorkflowMap {
     public static func encode(_ map: [String: [DictationWorkflow]]) -> Data {
         let prepared = cleaned(map)
         return (try? JSONEncoder().encode(prepared)) ?? Data("{}".utf8)
+    }
+
+    /// Field by field: the matching URL rule's value, else the app row's, else nil (the global setting).
+    public static func resolve(in map: [String: [DictationWorkflow]], bundleID: String?, url: URL?) -> ResolvedWorkflow {
+        guard let bundleID, let entries = map[bundleID] else { return ResolvedWorkflow() }
+        let urlRule = entries.first { $0.matches(url: url) }
+        let appRow = entries.first { ($0.urlPattern ?? "").isEmpty }
+        func pick<T>(_ field: (DictationWorkflow) -> T?) -> T? {
+            urlRule.flatMap(field) ?? appRow.flatMap(field)
+        }
+        return ResolvedWorkflow(
+            promptID: pick { $0.promptID.flatMap { $0.isEmpty ? nil : $0 } },
+            language: pick { $0.language.flatMap { $0.isEmpty ? nil : $0 } },
+            insertion: pick(\.insertion)
+        )
     }
 
     public static func select(

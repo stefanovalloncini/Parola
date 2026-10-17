@@ -6,9 +6,9 @@ package struct ReplacementRule: Sendable {
     package enum Match: Sendable {
         /// Foundation's substring search, as `replacingOccurrences(of:with:options:)` runs it.
         case substring
-        /// `find` taken literally, anchored at each edge that is a letter or digit, or `_` when `underscoreIsWordCharacter`.
-        case literalWord(underscoreIsWordCharacter: Bool)
-        /// As `literalWord(underscoreIsWordCharacter: false)`, and a composed "é" also matches a decomposed one, as `substring` does.
+        /// `find` taken literally, anchored at each edge that is a letter, mark, digit or `_`.
+        case literalWord
+        /// Like `literalWord` without `_` as a word character, and a composed "é" also matches a decomposed one, as `substring` does.
         case wholeWord
         /// `find` is a regular expression and `replace` a template.
         case regex
@@ -39,8 +39,8 @@ package struct ReplacementRule: Sendable {
             return CompiledReplacement(rule: self, regex: nil)
         case .regex:
             return RegexCache.shared.regex(find, caseSensitive: caseSensitive).map { CompiledReplacement(rule: self, regex: $0) }
-        case .literalWord(let underscoreIsWordCharacter):
-            return compiledWord(underscoreIsWordCharacter: underscoreIsWordCharacter, canonicallyEquivalent: false)
+        case .literalWord:
+            return compiledWord(underscoreIsWordCharacter: true, canonicallyEquivalent: false)
         case .wholeWord:
             return compiledWord(underscoreIsWordCharacter: false, canonicallyEquivalent: true)
         }
@@ -48,9 +48,8 @@ package struct ReplacementRule: Sendable {
 
     private func compiledWord(underscoreIsWordCharacter: Bool, canonicallyEquivalent: Bool) -> CompiledReplacement? {
         guard let first = find.first, let last = find.last else { return nil }
-        let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber || (underscoreIsWordCharacter && $0 == "_") }
-        let wordClass = underscoreIsWordCharacter ? "[\\p{L}\\p{N}_]" : "[\\p{L}\\p{N}]"
-        let edgeClass = canonicallyEquivalent ? "[\\p{L}\\p{N}\\p{M}]" : wordClass
+        let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber || $0.unicodeScalars.first?.properties.generalCategory == .nonspacingMark || (underscoreIsWordCharacter && $0 == "_") }
+        let edgeClass = underscoreIsWordCharacter ? "[\\p{L}\\p{M}\\p{N}_]" : "[\\p{L}\\p{M}\\p{N}]"
         // An anchor on a punctuation edge ("...", "(c)") could never match next to a letter, so only word edges get one.
         let lead = isWord(first) ? "(?<!\(edgeClass))" : ""
         let trail = isWord(last) ? "(?!\(edgeClass))" : ""
@@ -89,6 +88,13 @@ package struct CompiledReplacement: Sendable {
     /// For a replacement written afresh on each use, such as a snippet's placeholders: the pattern stays compiled.
     package func apply(to text: String, replacement: String) -> String {
         apply(to: text, template: Self.template(for: replacement, match: rule.match))
+    }
+
+    package func hasMatch(in text: String) -> Bool {
+        guard let regex else {
+            return text.range(of: rule.find, options: rule.caseSensitive ? [] : [.caseInsensitive]) != nil
+        }
+        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     private func apply(to text: String, template: String) -> String {

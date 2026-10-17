@@ -314,6 +314,54 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "setMockDictationTarget",
+                area: .test,
+                summary: "Pins the app (and browser URL) the next dictation takes are bound to, so per-app workflows run without a real frontmost app. Omit bundleID to go back to the real frontmost app. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "bundleID", kind: .string(), required: false, summary: "Bundle id of the pinned app"),
+                    .init(name: "appName", kind: .string(), required: false, summary: "Display name; the {{APP}} placeholder expands to it"),
+                    .init(name: "url", kind: .string(), required: false, summary: "Browser URL the pinned app shows"),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    guard let bundleID = try args.optionalString("bundleID") else {
+                        ctx.model.dictationController.targetReader = { await DictationController.readTarget(workflows: $0) }
+                        return .object(["pinned": .bool(false)])
+                    }
+                    let target = DictationTarget(
+                        processID: 1,
+                        bundleID: bundleID,
+                        appName: try args.optionalString("appName"),
+                        url: try args.optionalString("url").flatMap(URL.init(string:))
+                    )
+                    ctx.model.dictationController.targetReader = { _ in target }
+                    return .object(["pinned": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "getDictationResolution",
+                area: .test,
+                summary: "The prompt, language and insertion the next dictation take would use for the app it is bound to, field by field. Test-mode only.",
+                kind: .sync,
+                handler: { _, ctx in
+                    try requireTestMode(ctx)
+                    let workflows = ctx.model.dictationWorkflows()
+                    let target = await ctx.model.dictationController.targetReader(workflows)
+                    let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
+                    return .object([
+                        "bundleID": target?.bundleID.map { .string($0) } ?? .null,
+                        "appName": target?.appName.map { .string($0) } ?? .null,
+                        "url": target?.url.map { .string($0.absoluteString) } ?? .null,
+                        "promptID": resolved.promptID.map { .string($0) } ?? .null,
+                        "language": resolved.language.map { .string($0) } ?? .null,
+                        "insertion": .string((resolved.insertion ?? .paste).rawValue),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "getLastInsertedText",
                 area: .test,
                 summary: "Returns the captured-insertion buffer. Test-mode only.",

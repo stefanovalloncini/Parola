@@ -128,6 +128,10 @@ final class DictationController {
         let pipeline = configuration.pipeline
         let hotkey = hotkeyFactory?(configuration.hotkeyKeyCode, configuration.hotkeyModifiers)
             ?? Self.hotkeyMonitor(for: configuration)
+        let reader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { [weak self] workflows in
+            guard let current = await self?.targetReader else { return nil }
+            return await current(workflows)
+        }
         // Own session so a stop never queues behind a file job; it outlives restarts.
         let recorder = recorderFactory?(configuration) ?? MicDictationRecorder(
             model: pipeline.modelName,
@@ -141,7 +145,8 @@ final class DictationController {
                 Task { @MainActor in self?.appModel?.modelResidency.retryPendingUnloads() }
             },
             workflowResolver: { @Sendable workflows in
-                await Self.resolveWorkflow(in: workflows)
+                guard let target = await reader(workflows) else { return nil }
+                return DictationWorkflowMap.resolve(in: workflows, bundleID: target.bundleID, url: target.url)
             },
             downloadProgress: { [weak self] fraction in
                 Task { @MainActor in self?.noteModelDownloadProgress(fraction) }
@@ -173,7 +178,6 @@ final class DictationController {
         } else {
             provider = nil
         }
-        let reader = targetReader
         coordinatorGeneration += 1
         let generation = coordinatorGeneration
         let coord = DictationCoordinator(
@@ -581,17 +585,11 @@ final class DictationController {
         }
         return DictationTarget(processID: app.0, bundleID: app.1, appName: app.2, url: url)
     }
+}
 
-    static func resolveWorkflow(in workflows: [String: [DictationWorkflow]]) async -> DictationWorkflow? {
-        let bundleID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-        guard let bundleID else { return nil }
-        let url: URL?
-        if DictationWorkflowMap.hasURLRules(in: workflows, for: bundleID) {
-            url = await BrowserURLResolver.shared.currentURL(for: bundleID)
-        } else {
-            url = nil
-        }
-        return DictationWorkflowMap.select(in: workflows, for: bundleID, url: url)
+struct WorkspaceTargetReader: DictationTargetReader {
+    func currentTarget(workflows: [String: [DictationWorkflow]]) async -> DictationTarget? {
+        await DictationController.readTarget(workflows: workflows)
     }
 }
 

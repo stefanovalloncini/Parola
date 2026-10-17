@@ -1,27 +1,54 @@
-import AppKit
 import Foundation
 import ParolaCore
-import ParolaDictation
 
-struct DictationOverrideEntry: Sendable {
-    let prompt: Prompt
-    let urlPattern: String?
+/// Reads the frontmost app, and its browser URL when a rule for that app needs one.
+public protocol DictationTargetReader: Sendable {
+    func currentTarget(workflows: [String: [DictationWorkflow]]) async -> DictationTarget?
 }
 
-struct PromptDictationProcessor: TextPostProcessor {
-    let defaultPrompt: Prompt?
-    let overrides: [String: [DictationOverrideEntry]]
-    let triggerPrompts: [Prompt]
-    var contextProvider: DictationContextProvider?
-    let contextConfig: DictationContextConfig
-    let language: String?
-    let urlResolver: (@Sendable @MainActor (String) async -> URL?)?
-    let cleanupTimeout: Duration
-    let cleanupRunner: @Sendable (Prompt, String) async -> String?
-    var target: DictationTarget?
-    var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
+struct NoTargetReader: DictationTargetReader {
+    func currentTarget(workflows: [String: [DictationWorkflow]]) async -> DictationTarget? { nil }
+}
 
-    func targeting(_ target: DictationTarget?) -> PromptDictationProcessor {
+public struct PromptDictationProcessor: TextPostProcessor {
+    public let defaultPrompt: Prompt?
+    public let workflows: [String: [DictationWorkflow]]
+    public let triggerPrompts: [Prompt]
+    public var contextProvider: DictationContextProvider?
+    public let contextConfig: DictationContextConfig
+    public let language: String?
+    public let targetReader: any DictationTargetReader
+    public let cleanupTimeout: Duration
+    public let cleanupRunner: @Sendable (Prompt, String) async -> String?
+    public let promptLookup: @Sendable (String) -> Prompt?
+    public var target: DictationTarget?
+    public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
+
+    public init(
+        defaultPrompt: Prompt?,
+        workflows: [String: [DictationWorkflow]] = [:],
+        triggerPrompts: [Prompt] = [],
+        contextProvider: DictationContextProvider? = nil,
+        contextConfig: DictationContextConfig = DictationContextConfig(),
+        language: String? = nil,
+        targetReader: (any DictationTargetReader)? = nil,
+        cleanupTimeout: Duration = .seconds(20),
+        promptLookup: (@Sendable (String) -> Prompt?)? = nil,
+        cleanupRunner: (@Sendable (Prompt, String) async -> String?)? = nil
+    ) {
+        self.defaultPrompt = defaultPrompt
+        self.workflows = workflows
+        self.triggerPrompts = triggerPrompts
+        self.contextProvider = contextProvider
+        self.contextConfig = contextConfig
+        self.language = language
+        self.targetReader = targetReader ?? NoTargetReader()
+        self.cleanupTimeout = cleanupTimeout
+        self.promptLookup = promptLookup ?? Self.builtInPrompt
+        self.cleanupRunner = cleanupRunner ?? Self.onDeviceCleanup
+    }
+
+    public func targeting(_ target: DictationTarget?) -> PromptDictationProcessor {
         var copy = self
         copy.target = target
         if contextProvider != nil, let target, let scopedContext {
@@ -30,26 +57,8 @@ struct PromptDictationProcessor: TextPostProcessor {
         return copy
     }
 
-    init(
-        defaultPrompt: Prompt?,
-        overrides: [String: [DictationOverrideEntry]],
-        triggerPrompts: [Prompt] = [],
-        contextProvider: DictationContextProvider? = nil,
-        contextConfig: DictationContextConfig = DictationContextConfig(),
-        language: String? = nil,
-        urlResolver: (@Sendable @MainActor (String) async -> URL?)? = nil,
-        cleanupTimeout: Duration = .seconds(20),
-        cleanupRunner: (@Sendable (Prompt, String) async -> String?)? = nil
-    ) {
-        self.defaultPrompt = defaultPrompt
-        self.overrides = overrides
-        self.triggerPrompts = triggerPrompts
-        self.contextProvider = contextProvider
-        self.contextConfig = contextConfig
-        self.language = language
-        self.urlResolver = urlResolver ?? { bundleID in await BrowserURLResolver.shared.currentURL(for: bundleID) }
-        self.cleanupTimeout = cleanupTimeout
-        self.cleanupRunner = cleanupRunner ?? Self.onDeviceCleanup
+    private static let builtInPrompt: @Sendable (String) -> Prompt? = { id in
+        UUID(uuidString: id).flatMap { uuid in Prompt.builtIns.first { $0.id == uuid } }
     }
 
     private static let onDeviceCleanup: @Sendable (Prompt, String) async -> String? = { prompt, input in
@@ -59,18 +68,20 @@ struct PromptDictationProcessor: TextPostProcessor {
 
     /// Spoken-punctuation and capitalization cleanup that feeds the LLM. Never applied on
     /// the promptless "Voice" path, which inserts the transcript exactly as spoken.
-    static func rewritten(_ text: String, language: String?) -> String {
+    public static func rewritten(_ text: String, language: String?) -> String {
         SentenceCapitalizer.applyTo(PronounCapitalizer.applyTo(VoiceCommands.applyTo(text, language: language), language: language))
     }
 
-    func process(_ text: String) async -> String {
-        let frontmost: (bundleID: String?, name: String?)
+    public func process(_ text: String) async -> String {
+        let frontmost: DictationTarget?
         if let target {
-            frontmost = (target.bundleID, target.appName)
+            frontmost = target
         } else {
-            frontmost = await frontmostAppContext()
+            frontmost = await targetReader.currentTarget(workflows: workflows)
         }
-        let basePrompt: Prompt? = await selectOverridePrompt(bundleID: frontmost.bundleID) ?? defaultPrompt
+        let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: frontmost?.bundleID, url: frontmost?.url)
+        let basePrompt = resolved.promptID.flatMap(promptLookup) ?? defaultPrompt
+        let language = resolved.language ?? language
 
         let detector = TriggerWordDetector()
         let triggered = detector.detect(text, against: triggerPrompts)
@@ -88,7 +99,7 @@ struct PromptDictationProcessor: TextPostProcessor {
         }
         let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language)
         let context = await gatheredContext()
-        let situated = contextualizing(prompt, with: frontmost.name, context: context)
+        let situated = contextualizing(prompt, with: frontmost?.appName, context: context)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout) { await runner(situated, input) }
         if let cleaned = result ?? nil {
@@ -98,36 +109,12 @@ struct PromptDictationProcessor: TextPostProcessor {
         return input
     }
 
-    func selectOverridePrompt(bundleID: String?) async -> Prompt? {
-        guard let bundleID, let entries = overrides[bundleID], !entries.isEmpty else { return nil }
-        let hasURLRule = entries.contains { !($0.urlPattern ?? "").isEmpty }
-        let url: URL? = hasURLRule ? (target != nil ? target?.url : await resolveURL(bundleID: bundleID)) : nil
-        if let url, let match = entries.first(where: { entry in
-            guard let pattern = entry.urlPattern, !pattern.isEmpty else { return false }
-            return matches(pattern: pattern, url: url)
-        }) {
-            return match.prompt
-        }
-        return entries.first(where: { ($0.urlPattern ?? "").isEmpty })?.prompt
-    }
-
-    @MainActor
-    private func resolveURL(bundleID: String) async -> URL? {
-        await urlResolver?(bundleID)
-    }
-
-    private func matches(pattern: String, url: URL) -> Bool {
-        let needle = pattern.lowercased()
-        if let host = url.host?.lowercased(), host.contains(needle) { return true }
-        return url.absoluteString.lowercased().contains(needle)
-    }
-
     private func gatheredContext() async -> DictationContext {
         guard let contextProvider, !contextConfig.isAllDisabled else { return .empty }
         return await contextProvider.gather(contextConfig, timeout: .milliseconds(1500))
     }
 
-    func contextualizing(_ prompt: Prompt, with appName: String?, context: DictationContext) -> Prompt {
+    public func contextualizing(_ prompt: Prompt, with appName: String?, context: DictationContext) -> Prompt {
         guard prompt.useSystemInstructions else { return prompt }
         var copy = prompt
         var prefixLines: [String] = []
@@ -141,11 +128,5 @@ struct PromptDictationProcessor: TextPostProcessor {
         if prefixLines.isEmpty { return prompt }
         copy.instructions = prefixLines.joined(separator: "\n\n") + "\n\n" + prompt.instructions
         return copy
-    }
-
-    @MainActor
-    private func frontmostAppContext() async -> (bundleID: String?, name: String?) {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return (nil, nil) }
-        return (app.bundleIdentifier, app.localizedName)
     }
 }

@@ -10,9 +10,9 @@ private enum LegacyEngines {
             guard rule.enabled, !rule.from.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             let escaped = NSRegularExpression.escapedPattern(for: rule.from)
             guard !escaped.isEmpty, let first = rule.from.first, let last = rule.from.last else { return nil }
-            let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber }
-            let lead = isWord(first) ? "(?<![\\p{L}\\p{N}])" : ""
-            let trail = isWord(last) ? "(?![\\p{L}\\p{N}])" : ""
+            let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber || $0 == "_" }
+            let lead = isWord(first) ? "(?<![\\p{L}\\p{M}\\p{N}_])" : ""
+            let trail = isWord(last) ? "(?![\\p{L}\\p{M}\\p{N}_])" : ""
             var options: NSRegularExpression.Options = []
             if !rule.caseSensitive { options.insert(.caseInsensitive) }
             guard let regex = try? NSRegularExpression(pattern: "\(lead)\(escaped)\(trail)", options: options) else { return nil }
@@ -29,8 +29,8 @@ private enum LegacyEngines {
         guard let first = trigger.first, let last = trigger.last else { return text }
         let escaped = NSRegularExpression.escapedPattern(for: trigger)
         let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber || $0 == "_" }
-        let lead = isWord(first) ? "(?<![\\p{L}\\p{N}_])" : ""
-        let trail = isWord(last) ? "(?![\\p{L}\\p{N}_])" : ""
+        let lead = isWord(first) ? "(?<![\\p{L}\\p{M}\\p{N}_])" : ""
+        let trail = isWord(last) ? "(?![\\p{L}\\p{M}\\p{N}_])" : ""
         guard let regex = try? NSRegularExpression(pattern: "\(lead)\(escaped)\(trail)", options: [.caseInsensitive]) else {
             return text
         }
@@ -149,7 +149,7 @@ struct ReplacementRuleTests {
 
     @Test("each surface keeps its own word edges and case rules")
     func surfacesKeepTheirDifferences() async {
-        #expect(CorrectionRuleSet(rules: [CorrectionRule(from: "foo", to: "X")]).apply(to: "foo_bar food") == "X_bar food")
+        #expect(CorrectionRuleSet(rules: [CorrectionRule(from: "foo", to: "X")]).apply(to: "foo_bar food") == "foo_bar food")
         #expect(await SnippetExpander(snippets: [Snippet(trigger: "foo", replacement: "X")]).process("foo_bar food foo") == "foo_bar food X")
         let literal = [FindReplaceRule(find: "foo", replace: "X")]
         let segment = [TranscriptSegment(id: 0, start: 0, end: 1, text: "foo_bar food")]

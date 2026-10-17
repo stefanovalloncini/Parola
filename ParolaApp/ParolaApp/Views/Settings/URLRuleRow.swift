@@ -29,7 +29,7 @@ struct URLRuleRow: View {
                 .axLeaf("URLRule.TextField.Pattern")
 
             Picker("Cleanup prompt", selection: promptBinding) {
-                Text("Default prompt").tag("")
+                Text("Same as app").tag("")
                 ForEach(Prompt.builtIns) { prompt in
                     Text(prompt.name).tag(prompt.id.uuidString)
                 }
@@ -40,7 +40,7 @@ struct URLRuleRow: View {
             .axLeaf("URLRule.Picker.Prompt")
 
             Picker("Language", selection: languageBinding) {
-                Text("Default language").tag("")
+                Text("Same as app").tag("")
                 ForEach(WorkflowLanguageOptions.options, id: \.code) { option in
                     Text(option.name).tag(option.code)
                 }
@@ -51,8 +51,9 @@ struct URLRuleRow: View {
             .axLeaf("URLRule.Picker.Language")
 
             Picker("Insert with", selection: insertionBinding) {
-                Text("Paste").tag(DictationInsertionMode.paste)
-                Text("Keystrokes").tag(DictationInsertionMode.keystroke)
+                Text("Same as app").tag(DictationInsertionMode?.none)
+                Text("Paste").tag(DictationInsertionMode?.some(.paste))
+                Text("Keystrokes").tag(DictationInsertionMode?.some(.keystroke))
             }
             .labelsHidden()
             .pickerStyle(.menu)
@@ -104,13 +105,11 @@ struct URLRuleRow: View {
         )
     }
 
-    private var insertionBinding: Binding<DictationInsertionMode> {
+    private var insertionBinding: Binding<DictationInsertionMode?> {
         Binding(
-            get: { rule.insertion ?? .paste },
+            get: { rule.insertion },
             set: { newValue in
-                model.updateDictationURLRule(for: app.bundleID, at: index) {
-                    $0.insertion = (newValue == .paste) ? nil : newValue
-                }
+                model.updateDictationURLRule(for: app.bundleID, at: index) { $0.insertion = newValue }
             }
         )
     }

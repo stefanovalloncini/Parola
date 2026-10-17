@@ -554,7 +554,7 @@ public actor DictationCoordinator {
             let trimmed = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty, jobs[id] != nil {
                 let processed = await bound.postProcessor.process(trimmed)
-                let final = SnippetMarker.stripped(processed).trimmingCharacters(in: .whitespacesAndNewlines)
+                let final = processed.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !final.isEmpty, jobs[id] != nil {
                     try await bound.inserter.insert(final)
                 }

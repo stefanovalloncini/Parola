@@ -8,7 +8,7 @@ private final class ResolverProbe: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     var calls: Int { lock.withLock { count } }
-    func resolve() async -> DictationWorkflow? {
+    func resolve() async -> ResolvedWorkflow? {
         lock.withLock { count += 1 }
         return nil
     }
@@ -18,8 +18,8 @@ private final class InsertClock: TextInserter, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String] = []
     var texts: [String] { lock.withLock { items } }
-    let resolve: @Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?
-    init(resolve: @escaping @Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?) { self.resolve = resolve }
+    let resolve: @Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?
+    init(resolve: @escaping @Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?) { self.resolve = resolve }
     func insert(_ text: String) async throws {
         _ = await resolve([:])
         lock.withLock { items.append(text) }
@@ -50,7 +50,7 @@ struct DictationReleasePathTests {
     private func release(
         streaming: Bool, probe: ResolverProbe
     ) async throws -> (atRelease: Int, resolutions: Int, text: [String]) {
-        let resolver: @Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow? = { _ in await probe.resolve() }
+        let resolver: @Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow? = { _ in await probe.resolve() }
         let recorder = MicDictationRecorder(
             model: streaming ? "openai_whisper-large-v3_turbo" : nil,
             language: nil,

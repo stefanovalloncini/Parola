@@ -76,20 +76,44 @@ public enum GlobalFindReplace {
         rules: [FindReplaceRule],
         to segments: [TranscriptSegment]
     ) -> [TranscriptSegment] {
-        let active = rules.filter(\.enabled).map(\.replacementRule).filter { !$0.isBlank }
-        guard !active.isEmpty else { return segments }
-        // A regex that doesn't compile changes nothing, but its segments are still tidied below.
-        let compiled = active.compactMap { $0.compiled() }
+        let set = FindReplaceRuleSet(rules: rules)
+        guard !set.isEmpty else { return segments }
         return segments.compactMap { seg in
             var copy = seg
-            let replaced = compiled.reduce(seg.text) { current, rule in
-                rule.apply(to: current)
-            }
-            copy.text = replaced.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            copy.text = set.tidied(set.replacing(in: seg.text))
             guard !copy.text.isEmpty else { return nil }
             if copy.text != seg.text { copy.words = nil }
             return copy
         }
+    }
+}
+
+/// The enabled rules compiled once, for text that arrives one utterance at a time.
+public struct FindReplaceRuleSet: Sendable {
+    private let compiled: [CompiledReplacement]
+    private let hasActiveRules: Bool
+
+    public init(rules: [FindReplaceRule]) {
+        let active = rules.filter(\.enabled).map(\.replacementRule).filter { !$0.isBlank }
+        hasActiveRules = !active.isEmpty
+        // A regex that doesn't compile changes nothing, but its text is still tidied.
+        compiled = active.compactMap { $0.compiled() }
+    }
+
+    public var isEmpty: Bool { !hasActiveRules }
+
+    func replacing(in text: String) -> String {
+        compiled.reduce(text) { $1.apply(to: $0) }
+    }
+
+    func tidied(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    /// Leaves text no rule touched exactly as it came, so line breaks in it survive.
+    public func apply(to text: String) -> String {
+        let replaced = replacing(in: text)
+        return replaced == text ? text : tidied(replaced)
     }
 }
 

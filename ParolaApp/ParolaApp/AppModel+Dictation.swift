@@ -362,25 +362,15 @@ extension AppModel {
         return Prompt.builtIns.first { $0.id == uuid }
     }
 
-    private func currentDictationOverrides() -> [String: [DictationOverrideEntry]] {
-        var out: [String: [DictationOverrideEntry]] = [:]
-        for (bundleID, workflows) in dictationWorkflows() {
-            let entries: [DictationOverrideEntry] = workflows.compactMap { workflow in
-                guard let promptID = workflow.promptID,
-                      let uuid = UUID(uuidString: promptID),
-                      let prompt = Prompt.builtIns.first(where: { $0.id == uuid }) else {
-                    return nil
-                }
-                return DictationOverrideEntry(prompt: prompt, urlPattern: workflow.urlPattern)
-            }
-            if !entries.isEmpty { out[bundleID] = entries }
-        }
-        return out
-    }
-
     nonisolated static func dictationProcessor(for target: DictationTarget?, pieces: DictationProcessorPieces) -> any TextPostProcessor {
         let prompt = pieces.prompt.targeting(target)
-        let chain = pieces.before + [prompt] + pieces.after
+        var chain = pieces.before
+        if let snippets = pieces.snippets {
+            chain.append(target.map {
+                snippets.targeting(appName: $0.appName, selectionSource: MacContextSource(targetProcessID: $0.processID))
+            } ?? snippets)
+        }
+        chain.append(prompt)
         return chain.count == 1 ? prompt : CompositePostProcessor(chain)
     }
 
@@ -395,11 +385,12 @@ extension AppModel {
             : DictationContextProvider(source: MacContextSource())
         var prompt = PromptDictationProcessor(
             defaultPrompt: currentDictationCleanupPrompt(),
-            overrides: currentDictationOverrides(),
+            workflows: dictationWorkflows(),
             triggerPrompts: cachedDictationTriggerPrompts,
             contextProvider: contextProvider,
             contextConfig: contextConfig,
             language: selectedLanguage,
+            targetReader: WorkspaceTargetReader(),
             cleanupRunner: dictationCleanupRunner()
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
@@ -410,15 +401,12 @@ extension AppModel {
         if correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
             before.append(CorrectionRuleSet(rules: correctionRules))
         }
-        if snippets.contains(where: { $0.enabled }) {
-            before.append(makeSnippetExpander())
+        let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
+        if !findReplace.isEmpty {
+            before.append(findReplace)
         }
-        var after: [any TextPostProcessor] = []
-        // Deferred snippets expand after cleanup so {{CLIPBOARD}}/{{TIME}} read insert-time state.
-        if snippets.contains(where: { $0.enabled && $0.expandAtInsert }) {
-            after.append(makeSnippetExpander().deferredOnly())
-        }
-        return DictationProcessorPieces(prompt: prompt, before: before, after: after)
+        let expander = snippets.contains(where: { $0.enabled }) ? makeSnippetExpander() : nil
+        return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
     }
 
     func dictationPipelineConfiguration() -> DictationPipelineConfiguration {
@@ -435,8 +423,8 @@ extension AppModel {
             postProcessor: Self.dictationProcessor(for: nil, pieces: pieces),
             pasteDelayMs: pasteDelay,
             bind: { target in
-                let workflow = target?.bundleID.flatMap { DictationWorkflowMap.select(in: workflows, for: $0, url: target?.url) }
-                let typed = (workflow?.insertion ?? .paste) == .keystroke
+                let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
+                let typed = (resolved.insertion ?? .paste) == .keystroke
                 let base: any TextInserter = typed ? KeystrokeTextInserter() : ClipboardPasteInserter()
                 return DictationTakeBinding(
                     postProcessor: Self.dictationProcessor(for: target, pieces: pieces),
@@ -495,7 +483,7 @@ extension AppModel {
 struct DictationProcessorPieces: Sendable {
     let prompt: PromptDictationProcessor
     let before: [any TextPostProcessor]
-    let after: [any TextPostProcessor]
+    let snippets: SnippetExpander?
 }
 
 struct DictationNoProcessing: TextPostProcessor {

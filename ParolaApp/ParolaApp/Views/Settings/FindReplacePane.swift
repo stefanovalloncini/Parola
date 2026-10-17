@@ -50,7 +50,7 @@ struct FindReplacePane: View {
                 }
             }
 
-            SettingHelper(text: "Term packs add curated rules in one click.")
+            SettingHelper(text: "Rules apply to transcripts and to dictation. Term packs add curated rules in one click.")
             ResetPaneButton(scope: .findReplace)
         }
         .alert(

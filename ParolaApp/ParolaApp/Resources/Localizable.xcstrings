@@ -18158,17 +18158,6 @@
         }
       }
     },
-    "Term packs add curated rules in one click.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I term pack aggiungono regole curate con un click."
-          }
-        }
-      }
-    },
     "Termini tecnici (Italiano)": {
       "extractionState": "manual",
       "localizations": {
@@ -18920,17 +18909,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Queste cartelle non sono nel catalogo modelli corrente — di solito sono residui di vecchie versioni. Sicure da cancellare."
-          }
-        }
-      }
-    },
-    "These placeholders expand in the replacement text: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}}": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nel testo sostitutivo questi placeholder vengono espansi: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}}"
           }
         }
       }
@@ -21062,17 +21040,6 @@
         }
       }
     },
-    "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, URL rules win over the app's own row.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando l'app in primo piano corrisponde, la dettatura usa queste regole. Il prompt pulisce il testo dopo la trascrizione; la lingua orienta il motore prima. Nei browser supportati, le regole URL hanno la precedenza sulla riga dell'app."
-          }
-        }
-      }
-    },
     "When the note exists": {
       "extractionState": "manual",
       "localizations": {
@@ -22730,6 +22697,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "In attesa della voce, frase %1$lld di %2$lld"
+          }
+        }
+      }
+    },
+    "Same as app": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come l'app"
+          }
+        }
+      }
+    },
+    "Rules apply to transcripts and to dictation. Term packs add curated rules in one click.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le regole valgono per le trascrizioni e per la dettatura. I term pack aggiungono regole pronte in un clic."
+          }
+        }
+      }
+    },
+    "These placeholders expand in the replacement text: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}} · {{APP}} · {{SELECTION}}": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nel testo sostitutivo questi placeholder vengono espansi: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}} · {{APP}} · {{SELECTION}}"
+          }
+        }
+      }
+    },
+    "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, a URL rule wins over the app's row, and each field left at “Same as app” follows the app's row.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando l'app in primo piano corrisponde, la dettatura usa queste regole. Il prompt pulisce il testo dopo la trascrizione; la lingua orienta il motore prima. Nei browser supportati, una regola URL ha la precedenza sulla riga dell'app, e ogni campo lasciato su «Come l'app» segue la riga dell'app."
           }
         }
       }

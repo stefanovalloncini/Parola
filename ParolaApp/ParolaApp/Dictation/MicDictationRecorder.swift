@@ -13,7 +13,7 @@ actor MicDictationRecorder: DictationRecorder {
     }
 
     private let defaults: Settings
-    private let workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?)?
+    private let workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?)?
     private let downloadProgress: (@Sendable (Double) -> Void)?
     private var partialContinuations: [UUID: AsyncStream<String>.Continuation] = [:]
 
@@ -36,7 +36,7 @@ actor MicDictationRecorder: DictationRecorder {
         workflows: [String: [DictationWorkflow]] = [:],
         session: TranscriptionSession? = nil,
         onRunEnded: (@Sendable () -> Void)? = nil,
-        workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?)? = nil,
+        workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?)? = nil,
         downloadProgress: (@Sendable (Double) -> Void)? = nil,
         clock: any Clock<Duration> = ContinuousClock(),
         makeStreamingSession: (@Sendable () -> any StreamingTranscriber)? = nil,
@@ -179,7 +179,7 @@ actor MicDictationRecorder: DictationRecorder {
 
 private actor MicTake {
     private let settings: MicDictationRecorder.Settings
-    private let workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?)?
+    private let workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?)?
     private let downloadProgress: (@Sendable (Double) -> Void)?
     private let fallbackSession: TranscriptionSession
     private let clock: any Clock<Duration>
@@ -202,7 +202,7 @@ private actor MicTake {
 
     init(
         settings: MicDictationRecorder.Settings,
-        workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> DictationWorkflow?)?,
+        workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?)?,
         downloadProgress: (@Sendable (Double) -> Void)?,
         fallbackSession: TranscriptionSession,
         clock: any Clock<Duration>,
@@ -248,8 +248,8 @@ private actor MicTake {
             effectiveLanguage = settings.language
             return
         }
-        let workflow = await resolver(settings.workflows)
-        if let override = workflow?.language, !override.isEmpty {
+        let resolved = await resolver(settings.workflows)
+        if let override = resolved?.language, !override.isEmpty {
             effectiveLanguage = override
         } else {
             effectiveLanguage = settings.language

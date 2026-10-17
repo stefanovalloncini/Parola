@@ -201,8 +201,9 @@ struct DictationTargetTests {
         let used = OSAllocatedUnfairLock<[String]>(initialState: [])
         let template = PromptDictationProcessor(
             defaultPrompt: nil,
-            overrides: ["com.mail": [DictationOverrideEntry(prompt: mail, urlPattern: nil)],
-                        "com.chat": [DictationOverrideEntry(prompt: chat, urlPattern: nil)]],
+            workflows: ["com.mail": [DictationWorkflow(promptID: mail.id.uuidString)],
+                        "com.chat": [DictationWorkflow(promptID: chat.id.uuidString)]],
+            promptLookup: { id in [mail, chat].first { $0.id.uuidString == id } },
             cleanupRunner: { prompt, input in
                 used.withLock { $0.append(prompt.name) }
                 return input
@@ -275,7 +276,6 @@ struct DictationContextScopeTests {
         let seen = OSAllocatedUnfairLock<[String]>(initialState: [])
         var template = PromptDictationProcessor(
             defaultPrompt: Prompt(name: "Cleanup", instructions: "clean"),
-            overrides: [:],
             contextProvider: DictationContextProvider(source: ScopedSource(pid: 999)),
             contextConfig: DictationContextConfig(selectionEnabled: true, screenEnabled: true),
             cleanupRunner: { prompt, input in
@@ -303,7 +303,7 @@ struct DictationContextScopeTests {
         )
         try await inserter.insert("dictated")
 
-        let snippet = NSPasteboardClipboardReader(pasteboardName: pasteboard.name).currentText()
+        let snippet = await NSPasteboardClipboardReader(pasteboardName: pasteboard.name).currentText()
         let context = await MacContextSource(clipboardName: pasteboard.name).clipboardContents()
 
         #expect(snippet == "mine")

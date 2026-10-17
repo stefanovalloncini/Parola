@@ -55,6 +55,6 @@ public struct CorrectionRuleSet: TextPostProcessor, Sendable {
 extension CorrectionRule {
     /// Literal and word-bounded, where `_` is not a word character.
     var replacementRule: ReplacementRule {
-        ReplacementRule(find: from, replace: to, match: .literalWord(underscoreIsWordCharacter: false), caseSensitive: caseSensitive)
+        ReplacementRule(find: from, replace: to, match: .literalWord, caseSensitive: caseSensitive)
     }
 }

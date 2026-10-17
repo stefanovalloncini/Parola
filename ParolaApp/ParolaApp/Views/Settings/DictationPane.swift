@@ -177,7 +177,7 @@ struct DictationPane: View {
             .axLeaf("Dictation.Button.AddApp")
             Spacer()
         }
-        SettingHelper(text: "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, URL rules win over the app's own row.")
+        SettingHelper(text: "When the frontmost app matches, dictation uses these overrides. Prompt cleans up the text after transcription; language hints the engine before it. In supported browsers, a URL rule wins over the app's row, and each field left at “Same as app” follows the app's row.")
     }
 
     private var enableDescription: String {

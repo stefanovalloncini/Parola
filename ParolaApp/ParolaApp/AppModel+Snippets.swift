@@ -61,7 +61,8 @@ extension AppModel {
     func makeSnippetExpander() -> SnippetExpander {
         SnippetExpander(
             snippets: snippets,
-            clipboard: NSPasteboardClipboardReader()
+            clipboard: NSPasteboardClipboardReader(),
+            selectionSource: MacContextSource()
         )
     }
 }
@@ -69,7 +70,7 @@ extension AppModel {
 struct NSPasteboardClipboardReader: ClipboardReader {
     var pasteboardName: NSPasteboard.Name = .general
 
-    func currentText() -> String? {
+    func currentText() async -> String? {
         PendingPasteRestores.userText(on: pasteboardName)
     }
 }

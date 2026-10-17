@@ -43,7 +43,7 @@ struct SnippetsPane: View {
             } footer: {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     Text("Triggers fire on dictated text only; matching is case-insensitive and word-bounded.")
-                    Text("These placeholders expand in the replacement text: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}}")
+                    Text("These placeholders expand in the replacement text: {{DATE}} · {{TIME}} · {{ISODATE}} · {{CLIPBOARD}} · {{APP}} · {{SELECTION}}")
                 }
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

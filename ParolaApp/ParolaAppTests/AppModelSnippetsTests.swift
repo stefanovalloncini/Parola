@@ -59,18 +59,6 @@ struct AppModelSnippetsTests {
         #expect(output == "ty")
     }
 
-    @Test("makeSnippetExpander defers expand-at-insert snippets to the deferred pass")
-    func expanderDefersInsertSnippets() async {
-        let model = makeModel()
-        model.snippets = [Snippet(trigger: "now", replacement: "later", expandAtInsert: true)]
-
-        let immediate = await model.makeSnippetExpander().process("now")
-        #expect(immediate == "now")
-
-        let deferred = await model.makeSnippetExpander().deferredOnly().process("now")
-        #expect(deferred == "later")
-    }
-
     @Test("setting correction rules persists them under the corrections key")
     func correctionRulesPersist() {
         let model = makeModel()

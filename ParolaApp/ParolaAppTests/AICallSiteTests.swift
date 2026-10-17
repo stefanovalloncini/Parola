@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import ParolaCore
+import ParolaDictation
 @testable import Parola
 import ParolaTestSupport
 
@@ -166,7 +167,6 @@ struct AICallSiteTests {
 
             let processor = PromptDictationProcessor(
                 defaultPrompt: Prompt.builtIns.first { $0.name == "Cleanup" },
-                overrides: [:],
                 cleanupRunner: model.dictationCleanupRunner()
             )
             let cleaned = await processor.process("ciao")
