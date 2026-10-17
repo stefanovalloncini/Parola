@@ -6333,7 +6333,7 @@ final class AppModel {
     // MARK: - Transcript pane mode
 
     var transcriptPaneMode: TranscriptPaneMode = .transcript
-    var windowWidthTierForReading = NowReadingWidth.wide
+    let toolbarFit = ToolbarFitModel()
 
     // MARK: - Burn subtitles into video
 

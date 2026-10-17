@@ -6,20 +6,14 @@ struct SessionCapsule: View {
     let take: RecordingSession
     @Environment(AppModel.self) private var model
     @State private var isOnScreen = true
-    @State private var showsMeter: Bool?
 
     nonisolated static let height: CGFloat = 36
-    nonisolated static let meterMinimumWindowWidth: CGFloat = 1000
 
     /// What VoiceOver reads for the time: what the take is doing, then its length in words.
     nonisolated static func label(
         for take: RecordingSession, now: Date, bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> String {
         TakeRemote.spokenStatus(for: take, at: now, bundle: bundle, locale: locale)
-    }
-
-    nonisolated static func showsMeter(windowWidth: CGFloat) -> Bool {
-        windowWidth >= meterMinimumWindowWidth
     }
 
     /// The Stage has its own clock and Stop, so the toolbar leaves the take to it.
@@ -30,13 +24,12 @@ struct SessionCapsule: View {
     var body: some View {
         SessionCapsuleFace(
             take: take,
-            showsMeter: showsMeter ?? Self.showsMeter(windowWidth: model.mainWindow?.frame.width ?? 0),
+            showsMeter: model.toolbarFit.tier.showsMeter,
             isOnScreen: isOnScreen,
             showStage: { model.showStage() },
             stop: { TakeRemote.stopOrCancel(model, cancels: $0) }
         )
         .background(WindowShownReader { isOnScreen = $0 })
-        .background(WindowWidthReader { showsMeter = Self.showsMeter(windowWidth: $0) })
     }
 }
 
@@ -166,48 +159,5 @@ struct SessionMeter: View {
             follows: isOnScreen,
             identifier: "Toolbar.Meter.SessionLevel"
         )
-    }
-}
-
-/// The width of the window this sits in, as it opens and each time it is resized.
-private struct WindowWidthReader: NSViewRepresentable {
-    let onChange: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> ReaderView {
-        ReaderView()
-    }
-
-    func updateNSView(_ view: ReaderView, context: Context) {
-        view.onChange = onChange
-    }
-
-    final class ReaderView: NSView {
-        var onChange: ((CGFloat) -> Void)?
-        private var observer: (any NSObjectProtocol)?
-        private var reported: CGFloat?
-
-        isolated deinit {
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-        }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            observer = nil
-            guard let window else { return }
-            observer = NotificationCenter.default.addObserver(
-                forName: NSWindow.didResizeNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.report() }
-            }
-            // A view joins its window inside SwiftUI's update, which must not change the capsule's state.
-            DispatchQueue.main.async { [weak self] in self?.report() }
-        }
-
-        private func report() {
-            guard let width = window?.frame.width, width != reported else { return }
-            reported = width
-            onChange?(width)
-        }
     }
 }

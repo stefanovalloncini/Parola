@@ -24,6 +24,7 @@ struct RecordControl: View {
     }
 
     var body: some View {
+        let _ = BodyProbe.hit("RecordControl", model)
         if let take = model.recording, take.isRunning, model.recordingCountdown == nil {
             if SessionCapsule.shows(on: model) {
                 SessionCapsule(take: take)
@@ -38,7 +39,7 @@ struct RecordControl: View {
     }
 
     private func recordButton(_ source: AppModel.RecordSource) -> some View {
-        Self.styledButton(action: { model.startRecording(source: source) }, showsModes: showsModes)
+        Self.styledButton(action: { model.startRecording(source: source) }, showsModes: showsModes, iconOnly: model.transcriptToolbarShows && model.toolbarFit.tier.iconRecord)
             .disabled(!model.canStartTake(source))
             .help(source == .microphone ? "Record from the microphone" : "Record system audio")
             .accessibilityLabel("Record")
@@ -51,9 +52,9 @@ struct RecordControl: View {
     }
 
     /// The plain glass the other toolbar buttons wear; only the dot inside stays red.
-    static func styledButton(action: @escaping () -> Void, showsModes: Bool) -> some View {
+    static func styledButton(action: @escaping () -> Void, showsModes: Bool, iconOnly: Bool = false) -> some View {
         Button(action: action) {
-            RecordButtonLabel(showsModes: showsModes)
+            RecordButtonLabel(showsModes: showsModes, iconOnly: iconOnly)
         }
         .buttonStyle(.glass)
     }
@@ -129,6 +130,7 @@ struct RecordControl: View {
 /// The dot, "Record", and the chevron: the only red in the toolbar is the dot.
 struct RecordButtonLabel: View {
     var showsModes: Bool
+    var iconOnly = false
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -146,7 +148,9 @@ struct RecordButtonLabel: View {
                 .foregroundStyle(Self.dotColor)
                 .opacity(Self.contentOpacity(isEnabled: isEnabled))
                 .accessibilityHidden(true)
-            Text("Record")
+            if !iconOnly {
+                Text("Record")
+            }
             if showsModes {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))

@@ -1,21 +1,7 @@
 import SwiftUI
 import ParolaCore
 
-/// How much toolbar room the window leaves: the control grows with it.
-enum NowReadingWidth: Equatable {
-    case narrow
-    case medium
-    case wide
-
-    static let mediumFrom: CGFloat = 1200
-    static let wideFrom: CGFloat = 1600
-
-    static func tier(for width: CGFloat) -> NowReadingWidth {
-        width >= wideFrom ? .wide : width >= mediumFrom ? .medium : .narrow
-    }
-}
-
-/// What the Now Reading item shows for a reading's state, whether a take runs, and how wide the window is.
+/// What the Now Reading item shows for a reading's state, whether a take runs, and how much room the toolbar has.
 enum NowReadingLayout: Equatable {
     case hidden
     case full
@@ -23,16 +9,11 @@ enum NowReadingLayout: Equatable {
     case minimal
     case failed
 
-    static func resolve(state: ReadAloudController.State, takeActive: Bool, width: NowReadingWidth) -> NowReadingLayout {
+    static func resolve(state: ReadAloudController.State, takeActive: Bool, fit: ToolbarFit) -> NowReadingLayout {
         guard !takeActive else { return .hidden }
         switch state {
         case .idle, .noVoice: return .hidden
-        case .preparing, .reading, .waiting, .paused:
-            switch width {
-            case .wide: return .full
-            case .medium: return .compact
-            case .narrow: return .minimal
-            }
+        case .preparing, .reading, .waiting, .paused: return fit.readingLayout
         case .failed: return .failed
         }
     }
@@ -40,7 +21,16 @@ enum NowReadingLayout: Equatable {
 
 extension AppModel {
     var nowReadingLayout: NowReadingLayout {
-        NowReadingLayout.resolve(state: readAloud.state, takeActive: recordingActive, width: windowWidthTierForReading)
+        NowReadingLayout.resolve(state: readAloud.state, takeActive: recordingActive, fit: toolbarFit.tier)
+    }
+
+    /// The reading is of the entry on screen: its item takes the read button's place, so two speaker controls never sit side by side.
+    var readingIsOfShownEntry: Bool {
+        guard transcriptToolbarShows, let item = readAloud.item else { return false }
+        switch nowReadingLayout {
+        case .full, .compact, .minimal: return item.entryID == (selectedEntryID ?? Self.unsavedReadingID)
+        case .hidden, .failed: return false
+        }
     }
 
     func openReading() async {
@@ -64,6 +54,7 @@ struct NowReadingControl: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let _ = BodyProbe.hit("NowReadingControl", model)
         switch layout {
         case .hidden:
             EmptyView()
@@ -170,18 +161,23 @@ struct NowReadingControl: View {
             Button("Stop Reading") { Task { await model.stopReading() } }
                 .axLeaf("Toolbar.MenuItem.ReadingStop")
         } label: {
-            Image(systemName: transport.toggle == .pause ? "speaker.wave.1.fill" : "speaker.slash.fill")
-                .imageScale(.small)
-                .frame(width: 14)
+            Image(systemName: transport.toggle == .pause ? "waveform.circle.fill" : "pause.circle.fill")
+                .frame(width: 18)
         } primaryAction: {
             Task { await model.toggleReading() }
         }
         .menuIndicator(.visible)
         .fixedSize()
-        .help(transport.blockedMessage.map { Text($0) } ?? Text(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")))
+        .help(transport.blockedMessage.map { Text($0) } ?? Text(minimalHelp))
         .accessibilityLabel("Now Reading")
         .accessibilityValue(stateValue)
         .axLeaf("Toolbar.Menu.ReadingMinimal")
+    }
+
+    private var minimalHelp: String {
+        let action = String(localized: model.readingTransport.toggle == .pause ? "Pause Reading" : "Resume Reading")
+        guard let item = controller.item else { return action }
+        return "\(action) · \(item.title) · \(sourceTitle)"
     }
 
     private var sourceMenu: some View {
@@ -212,7 +208,10 @@ struct NowReadingControl: View {
     }
 
     private var sourceTitle: String {
-        guard let item = controller.item else { return "" }
+        controller.item.map(Self.sourceTitle(of:)) ?? ""
+    }
+
+    static func sourceTitle(of item: ReadAloudController.Item) -> String {
         let source = ReadAloudController.label(of: item.source)
         return item.voiceName.isEmpty ? source : "\(source) · \(item.voiceName)"
     }

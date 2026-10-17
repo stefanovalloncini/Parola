@@ -144,12 +144,11 @@ struct SessionCapsuleTests {
         #expect(standOut(increased, in: scheme) > standOut(standard, in: scheme) + 0.15, "standard \(standard), increased \(increased)")
     }
 
-    @Test("the meter goes below a 1000 pt window; the time and Stop stay at every width")
+    @Test("the meter goes once the toolbar starts folding; the time and Stop stay at every tier")
     func meterThreshold() {
-        #expect(!SessionCapsule.showsMeter(windowWidth: MainWindowLayout.minimumWidth))
-        #expect(!SessionCapsule.showsMeter(windowWidth: 999))
-        #expect(SessionCapsule.showsMeter(windowWidth: 1000))
-        #expect(SessionCapsule.showsMeter(windowWidth: 1180))
+        for tier in ToolbarFit.allCases {
+            #expect(tier.showsMeter == (tier <= .minimalReading), "\(tier)")
+        }
     }
 
     @Test("the meter's twenty bars stand on its middle, quiet ones two points tall")
@@ -239,7 +238,7 @@ struct SessionCapsuleHostedTests {
         return HostedWindow(content, width: width, height: 120)
     }
 
-    @Test("a narrow window drops the meter and keeps the time and Stop")
+    @Test("a toolbar that has started folding drops the meter and keeps the time and Stop")
     func narrowWindowDropsTheMeterOnly() async throws {
         let audio = try tempWAV("capsule-width")
         defer { try? FileManager.default.removeItem(at: audio) }
@@ -247,20 +246,18 @@ struct SessionCapsuleHostedTests {
         model.installTestTake(source: .microphone, liveSource: StubSource(url: audio))
         defer { model.endTestTake() }
 
-        let wide = try host(model, width: 1180)
-        defer { wide.close() }
-        let meterShown = await waitUntil { shows("Toolbar.Meter.SessionLevel", in: wide) }
+        let hosted = try host(model, width: 1180)
+        defer { hosted.close() }
+        let meterShown = await waitUntil { shows("Toolbar.Meter.SessionLevel", in: hosted) }
         #expect(meterShown)
-        #expect(shows("Toolbar.Button.SessionTime", in: wide))
-        #expect(shows("Toolbar.Button.SessionStop", in: wide))
+        #expect(shows("Toolbar.Button.SessionTime", in: hosted))
+        #expect(shows("Toolbar.Button.SessionStop", in: hosted))
 
-        let narrow = try host(model, width: MainWindowLayout.minimumWidth)
-        defer { narrow.close() }
-        let stopShown = await waitUntil { shows("Toolbar.Button.SessionStop", in: narrow) }
-        #expect(stopShown)
-        await settle()
-        #expect(shows("Toolbar.Button.SessionTime", in: narrow))
-        #expect(!shows("Toolbar.Meter.SessionLevel", in: narrow))
+        model.toolbarFit.setTier(.noNew)
+        let meterGone = await waitUntil { !shows("Toolbar.Meter.SessionLevel", in: hosted) }
+        #expect(meterGone)
+        #expect(shows("Toolbar.Button.SessionTime", in: hosted))
+        #expect(shows("Toolbar.Button.SessionStop", in: hosted))
     }
 
     @Test("the time goes back to the Stage from another page")
@@ -377,6 +374,7 @@ struct SessionCapsuleToolbarTests {
     private static let record = "Toolbar.Button.Record"
     private static let newMenu = "Toolbar.Menu.New"
     private static let share = "Toolbar.Transcript.Menu.Share"
+    private static let more = "Toolbar.Menu.More"
     private static let stageStop = "Stage.Button.Stop"
 
     private func host(_ model: AppModel, width: CGFloat = 1180) -> HostedWindow {
@@ -439,16 +437,16 @@ struct SessionCapsuleToolbarTests {
         let hosted = host(model, width: width)
         defer { hosted.close() }
 
-        let drawn = await waitUntil { element(Self.share, in: hosted) != nil && element(Self.stop, in: hosted) != nil }
+        let drawn = await waitUntil { (element(Self.share, in: hosted) ?? element(Self.more, in: hosted)) != nil && element(Self.stop, in: hosted) != nil }
         try #require(drawn)
-        if SessionCapsule.showsMeter(windowWidth: width) {
+        if model.toolbarFit.tier.showsMeter {
             let metered = await waitUntil { element(Self.meter, in: hosted) != nil }
             #expect(metered)
         } else {
             await settle()
             #expect(element(Self.meter, in: hosted) == nil)
         }
-        let share = try #require(element(Self.share, in: hosted)).frame
+        let share = try #require(element(Self.share, in: hosted) ?? element(Self.more, in: hosted)).frame
         let time = try #require(element(Self.time, in: hosted)).frame
         let stop = try #require(element(Self.stop, in: hosted)).frame
         let window = hosted.window.frame

@@ -26,6 +26,7 @@ struct ToolbarSearch: ViewModifier {
             .searchable(text: $text, placement: .toolbar, prompt: Text(verbatim: route.searchTitle() ?? ""))
             .searchFocused($focused)
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
+            .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }
     }
 }
 

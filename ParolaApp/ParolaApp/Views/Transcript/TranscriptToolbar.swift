@@ -6,45 +6,109 @@ struct TranscriptLeadingItems: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
+        let _ = BodyProbe.hit("TranscriptLeadingItems", model)
         ToolbarItem(placement: .navigation) {
             TranscriptBackLink()
         }
         if model.features.isEnabled(.ai) {
             ToolbarItem {
-                TranscriptPanePicker()
+                TranscriptPanePicker(iconOnly: model.toolbarFit.tier.iconPicker)
             }
         }
     }
 }
 
-/// The document's own controls, one glass group before Record.
+/// The document's own controls, one glass group before Record; a narrow detail column folds them into More.
 struct TranscriptActionItems: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
+        let _ = BodyProbe.hit("TranscriptActionItems", model)
+        let fit = model.toolbarFit.tier
         ToolbarItemGroup(placement: .primaryAction) {
-            TranscriptFormatMenu()
-            ReadAloudButton(source: model.transcriptPaneMode)
-            if model.features.isEnabled(.ai) {
-                AskAIMenu()
+            if !fit.foldsFormat {
+                TranscriptFormatMenu()
             }
-            TranscriptShareMenu()
+            if model.readingIsOfShownEntry {
+                NowReadingControl(layout: model.nowReadingLayout)
+            } else {
+                ReadAloudButton(source: model.transcriptPaneMode)
+            }
+            if fit.foldsAskAndShare {
+                TranscriptMoreMenu(includesFormat: fit.foldsFormat)
+            } else {
+                if model.features.isEnabled(.ai) {
+                    AskAIMenu()
+                }
+                TranscriptShareMenu()
+            }
+        }
+    }
+}
+
+/// Ask AI, Share and, when the window is narrower still, Format, as submenus of one button.
+struct TranscriptMoreMenu: View {
+    let includesFormat: Bool
+
+    @Environment(AppModel.self) private var model
+    @State private var userPrompts: [Prompt] = []
+
+    var body: some View {
+        Menu {
+            if includesFormat {
+                Menu("Format") {
+                    TranscriptFormatItems()
+                }
+                .disabled(model.transcriptPaneMode != .transcript)
+                .axLeaf("Toolbar.Transcript.Menu.Format")
+            }
+            if model.features.isEnabled(.ai) {
+                Menu("Ask AI") {
+                    AskAIItems(userPrompts: userPrompts)
+                }
+                .axLeaf("Toolbar.Transcript.Menu.AskAI")
+            }
+            Menu("Share") {
+                TranscriptShareItems()
+            }
+            .disabled(!model.hasTranscript)
+            .axLeaf("Toolbar.Transcript.Menu.Share")
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
+        }
+        .menuIndicator(.hidden)
+        .help("More")
+        .axLeaf("Toolbar.Menu.More")
+        .task {
+            userPrompts = await model.promptLibrary.userPrompts
+            model.refreshAIAvailability()
         }
     }
 }
 
 struct TranscriptPanePicker: View {
+    var iconOnly = false
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let _ = BodyProbe.hit("TranscriptPanePicker", model)
         Picker("View", selection: paneModeBinding) {
             ForEach(AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }, id: \.self) { mode in
-                Text(Self.label(mode)).tag(mode)
+                if iconOnly {
+                    Image(systemName: Self.symbol(mode))
+                        .accessibilityLabel(Self.label(mode))
+                        .help(Self.label(mode))
+                        .tag(mode)
+                } else {
+                    Text(Self.label(mode)).tag(mode)
+                }
             }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
+        .id(iconOnly)
         .help("Switch between Transcript, Summary and Chat")
         .axLeaf("Toolbar.Transcript.Picker.PaneMode")
     }
@@ -54,6 +118,14 @@ struct TranscriptPanePicker: View {
             get: { model.transcriptPaneMode },
             set: { model.setTranscriptPaneMode($0) }
         )
+    }
+
+    static func symbol(_ mode: AppModel.TranscriptPaneMode) -> String {
+        switch mode {
+        case .transcript: "doc.text"
+        case .summary: "sparkles"
+        case .chat: "bubble.left.and.text.bubble.right"
+        }
     }
 
     static func label(_ mode: AppModel.TranscriptPaneMode) -> String {

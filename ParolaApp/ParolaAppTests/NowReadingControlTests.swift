@@ -7,33 +7,26 @@ import ParolaTestSupport
 @MainActor
 @Suite("Now Reading control")
 struct NowReadingControlTests {
-    @Test("it shows for every state but idle and no voice, hides during a take, and shrinks with the window", arguments: [
-        (ReadAloudController.State.idle, false, NowReadingWidth.wide, NowReadingLayout.hidden),
-        (.noVoice("fa"), false, .wide, .hidden),
-        (.preparing, false, .wide, .full),
-        (.reading, false, .wide, .full),
-        (.reading, false, .medium, .compact),
-        (.reading, false, .narrow, .minimal),
-        (.waiting(.slow), false, .wide, .full),
-        (.paused(.user), false, .wide, .full),
-        (.paused(.media), false, .medium, .compact),
-        (.paused(.user), false, .narrow, .minimal),
-        (.reading, true, .wide, .hidden),
-        (.paused(.take), true, .narrow, .hidden),
-        (.failed("x"), false, .wide, .failed),
-        (.failed("x"), false, .medium, .failed),
-        (.failed("x"), false, .narrow, .failed),
-        (.failed("x"), true, .wide, .hidden),
-    ] as [(ReadAloudController.State, Bool, NowReadingWidth, NowReadingLayout)])
-    func visibility(state: ReadAloudController.State, take: Bool, width: NowReadingWidth, expected: NowReadingLayout) {
-        #expect(NowReadingLayout.resolve(state: state, takeActive: take, width: width) == expected)
-    }
-
-    @Test("the width tier changes at the measured widths", arguments: [
-        (900.0, NowReadingWidth.narrow), (1199.0, .narrow), (1200.0, .medium), (1599.0, .medium), (1600.0, .wide), (1800.0, .wide),
-    ] as [(Double, NowReadingWidth)])
-    func tiers(width: Double, expected: NowReadingWidth) {
-        #expect(NowReadingWidth.tier(for: width) == expected)
+    @Test("it shows for every state but idle and no voice, hides during a take, and shrinks with the toolbar's room", arguments: [
+        (ReadAloudController.State.idle, false, ToolbarFit.full, NowReadingLayout.hidden),
+        (.noVoice("fa"), false, .full, .hidden),
+        (.preparing, false, .full, .full),
+        (.reading, false, .full, .full),
+        (.reading, false, .compactReading, .compact),
+        (.reading, false, .minimalReading, .minimal),
+        (.waiting(.slow), false, .full, .full),
+        (.paused(.user), false, .full, .full),
+        (.paused(.media), false, .compactReading, .compact),
+        (.paused(.user), false, .minimalReading, .minimal),
+        (.reading, true, .full, .hidden),
+        (.paused(.take), true, .minimalReading, .hidden),
+        (.failed("x"), false, .full, .failed),
+        (.failed("x"), false, .compactReading, .failed),
+        (.failed("x"), false, .minimalReading, .failed),
+        (.failed("x"), true, .full, .hidden),
+    ] as [(ReadAloudController.State, Bool, ToolbarFit, NowReadingLayout)])
+    func visibility(state: ReadAloudController.State, take: Bool, fit: ToolbarFit, expected: NowReadingLayout) {
+        #expect(NowReadingLayout.resolve(state: state, takeActive: take, fit: fit) == expected)
     }
 
     @Test("the model follows a reading's life and the window's width")
@@ -46,9 +39,9 @@ struct NowReadingControlTests {
         await model.readAloud(ReadAloudRequest(kind: .transcript))
         await waitUntil { model.readAloud.state == .reading }
         #expect(model.nowReadingLayout == .full)
-        model.windowWidthTierForReading = .medium
+        model.toolbarFit.setTier(.compactReading)
         #expect(model.nowReadingLayout == .compact)
-        model.windowWidthTierForReading = .narrow
+        model.toolbarFit.setTier(.minimalReading)
         #expect(model.nowReadingLayout == .minimal)
 
         await model.stopReading()
@@ -69,11 +62,11 @@ struct NowReadingControlTests {
         await waitUntil { model.readAloud.state == .reading }
         #expect(model.transcriptToolbarShows)
 
-        model.windowWidthTierForReading = .wide
+        model.toolbarFit.setTier(.full)
         #expect(model.nowReadingLayout == .full)
-        model.windowWidthTierForReading = .medium
+        model.toolbarFit.setTier(.compactReading)
         #expect(model.nowReadingLayout == .compact)
-        model.windowWidthTierForReading = .narrow
+        model.toolbarFit.setTier(.minimalReading)
         #expect(model.nowReadingLayout == .minimal)
 
         model.loadEntry(second.id)
@@ -174,7 +167,7 @@ struct NowReadingControlTests {
         await waitUntil { model.readAloud.state.name == "failed" }
 
         #expect(model.nowReadingLayout == .failed)
-        model.windowWidthTierForReading = .narrow
+        model.toolbarFit.setTier(.minimalReading)
         #expect(model.nowReadingLayout == .failed)
         model.installTestTake(source: .microphone)
         #expect(model.nowReadingLayout == .hidden)

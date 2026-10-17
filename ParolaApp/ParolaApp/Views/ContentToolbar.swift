@@ -5,6 +5,7 @@ struct ContentToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
+        let _ = BodyProbe.hit("ContentToolbar", model)
         if let take = TakeTitleBar.take(on: model) {
             ToolbarItem(placement: .principal) {
                 TakeTitleBar(take: take)
@@ -19,7 +20,7 @@ struct ContentToolbar: ToolbarContent {
             TranscriptActionItems()
             ToolbarSpacer(.fixed, placement: .primaryAction)
         }
-        if model.nowReadingLayout != .hidden {
+        if model.nowReadingLayout != .hidden, !model.readingIsOfShownEntry {
             ToolbarItem(placement: .primaryAction) {
                 NowReadingControl(layout: model.nowReadingLayout)
             }
@@ -33,10 +34,12 @@ struct ContentToolbar: ToolbarContent {
             .sharedBackgroundVisibility(.hidden)
             .keepsOutOfOverflow()
         }
-        ToolbarItem(placement: .primaryAction) {
-            newMenu
+        if !model.transcriptToolbarShows || model.toolbarFit.tier.showsNewButton {
+            ToolbarItem(placement: .primaryAction) {
+                newMenu
+            }
+            .foldsFirst()
         }
-        .foldsFirst()
         if model.transcriptToolbarShows {
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {

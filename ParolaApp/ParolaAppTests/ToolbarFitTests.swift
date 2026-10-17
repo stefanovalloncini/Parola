@@ -1,0 +1,218 @@
+import Foundation
+import ParolaCore
+import Testing
+@testable import Parola
+import ParolaTestSupport
+
+enum FitFixtures {
+    static let english = ToolbarFitKey(
+        language: "en", paneTitles: ["Transcript", "Summary", "Chat"], hasRecord: true, recordOffersModes: true,
+        hasAskAI: true, recordTitle: "Record", searchActive: false, reading: .none
+    )
+    static let italian = ToolbarFitKey(
+        language: "it", paneTitles: ["Trascrizione", "Riassunto", "Chat"], hasRecord: true, recordOffersModes: true,
+        hasAskAI: true, recordTitle: "Registra", searchActive: false, reading: .none
+    )
+
+    static func reading(_ key: ToolbarFitKey, _ title: String = "Transcript · Mock Premium", replacesReadButton: Bool = false) -> ToolbarFitKey {
+        var copy = key
+        copy.reading = .active(sourceTitle: title, replacesReadButton: replacesReadButton)
+        return copy
+    }
+}
+
+@MainActor
+@Suite("Toolbar fit")
+struct ToolbarFitTests {
+    static func table(_ key: ToolbarFitKey) -> ToolbarFitTable {
+        .make(key: key, textWidth: ToolbarFitModel.measure)
+    }
+
+    @Test("each fold asks for less width than the one before, from the minimal reading down", arguments: [FitFixtures.english, FitFixtures.italian])
+    func foldOrder(key: ToolbarFitKey) {
+        let table = Self.table(key)
+        let folds: [ToolbarFit] = [.minimalReading, .noNew, .more, .moreWithFormat, .iconPicker, .iconRecord]
+        for (richer, poorer) in zip(folds, folds.dropFirst()) {
+            #expect(table.threshold(poorer) < table.threshold(richer), "\(poorer) needs \(table.threshold(poorer)), \(richer) needs \(table.threshold(richer))")
+        }
+    }
+
+    @Test("with no reading the reading tiers share one threshold; with one they step down", arguments: [FitFixtures.english, FitFixtures.italian])
+    func readingSteps(key: ToolbarFitKey) {
+        let idle = Self.table(key)
+        #expect(idle.threshold(.full) == idle.threshold(.compactReading))
+        #expect(idle.threshold(.compactReading) == idle.threshold(.minimalReading))
+        let reading = Self.table(FitFixtures.reading(key))
+        #expect(reading.threshold(.full) > reading.threshold(.compactReading))
+        #expect(reading.threshold(.compactReading) > reading.threshold(.minimalReading))
+    }
+
+    @Test("the pane picker and the Record label are wider in Italian, so the tiers ask for more")
+    func italianNeedsMore() {
+        let en = Self.table(FitFixtures.english), it = Self.table(FitFixtures.italian)
+        for tier in ToolbarFit.allCases where !tier.iconPicker && !tier.iconRecord {
+            #expect(it.threshold(tier) > en.threshold(tier), "\(tier)")
+        }
+        #expect(it.threshold(.iconRecord) == en.threshold(.iconRecord))
+    }
+
+    @Test("a width lands on the richest tier it clears", arguments: [FitFixtures.english, FitFixtures.italian, FitFixtures.reading(FitFixtures.english), FitFixtures.reading(FitFixtures.italian)])
+    func widthToTier(key: ToolbarFitKey) {
+        let table = Self.table(key)
+        for tier in ToolbarFit.allCases {
+            let landed = table.resolve(width: table.threshold(tier), from: .full)
+            #expect(table.threshold(landed) <= table.threshold(tier))
+            #expect(landed <= tier)
+            #expect(landed == ToolbarFit.allCases.first { table.threshold($0) <= table.threshold(tier) })
+        }
+        #expect(table.resolve(width: 2400, from: .iconRecord) == .full)
+        #expect(table.resolve(width: 100, from: .full) == .iconRecord)
+    }
+
+    @Test("a tier is left only when the width clears its boundary by the margin, and a narrower one is taken at once")
+    func hysteresis() {
+        let table = Self.table(FitFixtures.english)
+        let boundary = table.threshold(.noNew)
+        #expect(table.threshold(.minimalReading) > boundary)
+        let richer = table.threshold(.minimalReading)
+        #expect(table.resolve(width: richer + ToolbarFitTable.hysteresis - 1, from: .noNew) == .noNew)
+        #expect(table.resolve(width: richer + ToolbarFitTable.hysteresis, from: .noNew) == .full)
+        #expect(table.resolve(width: table.threshold(.noNew) - 1, from: .noNew) == .more)
+        #expect(table.resolve(width: table.threshold(.noNew), from: .noNew) == .noNew)
+    }
+
+    @Test("a width wobbling across a boundary changes the tier once")
+    func noFlapping() {
+        let table = Self.table(FitFixtures.english)
+        let edge = table.threshold(.more)
+        var tier = ToolbarFit.moreWithFormat
+        var changes = 0
+        for step in 0..<40 {
+            let width = edge + CGFloat(step % 2 == 0 ? 3 : -3)
+            let next = table.resolve(width: width, from: tier)
+            if next != tier { changes += 1 }
+            tier = next
+        }
+        #expect(changes <= 1)
+    }
+
+    @Test("the key changes with the language, the features and a reading, and only then is the table rebuilt")
+    func cacheKey() {
+        let fit = ToolbarFitModel()
+        fit.setKey(FitFixtures.english)
+        fit.setKey(FitFixtures.english)
+        #expect(fit.tableBuilds == 1)
+        fit.setKey(FitFixtures.italian)
+        #expect(fit.tableBuilds == 2)
+        var noAI = FitFixtures.italian
+        noAI.paneTitles = []
+        noAI.hasAskAI = false
+        fit.setKey(noAI)
+        #expect(fit.tableBuilds == 3)
+        fit.setKey(FitFixtures.reading(noAI))
+        #expect(fit.tableBuilds == 4)
+        fit.setKey(FitFixtures.reading(noAI, "Summary · Mock Premium"))
+        #expect(fit.tableBuilds == 5)
+        fit.setKey(FitFixtures.reading(noAI, "Summary · Mock Premium"))
+        #expect(fit.tableBuilds == 5)
+    }
+
+    @Test("the live key follows the model's reading, features and language")
+    func liveKey() async {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("toolbar-fit"))
+        let idle = ToolbarFitKey.current(for: model)
+        #expect(idle.reading == .none)
+        #expect(idle.hasRecord == (RecordControl.primarySource(features: model.features) != nil))
+        model.transcript = EntryWindowTestSupport.transcript(texts: ["One two three four."], speakers: [])
+        model.phase = .ready
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        guard case .active(let title, _) = ToolbarFitKey.current(for: model).reading else {
+            Issue.record("a reading in progress is part of the key")
+            return
+        }
+        #expect(title.hasPrefix(ReadAloudController.label(of: .transcript(fromSegment: nil))))
+        await model.stopReading()
+        #expect(ToolbarFitKey.current(for: model).reading == .none)
+    }
+
+    @Test("the model's tier is the one the reading item resolves against")
+    func readingFollowsTheSharedTier() async {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("toolbar-fit-reading"))
+        model.transcript = EntryWindowTestSupport.transcript(texts: ["One two three four."], speakers: [])
+        model.phase = .ready
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        for (tier, layout) in [
+            (ToolbarFit.full, NowReadingLayout.full), (.compactReading, .compact), (.minimalReading, .minimal),
+            (.noNew, .minimal), (.iconRecord, .minimal),
+        ] {
+            model.toolbarFit.setTier(tier)
+            #expect(model.nowReadingLayout == layout, "\(tier)")
+        }
+        await model.stopReading()
+    }
+
+    @Test("the folds the tiers name")
+    func foldFlags() {
+        #expect(ToolbarFit.full.showsNewButton && ToolbarFit.minimalReading.showsNewButton)
+        #expect(!ToolbarFit.noNew.showsNewButton)
+        #expect(!ToolbarFit.noNew.foldsAskAndShare && ToolbarFit.more.foldsAskAndShare)
+        #expect(!ToolbarFit.more.foldsFormat && ToolbarFit.moreWithFormat.foldsFormat)
+        #expect(!ToolbarFit.moreWithFormat.iconPicker && ToolbarFit.iconPicker.iconPicker)
+        #expect(!ToolbarFit.iconPicker.iconRecord && ToolbarFit.iconRecord.iconRecord)
+    }
+
+    @Test("a reading of the shown entry takes the read button's place, so it asks for less than both together", arguments: [FitFixtures.english, FitFixtures.italian])
+    func readingReplacesTheReadButton(key: ToolbarFitKey) {
+        let alongside = Self.table(FitFixtures.reading(key))
+        let replacing = Self.table(FitFixtures.reading(key, replacesReadButton: true))
+        for tier in ToolbarFit.allCases {
+            #expect(replacing.threshold(tier) == alongside.threshold(tier) - ToolbarItemWidth.readAloud - ToolbarItemWidth.readingApart, "\(tier)")
+        }
+    }
+
+    @Test("the item replaces the read button only for an entry on screen, and only while it plays or waits")
+    func replacementFollowsTheShownEntry() async throws {
+        let model = EntryWindowTestSupport.makeModel("toolbar-fit-shown")
+        let first = try await EntryWindowTestSupport.seed(model, texts: ["One two three four."], speakers: [nil], audio: nil)
+        let second = try await EntryWindowTestSupport.seed(model, texts: ["Five six seven eight."], speakers: [nil], audio: nil)
+        model.loadEntry(first.id)
+        await waitUntil { model.hasTranscript && model.transcriptToolbarShows }
+        #expect(!model.readingIsOfShownEntry)
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        #expect(model.readingIsOfShownEntry)
+        await model.pauseReading()
+        #expect(model.readingIsOfShownEntry)
+
+        model.loadEntry(second.id)
+        await waitUntil { model.selectedEntryID == second.id && model.hasTranscript }
+        #expect(!model.readingIsOfShownEntry)
+        #expect(model.nowReadingLayout != .hidden)
+        await model.stopReading()
+        #expect(!model.readingIsOfShownEntry)
+    }
+
+    @Test("an open search field asks for room the icon never did, and the key tells the table", arguments: [FitFixtures.english, FitFixtures.italian])
+    func searchFieldAsksForRoom(key: ToolbarFitKey) {
+        var active = key
+        active.searchActive = true
+        #expect(active != key)
+        let resting = Self.table(key), editing = Self.table(active)
+        for tier in ToolbarFit.allCases {
+            #expect(editing.threshold(tier) == resting.threshold(tier) - ToolbarItemWidth.search + ToolbarItemWidth.searchExpanded, "\(tier)")
+        }
+    }
+
+    @Test("the model follows the search field's focus")
+    func searchFocusReachesTheKey() {
+        let model = EntryWindowTestSupport.makeModel("toolbar-fit-search")
+        #expect(!ToolbarFitKey.current(for: model).searchActive)
+        model.toolbarFit.setSearchActive(true)
+        #expect(ToolbarFitKey.current(for: model).searchActive)
+        model.toolbarFit.setSearchActive(false)
+        #expect(!ToolbarFitKey.current(for: model).searchActive)
+    }
+}

@@ -1,0 +1,217 @@
+import AppKit
+import ParolaCore
+import SwiftUI
+
+/// How much the toolbar has given up to fit the detail column, richest first.
+enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
+    case full
+    case compactReading
+    case minimalReading
+    case noNew
+    case more
+    case moreWithFormat
+    case iconPicker
+    case iconRecord
+
+    static func < (lhs: ToolbarFit, rhs: ToolbarFit) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    var richer: ToolbarFit? { Self(rawValue: rawValue - 1) }
+    var poorer: ToolbarFit? { Self(rawValue: rawValue + 1) }
+
+    var readingLayout: NowReadingLayout {
+        switch self {
+        case .full: .full
+        case .compactReading: .compact
+        default: .minimal
+        }
+    }
+
+    var showsNewButton: Bool { self < .noNew }
+    var foldsAskAndShare: Bool { self >= .more }
+    var foldsFormat: Bool { self >= .moreWithFormat }
+    var iconPicker: Bool { self >= .iconPicker }
+    var iconRecord: Bool { self >= .iconRecord }
+    var showsMeter: Bool { self <= .minimalReading }
+}
+
+/// What decides the widths: the language, the features, and whether a reading sits in the toolbar.
+struct ToolbarFitKey: Hashable, Sendable {
+    enum Reading: Hashable, Sendable {
+        case none
+        case failed
+        case active(sourceTitle: String, replacesReadButton: Bool)
+    }
+
+    var language: String
+    var paneTitles: [String]
+    var hasRecord: Bool
+    var recordOffersModes: Bool
+    var hasAskAI: Bool
+    var recordTitle: String
+    var searchActive: Bool
+    var reading: Reading
+
+    @MainActor
+    static func current(for model: AppModel) -> ToolbarFitKey {
+        let features = model.features
+        let reading: Reading
+        switch NowReadingLayout.resolve(state: model.readAloud.state, takeActive: model.recordingActive, fit: .full) {
+        case .hidden: reading = .none
+        case .failed: reading = .failed
+        case .full, .compact, .minimal:
+            reading = .active(sourceTitle: model.readAloud.item.map(NowReadingControl.sourceTitle(of:)) ?? "", replacesReadButton: model.readingIsOfShownEntry)
+        }
+        return ToolbarFitKey(
+            language: Bundle.main.preferredLocalizations.first ?? "en",
+            paneTitles: features.isEnabled(.ai)
+                ? AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }.map(TranscriptPanePicker.label)
+                : [],
+            hasRecord: RecordControl.primarySource(features: features) != nil,
+            recordOffersModes: RecordControl.offersModes(features: features, detectedMeetingApp: RecordControl.detectedMeetingApp(for: model)),
+            hasAskAI: features.isEnabled(.ai),
+            recordTitle: String(localized: "Record"),
+            searchActive: model.toolbarFit.searchActive,
+            reading: reading
+        )
+    }
+}
+
+/// The widths the transcript toolbar's items take; text widths come from the key, the rest were measured in the running toolbar.
+enum ToolbarItemWidth {
+    static let back: CGFloat = 44
+    static let format: CGFloat = 40
+    static let readAloud: CGFloat = 91
+    static let ask: CGFloat = 40
+    static let share: CGFloat = 37
+    static let more: CGFloat = 40
+    static let new: CGFloat = 46
+    static let inspector: CGFloat = 40
+    static let search: CGFloat = 44
+    static let searchExpanded: CGFloat = 186
+    static let spacers: CGFloat = 16
+    static let edges: CGFloat = 12
+    static let segmentPadding: CGFloat = 22.5
+    static let segmentedFrame: CGFloat = 4.5
+    static let iconSegment: CGFloat = 36
+    static let recordChrome: CGFloat = 72
+    static let recordChevron: CGFloat = 16
+    static let iconRecord: CGFloat = 62
+    static let readingFullChrome: CGFloat = 193
+    static let readingCompact: CGFloat = 103
+    static let readingMinimal: CGFloat = 77
+    static let readingFailed: CGFloat = 40
+    static let readingApart: CGFloat = 60
+}
+
+/// The detail-column width each tier needs, and the rule that turns a width into a tier.
+struct ToolbarFitTable: Equatable, Sendable {
+    static let hysteresis: CGFloat = 8
+
+    let key: ToolbarFitKey
+    let thresholds: [CGFloat]
+
+    init(key: ToolbarFitKey, thresholds: [CGFloat]) {
+        self.key = key
+        self.thresholds = thresholds
+    }
+
+    static func make(key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> ToolbarFitTable {
+        ToolbarFitTable(key: key, thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth) })
+    }
+
+    static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
+        typealias W = ToolbarItemWidth
+        var total = W.back + W.inspector + (key.searchActive ? W.searchExpanded : W.search) + W.spacers + W.edges
+
+        if !key.paneTitles.isEmpty {
+            let segments = CGFloat(key.paneTitles.count)
+            let widest = (key.paneTitles.map(textWidth).max() ?? 0).rounded(.up)
+            total += W.segmentedFrame + segments * (tier.iconPicker ? W.iconSegment : widest + W.segmentPadding)
+        }
+        if case .active(_, true) = key.reading {} else { total += W.readAloud }
+        if tier.foldsAskAndShare {
+            total += W.more
+        } else {
+            total += W.share + (key.hasAskAI ? W.ask : 0)
+        }
+        if !tier.foldsFormat { total += W.format }
+        if tier.showsNewButton { total += W.new }
+        if key.hasRecord {
+            if tier.iconRecord {
+                total += W.iconRecord
+            } else {
+                total += W.recordChrome + textWidth(key.recordTitle).rounded(.up) - (key.recordOffersModes ? 0 : W.recordChevron)
+            }
+        }
+        switch key.reading {
+        case .none: break
+        case .failed: total += W.readingFailed + W.readingApart
+        case .active(let title, let replacesReadButton):
+            total += replacesReadButton ? 0 : W.readingApart
+            switch tier {
+            case .full: total += W.readingFullChrome + textWidth(title).rounded(.up)
+            case .compactReading: total += W.readingCompact
+            default: total += W.readingMinimal
+            }
+        }
+        return total.rounded(.up)
+    }
+
+    func threshold(_ tier: ToolbarFit) -> CGFloat { thresholds[tier.rawValue] }
+
+    /// The tier for `width`, staying on `current` until the width clears a boundary by `hysteresis`.
+    func resolve(width: CGFloat, from current: ToolbarFit) -> ToolbarFit {
+        var tier = current
+        while let richer = tier.richer, width >= threshold(richer) + Self.hysteresis { tier = richer }
+        while let poorer = tier.poorer, width < threshold(tier) { tier = poorer }
+        return tier
+    }
+}
+
+@MainActor
+@Observable
+final class ToolbarFitModel {
+    private(set) var tier: ToolbarFit = .full
+    private(set) var table: ToolbarFitTable?
+    private(set) var searchActive = false
+    @ObservationIgnored private(set) var tableBuilds = 0
+
+    func setKey(_ key: ToolbarFitKey) {
+        guard table?.key != key else { return }
+        tableBuilds += 1
+        table = ToolbarFitTable.make(key: key, textWidth: Self.measure)
+    }
+
+    func setSearchActive(_ active: Bool) {
+        if searchActive != active { searchActive = active }
+    }
+
+    func setTier(_ newValue: ToolbarFit) {
+        if tier != newValue { tier = newValue }
+    }
+
+    static func measure(_ text: String) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
+    }
+}
+
+/// Reports the detail column's width as a tier; the callback runs only when the tier changes.
+struct ToolbarFitProbe: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let _ = BodyProbe.hit("ToolbarFitProbe", model)
+        let fit = model.toolbarFit
+        let key = ToolbarFitKey.current(for: model)
+        let table = fit.table
+        let current = fit.tier
+        Color.clear
+            .onGeometryChange(for: ToolbarFit.self) { proxy in
+                table?.resolve(width: proxy.size.width, from: current) ?? current
+            } action: { fit.setTier($0) }
+            .id(table?.key)
+            .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}

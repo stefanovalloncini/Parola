@@ -472,7 +472,7 @@ private struct LibraryBrowseList: View, Equatable {
                             .padding(.top, DS.Spacing.small)
                             .padding(.bottom, DS.Spacing.tight)
                     )
-                    .scrollEdgeEffectStyle(.soft, for: .top)
+                    .scrollEdgeEffectStyle(.hard, for: .top)
                     .toolbar {
                         ToolbarItem(placement: .principal) {
                             CompactPageTitle(

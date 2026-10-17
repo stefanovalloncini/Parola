@@ -16,6 +16,7 @@ struct TranscriptToolbarTests {
     private static let askAI = "Toolbar.Transcript.Menu.AskAI"
     private static let share = "Toolbar.Transcript.Menu.Share"
     private static let inspector = "Toolbar.Transcript.Button.Inspector"
+    private static let more = "Toolbar.Menu.More"
     private static let controls = [back, panes, format, readAloud, askAI, share, inspector]
     private static let newMenu = "Toolbar.Menu.New"
 
@@ -65,8 +66,9 @@ struct TranscriptToolbarTests {
         HostedAccessibility.elements(in: hosted.window).first { $0.identifier?.hasSuffix(leaf) == true }
     }
 
+    /// Format counts as shown while it sits in More.
     private func shows(_ leaf: String, in ids: [String]) -> Bool {
-        ids.contains { $0.hasSuffix(leaf) }
+        ids.contains { $0.hasSuffix(leaf) || (leaf == Self.format && $0.hasSuffix(Self.more)) }
     }
 
     @Test("the titled test window stays off every screen, through a resize, and its toolbar still reads and presses")
@@ -306,7 +308,7 @@ struct TranscriptToolbarTests {
         }
     }
 
-    @Test("at the narrowest window, where the toolbar's toggle folds into », View ▸ Show Inspector brings a hidden inspector back")
+    @Test("at the narrowest window, View ▸ Show Inspector brings a hidden inspector back and the toolbar toggle follows")
     func viewMenuTogglesTheInspectorAtTheMinimumWidth() async {
         await withIsolatedDefaults { defaults in
             defaults.set(false, forKey: InspectorVisibility.preferenceKey)
@@ -320,8 +322,8 @@ struct TranscriptToolbarTests {
             @MainActor func command() -> String? {
                 HostedAccessibility.elements(in: menu.host).first { $0.identifier?.hasSuffix("Menu.View.Inspector") == true }?.name
             }
-            let drawn = await waitUntil { shows(Self.format, in: toolbarIDs(hosted)) }
-            #expect(drawn)
+            let drawn = await waitUntil { shows(Self.format, in: toolbarIDs(hosted)) && shows(Self.inspector, in: toolbarIDs(hosted)) }
+            #expect(drawn, "the inspector toggle stays in the toolbar at the minimum width")
             #expect(model.transcriptPaneIsNarrow)
             #expect(!hasInspectorColumn(hosted.host))
             #expect(command() == "Show Inspector")

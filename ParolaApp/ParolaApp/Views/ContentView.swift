@@ -33,12 +33,11 @@ struct ContentView: View {
             LibrarySidebar()
         } detail: {
             ContentRoutes()
+                .scrollEdgeEffectStyle(.hard, for: .top)
                 .toolbar { ContentToolbar() }
+                .background(ToolbarFitProbe())
         }
         .modifier(TakeSidebarRelease())
-        .onGeometryChange(for: NowReadingWidth.self) { NowReadingWidth.tier(for: $0.size.width) } action: {
-            model.windowWidthTierForReading = $0
-        }
         .contentSheets()
         .background { TranslationHostView() }
         .modifier(SplitDropZone())
