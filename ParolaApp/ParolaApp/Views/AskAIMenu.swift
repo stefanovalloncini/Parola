@@ -104,7 +104,7 @@ struct AskAIItems: View {
     }
 }
 
-private struct AskAIMenuHelp: ViewModifier {
+struct AskAIMenuHelp: ViewModifier {
     let isRunning: Bool
     let unavailableReason: String?
 

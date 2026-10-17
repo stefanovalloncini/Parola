@@ -55,6 +55,28 @@ struct ReadAloudButtonStatus: Equatable {
     }
 }
 
+extension AppModel {
+    var readButtonEntryID: String {
+        selectedEntryID ?? Self.unsavedReadingID
+    }
+
+    func hasReadableContent(_ kind: ReadAloudRequest.Kind) -> Bool {
+        switch kind {
+        case .transcript, .translation: hasTranscript && !transcriptIsEmpty
+        case .summary: transcript?.summary != nil
+        }
+    }
+
+    func readButtonStatus(for kind: ReadAloudRequest.Kind) -> ReadAloudButtonStatus {
+        ReadAloudButtonStatus.resolve(
+            state: readAloud.state,
+            readsThis: readAloud.reads(entryID: readButtonEntryID, inPane: kind),
+            blocked: readingBlockedReason,
+            hasContent: hasReadableContent(kind)
+        )
+    }
+}
+
 /// Reads what the pane shows: the transcript, or the summary. The Chat pane has nothing to read.
 struct ReadAloudButton: View {
     let source: AppModel.TranscriptPaneMode
@@ -63,9 +85,9 @@ struct ReadAloudButton: View {
 
     var body: some View {
         if let kind {
-            let status = self.status(for: kind)
+            let status = model.readButtonStatus(for: kind)
             Menu {
-                menuItems(kind: kind)
+                ReadAloudMenuItems(kind: kind)
             } label: {
                 Label(LocalizedStringKey(status.titleKey), systemImage: status.symbol)
             } primaryAction: {
@@ -78,31 +100,7 @@ struct ReadAloudButton: View {
     }
 
     private var kind: ReadAloudRequest.Kind? {
-        switch source {
-        case .transcript: .transcript
-        case .summary: .summary
-        case .chat: nil
-        }
-    }
-
-    private var entryID: String {
-        model.selectedEntryID ?? AppModel.unsavedReadingID
-    }
-
-    private func status(for kind: ReadAloudRequest.Kind) -> ReadAloudButtonStatus {
-        ReadAloudButtonStatus.resolve(
-            state: model.readAloud.state,
-            readsThis: model.readAloud.reads(entryID: entryID, inPane: kind),
-            blocked: model.readingBlockedReason,
-            hasContent: hasContent(kind)
-        )
-    }
-
-    private func hasContent(_ kind: ReadAloudRequest.Kind) -> Bool {
-        switch kind {
-        case .transcript, .translation: model.hasTranscript && !model.transcriptIsEmpty
-        case .summary: model.transcript?.summary != nil
-        }
+        source.readKind
     }
 
     private func perform(_ action: ReadAloudButtonStatus.Action, kind: ReadAloudRequest.Kind) {
@@ -114,11 +112,29 @@ struct ReadAloudButton: View {
         case .none: break
         }
     }
+}
 
-    @ViewBuilder
-    private func menuItems(kind: ReadAloudRequest.Kind) -> some View {
+extension AppModel.TranscriptPaneMode {
+    var readKind: ReadAloudRequest.Kind? {
+        switch self {
+        case .transcript: .transcript
+        case .summary: .summary
+        case .chat: nil
+        }
+    }
+}
+
+/// The read button's menu, shared with the Now Reading item that takes its place while the shown entry is read.
+struct ReadAloudMenuItems: View {
+    let kind: ReadAloudRequest.Kind
+    var forReadingItem = false
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         let blocked = model.readingBlockedReason != nil
-        if let failure = status(for: kind).failureMessage {
+        let status = model.readButtonStatus(for: kind)
+        if !forReadingItem, let failure = status.failureMessage {
             Button(failure) {}
                 .disabled(true)
                 .axLeaf("Toolbar.Transcript.MenuItem.FailureReason")
@@ -141,11 +157,18 @@ struct ReadAloudButton: View {
             .disabled(blocked || model.currentSegmentID == nil)
             .axLeaf("Toolbar.Transcript.MenuItem.ReadFromCurrentSegment")
         }
+        if kind == .summary, status.action == .start {
+            Button("Read aloud") { Task { await model.readAloud(ReadAloudRequest(kind: .summary)) } }
+                .disabled(blocked || !model.hasReadableContent(.summary))
+                .axLeaf("Toolbar.Transcript.MenuItem.ReadSummary")
+        }
         Button("Choose Voice…") { model.presentVoiceChooser(for: kind) }
-            .disabled(!hasContent(kind))
+            .disabled(!model.hasReadableContent(kind))
             .axLeaf("Toolbar.Transcript.MenuItem.ChooseVoice")
-        Button("Stop Reading") { Task { await model.stopReading() } }
-            .disabled(model.readAloud.item == nil)
-            .axLeaf("Toolbar.Transcript.MenuItem.StopReading")
+        if !forReadingItem {
+            Button("Stop Reading") { Task { await model.stopReading() } }
+                .disabled(model.readAloud.item == nil)
+                .axLeaf("Toolbar.Transcript.MenuItem.StopReading")
+        }
     }
 }

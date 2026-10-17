@@ -27,14 +27,14 @@ struct HostedWindow {
     let window: NSWindow
 
     /// With `toolbar`, a titled window that hands the view's `.toolbar` to AppKit, so its items are read from `window`.
-    init(_ view: some View, width: CGFloat = 1180, height: CGFloat = 760, toolbar: Bool = false) {
+    init(_ view: some View, width: CGFloat = 1180, height: CGFloat = 760, toolbar: Bool = false, fullSizeContent: Bool = false) {
         let hosting = NSHostingView(rootView: view)
         if toolbar { hosting.sceneBridgingOptions = [.toolbars] }
         host = hosting
         window = OffscreenWindow(
             width: width,
             height: height,
-            styleMask: toolbar ? [.titled, .closable, .resizable] : [.borderless]
+            styleMask: toolbar ? (fullSizeContent ? [.titled, .closable, .resizable, .fullSizeContentView] : [.titled, .closable, .resizable]) : [.borderless]
         )
         // A view's dismiss closes the window it sits in; ARC still holds it then.
         window.isReleasedWhenClosed = false

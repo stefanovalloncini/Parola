@@ -7,6 +7,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     case full
     case compactReading
     case minimalReading
+    case noMeter
     case noNew
     case more
     case moreWithFormat
@@ -31,7 +32,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     var foldsFormat: Bool { self >= .moreWithFormat }
     var iconPicker: Bool { self >= .iconPicker }
     var iconRecord: Bool { self >= .iconRecord }
-    var showsMeter: Bool { self <= .minimalReading }
+    var showsMeter: Bool { self < .noMeter }
 }
 
 /// What decides the widths: the language, the features, and whether a reading sits in the toolbar.
@@ -42,8 +43,17 @@ struct ToolbarFitKey: Hashable, Sendable {
         case active(sourceTitle: String, replacesReadButton: Bool)
     }
 
+    enum Take: Hashable, Sendable {
+        case none
+        case running
+        case paused
+    }
+
     var language: String
     var paneTitles: [String]
+    var readButtonDrawn: Bool
+    var take: Take
+    var sidebarHidden: Bool
     var hasRecord: Bool
     var recordOffersModes: Bool
     var hasAskAI: Bool
@@ -59,13 +69,25 @@ struct ToolbarFitKey: Hashable, Sendable {
         case .hidden: reading = .none
         case .failed: reading = .failed
         case .full, .compact, .minimal:
-            reading = .active(sourceTitle: model.readAloud.item.map(NowReadingControl.sourceTitle(of:)) ?? "", replacesReadButton: model.readingIsOfShownEntry)
+            reading = .active(
+                sourceTitle: model.readAloud.identity.map(NowReadingControl.sourceTitle(of:)) ?? "",
+                replacesReadButton: model.readingIsOfShownEntry
+            )
+        }
+        let take: Take
+        if let running = model.recording, running.isRunning, model.recordingCountdown == nil, SessionCapsule.shows(on: model) {
+            take = running.isPaused ? .paused : .running
+        } else {
+            take = .none
         }
         return ToolbarFitKey(
             language: Bundle.main.preferredLocalizations.first ?? "en",
             paneTitles: features.isEnabled(.ai)
                 ? AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }.map(TranscriptPanePicker.label)
                 : [],
+            readButtonDrawn: model.transcriptPaneMode.readKind != nil,
+            take: take,
+            sidebarHidden: model.mainSidebar.visibility == .detailOnly,
             hasRecord: RecordControl.primarySource(features: features) != nil,
             recordOffersModes: RecordControl.offersModes(features: features, detectedMeetingApp: RecordControl.detectedMeetingApp(for: model)),
             hasAskAI: features.isEnabled(.ai),
@@ -100,7 +122,11 @@ enum ToolbarItemWidth {
     static let readingCompact: CGFloat = 103
     static let readingMinimal: CGFloat = 77
     static let readingFailed: CGFloat = 40
-    static let readingApart: CGFloat = 60
+    static let capsuleMetered: CGFloat = 195
+    static let capsulePlain: CGFloat = 130
+    static let capsulePaused: CGFloat = 182
+    static let leadingChrome: CGFloat = 132
+    static let searchSpare: CGFloat = 125
 }
 
 /// The detail-column width each tier needs, and the rule that turns a width into a tier.
@@ -110,25 +136,22 @@ struct ToolbarFitTable: Equatable, Sendable {
     let key: ToolbarFitKey
     let thresholds: [CGFloat]
 
-    init(key: ToolbarFitKey, thresholds: [CGFloat]) {
-        self.key = key
-        self.thresholds = thresholds
-    }
-
     static func make(key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> ToolbarFitTable {
         ToolbarFitTable(key: key, thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth) })
     }
 
     static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
         typealias W = ToolbarItemWidth
-        var total = W.back + W.inspector + (key.searchActive ? W.searchExpanded : W.search) + W.spacers + W.edges
+        var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + (key.searchActive ? W.searchExpanded : W.search) + W.spacers + W.edges
 
         if !key.paneTitles.isEmpty {
             let segments = CGFloat(key.paneTitles.count)
             let widest = (key.paneTitles.map(textWidth).max() ?? 0).rounded(.up)
             total += W.segmentedFrame + segments * (tier.iconPicker ? W.iconSegment : widest + W.segmentPadding)
         }
-        if case .active(_, true) = key.reading {} else { total += W.readAloud }
+        var readButton = key.readButtonDrawn
+        if case .active(_, true) = key.reading { readButton = false }
+        if readButton { total += W.readAloud }
         if tier.foldsAskAndShare {
             total += W.more
         } else {
@@ -136,7 +159,13 @@ struct ToolbarFitTable: Equatable, Sendable {
         }
         if !tier.foldsFormat { total += W.format }
         if tier.showsNewButton { total += W.new }
-        if key.hasRecord {
+        if key.take != .none {
+            switch key.take {
+            case .running: total += tier.showsMeter ? W.capsuleMetered : W.capsulePlain
+            case .paused: total += W.capsulePaused
+            case .none: break
+            }
+        } else if key.hasRecord {
             if tier.iconRecord {
                 total += W.iconRecord
             } else {
@@ -145,11 +174,10 @@ struct ToolbarFitTable: Equatable, Sendable {
         }
         switch key.reading {
         case .none: break
-        case .failed: total += W.readingFailed + W.readingApart
-        case .active(let title, let replacesReadButton):
-            total += replacesReadButton ? 0 : W.readingApart
+        case .failed: total += W.readingFailed
+        case .active(let title, _):
             switch tier {
-            case .full: total += W.readingFullChrome + textWidth(title).rounded(.up)
+            case .full: total += W.readingFullChrome + textWidth(title).rounded(.up) + W.searchSpare
             case .compactReading: total += W.readingCompact
             default: total += W.readingMinimal
             }

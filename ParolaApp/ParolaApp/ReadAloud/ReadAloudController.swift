@@ -47,6 +47,17 @@ final class ReadAloudController {
         }
     }
 
+    struct Identity: Equatable, Sendable {
+        var entryID: String
+        var source: ReadingSource
+        var title: String
+        var voiceName: String
+
+        init(_ item: Item) {
+            (entryID, source, title, voiceName) = (item.entryID, item.source, item.title, item.voiceName)
+        }
+    }
+
     struct Item: Equatable, Sendable {
         var entryID: String
         var source: ReadingSource
@@ -91,7 +102,14 @@ final class ReadAloudController {
     private(set) var state: State = .idle {
         didSet { if oldValue != state { stateChanged() } }
     }
-    private(set) var item: Item?
+    private(set) var item: Item? {
+        didSet {
+            let next = item.map(Identity.init)
+            if next != identity { identity = next }
+        }
+    }
+    /// What stays put through a reading, so the toolbar can follow it without re-running on every sentence.
+    private(set) var identity: Identity?
     private(set) var readingAnchors: [ReadingUnit.Anchored] = [] {
         didSet { if oldValue != readingAnchors { publishHighlight() } }
     }

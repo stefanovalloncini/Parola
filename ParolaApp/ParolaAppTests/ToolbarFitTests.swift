@@ -6,11 +6,11 @@ import ParolaTestSupport
 
 enum FitFixtures {
     static let english = ToolbarFitKey(
-        language: "en", paneTitles: ["Transcript", "Summary", "Chat"], hasRecord: true, recordOffersModes: true,
+        language: "en", paneTitles: ["Transcript", "Summary", "Chat"], readButtonDrawn: true, take: .none, sidebarHidden: false, hasRecord: true, recordOffersModes: true,
         hasAskAI: true, recordTitle: "Record", searchActive: false, reading: .none
     )
     static let italian = ToolbarFitKey(
-        language: "it", paneTitles: ["Trascrizione", "Riassunto", "Chat"], hasRecord: true, recordOffersModes: true,
+        language: "it", paneTitles: ["Trascrizione", "Riassunto", "Chat"], readButtonDrawn: true, take: .none, sidebarHidden: false, hasRecord: true, recordOffersModes: true,
         hasAskAI: true, recordTitle: "Registra", searchActive: false, reading: .none
     )
 
@@ -168,7 +168,7 @@ struct ToolbarFitTests {
         let alongside = Self.table(FitFixtures.reading(key))
         let replacing = Self.table(FitFixtures.reading(key, replacesReadButton: true))
         for tier in ToolbarFit.allCases {
-            #expect(replacing.threshold(tier) == alongside.threshold(tier) - ToolbarItemWidth.readAloud - ToolbarItemWidth.readingApart, "\(tier)")
+            #expect(replacing.threshold(tier) == alongside.threshold(tier) - ToolbarItemWidth.readAloud, "\(tier)")
         }
     }
 
@@ -214,5 +214,147 @@ struct ToolbarFitTests {
         #expect(ToolbarFitKey.current(for: model).searchActive)
         model.toolbarFit.setSearchActive(false)
         #expect(!ToolbarFitKey.current(for: model).searchActive)
+    }
+}
+
+@MainActor
+@Suite("Toolbar fit in a full-size window", .serialized)
+struct ToolbarFitHostedTests {
+    static let readAloud = "Toolbar.Transcript.Button.ReadAloud"
+    static let reading = ["Toolbar.Menu.ReadingSource", "Toolbar.Menu.ReadingMinimal"]
+
+    private func host(_ model: AppModel, width: CGFloat) -> HostedWindow {
+        HostedWindow(ContentView().environment(model), width: width, height: MainWindowLayout.minimumHeight, toolbar: true, fullSizeContent: true)
+    }
+
+    private func resize(_ hosted: HostedWindow, to width: CGFloat) {
+        hosted.window.setContentSize(NSSize(width: width, height: MainWindowLayout.minimumHeight))
+        hosted.host.layoutSubtreeIfNeeded()
+        ToolbarSweepTests.pump(0.04)
+    }
+
+    private func overflowed(_ hosted: HostedWindow) -> [String] {
+        guard let toolbar = hosted.window.toolbar else { return ["no toolbar"] }
+        let visible = Set((toolbar.visibleItems ?? []).map(\.itemIdentifier))
+        return toolbar.items
+            .filter { !$0.itemIdentifier.rawValue.hasPrefix("NSToolbar") && !$0.itemIdentifier.rawValue.contains("splitViewSeparator") && !visible.contains($0.itemIdentifier) }
+            .map(\.itemIdentifier.rawValue)
+    }
+
+    private func ids(_ hosted: HostedWindow) -> [String] {
+        hosted.host.layoutSubtreeIfNeeded()
+        return HostedAccessibility.elements(in: hosted.window).compactMap(\.identifier)
+    }
+
+    private func seeded(_ label: String, texts: [String] = ["One two three four.", "Five six seven eight.", "Nine ten eleven twelve."]) async throws -> (AppModel, [LibraryEntry]) {
+        let model = EntryWindowTestSupport.makeModel(label)
+        let first = try await EntryWindowTestSupport.seed(model, texts: texts, speakers: texts.map { _ in nil }, audio: nil)
+        let second = try await EntryWindowTestSupport.seed(model, texts: ["Another entry."], speakers: [nil], audio: nil)
+        model.loadEntry(first.id)
+        await waitUntil { model.hasTranscript && model.transcriptToolbarShows }
+        return (model, [first, second])
+    }
+
+    @Test("a width wobbling 3 pt around a boundary of the live toolbar changes the tier once")
+    func wobbleOnTheLivePath() async throws {
+        let (model, _) = try await seeded("fit-wobble")
+        let hosted = host(model, width: 1300)
+        defer { hosted.close() }
+        for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+        let rich = model.toolbarFit.tier
+        var boundary: CGFloat?
+        for width in stride(from: 1300, through: 900, by: -1) {
+            resize(hosted, to: CGFloat(width))
+            if model.toolbarFit.tier != rich { boundary = CGFloat(width) + 1; break }
+        }
+        let edge = try #require(boundary)
+        resize(hosted, to: 1300)
+        resize(hosted, to: edge + 3)
+        let start = model.toolbarFit.tier
+        var changes = 0
+        var last = start
+        for _ in 0..<10 {
+            for width in [edge - 3, edge + 3] {
+                resize(hosted, to: width)
+                if model.toolbarFit.tier != last { changes += 1; last = model.toolbarFit.tier }
+            }
+        }
+        #expect(changes == 1, "\(changes) tier changes from \(start)")
+    }
+
+    @Test("the shown entry's reading is one control and no read button; another entry's reading shows both; a sentence runs no toolbar body")
+    func oneReadingControl() async throws {
+        let (model, entries) = try await seeded("fit-r8")
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        let hosted = host(model, width: 1500)
+        defer { hosted.close() }
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        let own = await waitUntil { ids(hosted).contains { id in Self.reading.contains { id.hasSuffix($0) } } }
+        #expect(own)
+        #expect(!ids(hosted).contains { $0.hasSuffix(Self.readAloud) }, "the read button stays beside the reading item")
+        #expect(ids(hosted).filter { id in Self.reading.contains { id.hasSuffix($0) } }.count == 1)
+
+        BodyProbe.reset(for: model)
+        await model.skipReading(by: 1)
+        for _ in 0..<4 { ToolbarSweepTests.pump(0.05) }
+        #expect(BodyProbe.counts(for: model)["ContentToolbar", default: 0] == 0, "\(BodyProbe.counts(for: model))")
+        #expect(BodyProbe.counts(for: model)["TranscriptActionItems", default: 0] == 0, "\(BodyProbe.counts(for: model))")
+
+        model.loadEntry(entries[1].id)
+        await waitUntil { model.selectedEntryID == entries[1].id && model.hasTranscript }
+        let both = await waitUntil {
+            ids(hosted).contains { $0.hasSuffix(Self.readAloud) } && ids(hosted).contains { id in Self.reading.contains { id.hasSuffix($0) } }
+        }
+        #expect(both)
+        await model.stopReading()
+    }
+
+    @Test("a take behind a transcript keeps every item in the toolbar at the widths that used to fold", arguments: [940.0, 1060.0])
+    func takeBehindATranscript(width: CGFloat) async throws {
+        let audio = try tempWAV("fit-take")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("fit-take")
+        model.libraryLoaded = true
+        model.transcript = EntryWindowTestSupport.transcript(texts: ["a take runs behind this transcript"], speakers: [])
+        model.phase = .ready
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+        defer { model.endTestTake() }
+        model.route = .transcript
+        let hosted = host(model, width: width)
+        defer { hosted.close() }
+        let drawn = await waitUntil { ids(hosted).contains { $0.hasSuffix("Toolbar.Button.SessionStop") } }
+        try #require(drawn)
+        for next in stride(from: width + 40, through: width, by: -10) { resize(hosted, to: next) }
+        for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+        #expect(overflowed(hosted).isEmpty, "\(width) pt: \(overflowed(hosted))")
+    }
+
+    @Test("with the sidebar hidden the traffic lights and the toggle are counted, so nothing folds at the minimum width")
+    func sidebarHidden() async throws {
+        let (model, _) = try await seeded("fit-sidebar")
+        model.mainSidebar.userSet(.detailOnly)
+        let hosted = host(model, width: MainWindowLayout.minimumWidth)
+        defer { hosted.close() }
+        for width in [1100.0, 1000.0, MainWindowLayout.minimumWidth] { resize(hosted, to: width) }
+        for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+        #expect(overflowed(hosted).isEmpty, "\(overflowed(hosted))")
+    }
+
+    @Test("the menu the reading item shares with the read button holds the voice, the translation and the current segment")
+    func sharedReadMenu() async throws {
+        let (model, _) = try await seeded("fit-menu")
+        model.transcript?.translation = TranscriptTranslation(targetLanguage: "it", segments: [0: "Uno due"], createdAt: Date(), provider: "test")
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        #expect(model.readingIsOfShownEntry)
+        let hosted = HostedWindow(ReadAloudMenuItems(kind: .transcript, forReadingItem: true).environment(model), width: 420, height: 320)
+        defer { hosted.close() }
+        let all = ids(hosted)
+        for leaf in ["Toolbar.Transcript.MenuItem.ChooseVoice", "Translation.Button.ReadAloud", "Toolbar.Transcript.MenuItem.ReadFromCurrentSegment"] {
+            #expect(all.contains { $0.hasSuffix(leaf) }, "\(leaf) missing from \(all)")
+        }
+        await model.stopReading()
     }
 }

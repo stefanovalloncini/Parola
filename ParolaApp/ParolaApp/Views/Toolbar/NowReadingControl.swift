@@ -26,9 +26,9 @@ extension AppModel {
 
     /// The reading is of the entry on screen: its item takes the read button's place, so two speaker controls never sit side by side.
     var readingIsOfShownEntry: Bool {
-        guard transcriptToolbarShows, let item = readAloud.item else { return false }
+        guard transcriptToolbarShows, let identity = readAloud.identity else { return false }
         switch nowReadingLayout {
-        case .full, .compact, .minimal: return item.entryID == (selectedEntryID ?? Self.unsavedReadingID)
+        case .full, .compact, .minimal: return identity.entryID == (selectedEntryID ?? Self.unsavedReadingID)
         case .hidden, .failed: return false
         }
     }
@@ -160,6 +160,7 @@ struct NowReadingControl: View {
                 .axLeaf("Toolbar.MenuItem.ReadingSpeed")
             Button("Stop Reading") { Task { await model.stopReading() } }
                 .axLeaf("Toolbar.MenuItem.ReadingStop")
+            readButtonItems
         } label: {
             Image(systemName: transport.toggle == .pause ? "waveform.circle.fill" : "pause.circle.fill")
                 .frame(width: 18)
@@ -180,6 +181,21 @@ struct NowReadingControl: View {
         return "\(action) · \(item.title) · \(sourceTitle)"
     }
 
+    private var compactHelp: String {
+        let show = String(localized: "Show the text being read")
+        guard let item = controller.item else { return show }
+        return "\(show) · \(item.title) · \(sourceTitle)"
+    }
+
+    /// While the shown entry is read this item stands in for the read button, so its voice and start actions live here.
+    @ViewBuilder
+    private var readButtonItems: some View {
+        if model.readingIsOfShownEntry, let kind = model.transcriptPaneMode.readKind {
+            Divider()
+            ReadAloudMenuItems(kind: kind, forReadingItem: true)
+        }
+    }
+
     private var sourceMenu: some View {
         Menu {
             Button("Open") { Task { await model.openReading() } }
@@ -192,6 +208,7 @@ struct NowReadingControl: View {
                 Menu("Speed") { speedItems }
                     .axLeaf("Toolbar.MenuItem.ReadingSpeed")
             }
+            readButtonItems
         } label: {
             if isCompact {
                 Image(systemName: "speaker.wave.2.fill")
@@ -202,18 +219,18 @@ struct NowReadingControl: View {
         }
         .menuIndicator(isCompact ? .hidden : .visible)
         .fixedSize()
-        .help("Show the text being read")
+        .help(isCompact ? Text(compactHelp) : Text("Show the text being read"))
         .accessibilityLabel(sourceTitle)
         .axLeaf("Toolbar.Menu.ReadingSource")
     }
 
     private var sourceTitle: String {
-        controller.item.map(Self.sourceTitle(of:)) ?? ""
+        controller.identity.map(Self.sourceTitle(of:)) ?? ""
     }
 
-    static func sourceTitle(of item: ReadAloudController.Item) -> String {
-        let source = ReadAloudController.label(of: item.source)
-        return item.voiceName.isEmpty ? source : "\(source) · \(item.voiceName)"
+    static func sourceTitle(of identity: ReadAloudController.Identity) -> String {
+        let source = ReadAloudController.label(of: identity.source)
+        return identity.voiceName.isEmpty ? source : "\(source) · \(identity.voiceName)"
     }
 
     private var speedMenu: some View {

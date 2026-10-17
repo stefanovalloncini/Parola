@@ -65,7 +65,16 @@ struct TranscriptMoreMenu: View {
             if model.features.isEnabled(.ai) {
                 Menu("Ask AI") {
                     AskAIItems(userPrompts: userPrompts)
+                        // The toolbar keeps this view alive, so .task runs once; re-read on every open.
+                        .onAppear {
+                            Task { userPrompts = await model.promptLibrary.userPrompts }
+                            model.refreshAIAvailability()
+                        }
                 }
+                .modifier(AskAIMenuHelp(
+                    isRunning: model.isRunningPrompt,
+                    unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
+                ))
                 .axLeaf("Toolbar.Transcript.Menu.AskAI")
             }
             Menu("Share") {

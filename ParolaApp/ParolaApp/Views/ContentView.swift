@@ -18,7 +18,7 @@ struct ContentView: View {
             }
         }
         .modifier(HideToolbarTitleIfAvailable())
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbarBackgroundVisibility(toolbarBackground, for: .windowToolbar)
         .animation(.smooth(duration: 0.35), value: model.introduction.isPresented)
         .background(MainWindowReporter(model: model))
         .background(LinkPasteInstaller(model: model))
@@ -26,6 +26,11 @@ struct ContentView: View {
             model.summarizeLatestEntry()
         }
         .axBranch("App")
+    }
+
+    /// A solid band keeps scrolled text from showing behind the toolbar's glass; the Stage and the introduction draw their own top.
+    private var toolbarBackground: Visibility {
+        model.introduction.isPresented || model.route == .recording ? .hidden : .visible
     }
 
     private var home: some View {

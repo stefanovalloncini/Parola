@@ -147,7 +147,7 @@ struct SessionCapsuleTests {
     @Test("the meter goes once the toolbar starts folding; the time and Stop stay at every tier")
     func meterThreshold() {
         for tier in ToolbarFit.allCases {
-            #expect(tier.showsMeter == (tier <= .minimalReading), "\(tier)")
+            #expect(tier.showsMeter == (tier < .noMeter), "\(tier)")
         }
     }
 
