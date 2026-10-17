@@ -53,7 +53,7 @@ public struct CorrectionRuleSet: TextPostProcessor, Sendable {
 }
 
 extension CorrectionRule {
-    /// Literal and word-bounded, where `_` is not a word character.
+    /// Literal and word-bounded, with letters, marks, digits and `_` as word characters.
     var replacementRule: ReplacementRule {
         ReplacementRule(find: from, replace: to, match: .literalWord, caseSensitive: caseSensitive)
     }

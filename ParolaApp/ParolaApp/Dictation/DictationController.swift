@@ -587,12 +587,6 @@ final class DictationController {
     }
 }
 
-struct WorkspaceTargetReader: DictationTargetReader {
-    func currentTarget(workflows: [String: [DictationWorkflow]]) async -> DictationTarget? {
-        await DictationController.readTarget(workflows: workflows)
-    }
-}
-
 /// Open while dictation stays on. A final that lands after it closes would paste into whatever app is in front by then.
 private final class PasteGate: Sendable {
     private let open = OSAllocatedUnfairLock(initialState: true)

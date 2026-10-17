@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Testing
 @testable import Parola
@@ -61,10 +60,32 @@ struct AppModelDictationChainTests {
         #expect(chat == "typing in Chat")
     }
 
-    @Test("{{SELECTION}} asks for the take's own app and gets nothing from another one in front")
-    func selectionIsScopedToTheTarget() {
+    @Test("the take's snippet expander reads the selection from its own app only")
+    func selectionIsScopedToTheTarget() throws {
+        let model = makeModel()
+        model.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
+        let bind = try #require(model.dictationPipelineConfiguration().bind)
+
+        let processor = try #require(bind(DictationTarget(processID: 5, bundleID: "com.mail", appName: "Mail")).postProcessor as? CompositePostProcessor)
+        let expander = try #require(processor.processors.compactMap { $0 as? SnippetExpander }.first)
+
+        #expect((expander.selectionSource as? MacContextSource)?.targetProcessID == 5)
         #expect(MacContextSource.accepts(owner: 5, target: 5))
         #expect(!MacContextSource.accepts(owner: 6, target: 5))
+    }
+
+    @Test("a take outside any app has no selection source")
+    func baseExpanderHasNoSelectionSource() {
+        let model = makeModel()
+        model.snippets = [Snippet(trigger: "quote", replacement: "{{SELECTION}}")]
+        #expect(model.makeSnippetExpander().selectionSource == nil)
+    }
+
+    @Test("a stale prompt id shows as unset in the app row's picker binding")
+    func stalePromptShowsUnset() {
+        let model = makeModel()
+        model.setDictationOverridePromptID("not-a-prompt", for: "com.mail")
+        #expect(model.dictationOverridePromptID(for: "com.mail") == "")
     }
 
     @Test("a URL rule's Paste wins over a Keystrokes app row, and unset follows the app")

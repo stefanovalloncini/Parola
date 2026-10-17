@@ -55,8 +55,23 @@ struct DictationWorkflowResolveTests {
     @Test("the first matching URL rule wins and an empty field counts as unset")
     func firstMatchAndEmptyStrings() {
         let first = DictationWorkflow(promptID: "", language: "", urlPattern: "gmail.com")
-        let second = DictationWorkflow(promptID: "S", urlPattern: "google")
+        let second = DictationWorkflow(promptID: "S", urlPattern: "mail")
         let app = DictationWorkflow(promptID: "A", language: "it")
         #expect(resolve([app, first, second], url: gmail) == ResolvedWorkflow(promptID: "A", language: "it"))
+    }
+
+    @Test("a stale prompt id on a URL rule inherits the app row's prompt")
+    func staleURLRulePrompt() {
+        let app = DictationWorkflow(promptID: "mail")
+        let rule = DictationWorkflow(promptID: "gone", language: "de", urlPattern: "gmail.com")
+        let out = DictationWorkflowMap.resolve(in: [chrome: [app, rule]], bundleID: chrome, url: gmail, promptExists: { $0 == "mail" })
+        #expect(out == ResolvedWorkflow(promptID: "mail", language: "de"))
+    }
+
+    @Test("a stale prompt id on an app row alone resolves to the global prompt")
+    func staleAppRowPrompt() {
+        let app = DictationWorkflow(promptID: "gone", language: "it")
+        let out = DictationWorkflowMap.resolve(in: [chrome: [app]], bundleID: chrome, url: gmail, promptExists: { _ in false })
+        #expect(out == ResolvedWorkflow(language: "it"))
     }
 }

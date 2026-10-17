@@ -8,7 +8,7 @@ package struct ReplacementRule: Sendable {
         case substring
         /// `find` taken literally, anchored at each edge that is a letter, mark, digit or `_`.
         case literalWord
-        /// Like `literalWord` without `_` as a word character, and a composed "é" also matches a decomposed one, as `substring` does.
+        /// Like `literalWord`, and a composed "é" also matches a decomposed one, as `substring` does.
         case wholeWord
         /// `find` is a regular expression and `replace` a template.
         case regex
@@ -42,7 +42,7 @@ package struct ReplacementRule: Sendable {
         case .literalWord:
             return compiledWord(underscoreIsWordCharacter: true, canonicallyEquivalent: false)
         case .wholeWord:
-            return compiledWord(underscoreIsWordCharacter: false, canonicallyEquivalent: true)
+            return compiledWord(underscoreIsWordCharacter: true, canonicallyEquivalent: true)
         }
     }
 

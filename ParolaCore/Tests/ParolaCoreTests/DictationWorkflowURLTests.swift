@@ -80,61 +80,48 @@ struct DictationWorkflowURLTests {
         #expect(real.matches(url: nil) == false)
     }
 
-    @Test("select picks URL-matching workflow over bundle default")
-    func selectPrefersURLMatch() {
+    @Test("resolve picks the URL-matching rule over the bundle default")
+    func resolvePrefersURLMatch() {
         let map: [String: [DictationWorkflow]] = [
             "com.google.Chrome": [
                 DictationWorkflow(promptID: "default-id"),
                 DictationWorkflow(promptID: "gmail-id", urlPattern: "gmail.com")
             ]
         ]
-        let chosen = DictationWorkflowMap.select(
-            in: map,
-            for: "com.google.Chrome",
-            url: URL(string: "https://mail.gmail.com/u/0/")
-        )
-        #expect(chosen?.promptID == "gmail-id")
+        let chosen = DictationWorkflowMap.resolve(in: map, bundleID: "com.google.Chrome", url: URL(string: "https://mail.gmail.com/u/0/"))
+        #expect(chosen.promptID == "gmail-id")
     }
 
-    @Test("select falls back to bundle default when URL doesn't match")
-    func selectFallsBackToDefault() {
+    @Test("resolve falls back to the bundle default when the URL doesn't match")
+    func resolveFallsBackToDefault() {
         let map: [String: [DictationWorkflow]] = [
             "com.google.Chrome": [
                 DictationWorkflow(promptID: "default-id"),
                 DictationWorkflow(promptID: "gmail-id", urlPattern: "gmail.com")
             ]
         ]
-        let chosen = DictationWorkflowMap.select(
-            in: map,
-            for: "com.google.Chrome",
-            url: URL(string: "https://news.ycombinator.com")
-        )
-        #expect(chosen?.promptID == "default-id")
+        let chosen = DictationWorkflowMap.resolve(in: map, bundleID: "com.google.Chrome", url: URL(string: "https://news.ycombinator.com"))
+        #expect(chosen.promptID == "default-id")
     }
 
-    @Test("select returns first URL match when multiple match")
-    func selectReturnsFirstMatch() {
+    @Test("resolve returns the first URL match when several match")
+    func resolveReturnsFirstMatch() {
         let map: [String: [DictationWorkflow]] = [
             "com.google.Chrome": [
                 DictationWorkflow(promptID: "first", urlPattern: "github.com"),
                 DictationWorkflow(promptID: "second", urlPattern: ".com")
             ]
         ]
-        let chosen = DictationWorkflowMap.select(
-            in: map,
-            for: "com.google.Chrome",
-            url: URL(string: "https://github.com/foo/bar")
-        )
-        #expect(chosen?.promptID == "first")
+        let chosen = DictationWorkflowMap.resolve(in: map, bundleID: "com.google.Chrome", url: URL(string: "https://github.com/foo/bar"))
+        #expect(chosen.promptID == "first")
     }
 
-    @Test("select returns nil for unknown bundleID")
-    func selectReturnsNilForUnknownBundle() {
+    @Test("resolve returns nothing for an unknown bundleID")
+    func resolveReturnsNothingForUnknownBundle() {
         let map: [String: [DictationWorkflow]] = [
             "com.google.Chrome": [DictationWorkflow(promptID: "abc")]
         ]
-        let chosen = DictationWorkflowMap.select(in: map, for: "com.apple.Safari", url: nil)
-        #expect(chosen == nil)
+        #expect(DictationWorkflowMap.resolve(in: map, bundleID: "com.apple.Safari", url: nil) == ResolvedWorkflow())
     }
 
     @Test("defaultWorkflow returns the entry without a URL pattern")

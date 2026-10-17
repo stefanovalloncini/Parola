@@ -114,9 +114,11 @@ struct AppModelDictationTests {
     func setPromptIDRoundTrip() {
         let model = makeModel()
 
-        model.setDictationOverridePromptID("prompt-42", for: "com.apple.Notes")
+        let id = Prompt.builtIns[0].id.uuidString
 
-        #expect(model.dictationOverridePromptID(for: "com.apple.Notes") == "prompt-42")
+        model.setDictationOverridePromptID(id, for: "com.apple.Notes")
+
+        #expect(model.dictationOverridePromptID(for: "com.apple.Notes") == id)
     }
 
     @Test("clearing the prompt ID removes the workflow for that bundle")

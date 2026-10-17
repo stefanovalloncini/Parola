@@ -83,11 +83,11 @@ public extension Transcript {
         return out
     }
 
-    /// An edge of the match that is a letter or digit must not touch another one; punctuation edges aren't anchored.
+    /// An edge of the match that is a letter, digit or `_` must not touch another one; punctuation edges aren't anchored.
     private static func isWholeWord(_ range: NSRange, in text: String) -> Bool {
         guard let span = Range(range, in: text) else { return false }
         let lo = span.lowerBound, hi = span.upperBound
-        let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber }
+        let isWord: (Character) -> Bool = { $0.isLetter || $0.isNumber || $0 == "_" }
         let matched = text[lo..<hi]
         if let first = matched.first, isWord(first), lo > text.startIndex, isWord(text[text.index(before: lo)]) { return false }
         if let last = matched.last, isWord(last), hi < text.endIndex, isWord(text[hi]) { return false }

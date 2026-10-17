@@ -196,15 +196,118 @@ struct SnippetExpanderTests {
     }
 }
 
-private actor ReadCounter {
+actor ReadCounter {
     private(set) var reads = 0
     func bump() { reads += 1 }
 }
 
-private struct CountingClipboard: ClipboardReader {
+struct CountingClipboard: ClipboardReader {
     let counter: ReadCounter
     func currentText() async -> String? {
         await counter.bump()
         return "clip"
+    }
+}
+
+private struct HangingSelection: DictationContextSource {
+    func currentSelection() async -> String? {
+        await withCheckedContinuation { (_: CheckedContinuation<Void, Never>) in }
+        return "never"
+    }
+    func clipboardContents() async -> String? { nil }
+    func windowOCR() async -> String? { nil }
+}
+
+private struct SpySelection: DictationContextSource {
+    let counter: ReadCounter
+    var value: String? = "chosen"
+    func currentSelection() async -> String? {
+        await counter.bump()
+        return value
+    }
+    func clipboardContents() async -> String? { nil }
+    func windowOCR() async -> String? { nil }
+}
+
+@Suite("SnippetExpander reads")
+struct SnippetExpanderReadTests {
+    @Test("a selection read that never returns expands to nothing at the deadline", .timeLimit(.minutes(1)))
+    func hungSelectionIsBounded() async {
+        let clock = TestClock()
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "quote", replacement: "[{{SELECTION}}]")],
+            selectionSource: HangingSelection(),
+            selectionTimeout: .milliseconds(1500),
+            clock: clock
+        )
+        let out = await AsyncTimeout.run(.seconds(10)) { () -> String in
+            async let expanded = expander.process("quote")
+            await clock.waitForSleeper()
+            clock.advance(by: .milliseconds(1500))
+            return await expanded
+        }
+        #expect(out == "[]", "process must return at the deadline, not wait on the reader")
+    }
+
+    @Test("a firing snippet reads neither the clipboard nor the selection unless it uses them")
+    func placeholdersAreReadOnlyWhenUsed() async {
+        let clipboardReads = ReadCounter()
+        let selectionReads = ReadCounter()
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "today", replacement: "{{DATE}} in {{APP}}")],
+            clipboard: CountingClipboard(counter: clipboardReads),
+            selectionSource: SpySelection(counter: selectionReads),
+            appName: "Notes"
+        )
+        _ = await expander.process("today")
+        #expect(await clipboardReads.reads == 0)
+        #expect(await selectionReads.reads == 0)
+    }
+
+    @Test("a snippet that uses only the selection does not read the clipboard")
+    func selectionOnlyDoesNotReadClipboard() async {
+        let clipboardReads = ReadCounter()
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "quote", replacement: "{{SELECTION}}")],
+            clipboard: CountingClipboard(counter: clipboardReads),
+            selectionSource: SpySelection(counter: ReadCounter())
+        )
+        #expect(await expander.process("quote") == "chosen")
+        #expect(await clipboardReads.reads == 0)
+    }
+
+    @Test("a snippet that uses only the clipboard does not read the selection")
+    func clipboardOnlyDoesNotReadSelection() async {
+        let selectionReads = ReadCounter()
+        let expander = SnippetExpander(
+            snippets: [Snippet(trigger: "paste", replacement: "{{CLIPBOARD}}")],
+            clipboard: StubClipboard(value: "clip"),
+            selectionSource: SpySelection(counter: selectionReads)
+        )
+        #expect(await expander.process("paste") == "clip")
+        #expect(await selectionReads.reads == 0)
+    }
+
+    @Test("clipboard and selection text is inserted verbatim and triggers nothing")
+    func readValuesAreNotExpanded() async {
+        let selectionReads = ReadCounter()
+        let expander = SnippetExpander(
+            snippets: [
+                Snippet(trigger: "paste", replacement: "{{CLIPBOARD}}"),
+                Snippet(trigger: "sig", replacement: "Best, Stefano"),
+            ],
+            clipboard: StubClipboard(value: "see {{SELECTION}} and sig {{APP}}"),
+            selectionSource: SpySelection(counter: selectionReads),
+            appName: "Notes"
+        )
+        let out = await expander.process("paste")
+        #expect(out == "see {{SELECTION}} and sig {{APP}}")
+        #expect(await selectionReads.reads == 0)
+    }
+
+    @Test("a take with no selection source reads nothing for {{SELECTION}}")
+    func noSourceNoSelection() async {
+        let expander = SnippetExpander(snippets: [Snippet(trigger: "q", replacement: "<{{SELECTION}}>")])
+        #expect(await expander.process("q") == "<>")
     }
 }

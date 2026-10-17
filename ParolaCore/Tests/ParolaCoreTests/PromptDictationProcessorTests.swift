@@ -47,7 +47,11 @@ struct PromptDictationProcessorTests {
             language: "en",
             cleanupTimeout: .milliseconds(50),
             cleanupRunner: { _, _ in
-                try? await Task.sleep(for: .seconds(5))
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+                        continuation.resume(returning: ())
+                    }
+                }
                 return "LATE"
             }
         )
@@ -159,6 +163,49 @@ struct PromptDictationProcessorTests {
         )
         #expect(out.prompt?.id == mail.id)
         #expect(out.reads == 1)
+    }
+
+    @Test("a stale prompt id on a URL rule inherits the app row's prompt")
+    func stalePromptInheritsAppRow() async {
+        let rows = [
+            DictationWorkflow(promptID: mail.id.uuidString),
+            DictationWorkflow(promptID: "not-a-prompt", urlPattern: "gmail.com"),
+        ]
+        let out = await run(workflows: ["com.chrome": rows], target: DictationTarget(processID: 1, bundleID: "com.chrome", url: URL(string: "https://mail.gmail.com/")))
+        #expect(out.prompt?.id == mail.id)
+    }
+
+    @Test("a stale prompt id on an app row alone uses the global prompt")
+    func stalePromptOnAppRow() async {
+        let out = await run(workflows: ["com.mail": [DictationWorkflow(promptID: "not-a-prompt")]], target: DictationTarget(processID: 1, bundleID: "com.mail"))
+        #expect(out.prompt?.id == fallback.id)
+    }
+
+    @Test("the global language reaches the rewrite step when no row sets one")
+    func globalLanguageRewrites() async {
+        let out = await run(workflows: ["com.mail": [DictationWorkflow(promptID: mail.id.uuidString)]], target: DictationTarget(processID: 1, bundleID: "com.mail"), language: "en", text: "i said period")
+        #expect(out.input == "I said.")
+    }
+
+    @Test("a take bound to no app resolves every field to the global settings and never reads the frontmost app")
+    func boundToNoApp() async {
+        let spy = Spy()
+        let table = [mail.id.uuidString: mail]
+        let proc = PromptDictationProcessor(
+            defaultPrompt: fallback,
+            workflows: ["com.mail": [DictationWorkflow(promptID: mail.id.uuidString, language: "it")]],
+            language: "en",
+            targetReader: FixedReader(target: DictationTarget(processID: 1, bundleID: "com.mail"), spy: spy),
+            promptLookup: { table[$0] },
+            cleanupRunner: { prompt, input in
+                await spy.record(prompt, input)
+                return nil
+            }
+        ).targeting(nil)
+        _ = await proc.process("i said period")
+        #expect(await spy.prompts.first?.id == fallback.id)
+        #expect(await spy.inputs.first == "I said.")
+        #expect(await spy.reads == 0)
     }
 
     @Test("a bound target never reads the frontmost app")

@@ -53,7 +53,9 @@ extension AppModel {
     }
 
     func dictationOverridePromptID(for bundleID: String) -> String {
-        defaultDictationWorkflow(for: bundleID).promptID ?? ""
+        guard let id = defaultDictationWorkflow(for: bundleID).promptID,
+              Prompt.builtIns.contains(where: { $0.id.uuidString == id }) else { return "" }
+        return id
     }
 
     func setDictationOverridePromptID(_ promptID: String, for bundleID: String) {
@@ -390,7 +392,6 @@ extension AppModel {
             contextProvider: contextProvider,
             contextConfig: contextConfig,
             language: selectedLanguage,
-            targetReader: WorkspaceTargetReader(),
             cleanupRunner: dictationCleanupRunner()
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }

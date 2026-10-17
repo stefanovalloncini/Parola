@@ -22,6 +22,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let cleanupRunner: @Sendable (Prompt, String) async -> String?
     public let promptLookup: @Sendable (String) -> Prompt?
     public var target: DictationTarget?
+    public private(set) var isBound = false
     public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
 
     public init(
@@ -51,6 +52,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public func targeting(_ target: DictationTarget?) -> PromptDictationProcessor {
         var copy = self
         copy.target = target
+        copy.isBound = true
         if contextProvider != nil, let target, let scopedContext {
             copy.contextProvider = scopedContext(target.processID)
         }
@@ -74,12 +76,15 @@ public struct PromptDictationProcessor: TextPostProcessor {
 
     public func process(_ text: String) async -> String {
         let frontmost: DictationTarget?
-        if let target {
+        if isBound {
             frontmost = target
         } else {
             frontmost = await targetReader.currentTarget(workflows: workflows)
         }
-        let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: frontmost?.bundleID, url: frontmost?.url)
+        let lookup = promptLookup
+        let resolved = DictationWorkflowMap.resolve(
+            in: workflows, bundleID: frontmost?.bundleID, url: frontmost?.url, promptExists: { lookup($0) != nil }
+        )
         let basePrompt = resolved.promptID.flatMap(promptLookup) ?? defaultPrompt
         let language = resolved.language ?? language
 

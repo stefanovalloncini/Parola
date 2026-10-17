@@ -221,6 +221,9 @@ extension ParolaAutomationServer {
                         MockStreamingTranscriberRegistry.shared.clear()
                         await ctx.server.releaseHeldStreamingStart()
                     }
+                    if scope == "all" {
+                        ctx.model.dictationController.targetReader = { await DictationController.readTarget(workflows: $0) }
+                    }
                     if scope == "llm" || scope == "all" {
                         await MockLanguageModelStore.shared.clear()
                     }
@@ -349,7 +352,10 @@ extension ParolaAutomationServer {
                     try requireTestMode(ctx)
                     let workflows = ctx.model.dictationWorkflows()
                     let target = await ctx.model.dictationController.targetReader(workflows)
-                    let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
+                    let resolved = DictationWorkflowMap.resolve(
+                        in: workflows, bundleID: target?.bundleID, url: target?.url,
+                        promptExists: { id in Prompt.builtIns.contains { $0.id.uuidString == id } }
+                    )
                     return .object([
                         "bundleID": target?.bundleID.map { .string($0) } ?? .null,
                         "appName": target?.appName.map { .string($0) } ?? .null,

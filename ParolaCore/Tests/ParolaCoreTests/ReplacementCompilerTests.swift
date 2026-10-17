@@ -68,4 +68,10 @@ struct ReplacementCompilerTests {
         #expect(set.apply(to: "so um  yes") == "so yes")
         #expect(FindReplaceRuleSet(rules: [FindReplaceRule(find: "x", replace: "y", enabled: false)]).isEmpty)
     }
+
+    @Test("a rule that fires collapses spaces and tabs but keeps line breaks")
+    func lineBreaksSurvive() {
+        let set = FindReplaceRuleSet(rules: [FindReplaceRule(find: "api", replace: "API")])
+        #expect(set.apply(to: "first  line\nthe\t api") == "first line\nthe API")
+    }
 }

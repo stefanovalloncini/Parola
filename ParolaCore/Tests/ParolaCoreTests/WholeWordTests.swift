@@ -56,10 +56,10 @@ struct WholeWordTests {
         #expect(apply(rule, to: "foo(c)bar") == "foo©bar")
     }
 
-    @Test("digits count as word characters, underscore does not")
+    @Test("digits and underscore count as word characters")
     func digitsAndUnderscore() {
         let rule = FindReplaceRule(find: "v2", replace: "two", wholeWord: true)
-        #expect(apply(rule, to: "v2 v22 xv2 v2_x") == "two v22 xv2 two_x")
+        #expect(apply(rule, to: "v2 v22 xv2 v2_x") == "two v22 xv2 v2_x")
     }
 
     @Test("a precomposed rule matches a decomposed café")

@@ -95,7 +95,13 @@ public enum DictationWorkflowMap {
     }
 
     /// Field by field: the matching URL rule's value, else the app row's, else nil (the global setting).
-    public static func resolve(in map: [String: [DictationWorkflow]], bundleID: String?, url: URL?) -> ResolvedWorkflow {
+    /// A prompt id that `promptExists` rejects counts as unset, so the field inherits.
+    public static func resolve(
+        in map: [String: [DictationWorkflow]],
+        bundleID: String?,
+        url: URL?,
+        promptExists: (String) -> Bool = { _ in true }
+    ) -> ResolvedWorkflow {
         guard let bundleID, let entries = map[bundleID] else { return ResolvedWorkflow() }
         let urlRule = entries.first { $0.matches(url: url) }
         let appRow = entries.first { ($0.urlPattern ?? "").isEmpty }
@@ -103,22 +109,10 @@ public enum DictationWorkflowMap {
             urlRule.flatMap(field) ?? appRow.flatMap(field)
         }
         return ResolvedWorkflow(
-            promptID: pick { $0.promptID.flatMap { $0.isEmpty ? nil : $0 } },
+            promptID: pick { $0.promptID.flatMap { $0.isEmpty || !promptExists($0) ? nil : $0 } },
             language: pick { $0.language.flatMap { $0.isEmpty ? nil : $0 } },
             insertion: pick(\.insertion)
         )
-    }
-
-    public static func select(
-        in map: [String: [DictationWorkflow]],
-        for bundleID: String,
-        url: URL?
-    ) -> DictationWorkflow? {
-        guard let entries = map[bundleID], !entries.isEmpty else { return nil }
-        if let match = entries.first(where: { $0.matches(url: url) }) {
-            return match
-        }
-        return entries.first(where: { ($0.urlPattern ?? "").isEmpty })
     }
 
     public static func defaultWorkflow(
@@ -135,7 +129,7 @@ public enum DictationWorkflowMap {
         (map[bundleID] ?? []).filter { !($0.urlPattern ?? "").isEmpty }
     }
 
-    /// True when resolving the browser URL could change the outcome of ``select(in:for:url:)``.
+    /// True when resolving the browser URL could change the outcome of ``resolve(in:bundleID:url:promptExists:)``.
     /// Callers use it to skip the AppleScript round-trip when no rule needs a URL.
     public static func hasURLRules(
         in map: [String: [DictationWorkflow]],

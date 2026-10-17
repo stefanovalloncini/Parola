@@ -18,7 +18,7 @@ struct URLRuleRow: View {
             TextField("Example: gmail.com", text: $draftPattern, prompt: Text("Example: gmail.com"))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 160)
+                .frame(width: 140)
                 .focused($patternFocused)
                 .onAppear { draftPattern = rule.urlPattern ?? "" }
                 .onChange(of: rule.urlPattern) { draftPattern = rule.urlPattern ?? "" }
@@ -36,7 +36,7 @@ struct URLRuleRow: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .frame(width: 140)
+            .frame(width: 130)
             .axLeaf("URLRule.Picker.Prompt")
 
             Picker("Language", selection: languageBinding) {
@@ -47,7 +47,7 @@ struct URLRuleRow: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .frame(width: 110)
+            .frame(width: 130)
             .axLeaf("URLRule.Picker.Language")
 
             Picker("Insert with", selection: insertionBinding) {
@@ -57,7 +57,7 @@ struct URLRuleRow: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .frame(width: 110)
+            .frame(width: 130)
             .axLeaf("URLRule.Picker.Insertion")
 
             Button(role: .destructive) {
@@ -85,7 +85,7 @@ struct URLRuleRow: View {
 
     private var promptBinding: Binding<String> {
         Binding(
-            get: { rule.promptID ?? "" },
+            get: { rule.promptID.flatMap { id in Prompt.builtIns.contains { $0.id.uuidString == id } ? id : nil } ?? "" },
             set: { newValue in
                 model.updateDictationURLRule(for: app.bundleID, at: index) {
                     $0.promptID = newValue.isEmpty ? nil : newValue

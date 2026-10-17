@@ -110,10 +110,15 @@ public struct FindReplaceRuleSet: Sendable {
         text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
-    /// Leaves text no rule touched exactly as it came, so line breaks in it survive.
+    /// Leaves text no rule touched exactly as it came. After a rule fires, runs of spaces and tabs collapse; line breaks stay.
     public func apply(to text: String) -> String {
         let replaced = replacing(in: text)
-        return replaced == text ? text : tidied(replaced)
+        guard replaced != text else { return text }
+        return replaced
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.split(whereSeparator: { $0 == " " || $0 == "\t" }).joined(separator: " ") }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
