@@ -1,7 +1,9 @@
 import Foundation
 import Testing
+import FluidAudio
 import ParolaCore
 import ParolaSpeech
+import ParolaTestSupport
 
 @Suite("VoiceCatalog")
 struct VoiceCatalogTests {
@@ -49,8 +51,109 @@ struct VoiceCatalogTests {
         #expect(offenders.isEmpty, Comment(rawValue: offenders.joined(separator: ", ")))
     }
 
-    @Test("no voice is recommended yet")
-    func recommendedEmpty() {
-        #expect(VoiceCatalog.recommended.isEmpty)
+    private var neuralPacks: [VoicePack] { VoiceCatalog.packs.filter { !$0.parts.isEmpty } }
+
+    @Test("every neural part has a 40-hex pin, an include list and a size")
+    func pinsAndIncludeLists() {
+        let hex = Set("0123456789abcdef")
+        for pack in neuralPacks {
+            #expect(pack.sizeBytes == pack.parts.map(\.sizeBytes).reduce(0, +), Comment(rawValue: pack.id))
+            for part in pack.parts {
+                #expect(part.revision.count == 40 && part.revision.allSatisfy(hex.contains), Comment(rawValue: pack.id))
+                #expect(!part.include.isEmpty && part.sizeBytes > 0, Comment(rawValue: pack.id))
+            }
+        }
+    }
+
+    @Test("the recommended table points at voices their packs offer, never Qwen or Apple, for every neural language")
+    func recommendedResolves() {
+        let offered = Set(neuralPacks.flatMap { $0.voicesByLanguage.keys })
+        #expect(Set(VoiceCatalog.recommended.keys) == offered)
+        for (language, voice) in VoiceCatalog.recommended {
+            let pack = VoiceCatalog.pack(for: voice)
+            #expect(pack != nil && pack?.engine != .qwen && pack?.engine != .apple, Comment(rawValue: language))
+            #expect(pack?.voicesByLanguage[language]?.contains { $0.id == voice } == true, Comment(rawValue: language))
+        }
+        #expect(VoiceCatalog.recommended["it"]?.rawValue == "pocket-tts-italian/giovanni")
+        #expect(VoiceCatalog.recommended["en"]?.rawValue == "supertonic-3/F1")
+    }
+
+    @Test("install folders are disjoint from each other and from every model ModelCatalog installs")
+    func installFoldersDisjoint() {
+        let store = ModelStore(
+            modelsDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString)"),
+            defaults: temporaryDefaults()
+        )
+        let voices = VoiceStore(modelStore: store, isLicenceAcknowledged: { _ in true })
+        let folders = neuralPacks.flatMap(\.parts).map { voices.installURL(of: $0).standardizedFileURL.path }
+        let models = ModelCatalog.all.map { store.installedURL(for: $0.downloadSource).standardizedFileURL.path }
+        let all = folders + models
+        for (index, path) in all.enumerated() {
+            for other in all[(index + 1)...] {
+                #expect(!(path == other || path.hasPrefix(other + "/") || other.hasPrefix(path + "/")), Comment(rawValue: path))
+            }
+        }
+        #expect(!VoiceCatalog.packs.map(\.id).contains { id in ModelCatalog.all.contains { $0.id == id } })
+    }
+
+    @Test("Supertonic's include list covers what FluidAudio loads and every voice style, and its folder is where FluidAudio looks")
+    func supertonicIncludeList() throws {
+        let part = try #require(VoiceCatalog.supertonic.parts.first)
+        func covered(_ file: String) -> Bool {
+            part.include.contains { $0.hasSuffix("/") ? file.hasPrefix($0) || $0 == file + "/" : $0 == file }
+        }
+        let required = ModelNames.Supertonic3.requiredFiles(veVariant: "ane-int4")
+        #expect(required.allSatisfy(covered), Comment(rawValue: "\(required.filter { !covered($0) })"))
+        #expect(Supertonic3Voice.allCases.allSatisfy { covered($0.fileName) })
+        #expect(part.installDirectory == "FluidInference/\(Repo.supertonic3.folderName)")
+        #expect(part.include.allSatisfy { !$0.contains("mlpackage") })
+    }
+
+    @Test("a Pocket pack lands where FluidAudio's downloader would look, and holds what the int8 reader needs")
+    func pocketLayout() throws {
+        let languages: [(String, PocketTtsLanguage)] = [
+            ("pocket-tts-italian", .italian), ("pocket-tts-english", .english), ("pocket-tts-spanish", .spanish),
+            ("pocket-tts-german", .german), ("pocket-tts-portuguese", .portuguese),
+        ]
+        #expect(VoiceCatalog.pocketPacks.map(\.id) == languages.map(\.0))
+        for (id, language) in languages {
+            let pack = try #require(VoiceCatalog.pack(id: id))
+            let part = try #require(pack.parts.first)
+            #expect(part.installDirectory == "FluidInference/\(id)")
+            #expect(
+                part.contentSubdirectory
+                    == "\(PocketTtsConstants.defaultModelsSubdirectory)/\(Repo.pocketTts.folderName)"
+            )
+            let required = ModelNames.PocketTTS.requiredModels(precision: .int8, placement: .gpu)
+                .subtracting([ModelNames.PocketTTS.constantsBinDir])
+            for name in required {
+                #expect(part.include.contains("\(language.repoSubdirectory)/\(name)/"), Comment(rawValue: "\(id) \(name)"))
+            }
+            for voice in pack.voicesByLanguage.values.joined() {
+                guard case .neural(_, let name) = voice.id.kind else { continue }
+                #expect(part.include.contains("\(language.repoSubdirectory)/constants_bin/\(name).safetensors"))
+            }
+            #expect(part.include.allSatisfy { $0.hasPrefix(language.repoSubdirectory + "/") })
+            #expect(pack.licence?.attribution == "Pocket TTS by Kyutai, CC BY 4.0, Core ML conversion by FluidInference")
+        }
+    }
+
+    @Test("Supertonic offers FluidAudio's languages that Whisper also transcribes, with F1 as the default and M1 beside it")
+    func supertonicLanguages() {
+        let fluid = Set(Supertonic3Constants.availableLanguages).subtracting(["na"])
+        let expected = fluid.intersection(WhisperLanguages.codes)
+        #expect(Set(VoiceCatalog.supertonicLanguages) == expected)
+        #expect(Set(VoiceCatalog.supertonic.voicesByLanguage.keys) == expected)
+        for voices in VoiceCatalog.supertonic.voicesByLanguage.values {
+            #expect(voices.map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1"])
+            #expect(voices.first?.isDefault == true)
+        }
+    }
+
+    @Test("Supertonic needs its licence accepted and says its voices are computer-generated; Pocket needs a credit line only")
+    func licences() {
+        #expect(VoiceCatalog.supertonic.licence?.requiresAcknowledgement == true)
+        #expect(VoiceCatalog.supertonic.licence?.requiresSyntheticSpeechDisclosure == true)
+        #expect(VoiceCatalog.pocketPacks.allSatisfy { $0.licence?.requiresAcknowledgement == false })
     }
 }

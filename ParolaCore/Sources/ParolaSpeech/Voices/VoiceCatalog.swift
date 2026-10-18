@@ -2,19 +2,29 @@ import Foundation
 import ParolaCore
 
 /// One pinned Hugging Face download within a voice pack: the repo at a 40-hex revision, the repo paths to
-/// fetch, and the folder they install into.
+/// fetch, and the folder they install into. Repo paths land under `installDirectory/contentSubdirectory`,
+/// where the revision marker sits too; the whole `installDirectory` is what a delete removes.
 public struct VoiceDownloadPart: Hashable, Sendable {
     public let repo: String
     public let revision: String
     public let include: [String]
     public let installDirectory: String
+    public let contentSubdirectory: String
     public let sizeBytes: Int64
 
-    public init(repo: String, revision: String, include: [String], installDirectory: String, sizeBytes: Int64) {
+    public init(
+        repo: String,
+        revision: String,
+        include: [String],
+        installDirectory: String,
+        contentSubdirectory: String = "",
+        sizeBytes: Int64
+    ) {
         self.repo = repo
         self.revision = revision
         self.include = include
         self.installDirectory = installDirectory
+        self.contentSubdirectory = contentSubdirectory
         self.sizeBytes = sizeBytes
     }
 }
@@ -39,23 +49,32 @@ public struct VoiceOption: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The terms a downloaded pack comes under: the licence name, the credit line it needs, and whether its
-/// cards must say the voice is computer-generated.
+/// The terms a downloaded pack comes under: the licence name, the credit line it needs, whether its
+/// cards must say the voice is computer-generated, and whether a download waits for the user to accept
+/// the use restrictions.
 public struct VoiceLicence: Hashable, Sendable {
     public let name: String
     public let attribution: String
     public let requiresSyntheticSpeechDisclosure: Bool
+    public let requiresAcknowledgement: Bool
 
-    public init(name: String, attribution: String, requiresSyntheticSpeechDisclosure: Bool) {
+    public init(
+        name: String,
+        attribution: String,
+        requiresSyntheticSpeechDisclosure: Bool,
+        requiresAcknowledgement: Bool = false
+    ) {
         self.name = name
         self.attribution = attribution
         self.requiresSyntheticSpeechDisclosure = requiresSyntheticSpeechDisclosure
+        self.requiresAcknowledgement = requiresAcknowledgement
     }
 }
 
 /// A set of voices installed and removed together. `voicesByLanguage` is keyed by base language code with
 /// exactly one default voice per language; it is empty for the Apple pack, whose voices are found at run
-/// time. A pack with no parts owns no folder and is always installed.
+/// time. A pack with no parts owns no folder and is always installed. `gainDB` levels its voices with the
+/// Apple ones before the output's limiter.
 public struct VoicePack: Identifiable, Hashable, Sendable {
     public let id: String
     public let engine: SpeechEngineKind
@@ -65,6 +84,7 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
     public let voicesByLanguage: [String: [VoiceOption]]
     public let licence: VoiceLicence?
     public let supersededInstallDirectories: [String]
+    public let gainDB: Double
 
     public init(
         id: String,
@@ -74,7 +94,8 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         parts: [VoiceDownloadPart],
         voicesByLanguage: [String: [VoiceOption]],
         licence: VoiceLicence?,
-        supersededInstallDirectories: [String]
+        supersededInstallDirectories: [String],
+        gainDB: Double = 0
     ) {
         self.id = id
         self.engine = engine
@@ -84,14 +105,13 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         self.voicesByLanguage = voicesByLanguage
         self.licence = licence
         self.supersededInstallDirectories = supersededInstallDirectories
+        self.gainDB = gainDB
     }
 }
 
 /// Every voice pack Parola knows, and the neural voice it recommends per base language.
 public enum VoiceCatalog {
-    public static let packs: [VoicePack] = [apple]
-
-    public static let recommended: [String: VoiceID] = [:]
+    public static let packs: [VoicePack] = [apple, supertonic] + pocketPacks
 
     public static let apple = VoicePack(
         id: "apple",
@@ -103,4 +123,148 @@ public enum VoiceCatalog {
         licence: nil,
         supersededInstallDirectories: []
     )
+
+    public static func pack(id: String) -> VoicePack? {
+        packs.first { $0.id == id }
+    }
+
+    /// The pack a neural voice belongs to; nil for Apple voices and for a pack this build doesn't know.
+    public static func pack(for voice: VoiceID) -> VoicePack? {
+        guard case .neural(let pack, _) = voice.kind else { return nil }
+        return self.pack(id: pack)
+    }
+
+    public static func gainDB(for voice: VoiceID) -> Double {
+        pack(for: voice)?.gainDB ?? 0
+    }
+
+    // MARK: - Supertonic
+
+    /// Supertonic-3's 31 languages that Whisper also transcribes (all of them), as base codes.
+    public static let supertonicLanguages: [String] = [
+        "ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hi", "hr", "hu", "id", "it",
+        "ja", "ko", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
+    ]
+
+    public static let supertonicPackID = "supertonic-3"
+
+    static let supertonicVoiceNames = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"]
+
+    public static let supertonic: VoicePack = {
+        let part = VoiceDownloadPart(
+            repo: "FluidInference/supertonic-3-coreml",
+            revision: "512104b0229d08fab9f1e8e9e5280858231cc4fc",
+            include: [
+                "TextEncoder.mlmodelc/",
+                "DurationPredictor.mlmodelc/",
+                "Vocoder.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L128_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L256_int4.mlmodelc/",
+                "VectorEstimatorVariants/VectorEstimator_L512_int4.mlmodelc/",
+                "tts.json",
+                "unicode_indexer.json",
+            ] + supertonicVoiceNames.map { "voice_styles/\($0).json" },
+            installDirectory: "FluidInference/supertonic-3",
+            sizeBytes: 171_567_149
+        )
+        func option(_ name: String, _ gender: VoiceOption.Gender, isDefault: Bool) -> VoiceOption {
+            VoiceOption(
+                id: VoiceID.neural(pack: supertonicPackID, voice: name)!,
+                displayName: name, gender: gender, isDefault: isDefault
+            )
+        }
+        return VoicePack(
+            id: supertonicPackID,
+            engine: .supertonic,
+            displayName: "Supertonic 3",
+            sizeBytes: part.sizeBytes,
+            parts: [part],
+            voicesByLanguage: Dictionary(uniqueKeysWithValues: supertonicLanguages.map {
+                ($0, [option("F1", .female, isDefault: true), option("M1", .male, isDefault: false)])
+            }),
+            licence: VoiceLicence(
+                name: "BigScience OpenRAIL-M",
+                attribution: "Supertonic-3 by Supertone, BigScience OpenRAIL-M, Core ML conversion by FluidInference",
+                requiresSyntheticSpeechDisclosure: true,
+                requiresAcknowledgement: true
+            ),
+            supersededInstallDirectories: [],
+            gainDB: 6.5
+        )
+    }()
+
+    // MARK: - Pocket
+
+    private static let pocketRevision = "91748676fe3c8b2eb3007b3125253bcd898202c3"
+
+    private static let pocketLicence = VoiceLicence(
+        name: "CC BY 4.0",
+        attribution: "Pocket TTS by Kyutai, CC BY 4.0, Core ML conversion by FluidInference",
+        requiresSyntheticSpeechDisclosure: false
+    )
+
+    private struct PocketSpec {
+        let language: String
+        let code: String
+        let displayName: String
+        let sizeBytes: Int64
+        let voices: [(name: String, gender: VoiceOption.Gender)]
+    }
+
+    private static let pocketSpecs = [
+        PocketSpec(language: "italian", code: "it", displayName: "Pocket TTS Italian", sizeBytes: 292_848_682, voices: [("giovanni", .male)]),
+        PocketSpec(language: "english", code: "en", displayName: "Pocket TTS English", sizeBytes: 301_696_583, voices: [("alba", .female), ("michael", .male)]),
+        PocketSpec(language: "spanish", code: "es", displayName: "Pocket TTS Spanish", sizeBytes: 294_176_612, voices: [("lola", .female)]),
+        PocketSpec(language: "german", code: "de", displayName: "Pocket TTS German", sizeBytes: 294_470_465, voices: [("juergen", .male)]),
+        PocketSpec(language: "portuguese", code: "pt", displayName: "Pocket TTS Portuguese", sizeBytes: 294_422_471, voices: [("rafael", .male)]),
+    ]
+
+    public static let pocketPacks: [VoicePack] = pocketSpecs.map { spec in
+        let packID = "pocket-tts-\(spec.language)"
+        let root = "v2.1/\(spec.language)/"
+        let part = VoiceDownloadPart(
+            repo: "FluidInference/pocket-tts-coreml",
+            revision: pocketRevision,
+            include: [
+                root + "cond_prefill.mlmodelc/",
+                root + "flowlm_stepv2.mlmodelc/",
+                root + "flow_decoder_fused.mlmodelc/",
+                root + "mimi_decoder.mlmodelc/",
+                root + "constants_bin/text_embed_table.bin",
+                root + "constants_bin/tokenizer.model",
+                root + "constants_bin/bos_emb.bin",
+                root + "constants_bin/bos_before_voice.bin",
+            ] + spec.voices.map { root + "constants_bin/\($0.name).safetensors" },
+            installDirectory: "FluidInference/\(packID)",
+            contentSubdirectory: "Models/pocket-tts",
+            sizeBytes: spec.sizeBytes
+        )
+        let options = spec.voices.enumerated().map { index, voice in
+            VoiceOption(
+                id: VoiceID.neural(pack: packID, voice: voice.name)!,
+                displayName: voice.name.prefix(1).uppercased() + voice.name.dropFirst(),
+                gender: voice.gender, isDefault: index == 0
+            )
+        }
+        return VoicePack(
+            id: packID,
+            engine: .pocket,
+            displayName: spec.displayName,
+            sizeBytes: part.sizeBytes,
+            parts: [part],
+            voicesByLanguage: [spec.code: options],
+            licence: pocketLicence,
+            supersededInstallDirectories: []
+        )
+    }
+
+    // MARK: - Recommended
+
+    public static let recommended: [String: VoiceID] = {
+        var table = Dictionary(uniqueKeysWithValues: supertonicLanguages.map {
+            ($0, VoiceID.neural(pack: supertonicPackID, voice: "F1")!)
+        })
+        table["it"] = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
+        return table
+    }()
 }

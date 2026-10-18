@@ -52,3 +52,16 @@ public struct VoiceToken: LogSafe {
         }
     }
 }
+
+/// Logs a voice pack by its catalog id (`supertonic-3`, `pocket-tts-italian`), which names no user content.
+public struct VoicePackToken: LogSafe {
+    public let logToken: String
+
+    public init(_ pack: VoicePack) {
+        logToken = pack.id
+    }
+
+    public init(packID: String) {
+        logToken = VoiceCatalog.pack(id: packID)?.id ?? "unrecognized"
+    }
+}

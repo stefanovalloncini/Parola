@@ -43,7 +43,10 @@ let package = Package(
         ),
         .target(
             name: "ParolaSpeech",
-            dependencies: ["ParolaCore"]
+            dependencies: [
+                "ParolaCore",
+                .product(name: "FluidAudio", package: "FluidAudio"),
+            ]
         ),
         .target(
             name: "ParolaMCP",
@@ -97,7 +100,12 @@ let package = Package(
         ),
         .testTarget(
             name: "ParolaSpeechTests",
-            dependencies: ["ParolaSpeech", "ParolaCore", "ParolaTestSupport"]
+            dependencies: [
+                "ParolaSpeech",
+                "ParolaCore",
+                "ParolaTestSupport",
+                .product(name: "FluidAudio", package: "FluidAudio"),
+            ]
         ),
         .testTarget(
             name: "ParolaMCPTests",

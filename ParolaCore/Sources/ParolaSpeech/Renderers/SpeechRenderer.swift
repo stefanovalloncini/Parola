@@ -21,25 +21,34 @@ public struct PCMChunk: Sendable, Equatable {
 
 /// What a renderer supports, fixed for its lifetime. `languages` holds base codes ("en", "it") and an
 /// empty set means any language; `nominalRTF` is render time over audio time on a typical Mac.
+/// `maxUnitChars` counts `Character`s (grapheme clusters) of the text a render call gets, after
+/// normalisation, the way `String.count` does; a language in `maxUnitCharsByLanguage` uses its own limit.
 public struct SpeechRendererCapabilities: Sendable, Hashable {
     public var languages: Set<String>
     public var expandsNumbers: Bool
     public var usesNeuralEngine: Bool
     public var nominalRTF: Double
     public var maxUnitChars: Int
+    public var maxUnitCharsByLanguage: [String: Int]
 
     public init(
         languages: Set<String>,
         expandsNumbers: Bool,
         usesNeuralEngine: Bool,
         nominalRTF: Double,
-        maxUnitChars: Int
+        maxUnitChars: Int,
+        maxUnitCharsByLanguage: [String: Int] = [:]
     ) {
         self.languages = languages
         self.expandsNumbers = expandsNumbers
         self.usesNeuralEngine = usesNeuralEngine
         self.nominalRTF = nominalRTF
         self.maxUnitChars = maxUnitChars
+        self.maxUnitCharsByLanguage = maxUnitCharsByLanguage
+    }
+
+    public func maxUnitChars(for language: String) -> Int {
+        maxUnitCharsByLanguage[SpokenLanguage.baseCode(language)] ?? maxUnitChars
     }
 }
 

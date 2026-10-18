@@ -10,7 +10,7 @@ enum RenderText {
         let spoken = capabilities.expandsNumbers
             ? SpokenTextNormalizer.strippingNonSpeechText(text)
             : SpokenTextNormalizer.normalize(text, language: language)
-        return split(spoken, maxLength: capabilities.maxUnitChars).filter(isSpoken)
+        return split(spoken, maxLength: capabilities.maxUnitChars(for: language)).filter(isSpoken)
     }
 
     /// Cuts after the last clause mark that fits, else at the last space, else after `maxLength` characters.
