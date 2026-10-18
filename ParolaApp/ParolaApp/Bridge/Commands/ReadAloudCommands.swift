@@ -249,6 +249,29 @@ extension ParolaAutomationServer {
                     ])
                 }
             ),
+
+            AutomationCommand(
+                name: "installMockVoicePack",
+                area: .test,
+                summary: "Test mode: marks a neural voice pack as installed and reads its voices with the silent mock voice, so a reading routes to that engine without a download. Clear it with clearMocks scope speech.",
+                kind: .mutating,
+                args: [
+                    .init(name: "pack", kind: .string(), required: true, summary: "A neural pack id, e.g. supertonic-3 or pocket-tts-italian"),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    guard let voice = ctx.model.readAloud.mockVoice else {
+                        throw AutomationError.precondition("this launch reads with the real voice")
+                    }
+                    let id = try args.string("pack")
+                    guard let pack = VoiceCatalog.pack(id: id), !pack.parts.isEmpty else {
+                        throw AutomationError.invalidArgs(field: "pack", reason: "not a neural voice pack: \(id)")
+                    }
+                    voice.installPack(pack.id)
+                    ctx.model.readAloud.refreshVoices()
+                    return .object(["installed": .bool(true), "pack": .string(pack.id), "installedPacks": .array(voice.installedPacks.sorted().map { .string($0) })])
+                }
+            ),
         ]
     }
 
@@ -333,7 +356,7 @@ extension ParolaAutomationServer {
             "unitCount": item.map { .int($0.unitCount) } ?? .null,
             "language": item.map { .string($0.language) } ?? .null,
             "voiceID": item.map { .string($0.voice.rawValue) } ?? .null,
-            "engine": item.map { .string(Self.engineName(for: $0.voice)) } ?? .null,
+            "engine": item.map { .string(controller.activeEngine?.rawValue ?? Self.engineName(for: $0.voice)) } ?? .null,
             "speed": .double(controller.speed),
             "voicePrompt": controller.voicePrompt.map { prompt in
                 var origin = "main"

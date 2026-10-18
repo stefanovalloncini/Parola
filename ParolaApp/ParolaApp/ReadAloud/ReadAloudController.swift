@@ -119,6 +119,7 @@ final class ReadAloudController {
     private(set) var speed: Double = 1
     private(set) var sentenceStarted = false
     var voicePrompt: VoicePrompt?
+    private(set) var activeEngine: SpeechEngineKind?
     private(set) var previewing: VoiceID?
 
     @ObservationIgnored private let environment: ReadAloudEnvironment
@@ -285,7 +286,11 @@ final class ReadAloudController {
         guard mine == generation else { return }
 
         let base = SpokenLanguage.baseCode(plan.language)
-        let renderer = environment.renderer()
+        guard let renderer = renderer(for: voice) else {
+            state = .noVoice(plan.language)
+            return
+        }
+        activeEngine = renderer.engine
         let languages = renderer.capabilities.languages
         guard languages.isEmpty || languages.contains(base) else {
             state = .noVoice(plan.language)
@@ -302,7 +307,7 @@ final class ReadAloudController {
         }
         let created = ReadAloudSession(
             units: plan.units, renderer: renderer, voice: voice, language: plan.language, sink: sink,
-            clock: environment.clock, startAt: startAt
+            clock: environment.clock, startAt: startAt, gainDB: VoiceCatalog.gainDB(for: voice)
         )
         session = created
         hasPlayed = false
@@ -312,6 +317,13 @@ final class ReadAloudController {
         do {
             try await created.prewarm()
         } catch is CancellationError {
+            return
+        } catch let failure as SupertonicRenderer.Failure {
+            guard mine == generation else { return }
+            switch failure {
+            case .notInstalled, .unsupportedLanguage, .notASupertonicVoice: state = .noVoice(plan.language)
+            }
+            await tearDown(created)
             return
         } catch let failure as AppleSpeechRenderer.Failure {
             guard mine == generation else { return }
@@ -566,7 +578,14 @@ final class ReadAloudController {
 
     var appleInventory: AppleVoiceInventory {
         _ = voicesRevision
-        return environment.appleVoices()
+        var inventory = environment.appleVoices()
+        inventory.installedPacks = environment.neuralVoices.installedPacks()
+        return inventory
+    }
+
+    private func renderer(for voice: VoiceID, preview: Bool = false) -> (any SpeechRenderer)? {
+        if case .neural = voice.kind { return environment.neuralVoices.renderer(voice) }
+        return preview ? (environment.previewRenderer ?? environment.renderer)() : environment.renderer()
     }
     var personalVoiceStatus: PersonalVoiceStatus { environment.personalVoiceStatus() }
 
@@ -642,9 +661,10 @@ final class ReadAloudController {
         let unit = ReadingUnit(
             id: 0, text: text ?? ReadAloudVoices.sampleSentence(for: language), anchors: [], language: language, pauseAfter: 0
         )
+        guard let previewRenderer = renderer(for: voice, preview: true) else { return false }
         let made = ReadAloudSession(
-            units: [unit], renderer: (environment.previewRenderer ?? environment.renderer)(), voice: voice,
-            language: language, sink: sink, clock: environment.clock
+            units: [unit], renderer: previewRenderer, voice: voice,
+            language: language, sink: sink, clock: environment.clock, gainDB: VoiceCatalog.gainDB(for: voice)
         )
         previewSession = made
         previewing = voice

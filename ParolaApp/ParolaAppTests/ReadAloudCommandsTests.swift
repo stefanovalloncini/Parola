@@ -58,9 +58,36 @@ struct ReadAloudCommandsTests {
     func catalog() throws {
         let rig = try makeRig()
         let names = Set(rig.server.commandNames())
-        for name in ["readAloud", "pauseReading", "resumeReading", "skipReading", "setReadingSpeed", "stopReading", "waitForReadingState", "installMockVoice", "scrollTranscript", "listVoices", "chooseVoice", "previewVoice"] {
+        for name in ["readAloud", "pauseReading", "resumeReading", "skipReading", "setReadingSpeed", "stopReading", "waitForReadingState", "installMockVoice", "installMockVoicePack", "scrollTranscript", "listVoices", "chooseVoice", "previewVoice"] {
             #expect(names.contains(name), "\(name)")
         }
+    }
+
+    @Test("a mock voice pack makes its voices usable, and a reading with one reports the neural engine")
+    func mockVoicePackRoutesTheReading() async throws {
+        let rig = try makeRig()
+        load(rig.model)
+        let refused = try await run(rig, "chooseVoice", ["language": .string("en"), "voiceID": .string("supertonic-3/F1")])
+        #expect(try field(refused, "saved") == .bool(false))
+
+        await #expect(throws: AutomationError.self) {
+            _ = try await self.run(rig, "installMockVoicePack", ["pack": .string("apple")])
+        }
+        _ = try await run(rig, "installMockVoicePack", ["pack": .string("supertonic-3")])
+        let saved = try await run(rig, "chooseVoice", ["language": .string("en"), "voiceID": .string("supertonic-3/F1")])
+        #expect(try field(saved, "saved") == .bool(true))
+
+        _ = try await run(rig, "readAloud")
+        _ = try await run(rig, "waitForReadingState", ["state": .string("reading")])
+        guard case .object(let state) = rig.server.snapshotState(), case .object(let reading)? = state["readAloud"] else {
+            Issue.record("getState has no readAloud")
+            return
+        }
+        #expect(reading["engine"] == .string("supertonic"))
+        #expect(reading["voiceID"] == .string("supertonic-3/F1"))
+        _ = try await run(rig, "stopReading")
+        _ = try await run(rig, "clearMocks", ["scope": .string("speech")])
+        #expect(rig.model.readAloud.mockVoice?.installedPacks.isEmpty == true)
     }
 
     @Test("read, pause, resume, skip and stop drive the reading, and getState describes it")

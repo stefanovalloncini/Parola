@@ -128,7 +128,7 @@ extension AppModel {
         return ReadAloudVoices.decide(
             saved: saved,
             savedIsUsable: saved.map { ReadAloudVoices.isUsable($0, for: language, in: inventory) } ?? false,
-            neuralOffers: !ReadAloudVoices.neuralOffers(for: language).isEmpty,
+            neuralOffers: !ReadAloudVoices.neuralOffers(for: language, installed: inventory.installedPacks).isEmpty,
             appleVoices: ReadAloudVoices.hasAppleVoice(for: language, in: inventory)
         )
     }
@@ -260,7 +260,7 @@ extension AppModel {
 
     private func chooserMode(for language: String) -> ReadAloudController.VoicePrompt.Mode {
         let hasVoice = ReadAloudVoices.hasAppleVoice(for: language, in: readAloud.appleInventory)
-            || !ReadAloudVoices.neuralOffers(for: language).isEmpty
+            || !ReadAloudVoices.neuralOffers(for: language, installed: readAloud.appleInventory.installedPacks).isEmpty
         return hasVoice ? .choose : .noVoice
     }
 

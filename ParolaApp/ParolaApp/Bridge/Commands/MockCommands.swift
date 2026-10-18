@@ -273,6 +273,7 @@ extension ParolaAutomationServer {
                                 "failAtUnit": voice.failAtUnit.map { .int($0) } ?? .null,
                                 "languages": .array(voice.languages.sorted().map { .string($0) }),
                                 "unusable": .array(voice.unusableVoices.sorted().map { .string($0) }),
+                                "installedPacks": .array(voice.installedPacks.sorted().map { .string($0) }),
                             ])
                         } ?? .null,
                     ])

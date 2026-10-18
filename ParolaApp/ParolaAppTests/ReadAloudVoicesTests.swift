@@ -40,11 +40,14 @@ struct ReadAloudVoicesTests {
         }
     }
 
-    @Test("no neural pack offers anything yet")
-    func noNeuralOffers() {
+    @Test("only an installed neural pack offers voices")
+    func neuralOffersFollowInstalledPacks() {
         for language in ["en", "it", "fr", "yue", "fa"] {
-            #expect(ReadAloudVoices.neuralOffers(for: language).isEmpty)
+            #expect(ReadAloudVoices.neuralOffers(for: language, installed: []).isEmpty)
         }
+        #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: ["supertonic-3", "pocket-tts-italian"]).map(\.id.rawValue)
+            == ["supertonic-3/F1", "supertonic-3/M1", "pocket-tts-italian/giovanni"])
+        #expect(ReadAloudVoices.neuralOffers(for: "yue", installed: ["supertonic-3"]).isEmpty)
     }
 
     @Test("a saved voice counts only when it is installed for that language and not marked unusable")

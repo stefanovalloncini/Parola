@@ -17,6 +17,14 @@ struct ReadAloudActivity {
     )
 }
 
+/// The neural voices a reading can use: which packs are installed, and the renderer for one voice.
+struct NeuralVoices {
+    var installedPacks: @MainActor () -> Set<String>
+    var renderer: @MainActor (VoiceID) -> (any SpeechRenderer)?
+
+    static let none = NeuralVoices(installedPacks: { [] }, renderer: { _ in nil })
+}
+
 /// Everything the controller reaches outside itself, so a test or a sandbox swaps the sound for silence.
 @MainActor
 struct ReadAloudEnvironment {
@@ -34,6 +42,7 @@ struct ReadAloudEnvironment {
     var requestPersonalVoice: @MainActor () async -> PersonalVoiceStatus = { .unsupported }
     var openURL: @MainActor (URL) -> Bool = { _ in false }
     var activity: ReadAloudActivity = .inert
+    var neuralVoices: NeuralVoices = .none
 
     static func make(for bootstrap: AppBootstrap) -> ReadAloudEnvironment {
         let underTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -59,7 +68,11 @@ struct ReadAloudEnvironment {
             personalVoiceStatus: { PersonalVoiceStatus(AVSpeechSynthesizer.personalVoiceAuthorizationStatus) },
             requestPersonalVoice: { PersonalVoiceStatus(await AVSpeechSynthesizer.requestPersonalVoiceAuthorization()) },
             openURL: { NSWorkspace.shared.open($0) },
-            activity: .processInfo
+            activity: .processInfo,
+            neuralVoices: NeuralVoices(
+                installedPacks: { system.neuralVoices.installedPacks() },
+                renderer: { system.neuralVoices.renderer(for: $0) }
+            )
         )
     }
 
@@ -82,13 +95,18 @@ struct ReadAloudEnvironment {
             previewRenderer: { voice.makeRenderer() },
             personalVoiceStatus: { voice.personalVoiceStatus },
             requestPersonalVoice: { voice.personalVoiceStatus },
-            openURL: { voice.record($0) }
+            openURL: { voice.record($0) },
+            neuralVoices: NeuralVoices(
+                installedPacks: { voice.installedPacks },
+                renderer: { voice.makeNeuralRenderer(for: $0) }
+            )
         )
     }
 }
 
 @MainActor
 final class LiveReadAloudSystem {
+    let neuralVoices = LiveNeuralVoices()
     private var apple: AppleSpeechRenderer?
     private var output: ReadAloudOutput?
     private let voices = StaleVoiceInventory()
@@ -123,6 +141,44 @@ final class LiveReadAloudSystem {
 
     func refreshVoices() {
         voices.markStale()
+    }
+}
+
+/// The voice store, the engine host and the neural renderers, built on the first reading that needs them.
+@MainActor
+final class LiveNeuralVoices {
+    let host = SpeechEngineHost()
+    let store: VoiceStore
+    private var supertonic: SupertonicRenderer?
+
+    init(modelStore: ModelStore = .shared) {
+        let host = host
+        store = VoiceStore(
+            modelStore: modelStore,
+            isLicenceAcknowledged: { _ in DefaultsStore.current.bool(forKey: "readAloudSupertonicAcknowledged") },
+            evict: { await host.evict($0) }
+        )
+    }
+
+    func installedPacks() -> Set<String> {
+        Set(store.installedPacks().map(\.id))
+    }
+
+    func renderer(for voice: VoiceID) -> (any SpeechRenderer)? {
+        guard let pack = VoiceCatalog.pack(for: voice), store.isInstalled(pack) else { return nil }
+        switch pack.engine {
+        case .supertonic:
+            if let supertonic { return supertonic }
+            let store = store
+            let made = SupertonicRenderer(host: host, voicesFolder: store.root.appendingPathComponent("FluidInference", isDirectory: true)) {
+                guard let pack = VoiceCatalog.pack(id: VoiceCatalog.supertonicPackID) else { return false }
+                return store.isInstalled(pack)
+            }
+            supertonic = made
+            return made
+        case .apple, .pocket, .qwen:
+            return nil
+        }
     }
 }
 
@@ -168,6 +224,7 @@ final class MockVoiceSettings {
     private(set) var failAtUnit: Int?
     private(set) var isInstalled = false
     private(set) var openedURLs: [URL] = []
+    private(set) var installedPacks: Set<String> = []
     var languages = MockVoiceSettings.defaultLanguages
     var personalVoiceStatus = PersonalVoiceStatus.notDetermined
     var unusableVoices: Set<String> = []
@@ -199,7 +256,25 @@ final class MockVoiceSettings {
         isInstalled = true
     }
 
+    func installPack(_ id: String) {
+        installedPacks.insert(id)
+    }
+
+    func makeNeuralRenderer(for voice: VoiceID) -> (any SpeechRenderer)? {
+        guard let pack = VoiceCatalog.pack(for: voice), installedPacks.contains(pack.id) else { return nil }
+        return MockSpeechRenderer(
+            engine: pack.engine,
+            capabilities: SpeechRendererCapabilities(
+                languages: Set(pack.voicesByLanguage.keys), expandsNumbers: false, usesNeuralEngine: true,
+                nominalRTF: 0, maxUnitChars: 400
+            ),
+            secondsPerUnit: Double(msPerUnit) / 1000,
+            failAtUnit: failAtUnit
+        )
+    }
+
     func clear() {
+        installedPacks = []
         msPerUnit = Self.defaultMsPerUnit
         failAtUnit = nil
         isInstalled = false

@@ -5,6 +5,7 @@ import ParolaSpeech
 struct AppleVoiceInventory: Equatable, Sendable {
     var voices: [VoiceDescriptor] = []
     var unusable: Set<String> = []
+    var installedPacks: Set<String> = []
 }
 
 enum PersonalVoiceStatus: Equatable, Sendable {
@@ -76,8 +77,9 @@ enum ReadAloudVoices {
             return hasAppleVoice(for: language, in: inventory)
         case .apple(let identifier):
             return candidates(for: language, in: inventory).contains { $0.identifier == identifier }
-        case .neural:
-            return false
+        case .neural(let pack, _):
+            guard inventory.installedPacks.contains(pack) else { return false }
+            return VoiceCatalog.pack(id: pack)?.voicesByLanguage[key(for: language)]?.contains { $0.id == voice } == true
         }
     }
 
@@ -105,9 +107,12 @@ enum ReadAloudVoices {
         }
     }
 
-    static func neuralOffers(for language: String) -> [VoiceOption] {
+    /// Voices of the installed neural packs; a pack that isn't downloaded offers nothing until the chooser can fetch it.
+    static func neuralOffers(for language: String, installed: Set<String>) -> [VoiceOption] {
         let key = key(for: language)
-        return VoiceCatalog.packs.filter { $0.engine != .apple }.flatMap { $0.voicesByLanguage[key] ?? [] }
+        return VoiceCatalog.packs
+            .filter { $0.engine != .apple && installed.contains($0.id) }
+            .flatMap { $0.voicesByLanguage[key] ?? [] }
     }
 
     static func displayName(of voice: VoiceID, language: String, in inventory: AppleVoiceInventory) -> String {

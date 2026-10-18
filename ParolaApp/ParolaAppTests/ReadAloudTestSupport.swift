@@ -18,6 +18,7 @@ final class FakeReadAloudSink: ReadAloudOutputSink {
     }
 
     private(set) var calls: [Call] = []
+    private(set) var gains: [Double] = []
     private(set) var speed: Double = 1
     private(set) var pending: [UnitFinished] = []
     private var listener: AsyncStream<UnitFinished>.Continuation?
@@ -42,6 +43,7 @@ final class FakeReadAloudSink: ReadAloudOutputSink {
 
     func schedule(_ chunk: PCMChunk, epoch: Int, gainDB: Double) {
         calls.append(.schedule(unitID: chunk.unitID))
+        gains.append(gainDB)
     }
 
     func finishUnit(_ unitID: Int, epoch: Int, pauseAfter: Double) {
@@ -196,6 +198,13 @@ final class ReadAloudRig {
     let systemCenter = NotificationCenter()
     let appCenter = NotificationCenter()
     let renderer: MockSpeechRenderer
+    let neuralRenderer = MockSpeechRenderer(
+        engine: .supertonic,
+        capabilities: SpeechRendererCapabilities(
+            languages: [], expandsNumbers: false, usesNeuralEngine: true, nominalRTF: 0, maxUnitChars: 70
+        ),
+        secondsPerUnit: 0.2
+    )
     let cancelGate: CancelGateRenderer?
     let controller: ReadAloudController
     var blocked: ReadAloudController.BlockedReason?
@@ -209,8 +218,10 @@ final class ReadAloudRig {
         failAtUnit: Int? = nil,
         events: MockSpeechRenderer.Observer? = nil,
         output: (any ReadAloudOutputSink)? = nil,
-        gatesCancel: Bool = false
+        gatesCancel: Bool = false,
+        installedPacks: Set<String> = []
     ) {
+        let neuralRenderer = neuralRenderer
         let renderer = MockSpeechRenderer(
             capabilities: SpeechRendererCapabilities(
                 languages: languages, expandsNumbers: true, usesNeuralEngine: false, nominalRTF: 0, maxUnitChars: 400
@@ -240,7 +251,14 @@ final class ReadAloudRig {
             appNotifications: appCenter,
             clock: clock,
             mockVoice: nil,
-            activity: activity.seam
+            activity: activity.seam,
+            neuralVoices: NeuralVoices(
+                installedPacks: { installedPacks },
+                renderer: { voice in
+                    guard case .neural(let pack, _) = voice.kind, installedPacks.contains(pack) else { return nil }
+                    return neuralRenderer
+                }
+            )
         ))
         controller.bind(
             blocked: { [unowned self] in
