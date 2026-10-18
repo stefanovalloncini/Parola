@@ -46,7 +46,8 @@ let package = Package(
             dependencies: [
                 "ParolaCore",
                 .product(name: "FluidAudio", package: "FluidAudio"),
-            ]
+            ],
+            resources: [.copy("Resources/Previews")]
         ),
         .target(
             name: "ParolaMCP",

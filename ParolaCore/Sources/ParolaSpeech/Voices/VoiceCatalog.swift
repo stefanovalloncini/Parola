@@ -74,7 +74,8 @@ public struct VoiceLicence: Hashable, Sendable {
 /// A set of voices installed and removed together. `voicesByLanguage` is keyed by base language code with
 /// exactly one default voice per language; it is empty for the Apple pack, whose voices are found at run
 /// time. A pack with no parts owns no folder and is always installed. `gainDB` levels its voices with the
-/// Apple ones before the output's limiter.
+/// Apple ones before the output's limiter. `hasRenderer` is false until the engine can read with the pack,
+/// which keeps its cards out of the chooser.
 public struct VoicePack: Identifiable, Hashable, Sendable {
     public let id: String
     public let engine: SpeechEngineKind
@@ -85,6 +86,7 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
     public let licence: VoiceLicence?
     public let supersededInstallDirectories: [String]
     public let gainDB: Double
+    public let hasRenderer: Bool
 
     public init(
         id: String,
@@ -95,7 +97,8 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         voicesByLanguage: [String: [VoiceOption]],
         licence: VoiceLicence?,
         supersededInstallDirectories: [String],
-        gainDB: Double = 0
+        gainDB: Double = 0,
+        hasRenderer: Bool = false
     ) {
         self.id = id
         self.engine = engine
@@ -106,6 +109,7 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         self.licence = licence
         self.supersededInstallDirectories = supersededInstallDirectories
         self.gainDB = gainDB
+        self.hasRenderer = hasRenderer
     }
 }
 
@@ -123,6 +127,11 @@ public enum VoiceCatalog {
         licence: nil,
         supersededInstallDirectories: []
     )
+
+    /// The neural packs a reading can use today.
+    public static var readablePacks: [VoicePack] {
+        packs.filter { $0.hasRenderer && !$0.parts.isEmpty }
+    }
 
     public static func pack(id: String) -> VoicePack? {
         packs.first { $0.id == id }
@@ -189,7 +198,8 @@ public enum VoiceCatalog {
                 requiresAcknowledgement: true
             ),
             supersededInstallDirectories: [],
-            gainDB: 6.0
+            gainDB: 6.0,
+            hasRenderer: true
         )
     }()
 

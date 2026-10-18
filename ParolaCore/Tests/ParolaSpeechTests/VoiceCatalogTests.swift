@@ -157,3 +157,51 @@ struct VoiceCatalogTests {
         #expect(VoiceCatalog.pocketPacks.allSatisfy { $0.licence?.requiresAcknowledgement == false })
     }
 }
+
+@Suite("Voice readiness and previews")
+struct VoiceReadinessTests {
+    @Test("only Supertonic has a renderer today, so Pocket's cards stay hidden")
+    func readablePacks() {
+        #expect(VoiceCatalog.readablePacks.map(\.id) == ["supertonic-3"])
+        #expect(VoiceCatalog.pocketPacks.allSatisfy { !$0.hasRenderer })
+        #expect(!VoiceCatalog.apple.hasRenderer)
+    }
+
+    @Test("every Supertonic voice and preview language has a bundled clip, within the size budget")
+    func clipsExist() throws {
+        let pack = VoiceCatalog.supertonic
+        let names = VoicePreviews.clipNames(for: pack)
+        #expect(names.count == 12)
+        var total = 0
+        for language in VoicePreviews.languages {
+            for option in try #require(pack.voicesByLanguage[language]) {
+                let clip = try #require(VoicePreviews.clip(for: option.id, language: language))
+                #expect(clip.language == language)
+                #expect(!clip.isEnglishFallback)
+                total += (try FileManager.default.attributesOfItem(atPath: clip.url.path)[.size] as? Int) ?? 0
+            }
+        }
+        #expect(total > 0 && total <= 3_000_000)
+    }
+
+    @Test("a language without its own clip plays the English one of the same voice, marked as such")
+    func englishFallback() throws {
+        let m1 = try #require(VoiceID.neural(pack: "supertonic-3", voice: "M1"))
+        let clip = try #require(VoicePreviews.clip(for: m1, language: "ko-KR"))
+        #expect(clip.isEnglishFallback)
+        #expect(clip.language == "en")
+        #expect(clip.url.lastPathComponent == "supertonic-M1-en.m4a")
+    }
+
+    @Test("Apple voices and unbundled packs have no clip")
+    func noClip() throws {
+        #expect(VoicePreviews.clip(for: .appleAutomatic, language: "en") == nil)
+        let giovanni = try #require(VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni"))
+        #expect(VoicePreviews.clip(for: giovanni, language: "it") == nil)
+    }
+
+    @Test("the clip sentences carry no digits")
+    func digitFree() {
+        #expect(VoicePreviews.languages.allSatisfy { VoicePreviews.sentences[$0]?.contains(where: \.isNumber) == false })
+    }
+}
