@@ -49,6 +49,8 @@ public struct ParolaDocument: Sendable {
         public var takeMarkers: [TimeInterval]?
         /// The app a meeting was recorded from, as its bundle ID. Absent on mic takes, imports, links and older bundles.
         public var sourceAppBundleID: String?
+        /// The web address a link transcription came from. Absent on files, takes and bundles written before it was kept.
+        public var sourceLink: String?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -77,7 +79,8 @@ public struct ParolaDocument: Sendable {
             deliveries: [DeliveryReceipt] = [],
             speakerAssignments: [String: UUID] = [:],
             takeMarkers: [TimeInterval]? = nil,
-            sourceAppBundleID: String? = nil
+            sourceAppBundleID: String? = nil,
+            sourceLink: String? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -106,6 +109,7 @@ public struct ParolaDocument: Sendable {
             self.speakerAssignments = speakerAssignments
             self.takeMarkers = takeMarkers
             self.sourceAppBundleID = sourceAppBundleID
+            self.sourceLink = sourceLink
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -141,6 +145,7 @@ public struct ParolaDocument: Sendable {
             case speakerAssignments
             case takeMarkers
             case sourceAppBundleID
+            case sourceLink
         }
 
         public init(from decoder: any Decoder) throws {
@@ -173,6 +178,7 @@ public struct ParolaDocument: Sendable {
             speakerAssignments = try c.decodeIfPresent([String: UUID].self, forKey: .speakerAssignments) ?? [:]
             takeMarkers = try c.decodeIfPresent([TimeInterval].self, forKey: .takeMarkers)
             sourceAppBundleID = try c.decodeIfPresent(String.self, forKey: .sourceAppBundleID)
+            sourceLink = try c.decodeIfPresent(String.self, forKey: .sourceLink)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -216,6 +222,7 @@ public struct ParolaDocument: Sendable {
             }
             try c.encodeIfPresent(takeMarkers, forKey: .takeMarkers)
             try c.encodeIfPresent(sourceAppBundleID, forKey: .sourceAppBundleID)
+            try c.encodeIfPresent(sourceLink, forKey: .sourceLink)
         }
     }
 
@@ -293,7 +300,8 @@ public struct ParolaDocument: Sendable {
                 wordCount: transcript.wordCount,
                 source: entrySource,
                 takeMarkers: markers,
-                sourceAppBundleID: sourceAppBundleID
+                sourceAppBundleID: sourceAppBundleID,
+                sourceLink: SourceLink.webAddress(of: transcript.sourceURL)
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.

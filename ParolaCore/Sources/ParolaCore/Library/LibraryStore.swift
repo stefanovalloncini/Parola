@@ -325,8 +325,9 @@ public actor LibraryStore {
         let indexable = scan.entries.filter {
             $0.deletedAt == nil && (staleness.needsRebuild || staleness.changed.contains($0.id))
         }
-        let rebuilt = await offActorIO(qos: .utility) {
+        let rebuilt = await offActorIO(qos: .utility) { [stampsLinks = role == .owner] in
             var unreadable = 0
+            var stamped: [URL] = []
             let entries = indexable.map { entry -> LibrarySearchIndex.RebuildEntry in
                 let fingerprint = scan.fingerprints[entry.id] ?? ""
                 // Dropping it would leave the index short of the fingerprints and rebuild for ever.
@@ -341,6 +342,7 @@ public actor LibraryStore {
                         fingerprint: fingerprint
                     )
                 }
+                if stampsLinks, Self.stampSourceLink(of: entry, from: doc.transcript) { stamped.append(entry.bundleURL) }
                 return .init(
                     id: entry.id,
                     title: entry.title,
@@ -353,7 +355,11 @@ public actor LibraryStore {
                     fingerprint: fingerprint
                 )
             }
-            return (entries: entries, unreadable: unreadable)
+            return (entries: entries, unreadable: unreadable, stamped: stamped)
+        }
+        if !rebuilt.stamped.isEmpty {
+            for bundleURL in rebuilt.stamped { _ = try? recacheEntry(at: bundleURL, announcing: false) }
+            announceManifestEdit()
         }
         // One count, never one record per bundle: a library whose folder went unreadable would
         // otherwise write a line for every entry it holds.
@@ -387,6 +393,12 @@ public actor LibraryStore {
                 await self.stampSourceDigest(digest, for: entry)
             }
         }
+    }
+
+    /// A bundle written before the manifest kept the link learns it from its transcript the next time it is read for the index or opened.
+    private nonisolated static func stampSourceLink(of entry: LibraryEntry, from transcript: Transcript) -> Bool {
+        guard entry.sourceLink == nil, let link = SourceLink.webAddress(of: transcript.sourceURL) else { return false }
+        return (try? ParolaDocument.updateManifest(at: entry.bundleURL) { $0.sourceLink = link }) != nil
     }
 
     private func stampSourceDigest(_ digest: String, for entry: LibraryEntry) {
@@ -546,6 +558,11 @@ public actor LibraryStore {
         }
         if let measured = doc.manifest.durationSeconds, measured > 0 {
             doc.transcript.durationSeconds = measured
+        }
+        if role == .owner, doc.manifest.sourceLink == nil,
+           let link = SourceLink.webAddress(of: doc.transcript.sourceURL) {
+            try? ParolaDocument.updateManifest(at: bundleURL) { $0.sourceLink = link }
+            announceManifestEdit()
         }
         let entry = try makeEntry(bundleURL: bundleURL)
         let loaded = LoadedEntry(entry: entry, document: doc)
@@ -717,6 +734,9 @@ public actor LibraryStore {
     /// A trashed entry stays out of search and Spotlight, even when a late write lands in its bundle.
     private func indexEntry(_ entry: LibraryEntry, transcript: Transcript) async {
         guard entry.deletedAt == nil else { return }
+        if role == .owner, Self.stampSourceLink(of: entry, from: transcript) {
+            _ = try? recacheEntry(at: entry.bundleURL)
+        }
         let text = transcript.text
         if keepsSearchIndexCurrent {
             await readySearchIndex().index(
