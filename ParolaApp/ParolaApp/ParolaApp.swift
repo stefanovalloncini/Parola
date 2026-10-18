@@ -74,10 +74,13 @@ struct ParolaApp: App {
         let m = AppModel(bootstrap: bootstrap)
         let lc = LiveCaptionsController()
         m.liveCaptions = lc
+        let sp = ScratchpadController()
+        m.scratchpad = sp
         m.registerIntentPerformers()
         AppDelegate.launchModel = m
         _model = State(initialValue: m)
         _liveCaptions = State(initialValue: lc)
+        _scratchpad = State(initialValue: sp)
     }
 
     var body: some Scene {

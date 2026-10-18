@@ -64,6 +64,29 @@ struct HelpCommands: View {
     }
 }
 
+/// The shortcut buttons again, by name, so Help's menu search finds them; none has a key equivalent.
+struct FileShortcutsMenu: View {
+    let model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let items = model.shortcuts.items
+        if !items.isEmpty {
+            Menu("Shortcuts") {
+                ForEach(items) { shortcut in
+                    Button(shortcut.title(appName: shortcut.displayName(in: model))) {
+                        model.showMainWindow { openWindow(id: MainWindowScene.id) }
+                        model.run(shortcut)
+                    }
+                    .disabled(!model.isAvailable(shortcut) || model.introduction.isPresented)
+                    .axLeaf("Menu.File.Shortcut.\(shortcut.id)")
+                }
+            }
+            .axLeaf("Menu.File.Shortcuts")
+        }
+    }
+}
+
 struct FileCommands: View {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -104,6 +127,7 @@ struct FileCommands: View {
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.BatchTranscribe")
         }
+        FileShortcutsMenu(model: model)
         Menu("Open Recent") {
             let recents = model.recentFiles
             if recents.isEmpty {

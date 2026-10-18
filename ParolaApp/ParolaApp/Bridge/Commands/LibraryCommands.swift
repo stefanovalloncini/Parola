@@ -194,6 +194,82 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "listShortcuts",
+                area: .library,
+                summary: "Lists the shortcut buttons the sidebar tiles and the Library row share, in order, with where they show now: id, kind, title, help, available (can run now), plus inSidebar, libraryPage, showsInSidebar, showsOnLibraryPage and collapsed.",
+                kind: .sync,
+                handler: { _, ctx in
+                    let store = ctx.model.shortcuts
+                    let sidebarVisible = ctx.model.mainSidebar.visibility != .detailOnly
+                    return .object([
+                        "items": .array(store.items.map { shortcut in
+                            let name = shortcut.displayName(in: ctx.model)
+                            return .object([
+                                "id": .string(shortcut.id),
+                                "kind": .string(shortcut.kind.rawValue),
+                                "bundleID": shortcut.bundleID.map { .string($0) } ?? .null,
+                                "title": .string(shortcut.title(appName: name)),
+                                "help": .string(shortcut.help(appName: name)),
+                                "available": .bool(ctx.model.isAvailable(shortcut)),
+                            ])
+                        }),
+                        "inSidebar": .bool(store.inSidebar),
+                        "libraryPage": .string(store.libraryPage.rawValue),
+                        "showsInSidebar": .bool(store.showsInSidebar),
+                        "showsOnLibraryPage": .bool(store.showsOnLibraryPage(sidebarVisible: sidebarVisible)),
+                        "sidebarVisible": .bool(sidebarVisible),
+                        "collapsed": store.collapsedChoice.map { .bool($0) } ?? .null,
+                        "meetingApps": .array(store.meetingApps.map { .string($0.id) }),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "runShortcut",
+                area: .library,
+                summary: "Presses a shortcut button by the id listShortcuts reports, the way a click does. Replies {ran} (false when it can't run now) and the phase.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Shortcut id, from listShortcuts"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("id")
+                    guard let shortcut = ctx.model.shortcuts.items.first(where: { $0.id == id }) else {
+                        throw AutomationError.invalidArgs(field: "id", reason: "no shortcut with that id")
+                    }
+                    let available = ctx.model.isAvailable(shortcut)
+                    ctx.model.run(shortcut)
+                    return .object(["ran": .bool(available), "phase": .string(ParolaAutomationServer.phaseName(for: ctx.model))])
+                }
+            ),
+
+            AutomationCommand(
+                name: "setShortcuts",
+                area: .library,
+                summary: "Test mode: sets where the shortcuts show (inSidebar, libraryPage = never, whenSidebarHidden or always, collapsed for the sidebar section) and, with ids, the list itself (kinds such as microphone, or app.<bundleID>).",
+                kind: .mutating,
+                args: [
+                    .init(name: "inSidebar", kind: .boolean, required: false, summary: "Show the sidebar tiles"),
+                    .init(name: "libraryPage", kind: .string(enum: LibraryPageShortcuts.allCases.map(\.rawValue)), required: false, summary: "Where the Library page shows the row"),
+                    .init(name: "collapsed", kind: .boolean, required: false, summary: "Collapse the sidebar section"),
+                    .init(name: "ids", kind: .stringArray, required: false, summary: "Replace the list"),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    let store = ctx.model.shortcuts
+                    if let shown = try args.optionalBool("inSidebar") { store.setInSidebar(shown) }
+                    if let raw = try args.optionalString("libraryPage"), let placement = LibraryPageShortcuts(rawValue: raw) {
+                        store.setLibraryPage(placement)
+                    }
+                    if let collapsed = try args.optionalBool("collapsed") { store.setCollapsed(collapsed) }
+                    if let ids = try args.optionalStringArray("ids") {
+                        store.replace(with: ids.compactMap(LibraryShortcut.fromID))
+                    }
+                    return .object(["items": .array(store.items.map { .string($0.id) })])
+                }
+            ),
+
+            AutomationCommand(
                 name: "search",
                 area: .library,
                 summary: "Searches the library and waits up to 2s for results to land.",

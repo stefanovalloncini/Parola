@@ -510,6 +510,11 @@ final class ParolaAutomationServer {
             "settingsPane": .string(model.settingsPane),
             "libraryFilter": .string(model.libraryFilter?.rawValue ?? ""),
             "libraryBrowsingAll": .bool(model.isBrowsingWholeLibrary),
+            "linkPage": .object([
+                "shown": .bool(model.searchLink != nil),
+                "link": model.searchLink.map { .string($0.absoluteString) } ?? .null,
+                "alreadyInLibrary": .array(model.searchLinkMatches.map { .string($0.id) }),
+            ]),
             "libraryOrigin": .string(model.transcriptOrigin?.bridgeName ?? ""),
             "selectedModel": .string(selectedModel),
             "language": .string(language),

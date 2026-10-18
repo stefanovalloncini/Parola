@@ -79,6 +79,7 @@ struct SourceLinkTests {
         let old = try await store.add(transcript: transcript(from: URL(string: "https://youtu.be/abc")), audioSource: nil)
         let plain = try await store.add(transcript: transcript(from: nil), audioSource: nil)
         try ParolaDocument.updateManifest(at: old.bundleURL) { $0.sourceLink = nil }
+        await store.flush()
         try? FileManager.default.removeItem(at: libraryURL(of: old).appendingPathComponent(".search-index", isDirectory: true))
         let reopened = LibraryStore(libraryURL: libraryURL(of: old), extraIndexer: nil)
         #expect(await reopened.list().first { $0.id == old.id }?.sourceLink == nil)

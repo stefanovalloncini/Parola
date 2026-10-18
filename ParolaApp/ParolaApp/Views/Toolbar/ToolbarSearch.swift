@@ -1,6 +1,12 @@
 import SwiftUI
 
 extension AppModel.Route {
+    /// The field's own prompt: the Library's also takes a link.
+    func searchPrompt(acceptsLinks: Bool, bundle: Bundle = .main) -> String? {
+        guard self == .transcript, acceptsLinks else { return searchTitle(bundle: bundle) }
+        return String(localized: "Search or paste a link", bundle: bundle)
+    }
+
     /// The page's search field and Edit ▸ Search both use this name; Statistics and the Stage have nothing to search.
     func searchTitle(bundle: Bundle = .main) -> String? {
         switch self {
@@ -23,7 +29,11 @@ struct ToolbarSearch: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .searchable(text: $text, placement: .toolbar, prompt: Text(verbatim: route.searchTitle() ?? ""))
+            .searchable(
+                text: $text, placement: .toolbar,
+                prompt: Text(verbatim: route.searchPrompt(acceptsLinks: model.features.isEnabled(.youtube)) ?? "")
+            )
+            .onSubmit(of: .search) { model.submitSearchLink() }
             .searchFocused($focused)
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
             .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }

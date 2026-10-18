@@ -956,6 +956,7 @@ extension AppModel {
         // Only results can go stale on a new query; a list the transcript came from is still where it was.
         if isNewQuery, case .search = libraryOrigin { forgetLibraryOrigin() }
         searchQuery = query
+        if isNewQuery { updateSearchLink() }
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty {
             searchRanking = nil

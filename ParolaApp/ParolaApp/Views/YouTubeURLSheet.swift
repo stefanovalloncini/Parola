@@ -97,7 +97,7 @@ struct YouTubeURLSheet: View {
     }
 }
 
-private struct YtDlpBanner: View {
+struct YtDlpBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {

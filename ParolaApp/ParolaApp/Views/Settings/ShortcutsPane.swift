@@ -22,7 +22,8 @@ struct ShortcutsPane: View {
     var body: some View {
         @Bindable var model = model
         return SettingsForm {
-            SettingsSection {
+            ShortcutButtonsSection()
+            SettingsSection("Anywhere on your Mac") {
                 SettingRow("Dictation shortcut",
                            description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
                     HotkeyRecorder(
@@ -56,5 +57,72 @@ struct ShortcutsPane: View {
             SettingHelper(text: "Every menu shortcut is listed under Help ▸ Keyboard Shortcuts.")
             ResetPaneButton(scope: .shortcuts)
         }
+    }
+}
+
+/// The Library page's and the sidebar's shortcut buttons: one list, and where it shows.
+private struct ShortcutButtonsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = model.shortcuts
+        SettingsSection("Shortcut buttons") {
+            SettingRow("In the sidebar", description: "Tiles under the sidebar's list, on every page.") {
+                Toggle("", isOn: Binding(get: { store.inSidebar }, set: { store.setInSidebar($0) }))
+                    .labelsHidden()
+                    .axLeaf("Shortcuts.Toggle.InSidebar")
+            }
+            SettingRow(
+                "On the Library page",
+                description: "A row of buttons under the Library title. Each one starts a recording or opens a tool."
+            ) {
+                Picker("", selection: Binding(get: { store.libraryPage }, set: { store.setLibraryPage($0) })) {
+                    ForEach(LibraryPageShortcuts.allCases) { placement in
+                        Text(verbatim: placement.title).tag(placement)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .axLeaf("Shortcuts.Picker.LibraryPage")
+            }
+            ForEach(store.items) { shortcut in
+                ShortcutListRow(shortcut: shortcut)
+            }
+            .onMove { store.move(fromOffsets: $0, toOffset: $1) }
+            HStack {
+                ShortcutAddMenu(label: { Label("Add Shortcut", systemImage: "plus") }, axID: "Shortcuts.Add")
+                    .buttonStyle(.bordered)
+                Spacer()
+            }
+        }
+        .task { await store.refreshMeetingApps() }
+        SettingHelper(text: "Drag to change the order. Right-click a button on the Library page to move or remove it.")
+    }
+}
+
+private struct ShortcutListRow: View {
+    let shortcut: LibraryShortcut
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let title = shortcut.title(appName: shortcut.displayName(in: model))
+        HStack(spacing: DS.Spacing.regular) {
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(DS.Color.secondaryText)
+                .accessibilityHidden(true)
+            ShortcutGlyph(shortcut: shortcut, side: 18)
+            Text(verbatim: title)
+            Spacer()
+            Button {
+                model.shortcuts.remove(shortcut)
+            } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.borderless)
+            .help("Remove")
+            .accessibilityLabel(Text("Remove \(title)"))
+            .axLeaf("Shortcuts.Button.Remove.\(shortcut.id)")
+        }
+        .axLeaf("Shortcuts.Row.\(shortcut.id)")
     }
 }

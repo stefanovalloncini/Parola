@@ -100,7 +100,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .customization: return ["appearance", "theme", "light", "dark", "monospaced", "accent", "color", "slate", "terracotta", "sea", "sage", "indigo", "custom colors", "palette"]
         case .watchedFolders: return ["watch", "folder", "auto", "drop"]
         case .recordMeetings: return ["zoom", "teams", "meet", "webex", "meeting", "detect", "system audio", "permission", "screen recording", "consent", "microphone", "my voice"]
-        case .shortcuts: return ["hotkey", "shortcut", "key combo", "mic recording", "dictation key", "global", "keyboard", "accessibility"]
+        case .shortcuts: return ["hotkey", "shortcut", "key combo", "mic recording", "dictation key", "global", "keyboard", "accessibility", "buttons", "tiles", "sidebar", "library page", "record zoom", "scorciatoie", "pulsanti", "barra laterale"]
         case .microphone: return ["mic", "input device", "vu", "level", "preview", "count-in", "mute", "pause media", "music", "spotify", "auto-stop"] + Self.recordingControlsKeywords
         case .liveCaptions: return ["captions", "translate", "live"]
         case .dictation: return ["hotkey", "f5", "push to talk", "toggle", "indicator", "notch", "overlay", "cleanup", "workflows", "per-app", "hud", "opacity", "context", "clipboard", "screen", "ocr", "paste delay", "self-corrections", "url rule"]
@@ -181,7 +181,8 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
             // show the recorder, and removeObject is idempotent across scopes.
             return [
                 "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
-                "dictationKeyCode", "dictationKeyModifiers"
+                "dictationKeyCode", "dictationKeyModifiers",
+                ShortcutStore.listKey, ShortcutStore.sidebarKey, ShortcutStore.libraryPageKey
             ]
         case .microphone:
             return [
@@ -266,7 +267,7 @@ enum UnscopedSettingsKeys {
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete",
         "summaryOptions", "autostartSummary",
-        "libraryGroupsByDate", "lastRecordSource",
+        "libraryGroupsByDate", "lastRecordSource", ShortcutStore.collapsedKey,
     ]
 
     /// Where the recording pill and the dictation HUD were dragged: a full reset clears them, a backup leaves them out.

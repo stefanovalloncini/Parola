@@ -270,6 +270,8 @@ final class AppModel {
     }
     /// The main window's sidebar, which a take folds away and gives back as it was.
     @ObservationIgnored let mainSidebar: MainSidebar
+    @ObservationIgnored let shortcuts: ShortcutStore
+    @ObservationIgnored weak var scratchpad: ScratchpadController?
     /// The take's levels at ten a second, for as long as its session lasts; `takeLevelTick` moves with each one.
     @ObservationIgnored private(set) var takeLevels: TakeLevelHistory?
     /// A meeting's microphone levels, sampled with `takeLevels` and as many: the "You" meter beside "System audio".
@@ -1426,6 +1428,7 @@ final class AppModel {
         loadFindReplaceRules()
         loadSnippets()
         loadCorrectionRules()
+        shortcuts.reload()
         isReloadingSettings = false
         Task { await liveCaptions?.setSource(liveCaptionsSource) }
 
@@ -1792,6 +1795,14 @@ final class AppModel {
     /// Lets a waiter tell "the query finished" from "the query returned what the last one did".
     @ObservationIgnored private(set) var searchResultsVersion: Int = 0
     var searchQuery: String = ""
+    /// The address the search field holds when it is one Parola can fetch; set when the query changes, never per read.
+    var searchLink: URL?
+    /// The library's entries made from `searchLink`, newest first.
+    var searchLinkMatches: [LibraryEntry] = []
+    /// Test seam: whether an app is open, for Record <app> shortcuts.
+    @ObservationIgnored var appIsRunning: @MainActor (String) -> Bool = {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty
+    }
     /// Bumped by Edit › Search Library; the toolbar field watches the count rather than a flag the menu would have to clear.
     var librarySearchFocusRequests: Int = 0
     /// True while the content area shows a library list instead of the phase machine's panes.
@@ -1803,7 +1814,7 @@ final class AppModel {
             return true
         case .idle, .ready:
             // Results the transcript did not come from take the content area; clearing them gives it back.
-            if hasTranscript { return hasSearchResults && !openedFromSearch }
+            if hasTranscript { return (hasSearchResults || searchLink != nil) && !openedFromSearch }
             return true
         default: return false
         }
@@ -2491,8 +2502,10 @@ final class AppModel {
             ?? (bootstrap.mode == .test ? InMemoryAPIKeyStore() : KeychainAPIKeyStore.shared)
         self.deliverySecrets = bootstrap.deliverySecrets
             ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared)
-        self.features = bootstrap.enabledFeaturesOverride.map(FeatureSet.init(enabled:))
+        let resolvedFeatures = bootstrap.enabledFeaturesOverride.map(FeatureSet.init(enabled:))
             ?? FeatureSet.resolve(managed: managed)
+        self.features = resolvedFeatures
+        self.shortcuts = ShortcutStore(defaults: defaults, features: resolvedFeatures)
         let engineChoices = IntroductionEngineChoices.compute(
             catalog: ModelCatalog.all,
             managed: managed,

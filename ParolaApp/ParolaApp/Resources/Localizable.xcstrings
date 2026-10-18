@@ -23258,6 +23258,479 @@
           }
         }
       }
+    },
+    "Search or paste a link": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca o incolla un link"
+          }
+        }
+      }
+    },
+    "From %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da %@"
+          }
+        }
+      }
+    },
+    "Parola downloads the audio on this Mac, then transcribes it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola scarica l’audio su questo Mac, poi lo trascrive."
+          }
+        }
+      }
+    },
+    "Link. Return transcribes it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link. Invio lo trascrive."
+          }
+        }
+      }
+    },
+    "Record %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra %@"
+          }
+        }
+      }
+    },
+    "Record Microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra microfono"
+          }
+        }
+      }
+    },
+    "Scratchpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scratchpad"
+          }
+        }
+      }
+    },
+    "Add Shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi scorciatoia"
+          }
+        }
+      }
+    },
+    "More Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altre scorciatoie"
+          }
+        }
+      }
+    },
+    "Record an App": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un’app"
+          }
+        }
+      }
+    },
+    "Playing Now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In riproduzione"
+          }
+        }
+      }
+    },
+    "Meeting Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App per riunioni"
+          }
+        }
+      }
+    },
+    "Choose Another App…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un’altra app…"
+          }
+        }
+      }
+    },
+    "Edit Shortcuts…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica scorciatoie…"
+          }
+        }
+      }
+    },
+    "Move Left": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta a sinistra"
+          }
+        }
+      }
+    },
+    "Move Right": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta a destra"
+          }
+        }
+      }
+    },
+    "Hide Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi scorciatoie"
+          }
+        }
+      }
+    },
+    "Show Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra scorciatoie"
+          }
+        }
+      }
+    },
+    "Records only the sound %@ plays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra solo l’audio di %@."
+          }
+        }
+      }
+    },
+    "Starts a take from the microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia una registrazione dal microfono."
+          }
+        }
+      }
+    },
+    "Records everything your Mac plays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra tutto l’audio del Mac."
+          }
+        }
+      }
+    },
+    "Captions what your Mac plays or what you say, in a floating window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sottotitola ciò che il Mac riproduce o ciò che dici, in una finestra mobile."
+          }
+        }
+      }
+    },
+    "Opens the dictation scratchpad.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre lo scratchpad della dettatura."
+          }
+        }
+      }
+    },
+    "Choose audio or video files to transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli file audio o video da trascrivere."
+          }
+        }
+      }
+    },
+    "Transcribe a link from YouTube or another site.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrivi un link da YouTube o da un altro sito."
+          }
+        }
+      }
+    },
+    "Opens the Batch page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre la pagina Batch."
+          }
+        }
+      }
+    },
+    "Pressing it starts a recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premerlo avvia una registrazione."
+          }
+        }
+      }
+    },
+    "Buttons for recording and tools, and keys that work from any app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsanti per registrare e per gli strumenti, e tasti che funzionano da qualsiasi app."
+          }
+        }
+      }
+    },
+    "Shortcut buttons": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsanti scorciatoia"
+          }
+        }
+      }
+    },
+    "In the sidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella barra laterale"
+          }
+        }
+      }
+    },
+    "Tiles under the sidebar's list, on every page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riquadri sotto l’elenco della barra laterale, in ogni pagina."
+          }
+        }
+      }
+    },
+    "On the Library page": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella pagina Libreria"
+          }
+        }
+      }
+    },
+    "A row of buttons under the Library title. Each one starts a recording or opens a tool.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una riga di pulsanti sotto il titolo della libreria. Ognuno avvia una registrazione o apre uno strumento."
+          }
+        }
+      }
+    },
+    "Drag to change the order. Right-click a button on the Library page to move or remove it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina per cambiare l’ordine. Fai clic destro su un pulsante nella libreria per spostarlo o toglierlo."
+          }
+        }
+      }
+    },
+    "Anywhere on your Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovunque sul Mac"
+          }
+        }
+      }
+    },
+    "When the sidebar is hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando la barra laterale è nascosta"
+          }
+        }
+      }
+    },
+    "Always": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre"
+          }
+        }
+      }
+    },
+    "More…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro…"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiuso"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperto"
+          }
+        }
+      }
+    },
+    "Open %@ first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima apri %@."
+          }
+        }
+      }
+    },
+    "You transcribed this link on %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai trascritto questo link il %@."
+          }
+        }
+      }
+    },
+    "In Your Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella libreria"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -276,12 +276,14 @@ struct LibraryListView: View {
     /// Whether clearing the query would show a browse list; a loaded transcript has none under its results.
     let browses: Bool
     let searchRanking: [LibraryEntry.ID]?
+    /// The address in the search field, when it is one Parola can fetch: the link page stands in for results.
+    var link: URL?
 
     /// Built the first time it would show, then kept up behind any results, so a query never re-diffs its rows.
     @State private var browseMounted = false
     @FocusState private var focus: LibraryListFocus?
 
-    private var searching: Bool { searchRanking != nil }
+    private var searching: Bool { searchRanking != nil || link != nil }
 
     var body: some View {
         ZStack {
@@ -292,7 +294,9 @@ struct LibraryListView: View {
                     .allowsHitTesting(!searching)
                     .accessibilityHidden(searching)
             }
-            if let searchRanking {
+            if let link {
+                LinkSearchPage(link: link)
+            } else if let searchRanking {
                 LibrarySearchResults(ranking: searchRanking, focus: $focus)
             }
         }
@@ -559,7 +563,7 @@ private struct LibraryBrowseList: View, Equatable {
     /// The hero on an empty library says what the header's settings chip would, so the chip stands aside for it.
     private func pageTop(showsIntake: Bool) -> some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+        return VStack(alignment: .leading, spacing: 0) {
             LibraryPageHeader(
                 title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
                 subtitle: LibraryPageHeader.subtitle(count: shownTotals.count, totalSeconds: shownTotals.seconds),
@@ -577,10 +581,14 @@ private struct LibraryBrowseList: View, Equatable {
                 ),
                 showsListControls: pageCount > 0,
                 showsIntakeSettings: showsIntake,
+                offersShortcuts: category == nil && model.personFilter == nil,
                 selection: $selection,
                 pendingBulkDelete: $pendingBulkDelete
             )
-            LibraryFailureBanner()
+            if category == nil, model.personFilter == nil, emptyKind == .none {
+                LibraryShortcutRow()
+            }
+            LibraryFailureBanner(insets: EdgeInsets(top: DS.Spacing.regular, leading: 0, bottom: 0, trailing: 0))
         }
     }
 

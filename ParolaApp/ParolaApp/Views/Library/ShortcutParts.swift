@@ -1,0 +1,182 @@
+import AppKit
+import SwiftUI
+import ParolaCore
+
+/// Where a shortcut list is drawn; Hide Shortcuts hides the place it was chosen in.
+enum ShortcutPlace {
+    case sidebar, libraryPage
+
+    var axPrefix: String {
+        switch self {
+        case .sidebar: "Sidebar"
+        case .libraryPage: "Library"
+        }
+    }
+}
+
+extension LibraryShortcut {
+    /// The installed app's own name when it has one, so a renamed app reads right.
+    @MainActor
+    func displayName(in model: AppModel) -> String? {
+        guard kind == .recordApp, let bundleID else { return nil }
+        return model.installedAppName(bundleID)
+    }
+}
+
+/// The app's own icon for Record <app>, else the shortcut's glyph.
+struct ShortcutGlyph: View {
+    let shortcut: LibraryShortcut
+    let side: CGFloat
+    var chip = false
+
+    @Environment(\.sourceAppIcons) private var injectedIcons
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if shortcut.kind == .recordApp, let icon = (injectedIcons ?? SourceAppIconCache.shared).icon(for: shortcut.bundleID) {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: side, height: side)
+                .overlay(alignment: .topTrailing) { recordingDot }
+                .accessibilityHidden(true)
+        } else if chip {
+            Image(systemName: shortcut.systemImage)
+                .font(.system(size: side * 0.58, weight: .semibold))
+                .foregroundStyle(DS.Color.onAccent)
+                .frame(width: side, height: side)
+                .background(RoundedRectangle(cornerRadius: side * 0.3, style: .continuous).fill(DS.Color.accentFill))
+                .overlay(alignment: .topTrailing) { recordingDot }
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: shortcut.systemImage)
+                .font(.system(size: side * 0.72, weight: .medium))
+                .foregroundStyle(DS.Color.accentInk)
+                .frame(width: side, height: side)
+                .overlay(alignment: .topTrailing) { recordingDot }
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var recordingDot: some View {
+        if shortcut.startsRecording {
+            Circle()
+                .fill(DS.Color.danger)
+                .frame(width: 7, height: 7)
+                .overlay(Circle().strokeBorder(scheme == .dark ? Color.black.opacity(0.5) : .white, lineWidth: 1))
+                .offset(x: 2, y: -2)
+        }
+    }
+}
+
+/// The right-click menu of a shortcut, in the row and in the sidebar.
+struct ShortcutContextMenu: View {
+    let shortcut: LibraryShortcut
+    let place: ShortcutPlace
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = model.shortcuts
+        Button("Move Left") { store.move(shortcut, by: -1) }
+            .disabled(!store.canMove(shortcut, by: -1))
+        Button("Move Right") { store.move(shortcut, by: 1) }
+            .disabled(!store.canMove(shortcut, by: 1))
+        Button("Remove") { store.remove(shortcut) }
+        Divider()
+        Button("Hide Shortcuts") { ShortcutHiding.hide(place, in: store) }
+        Button("Edit Shortcuts…") { model.openSettings(route: .shortcuts) }
+    }
+}
+
+enum ShortcutHiding {
+    @MainActor
+    static func hide(_ place: ShortcutPlace, in store: ShortcutStore) {
+        switch place {
+        case .sidebar: store.setInSidebar(false)
+        case .libraryPage: store.setLibraryPage(.never)
+        }
+    }
+}
+
+extension View {
+    /// Name, help as the hint, and the same Move and Remove actions the right-click menu has.
+    func shortcutAccessibility(_ shortcut: LibraryShortcut, title: String, help: String, store: ShortcutStore) -> some View {
+        accessibilityLabel(Text(verbatim: title))
+            .accessibilityHint(Text(verbatim: help))
+            .accessibilityAction(named: Text("Move Left")) { store.move(shortcut, by: -1) }
+            .accessibilityAction(named: Text("Move Right")) { store.move(shortcut, by: 1) }
+            .accessibilityAction(named: Text("Remove")) { store.remove(shortcut) }
+    }
+}
+
+/// The add menu's items: a checkmark for each shortcut already offered, and Record an App.
+struct ShortcutAddMenuItems: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = model.shortcuts
+        ForEach(addableKinds, id: \.self) { kind in
+            let shortcut = LibraryShortcut.of(kind)
+            toggleItem(shortcut, title: shortcut.title(), store: store)
+        }
+        Menu("Record an App") {
+            let playing = model.captionApps.apps
+            if !playing.isEmpty {
+                Section("Playing Now") {
+                    ForEach(playing) { app in
+                        toggleItem(.app(bundleID: app.bundleID, name: app.name), title: app.name, store: store)
+                    }
+                }
+            }
+            let meeting = store.meetingApps.filter { app in !playing.contains { $0.bundleID == app.bundleID } }
+            if !meeting.isEmpty {
+                Section("Meeting Apps") {
+                    ForEach(meeting) { app in
+                        toggleItem(app, title: app.appName ?? app.bundleID ?? "", store: store)
+                    }
+                }
+            }
+            Divider()
+            Button("Choose Another App…") { Task { await model.chooseAnotherApp() } }
+        }
+        .disabled(!model.features.isEnabled(.meetings))
+        .axLeaf("Shortcuts.Menu.RecordApp")
+    }
+
+    private var addableKinds: [LibraryShortcut.Kind] {
+        LibraryShortcut.Kind.allCases.filter { kind in
+            kind != .recordApp && (LibraryShortcut.of(kind).feature.map(model.features.isEnabled) ?? true)
+        }
+    }
+
+    private func toggleItem(_ shortcut: LibraryShortcut, title: String, store: ShortcutStore) -> some View {
+        Toggle(isOn: Binding(get: { store.contains(shortcut) }, set: { _ in store.toggle(shortcut) })) {
+            Text(verbatim: title)
+        }
+        .axLeaf("Shortcuts.MenuItem.\(shortcut.id)")
+    }
+}
+
+/// The + that ends the row, the header of the sidebar section, and the Settings list.
+struct ShortcutAddMenu<Label: View>: View {
+    @ViewBuilder let label: Label
+    var axID = "Shortcuts.Add"
+
+    var body: some View {
+        Menu {
+            ShortcutAddMenuItems()
+        } label: {
+            label
+        }
+        .menuIndicator(.hidden)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Add Shortcut")
+        // Hosted in a Settings pane, the Menu's own AXMenuButton comes out unnamed; the stand-in carries the title.
+        .accessibilityRepresentation { Menu("Add Shortcut") { ShortcutAddMenuItems() } }
+        .axLeaf(axID)
+    }
+}

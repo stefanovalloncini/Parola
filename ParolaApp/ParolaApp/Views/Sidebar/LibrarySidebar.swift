@@ -7,6 +7,17 @@ struct LibrarySidebar: View {
 
     var body: some View {
         let people = sidebarPeople
+        SidebarShortcutsHost {
+            sidebarList(people: people)
+        }
+        .navigationSplitViewColumnWidth(
+            min: MainWindowLayout.sidebarMinWidth,
+            ideal: MainWindowLayout.sidebarIdealWidth,
+            max: MainWindowLayout.sidebarMaxWidth
+        )
+    }
+
+    private func sidebarList(people: [Person]) -> some View {
         List(selection: selection(people: people)) {
             if model.stageHoldsTake {
                 Section {
@@ -50,11 +61,6 @@ struct LibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationSplitViewColumnWidth(
-            min: MainWindowLayout.sidebarMinWidth,
-            ideal: MainWindowLayout.sidebarIdealWidth,
-            max: MainWindowLayout.sidebarMaxWidth
-        )
         .axBranch("Sidebar")
     }
 

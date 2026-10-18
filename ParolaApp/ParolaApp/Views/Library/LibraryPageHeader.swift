@@ -51,6 +51,8 @@ struct LibraryPageHeader: View {
     let showsListControls: Bool
     /// Whether the next run's settings chip sits in the control row.
     var showsIntakeSettings = false
+    /// Whether this is the Library page itself, where a hidden shortcut row can be brought back.
+    var offersShortcuts = false
     /// Passed through unread, so a row click redraws the bulk actions and not the header around them.
     let selection: Binding<Set<LibraryEntry.ID>>
     @Binding var pendingBulkDelete: Bool
@@ -152,6 +154,9 @@ struct LibraryPageHeader: View {
                 inside
                 Divider()
             }
+            if offersShortcuts {
+                ShowShortcutsMenuItem()
+            }
             Button { model?.openStatistics() } label: {
                 Label("Statistics", systemImage: "chart.bar")
             }
@@ -171,5 +176,20 @@ struct LibraryPageHeader: View {
         .accessibilityLabel("More")
         .accessibilityValue(filtersInside ? Text("Filters on") : Text(verbatim: ""))
         .axLeaf("Menu.More")
+    }
+}
+
+/// Brings the shortcut row back after Hide Shortcuts; absent while the row shows.
+private struct ShowShortcutsMenuItem: View {
+    @Environment(AppModel.self) private var model: AppModel?
+
+    var body: some View {
+        if let model, !model.shortcuts.items.isEmpty,
+           !model.shortcuts.showsOnLibraryPage(sidebarVisible: model.mainSidebar.visibility != .detailOnly) {
+            Button { model.shortcuts.setLibraryPage(.always) } label: {
+                Label("Show Shortcuts", systemImage: "square.grid.2x2")
+            }
+            .axLeaf("MenuItem.ShowShortcuts")
+        }
     }
 }
