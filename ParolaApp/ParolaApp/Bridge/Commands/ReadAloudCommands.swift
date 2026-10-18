@@ -216,6 +216,139 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "downloadVoice",
+                area: .readAloud,
+                summary: "Starts downloading a neural voice's pack, as the card's Download does: the voice becomes the language's pending voice and a parked reading starts with the Apple voice. Replies {result}: started, needsAcknowledgement (the licence sheet opened), busy (another voice is downloading) or unavailable (managed Mac, installed, or no renderer).",
+                kind: .mutating,
+                args: [
+                    .init(name: "voiceID", kind: .string(), required: true, summary: "A neural VoiceID, e.g. supertonic-3/F1"),
+                    .init(name: "language", kind: .string(), required: false, summary: "Language the card is for; defaults to the open chooser's or the reading's"),
+                ],
+                followsWith: ["waitForVoiceDownload"],
+                handler: { args, ctx in
+                    let raw = try args.string("voiceID")
+                    guard let voice = VoiceID(rawValue: raw), case .neural = voice.kind else {
+                        throw AutomationError.invalidArgs(field: "voiceID", reason: "not a neural VoiceID: \(raw)")
+                    }
+                    let controller = ctx.model.readAloud
+                    let language = try args.optionalString("language")
+                        ?? controller.voicePrompt?.language ?? controller.item?.language ?? "en"
+                    let result = ctx.model.downloadVoice(voice, for: language)
+                    return .object(["result": .string(Self.startName(result))])
+                }
+            ),
+
+            AutomationCommand(
+                name: "cancelVoiceDownload",
+                area: .readAloud,
+                summary: "Cancels the voice download in flight, as the card's Cancel does. Replies {cancelled}.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    let running = ctx.model.voiceDownloads.isBusy
+                    ctx.model.cancelVoiceDownload()
+                    return .object(["cancelled": .bool(running)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "answerVoiceAcknowledgement",
+                area: .readAloud,
+                summary: "Answers the Supertonic licence sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "accept", kind: .boolean, required: true, summary: "Agree and download, or cancel"),
+                ],
+                handler: { args, ctx in
+                    let open = ctx.model.voiceDownloads.acknowledgement != nil
+                    ctx.model.answerVoiceAcknowledgement(accept: try args.bool("accept"))
+                    return .object(["answered": .bool(open)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "deleteVoice",
+                area: .readAloud,
+                summary: "Deletes a downloaded voice pack, as Delete in Settings does; a reading with that pack stops first. Replies {deleted}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "pack", kind: .string(), required: true, summary: "A pack id, e.g. supertonic-3"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("pack")
+                    guard VoiceCatalog.pack(id: id) != nil else {
+                        throw AutomationError.invalidArgs(field: "pack", reason: "not a voice pack: \(id)")
+                    }
+                    await ctx.model.deleteVoicePack(id)
+                    return .object(["deleted": .bool(!ctx.model.readAloud.appleInventory.installedPacks.contains(id))])
+                }
+            ),
+
+            AutomationCommand(
+                name: "waitForVoiceDownload",
+                area: .readAloud,
+                summary: "Resolves once no voice download is running. Replies {matched, observed, readAloud}.",
+                kind: .waiter,
+                args: [
+                    .init(name: "timeoutMs", kind: .integer, required: false, summary: "Timeout in ms", defaultValue: .int(10_000)),
+                ],
+                handler: { args, ctx in
+                    let timeoutMs = (try args.optionalInt("timeoutMs")) ?? 10_000
+                    return await waitForCondition(
+                        ctx: ctx,
+                        timeoutMs: timeoutMs,
+                        observed: { ["voiceDownload": ParolaAutomationServer.voiceDownloadState(ctx.model)] },
+                        predicate: { !ctx.model.voiceDownloads.isBusy },
+                        successFields: { ["readAloud": ParolaAutomationServer.readAloudState(ctx.model)] }
+                    )
+                }
+            ),
+
+            AutomationCommand(
+                name: "configureMockVoiceDownload",
+                area: .test,
+                summary: "Test mode: sets how the mock voice store downloads: durationMs for the whole download, and mode succeed, failAt (fails once the progress reaches failAt, 0 to 1) or notEnoughSpace (refuses before any progress). Clear it with clearMocks scope speech.",
+                kind: .mutating,
+                args: [
+                    .init(name: "durationMs", kind: .integer, required: false, summary: "Length of the download", defaultValue: .int(2_000)),
+                    .init(name: "mode", kind: .string(enum: ["succeed", "failAt", "notEnoughSpace"]), required: false, summary: "How it ends", defaultValue: .string("succeed")),
+                    .init(name: "failAt", kind: .double, required: false, summary: "With failAt: the progress that fails, 0 to 1", defaultValue: .double(0.5)),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    guard let voice = ctx.model.readAloud.mockVoice else {
+                        throw AutomationError.precondition("this launch reads with the real voice")
+                    }
+                    let mode: MockVoiceSettings.DownloadMode
+                    switch (try args.optionalString("mode")) ?? "succeed" {
+                    case "failAt": mode = .failAt(min(max((try args.optionalDouble("failAt")) ?? 0.5, 0), 1))
+                    case "notEnoughSpace": mode = .notEnoughSpace
+                    default: mode = .succeed
+                    }
+                    voice.configureDownload(durationMs: (try args.optionalInt("durationMs")) ?? 2_000, mode: mode)
+                    return .object(["durationMs": .int(voice.downloadMs), "mode": .string((try args.optionalString("mode")) ?? "succeed")])
+                }
+            ),
+
+            AutomationCommand(
+                name: "openAppWindow",
+                area: .test,
+                summary: "Test mode: opens the About or the Acknowledgements window. Replies {opened}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "window", kind: .string(enum: ["about", "acknowledgements"]), required: true, summary: "Which window"),
+                ],
+                handler: { args, ctx in
+                    try requireTestMode(ctx)
+                    let id = try args.string("window") == "about" ? AboutWindowScene.id : AcknowledgementsWindowScene.id
+                    guard let open = ctx.model.openSceneWindowAction else {
+                        throw AutomationError.precondition("no window scene has handed over its opener yet")
+                    }
+                    open(id)
+                    return .object(["opened": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "installMockVoice",
                 area: .test,
                 summary: "Test mode: reads with a silent voice whose every sentence lasts msPerUnit. failAtUnit makes that sentence fail. Clear it with clearMocks scope speech.",
@@ -275,6 +408,56 @@ extension ParolaAutomationServer {
         ]
     }
 
+    static func startName(_ start: VoiceDownloadStart) -> String {
+        switch start {
+        case .started: "started"
+        case .needsAcknowledgement: "needsAcknowledgement"
+        case .busy: "busy"
+        case .unavailable: "unavailable"
+        }
+    }
+
+    static func voiceDownloadState(_ model: AppModel) -> AutomationValue {
+        let board = model.voiceDownloads
+        var failures: [String: AutomationValue] = [:]
+        for (pack, failure) in board.failures {
+            switch failure {
+            case .cancelled: failures[pack] = .string("cancelled")
+            case .failed: failures[pack] = .string("failed")
+            case .notEnoughSpace: failures[pack] = .string("notEnoughSpace")
+            }
+        }
+        return .object([
+            "pack": board.job.map { .string($0.pack) } ?? .null,
+            "voiceID": board.job.map { .string($0.voice.rawValue) } ?? .null,
+            "progress": .double(board.progress),
+            "failures": .object(failures),
+            "acknowledgement": .bool(board.acknowledgement != nil),
+            "acknowledged": .bool(model.supertonicAcknowledged),
+            "downloadsAllowed": .bool(model.voiceDownloadsAllowed),
+            "installed": .array(board.installed.map { .string($0.id) }),
+        ])
+    }
+
+    static func voiceOffers(for language: String, model: AppModel) -> AutomationValue {
+        let installed = model.readAloud.appleInventory.installedPacks
+        let packs = ReadAloudVoices.neuralPacks(for: language, installed: installed, downloadsAllowed: model.voiceDownloadsAllowed)
+        let key = ReadAloudVoices.key(for: language)
+        return .array(packs.flatMap { pack in
+            (pack.voicesByLanguage[key] ?? []).map { option in
+                AutomationValue.object([
+                    "voiceID": .string(option.id.rawValue),
+                    "name": .string(option.displayName),
+                    "pack": .string(pack.id),
+                    "engine": .string(pack.engine.rawValue),
+                    "installed": .bool(installed.contains(pack.id)),
+                    "recommended": .bool(ReadAloudVoices.isRecommended(pack, for: language)),
+                    "default": .bool(option.isDefault),
+                ])
+            }
+        })
+    }
+
     static func refusalReply(_ refusal: ReadAloudRefusal?, key: String = "started") -> AutomationValue {
         guard let refusal else { return .object([key: .bool(true)]) }
         switch refusal {
@@ -324,6 +507,7 @@ extension ParolaAutomationServer {
             "language": .string(ReadAloudVoices.key(for: language)),
             "voices": .array(voices),
             "saved": model.readAloudVoices[ReadAloudVoices.key(for: language)].map { .string($0.rawValue) } ?? .null,
+            "neural": Self.voiceOffers(for: language, model: model),
         ])
     }
 
@@ -365,12 +549,22 @@ extension ParolaAutomationServer {
                     "language": .string(prompt.language), "state": .string(prompt.mode.rawValue), "origin": .string(origin),
                 ])
             } ?? .null,
+            "pendingVoices": .object(controller.pendingVoices.mapValues { .string($0.rawValue) }),
+            "voiceDownload": Self.voiceDownloadState(model),
+            "offers": .object(Self.offerLanguages(model).reduce(into: [:]) { $0[$1] = Self.voiceOffers(for: $1, model: model) }),
             "controlVisible": .bool(model.nowReadingLayout != .hidden),
             "activityHeld": .bool(controller.activityHeld),
             "blockedReason": model.readingBlockedReason.map { .string($0.rawValue) } ?? .null,
             "isFollowing": .bool(controller.isFollowing),
             "highlight": controller.currentHighlight.map(Self.highlightValue) ?? .null,
         ])
+    }
+
+    private static func offerLanguages(_ model: AppModel) -> [String] {
+        let controller = model.readAloud
+        let codes = [controller.voicePrompt?.language, controller.item?.language].compactMap { $0 }
+            + Array(model.readAloudVoices.keys) + Array(controller.pendingVoices.keys)
+        return Array(Set(codes.map(ReadAloudVoices.key(for:)))).sorted()
     }
 
     private static func highlightValue(_ highlight: ReadingHighlight) -> AutomationValue {

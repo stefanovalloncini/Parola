@@ -15,6 +15,7 @@ private struct OpenMainWindowBinder: ViewModifier {
         content.onAppear {
             let open = openWindow
             model.bindOpenMainWindow { open(id: MainWindowScene.id) }
+            model.bindOpenSceneWindow { open(id: $0) }
         }
     }
 }

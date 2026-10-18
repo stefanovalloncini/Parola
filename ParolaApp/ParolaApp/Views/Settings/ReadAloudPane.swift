@@ -1,9 +1,11 @@
 import SwiftUI
 import ParolaCore
+import ParolaSpeech
 
 struct ReadAloudPane: View {
     @Environment(AppModel.self) private var model
     @State private var personalStatus = PersonalVoiceStatus.unsupported
+    @State private var pendingDeletion: VoiceDownloadBoard.Installed?
 
     var body: some View {
         @Bindable var model = model
@@ -22,9 +24,74 @@ struct ReadAloudPane: View {
                     .axLeaf("ReadAloud.Picker.Speed")
                 }
             }
+            downloadedVoicesSection
+            creditsSection
             ResetPaneButton(scope: .readAloud)
         }
-        .task { personalStatus = model.readAloud.personalVoiceStatus }
+        .task {
+            personalStatus = model.readAloud.personalVoiceStatus
+            model.refreshVoicesOnDisk()
+        }
+        .voiceAcknowledgementSheet(yieldsToChooser: true)
+        .confirmationDialog(
+            pendingDeletion.map { String(localized: "Delete \($0.pack.displayName)?") } ?? "",
+            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            presenting: pendingDeletion
+        ) { item in
+            Button("Delete from Disk", role: .destructive) {
+                Task { await model.deleteVoicePack(item.pack.id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text("This will remove \(AppFormat.byteSize(item.bytes)) from disk. You can download the voice again later.")
+        }
+    }
+
+    @ViewBuilder
+    private var downloadedVoicesSection: some View {
+        let board = model.voiceDownloads
+        if !board.installed.isEmpty {
+            SettingsSection("Downloaded voices") {
+                ForEach(board.installed) { item in
+                    LabeledContent {
+                        HStack(spacing: DS.Spacing.small) {
+                            if board.deleting.contains(item.id) {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Button("Delete", role: .destructive) { pendingDeletion = item }
+                                    .axLeaf("ReadAloud.Button.Delete.\(item.id)")
+                            }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: item.pack.displayName)
+                            Text(verbatim: AppFormat.byteSize(item.bytes))
+                                .font(DS.Font.secondary)
+                                .foregroundStyle(DS.Color.secondaryText)
+                        }
+                    }
+                }
+                if let summary = board.summary {
+                    UsageRow(icon: "waveform", label: "Voices on disk:", value: summary.usageText)
+                        .axLeaf("ReadAloud.Text.VoicesOnDisk")
+                }
+                if let failure = board.deleteFailure {
+                    Text(verbatim: failure)
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.warningText)
+                }
+            }
+        }
+    }
+
+    private var creditsSection: some View {
+        Section {
+            Text(verbatim: ReadAloudVoices.creditLines.joined(separator: "\n"))
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .textSelection(.enabled)
+                .axLeaf("ReadAloud.Text.Credits")
+        }
     }
 
     static func speedLabel(_ rate: Double) -> String {
@@ -97,67 +164,63 @@ struct ReadAloudPane: View {
 private struct ReadAloudVoiceRow: View {
     let language: String
     @Environment(AppModel.self) private var model
-
-    private var entries: [VoiceMenuEntry] {
-        ReadAloudVoices.settingsEntries(
-            for: language, in: model.readAloud.appleInventory, saved: model.readAloudVoices[ReadAloudVoices.key(for: language)]
-        )
-    }
+    @State private var isExpanded = false
 
     private var name: String {
         LanguageDisplay.name(for: language) ?? language
     }
 
-    private var selection: Binding<VoiceID> {
-        Binding(
-            get: {
-                let saved = model.readAloudVoices[ReadAloudVoices.key(for: language)]
-                guard let saved, entries.contains(where: { $0.voice == saved }) else { return .appleAutomatic }
-                return saved
-            },
-            set: { model.readAloudVoices[ReadAloudVoices.key(for: language)] = $0 }
-        )
+    private var hasVoices: Bool {
+        let inventory = model.readAloud.appleInventory
+        return ReadAloudVoices.hasAppleVoice(for: language, in: inventory)
+            || !ReadAloudVoices.neuralPacks(
+                for: language, installed: inventory.installedPacks, downloadsAllowed: model.voiceDownloadsAllowed
+            ).isEmpty
+    }
+
+    private var summary: String {
+        let inventory = model.readAloud.appleInventory
+        let key = ReadAloudVoices.key(for: language)
+        if let saved = model.readAloudVoices[key] {
+            guard ReadAloudVoices.isUsable(saved, for: language, in: inventory) else {
+                return String(localized: "Voice not installed")
+            }
+            let name = ReadAloudVoices.displayName(of: saved, language: language, in: inventory)
+            guard let pack = VoiceCatalog.pack(for: saved) else { return name }
+            return "\(name) · \(ReadAloudVoices.engineTitle(pack))"
+        }
+        let offers = !ReadAloudVoices.neuralOffers(
+            for: language, installed: inventory.installedPacks, downloadsAllowed: model.voiceDownloadsAllowed
+        ).isEmpty
+        return offers ? String(localized: "Not chosen yet") : String(localized: "Automatic (best installed)")
     }
 
     var body: some View {
-        LabeledContent {
-            if entries.isEmpty {
+        if hasVoices {
+            DisclosureGroup(isExpanded: $isExpanded) {
+                ReadAloudVoiceCards(language: language)
+                    .padding(.vertical, DS.Spacing.small)
+            } label: {
+                LabeledContent {
+                    Text(verbatim: summary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                } label: {
+                    Text(verbatim: name)
+                }
+            }
+            .onAppear {
+                isExpanded = model.readAloud.pendingVoices[ReadAloudVoices.key(for: language)] != nil
+            }
+            .axLeaf("ReadAloud.Row.\(language)")
+        } else {
+            LabeledContent {
                 Text("No voice on this Mac reads \(LanguageDisplay.midSentenceName(for: language) ?? language).")
                     .foregroundStyle(DS.Color.secondaryText)
                     .multilineTextAlignment(.trailing)
                     .axLeaf("ReadAloud.Text.NoVoice.\(language)")
-            } else {
-                HStack(spacing: DS.Spacing.small) {
-                    Picker(name, selection: selection) {
-                        ForEach(entries) { entry in
-                            Text(entry.title).tag(entry.voice).disabled(!entry.isUsable)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .axLeaf("ReadAloud.Picker.Voice.\(language)")
-                    previewButton
-                }
+            } label: {
+                Text(verbatim: name)
             }
-        } label: {
-            Text(name)
-        }
-    }
-
-    private var selectedIsUsable: Bool {
-        entries.first { $0.voice == selection.wrappedValue }?.isUsable ?? true
-    }
-
-    @ViewBuilder
-    private var previewButton: some View {
-        if model.readAloud.previewing != nil {
-            Button("Stop") { Task { await model.readAloud.stopPreview() } }
-                .axLeaf("ReadAloud.Button.StopPreview.\(language)")
-        } else {
-            Button("Preview") { Task { await model.previewVoice(selection.wrappedValue, language: language) } }
-                .disabled(model.readingBlockedReason != nil || !selectedIsUsable)
-                .help(selectedIsUsable ? Text("") : Text("This voice can't be used on this Mac."))
-                .axLeaf("ReadAloud.Button.Preview.\(language)")
         }
     }
 }

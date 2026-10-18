@@ -22766,6 +22766,421 @@
           }
         }
       }
+    },
+    "%@ · female": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · femminile"
+          }
+        }
+      }
+    },
+    "%@ · male": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · maschile"
+          }
+        }
+      }
+    },
+    "In use": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In uso"
+          }
+        }
+      }
+    },
+    "Computer-generated voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce generata dal computer"
+          }
+        }
+      }
+    },
+    "A native %@ voice. Downloads %@ once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una voce nativa in %@. Scarica %@ una sola volta."
+          }
+        }
+      }
+    },
+    "A native %@ voice. Installed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una voce nativa in %@. Installata."
+          }
+        }
+      }
+    },
+    "Very fast. Reads %lld languages. Downloads %@ once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto veloce. Legge %lld lingue. Scarica %@ una sola volta."
+          }
+        }
+      }
+    },
+    "Very fast. Reads %lld languages. Installed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto veloce. Legge %lld lingue. Installata."
+          }
+        }
+      }
+    },
+    "Sample in English": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esempio in inglese"
+          }
+        }
+      }
+    },
+    "The download was cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il download è stato annullato."
+          }
+        }
+      }
+    },
+    "The download didn't finish. Check the connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il download non è terminato. Controlla la connessione e riprova."
+          }
+        }
+      }
+    },
+    "Not enough free space. This voice needs about %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio libero insufficiente. Questa voce richiede circa %@."
+          }
+        }
+      }
+    },
+    "Cancel download": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla il download"
+          }
+        }
+      }
+    },
+    "Wait for the other voice to finish downloading.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspetta che l'altra voce finisca di scaricarsi."
+          }
+        }
+      }
+    },
+    "Before you download this voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima di scaricare questa voce"
+          }
+        }
+      }
+    },
+    "Supertonic is released under the BigScience OpenRAIL-M licence. You can use the voice for free, within these limits:": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic è distribuita con la licenza BigScience OpenRAIL-M. Puoi usare la voce gratis, entro questi limiti:"
+          }
+        }
+      }
+    },
+    "Don't use it in any way that breaks the law.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non usarla in modo contrario alla legge."
+          }
+        }
+      }
+    },
+    "Don't harm or exploit children, or harass, defame or impersonate people without their consent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non danneggiare né sfruttare i minori, e non molestare, diffamare o impersonare nessuno senza il suo consenso."
+          }
+        }
+      }
+    },
+    "Don't use it to spread false information meant to hurt someone, or personal data that could be used against them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non usarla per diffondere informazioni false create per fare del male, né dati personali che possano essere usati contro qualcuno."
+          }
+        }
+      }
+    },
+    "If you publish the speech, say that a computer generated it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se pubblichi l'audio, dichiara che l'ha generato un computer."
+          }
+        }
+      }
+    },
+    "Don't use it for automated decisions about someone's legal rights, for discrimination, for medical advice, or in law enforcement and immigration cases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non usarla per decisioni automatiche sui diritti legali di una persona, per discriminare, per dare consigli medici o in procedimenti di polizia e immigrazione."
+          }
+        }
+      }
+    },
+    "The full text is in Acknowledgements, in the About window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo completo è nei Riconoscimenti, nella finestra Informazioni."
+          }
+        }
+      }
+    },
+    "Agree and Download": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accetta e scarica"
+          }
+        }
+      }
+    },
+    "Downloaded voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci scaricate"
+          }
+        }
+      }
+    },
+    "Delete %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare %@?"
+          }
+        }
+      }
+    },
+    "This will remove %@ from disk. You can download the voice again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libererà %@ sul disco. Potrai scaricare di nuovo la voce quando vuoi."
+          }
+        }
+      }
+    },
+    "Voices on disk:": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci su disco:"
+          }
+        }
+      }
+    },
+    "Voices on disk": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci su disco"
+          }
+        }
+      }
+    },
+    "Couldn't delete %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile eliminare %@."
+          }
+        }
+      }
+    },
+    "Not chosen yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ancora scelta"
+          }
+        }
+      }
+    },
+    "Acknowledgements…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconoscimenti…"
+          }
+        }
+      }
+    },
+    "Acknowledgements": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconoscimenti"
+          }
+        }
+      }
+    },
+    "The acknowledgements file is missing from this build.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file dei riconoscimenti non è incluso in questa versione."
+          }
+        }
+      }
+    },
+    "Cancel this download": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla questo download"
+          }
+        }
+      }
+    },
+    "%lld voice packs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voice pack"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voice packs"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pacchetto voce"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pacchetti voce"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.1"

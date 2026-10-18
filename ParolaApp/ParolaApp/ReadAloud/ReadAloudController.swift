@@ -69,6 +69,13 @@ final class ReadAloudController {
         var unitCount: Int
     }
 
+    private struct QueuedVoice {
+        var voice: VoiceID
+        var name: String
+        var engine: SpeechEngineKind
+        var fromUnit: Int
+    }
+
     struct Plan: Sendable {
         var entryID: String
         var source: ReadingSource
@@ -121,6 +128,8 @@ final class ReadAloudController {
     var voicePrompt: VoicePrompt?
     private(set) var activeEngine: SpeechEngineKind?
     private(set) var previewing: VoiceID?
+    /// A download in flight for a language: reading in it stays on Apple until the voice lands. Never saved.
+    private(set) var pendingVoices: [String: VoiceID] = [:]
 
     @ObservationIgnored private let environment: ReadAloudEnvironment
     @ObservationIgnored private var system: (sink: any ReadAloudOutputSink, nowPlaying: any NowPlayingPublishing)?
@@ -144,6 +153,7 @@ final class ReadAloudController {
     @ObservationIgnored private var highlightSlots: [Int: ReadingHighlightSlot] = [:]
     @ObservationIgnored private var publishedParts: [Int: ReadingHighlight.Part] = [:]
     @ObservationIgnored private var viewedEntryKey: String?
+    @ObservationIgnored private var queuedVoice: QueuedVoice?
 
     init(environment: ReadAloudEnvironment) {
         self.environment = environment
@@ -267,6 +277,7 @@ final class ReadAloudController {
         generation += 1
         let mine = generation
         self.plan = plan
+        queuedVoice = nil
         tearDownSession()
         readingAnchors = []
         isFollowing = true
@@ -349,6 +360,26 @@ final class ReadAloudController {
         await created.play()
     }
 
+    /// Switches the language's reading to `voice` at the end of the sentence playing now.
+    func switchVoice(to voice: VoiceID) async {
+        guard let session, let item, item.voice != voice else { return }
+        switch state {
+        case .preparing, .reading, .waiting, .paused: break
+        case .idle, .failed, .noVoice: return
+        }
+        guard let renderer = renderer(for: voice) else { return }
+        let languages = renderer.capabilities.languages
+        guard languages.isEmpty || languages.contains(SpokenLanguage.baseCode(item.language)) else { return }
+        let next = min(item.unitIndex + 1, item.unitCount)
+        queuedVoice = QueuedVoice(
+            voice: voice,
+            name: ReadAloudVoices.spokenName(of: voice, language: item.language, in: environment.appleVoices()),
+            engine: renderer.engine,
+            fromUnit: next
+        )
+        await session.switchRenderer(renderer, voice: voice, fromUnit: next, gainDB: VoiceCatalog.gainDB(for: voice))
+    }
+
     func retry(using voice: VoiceID? = nil) async {
         guard case .failed = state, var plan, let item else { return }
         if let voice { plan.voice = voice }
@@ -407,6 +438,7 @@ final class ReadAloudController {
         generation += 1
         let ending = session
         tearDownSession()
+        queuedVoice = nil
         state = .idle
         item = nil
         plan = nil
@@ -662,10 +694,21 @@ final class ReadAloudController {
         let unit = ReadingUnit(
             id: 0, text: text ?? ReadAloudVoices.sampleSentence(for: language), anchors: [], language: language, pauseAfter: 0
         )
-        guard let previewRenderer = renderer(for: voice, preview: true) else { return false }
+        let previewRenderer: any SpeechRenderer
+        var gainDB = VoiceCatalog.gainDB(for: voice)
+        if let live = renderer(for: voice, preview: true) {
+            previewRenderer = live
+        } else if case .neural = voice.kind,
+                  let pack = VoiceCatalog.pack(for: voice), pack.hasRenderer,
+                  let clip = VoicePreviews.clip(for: voice, language: language) {
+            previewRenderer = PreviewClipRenderer(url: clip.url, engine: pack.engine)
+            gainDB = 0
+        } else {
+            return false
+        }
         let made = ReadAloudSession(
             units: [unit], renderer: previewRenderer, voice: voice,
-            language: language, sink: sink, clock: environment.clock, gainDB: VoiceCatalog.gainDB(for: voice)
+            language: language, sink: sink, clock: environment.clock, gainDB: gainDB
         )
         previewSession = made
         previewing = voice
@@ -695,6 +738,16 @@ final class ReadAloudController {
         guard let ending = previewSession else { return }
         previewSession = nil
         await ending.stop()
+    }
+
+    var neuralVoices: NeuralVoices { environment.neuralVoices }
+
+    func setPending(_ voice: VoiceID, forLanguage key: String) {
+        pendingVoices[key] = voice
+    }
+
+    func clearPending(_ key: String) {
+        pendingVoices[key] = nil
     }
 
     var mockVoice: MockVoiceSettings? { environment.mockVoice }
@@ -732,6 +785,13 @@ final class ReadAloudController {
         case .unitStarted(let index, let anchors):
             sentenceStarted = true
             item?.unitIndex = index
+            if let queued = queuedVoice, index >= queued.fromUnit {
+                queuedVoice = nil
+                item?.voice = queued.voice
+                item?.voiceName = queued.name
+                activeEngine = queued.engine
+                plan?.voice = queued.voice
+            }
             readingAnchors = anchors
             switch state {
             case .preparing, .waiting: state = .reading

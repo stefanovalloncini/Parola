@@ -1,0 +1,298 @@
+import SwiftUI
+import ParolaCore
+import ParolaSpeech
+
+/// The cards for one language, in the chooser and in Settings: Built-in first, then each neural pack.
+struct ReadAloudVoiceCards: View {
+    let language: String
+    @Environment(AppModel.self) private var model
+
+    private var inventory: AppleVoiceInventory { model.readAloud.appleInventory }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+            if ReadAloudVoices.hasAppleVoice(for: language, in: inventory) {
+                BuiltInVoiceCard(language: language)
+            }
+            ForEach(neuralPacks) { pack in
+                NeuralVoiceCard(pack: pack, language: language)
+            }
+        }
+    }
+
+    private var neuralPacks: [VoicePack] {
+        ReadAloudVoices.neuralPacks(
+            for: language, installed: inventory.installedPacks, downloadsAllowed: model.voiceDownloadsAllowed
+        )
+    }
+}
+
+private struct VoiceCardFrame<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DS.Spacing.medium)
+        .background(DS.Color.surfaceElevated, in: RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
+                .strokeBorder(DS.Color.separator, lineWidth: 0.5)
+        )
+    }
+}
+
+private struct PreviewButton: View {
+    let isPreviewing: Bool
+    let isEnabled: Bool
+    let preview: () -> Void
+    let stop: () -> Void
+    let leaf: String
+
+    var body: some View {
+        if isPreviewing {
+            Button("Stop", action: stop)
+                .sheetSecondaryAction()
+                .axLeaf("Button.StopPreview.\(leaf)")
+        } else {
+            Button("Preview", action: preview)
+                .sheetSecondaryAction()
+                .disabled(!isEnabled)
+                .axLeaf("Button.Preview.\(leaf)")
+        }
+    }
+}
+
+private struct BuiltInVoiceCard: View {
+    let language: String
+    @Environment(AppModel.self) private var model
+    @State private var selection: VoiceID = .appleAutomatic
+
+    private var saved: VoiceID? { model.readAloudVoices[ReadAloudVoices.key(for: language)] }
+
+    private var entries: [VoiceMenuEntry] {
+        ReadAloudVoices.menuEntries(for: language, in: model.readAloud.appleInventory)
+    }
+
+    var body: some View {
+        VoiceCardFrame {
+            Text("Built-in")
+                .font(DS.Font.heading)
+                .foregroundStyle(DS.Color.primaryText)
+            Text("Built into macOS. Ready now.")
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+            Picker("Voice", selection: $selection) {
+                ForEach(entries) { entry in
+                    Text(entry.title).tag(entry.voice).disabled(!entry.isUsable)
+                }
+            }
+            .pickerStyle(.menu)
+            .axLeaf("Picker.Voice")
+            HStack(spacing: DS.Spacing.small) {
+                Spacer(minLength: 0)
+                PreviewButton(
+                    isPreviewing: model.readAloud.previewing == selection,
+                    isEnabled: model.readingBlockedReason == nil && (entries.first { $0.voice == selection }?.isUsable ?? true),
+                    preview: { Task { await model.previewVoice(selection, language: language) } },
+                    stop: { Task { await model.readAloud.stopPreview() } },
+                    leaf: "BuiltIn"
+                )
+                UseButton(isInUse: saved == selection, leaf: "BuiltIn") {
+                    Task { await model.chooseVoice(selection, for: language) }
+                }
+            }
+        }
+        .onAppear { selection = initialSelection }
+    }
+
+    private var initialSelection: VoiceID {
+        guard let saved, entries.contains(where: { $0.voice == saved && $0.isUsable }) else { return .appleAutomatic }
+        return saved
+    }
+}
+
+private struct UseButton: View {
+    let isInUse: Bool
+    let leaf: String
+    let action: () -> Void
+
+    var body: some View {
+        if isInUse {
+            Label("In use", systemImage: "checkmark.circle.fill")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.accent)
+                .axLeaf("Label.InUse.\(leaf)")
+        } else {
+            Button("Use", action: action)
+                .sheetPrimaryAction()
+                .axLeaf("Button.Use.\(leaf)")
+        }
+    }
+}
+
+private struct NeuralVoiceCard: View {
+    let pack: VoicePack
+    let language: String
+    @Environment(AppModel.self) private var model
+    @State private var selection: VoiceID?
+
+    private var key: String { ReadAloudVoices.key(for: language) }
+    private var options: [VoiceOption] { pack.voicesByLanguage[key] ?? [] }
+    private var board: VoiceDownloadBoard { model.voiceDownloads }
+    private var isInstalled: Bool { model.readAloud.appleInventory.installedPacks.contains(pack.id) }
+    private var isDownloading: Bool { board.isDownloading(pack.id) }
+    private var chosen: VoiceID? { selection ?? options.first { $0.isDefault }?.id ?? options.first?.id }
+    private var saved: VoiceID? { model.readAloudVoices[key] }
+
+    var body: some View {
+        VoiceCardFrame {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: title)
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.primaryText)
+                Spacer(minLength: DS.Spacing.small)
+                if ReadAloudVoices.isRecommended(pack, for: language) {
+                    Text("Recommended").accentPill(font: DS.Font.caption)
+                }
+            }
+            Text(line)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            credit
+            if options.count > 1 {
+                Picker("Voice", selection: pickerSelection) {
+                    ForEach(options) { option in
+                        Text(verbatim: ReadAloudVoices.voiceTitle(option)).tag(option.id)
+                    }
+                }
+                .pickerStyle(.menu)
+                .axLeaf("Picker.Voice.\(pack.id)")
+            } else if let only = options.first {
+                Text(verbatim: ReadAloudVoices.voiceTitle(only))
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .axLeaf("Text.Voice.\(pack.id)")
+            }
+            if let note = sampleNote {
+                Text(note)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .axLeaf("Text.SampleNote.\(pack.id)")
+            }
+            if let failure = failureText {
+                Text(failure)
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.warningText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Text.Failure.\(pack.id)")
+            }
+            actions
+        }
+    }
+
+    private var title: String { ReadAloudVoices.engineTitle(pack) }
+
+    private var pickerSelection: Binding<VoiceID> {
+        Binding(get: { chosen ?? options[0].id }, set: { selection = $0 })
+    }
+
+    private var languageName: String {
+        LanguageDisplay.midSentenceName(for: language) ?? language
+    }
+
+    private var line: String {
+        let size = AppFormat.byteSize(pack.sizeBytes)
+        switch (pack.engine, isInstalled) {
+        case (.pocket, false): return String(localized: "A native \(languageName) voice. Downloads \(size) once.")
+        case (.pocket, true): return String(localized: "A native \(languageName) voice. Installed.")
+        case (_, false): return String(localized: "Very fast. Reads \(VoiceCatalog.supertonicLanguages.count) languages. Downloads \(size) once.")
+        case (_, true): return String(localized: "Very fast. Reads \(VoiceCatalog.supertonicLanguages.count) languages. Installed.")
+        }
+    }
+
+    @ViewBuilder
+    private var credit: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Computer-generated voice")
+            if let attribution = pack.licence?.attribution {
+                Text(verbatim: attribution)
+            }
+        }
+        .font(DS.Font.caption)
+        .foregroundStyle(DS.Color.secondaryText)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var sampleNote: LocalizedStringKey? {
+        guard options.contains(where: { $0.id == chosen }) else { return nil }
+        return ReadAloudVoices.neuralPreview(language: language).isEnglishFallback ? "Sample in English" : nil
+    }
+
+    private var failureText: String? {
+        guard !isDownloading, let failure = board.failures[pack.id] else { return nil }
+        switch failure {
+        case .cancelled:
+            return String(localized: "The download was cancelled.")
+        case .failed:
+            return String(localized: "The download didn't finish. Check the connection and try again.")
+        case .notEnoughSpace(let needed):
+            return String(localized: "Not enough free space. This voice needs about \(AppFormat.byteSize(needed)).")
+        }
+    }
+
+    private var canPreview: Bool {
+        guard model.readingBlockedReason == nil, let chosen else { return false }
+        if isInstalled { return true }
+        return VoicePreviews.clip(for: chosen, language: ReadAloudVoices.neuralPreview(language: language).language) != nil
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if isDownloading {
+            HStack(spacing: DS.Spacing.small) {
+                DSProgressBar(value: board.progress)
+                Text(AppFormat.percent(board.progress))
+                    .font(DS.Font.mono)
+                    .foregroundStyle(DS.Color.secondaryText)
+                Button {
+                    model.cancelVoiceDownload()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
+                .buttonStyle(.borderless)
+                .help("Cancel this download")
+                .accessibilityLabel("Cancel download")
+                .axLeaf("Button.CancelDownload.\(pack.id)")
+            }
+        } else {
+            HStack(spacing: DS.Spacing.small) {
+                Spacer(minLength: 0)
+                PreviewButton(
+                    isPreviewing: model.readAloud.previewing == chosen && chosen != nil,
+                    isEnabled: canPreview,
+                    preview: { if let chosen { Task { await model.previewVoice(chosen, language: language) } } },
+                    stop: { Task { await model.readAloud.stopPreview() } },
+                    leaf: pack.id
+                )
+                if isInstalled {
+                    UseButton(isInUse: saved == chosen && chosen != nil, leaf: pack.id) {
+                        if let chosen { Task { await model.chooseVoice(chosen, for: language) } }
+                    }
+                } else {
+                    Button("Download") {
+                        if let chosen { model.downloadVoice(chosen, for: language) }
+                    }
+                    .sheetPrimaryAction()
+                    .disabled(board.isBusy)
+                    .help(board.isBusy ? Text("Wait for the other voice to finish downloading.") : Text(""))
+                    .axLeaf("Button.Download.\(pack.id)")
+                }
+            }
+        }
+    }
+}

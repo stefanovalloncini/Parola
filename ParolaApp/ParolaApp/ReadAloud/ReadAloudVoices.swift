@@ -47,9 +47,12 @@ enum ReadAloudVoices {
         SpokenLanguage.baseCode(language)
     }
 
-    static func decide(saved: VoiceID?, savedIsUsable: Bool, neuralOffers: Bool, appleVoices: Bool) -> ReadAloudVoiceDecision {
+    static func decide(
+        saved: VoiceID?, savedIsUsable: Bool, neuralOffers: Bool, appleVoices: Bool, pending: Bool = false
+    ) -> ReadAloudVoiceDecision {
         if let saved, savedIsUsable { return .read(saved) }
         guard appleVoices || neuralOffers else { return .noVoice }
+        if pending { return appleVoices ? .read(.appleAutomatic) : .chooser }
         if saved != nil || neuralOffers { return .chooser }
         return .read(.appleAutomatic)
     }
@@ -107,12 +110,59 @@ enum ReadAloudVoices {
         }
     }
 
-    /// Voices of the installed neural packs; a pack that isn't downloaded offers nothing until the chooser can fetch it.
-    static func neuralOffers(for language: String, installed: Set<String>) -> [VoiceOption] {
+    /// The packs with a renderer that offer the language, installed or not; a managed Mac drops the ones it can't download.
+    static func neuralPacks(for language: String, installed: Set<String>, downloadsAllowed: Bool) -> [VoicePack] {
         let key = key(for: language)
-        return VoiceCatalog.packs
-            .filter { $0.engine != .apple && installed.contains($0.id) }
+        return VoiceCatalog.readablePacks
+            .filter { $0.voicesByLanguage[key]?.isEmpty == false && (installed.contains($0.id) || downloadsAllowed) }
+            .sorted { cardRank($0) < cardRank($1) }
+    }
+
+    static func neuralOffers(for language: String, installed: Set<String>, downloadsAllowed: Bool = true) -> [VoiceOption] {
+        let key = key(for: language)
+        return neuralPacks(for: language, installed: installed, downloadsAllowed: downloadsAllowed)
             .flatMap { $0.voicesByLanguage[key] ?? [] }
+    }
+
+    private static func cardRank(_ pack: VoicePack) -> Int {
+        switch pack.engine {
+        case .apple: 0
+        case .pocket: 1
+        case .supertonic: 2
+        case .qwen: 3
+        }
+    }
+
+    static func isRecommended(_ pack: VoicePack, for language: String) -> Bool {
+        guard case .neural(let owner, _)? = VoiceCatalog.recommended[key(for: language)]?.kind else { return false }
+        return owner == pack.id
+    }
+
+    static func engineTitle(_ pack: VoicePack) -> String {
+        switch pack.engine {
+        case .pocket: "Pocket"
+        case .supertonic: "Supertonic"
+        case .qwen: "Qwen"
+        case .apple: "Built-in"
+        }
+    }
+
+    static var creditLines: [String] {
+        VoiceCatalog.readablePacks.compactMap(\.licence?.attribution)
+    }
+
+    static func voiceTitle(_ option: VoiceOption) -> String {
+        switch option.gender {
+        case .female: String(localized: "\(option.displayName) · female")
+        case .male: String(localized: "\(option.displayName) · male")
+        }
+    }
+
+    /// What a neural preview plays: the language's own sample sentence, else the English one, noted on the card.
+    static func neuralPreview(language: String) -> (language: String, text: String, isEnglishFallback: Bool) {
+        let base = key(for: language)
+        if let sentence = VoicePreviews.sentences[base] { return (base, sentence, false) }
+        return ("en", VoicePreviews.sentences["en"] ?? "", true)
     }
 
     static func displayName(of voice: VoiceID, language: String, in inventory: AppleVoiceInventory) -> String {

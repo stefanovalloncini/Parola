@@ -191,6 +191,16 @@ struct ParolaApp: App {
         .restorationBehavior(.disabled)
         .commandsRemoved()
 
+        Window("Acknowledgements", id: AcknowledgementsWindowScene.id) {
+            AcknowledgementsWindow()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .preferredColorScheme(model.preferredColorScheme)
+        }
+        .defaultSize(width: 620, height: 640)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
         Window("Keyboard Shortcuts", id: ShortcutsWindowScene.id) {
             ShortcutsWindow()
                 .tint(DS.Color.accent)

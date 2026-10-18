@@ -40,14 +40,26 @@ struct ReadAloudVoicesTests {
         }
     }
 
-    @Test("only an installed neural pack offers voices")
-    func neuralOffersFollowInstalledPacks() {
-        for language in ["en", "it", "fr", "yue", "fa"] {
-            #expect(ReadAloudVoices.neuralOffers(for: language, installed: []).isEmpty)
-        }
-        #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: ["supertonic-3", "pocket-tts-italian"]).map(\.id.rawValue)
-            == ["supertonic-3/F1", "supertonic-3/M1", "pocket-tts-italian/giovanni"])
-        #expect(ReadAloudVoices.neuralOffers(for: "yue", installed: ["supertonic-3"]).isEmpty)
+    @Test("every pack with a renderer offers its languages, installed or not, and Pocket stays hidden")
+    func neuralOffersListPacksWithRenderers() {
+        #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "en", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "yue", installed: []).isEmpty)
+        #expect(ReadAloudVoices.neuralOffers(for: "it", installed: ["pocket-tts-italian"]).allSatisfy { $0.id.rawValue.hasPrefix("supertonic-3/") })
+    }
+
+    @Test("a managed Mac offers only the packs it already has")
+    func managedMacOffersInstalledOnly() {
+        #expect(ReadAloudVoices.neuralOffers(for: "it", installed: [], downloadsAllowed: false).isEmpty)
+        #expect(ReadAloudVoices.neuralOffers(for: "it", installed: ["supertonic-3"], downloadsAllowed: false).count == 2)
+    }
+
+    @Test("a language's pending voice keeps reading on Apple, or on the chooser when the Mac has no Apple voice")
+    func pendingDecision() {
+        let giovanni = VoiceID.neural(pack: "supertonic-3", voice: "F1")!
+        #expect(ReadAloudVoices.decide(saved: nil, savedIsUsable: false, neuralOffers: true, appleVoices: true, pending: true) == .read(.appleAutomatic))
+        #expect(ReadAloudVoices.decide(saved: nil, savedIsUsable: false, neuralOffers: true, appleVoices: false, pending: true) == .chooser)
+        #expect(ReadAloudVoices.decide(saved: giovanni, savedIsUsable: true, neuralOffers: true, appleVoices: true, pending: true) == .read(giovanni))
     }
 
     @Test("a saved voice counts only when it is installed for that language and not marked unusable")

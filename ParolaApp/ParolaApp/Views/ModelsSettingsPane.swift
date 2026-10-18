@@ -50,7 +50,10 @@ struct ModelsSettingsPane: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task { model.refreshModelList() }
+        .task {
+            model.refreshModelList()
+            model.refreshVoicesOnDisk()
+        }
         .confirmationDialog(
             confirmationTitle,
             isPresented: isConfirmingDelete,
@@ -111,6 +114,7 @@ struct ModelsSettingsPane: View {
         Section {
             StorageRow()
             modelsUsageRow
+            voicesUsageRow
             libraryUsageRow
         } header: {
             Text("Storage")
@@ -126,6 +130,13 @@ struct ModelsSettingsPane: View {
         let summary = model.modelsOnDiskSummary
         if summary.bytes > 0 {
             UsageRow(icon: "cpu", label: "Models:", value: summary.usageText)
+        }
+    }
+
+    @ViewBuilder
+    private var voicesUsageRow: some View {
+        if let summary = model.voiceDownloads.summary {
+            UsageRow(icon: "waveform", label: "Voices on disk:", value: summary.usageText)
         }
     }
 

@@ -128,8 +128,11 @@ extension AppModel {
         return ReadAloudVoices.decide(
             saved: saved,
             savedIsUsable: saved.map { ReadAloudVoices.isUsable($0, for: language, in: inventory) } ?? false,
-            neuralOffers: !ReadAloudVoices.neuralOffers(for: language, installed: inventory.installedPacks).isEmpty,
-            appleVoices: ReadAloudVoices.hasAppleVoice(for: language, in: inventory)
+            neuralOffers: !ReadAloudVoices.neuralOffers(
+                for: language, installed: inventory.installedPacks, downloadsAllowed: voiceDownloadsAllowed
+            ).isEmpty,
+            appleVoices: ReadAloudVoices.hasAppleVoice(for: language, in: inventory),
+            pending: readAloud.pendingVoices[ReadAloudVoices.key(for: language)] != nil
         )
     }
 
@@ -160,7 +163,11 @@ extension AppModel {
 
     @discardableResult
     func previewVoice(_ voice: VoiceID, language: String) async -> Bool {
-        await readAloud.preview(voice, language: language, text: previewSampleText(for: language))
+        guard case .neural = voice.kind else {
+            return await readAloud.preview(voice, language: language, text: previewSampleText(for: language))
+        }
+        let sample = ReadAloudVoices.neuralPreview(language: language)
+        return await readAloud.preview(voice, language: sample.language, text: sample.text)
     }
 
     func previewSampleText(for language: String) -> String {
@@ -260,7 +267,9 @@ extension AppModel {
 
     private func chooserMode(for language: String) -> ReadAloudController.VoicePrompt.Mode {
         let hasVoice = ReadAloudVoices.hasAppleVoice(for: language, in: readAloud.appleInventory)
-            || !ReadAloudVoices.neuralOffers(for: language, installed: readAloud.appleInventory.installedPacks).isEmpty
+            || !ReadAloudVoices.neuralOffers(
+                for: language, installed: readAloud.appleInventory.installedPacks, downloadsAllowed: voiceDownloadsAllowed
+            ).isEmpty
         return hasVoice ? .choose : .noVoice
     }
 

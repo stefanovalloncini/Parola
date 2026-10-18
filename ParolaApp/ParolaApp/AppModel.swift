@@ -1306,6 +1306,7 @@ final class AppModel {
     @ObservationIgnored let features: FeatureSet
     @ObservationIgnored let introduction: IntroductionController
     @ObservationIgnored let readAloud: ReadAloudController
+    @ObservationIgnored let voiceDownloads = VoiceDownloadBoard()
 
     /// The palette's keys only: Light and Dark are NSApp.appearance's, and need no repaint.
     private func themeKeySnapshot() -> [String] {
@@ -1875,6 +1876,7 @@ final class AppModel {
     @ObservationIgnored let entryWindows = EntryWindowRegistry()
     @ObservationIgnored var openEntryWindowAction: ((LibraryEntry.ID) -> Void)?
     @ObservationIgnored var openMainWindowAction: (() -> Void)?
+    @ObservationIgnored var openSceneWindowAction: ((String) -> Void)?
     var keyViewerEntryIDs: Set<LibraryEntry.ID> = []
     var openEntriesInNewWindow: Bool = false {
         didSet { defaults.set(openEntriesInNewWindow, forKey: "openEntriesInNewWindow") }

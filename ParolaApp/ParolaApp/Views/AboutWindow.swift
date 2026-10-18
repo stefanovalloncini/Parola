@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ParolaCore
+import ParolaSpeech
 
 /// Version and channel strings shared by every About surface so they can't drift apart.
 enum AboutInfo {
@@ -61,23 +62,34 @@ struct AboutInfoView: View {
             AboutCredits(rows: credits)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task { model.refreshModelList() }
+        .task {
+            model.refreshModelList()
+            model.refreshVoicesOnDisk()
+        }
     }
 
     private var credits: [AboutCredit] {
         var rows = [
             AboutCredit(title: "Transcription", value: "WhisperKit · FluidAudio Parakeet · Apple Speech"),
             AboutCredit(title: "Local LLM", value: "Apple Foundation Models"),
+            AboutCredit(title: "Read aloud", value: Self.readAloudCredit),
             AboutCredit(title: "Auto-update", value: "Sparkle"),
         ]
         if let modelsOnDiskLabel {
             rows.append(AboutCredit(title: "Models on disk", value: modelsOnDiskLabel))
+        }
+        if let voices = model.voiceDownloads.summary {
+            rows.append(AboutCredit(title: "Voices on disk", value: voices.usageText))
         }
         return rows
     }
 
     private var modelsOnDiskLabel: String? {
         Self.modelsLine(model.modelsOnDiskSummary)
+    }
+
+    static var readAloudCredit: String {
+        (["Apple voices"] + VoiceCatalog.readablePacks.map(\.displayName)).joined(separator: " · ")
     }
 
     static func modelsLine(_ summary: ModelsDiskSummary) -> String? {
@@ -116,12 +128,15 @@ enum AboutWindowScene {
 }
 
 struct AboutWindow: View {
+    @Environment(\.openWindow) private var openWindow
     @State private var copiedVersion = false
 
     var body: some View {
         VStack(spacing: 16) {
             AboutInfoView()
             HStack(spacing: 10) {
+                Button("Acknowledgements…") { openWindow(id: AcknowledgementsWindowScene.id) }
+                    .axLeaf("Button.Acknowledgements")
                 Button("Open Repository") {
                     NSWorkspace.shared.open(SupportLinks.repository)
                 }
@@ -146,7 +161,7 @@ struct AboutWindow: View {
             }
         }
         .padding(DS.Spacing.large)
-        .frame(width: 380)
+        .frame(width: 440)
         .axBranch("About")
     }
 }

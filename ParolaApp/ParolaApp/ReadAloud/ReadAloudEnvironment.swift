@@ -17,10 +17,15 @@ struct ReadAloudActivity {
     )
 }
 
-/// The neural voices a reading can use: which packs are installed, and the renderer for one voice.
+/// The neural voices a reading can use: which packs are installed, the renderer for one voice, and the
+/// store behind them (download, delete, size, and the warm-up after a download).
 struct NeuralVoices {
     var installedPacks: @MainActor () -> Set<String>
     var renderer: @MainActor (VoiceID) -> (any SpeechRenderer)?
+    var download: @MainActor (VoicePack, @escaping @Sendable (Double) -> Void) async throws -> Void = { _, _ in }
+    var delete: @MainActor (VoicePack) async throws -> Void = { _ in }
+    var sizeOnDisk: @MainActor (VoicePack) -> Int = { _ in 0 }
+    var prewarm: @MainActor (VoiceID, String) async -> Void = { _, _ in }
 
     static let none = NeuralVoices(installedPacks: { [] }, renderer: { _ in nil })
 }
@@ -71,7 +76,11 @@ struct ReadAloudEnvironment {
             activity: .processInfo,
             neuralVoices: NeuralVoices(
                 installedPacks: { system.neuralVoices.installedPacks() },
-                renderer: { system.neuralVoices.renderer(for: $0) }
+                renderer: { system.neuralVoices.renderer(for: $0) },
+                download: { pack, progress in try await system.neuralVoices.store.download(pack, progress: progress) },
+                delete: { pack in try await system.neuralVoices.store.delete(pack) },
+                sizeOnDisk: { system.neuralVoices.store.sizeOnDisk($0) },
+                prewarm: { voice, language in await system.neuralVoices.prewarm(voice, language: language) }
             )
         )
     }
@@ -98,7 +107,10 @@ struct ReadAloudEnvironment {
             openURL: { voice.record($0) },
             neuralVoices: NeuralVoices(
                 installedPacks: { voice.installedPacks },
-                renderer: { voice.makeNeuralRenderer(for: $0) }
+                renderer: { voice.makeNeuralRenderer(for: $0) },
+                download: { pack, progress in try await voice.download(pack, clock: clock, progress: progress) },
+                delete: { voice.remove($0) },
+                sizeOnDisk: { voice.installedPacks.contains($0.id) ? Int($0.sizeBytes) : 0 }
             )
         )
     }
@@ -164,6 +176,11 @@ final class LiveNeuralVoices {
         Set(store.installedPacks().map(\.id))
     }
 
+    func prewarm(_ voice: VoiceID, language: String) async {
+        guard let renderer = renderer(for: voice) else { return }
+        try? await renderer.prewarm(voice: voice, language: language)
+    }
+
     func renderer(for voice: VoiceID) -> (any SpeechRenderer)? {
         guard let pack = VoiceCatalog.pack(for: voice), store.isInstalled(pack) else { return nil }
         switch pack.engine {
@@ -217,6 +234,12 @@ final class StaleVoiceInventory {
 /// The silent voice a sandbox or a test reads with: a unit lasts `msPerUnit`; a language outside `languages` has no voice.
 @MainActor
 final class MockVoiceSettings {
+    enum DownloadMode: Equatable {
+        case succeed
+        case failAt(Double)
+        case notEnoughSpace
+    }
+
     static let defaultMsPerUnit = 300
     static let defaultLanguages: Set<String> = ["en", "it", "fr", "de", "es", "pt", "nl", "ja", "zh"]
 
@@ -225,6 +248,11 @@ final class MockVoiceSettings {
     private(set) var isInstalled = false
     private(set) var openedURLs: [URL] = []
     private(set) var installedPacks: Set<String> = []
+    private(set) var downloadStarts: [String] = []
+    private(set) var downloadMs = 2_000
+    private(set) var downloadMode = DownloadMode.succeed
+    /// Off until a test or the bridge configures the mock store, so a plain test sandbox offers Apple voices alone.
+    private(set) var offersDownloads = false
     var languages = MockVoiceSettings.defaultLanguages
     var personalVoiceStatus = PersonalVoiceStatus.notDetermined
     var unusableVoices: Set<String> = []
@@ -260,6 +288,36 @@ final class MockVoiceSettings {
         installedPacks.insert(id)
     }
 
+    func remove(_ pack: VoicePack) {
+        installedPacks.remove(pack.id)
+    }
+
+    /// Plays a download out in ten steps of `downloadMs / 10`, or fails the way the mode says; nothing touches the disk.
+    func download(_ pack: VoicePack, clock: any Clock<Duration>, progress: @escaping @Sendable (Double) -> Void) async throws {
+        downloadStarts.append(pack.id)
+        switch downloadMode {
+        case .notEnoughSpace:
+            throw VoiceStore.Failure.notEnoughSpace(needed: pack.sizeBytes + pack.sizeBytes / 10, available: 1_000_000)
+        case .succeed, .failAt:
+            break
+        }
+        let steps = 10
+        for step in 1...steps {
+            try await clock.sleep(for: .milliseconds(max(1, downloadMs / steps)))
+            if case .failAt(let limit) = downloadMode, Double(step) / Double(steps) >= limit {
+                throw VoiceStore.Failure.downloadFailed(pack: pack.id, reason: "mock")
+            }
+            progress(Double(step) / Double(steps))
+        }
+        installedPacks.insert(pack.id)
+    }
+
+    func configureDownload(durationMs: Int, mode: DownloadMode) {
+        downloadMs = max(10, durationMs)
+        downloadMode = mode
+        offersDownloads = true
+    }
+
     func makeNeuralRenderer(for voice: VoiceID) -> (any SpeechRenderer)? {
         guard let pack = VoiceCatalog.pack(for: voice), installedPacks.contains(pack.id) else { return nil }
         return MockSpeechRenderer(
@@ -275,6 +333,10 @@ final class MockVoiceSettings {
 
     func clear() {
         installedPacks = []
+        downloadStarts = []
+        downloadMs = 2_000
+        downloadMode = .succeed
+        offersDownloads = false
         msPerUnit = Self.defaultMsPerUnit
         failAtUnit = nil
         isInstalled = false

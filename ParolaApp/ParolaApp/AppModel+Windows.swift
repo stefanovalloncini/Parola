@@ -45,6 +45,10 @@ extension AppModel {
         openEntryWindowAction = action
     }
 
+    func bindOpenSceneWindow(_ action: @escaping (String) -> Void) {
+        openSceneWindowAction = action
+    }
+
     func bindOpenMainWindow(_ action: @escaping () -> Void) {
         openMainWindowAction = action
     }

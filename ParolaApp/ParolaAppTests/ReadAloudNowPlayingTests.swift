@@ -123,7 +123,7 @@ struct ReadAloudNowPlayingTests {
         #expect(rig.controller.handle(.play) == .commandFailed)
         #expect(rig.controller.handle(.next) == .commandFailed)
 
-        await waitUntil { rig.clock.sleeperCount == 1 }
+        await waitUntil { rig.clock.sleeperCount == 2 }
         rig.clock.advance(by: .seconds(1.9))
         #expect(rig.controller.handle(.play) == .commandFailed)
         rig.clock.advance(by: .seconds(0.2))
