@@ -23,7 +23,6 @@ public actor SpeechEngineHost {
         var engine: (any ResidentSpeechEngine)?
         var loading: Task<any ResidentSpeechEngine, any Error>?
         var leases = 0
-        var evictWhenFree = false
         var drainWaiters: [CheckedContinuation<Void, Never>] = []
 
         init(id: Int, pack: String) {
@@ -105,11 +104,7 @@ public actor SpeechEngineHost {
         current.leases -= 1
         guard current.leases == 0 else { return }
         resumeWaiters(of: current)
-        if current.evictWhenFree {
-            await unloadNow(current)
-        } else {
-            armIdleUnload(current)
-        }
+        armIdleUnload(current)
     }
 
     /// Loads the engine and holds it for the idle timeout, so the first read doesn't pay the compile.
@@ -121,18 +116,19 @@ public actor SpeechEngineHost {
         await release(lease)
     }
 
-    /// Unloads `pack` now, or as soon as its last lease is released.
+    /// Returns once `pack` is unloaded, waiting for its leases to be released first.
     public func evict(_ pack: String) async {
-        guard let current = resident, current.pack == pack else { return }
-        if current.leases > 0 {
-            current.evictWhenFree = true
-        } else {
-            await unloadNow(current)
+        while let current = resident, current.pack == pack {
+            if current.leases > 0 {
+                await withCheckedContinuation { current.drainWaiters.append($0) }
+            } else {
+                await unloadNow(current)
+            }
         }
     }
 
     /// Tests stand in for the event the dispatch source delivers.
-    public func simulateMemoryPressure() async {
+    package func simulateMemoryPressure() async {
         await unloadUnderPressure()
     }
 

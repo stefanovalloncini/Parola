@@ -116,7 +116,7 @@ public actor SupertonicRenderer: SpeechRenderer {
         let name = try voiceName(of: voice)
         let code = try supportedCode(for: language)
         guard isInstalled() else { throw Failure.notInstalled }
-        await stopCurrent()
+        await waitForTurn()
         let pieces = Self.pieces(of: text, language: code)
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: PCMChunk.self, throwing: (any Error).self)
         let task = Task<Result<Void, any Error>, Never> {
@@ -145,7 +145,7 @@ public actor SupertonicRenderer: SpeechRenderer {
     public func prewarm(voice: VoiceID, language: String) async throws {
         let name = try voiceName(of: voice)
         guard isInstalled() else { throw Failure.notInstalled }
-        await stopCurrent()
+        await waitForTurn()
         let task = Task<Result<Void, any Error>, Never> {
             do {
                 try await self.synthesize([Self.prewarmText], language: "en", voice: name) { _ in }
@@ -188,7 +188,12 @@ public actor SupertonicRenderer: SpeechRenderer {
         voice: String,
         deliver: @Sendable ([Float]) -> Void
     ) async throws {
-        let lease = try await host.lease(pack: VoiceCatalog.supertonicPackID, make: load)
+        let load = load
+        let isInstalled = isInstalled
+        let lease = try await host.lease(pack: VoiceCatalog.supertonicPackID) {
+            guard isInstalled() else { throw Failure.notInstalled }
+            return try await load()
+        }
         do {
             guard let backend = lease.engine as? any SupertonicBackend else { throw Failure.notInstalled }
             for piece in pieces {
@@ -200,6 +205,14 @@ public actor SupertonicRenderer: SpeechRenderer {
             throw error
         }
         await host.release(lease)
+    }
+
+    /// A render or prewarm that arrives while another runs waits for it; only `cancel()` stops one.
+    private func waitForTurn() async {
+        while let running = current {
+            _ = await running.value
+            if current == running { current = nil }
+        }
     }
 
     private func stopCurrent() async {

@@ -144,7 +144,7 @@ final class LiveReadAloudSystem {
     }
 }
 
-/// The voice store, the engine host and the neural renderers, built on the first reading that needs them.
+/// The voice store and the engine host, built with the live system; each neural renderer is built on first use.
 @MainActor
 final class LiveNeuralVoices {
     let host = SpeechEngineHost()

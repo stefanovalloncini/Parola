@@ -172,8 +172,8 @@ struct SupertonicRendererTests {
         #expect(await rig.host.leaseCount(of: "supertonic-3") == 0)
     }
 
-    @Test("a new render takes over from a running one, so two never synthesize at once")
-    func singleFlight() async throws {
+    @Test("a render that arrives while another runs waits for it, so a preview can't fail the reading")
+    func waitsForRunningRender() async throws {
         let release = TestSignal()
         let backend = Backend { index in if index == 1 { await Self.hold(until: release) } }
         let rig = make(backend: backend)
@@ -182,12 +182,29 @@ struct SupertonicRendererTests {
         let firstReader = GuardedTask { try await self.collect(first) }
         await backend.started.wait(atLeast: 1, "the first render to start")
         let secondStart = GuardedTask { try await rig.renderer.render(text: "Hello there.", unitID: 2, voice: self.italian, language: "en") }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!secondStart.isFinished)
         release.fire()
+        let finished = try #require(try await firstReader.value("the first render to end"))
+        #expect(finished.count > 1)
         let second = try #require(try await secondStart.value("the second render to start"))
-        let chunks = try await collect(second)
-        #expect(chunks.map(\.unitID) == [2])
-        _ = try? await firstReader.value("the first render to end")
+        #expect(try await collect(second).map(\.unitID) == [2])
         #expect(backend.peakConcurrent == 1)
+    }
+
+    @Test("a pack removed after the render was accepted is caught before the model loads")
+    func recheckBeforeLoad() async throws {
+        let checks = OSAllocatedUnfairLock(initialState: 0)
+        let host = SpeechEngineHost(watchesMemoryPressure: false)
+        let loads = OSAllocatedUnfairLock(initialState: 0)
+        let renderer = SupertonicRenderer(host: host, isInstalled: { checks.withLock { $0 += 1; return $0 == 1 } }) {
+            loads.withLock { $0 += 1 }
+            return Backend()
+        }
+        let stream = try await renderer.render(text: "Hi there.", unitID: 0, voice: italian, language: "en")
+        await #expect(throws: SupertonicRenderer.Failure.notInstalled) { _ = try await self.collect(stream) }
+        #expect(loads.withLock { $0 } == 0)
+        #expect(await host.residentPack == nil)
     }
 
     @Test("a pack that isn't installed, a foreign voice and an unsupported language fail before the model loads")

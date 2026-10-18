@@ -68,8 +68,8 @@ struct SpeechEngineHostTests {
         #expect(await host.residentPack == nil)
     }
 
-    @Test("a lease reserved before the engine finished loading survives an eviction, which lands when it is released")
-    func evictDuringLoad() async throws {
+    @Test("an eviction waits for a lease taken before the engine finished loading, and lands when it is released")
+    func evictWaitsForLease() async throws {
         let log = Log()
         let loading = TestSignal()
         let finish = TestSignal()
@@ -83,13 +83,16 @@ struct SpeechEngineHostTests {
             }
         }
         await loading.wait("the load to start")
-        await host.evict("a")
-        #expect(log.count("unload a") == 0)
+        let evicting = GuardedTask { await host.evict("a") }
+        for _ in 0..<50 { await Task.yield() }
         finish.fire()
         let lease = try #require(try await held.value("the lease"))
-        #expect(log.all == ["load a"])
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!evicting.isFinished)
+        log.add("release a")
         await host.release(lease)
-        #expect(log.all == ["load a", "unload a"])
+        _ = try await evicting.value("the eviction")
+        #expect(log.all == ["load a", "release a", "unload a"])
         #expect(await host.residentPack == nil)
     }
 

@@ -189,7 +189,7 @@ public enum VoiceCatalog {
                 requiresAcknowledgement: true
             ),
             supersededInstallDirectories: [],
-            gainDB: 6.5
+            gainDB: 6.0
         )
     }()
 

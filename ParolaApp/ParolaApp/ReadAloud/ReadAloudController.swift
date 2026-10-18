@@ -286,6 +286,7 @@ final class ReadAloudController {
         guard mine == generation else { return }
 
         let base = SpokenLanguage.baseCode(plan.language)
+        activeEngine = nil
         guard let renderer = renderer(for: voice) else {
             state = .noVoice(plan.language)
             return

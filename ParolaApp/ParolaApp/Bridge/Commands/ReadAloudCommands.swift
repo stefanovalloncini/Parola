@@ -390,7 +390,7 @@ extension ParolaAutomationServer {
     private static func engineName(for voice: VoiceID) -> String {
         switch voice.kind {
         case .appleAutomatic, .apple: SpeechEngineKind.apple.rawValue
-        case .neural(let pack, _): pack
+        case .neural(let pack, _): VoiceCatalog.pack(id: pack)?.engine.rawValue ?? pack
         }
     }
 }
