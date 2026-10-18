@@ -135,7 +135,7 @@ struct ShortcutButton: View {
     var body: some View {
         let store = model.shortcuts
         let name = shortcut.displayName(in: model)
-        let title = shortcut.title(appName: name)
+        let title = shortcut.tileTitle(appName: name)
         let help = shortcut.help(appName: name)
         Button { model.run(shortcut) } label: {
             HStack(spacing: DS.Spacing.snug) {

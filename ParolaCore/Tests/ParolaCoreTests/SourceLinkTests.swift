@@ -26,6 +26,11 @@ struct SourceLinkTests {
         #expect(key("https://vimeo.com/123") != key("https://vimeo.com/124"))
         #expect(key("https://example.com/a?x=1&y=2") == key("https://example.com/a?y=2&x=1"))
         #expect(key("file:///tmp/a.wav") == nil)
+        #expect(key("https://www.facebook.com/watch/?v=1") != key("https://www.facebook.com/watch/?v=2"))
+        #expect(key("https://www.youtube.com/playlist?list=A") != key("https://www.youtube.com/playlist?list=B"))
+        #expect(key("https://app.example.com/#/video/1") != key("https://app.example.com/#/video/2"))
+        #expect(key("https://example.com/a?si=1") != key("https://example.com/a?si=2"), "si is tracking only on YouTube")
+        #expect(key("https://example.com/a#top") == key("https://example.com/a"))
     }
 
     private func entry(_ link: String?, at seconds: TimeInterval, deleted: Bool = false) -> LibraryEntry {
@@ -99,5 +104,29 @@ struct SourceLinkTests {
         await store.dropCaches()
         let loaded = try await store.load(old.id)
         #expect(loaded.entry.sourceLink == "https://vimeo.com/9")
+    }
+
+    @Test("the one-time backfill stamps a web entry from its transcript, leaves a file entry alone, and runs once")
+    func oneTimeBackfill() async throws {
+        let store = try makeLibrary()
+        let web = try await store.add(transcript: transcript(from: URL(string: "https://youtu.be/abc")), audioSource: nil, source: .web)
+        let file = try await store.add(transcript: transcript(from: URL(string: "https://youtu.be/def")), audioSource: nil, source: .file)
+        for entry in [web, file] { try ParolaDocument.updateManifest(at: entry.bundleURL) { $0.sourceLink = nil } }
+        await store.flush()
+        let folder = libraryURL(of: web)
+        removexattr(folder.path, "app.parola.link-backfill-done", 0)
+
+        let first = LibraryStore(libraryURL: folder, extraIndexer: nil)
+        await first.warmSearchIndex()
+        await first.waitForSourceLinkBackfill()
+        let stamped = await first.list()
+        #expect(stamped.first { $0.id == web.id }?.sourceLink == "https://youtu.be/abc")
+        #expect(stamped.first { $0.id == file.id }?.sourceLink == nil)
+
+        try ParolaDocument.updateManifest(at: web.bundleURL) { $0.sourceLink = nil }
+        let second = LibraryStore(libraryURL: folder, extraIndexer: nil)
+        await second.warmSearchIndex()
+        await second.waitForSourceLinkBackfill()
+        #expect(await second.list().first { $0.id == web.id }?.sourceLink == nil, "it ran once")
     }
 }

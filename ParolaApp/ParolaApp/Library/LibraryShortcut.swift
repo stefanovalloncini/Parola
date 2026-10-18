@@ -83,6 +83,15 @@ struct LibraryShortcut: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
+    /// A tile's name: the menus' title without the ellipsis a button that opens something carries.
+    func tileTitle(appName resolved: String? = nil, bundle: Bundle = .main) -> String {
+        switch kind {
+        case .openFiles: String(localized: "Open Files", bundle: bundle)
+        case .link: String(localized: "Transcribe Link", bundle: bundle)
+        default: title(appName: resolved, bundle: bundle)
+        }
+    }
+
     func title(appName resolved: String? = nil, bundle: Bundle = .main) -> String {
         let key = String.LocalizationValue(stringLiteral: titleKey)
         guard kind == .recordApp else { return String(localized: key, bundle: bundle) }
@@ -130,7 +139,7 @@ extension LibraryShortcut {
     static func fromID(_ id: String) -> LibraryShortcut? {
         if id.hasPrefix("app.") {
             let bundleID = String(id.dropFirst(4))
-            return bundleID.isEmpty ? nil : .app(bundleID: bundleID, name: bundleID)
+            return bundleID.isEmpty ? nil : .app(bundleID: bundleID, name: MeetingDetector.knownMeetingApps[bundleID] ?? bundleID)
         }
         return Kind(rawValue: id).flatMap { $0 == .recordApp ? nil : .of($0) }
     }

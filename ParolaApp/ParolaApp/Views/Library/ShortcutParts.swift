@@ -105,9 +105,11 @@ extension View {
     func shortcutAccessibility(_ shortcut: LibraryShortcut, title: String, help: String, store: ShortcutStore) -> some View {
         accessibilityLabel(Text(verbatim: title))
             .accessibilityHint(Text(verbatim: help))
-            .accessibilityAction(named: Text("Move Left")) { store.move(shortcut, by: -1) }
-            .accessibilityAction(named: Text("Move Right")) { store.move(shortcut, by: 1) }
-            .accessibilityAction(named: Text("Remove")) { store.remove(shortcut) }
+            .accessibilityActions {
+                if store.canMove(shortcut, by: -1) { Button("Move Left") { store.move(shortcut, by: -1) } }
+                if store.canMove(shortcut, by: 1) { Button("Move Right") { store.move(shortcut, by: 1) } }
+                Button("Remove") { store.remove(shortcut) }
+            }
     }
 }
 

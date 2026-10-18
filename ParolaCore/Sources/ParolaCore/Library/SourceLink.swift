@@ -11,7 +11,8 @@ public enum SourceLink {
 
     private static let youTubeHosts: Set<String> = ["youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"]
     private static let youTubePathPrefixes = ["shorts", "embed", "live", "v"]
-    private static let trackingParameters: Set<String> = ["si", "fbclid", "feature", "pp"]
+    private static let trackingParameters: Set<String> = ["fbclid"]
+    private static let youTubeTrackingParameters: Set<String> = ["si", "feature", "pp"]
 
     /// Equal for every spelling of one page: host case, `www.`, http against https, a trailing slash, tracking parameters, and the YouTube watch, share and shorts forms.
     public static func key(for url: URL) -> String? {
@@ -22,7 +23,8 @@ public enum SourceLink {
         let segments = path.split(separator: "/").map(String.init)
 
         if bareHost == "youtu.be", let id = segments.first { return "youtube:\(id)" }
-        if youTubeHosts.contains(bareHost) {
+        let onYouTube = youTubeHosts.contains(bareHost)
+        if onYouTube {
             if segments.first == "watch",
                let id = components?.queryItems?.first(where: { $0.name == "v" })?.value, !id.isEmpty {
                 return "youtube:\(id)"
@@ -31,12 +33,17 @@ public enum SourceLink {
         }
 
         let query = (components?.queryItems ?? [])
-            .filter { !$0.name.lowercased().hasPrefix("utm_") && !trackingParameters.contains($0.name.lowercased()) }
+            .filter { item in
+                let name = item.name.lowercased()
+                return !name.hasPrefix("utm_") && !trackingParameters.contains(name)
+                    && !(onYouTube && youTubeTrackingParameters.contains(name))
+            }
             .map { "\($0.name)=\($0.value ?? "")" }
             .sorted()
             .joined(separator: "&")
         let tail = segments.isEmpty ? "" : "/" + segments.joined(separator: "/")
-        return "\(bareHost)\(tail)\(query.isEmpty ? "" : "?\(query)")"
+        let route = components?.fragment.flatMap { $0.hasPrefix("/") || $0.hasPrefix("!") ? "#\($0)" : nil } ?? ""
+        return "\(bareHost)\(tail)\(query.isEmpty ? "" : "?\(query)")\(route)"
     }
 
     /// The live entries made from this link, newest first; entries with no link kept never match.

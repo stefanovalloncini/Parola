@@ -91,8 +91,13 @@ struct ShortcutButtonsTests {
         let shortcuts = await store()
         ShortcutHiding.hide(.sidebar, in: shortcuts)
         #expect(!shortcuts.inSidebar && shortcuts.libraryPage == .whenSidebarHidden)
+        #expect(!shortcuts.showsInSidebar && shortcuts.showsOnLibraryPage(sidebarVisible: true))
+        #expect(!shortcuts.showsNowhere(sidebarVisible: true))
         ShortcutHiding.hide(.libraryPage, in: shortcuts)
         #expect(shortcuts.libraryPage == .never)
+        #expect(shortcuts.showsNowhere(sidebarVisible: true), "both places off: the Library menu offers them back")
+        shortcuts.setInSidebar(true)
+        #expect(!shortcuts.showsNowhere(sidebarVisible: true), "the sidebar shows them")
     }
 
     @Test("a window short enough starts the sidebar section closed until the user opens it")
@@ -163,7 +168,8 @@ struct SearchLinkTests {
             let model = makeModel(fetcher: fetcher)
 
             model.search("https://youtu.be/dQw4w9WgXcQ")
-            model.submitSearchLink()
+            model.ytDlpLocator = { "/usr/bin/true" }
+            model.submitSearchLink(on: .transcript)
 
             await waitUntil { fetcher.fetches == 1 }
             #expect(model.searchQuery.isEmpty && model.searchLink == nil)
@@ -176,8 +182,23 @@ struct SearchLinkTests {
         let fetcher = ScriptedLinkFetcher(fixture: URL(fileURLWithPath: "/dev/null"))
         let model = makeModel(fetcher: fetcher)
         model.search("budget")
-        model.submitSearchLink()
+        model.submitSearchLink(on: .transcript)
         #expect(fetcher.fetches == 0 && model.searchQuery == "budget")
+    }
+
+    @Test("Return in another page's search leaves the link alone, and with yt-dlp missing starts nothing and keeps the field")
+    func returnGuards() {
+        let fetcher = ScriptedLinkFetcher(fixture: URL(fileURLWithPath: "/dev/null"))
+        let model = makeModel(fetcher: fetcher)
+        model.ytDlpLocator = { "/usr/bin/true" }
+        model.search("https://youtu.be/dQw4w9WgXcQ")
+
+        model.submitSearchLink(on: .batch)
+        #expect(fetcher.fetches == 0 && model.searchLink != nil, "a Batch filter's Return is not the Library's link")
+
+        model.ytDlpLocator = { nil }
+        model.submitSearchLink(on: .transcript)
+        #expect(fetcher.fetches == 0 && model.searchQuery == "https://youtu.be/dQw4w9WgXcQ" && model.phase == .idle)
     }
 
     @Test("a link already in the library lists its entries, newest first, and Return opens instead of transcribing")

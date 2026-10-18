@@ -118,6 +118,7 @@ public actor LibraryStore {
     private var indexReadyTask: Task<Void, Never>?
     private var searchIndexNeedsCheck = false
     private var digestBackfillTask: Task<Void, Never>?
+    private var linkBackfillTask: Task<Void, Never>?
     private nonisolated let extraIndexerJobs: AsyncStream<@Sendable () async -> Void>.Continuation?
     private nonisolated let didDecodeDocument: (@Sendable () -> Void)?
     private nonisolated let didWriteBundle: (@Sendable () -> Void)?
@@ -319,7 +320,10 @@ public actor LibraryStore {
         guard let scan else { return false }
         // The list caches want the same scan; skip it if a mutation landed while it ran.
         if cachedActive == nil, epoch == listCacheEpoch { applyScan(scan.entries, folderStamp: stamp) }
-        if role == .owner { startSourceDigestBackfill(scan.entries) }
+        if role == .owner {
+            startSourceDigestBackfill(scan.entries)
+            startSourceLinkBackfill(scan.entries)
+        }
         let staleness = await index.staleness(matching: scan.fingerprints)
         guard !staleness.isCurrent else { return true }
         let indexable = scan.entries.filter {
@@ -327,7 +331,7 @@ public actor LibraryStore {
         }
         let rebuilt = await offActorIO(qos: .utility) { [stampsLinks = role == .owner] in
             var unreadable = 0
-            var stamped: [URL] = []
+            var links: [(entry: LibraryEntry, link: String)] = []
             let entries = indexable.map { entry -> LibrarySearchIndex.RebuildEntry in
                 let fingerprint = scan.fingerprints[entry.id] ?? ""
                 // Dropping it would leave the index short of the fingerprints and rebuild for ever.
@@ -342,7 +346,9 @@ public actor LibraryStore {
                         fingerprint: fingerprint
                     )
                 }
-                if stampsLinks, Self.stampSourceLink(of: entry, from: doc.transcript) { stamped.append(entry.bundleURL) }
+                if stampsLinks, entry.sourceLink == nil, let link = SourceLink.webAddress(of: doc.transcript.sourceURL) {
+                    links.append((entry, link))
+                }
                 return .init(
                     id: entry.id,
                     title: entry.title,
@@ -355,12 +361,9 @@ public actor LibraryStore {
                     fingerprint: fingerprint
                 )
             }
-            return (entries: entries, unreadable: unreadable, stamped: stamped)
+            return (entries: entries, unreadable: unreadable, links: links)
         }
-        if !rebuilt.stamped.isEmpty {
-            for bundleURL in rebuilt.stamped { _ = try? recacheEntry(at: bundleURL, announcing: false) }
-            announceManifestEdit()
-        }
+        stampSourceLinks(rebuilt.links.map { ($0.entry, $0.link) })
         // One count, never one record per bundle: a library whose folder went unreadable would
         // otherwise write a line for every entry it holds.
         if rebuilt.unreadable > 0 {
@@ -399,6 +402,56 @@ public actor LibraryStore {
     private nonisolated static func stampSourceLink(of entry: LibraryEntry, from transcript: Transcript) -> Bool {
         guard entry.sourceLink == nil, let link = SourceLink.webAddress(of: transcript.sourceURL) else { return false }
         return (try? ParolaDocument.updateManifest(at: entry.bundleURL) { $0.sourceLink = link }) != nil
+    }
+
+    /// Manifest writes stay on the actor, so they can't interleave with the digest backfill's on the same bundle.
+    private func stampSourceLinks(_ pairs: [(LibraryEntry, String)]) {
+        var stamped = false
+        for (entry, link) in pairs {
+            guard (try? ParolaDocument.updateManifest(at: entry.bundleURL) { manifest in
+                if manifest.sourceLink == nil { manifest.sourceLink = link }
+            }) != nil else { continue }
+            _ = try? recacheEntry(at: entry.bundleURL, announcing: false)
+            stamped = true
+        }
+        if stamped { announceManifestEdit() }
+    }
+
+    /// An extended attribute on the library folder, so the mark neither adds a file to the folder nor moves its modification date.
+    private nonisolated static let linkBackfillAttribute = "app.parola.link-backfill-done"
+
+    private nonisolated static func linkBackfillIsDone(in libraryURL: URL) -> Bool {
+        getxattr(libraryURL.path, linkBackfillAttribute, nil, 0, 0, 0) >= 0
+    }
+
+    /// Links transcribed before the manifest kept them: one pass over the web entries with none, read from their transcripts, never again once it has run.
+    private func startSourceLinkBackfill(_ entries: [LibraryEntry]) {
+        guard role == .owner, linkBackfillTask == nil else { return }
+        let folder = libraryURL
+        guard !Self.linkBackfillIsDone(in: folder) else { return }
+        let pending = entries.filter { $0.deletedAt == nil && $0.manifest.source == .web && $0.sourceLink == nil }
+        linkBackfillTask = Task.detached(priority: .utility) { [weak self] in
+            for entry in pending {
+                guard !Task.isCancelled, let self else { return }
+                await self.backfillSourceLink(of: entry)
+            }
+            await self?.markSourceLinkBackfillDone()
+        }
+    }
+
+    private func backfillSourceLink(of entry: LibraryEntry) async {
+        let url = entry.bundleURL
+        let source = await offActorIO(qos: .utility) { (try? ParolaDocument.read(at: url))?.transcript.sourceURL }
+        guard let link = SourceLink.webAddress(of: source) else { return }
+        stampSourceLinks([(entry, link)])
+    }
+
+    private func markSourceLinkBackfillDone() {
+        _ = setxattr(libraryURL.path, Self.linkBackfillAttribute, "1", 1, 0, 0)
+    }
+
+    func waitForSourceLinkBackfill() async {
+        await linkBackfillTask?.value
     }
 
     private func stampSourceDigest(_ digest: String, for entry: LibraryEntry) {

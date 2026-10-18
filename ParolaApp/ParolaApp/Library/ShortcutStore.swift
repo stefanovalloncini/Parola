@@ -28,6 +28,7 @@ final class ShortcutStore {
 
     private(set) var meetingApps: [LibraryShortcut] = []
     private(set) var meetingAppsLoaded = false
+    private(set) var appNames: [String: String] = [:]
     private var stored: [LibraryShortcut]?
     private(set) var inSidebar = true
     private(set) var libraryPage = LibraryPageShortcuts.whenSidebarHidden
@@ -62,6 +63,11 @@ final class ShortcutStore {
         let lookup = installedLookup
         let found = await Task.detached(priority: .utility) { MeetingShortcutApps.installed(where: lookup) }.value
         if found != meetingApps { meetingApps = found }
+        let wanted = (all + found).compactMap(\.bundleID)
+        let names = await Task.detached(priority: .utility) {
+            wanted.reduce(into: [String: String]()) { $0[$1] = CaptionAppList.installedName(forBundleID: $1) }
+        }.value
+        if names != appNames { appNames = names }
         meetingAppsLoaded = true
     }
 
@@ -89,6 +95,11 @@ final class ShortcutStore {
     func add(_ shortcut: LibraryShortcut) {
         guard !contains(shortcut) else { return }
         save(all + [shortcut])
+    }
+
+    /// Whether no place on this page shows the buttons, so the Library menu can offer to bring them back.
+    func showsNowhere(sidebarVisible: Bool) -> Bool {
+        !items.isEmpty && !showsOnLibraryPage(sidebarVisible: sidebarVisible) && !(showsInSidebar && sidebarVisible)
     }
 
     func remove(_ shortcut: LibraryShortcut) {
@@ -124,6 +135,9 @@ final class ShortcutStore {
 
     private func save(_ list: [LibraryShortcut]) {
         stored = list
+        for shortcut in list {
+            if let bundleID = shortcut.bundleID, appNames[bundleID] == nil, let name = shortcut.appName { appNames[bundleID] = name }
+        }
         if let text = LibraryShortcut.encode(list) { defaults.set(text, forKey: Self.listKey) }
     }
 

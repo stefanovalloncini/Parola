@@ -96,7 +96,7 @@ private struct ShortcutButtonsSection: View {
             }
         }
         .task { await store.refreshMeetingApps() }
-        SettingHelper(text: "Drag to change the order. Right-click a button on the Library page to move or remove it.")
+        SettingHelper(text: "Drag to change the order. Right-click a shortcut button to move or remove it.")
     }
 }
 

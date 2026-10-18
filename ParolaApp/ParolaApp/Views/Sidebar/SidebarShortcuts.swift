@@ -6,6 +6,7 @@ struct SidebarShortcuts: View {
     @Environment(AppModel.self) private var model
     let windowIsShort: Bool
 
+    nonisolated static let tileHeight: CGFloat = 66
     nonisolated static let columns = 2
     nonisolated static let maxRows = 3
     /// Under this sidebar height the list above the tiles gets down to about three rows, so the section starts closed.
@@ -102,7 +103,7 @@ private struct SidebarShortcutTile: View {
 
     var body: some View {
         let name = shortcut.displayName(in: model)
-        let title = shortcut.title(appName: name)
+        let title = shortcut.tileTitle(appName: name)
         let help = shortcut.help(appName: name)
         Button { model.run(shortcut) } label: {
             SidebarTileLabel(title: title) {
@@ -155,12 +156,13 @@ private struct SidebarTileLabel<Glyph: View>: View {
             Text(verbatim: title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(DS.Color.primaryText)
-                .lineLimit(1)
-                .truncationMode(.tail)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.leading)
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 7)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: SidebarShortcuts.tileHeight, maxHeight: SidebarShortcuts.tileHeight, alignment: .leading)
     }
 }
 

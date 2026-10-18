@@ -23265,7 +23265,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca o incolla un link"
+            "value": "Cerca o incolla link"
           }
         }
       }
@@ -23622,17 +23622,6 @@
         }
       }
     },
-    "Drag to change the order. Right-click a button on the Library page to move or remove it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina per cambiare l’ordine. Fai clic destro su un pulsante nella libreria per spostarlo o toglierlo."
-          }
-        }
-      }
-    },
     "Anywhere on your Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -23728,6 +23717,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nella libreria"
+          }
+        }
+      }
+    },
+    "Drag to change the order. Right-click a shortcut button to move or remove it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina per cambiare l’ordine. Fai clic destro su un pulsante scorciatoia per spostarlo o toglierlo."
+          }
+        }
+      }
+    },
+    "Open Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri file"
           }
         }
       }

@@ -41,8 +41,9 @@ extension AppModel {
         startRecording(source: .systemAudio)
     }
 
+    /// The name the store resolved off the main thread; never a LaunchServices call from a view.
     func installedAppName(_ bundleID: String) -> String? {
-        CaptionAppList.installedName(forBundleID: bundleID)
+        shortcuts.appNames[bundleID]
     }
 
     // MARK: - A link in the search field
@@ -61,9 +62,12 @@ extension AppModel {
     }
 
     /// Return: open what the link already made, else transcribe it. Any other query is left to search.
-    func submitSearchLink() {
-        guard searchLink != nil else { return }
-        searchLinkMatches.isEmpty ? transcribeSearchLink() : openSearchLinkMatch()
+    func submitSearchLink(on route: Route) {
+        guard route == .transcript, searchLink != nil else { return }
+        if !searchLinkMatches.isEmpty { return openSearchLinkMatch() }
+        refreshYtDlpAvailability()
+        guard ytDlpAvailable else { return }
+        transcribeSearchLink()
     }
 
     func fetchSearchLinkCaptions() {

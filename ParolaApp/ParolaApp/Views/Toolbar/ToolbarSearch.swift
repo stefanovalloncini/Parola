@@ -33,7 +33,7 @@ struct ToolbarSearch: ViewModifier {
                 text: $text, placement: .toolbar,
                 prompt: Text(verbatim: route.searchPrompt(acceptsLinks: model.features.isEnabled(.youtube)) ?? "")
             )
-            .onSubmit(of: .search) { model.submitSearchLink() }
+            .onSubmit(of: .search) { model.submitSearchLink(on: route) }
             .searchFocused($focused)
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
             .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }

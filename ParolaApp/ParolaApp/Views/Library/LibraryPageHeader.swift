@@ -184,9 +184,8 @@ private struct ShowShortcutsMenuItem: View {
     @Environment(AppModel.self) private var model: AppModel?
 
     var body: some View {
-        if let model, !model.shortcuts.items.isEmpty,
-           !model.shortcuts.showsOnLibraryPage(sidebarVisible: model.mainSidebar.visibility != .detailOnly) {
-            Button { model.shortcuts.setLibraryPage(.always) } label: {
+        if let model, model.shortcuts.showsNowhere(sidebarVisible: model.mainSidebar.visibility != .detailOnly) {
+            Button { model.shortcuts.setLibraryPage(.whenSidebarHidden) } label: {
                 Label("Show Shortcuts", systemImage: "square.grid.2x2")
             }
             .axLeaf("MenuItem.ShowShortcuts")
