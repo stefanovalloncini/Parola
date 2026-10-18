@@ -337,6 +337,11 @@ final class ReadAloudController {
             }
             await tearDown(created)
             return
+        } catch is PocketRenderer.Failure {
+            guard mine == generation else { return }
+            state = .noVoice(plan.language)
+            await tearDown(created)
+            return
         } catch let failure as AppleSpeechRenderer.Failure {
             guard mine == generation else { return }
             if case .noVoice = failure {
@@ -683,6 +688,7 @@ final class ReadAloudController {
         case .preparing, .reading, .waiting: await yield(to: .user, fade: true)
         default: break
         }
+        if case .neural = voice.kind { await session?.yieldEngine(toPreviewOf: voice) }
         guard blockedProvider() == nil else { return false }
         pausePlayers()
         let sink: any ReadAloudOutputSink

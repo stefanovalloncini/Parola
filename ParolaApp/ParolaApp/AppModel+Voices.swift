@@ -16,6 +16,8 @@ extension AppModel {
         !managedConfiguration.disableModelDownloads && (readAloud.mockVoice?.offersDownloads ?? true)
     }
 
+    private static let voiceSpeedsKey = "readAloudVoiceSpeeds"
+
     var supertonicAcknowledged: Bool { defaults.bool(forKey: Self.supertonicAcknowledgedKey) }
 
     func refreshVoicesOnDisk() {
@@ -56,6 +58,10 @@ extension AppModel {
                 }
                 let sample = ReadAloudVoices.neuralPreview(language: language).language
                 await neural.prewarm(voice, sample)
+                if pack.maxRealTimeFactor != nil, await self?.checkVoiceSpeed(pack, voice: voice) == false {
+                    self?.finishVoiceDownloadUnused(key: key)
+                    return
+                }
                 await self?.completeVoiceDownload(voice: voice, key: key)
             } catch is CancellationError {
                 self?.failVoiceDownload(.cancelled, key: key)
@@ -106,6 +112,51 @@ extension AppModel {
             await readAloud(parked.request, using: voice, origin: parked.origin)
         } else if let item = readAloud.item, ReadAloudVoices.key(for: item.language) == key, item.voice != voice {
             await readAloud.switchVoice(to: voice)
+        }
+    }
+
+    private func finishVoiceDownloadUnused(key: String) {
+        voiceDownloads.parked = nil
+        voiceDownloads.finish()
+        readAloud.clearPending(key)
+        readAloud.refreshVoices()
+        refreshVoicesOnDisk()
+    }
+
+    /// Measures how fast this Mac renders a pack that has a speed limit, keeps the result for this macOS build, and says whether the pack may be used.
+    @discardableResult
+    func checkVoiceSpeed(_ pack: VoicePack, voice: VoiceID) async -> Bool {
+        guard let limit = pack.maxRealTimeFactor, let language = pack.voicesByLanguage.keys.first else { return true }
+        guard let factor = await readAloud.neuralVoices.speed(voice, language) else { return true }
+        var stored = Self.storedVoiceSpeedEntries(in: defaults)
+        stored[Self.voiceSpeedKey(pack.id)] = factor
+        defaults.set(stored, forKey: Self.voiceSpeedsKey)
+        voiceDownloads.record(speed: factor, for: pack.id)
+        return factor <= limit
+    }
+
+    func testVoiceSpeedAgain(_ pack: VoicePack) async {
+        guard let language = pack.voicesByLanguage.keys.first,
+              let voice = pack.voicesByLanguage[language]?.first?.id, !voiceDownloads.testing.contains(pack.id) else { return }
+        voiceDownloads.setTesting(pack.id, to: true)
+        await readAloud.neuralVoices.prewarm(voice, language)
+        await checkVoiceSpeed(pack, voice: voice)
+        voiceDownloads.setTesting(pack.id, to: false)
+    }
+
+    private static func voiceSpeedKey(_ pack: String) -> String {
+        "\(pack)@\(ProcessInfo.processInfo.operatingSystemVersionString)"
+    }
+
+    private static func storedVoiceSpeedEntries(in defaults: UserDefaults) -> [String: Double] {
+        defaults.dictionary(forKey: voiceSpeedsKey) as? [String: Double] ?? [:]
+    }
+
+    static func storedVoiceSpeeds(in defaults: UserDefaults) -> [String: Double] {
+        let suffix = "@\(ProcessInfo.processInfo.operatingSystemVersionString)"
+        return storedVoiceSpeedEntries(in: defaults).reduce(into: [:]) { result, entry in
+            guard entry.key.hasSuffix(suffix) else { return }
+            result[String(entry.key.dropLast(suffix.count))] = entry.value
         }
     }
 

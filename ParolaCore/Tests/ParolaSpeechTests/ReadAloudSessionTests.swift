@@ -616,6 +616,29 @@ struct ReadAloudSessionTests {
         #expect(!(await h.renderer.isHeld))
     }
 
+    @Test("a paused reading lets its engine go to a preview of another pack, keeps it for the same pack, and takes it back on resume")
+    func previewTakesTheEngine() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 3))
+        try await h.session.prewarm()
+        await h.session.play()
+        await h.session.settle()
+        let pocket = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
+
+        await h.session.yieldEngine(toPreviewOf: pocket)
+        #expect(await h.renderer.isHeld)
+
+        await h.session.pause(fade: false)
+        await h.session.yieldEngine(toPreviewOf: .appleAutomatic)
+        #expect(await h.renderer.isHeld)
+        await h.session.yieldEngine(toPreviewOf: pocket)
+        #expect(!(await h.renderer.isHeld))
+
+        await h.session.resume()
+        #expect(await h.renderer.isHeld)
+        await h.session.stop()
+        #expect(!(await h.renderer.isHeld))
+    }
+
     @Test("switching renderers moves the hold to the new one and frees the old one")
     func switchMovesHold() async throws {
         let h = harness(Array(repeating: sentence(100), count: 4))

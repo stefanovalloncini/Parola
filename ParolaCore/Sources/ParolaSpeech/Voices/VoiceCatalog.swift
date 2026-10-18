@@ -75,7 +75,8 @@ public struct VoiceLicence: Hashable, Sendable {
 /// exactly one default voice per language; it is empty for the Apple pack, whose voices are found at run
 /// time. A pack with no parts owns no folder and is always installed. `gainDB` levels its voices with the
 /// Apple ones before the output's limiter. `hasRenderer` is false until the engine can read with the pack,
-/// which keeps its cards out of the chooser.
+/// which keeps its cards out of the chooser. A pack with a `maxRealTimeFactor` is offered only on a Mac that
+/// renders it at least that fast (render time over audio time, measured after the download).
 public struct VoicePack: Identifiable, Hashable, Sendable {
     public let id: String
     public let engine: SpeechEngineKind
@@ -87,6 +88,7 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
     public let supersededInstallDirectories: [String]
     public let gainDB: Double
     public let hasRenderer: Bool
+    public let maxRealTimeFactor: Double?
 
     public init(
         id: String,
@@ -98,7 +100,8 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         licence: VoiceLicence?,
         supersededInstallDirectories: [String],
         gainDB: Double = 0,
-        hasRenderer: Bool = false
+        hasRenderer: Bool = false,
+        maxRealTimeFactor: Double? = nil
     ) {
         self.id = id
         self.engine = engine
@@ -110,6 +113,7 @@ public struct VoicePack: Identifiable, Hashable, Sendable {
         self.supersededInstallDirectories = supersededInstallDirectories
         self.gainDB = gainDB
         self.hasRenderer = hasRenderer
+        self.maxRealTimeFactor = maxRealTimeFactor
     }
 }
 
@@ -215,23 +219,26 @@ public enum VoiceCatalog {
 
     private struct PocketSpec {
         let language: String
+        let model: String
         let code: String
         let displayName: String
         let sizeBytes: Int64
+        let gainDB: Double
         let voices: [(name: String, gender: VoiceOption.Gender)]
     }
 
     private static let pocketSpecs = [
-        PocketSpec(language: "italian", code: "it", displayName: "Pocket TTS Italian", sizeBytes: 292_848_682, voices: [("giovanni", .male)]),
-        PocketSpec(language: "english", code: "en", displayName: "Pocket TTS English", sizeBytes: 301_696_583, voices: [("alba", .female), ("michael", .male)]),
-        PocketSpec(language: "spanish", code: "es", displayName: "Pocket TTS Spanish", sizeBytes: 294_176_612, voices: [("lola", .female)]),
-        PocketSpec(language: "german", code: "de", displayName: "Pocket TTS German", sizeBytes: 294_470_465, voices: [("juergen", .male)]),
-        PocketSpec(language: "portuguese", code: "pt", displayName: "Pocket TTS Portuguese", sizeBytes: 294_422_471, voices: [("rafael", .male)]),
+        PocketSpec(language: "italian", model: "italian", code: "it", displayName: "Pocket TTS Italian", sizeBytes: 292_848_682, gainDB: 5.5, voices: [("giovanni", .male)]),
+        PocketSpec(language: "english", model: "english", code: "en", displayName: "Pocket TTS English", sizeBytes: 301_696_583, gainDB: 0.0, voices: [("alba", .female), ("michael", .male)]),
+        PocketSpec(language: "spanish", model: "spanish", code: "es", displayName: "Pocket TTS Spanish", sizeBytes: 294_176_612, gainDB: 3.0, voices: [("lola", .female)]),
+        PocketSpec(language: "german", model: "german", code: "de", displayName: "Pocket TTS German", sizeBytes: 294_470_465, gainDB: 5.0, voices: [("juergen", .male)]),
+        PocketSpec(language: "portuguese", model: "portuguese", code: "pt", displayName: "Pocket TTS Portuguese", sizeBytes: 294_422_471, gainDB: 7.5, voices: [("rafael", .male)]),
+        PocketSpec(language: "french", model: "french_24l", code: "fr", displayName: "Pocket TTS French", sizeBytes: 1_002_878_971, gainDB: 1.0, voices: [("estelle", .female)]),
     ]
 
     public static let pocketPacks: [VoicePack] = pocketSpecs.map { spec in
         let packID = "pocket-tts-\(spec.language)"
-        let root = "v2.1/\(spec.language)/"
+        let root = "v2.1/\(spec.model)/"
         let part = VoiceDownloadPart(
             repo: "FluidInference/pocket-tts-coreml",
             revision: pocketRevision,
@@ -264,7 +271,10 @@ public enum VoiceCatalog {
             parts: [part],
             voicesByLanguage: [spec.code: options],
             licence: pocketLicence,
-            supersededInstallDirectories: []
+            supersededInstallDirectories: [],
+            gainDB: spec.gainDB,
+            hasRenderer: true,
+            maxRealTimeFactor: spec.language == "french" ? 0.9 : nil
         )
     }
 

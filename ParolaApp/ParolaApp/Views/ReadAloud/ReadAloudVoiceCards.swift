@@ -149,6 +149,8 @@ private struct NeuralVoiceCard: View {
         return selection ?? options.first { $0.isDefault }?.id ?? options.first?.id
     }
     private var saved: VoiceID? { model.readAloudVoices[key] }
+    private var isTooSlow: Bool { isInstalled && board.isTooSlow(pack) }
+    private var isTesting: Bool { board.testing.contains(pack.id) }
 
     var body: some View {
         VoiceCardFrame {
@@ -237,6 +239,7 @@ private struct NeuralVoiceCard: View {
     }
 
     private var failureText: String? {
+        if isTooSlow, !isTesting { return String(localized: "Too slow on this Mac for reading aloud.") }
         guard !isDownloading, let failure = board.failures[pack.id] else { return nil }
         switch failure {
         case .cancelled:
@@ -278,6 +281,11 @@ private struct NeuralVoiceCard: View {
                 .accessibilityLabel("Cancel download")
                 .axLeaf("Button.CancelDownload.\(pack.id)")
             }
+        } else if isTesting {
+            Text("Testing the speed…")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("Text.TestingSpeed.\(pack.id)")
         } else {
             HStack(spacing: DS.Spacing.small) {
                 Spacer(minLength: 0)
@@ -288,7 +296,13 @@ private struct NeuralVoiceCard: View {
                     stop: { Task { await model.readAloud.stopPreview() } },
                     leaf: pack.id
                 )
-                if isInstalled {
+                if isTooSlow {
+                    Button("Test Again") {
+                        Task { await model.testVoiceSpeedAgain(pack) }
+                    }
+                    .sheetPrimaryAction()
+                    .axLeaf("Button.TestAgain.\(pack.id)")
+                } else if isInstalled {
                     UseButton(isInUse: saved == chosen && chosen != nil, leaf: pack.id) {
                         if let chosen { Task { await model.chooseVoice(chosen, for: language) } }
                     }

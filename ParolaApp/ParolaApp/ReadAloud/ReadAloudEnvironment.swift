@@ -25,6 +25,7 @@ struct NeuralVoices {
     var delete: @MainActor (VoicePack) async throws -> Void = { _ in }
     var sizeOnDisk: @MainActor (VoicePack) -> Int = { _ in 0 }
     var prewarm: @MainActor (VoiceID, String) async -> Void = { _, _ in }
+    var speed: @MainActor (VoiceID, String) async -> Double? = { _, _ in nil }
 
     static let none = NeuralVoices(installedPacks: { [] }, renderer: { _ in nil })
 }
@@ -79,7 +80,8 @@ struct ReadAloudEnvironment {
                 download: { pack, progress in try await system.neuralVoices.store.download(pack, progress: progress) },
                 delete: { pack in try await system.neuralVoices.store.delete(pack) },
                 sizeOnDisk: { system.neuralVoices.store.sizeOnDisk($0) },
-                prewarm: { voice, language in await system.neuralVoices.prewarm(voice, language: language) }
+                prewarm: { voice, language in await system.neuralVoices.prewarm(voice, language: language) },
+                speed: { voice, language in await system.neuralVoices.measureSpeed(voice, language: language) }
             )
         )
     }
@@ -110,7 +112,8 @@ struct ReadAloudEnvironment {
                 download: { pack, progress in try await voice.download(pack, clock: clock, progress: progress) },
                 delete: { try await voice.remove($0) },
                 sizeOnDisk: { voice.installedPacks.contains($0.id) ? Int($0.sizeBytes) : 0 },
-                prewarm: { _, _ in try? await clock.sleep(for: .milliseconds(voice.downloadMs / 3)) }
+                prewarm: { _, _ in try? await clock.sleep(for: .milliseconds(voice.downloadMs / 3)) },
+                speed: { _, _ in voice.speedFactor }
             )
         )
     }
@@ -162,6 +165,7 @@ final class LiveNeuralVoices {
     let host = SpeechEngineHost()
     let store: VoiceStore
     private var supertonic: SupertonicRenderer?
+    private var pocket: [String: PocketRenderer] = [:]
 
     init(modelStore: ModelStore = .shared) {
         let host = host
@@ -181,6 +185,11 @@ final class LiveNeuralVoices {
         try? await renderer.prewarm(voice: voice, language: language)
     }
 
+    func measureSpeed(_ voice: VoiceID, language: String) async -> Double? {
+        guard let renderer = renderer(for: voice) as? PocketRenderer else { return nil }
+        return try? await renderer.measureSpeed(voice: voice, language: language)
+    }
+
     func renderer(for voice: VoiceID) -> (any SpeechRenderer)? {
         guard let pack = VoiceCatalog.pack(for: voice), store.isInstalled(pack) else { return nil }
         switch pack.engine {
@@ -193,7 +202,15 @@ final class LiveNeuralVoices {
             }
             supertonic = made
             return made
-        case .apple, .pocket, .qwen:
+        case .pocket:
+            if let existing = pocket[pack.id] { return existing }
+            let store = store
+            let made = PocketRenderer(
+                pack: pack, host: host, voicesFolder: store.root.appendingPathComponent("FluidInference", isDirectory: true)
+            ) { store.isInstalled(pack) }
+            pocket[pack.id] = made
+            return made
+        case .apple, .qwen:
             return nil
         }
     }
@@ -252,6 +269,7 @@ final class MockVoiceSettings {
     private(set) var downloadStarts: [String] = []
     private(set) var downloadMs = 2_000
     private(set) var downloadMode = DownloadMode.succeed
+    private(set) var speedFactor = 0.4
     /// Off until a test or the bridge configures the mock store, so a plain test sandbox offers Apple voices alone.
     private(set) var offersDownloads = false
     var languages = MockVoiceSettings.defaultLanguages
@@ -318,9 +336,10 @@ final class MockVoiceSettings {
         installedPacks.insert(pack.id)
     }
 
-    func configureDownload(durationMs: Int, mode: DownloadMode) {
+    func configureDownload(durationMs: Int, mode: DownloadMode, speedFactor: Double = 0.4) {
         downloadMs = max(10, durationMs)
         downloadMode = mode
+        self.speedFactor = speedFactor
         offersDownloads = true
     }
 
@@ -346,6 +365,7 @@ final class MockVoiceSettings {
         downloadStarts = []
         downloadMs = 2_000
         downloadMode = .succeed
+        speedFactor = 0.4
         offersDownloads = false
         msPerUnit = Self.defaultMsPerUnit
         failAtUnit = nil

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Dev-only, never run in a gate. Downloads Supertonic into a temporary store, renders every bundled
-# preview clip with the app's renderer, and deletes the store. Needs the network and about 175 MB.
+# Dev-only, never run in a gate. Downloads the readable voice packs into a temporary store, renders every
+# bundled preview clip with the app's renderers, and deletes the store. Needs the network and about 1.7 GB.
+# PAROLA_VOICE_PREVIEWS_PACKS=a,b limits the packs; PAROLA_VOICE_PREVIEWS_ROOT=<dir> reuses (and keeps) a store.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

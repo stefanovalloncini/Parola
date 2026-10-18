@@ -17964,6 +17964,28 @@
         }
       }
     },
+    "Test Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripeti il test"
+          }
+        }
+      }
+    },
+    "Testing the speed…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test di velocità in corso…"
+          }
+        }
+      }
+    },
     "That isn't a web address.": {
       "extractionState": "manual",
       "localizations": {
@@ -18103,6 +18125,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo questa cartella"
+          }
+        }
+      }
+    },
+    "Too slow on this Mac for reading aloud.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troppo lenta su questo Mac per la lettura ad alta voce."
           }
         }
       }

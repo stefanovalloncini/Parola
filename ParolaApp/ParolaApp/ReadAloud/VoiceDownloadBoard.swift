@@ -52,6 +52,8 @@ final class VoiceDownloadBoard {
     private(set) var installed: [Installed] = []
     private(set) var deleting: Set<String> = []
     private(set) var deleteFailure: String?
+    private(set) var speeds: [String: Double] = [:]
+    private(set) var testing: Set<String> = []
     var acknowledgement: Acknowledgement?
 
     @ObservationIgnored var task: Task<Void, Never>?
@@ -90,6 +92,23 @@ final class VoiceDownloadBoard {
         job = nil
         progress = 0
         task = nil
+    }
+
+    func setSpeeds(_ speeds: [String: Double]) {
+        self.speeds = speeds
+    }
+
+    func record(speed: Double?, for pack: String) {
+        speeds[pack] = speed
+    }
+
+    func setTesting(_ pack: String, to isTesting: Bool) {
+        if isTesting { testing.insert(pack) } else { testing.remove(pack) }
+    }
+
+    func isTooSlow(_ pack: VoicePack) -> Bool {
+        guard let limit = pack.maxRealTimeFactor, let speed = speeds[pack.id] else { return false }
+        return speed > limit
     }
 
     func setInstalled(_ packs: [Installed]) {

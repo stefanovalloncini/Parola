@@ -519,6 +519,16 @@ public actor ReadAloudSession {
         await held.releaseEngine()
     }
 
+    /// A preview of another pack needs the engine this paused reading holds; the reading takes it back on resume.
+    public func yieldEngine(toPreviewOf previewVoice: VoiceID) async {
+        guard phase == .paused || isSuperseded, VoiceCatalog.pack(for: voice)?.id != VoiceCatalog.pack(for: previewVoice)?.id else { return }
+        holdRelease?.cancel()
+        holdRelease = nil
+        guard let held = heldRenderer else { return }
+        heldRenderer = nil
+        await held.releaseEngine()
+    }
+
     private func restoreHold() async {
         holdRelease?.cancel()
         holdRelease = nil
@@ -807,7 +817,7 @@ public actor ReadAloudSession {
     }
 }
 
-private extension Duration {
+extension Duration {
     var secondsValue: Double {
         Double(components.seconds) + Double(components.attoseconds) / 1e18
     }

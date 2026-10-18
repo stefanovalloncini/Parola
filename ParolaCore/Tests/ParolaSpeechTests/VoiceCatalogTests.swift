@@ -113,7 +113,7 @@ struct VoiceCatalogTests {
     func pocketLayout() throws {
         let languages: [(String, PocketTtsLanguage)] = [
             ("pocket-tts-italian", .italian), ("pocket-tts-english", .english), ("pocket-tts-spanish", .spanish),
-            ("pocket-tts-german", .german), ("pocket-tts-portuguese", .portuguese),
+            ("pocket-tts-german", .german), ("pocket-tts-portuguese", .portuguese), ("pocket-tts-french", .french24L),
         ]
         #expect(VoiceCatalog.pocketPacks.map(\.id) == languages.map(\.0))
         for (id, language) in languages {
@@ -160,11 +160,14 @@ struct VoiceCatalogTests {
 
 @Suite("Voice readiness and previews")
 struct VoiceReadinessTests {
-    @Test("only Supertonic has a renderer today, so Pocket's cards stay hidden")
+    @Test("Supertonic and the six Pocket packs are readable; only 24-layer French has a speed limit")
     func readablePacks() {
-        #expect(VoiceCatalog.readablePacks.map(\.id) == ["supertonic-3"])
-        #expect(VoiceCatalog.pocketPacks.allSatisfy { !$0.hasRenderer })
+        #expect(VoiceCatalog.readablePacks.map(\.id) == [
+            "supertonic-3", "pocket-tts-italian", "pocket-tts-english", "pocket-tts-spanish", "pocket-tts-german", "pocket-tts-portuguese",
+            "pocket-tts-french",
+        ])
         #expect(!VoiceCatalog.apple.hasRenderer)
+        #expect(VoiceCatalog.pocketPacks.map(\.maxRealTimeFactor) == [nil, nil, nil, nil, nil, 0.9])
     }
 
     @Test("every Supertonic voice and preview language has a bundled clip, within the size budget")
@@ -193,11 +196,26 @@ struct VoiceReadinessTests {
         #expect(clip.url.lastPathComponent == "supertonic-M1-en.m4a")
     }
 
-    @Test("Apple voices and unbundled packs have no clip")
-    func noClip() throws {
-        #expect(VoicePreviews.clip(for: .appleAutomatic, language: "en") == nil)
+    @Test("every Pocket voice has a clip in its own language, and none in English for another language's voice")
+    func pocketClips() throws {
+        var total = 0
+        for pack in VoiceCatalog.pocketPacks {
+            for (language, options) in pack.voicesByLanguage {
+                for option in options {
+                    let clip = try #require(VoicePreviews.clip(for: option.id, language: language), Comment(rawValue: option.id.rawValue))
+                    #expect(clip.language == language && !clip.isEnglishFallback)
+                    total += (try FileManager.default.attributesOfItem(atPath: clip.url.path)[.size] as? Int) ?? 0
+                }
+            }
+        }
+        #expect(total > 0 && total <= 1_000_000)
         let giovanni = try #require(VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni"))
-        #expect(VoicePreviews.clip(for: giovanni, language: "it") == nil)
+        #expect(VoicePreviews.clip(for: giovanni, language: "ko") == nil)
+    }
+
+    @Test("Apple voices have no clip")
+    func noClip() {
+        #expect(VoicePreviews.clip(for: .appleAutomatic, language: "en") == nil)
     }
 
     @Test("the clip sentences carry no digits")

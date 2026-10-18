@@ -307,12 +307,13 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "configureMockVoiceDownload",
                 area: .test,
-                summary: "Test mode: sets how the mock voice store downloads: durationMs for the whole download, and mode succeed, failAt (fails once the progress reaches failAt, 0 to 1) or notEnoughSpace (refuses before any progress). Clear it with clearMocks scope speech.",
+                summary: "Test mode: sets how the mock voice store downloads: durationMs for the whole download, and mode succeed, failAt (fails once the progress reaches failAt, 0 to 1) or notEnoughSpace (refuses before any progress); speedFactor is what the speed check of a pack with a speed limit measures. Clear it with clearMocks scope speech.",
                 kind: .mutating,
                 args: [
                     .init(name: "durationMs", kind: .integer, required: false, summary: "Length of the download", defaultValue: .int(2_000)),
                     .init(name: "mode", kind: .string(enum: ["succeed", "failAt", "notEnoughSpace"]), required: false, summary: "How it ends", defaultValue: .string("succeed")),
                     .init(name: "failAt", kind: .double, required: false, summary: "With failAt: the progress that fails, 0 to 1", defaultValue: .double(0.5)),
+                    .init(name: "speedFactor", kind: .double, required: false, summary: "The render time over audio time the speed check of a pack with a limit (Pocket French) measures", defaultValue: .double(0.4)),
                 ],
                 handler: { args, ctx in
                     try requireTestMode(ctx)
@@ -325,7 +326,10 @@ extension ParolaAutomationServer {
                     case "notEnoughSpace": mode = .notEnoughSpace
                     default: mode = .succeed
                     }
-                    voice.configureDownload(durationMs: (try args.optionalInt("durationMs")) ?? 2_000, mode: mode)
+                    voice.configureDownload(
+                        durationMs: (try args.optionalInt("durationMs")) ?? 2_000, mode: mode,
+                        speedFactor: max((try args.optionalDouble("speedFactor")) ?? 0.4, 0)
+                    )
                     return .object(["durationMs": .int(voice.downloadMs), "mode": .string((try args.optionalString("mode")) ?? "succeed")])
                 }
             ),

@@ -40,12 +40,12 @@ struct ReadAloudVoicesTests {
         }
     }
 
-    @Test("every pack with a renderer offers its languages, installed or not, and Pocket stays hidden")
+    @Test("every pack with a renderer offers its languages, installed or not, Pocket's native voices first")
     func neuralOffersListPacksWithRenderers() {
-        #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1"])
-        #expect(ReadAloudVoices.neuralOffers(for: "en", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: []).map(\.id.rawValue) == ["pocket-tts-italian/giovanni", "supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "en", installed: []).map(\.id.rawValue) == ["pocket-tts-english/alba", "pocket-tts-english/michael", "supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "fr", installed: []).map(\.id.rawValue) == ["pocket-tts-french/estelle", "supertonic-3/F1", "supertonic-3/M1"])
         #expect(ReadAloudVoices.neuralOffers(for: "yue", installed: []).isEmpty)
-        #expect(ReadAloudVoices.neuralOffers(for: "it", installed: ["pocket-tts-italian"]).allSatisfy { $0.id.rawValue.hasPrefix("supertonic-3/") })
     }
 
     @Test("a managed Mac offers only the packs it already has")
@@ -211,18 +211,15 @@ struct ReadAloudVoicesTests {
         }
     }
 
-    @Test("Italian's badge goes to the first readable pack while Pocket has no renderer, and to Pocket once it has one")
+    @Test("Italian's badge is on Giovanni's pack, and moves to the first readable pack if Pocket has none")
     func recommendedFallsBack() {
         let pocket = VoiceCatalog.pocketPacks[0]
-        let live = VoicePack(
-            id: pocket.id, engine: pocket.engine, displayName: pocket.displayName, sizeBytes: pocket.sizeBytes, parts: pocket.parts,
-            voicesByLanguage: pocket.voicesByLanguage, licence: pocket.licence, supersededInstallDirectories: [], hasRenderer: true
-        )
-        #expect(ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it"))
-        #expect(!ReadAloudVoices.isRecommended(pocket, for: "it"))
-        #expect(ReadAloudVoices.isRecommended(live, for: "it", readable: [live, VoiceCatalog.supertonic]))
-        #expect(!ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it", readable: [live, VoiceCatalog.supertonic]))
+        #expect(ReadAloudVoices.isRecommended(pocket, for: "it"))
+        #expect(!ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it"))
+        #expect(ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it", readable: [VoiceCatalog.supertonic]))
+        #expect(!ReadAloudVoices.isRecommended(pocket, for: "it", readable: [VoiceCatalog.supertonic]))
         #expect(ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "en"))
+        #expect(!ReadAloudVoices.isRecommended(VoiceCatalog.pocketPacks[1], for: "en"))
     }
 
     @Test("Supertonic's styles read Female 1 to Male 5 everywhere, and a named voice keeps its name")

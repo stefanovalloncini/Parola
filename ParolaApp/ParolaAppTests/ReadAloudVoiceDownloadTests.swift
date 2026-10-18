@@ -233,4 +233,63 @@ struct ReadAloudVoiceDownloadTests {
         let italian = ReadAloudVoices.neuralPreview(language: "it-IT")
         #expect(italian.language == "it" && !italian.isEnglishFallback)
     }
+
+    private let estelle = VoiceID.neural(pack: "pocket-tts-french", voice: "estelle")!
+
+    @Test("a pack with a speed limit that renders too slowly stays installed but unused, and a faster retest frees it")
+    func tooSlowPack() async {
+        let model = makeModel()
+        load(model, language: "fr")
+        model.readAloud.mockVoice?.configureDownload(durationMs: 20, mode: .succeed, speedFactor: 1.2)
+        let french = VoiceCatalog.pocketPacks[5]
+
+        model.downloadVoice(estelle, for: "fr")
+        await model.awaitVoiceDownload()
+
+        #expect(model.readAloud.appleInventory.installedPacks.contains(french.id))
+        #expect(model.voiceDownloads.isTooSlow(french))
+        #expect(model.readAloudVoices.isEmpty)
+        #expect(model.readAloud.pendingVoices.isEmpty)
+
+        model.readAloud.mockVoice?.configureDownload(durationMs: 20, mode: .succeed, speedFactor: 0.5)
+        await model.testVoiceSpeedAgain(french)
+        #expect(!model.voiceDownloads.isTooSlow(french))
+        #expect(model.voiceDownloads.speeds[french.id] == 0.5)
+        #expect(AppModel.storedVoiceSpeeds(in: model.defaults)[french.id] == 0.5)
+    }
+
+    @Test("a pack with a speed limit that keeps up is used as soon as it is ready")
+    func fastEnoughPack() async {
+        let model = makeModel()
+        load(model, language: "fr")
+        model.readAloud.mockVoice?.configureDownload(durationMs: 20, mode: .succeed, speedFactor: 0.5)
+
+        model.downloadVoice(estelle, for: "fr")
+        await model.awaitVoiceDownload()
+
+        #expect(model.readAloudVoices["fr"] == estelle)
+        #expect(!model.voiceDownloads.isTooSlow(VoiceCatalog.pocketPacks[5]))
+    }
+
+    @Test("a preview of another pack takes the engine from a paused reading, which gets it back on resume")
+    func previewTakesEngineFromPausedReading() async {
+        let model = makeModel()
+        load(model)
+        let giovanni = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
+        model.readAloud.mockVoice?.installPack("supertonic-3")
+        model.readAloud.mockVoice?.installPack("pocket-tts-italian")
+        model.readAloud.refreshVoices()
+        await model.readAloud(ReadAloudRequest(kind: .transcript), using: supertonic)
+        await waitUntil { model.readAloud.state == .reading }
+        let reader = model.readAloud.neuralVoices.renderer(supertonic) as? MockSpeechRenderer
+        #expect(await reader?.isHeld == true)
+
+        #expect(await model.previewVoice(giovanni, language: "it"))
+        #expect(await reader?.isHeld == false)
+
+        await model.readAloud.stopPreview()
+        _ = await model.readAloud.resume()
+        #expect(await reader?.isHeld == true)
+        await model.stopReading()
+    }
 }

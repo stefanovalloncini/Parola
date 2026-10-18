@@ -1335,6 +1335,7 @@ final class AppModel {
         let storedRate = readDouble("readAloudRate", default: 1)
         self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : 1
         self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: "readAloudVoices"))
+        self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
         self.initialPrompt = defaults.string(forKey: "initialPrompt") ?? ""
         self.diarize = defaults.bool(forKey: "diarize")
         self.expectedSpeakersRaw = defaults.integer(forKey: "expectedSpeakersRaw")
