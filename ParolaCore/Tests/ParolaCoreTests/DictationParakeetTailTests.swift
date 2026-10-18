@@ -20,6 +20,14 @@ struct DictationParakeetTailTests {
         private let callback = OSAllocatedUnfairLock<(@Sendable ([Float]) -> Bool)?>(initialState: nil)
         func install(_ new: @escaping @Sendable ([Float]) -> Bool) { callback.withLock { $0 = new } }
         var installed: Bool { callback.withLock { $0 != nil } }
+        func pushNumberedSeconds(_ count: Int) {
+            let handler = callback.withLock { $0 }
+            let chunk = (0..<count).flatMap { second in
+                [Float](repeating: Float(second + 1) / 100, count: DictationParakeetTailTests.sampleRate)
+            }
+            handler?(chunk)
+        }
+
         func push(seconds: Double) {
             let handler = callback.withLock { $0 }
             _ = handler?([Float](repeating: 0.1, count: Int(seconds * Double(DictationParakeetTailTests.sampleRate))))
@@ -127,5 +135,53 @@ struct DictationParakeetTailTests {
 
         #expect(decodes.withLock { $0 } == 1)
         #expect(confirmed.withLock { $0 } == ["hello."], "the held words are promoted without another decode")
+    }
+
+    @Test("20 s of speech waiting for the first decode keep their start for dictation, and captions may drop it")
+    func backlogKeepsTheStartOfADictation() async throws {
+        for (purpose, keepsStart) in [(StreamingPurpose.dictation, true), (.captions, false)] {
+            let confirmed = OSAllocatedUnfairLock<[String]>(initialState: [])
+            let decodes = OSAllocatedUnfairLock(initialState: 0)
+            let decoder = ParakeetStreamingDecoder.decoder(
+                options: TranscriptionOptions(model: "nvidia_parakeet-tdt-0.6b-v3", language: "en"),
+                clampsToModelWindow: purpose != .dictation
+            ) { samples in
+                decodes.withLock { $0 += 1 }
+                let seconds = samples.count / Self.sampleRate
+                return Self.asr((0..<seconds).map { index in
+                    let second = Int((samples[index * Self.sampleRate] * 100).rounded()) - 1
+                    return Self.token(" w\(second)", Double(index), Double(index) + 0.5)
+                })
+            }
+            var configuration = StreamingTranscriptionSession.loopConfiguration(
+                engine: .parakeet, wantsConfirmedAudio: false, waitsForModelOnStop: false, purpose: purpose
+            )
+            configuration.useVAD = false
+            let mic = Mic()
+            let loop = StreamingRealtimeLoop(
+                configuration: configuration,
+                decodingOptions: decoder.options,
+                dependencies: .init(
+                    requestPermission: { true },
+                    startCapture: { mic.install($0) },
+                    stopCapture: {},
+                    transcribe: decoder.transcribe,
+                    tick: { try await Task.sleep(nanoseconds: 200_000) }
+                ),
+                onPartial: { _ in },
+                onEnergy: { _ in },
+                onConfirmed: { batch in confirmed.withLock { $0.append(contentsOf: batch.segments.map(\.text)) } }
+            )
+            let run = Task { await loop.run() }
+            #expect(await Self.eventually { mic.installed })
+            mic.pushNumberedSeconds(20)
+            #expect(await Self.eventually { decodes.withLock { $0 } >= 1 })
+            await loop.stop()
+            _ = await run.value
+
+            let words = confirmed.withLock { $0 }.joined(separator: " ")
+            #expect(words.contains("w0") == keepsStart, "\(purpose): \(words)")
+            #expect(words.contains("w19"), "\(purpose): the end is always there")
+        }
     }
 }

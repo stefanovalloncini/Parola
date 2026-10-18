@@ -337,7 +337,7 @@ extension AppModel {
         } else if !useStreaming {
             warnings.append(String(localized: "Streaming is off in General settings, so dictation shows no live preview."))
         }
-        if let variant, !isInstalled {
+        if let variant, !isInstalled, !(variant.engineID == .parakeet && whisperFallbackInstalled) {
             warnings.append(String(localized: "\(label) isn't installed. The first dictation press downloads \(AppFormat.byteSize(variant.sizeBytes))."))
         }
         return warnings

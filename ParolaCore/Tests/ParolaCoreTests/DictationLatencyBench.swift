@@ -6,8 +6,7 @@ import os
 
 private let benchEnvironment = ProcessInfo.processInfo.environment
 
-/// Release-to-text on Parakeet: the streaming tail decode against recording a file and transcribing it after the release.
-/// Runs only with PAROLA_B5_BENCH=1, PAROLA_B5_STORE (a models folder), PAROLA_B5_WAV (16 kHz speech) and PAROLA_B5_OUT.
+/// Release-to-text on Parakeet, streaming tail against file after release; runs only with PAROLA_B5_BENCH=1, PAROLA_B5_STORE (a models folder), PAROLA_B5_WAV (16 kHz speech) and PAROLA_B5_OUT.
 @Suite("Dictation release latency bench", .serialized, .enabled(if: benchEnvironment["PAROLA_B5_BENCH"] != nil))
 struct DictationLatencyBench {
     private static let sampleRate = 16_000

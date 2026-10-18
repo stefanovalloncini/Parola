@@ -844,7 +844,12 @@ final class AppModel {
             }
         }
     }
-    private var selectedLanguageRaw: String = "" { didSet { defaults.set(selectedLanguageRaw, forKey: "selectedLanguageRaw") } }
+    private var selectedLanguageRaw: String = "" {
+        didSet {
+            defaults.set(selectedLanguageRaw, forKey: "selectedLanguageRaw")
+            if !isReloadingSettings { applyDictationModelChange() }
+        }
+    }
     var translate: Bool = false { didSet { defaults.set(translate, forKey: "translate") } }
 
     /// What Apple Speech says it can transcribe; nil until its language list is first opened.
@@ -2869,6 +2874,7 @@ final class AppModel {
     func finishModelDownload() {
         if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
+        applyDictationModelChange()
         if watchedLanePausedAt != nil { resumeWatchedLane() }
     }
 

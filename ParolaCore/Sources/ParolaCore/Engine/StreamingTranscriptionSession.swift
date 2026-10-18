@@ -40,7 +40,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     public let modelStore: ModelStore
     nonisolated let source: CaptionSource
-    nonisolated let purpose: StreamingPurpose
+    public nonisolated let purpose: StreamingPurpose
     nonisolated var deviceUID: String? { source.deviceUID }
     public nonisolated let levelMeter = LevelMeter()
 
@@ -105,7 +105,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         modelCache: StreamingModelCache,
         decodeSlot: StreamingDecodeSlot? = nil,
         capture: (@Sendable (CaptionSource) -> CaptionCapture)? = nil,
-        makeDecoder: @escaping MakeDecoder = StreamingTranscriptionSession.decoder(over:options:),
+        makeDecoder: MakeDecoder? = nil,
         clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.modelStore = modelStore
@@ -116,7 +116,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         self.modelCache = modelCache
         self.decodeSlot = decodeSlot
         self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock) }
-        self.makeDecoder = makeDecoder
+        self.makeDecoder = makeDecoder ?? { lease, options in try Self.decoder(over: lease, options: options, purpose: purpose) }
         self.clock = clock
     }
 
@@ -198,7 +198,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         ) { [modelCache, modelStore] sink, confirmed in
             StreamingRealtimeLoop(
                 configuration: Self.loopConfiguration(
-                    engine: engine, wantsConfirmedAudio: speakerLabeler != nil, waitsForModelOnStop: waitsForModelOnStop
+                    engine: engine, wantsConfirmedAudio: speakerLabeler != nil, waitsForModelOnStop: waitsForModelOnStop,
+                    purpose: purpose
                 ),
                 dependencies: .init(
                     requestPermission: capture.requestPermission,
@@ -240,7 +241,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     }
 
     static func loopConfiguration(
-        engine: EngineID, wantsConfirmedAudio: Bool, waitsForModelOnStop: Bool
+        engine: EngineID, wantsConfirmedAudio: Bool, waitsForModelOnStop: Bool, purpose: StreamingPurpose = .captions
     ) -> StreamingRealtimeLoop.Configuration {
         var configuration = StreamingRealtimeLoop.Configuration(
             wantsConfirmedAudio: wantsConfirmedAudio, waitsForModelOnStop: waitsForModelOnStop
@@ -248,7 +249,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         if engine == .parakeet {
             configuration.requiredSegmentsForConfirmation = 1
             configuration.forceConfirmAfterSeconds = 8
-            configuration.maxDecodeSeconds = 15
+            configuration.maxDecodeSeconds = purpose == .dictation ? nil : 15
             configuration.leftContextSeconds = 2
             configuration.purgePadSeconds = 3.5
             configuration.heldSegmentBackoffSeconds = 0.08
@@ -290,11 +291,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     }
 
     static func decoder(
-        over lease: StreamingModelLease, options: TranscriptionOptions
+        over lease: StreamingModelLease, options: TranscriptionOptions, purpose: StreamingPurpose
     ) throws -> StreamingRealtimeLoop.Decoder {
         switch lease.payload {
         case .whisper: try whisperDecoder(over: lease, options: options)
-        case .parakeet: try ParakeetStreamingDecoder.over(lease: lease, options: options)
+        case .parakeet: try ParakeetStreamingDecoder.over(lease: lease, options: options, clampsToModelWindow: purpose != .dictation)
         }
     }
 

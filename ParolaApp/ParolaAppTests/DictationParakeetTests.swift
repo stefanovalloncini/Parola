@@ -120,6 +120,15 @@ struct DictationParakeetTests {
         await recorder.stopAndDiscard()
     }
 
+    @Test("streaming off, an unsupported language and no Whisper: the press fails before the mic opens")
+    func fallbackRejectsBeforeTheMic() async {
+        let spy = OptionsSpy()
+        let recorder = recorder(model: Self.v2, language: "it", streaming: false, installed: [], spy: spy)
+
+        await #expect(throws: (any Error).self) { try await recorder.start() }
+        #expect(await spy.started.isEmpty)
+    }
+
     @Test("Auto stays on Parakeet")
     func autoStaysOnParakeet() async throws {
         let spy = OptionsSpy()
@@ -144,6 +153,10 @@ struct DictationParakeetTests {
         #expect(warnings(Self.v2, "it", fallback: true) == [line])
         #expect(warnings(Self.v3, "ja", fallback: true).count == 1)
         #expect(warnings(Self.v2, "it", fallback: false).contains { $0.contains("English-only") }, "no Whisper to promise")
+        let notInstalled = AppModel.dictationModelWarnings(
+            model: Self.v2, useStreaming: true, language: "it", isInstalled: false, whisperFallbackInstalled: true
+        )
+        #expect(notInstalled == [line], "Whisper runs, so no Parakeet download is promised")
         #expect(warnings(Self.v3, "it", fallback: true).isEmpty)
         #expect(warnings(Self.v3, nil, fallback: false).isEmpty)
         #expect(warnings(Self.v2, nil, fallback: false).isEmpty, "Parakeet streams now, so no 'after processing' note")

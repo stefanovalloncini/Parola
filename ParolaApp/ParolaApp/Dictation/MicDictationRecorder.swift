@@ -405,8 +405,18 @@ private actor MicTake {
         return confirmed + " " + streamingPartial
     }
 
+    private func rejectLanguageBeforeCapture() throws {
+        guard let model = effectiveModel, let language = effectiveLanguage,
+              ModelCatalog.variant(id: model)?.engineID == .parakeet,
+              ModelCatalog.staticCapabilities(forID: model)?.supportedLanguages.allows(language) == false
+        else { return }
+        let label = ModelCatalog.variant(id: model)?.displayName ?? model
+        throw ParolaError.unsupportedForEngine("\(label) does not support \"\(language)\"")
+    }
+
     private func startFallback() async throws {
         guard fallbackSource == nil else { return }
+        try rejectLanguageBeforeCapture()
         if let model = effectiveModel {
             let warm = warmFallbackModel
             Task { await warm(model) }

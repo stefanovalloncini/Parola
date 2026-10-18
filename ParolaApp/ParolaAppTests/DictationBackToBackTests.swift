@@ -338,6 +338,7 @@ struct DictationContextScopeTests {
         ) as? StreamingTranscriptionSession
 
         #expect(session?.decodesThrough(serializer) == true)
+        #expect(session?.purpose == .dictation)
     }
 
     @Test("one recorder hands every take the same decode serializer, and another recorder its own")
