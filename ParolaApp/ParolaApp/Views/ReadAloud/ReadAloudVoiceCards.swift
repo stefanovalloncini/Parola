@@ -167,6 +167,12 @@ private struct NeuralVoiceCard: View {
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            if pack.maxRealTimeFactor != nil {
+                Text("The first load takes about two minutes.")
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .axLeaf("Text.FirstLoad.\(pack.id)")
+            }
             credit
             if options.count > 1 {
                 Picker("Voice", selection: pickerSelection) {

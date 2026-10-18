@@ -1,6 +1,7 @@
 import FluidAudio
 import Foundation
 import ParolaCore
+import os
 
 /// One run of samples from a Pocket session, tagged with the enqueued text it belongs to.
 struct PocketFrame: Sendable {
@@ -86,6 +87,26 @@ struct PocketOrdinals: Equatable {
     }
 }
 
+/// Drops frames of a silent stall past `silentFramesKept` and remembers the loudest frame seen, so a render that never spoke can be retried.
+final class PocketFrameGate: @unchecked Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: (silentRun: 0, peak: Float(0)))
+
+    var peak: Float { state.withLock { $0.peak } }
+
+    func admits(_ frame: PocketFrame) -> Bool {
+        let framePeak = frame.samples.reduce(Float(0)) { max($0, abs($1)) }
+        return state.withLock { state in
+            state.peak = max(state.peak, framePeak)
+            guard framePeak < PocketRenderer.silentPeak else {
+                state.silentRun = 0
+                return true
+            }
+            state.silentRun += 1
+            return state.silentRun <= PocketRenderer.silentFramesKept
+        }
+    }
+}
+
 /// Reads aloud with one Pocket TTS language pack: a native voice, 24 kHz mono out. The model comes from the
 /// engine host; a render opens a session on it, enqueues the text, finishes it and streams the frames.
 public actor PocketRenderer: EngineHolding {
@@ -98,8 +119,10 @@ public actor PocketRenderer: EngineHolding {
 
     typealias Loader = @Sendable () async throws -> any PocketBackend
 
-    /// About 40 of the 50 tokens FluidAudio puts in one chunk, so a unit is one chunk and one first-frame wait.
-    static let unitCharacters = 120
+    static let unitCharacters = 400
+    static let silentPeak: Float = 0.003
+    static let silentFramesKept = 10
+    static let dropoutPeak: Float = 0.05
 
     static let languages: [String: PocketTtsLanguage] = [
         "pocket-tts-italian": .italian,
@@ -127,6 +150,7 @@ public actor PocketRenderer: EngineHolding {
     private let load: Loader
     private let languageCode: String
     private let defaultVoice: String
+    private let voiceNames: Set<String>
     private var current: Task<Result<Void, any Error>, Never>?
     private var activeSession: (any PocketVoiceSession)?
     private var held: SpeechEngineHost.Lease?
@@ -147,6 +171,10 @@ public actor PocketRenderer: EngineHolding {
         self.packID = pack.id
         self.languageCode = code
         self.defaultVoice = voice
+        self.voiceNames = Set(pack.voicesByLanguage.values.joined().compactMap { option -> String? in
+            guard case .neural(_, let name) = option.id.kind else { return nil }
+            return name
+        })
         self.capabilities = SpeechRendererCapabilities(
             languages: [code],
             expandsNumbers: false,
@@ -290,17 +318,25 @@ public actor PocketRenderer: EngineHolding {
         var session: (any PocketVoiceSession)?
         do {
             guard let backend = lease.engine as? any PocketBackend else { throw Failure.notInstalled }
-            let opened = try await backend.makeSession(voice: voice)
-            session = opened
-            activeSession = opened
-            for text in texts { opened.enqueue(text) }
-            opened.finish()
-            try Task.checkCancellation()
-            try await opened.forEachFrame { frame in
-                deliver(frame)
-                return !stopAfterFirstFrame
+            var attempts = 0
+            while true {
+                attempts += 1
+                let opened = try await backend.makeSession(voice: voice)
+                session = opened
+                activeSession = opened
+                for text in texts { opened.enqueue(text) }
+                opened.finish()
+                try Task.checkCancellation()
+                let gate = PocketFrameGate()
+                try await opened.forEachFrame { frame in
+                    guard gate.admits(frame) else { return true }
+                    deliver(frame)
+                    return !stopAfterFirstFrame
+                }
+                try Task.checkCancellation()
+                await opened.cancel()
+                guard !stopAfterFirstFrame, attempts == 1, gate.peak < Self.dropoutPeak else { break }
             }
-            try Task.checkCancellation()
         } catch {
             await settle(session, lease)
             throw error
@@ -340,7 +376,9 @@ public actor PocketRenderer: EngineHolding {
     }
 
     private func voiceName(of voice: VoiceID) throws -> String {
-        guard case .neural(let pack, let name) = voice.kind, pack == packID else { throw Failure.notAPocketVoice }
+        guard case .neural(let pack, let name) = voice.kind, pack == packID, voiceNames.contains(name) else {
+            throw Failure.notAPocketVoice
+        }
         return name
     }
 

@@ -143,6 +143,7 @@ public actor ReadAloudSession {
     private var holdRelease: Task<Void, Never>?
     private var wantsHold = false
     private var holdIsStale = false
+    private var isEngineYielded = false
 
     private var playedBefore: Duration = .zero
     private var playingSince: Duration?
@@ -187,6 +188,7 @@ public actor ReadAloudSession {
         }
         phase = .playing
         announce()
+        if isEngineYielded { await restoreHold() }
         let playEpoch = epoch
         await subscribe(epoch: playEpoch)
         guard epoch == playEpoch, phase == .playing else { return }
@@ -294,6 +296,7 @@ public actor ReadAloudSession {
         await cancelsSettled()
         try await renderer.prewarm(voice: voice, language: language)
         wantsHold = renderer is any EngineHolding
+        guard !isEngineYielded else { return }
         try await holdEngine()
         if phase == .ended { await releaseHold() }
     }
@@ -521,17 +524,19 @@ public actor ReadAloudSession {
 
     /// A preview of another pack needs the engine this paused reading holds; the reading takes it back on resume.
     public func yieldEngine(toPreviewOf previewVoice: VoiceID) async {
-        guard phase == .paused || isSuperseded, VoiceCatalog.pack(for: voice)?.id != VoiceCatalog.pack(for: previewVoice)?.id else { return }
+        guard phase == .ready || phase == .paused || isSuperseded, VoiceCatalog.pack(for: voice)?.id != VoiceCatalog.pack(for: previewVoice)?.id else { return }
         holdRelease?.cancel()
         holdRelease = nil
         guard let held = heldRenderer else { return }
         heldRenderer = nil
+        isEngineYielded = true
         await held.releaseEngine()
     }
 
     private func restoreHold() async {
         holdRelease?.cancel()
         holdRelease = nil
+        isEngineYielded = false
         guard wantsHold, heldRenderer == nil else { return }
         try? await holdEngine()
         if phase == .ended {

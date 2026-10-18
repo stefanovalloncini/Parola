@@ -18030,6 +18030,17 @@
         }
       }
     },
+    "The first load takes about two minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il primo caricamento richiede circa due minuti."
+          }
+        }
+      }
+    },
     "The plugin answered, but it didn't accept the API key.": {
       "extractionState": "manual",
       "localizations": {

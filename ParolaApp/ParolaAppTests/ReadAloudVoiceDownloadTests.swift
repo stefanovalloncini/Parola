@@ -256,6 +256,10 @@ struct ReadAloudVoiceDownloadTests {
         #expect(!model.voiceDownloads.isTooSlow(french))
         #expect(model.voiceDownloads.speeds[french.id] == 0.5)
         #expect(AppModel.storedVoiceSpeeds(in: model.defaults)[french.id] == 0.5)
+
+        await model.deleteVoicePack(french.id)
+        #expect(model.voiceDownloads.speeds[french.id] == nil)
+        #expect(AppModel.storedVoiceSpeeds(in: model.defaults)[french.id] == nil)
     }
 
     @Test("a pack with a speed limit that keeps up is used as soon as it is ready")

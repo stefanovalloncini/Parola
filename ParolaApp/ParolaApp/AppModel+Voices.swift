@@ -144,6 +144,13 @@ extension AppModel {
         voiceDownloads.setTesting(pack.id, to: false)
     }
 
+    private func forgetVoiceSpeed(of pack: String) {
+        var stored = Self.storedVoiceSpeedEntries(in: defaults)
+        stored[Self.voiceSpeedKey(pack)] = nil
+        defaults.set(stored, forKey: Self.voiceSpeedsKey)
+        voiceDownloads.record(speed: nil, for: pack)
+    }
+
     private static func voiceSpeedKey(_ pack: String) -> String {
         "\(pack)@\(ProcessInfo.processInfo.operatingSystemVersionString)"
     }
@@ -177,6 +184,7 @@ extension AppModel {
         voiceDownloads.beginDeleting(id)
         do {
             try await readAloud.neuralVoices.delete(pack)
+            forgetVoiceSpeed(of: id)
             voiceDownloads.endDeleting(id)
         } catch {
             voiceDownloads.endDeleting(id, failure: String(localized: "Couldn't delete \(pack.displayName)."))

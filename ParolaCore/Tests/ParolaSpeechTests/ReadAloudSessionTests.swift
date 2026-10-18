@@ -639,6 +639,24 @@ struct ReadAloudSessionTests {
         #expect(!(await h.renderer.isHeld))
     }
 
+    @Test("a reading that never started lets its engine go to a preview, a later prewarm doesn't take it back, and play does")
+    func previewTakesTheEngineBeforePlay() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 3))
+        try await h.session.prewarm()
+        #expect(await h.renderer.isHeld)
+        let pocket = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
+
+        await h.session.yieldEngine(toPreviewOf: pocket)
+        #expect(!(await h.renderer.isHeld))
+        try await h.session.prewarm()
+        #expect(!(await h.renderer.isHeld))
+
+        await h.session.play()
+        #expect(await h.renderer.isHeld)
+        await h.session.stop()
+        #expect(!(await h.renderer.isHeld))
+    }
+
     @Test("switching renderers moves the hold to the new one and frees the old one")
     func switchMovesHold() async throws {
         let h = harness(Array(repeating: sentence(100), count: 4))

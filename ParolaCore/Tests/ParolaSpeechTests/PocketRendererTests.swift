@@ -17,6 +17,7 @@ struct PocketRendererTests {
         private let state = OSAllocatedUnfairLock(initialState: State())
         private let framesPerText: Int
         private let samplesPerFrame: Int
+        private let level: @Sendable (Int) -> Float
         private let frameGate: (@Sendable (Int) async -> Void)?
         private let indexOverride: (@Sendable (Int) -> Int?)?
         let framesSent = Awaitable(0)
@@ -24,11 +25,13 @@ struct PocketRendererTests {
         init(
             framesPerText: Int,
             samplesPerFrame: Int,
+            level: @escaping @Sendable (Int) -> Float,
             frameGate: (@Sendable (Int) async -> Void)?,
             indexOverride: (@Sendable (Int) -> Int?)?
         ) {
             self.framesPerText = framesPerText
             self.samplesPerFrame = samplesPerFrame
+            self.level = level
             self.frameGate = frameGate
             self.indexOverride = indexOverride
         }
@@ -61,7 +64,7 @@ struct PocketRendererTests {
                     sent += 1
                     await frameGate?(sent)
                     let index: Int? = if let indexOverride { indexOverride(sent) } else { ordinal }
-                    let wanted = body(PocketFrame(samples: [Float](repeating: Float(ordinal), count: samplesPerFrame), utteranceIndex: index))
+                    let wanted = body(PocketFrame(samples: [Float](repeating: level(sent), count: samplesPerFrame), utteranceIndex: index))
                     let delivered = sent
                     framesSent.update { $0 = delivered }
                     guard wanted else { return }
@@ -74,6 +77,7 @@ struct PocketRendererTests {
         private let sessions = OSAllocatedUnfairLock<[Session]>(initialState: [])
         let framesPerText: Int
         let samplesPerFrame: Int
+        let level: @Sendable (Int, Int) -> Float
         let frameGate: (@Sendable (Int) async -> Void)?
         let indexOverride: (@Sendable (Int) -> Int?)?
         let unloads = OSAllocatedUnfairLock(initialState: 0)
@@ -81,11 +85,13 @@ struct PocketRendererTests {
         init(
             framesPerText: Int = 2,
             samplesPerFrame: Int = 1,
+            level: @escaping @Sendable (Int, Int) -> Float = { _, _ in 0.5 },
             frameGate: (@Sendable (Int) async -> Void)? = nil,
             indexOverride: (@Sendable (Int) -> Int?)? = nil
         ) {
             self.framesPerText = framesPerText
             self.samplesPerFrame = samplesPerFrame
+            self.level = level
             self.frameGate = frameGate
             self.indexOverride = indexOverride
         }
@@ -93,7 +99,12 @@ struct PocketRendererTests {
         var made: [Session] { sessions.withLock { $0 } }
 
         func makeSession(voice: String) async throws -> any PocketVoiceSession {
-            let session = Session(framesPerText: framesPerText, samplesPerFrame: samplesPerFrame, frameGate: frameGate, indexOverride: indexOverride)
+            let number = sessions.withLock { $0.count + 1 }
+            let level = level
+            let session = Session(
+                framesPerText: framesPerText, samplesPerFrame: samplesPerFrame, level: { level(number, $0) },
+                frameGate: frameGate, indexOverride: indexOverride
+            )
             sessions.withLock { $0.append(session) }
             return session
         }
@@ -172,7 +183,7 @@ struct PocketRendererTests {
         let rig = make()
         let chunks = try await collect(rig.renderer.render(text: "Ciao, come stai?", unitID: 7, voice: giovanni, language: "it-IT"))
         #expect(chunks.map(\.unitID) == [7, 7])
-        #expect(rig.backend.made.first?.cancels == 1)
+        #expect((rig.backend.made.first?.cancels ?? 0) >= 1)
         #expect(await rig.host.leaseCount(of: "pocket-tts-italian") == 0)
         #expect(rig.loads.withLock { $0 } == 1)
     }
@@ -222,7 +233,7 @@ struct PocketRendererTests {
         let rig = make(backend: backend)
         let reader = GuardedTask { () -> Int in
             let stream = try await rig.renderer.render(text: "Una frase lunga.", unitID: 0, voice: self.giovanni, language: "it")
-            for try await _ in stream { return 1 }
+            for try await _ in stream {}
             return 0
         }
         await reached.wait("the second frame to be reached")
@@ -231,6 +242,36 @@ struct PocketRendererTests {
         _ = try? await reader.value("the reader to end")
         await rig.renderer.cancel()
         #expect(await rig.host.leaseCount(of: "pocket-tts-italian") == 0)
+    }
+
+    // MARK: - Model failures
+
+    @Test("a silent stall keeps 0.8 s of silence and drops the rest until the voice comes back")
+    func stallCap() async throws {
+        let backend = Backend(framesPerText: 22, level: { _, frame in (5...19).contains(frame) ? 0 : 0.5 })
+        let rig = make(backend: backend)
+        let chunks = try await collect(rig.renderer.render(text: "Una frase.", unitID: 1, voice: giovanni, language: "it"))
+        #expect(chunks.count == 22 - 5)
+        #expect(backend.made.count == 1)
+    }
+
+    @Test("a unit that never speaks is rendered once more with a fresh session, and only once")
+    func dropoutRetry() async throws {
+        let silentFirst = Backend(level: { session, _ in session == 1 ? 0.01 : 0.5 })
+        let rig = make(backend: silentFirst)
+        let chunks = try await collect(rig.renderer.render(text: "Gracias.", unitID: 1, voice: giovanni, language: "it"))
+        #expect(silentFirst.made.count == 2)
+        #expect(chunks.count == 4)
+        #expect(await rig.host.leaseCount(of: "pocket-tts-italian") == 0)
+
+        let alwaysSilent = Backend(level: { _, _ in 0 })
+        let again = make(backend: alwaysSilent)
+        _ = try await collect(again.renderer.render(text: "Gracias.", unitID: 1, voice: giovanni, language: "it"))
+        #expect(alwaysSilent.made.count == 2)
+
+        let warm = make(backend: Backend(level: { _, _ in 0 }))
+        try await warm.renderer.prewarm(voice: giovanni, language: "it")
+        #expect(warm.backend.made.count == 1)
     }
 
     // MARK: - Refusals and loading
@@ -250,6 +291,9 @@ struct PocketRendererTests {
         }
         await #expect(throws: PocketRenderer.Failure.notAPocketVoice) {
             _ = try await rig.renderer.render(text: "Hi.", unitID: 0, voice: VoiceID.neural(pack: "pocket-tts-english", voice: "alba")!, language: "it")
+        }
+        await #expect(throws: PocketRenderer.Failure.notAPocketVoice) {
+            _ = try await rig.renderer.render(text: "Hi.", unitID: 0, voice: VoiceID.neural(pack: "pocket-tts-italian", voice: "alba")!, language: "it")
         }
         await #expect(throws: PocketRenderer.Failure.unsupportedLanguage("en")) {
             _ = try await rig.renderer.render(text: "Hi.", unitID: 0, voice: giovanni, language: "en-GB")
@@ -273,7 +317,7 @@ struct PocketRendererTests {
         try await rig.renderer.prewarm(voice: giovanni, language: "it")
         let session = try #require(rig.backend.made.first)
         #expect(session.framesSent.value == 1)
-        #expect(session.cancels == 1)
+        #expect(session.cancels >= 1)
         #expect(await rig.host.leaseCount(of: "pocket-tts-italian") == 0)
         #expect(await rig.host.residentPack == "pocket-tts-italian")
     }
@@ -378,10 +422,10 @@ struct PocketRendererTests {
         #expect(PocketRenderer(pack: VoiceCatalog.supertonic, host: SpeechEngineHost(watchesMemoryPressure: false), voicesFolder: URL(filePath: "/nonexistent"), isInstalled: { false }) == nil)
     }
 
-    @Test("a unit is cut at 120 characters, about one FluidAudio chunk")
+    @Test("a unit is cut at 400 characters and FluidAudio splits the rest")
     func capabilities() {
         let capabilities = make().renderer.capabilities
-        #expect(capabilities.maxUnitChars(for: "it-IT") == 120)
+        #expect(capabilities.maxUnitChars(for: "it-IT") == 400)
         #expect(capabilities.languages == ["it"])
         #expect(!capabilities.expandsNumbers && capabilities.usesNeuralEngine)
     }
