@@ -56,7 +56,6 @@ extension AppModel {
                 }
                 let sample = ReadAloudVoices.neuralPreview(language: language).language
                 await neural.prewarm(voice, sample)
-                try Task.checkCancellation()
                 await self?.completeVoiceDownload(voice: voice, key: key)
             } catch is CancellationError {
                 self?.failVoiceDownload(.cancelled, key: key)
@@ -94,12 +93,14 @@ extension AppModel {
     private func completeVoiceDownload(voice: VoiceID, key: String) async {
         let board = voiceDownloads
         let parked = board.parked
+        let isStillWanted = readAloud.pendingVoices[key] == voice
         board.parked = nil
         board.finish()
         readAloud.clearPending(key)
-        readAloudVoices[key] = voice
         readAloud.refreshVoices()
         refreshVoicesOnDisk()
+        guard isStillWanted else { return }
+        readAloudVoices[key] = voice
         if let parked, readAloud.voicePrompt?.id == parked.promptID {
             readAloud.dismissVoicePrompt()
             await readAloud(parked.request, using: voice, origin: parked.origin)
@@ -112,6 +113,8 @@ extension AppModel {
         voiceDownloads.parked = nil
         voiceDownloads.fail(failure)
         readAloud.clearPending(key)
+        readAloud.refreshVoices()
+        refreshVoicesOnDisk()
     }
 
     func deleteVoicePack(_ id: String) async {

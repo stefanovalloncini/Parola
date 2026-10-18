@@ -14,10 +14,12 @@ struct SupertonicAcknowledgementSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
                     restriction("Don't use it in any way that breaks the law.")
-                    restriction("Don't harm or exploit children, or harass, defame or impersonate people without their consent.")
+                    restriction("Don't harm or exploit children.")
+                    restriction("Don't harass or defame anyone, or pass yourself off as someone else without their consent.")
                     restriction("Don't use it to spread false information meant to hurt someone, or personal data that could be used against them.")
                     restriction("If you publish the speech, say that a computer generated it.")
-                    restriction("Don't use it for automated decisions about someone's legal rights, for discrimination, for medical advice, or in law enforcement and immigration cases.")
+                    restriction("Don't exploit people's vulnerabilities because of their age, disability or social situation.")
+                    restriction("Don't use it for automated decisions about someone's legal rights, for discrimination, for medical advice, or in courts, policing, immigration or asylum cases.")
                 }
                 Text("The full text is in Acknowledgements, in the About window.")
                     .font(DS.Font.secondary)

@@ -22817,7 +22817,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una voce nativa in %@. Scarica %@ una sola volta."
+            "value": "Una voce madrelingua (%@). Download unico di %@."
           }
         }
       }
@@ -22828,7 +22828,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una voce nativa in %@. Installata."
+            "value": "Una voce madrelingua (%@). Installata."
           }
         }
       }
@@ -22839,7 +22839,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Molto veloce. Legge %lld lingue. Scarica %@ una sola volta."
+            "value": "Molto veloce. Legge %lld lingue. Download unico di %@."
           }
         }
       }
@@ -22954,17 +22954,6 @@
         }
       }
     },
-    "Don't harm or exploit children, or harass, defame or impersonate people without their consent.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non danneggiare né sfruttare i minori, e non molestare, diffamare o impersonare nessuno senza il suo consenso."
-          }
-        }
-      }
-    },
     "Don't use it to spread false information meant to hurt someone, or personal data that could be used against them.": {
       "extractionState": "manual",
       "localizations": {
@@ -22983,17 +22972,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se pubblichi l'audio, dichiara che l'ha generato un computer."
-          }
-        }
-      }
-    },
-    "Don't use it for automated decisions about someone's legal rights, for discrimination, for medical advice, or in law enforcement and immigration cases.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non usarla per decisioni automatiche sui diritti legali di una persona, per discriminare, per dare consigli medici o in procedimenti di polizia e immigrazione."
           }
         }
       }
@@ -23168,16 +23146,115 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pacchetto voce"
+                  "value": "%lld pacchetto di voci"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pacchetti voce"
+                  "value": "%lld pacchetti di voci"
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Don't harm or exploit children.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non danneggiare né sfruttare i minori."
+          }
+        }
+      }
+    },
+    "Don't harass or defame anyone, or pass yourself off as someone else without their consent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non molestare né diffamare nessuno, e non spacciarti per un'altra persona senza il suo consenso."
+          }
+        }
+      }
+    },
+    "Don't exploit people's vulnerabilities because of their age, disability or social situation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non approfittare delle fragilità di una persona legate all'età, alla disabilità o alla condizione sociale."
+          }
+        }
+      }
+    },
+    "Don't use it for automated decisions about someone's legal rights, for discrimination, for medical advice, or in courts, policing, immigration or asylum cases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non usarla per decisioni automatiche che incidono sui diritti di una persona, per discriminare, per dare consigli medici o in ambito giudiziario, di polizia, di immigrazione o di asilo."
+          }
+        }
+      }
+    },
+    "Female %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Femminile %lld"
+          }
+        }
+      }
+    },
+    "Male %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maschile %lld"
+          }
+        }
+      }
+    },
+    "Getting the voice ready…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparazione della voce…"
+          }
+        }
+      }
+    },
+    "Reading aloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lettura ad alta voce"
+          }
+        }
+      }
+    },
+    "Apple voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci Apple"
           }
         }
       }

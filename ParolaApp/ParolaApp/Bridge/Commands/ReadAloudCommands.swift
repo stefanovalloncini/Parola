@@ -253,12 +253,13 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "answerVoiceAcknowledgement",
                 area: .readAloud,
-                summary: "Answers the Supertonic licence sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
+                summary: "Test mode: answers the Supertonic licence sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
                 kind: .mutating,
                 args: [
                     .init(name: "accept", kind: .boolean, required: true, summary: "Agree and download, or cancel"),
                 ],
                 handler: { args, ctx in
+                    try requireTestMode(ctx)
                     let open = ctx.model.voiceDownloads.acknowledgement != nil
                     ctx.model.answerVoiceAcknowledgement(accept: try args.bool("accept"))
                     return .object(["answered": .bool(open)])

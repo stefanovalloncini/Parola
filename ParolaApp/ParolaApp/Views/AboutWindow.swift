@@ -72,7 +72,7 @@ struct AboutInfoView: View {
         var rows = [
             AboutCredit(title: "Transcription", value: "WhisperKit · FluidAudio Parakeet · Apple Speech"),
             AboutCredit(title: "Local LLM", value: "Apple Foundation Models"),
-            AboutCredit(title: "Read aloud", value: Self.readAloudCredit),
+            AboutCredit(title: "Reading aloud", value: Self.readAloudCredit),
             AboutCredit(title: "Auto-update", value: "Sparkle"),
         ]
         if let modelsOnDiskLabel {
@@ -89,7 +89,7 @@ struct AboutInfoView: View {
     }
 
     static var readAloudCredit: String {
-        (["Apple voices"] + VoiceCatalog.readablePacks.map(\.displayName)).joined(separator: " · ")
+        ([String(localized: "Apple voices")] + VoiceCatalog.readablePacks.map(\.displayName)).joined(separator: " · ")
     }
 
     static func modelsLine(_ summary: ModelsDiskSummary) -> String? {

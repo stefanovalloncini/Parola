@@ -1,5 +1,6 @@
 import Foundation
 import ParolaCore
+import ParolaSpeech
 
 struct ReadAloudRequest: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
@@ -150,6 +151,7 @@ extension AppModel {
     func chooseVoice(_ voice: VoiceID, for language: String) async {
         let key = ReadAloudVoices.key(for: language)
         readAloudVoices[key] = voice
+        readAloud.clearPending(key)
         guard let prompt = readAloud.voicePrompt, ReadAloudVoices.key(for: prompt.language) == key else { return }
         readAloud.dismissVoicePrompt()
         if let request = prompt.request { await readAloud(request) }
@@ -166,7 +168,8 @@ extension AppModel {
         guard case .neural = voice.kind else {
             return await readAloud.preview(voice, language: language, text: previewSampleText(for: language))
         }
-        let sample = ReadAloudVoices.neuralPreview(language: language)
+        let installed = VoiceCatalog.pack(for: voice).map { readAloud.appleInventory.installedPacks.contains($0.id) } ?? false
+        let sample = ReadAloudVoices.neuralPreview(language: language, installed: installed)
         return await readAloud.preview(voice, language: sample.language, text: sample.text)
     }
 

@@ -92,17 +92,6 @@ struct ReadAloudPreviewTests {
         #expect(model.previewSampleText(for: "en") == ReadAloudVoices.sampleSentence(for: "en"))
     }
 
-    @Test("an installed voice that can't read keeps one entry, and a missing one gets the not-installed entry")
-    func noDuplicateEntries() {
-        let fed = VoiceDescriptor(identifier: "a.fed", name: "Federica", language: "it-IT", quality: .premium, isNovelty: false, isPersonal: false, family: .standard)
-        let alice = VoiceDescriptor(identifier: "a.alice", name: "Alice", language: "it-IT", quality: .default, isNovelty: false, isPersonal: false, family: .standard)
-        let inventory = AppleVoiceInventory(voices: [fed, alice], unusable: ["a.fed"])
-        let entries = ReadAloudVoices.settingsEntries(for: "it", in: inventory, saved: VoiceID.apple(identifier: "a.fed"))
-        #expect(Set(entries.map(\.id)).count == entries.count)
-        #expect(entries.filter { $0.voice == VoiceID.apple(identifier: "a.fed") }.count == 1)
-        #expect(!entries.contains { $0.title == "Voice not installed" })
-    }
-
     @Test("a block that starts during a preview stops it, and the paused reading stays paused")
     func blockStopsPreviewWhileReading() async {
         let rig = ReadAloudRig()
@@ -178,21 +167,6 @@ struct ReadAloudPreviewTests {
         #expect(ReadAloudVoices.sampleText(for: "fa", transcriptSentence: "این یک جمله آزمایشی است") == "این یک جمله آزمایشی است")
         #expect(ReadAloudVoices.sampleText(for: "fa", transcriptSentence: "یک دو سه") == ReadAloudVoices.sampleSentence(for: "en"))
         #expect(ReadAloudVoices.sampleText(for: "fa", transcriptSentence: nil) == ReadAloudVoices.sampleSentence(for: "en"))
-    }
-
-    @Test("a saved voice that isn't installed shows as not installed in the Settings pop-up")
-    func settingsEntries() {
-        let inventory = AppleVoiceInventory(
-            voices: [VoiceDescriptor(identifier: "a.it", name: "Alice", language: "it-IT", quality: .default, isNovelty: false, isPersonal: false, family: .standard)],
-            unusable: []
-        )
-        let gone = VoiceID.apple(identifier: "a.gone")!
-        let entries = ReadAloudVoices.settingsEntries(for: "it", in: inventory, saved: gone)
-        #expect(entries.first?.title == "Voice not installed")
-        #expect(entries.first?.voice == gone)
-        #expect(entries.first?.isUsable == false)
-        #expect(ReadAloudVoices.settingsEntries(for: "it", in: inventory, saved: VoiceID.apple(identifier: "a.it")!).first?.voice == .appleAutomatic)
-        #expect(ReadAloudVoices.settingsEntries(for: "it", in: inventory, saved: nil).count == 2)
     }
 
     @Test("a refresh of the voices is something the views can observe")

@@ -210,4 +210,29 @@ struct ReadAloudVoicesTests {
             #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) == expected, "Italian for \(key)")
         }
     }
+
+    @Test("Italian's badge goes to the first readable pack while Pocket has no renderer, and to Pocket once it has one")
+    func recommendedFallsBack() {
+        let pocket = VoiceCatalog.pocketPacks[0]
+        let live = VoicePack(
+            id: pocket.id, engine: pocket.engine, displayName: pocket.displayName, sizeBytes: pocket.sizeBytes, parts: pocket.parts,
+            voicesByLanguage: pocket.voicesByLanguage, licence: pocket.licence, supersededInstallDirectories: [], hasRenderer: true
+        )
+        #expect(ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it"))
+        #expect(!ReadAloudVoices.isRecommended(pocket, for: "it"))
+        #expect(ReadAloudVoices.isRecommended(live, for: "it", readable: [live, VoiceCatalog.supertonic]))
+        #expect(!ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "it", readable: [live, VoiceCatalog.supertonic]))
+        #expect(ReadAloudVoices.isRecommended(VoiceCatalog.supertonic, for: "en"))
+    }
+
+    @Test("Supertonic's styles read Female 1 to Male 5 everywhere, and a named voice keeps its name")
+    func supertonicNames() throws {
+        let f1 = try #require(VoiceCatalog.supertonic.voicesByLanguage["en"]?.first { $0.isDefault })
+        let m1 = try #require(VoiceCatalog.supertonic.voicesByLanguage["en"]?.first { !$0.isDefault })
+        #expect(ReadAloudVoices.voiceTitle(f1) == "Female 1")
+        #expect(ReadAloudVoices.voiceTitle(m1) == "Male 1")
+        #expect(ReadAloudVoices.displayName(of: f1.id, language: "en", in: AppleVoiceInventory()) == "Female 1")
+        let giovanni = try #require(VoiceCatalog.pocketPacks[0].voicesByLanguage["it"]?.first)
+        #expect(ReadAloudVoices.voiceTitle(giovanni) == "Giovanni · male")
+    }
 }

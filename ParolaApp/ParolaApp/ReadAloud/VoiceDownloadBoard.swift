@@ -12,8 +12,7 @@ struct VoicesDiskSummary: Equatable {
     }
 }
 
-/// The voice download lane: one pack at a time, apart from the transcription models, with the licence
-/// question, the failures the cards show and the installed packs the Settings list shows.
+/// The voice download lane: one pack at a time, plus the licence question, the card failures and the installed packs.
 @MainActor
 @Observable
 final class VoiceDownloadBoard {

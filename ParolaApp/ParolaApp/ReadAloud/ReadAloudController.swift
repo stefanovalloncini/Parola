@@ -370,7 +370,8 @@ final class ReadAloudController {
         guard let renderer = renderer(for: voice) else { return }
         let languages = renderer.capabilities.languages
         guard languages.isEmpty || languages.contains(SpokenLanguage.baseCode(item.language)) else { return }
-        let next = min(item.unitIndex + 1, item.unitCount)
+        let isPlayingNow = sentenceStarted && (state == .reading || state == .waiting(.slow))
+        let next = min(item.unitIndex + (isPlayingNow ? 1 : 0), item.unitCount)
         queuedVoice = QueuedVoice(
             voice: voice,
             name: ReadAloudVoices.spokenName(of: voice, language: item.language, in: environment.appleVoices()),

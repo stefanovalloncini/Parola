@@ -208,6 +208,7 @@ public actor ReadAloudSession {
         guard phase == .paused else { return }
         phase = .playing
         await restoreHold()
+        guard phase == .playing else { return }
         if !isSuperseded {
             updateTimer()
             let resumeEpoch = epoch
@@ -493,7 +494,13 @@ public actor ReadAloudSession {
         holdIsStale = false
         await releaseHold()
         wantsHold = phase != .ended && renderer is any EngineHolding
-        if wantsHold { try? await holdEngine() }
+        guard wantsHold else { return }
+        try? await holdEngine()
+        if phase == .ended {
+            await releaseHold()
+        } else if phase == .paused || isSuperseded {
+            armHoldRelease()
+        }
     }
 
     private func armHoldRelease() {
@@ -517,6 +524,11 @@ public actor ReadAloudSession {
         holdRelease = nil
         guard wantsHold, heldRenderer == nil else { return }
         try? await holdEngine()
+        if phase == .ended {
+            await releaseHold()
+        } else if phase == .paused {
+            armHoldRelease()
+        }
     }
 
     private func announce() {

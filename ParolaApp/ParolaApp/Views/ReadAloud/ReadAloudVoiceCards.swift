@@ -144,7 +144,10 @@ private struct NeuralVoiceCard: View {
     private var board: VoiceDownloadBoard { model.voiceDownloads }
     private var isInstalled: Bool { model.readAloud.appleInventory.installedPacks.contains(pack.id) }
     private var isDownloading: Bool { board.isDownloading(pack.id) }
-    private var chosen: VoiceID? { selection ?? options.first { $0.isDefault }?.id ?? options.first?.id }
+    private var chosen: VoiceID? {
+        if isDownloading, let job = board.job { return job.voice }
+        return selection ?? options.first { $0.isDefault }?.id ?? options.first?.id
+    }
     private var saved: VoiceID? { model.readAloudVoices[key] }
 
     var body: some View {
@@ -170,6 +173,7 @@ private struct NeuralVoiceCard: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .disabled(isDownloading)
                 .axLeaf("Picker.Voice.\(pack.id)")
             } else if let only = options.first {
                 Text(verbatim: ReadAloudVoices.voiceTitle(only))
@@ -229,7 +233,7 @@ private struct NeuralVoiceCard: View {
 
     private var sampleNote: LocalizedStringKey? {
         guard options.contains(where: { $0.id == chosen }) else { return nil }
-        return ReadAloudVoices.neuralPreview(language: language).isEnglishFallback ? "Sample in English" : nil
+        return ReadAloudVoices.neuralPreview(language: language, installed: isInstalled).isEnglishFallback ? "Sample in English" : nil
     }
 
     private var failureText: String? {
@@ -252,7 +256,12 @@ private struct NeuralVoiceCard: View {
 
     @ViewBuilder
     private var actions: some View {
-        if isDownloading {
+        if isDownloading, board.progress >= 1 {
+            Text("Getting the voice ready…")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("Text.GettingReady.\(pack.id)")
+        } else if isDownloading {
             HStack(spacing: DS.Spacing.small) {
                 DSProgressBar(value: board.progress)
                 Text(AppFormat.percent(board.progress))

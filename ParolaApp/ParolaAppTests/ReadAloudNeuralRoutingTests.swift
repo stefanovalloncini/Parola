@@ -61,4 +61,39 @@ struct ReadAloudNeuralRoutingTests {
         #expect(!ReadAloudVoices.isUsable(giovanni, for: "en", in: installed))
         #expect(!ReadAloudVoices.isUsable(VoiceID.neural(pack: "supertonic-3", voice: "Z9")!, for: "en", in: installed))
     }
+
+    @Test("a switch while a sentence plays starts the new voice at the next sentence")
+    func switchWhilePlayingStartsAtNext() async {
+        let rig = ReadAloudRig(installedPacks: ["supertonic-3"])
+        await rig.start()
+
+        await rig.controller.switchVoice(to: supertonic)
+        await rig.finishUnit()
+        await waitUntil { rig.controller.item?.voice == supertonic }
+
+        for _ in 0..<300 where await rig.neuralRenderer.rendered.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await rig.neuralRenderer.rendered.first?.unitID == 1)
+        #expect(rig.controller.item?.unitIndex == 1)
+    }
+
+    @Test("a switch while paused plays the paused sentence again in the new voice")
+    func switchWhilePausedRestartsSentence() async {
+        let rig = ReadAloudRig(installedPacks: ["supertonic-3"])
+        await rig.start()
+        await rig.finishUnit()
+        await waitUntil { rig.controller.item?.unitIndex == 1 }
+        await rig.controller.pause()
+
+        await rig.controller.switchVoice(to: supertonic)
+        await rig.controller.resume()
+        await waitUntil { rig.controller.item?.voice == supertonic }
+
+        for _ in 0..<300 where await rig.neuralRenderer.rendered.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await rig.neuralRenderer.rendered.first?.unitID == 1)
+        #expect(rig.controller.item?.unitIndex == 1)
+    }
 }

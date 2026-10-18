@@ -133,9 +133,12 @@ enum ReadAloudVoices {
         }
     }
 
-    static func isRecommended(_ pack: VoicePack, for language: String) -> Bool {
-        guard case .neural(let owner, _)? = VoiceCatalog.recommended[key(for: language)]?.kind else { return false }
-        return owner == pack.id
+    /// The catalog's pick, or the first pack that can read the language while the picked pack has no renderer yet.
+    static func isRecommended(_ pack: VoicePack, for language: String, readable: [VoicePack] = VoiceCatalog.readablePacks) -> Bool {
+        let key = key(for: language)
+        guard case .neural(let owner, _)? = VoiceCatalog.recommended[key]?.kind else { return false }
+        if readable.contains(where: { $0.id == owner }) { return owner == pack.id }
+        return readable.first { $0.voicesByLanguage[key]?.isEmpty == false }?.id == pack.id
     }
 
     static func engineTitle(_ pack: VoicePack) -> String {
@@ -151,17 +154,31 @@ enum ReadAloudVoices {
         VoiceCatalog.readablePacks.compactMap(\.licence?.attribution)
     }
 
-    static func voiceTitle(_ option: VoiceOption) -> String {
+    /// Supertonic's ten styles read "Female 1" … "Male 5"; a named voice keeps its name.
+    static func voiceName(_ option: VoiceOption) -> String {
+        guard case .neural(let pack, _) = option.id.kind, VoiceCatalog.pack(id: pack)?.engine == .supertonic,
+              let number = Int(option.displayName.dropFirst()) else { return option.displayName }
         switch option.gender {
-        case .female: String(localized: "\(option.displayName) · female")
-        case .male: String(localized: "\(option.displayName) · male")
+        case .female: return String(localized: "Female \(number)")
+        case .male: return String(localized: "Male \(number)")
         }
     }
 
+    static func voiceTitle(_ option: VoiceOption) -> String {
+        guard case .neural(let pack, _) = option.id.kind, VoiceCatalog.pack(id: pack)?.engine == .supertonic else {
+            switch option.gender {
+            case .female: return String(localized: "\(option.displayName) · female")
+            case .male: return String(localized: "\(option.displayName) · male")
+            }
+        }
+        return voiceName(option)
+    }
+
     /// What a neural preview plays: the language's own sample sentence, else the English one, noted on the card.
-    static func neuralPreview(language: String) -> (language: String, text: String, isEnglishFallback: Bool) {
+    static func neuralPreview(language: String, installed: Bool = false) -> (language: String, text: String, isEnglishFallback: Bool) {
         let base = key(for: language)
         if let sentence = VoicePreviews.sentences[base] { return (base, sentence, false) }
+        if installed, let sentence = sampleSentences[base] { return (base, sentence, false) }
         return ("en", VoicePreviews.sentences["en"] ?? "", true)
     }
 
@@ -174,7 +191,7 @@ enum ReadAloudVoices {
         case .neural(let pack, let name):
             let option = VoiceCatalog.packs.first { $0.id == pack }?.voicesByLanguage[key(for: language)]?
                 .first { $0.id == voice }
-            return option?.displayName ?? name
+            return option.map(voiceName) ?? name
         }
     }
 
@@ -246,13 +263,6 @@ enum ReadAloudVoices {
             return String(sentence.prefix(200))
         }
         return sampleSentence(for: language)
-    }
-
-    static func settingsEntries(for language: String, in inventory: AppleVoiceInventory, saved: VoiceID?) -> [VoiceMenuEntry] {
-        let entries = menuEntries(for: language, in: inventory)
-        guard !entries.isEmpty, let saved, saved != .appleAutomatic,
-              !entries.contains(where: { $0.voice == saved }) else { return entries }
-        return [VoiceMenuEntry(voice: saved, title: String(localized: "Voice not installed"), isUsable: false)] + entries
     }
 
     static func sampleSentence(for language: String) -> String {

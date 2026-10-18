@@ -5,8 +5,7 @@ import ParolaCore
 import ParolaTestSupport
 @testable import ParolaSpeech
 
-/// Dev-only: `scripts/build-voice-previews.sh` sets the environment variables. It downloads Supertonic into a
-/// temporary store, renders every preview clip into `PAROLA_VOICE_PREVIEWS_OUT` and deletes the store.
+/// Dev-only: `scripts/build-voice-previews.sh` sets the variables, and this renders the clips into a temporary store.
 @Suite(
     "Voice preview builder",
     .serialized,
