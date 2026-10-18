@@ -30,6 +30,44 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a built-in phrase and a user rule never reach the captions, and the other lines do", .timeLimit(.minutes(1)))
+        func droppedLinesStayOffTheCaptions() async throws {
+            try await withMocksCleared(.streaming) {
+                let lines = ["[Music]", "Hello there", "See you at the stand!", "Subtitles by the Amara.org community", "Second line"]
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    segments: lines.enumerated().map { TranscriptSegmentSeed(start: Double($0), end: Double($0) + 1, text: $1) },
+                    partials: ["[Music]"],
+                    delayMs: 50
+                ))
+                let controller = LiveCaptionsController(showsPanel: false)
+                controller.postProcessorProvider = {
+                    TranscriptPostProcessor(ignoredRules: [IgnoredSegmentRule(pattern: "see you at the stand"), IgnoredSegmentRule(pattern: "[Music]")])
+                }
+                await controller.start(options: TranscriptionOptions())
+                await waitUntil { controller.state.history.count >= 2 }
+                #expect(controller.state.history == ["Hello there", "Second line"])
+                await controller.stop()
+            }
+        }
+
+        @Test("a partial the rules would drop whole stays off the captions, and the line after it still shows", .timeLimit(.minutes(1)))
+        func droppedPartialStaysOffTheCaptions() async throws {
+            try await withMocksCleared(.streaming) {
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "Hello there")],
+                    partials: ["[Music]"],
+                    delayMs: 50
+                ))
+                let controller = LiveCaptionsController(showsPanel: false)
+                controller.postProcessorProvider = { TranscriptPostProcessor(ignoredRules: [IgnoredSegmentRule(pattern: "[Music]")]) }
+                await controller.start(options: TranscriptionOptions())
+                await waitUntil { controller.state.history.count == 1 }
+                #expect(controller.state.history == ["Hello there"])
+                #expect(controller.state.partial.isEmpty)
+                await controller.stop()
+            }
+        }
+
         @Test("a failure keeps the panel up with its reason, and Try Again starts over", .timeLimit(.minutes(1)))
         func failureStaysOnThePanel() async throws {
             try await withMocksCleared(.streaming) {

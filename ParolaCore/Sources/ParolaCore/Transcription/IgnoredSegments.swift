@@ -21,18 +21,22 @@ public enum IgnoredSegments {
         text.lowercased().trimmingCharacters(in: trimmed)
     }
 
-    public static func apply(
-        rules: [IgnoredSegmentRule],
-        to segments: [TranscriptSegment]
-    ) -> [TranscriptSegment] {
-        let patterns: Set<String> = Set(
+    static func patterns(of rules: [IgnoredSegmentRule]) -> Set<String> {
+        Set(
             rules
                 .filter(\.enabled)
                 .filter { !$0.pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 .map { normalized($0.pattern) }
         )
-        guard !patterns.isEmpty else { return segments }
-        return segments.filter { !patterns.contains(normalized($0.text)) }
+    }
+
+    public static func apply(
+        rules: [IgnoredSegmentRule],
+        to segments: [TranscriptSegment]
+    ) -> [TranscriptSegment] {
+        let dropped = patterns(of: rules)
+        guard !dropped.isEmpty else { return segments }
+        return segments.filter { !dropped.contains(normalized($0.text)) }
     }
 
     /// Drops the built-in ``HallucinationPhrases`` list. Kept apart from ``apply(rules:to:)``

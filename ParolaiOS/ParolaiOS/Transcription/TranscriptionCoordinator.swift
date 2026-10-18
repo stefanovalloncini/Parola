@@ -19,6 +19,7 @@ final class TranscriptionCoordinator {
     private(set) var phase: Phase = .idle
     private(set) var liveSegments: [TranscriptSegment] = []
     private(set) var livePartialText: String = ""
+    @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
     @ObservationIgnored var onComplete: (@MainActor (LibraryEntry) -> Void)?
     /// Read when a result lands, so rules edited mid-run still apply; the pass itself runs off the main actor.
@@ -153,6 +154,7 @@ final class TranscriptionCoordinator {
     func startRecording() {
         guard streamingSession == nil, finishingSession == nil else { return }
         liveSegments = []
+        liveLineTidier = makeLiveLineTidier()
         livePartialText = ""
         recordingGeneration &+= 1
         let generation = recordingGeneration
@@ -227,14 +229,22 @@ final class TranscriptionCoordinator {
         cancelFileTranscription()
     }
 
+    /// The live view drops lines by the ignore rules as they stand when a take starts. Find and Replace waits for the finished take.
+    private func makeLiveLineTidier() -> LiveLineTidier {
+        let rules = postProcessor?().ignoredRules ?? []
+        return LiveLineTidier(language: settings.language, postProcessor: TranscriptPostProcessor(ignoredRules: rules))
+    }
+
     func handleStreamingEvent(_ event: StreamingEvent, generation: Int = 0) {
         switch event {
         case .partial(let text):
             restoreRecordingPhaseIfDownloadStuck()
-            if livePartialText != text { livePartialText = text }
+            let shown = liveLineTidier.dropsWholeLine(text) ? "" : text
+            if livePartialText != shown { livePartialText = shown }
         case .confirmed(let segment):
             restoreRecordingPhaseIfDownloadStuck()
-            liveSegments.append(segment)
+            // The tidier only decides which lines show; the live view keeps the engine's words.
+            if liveLineTidier.tidy(segment) != nil { liveSegments.append(segment) }
             if !livePartialText.isEmpty { livePartialText = "" }
         case .voiceActivity:
             restoreRecordingPhaseIfDownloadStuck()

@@ -250,6 +250,7 @@ final class AppModel {
     @ObservationIgnored var currentSegmentIndex: Int?
 
     var liveSegments: [TranscriptSegment] = []
+    @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
     /// The take the surfaces show, from its count-in until the next take; it outlives the capture while the take finishes.
     private(set) var recording: RecordingSession? {
         didSet {
@@ -1187,6 +1188,7 @@ final class AppModel {
                 guard let self else { return TranscriptionOptions() }
                 return makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage)
             }
+            liveCaptions?.postProcessorProvider = { [weak self] in self?.transcriptPostProcessor ?? .orthographyOnly }
             liveCaptions?.unavailableReason = { [weak self] in self?.liveCaptionsUnavailableReason }
             readAloud.refocus()
         }
@@ -4683,8 +4685,7 @@ final class AppModel {
         let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: preferredInputDeviceUID, persistAudio: true)
         streamingSession = s
         showTakeLevels(s.levelMeter, take: take)
-        liveSegments = []
-        livePartialText = ""
+        beginLiveText()
         liveVoiceActive = false
         beginTakeArming(.preparingModel(name: modelName, download: nil), take: take, streaming: true)
         take.captureRequested = true
@@ -4830,6 +4831,13 @@ final class AppModel {
         endLiveTake(take)
     }
 
+    /// Starts a live take's text: empty, with the ignore rules as they stand now. Find and Replace waits for the finished take, which runs it once.
+    func beginLiveText() {
+        liveSegments = []
+        liveLineTidier = LiveLineTidier(language: selectedLanguage, postProcessor: TranscriptPostProcessor(ignoredRules: ignoredSegmentRules))
+        livePartialText = ""
+    }
+
     /// Partials, segments and voice activity only arrive once the session captures, so the first marks the take's first audio.
     func handleStreamingEvent(
         _ event: StreamingEvent,
@@ -4847,10 +4855,12 @@ final class AppModel {
         switch event {
         case .partial(let text):
             markTakeCapturing(owner)
-            if livePartialText != text { livePartialText = text }
+            let shown = liveLineTidier.dropsWholeLine(text) ? "" : text
+            if livePartialText != shown { livePartialText = shown }
         case .confirmed(let segment):
             markTakeCapturing(owner)
-            liveSegments.append(segment)
+            // A failed take's salvage post-processes liveSegments, so they hold the engine's words and the tidier only decides which lines show.
+            if liveLineTidier.tidy(segment) != nil { liveSegments.append(segment) }
             if !livePartialText.isEmpty { livePartialText = "" }
         case .voiceActivity(let active):
             markTakeCapturing(owner)

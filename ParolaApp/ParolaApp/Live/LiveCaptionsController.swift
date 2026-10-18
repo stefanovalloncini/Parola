@@ -39,6 +39,8 @@ final class LiveCaptionsController {
     private(set) var lastOptions: TranscriptionOptions?
     /// What Retry starts with: the app's current model and language, so a fix made since the failure takes effect.
     @ObservationIgnored var optionsProvider: (@MainActor () -> TranscriptionOptions)?
+    @ObservationIgnored var postProcessorProvider: (@MainActor () -> TranscriptPostProcessor)?
+    @ObservationIgnored private var tidier = LiveLineTidier(language: nil)
     @ObservationIgnored var unavailableReason: (@MainActor () -> String?)?
 
     init(showsPanel: Bool = true) {
@@ -98,6 +100,7 @@ final class LiveCaptionsController {
         self.source = source
         failurePermission = nil
         state.reset()
+        tidier = LiveLineTidier(language: options.language, postProcessor: postProcessorProvider?() ?? .orthographyOnly)
         state.isActive = true
         state.isLoading = true
 
@@ -142,7 +145,14 @@ final class LiveCaptionsController {
     }
 
     private func handle(_ event: StreamingEvent) {
-        state.apply(event)
+        switch event {
+        case .partial(let text) where tidier.dropsWholeLine(text):
+            state.apply(.partial(text: ""))
+        case .confirmed(let segment):
+            state.confirm(segment, printing: tidier.tidy(segment))
+        default:
+            state.apply(event)
+        }
         if case .failed(let text) = event {
             failurePermission = CaptionFailure.permission(for: text)
             state.error = CaptionFailure.message(for: text, appName: appName)

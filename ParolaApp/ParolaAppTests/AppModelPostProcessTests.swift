@@ -154,3 +154,41 @@ struct AppModelPostProcessTests {
         #expect(detached.segments == synchronous.segments)
     }
 }
+
+@MainActor
+@Suite("Stage live text and the ignore rules")
+struct StageLiveTextRulesTests {
+
+    private func makeModel() -> AppModel {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("livetidy"))
+        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "see you at the stand"), IgnoredSegmentRule(pattern: "[Music]")]
+        model.beginLiveText()
+        return model
+    }
+
+    @Test("a built-in phrase and a user rule never reach the live segments, and the saved take drops the same lines")
+    func droppedLinesStayOffTheStage() async {
+        let model = makeModel()
+        let raw = ["[Music]", "Hello there", "See you at the stand!", "Subtitles by the Amara.org community", "Second line"]
+        for (index, text) in raw.enumerated() {
+            await model.handleStreamingEvent(.confirmed(TranscriptSegment(id: index, start: Double(index), end: Double(index) + 1, text: text)))
+        }
+        #expect(model.liveSegments.map(\.text) == ["Hello there", "Second line"])
+
+        let finished = TranscriptCleanup.apply(to: Transcript(
+            segments: raw.enumerated().map { TranscriptSegment(id: $0, start: 0, end: 1, text: $1) }, language: "en", modelName: ""
+        ))
+        #expect(model.postProcess(finished).segments.map(\.text) == model.liveSegments.map(\.text))
+    }
+
+    @Test("a partial the rules would drop whole is hidden, and a normal one shows")
+    func wholeLinePartialIsHidden() async {
+        let model = makeModel()
+        await model.handleStreamingEvent(.partial(text: "[Music]"))
+        #expect(model.livePartialText.isEmpty)
+        await model.handleStreamingEvent(.partial(text: "See you at the stand"))
+        #expect(model.livePartialText.isEmpty)
+        await model.handleStreamingEvent(.partial(text: "see you at the"))
+        #expect(model.livePartialText == "see you at the")
+    }
+}

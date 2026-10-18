@@ -65,6 +65,22 @@ struct LiveCaptionsStateTests {
         #expect(s.partial == left)
     }
 
+    @Test("a line the rules drop or reword still takes its words off the partial")
+    func tidiedConfirmClearsThePartial() {
+        var s = LiveCaptionsState(partial: "Thanks for")
+        s.confirm(TranscriptSegment(id: 0, start: 0, end: 1, text: "Thanks for watching!"), printing: nil)
+        #expect(s.partial.isEmpty)
+        #expect(s.history.isEmpty)
+
+        s.apply(.partial(text: "perchè no, dai"))
+        let heard = TranscriptSegment(id: 1, start: 1, end: 2, text: "perchè no,")
+        var printed = heard
+        printed.text = "perché no,"
+        s.confirm(heard, printing: printed)
+        #expect(s.partial == "dai")
+        #expect(s.history == ["perché no,"])
+    }
+
     @Test("partial event appears in displayed text")
     func partial() {
         var s = LiveCaptionsState()

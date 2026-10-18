@@ -37,4 +37,17 @@ struct LiveLineTidierTests {
         )
         #expect(tidier.tidy(line("perchè no")).map(\.text) == "per quale motivo no")
     }
+
+    @Test("a partial is dropped only when its whole text is a built-in or user phrase")
+    func wholeLinePartials() {
+        let tidier = LiveLineTidier(
+            language: nil,
+            postProcessor: TranscriptPostProcessor(ignoredRules: [IgnoredSegmentRule(pattern: "see you at the stand"), IgnoredSegmentRule(pattern: "[Music]")])
+        )
+        #expect(tidier.dropsWholeLine("Subtitles by the Amara.org community"))
+        #expect(tidier.dropsWholeLine("[Music]"))
+        #expect(tidier.dropsWholeLine(" See you at the stand! "))
+        #expect(!tidier.dropsWholeLine("see you at the"))
+        #expect(!tidier.dropsWholeLine("Hello [Music]"))
+    }
 }

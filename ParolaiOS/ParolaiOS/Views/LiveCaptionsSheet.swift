@@ -7,6 +7,7 @@ struct LiveCaptionsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var state = LiveCaptionsState()
+    @State private var tidier = LiveLineTidier(language: nil)
     @State private var session: StreamingTranscriptionSession?
     @State private var consumer: Task<Void, Never>?
     @State private var translate: Bool = false
@@ -84,6 +85,7 @@ struct LiveCaptionsSheet: View {
             language: model.settings.language,
             task: translate ? .translate : .transcribe
         )
+        tidier = LiveLineTidier(language: options.language, postProcessor: model.coordinator.postProcessor?() ?? .orthographyOnly)
         consumer = Task { [weak session = s] in
             do {
                 guard let session else { return }
@@ -91,7 +93,14 @@ struct LiveCaptionsSheet: View {
                 await MainActor.run { state.isLoading = false }
                 for await event in events {
                     await MainActor.run {
-                        state.apply(event)
+                        switch event {
+                        case .partial(let text) where tidier.dropsWholeLine(text):
+                            state.apply(.partial(text: ""))
+                        case .confirmed(let segment):
+                            state.confirm(segment, printing: tidier.tidy(segment))
+                        default:
+                            state.apply(event)
+                        }
                     }
                 }
             } catch {

@@ -71,15 +71,7 @@ public struct LiveCaptionsState: Sendable, Equatable {
         case .partial(let text):
             partial = text
         case .confirmed(let segment):
-            let trimmed = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                history.append(trimmed)
-                confirmedLines.append(trimmed)
-                if confirmedLines.count > maxLines {
-                    confirmedLines.removeFirst(confirmedLines.count - maxLines)
-                }
-            }
-            partial = Self.remainder(of: partial, after: trimmed)
+            confirm(segment, printing: segment)
         case .voiceActivity:
             break
         case .warning(let msg):
@@ -92,6 +84,18 @@ public struct LiveCaptionsState: Sendable, Equatable {
         case .finished:
             partial = ""
         }
+    }
+
+    /// A confirmed line as it prints, or nil when the rules drop it. The partial gives up the words the engine confirmed either way.
+    public mutating func confirm(_ segment: TranscriptSegment, printing line: TranscriptSegment?) {
+        if let printed = line?.text.trimmingCharacters(in: .whitespacesAndNewlines), !printed.isEmpty {
+            history.append(printed)
+            confirmedLines.append(printed)
+            if confirmedLines.count > maxLines {
+                confirmedLines.removeFirst(confirmedLines.count - maxLines)
+            }
+        }
+        partial = Self.remainder(of: partial, after: segment.text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// The new partial arrives before the line it confirms: it loses the confirmed words only when it starts with all of them or is an older form of them.
