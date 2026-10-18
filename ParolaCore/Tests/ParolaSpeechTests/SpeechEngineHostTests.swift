@@ -115,7 +115,19 @@ struct SpeechEngineHostTests {
         await host.simulateMemoryPressure()
         #expect(log.count("unload a") == 0)
         await host.release(lease)
+        #expect(log.all == ["load a", "unload a"])
+    }
+
+    @Test("a memory warning during a reading waits for its lease, then unloads as the lease is released")
+    func pressureWaitsForReading() async throws {
+        let log = Log()
+        let host = host()
+        let reading = try await host.lease(pack: "a", make: maker("a", log))
+        let render = try await host.lease(pack: "a", make: maker("a", log))
         await host.simulateMemoryPressure()
+        await host.release(render)
+        #expect(log.count("unload a") == 0)
+        await host.release(reading)
         #expect(log.all == ["load a", "unload a"])
     }
 

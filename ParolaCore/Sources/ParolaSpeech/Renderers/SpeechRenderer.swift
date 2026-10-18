@@ -71,3 +71,10 @@ public protocol SpeechRenderer: Sendable {
 
     func prewarm(voice: VoiceID, language: String) async throws
 }
+
+/// A renderer backed by a resident engine that a reading holds for its whole length, so a memory-pressure
+/// unload can't land between two units. Both calls are idempotent.
+public protocol EngineHolding: SpeechRenderer {
+    func holdEngine() async throws
+    func releaseEngine() async
+}

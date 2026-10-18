@@ -102,6 +102,7 @@ public actor ReadAloudSession {
     private let gate: ReadAloudOutputGate
     private let continuation: AsyncStream<ReadAloudSessionEvent>.Continuation
     private let elapsed: @Sendable () -> Duration
+    private let clock: any Clock<Duration>
 
     private var renderer: any SpeechRenderer
     private var voice: VoiceID
@@ -138,6 +139,10 @@ public actor ReadAloudSession {
     private var slowHold: Int?
     private var failure: (unit: Int, message: String)?
     private var pendingSwitch: VoiceSwitch?
+    private var heldRenderer: (any EngineHolding)?
+    private var holdRelease: Task<Void, Never>?
+    private var wantsHold = false
+    private var holdIsStale = false
 
     private var playedBefore: Duration = .zero
     private var playingSince: Duration?
@@ -160,6 +165,7 @@ public actor ReadAloudSession {
         self.events = events
         self.continuation = continuation
         self.elapsed = Self.stopwatch(clock)
+        self.clock = clock
         self.renderer = renderer
         self.voice = voice
         self.gainDB = gainDB
@@ -194,12 +200,14 @@ public actor ReadAloudSession {
         guard phase == .playing else { return }
         phase = .paused
         updateTimer()
+        armHoldRelease()
         await gate.pause(fade: fade)
     }
 
     public func resume() async {
         guard phase == .paused else { return }
         phase = .playing
+        await restoreHold()
         if !isSuperseded {
             updateTimer()
             let resumeEpoch = epoch
@@ -267,6 +275,7 @@ public actor ReadAloudSession {
         switch phase {
         case .ready:
             adopt(request)
+            await reconcileHold()
             current = request.fromUnit
             scheduledUnit = current
         case .playing where currentHasAudio:
@@ -283,6 +292,9 @@ public actor ReadAloudSession {
         defer { releaseLane() }
         await cancelsSettled()
         try await renderer.prewarm(voice: voice, language: language)
+        wantsHold = renderer is any EngineHolding
+        try await holdEngine()
+        if phase == .ended { await releaseHold() }
     }
 
     // MARK: - Sink events
@@ -370,7 +382,10 @@ public actor ReadAloudSession {
         let switching = pendingSwitch
         pendingSwitch = nil
         let stale = abandonActiveJob(unlessNeededFrom: target, force: switching != nil)
-        if let switching { adopt(switching) }
+        if let switching {
+            adopt(switching)
+            await reconcileHold()
+        }
         current = target
         scheduledUnit = target
         scheduledChunks = 0
@@ -402,6 +417,7 @@ public actor ReadAloudSession {
         rtf = nil
         isBaselinePending = true
         slowHold = nil
+        holdIsStale = true
     }
 
     private func subscribe(epoch: Int) async {
@@ -430,12 +446,14 @@ public actor ReadAloudSession {
         subscription = nil
         if phase == .playing { phase = .paused }
         updateTimer()
+        armHoldRelease()
         emit(.interrupted)
     }
 
     private func end(_ ending: Ending) async {
         guard phase != .ended else { return }
         phase = .ended
+        wantsHold = false
         epoch += 1
         pendingSwitch = nil
         slowHold = nil
@@ -451,6 +469,54 @@ public actor ReadAloudSession {
         continuation.finish()
         if hasSubscribed { await gate.shutDown() }
         if let stale { await finishAbandoning(stale) }
+        await releaseHold()
+    }
+
+    // MARK: - Engine hold
+
+    private func holdEngine() async throws {
+        guard let holder = renderer as? any EngineHolding else { return }
+        try await holder.holdEngine()
+        heldRenderer = holder
+    }
+
+    private func releaseHold() async {
+        holdRelease?.cancel()
+        holdRelease = nil
+        guard let held = heldRenderer else { return }
+        heldRenderer = nil
+        await held.releaseEngine()
+    }
+
+    private func reconcileHold() async {
+        guard holdIsStale else { return }
+        holdIsStale = false
+        await releaseHold()
+        wantsHold = phase != .ended && renderer is any EngineHolding
+        if wantsHold { try? await holdEngine() }
+    }
+
+    private func armHoldRelease() {
+        guard heldRenderer != nil, holdRelease == nil else { return }
+        holdRelease = Task { [clock] in
+            try? await clock.sleep(for: ModelResidency.idleTimeout)
+            guard !Task.isCancelled else { return }
+            await self.releaseIdleHold()
+        }
+    }
+
+    private func releaseIdleHold() async {
+        holdRelease = nil
+        guard phase == .paused, let held = heldRenderer else { return }
+        heldRenderer = nil
+        await held.releaseEngine()
+    }
+
+    private func restoreHold() async {
+        holdRelease?.cancel()
+        holdRelease = nil
+        guard wantsHold, heldRenderer == nil else { return }
+        try? await holdEngine()
     }
 
     private func announce() {

@@ -6,7 +6,7 @@ import ParolaCore
 /// until `releaseStart()`, and `holdPrewarm()` keeps later prewarms running until `releasePrewarm()`. It
 /// records misuse (empty text, overlapping work) instead of trapping, so a test can assert its caller
 /// never breaks the `SpeechRenderer` preconditions.
-public actor MockSpeechRenderer: SpeechRenderer {
+public actor MockSpeechRenderer: EngineHolding {
     public struct Rendered: Hashable, Sendable {
         public let unitID: Int
         public let text: String
@@ -56,6 +56,9 @@ public actor MockSpeechRenderer: SpeechRenderer {
     public private(set) var peakConcurrentRenders = 0
     public private(set) var cancelCount = 0
     public private(set) var failAtUnit: Int?
+    public private(set) var isHeld = false
+    public private(set) var holdCount = 0
+    public private(set) var releaseCount = 0
 
     private let clock: any Clock<Duration>
     private let sampleRate: Double
@@ -162,6 +165,17 @@ public actor MockSpeechRenderer: SpeechRenderer {
         running[id] = task
         continuation.onTermination = { _ in task.cancel() }
         return stream
+    }
+
+    public func holdEngine() async throws {
+        isHeld = true
+        holdCount += 1
+    }
+
+    public func releaseEngine() async {
+        guard isHeld else { return }
+        isHeld = false
+        releaseCount += 1
     }
 
     public func cancel() async {

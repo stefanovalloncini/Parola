@@ -6,8 +6,9 @@ public protocol ResidentSpeechEngine: Sendable {
     func unload() async
 }
 
-/// Keeps at most one neural engine in memory, keyed by pack. A render holds a lease while it uses the engine;
-/// an engine with no lease unloads after `idleTimeout` and under memory pressure, and a lease taken before
+/// Keeps at most one neural engine in memory, keyed by pack. A render holds a lease while it uses the engine,
+/// and a reading holds one for its whole length; an engine with no lease unloads after `idleTimeout`, and a
+/// memory-pressure warning that arrives while it is leased unloads it as the last lease goes. A lease taken before
 /// the engine finished loading keeps it alive through an eviction. Its registry is its own, never the
 /// transcription engines'.
 public actor SpeechEngineHost {
@@ -23,6 +24,7 @@ public actor SpeechEngineHost {
         var engine: (any ResidentSpeechEngine)?
         var loading: Task<any ResidentSpeechEngine, any Error>?
         var leases = 0
+        var pressureDeferred = false
         var drainWaiters: [CheckedContinuation<Void, Never>] = []
 
         init(id: Int, pack: String) {
@@ -104,7 +106,11 @@ public actor SpeechEngineHost {
         current.leases -= 1
         guard current.leases == 0 else { return }
         resumeWaiters(of: current)
-        armIdleUnload(current)
+        if current.pressureDeferred {
+            await unloadNow(current)
+        } else {
+            armIdleUnload(current)
+        }
     }
 
     /// Loads the engine and holds it for the idle timeout, so the first read doesn't pay the compile.
@@ -185,7 +191,11 @@ public actor SpeechEngineHost {
     }
 
     private func unloadUnderPressure() async {
-        guard let current = resident, current.leases == 0 else { return }
+        guard let current = resident else { return }
+        guard current.leases == 0 else {
+            current.pressureDeferred = true
+            return
+        }
         await unloadNow(current)
     }
 

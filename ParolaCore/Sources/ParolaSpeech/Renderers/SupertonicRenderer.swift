@@ -64,7 +64,7 @@ final class LiveSupertonicBackend: SupertonicBackend {
 
 /// Reads aloud with Supertonic-3: one sentence piece per `synthesize` call, 44.1 kHz mono out. The model comes
 /// from the engine host, which unloads it when idle; only one render or prewarm runs at a time.
-public actor SupertonicRenderer: SpeechRenderer {
+public actor SupertonicRenderer: EngineHolding {
     public enum Failure: Error, Hashable {
         case notInstalled
         case notASupertonicVoice
@@ -92,6 +92,7 @@ public actor SupertonicRenderer: SpeechRenderer {
     private let isInstalled: @Sendable () -> Bool
     private let load: Loader
     private var current: Task<Result<Void, any Error>, Never>?
+    private var held: SpeechEngineHost.Lease?
 
     public init(host: SpeechEngineHost, voicesFolder: URL, isInstalled: @escaping @Sendable () -> Bool) {
         self.init(host: host, isInstalled: isInstalled) {
@@ -163,6 +164,24 @@ public actor SupertonicRenderer: SpeechRenderer {
         try result.get()
     }
 
+    // MARK: - EngineHolding
+
+    public func holdEngine() async throws {
+        guard held == nil else { return }
+        let lease = try await leaseEngine()
+        if held == nil {
+            held = lease
+        } else {
+            await host.release(lease)
+        }
+    }
+
+    public func releaseEngine() async {
+        guard let lease = held else { return }
+        held = nil
+        await host.release(lease)
+    }
+
     // MARK: - Pieces
 
     /// Sentence pieces within the unit limit for the language, each short enough to fit the model's 128-token window after decomposition.
@@ -188,12 +207,7 @@ public actor SupertonicRenderer: SpeechRenderer {
         voice: String,
         deliver: @Sendable ([Float]) -> Void
     ) async throws {
-        let load = load
-        let isInstalled = isInstalled
-        let lease = try await host.lease(pack: VoiceCatalog.supertonicPackID) {
-            guard isInstalled() else { throw Failure.notInstalled }
-            return try await load()
-        }
+        let lease = try await leaseEngine()
         do {
             guard let backend = lease.engine as? any SupertonicBackend else { throw Failure.notInstalled }
             for piece in pieces {
@@ -205,6 +219,15 @@ public actor SupertonicRenderer: SpeechRenderer {
             throw error
         }
         await host.release(lease)
+    }
+
+    private func leaseEngine() async throws -> SpeechEngineHost.Lease {
+        let load = load
+        let isInstalled = isInstalled
+        return try await host.lease(pack: VoiceCatalog.supertonicPackID) {
+            guard isInstalled() else { throw Failure.notInstalled }
+            return try await load()
+        }
     }
 
     /// A render or prewarm that arrives while another runs waits for it; only `cancel()` stops one.

@@ -567,6 +567,72 @@ struct ReadAloudSessionTests {
         await second.session.stop()
     }
 
+    @Test("a reading holds the renderer's engine from its prewarm until it stops")
+    func holdsEngineUntilStop() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 3))
+        try await h.session.prewarm()
+        #expect(await h.renderer.isHeld)
+        await h.session.play()
+        await h.session.settle()
+        #expect(await h.renderer.isHeld)
+
+        await h.session.stop()
+        #expect(!(await h.renderer.isHeld))
+        #expect(await h.renderer.holdCount == 1)
+    }
+
+    @Test("a failed reading lets the engine go")
+    func failureReleasesEngine() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 3), failAtUnit: 0)
+        try await h.session.prewarm()
+        await h.session.play()
+        try #require(await h.log.waitForEnd())
+        #expect(!(await h.renderer.isHeld))
+    }
+
+    @Test("a pause past the idle timeout lets the engine go, and resume takes it again")
+    func pauseReleasesAfterIdleTimeout() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 3))
+        try await h.session.prewarm()
+        await h.session.play()
+        await h.session.settle()
+
+        await h.session.pause(fade: false)
+        try #require(await h.clock.waitForSleeper())
+        h.clock.advance(by: .seconds(599))
+        await h.session.settle()
+        #expect(await h.renderer.isHeld)
+
+        h.clock.advance(by: .seconds(2))
+        for _ in 0..<300 {
+            if !(await h.renderer.isHeld) { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!(await h.renderer.isHeld))
+
+        await h.session.resume()
+        #expect(await h.renderer.isHeld)
+        await h.session.stop()
+        #expect(!(await h.renderer.isHeld))
+    }
+
+    @Test("switching renderers moves the hold to the new one and frees the old one")
+    func switchMovesHold() async throws {
+        let h = harness(Array(repeating: sentence(100), count: 4))
+        try await h.session.prewarm()
+        await h.session.play()
+        await h.session.settle()
+        let (other, _) = mockRenderer(clock: h.clock)
+
+        await h.session.switchRenderer(other, voice: voice, fromUnit: 1)
+        try await complete(h, startsTotal: 2)
+
+        #expect(await other.isHeld)
+        #expect(!(await h.renderer.isHeld))
+        await h.session.stop()
+        #expect(!(await other.isHeld))
+    }
+
     @Test("a prewarm asked for during a render runs after it, before the next render")
     func prewarmDuringRender() async throws {
         let h = harness(Array(repeating: sentence(100), count: 3))
