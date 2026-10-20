@@ -5,15 +5,15 @@ import ParolaDictation
 
 extension AppModel {
 
-    static let snippetsDefaultsKey = "snippets"
-    static let correctionRulesDefaultsKey = "correctionRules"
+    static let snippetsDefaultsKey = SettingKey.snippets.rawValue
+    static let correctionRulesDefaultsKey = SettingKey.correctionRules.rawValue
 
     func loadSnippets() {
-        snippets = readJSON([Snippet].self, forKey: AppModel.snippetsDefaultsKey) ?? []
+        snippets = readJSON([Snippet].self, for: .snippets) ?? []
     }
 
     func saveSnippets() {
-        writeJSON(snippets, forKey: AppModel.snippetsDefaultsKey)
+        writeJSON(snippets, for: .snippets)
     }
 
     func exportSnippetsToFile() async {
@@ -51,11 +51,11 @@ extension AppModel {
     }
 
     func loadCorrectionRules() {
-        correctionRules = readJSON([CorrectionRule].self, forKey: AppModel.correctionRulesDefaultsKey) ?? []
+        correctionRules = readJSON([CorrectionRule].self, for: .correctionRules) ?? []
     }
 
     func saveCorrectionRules() {
-        writeJSON(correctionRules, forKey: AppModel.correctionRulesDefaultsKey)
+        writeJSON(correctionRules, for: .correctionRules)
     }
 
     func makeSnippetExpander() -> SnippetExpander {

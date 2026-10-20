@@ -62,7 +62,7 @@ extension AppModel {
     // MARK: - The list
 
     func loadDestinations() {
-        setDestinations(readJSON([AnyDestination].self, forKey: "destinations") ?? [])
+        setDestinations(readJSON([AnyDestination].self, for: .destinations) ?? [])
     }
 
     /// The one way the destination list changes: add, edit, remove and move all land here, and so
@@ -73,7 +73,7 @@ extension AppModel {
         let kept = Set(bound.flatMap(\.secretRefs))
         let orphaned = self.destinations.flatMap(\.secretRefs).filter { !kept.contains($0) }
         self.destinations = bound
-        writeJSON(bound.filter(\.isPersistable), forKey: "destinations")
+        writeJSON(bound.filter(\.isPersistable), for: .destinations)
         if !orphaned.isEmpty {
             let secrets = deliveryEnvironment.secrets
             Task { await secrets.remove(orphaned) }

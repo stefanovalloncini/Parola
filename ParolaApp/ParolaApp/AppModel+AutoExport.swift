@@ -6,11 +6,11 @@ import ParolaCore
 extension AppModel {
 
     func loadAutoExportRules() {
-        autoExportRules = readJSON([AutoExportRule].self, forKey: "autoExportRules") ?? []
+        autoExportRules = readJSON([AutoExportRule].self, for: .autoExportRules) ?? []
     }
 
     func saveAutoExportRules() {
-        writeJSON(autoExportRules, forKey: "autoExportRules")
+        writeJSON(autoExportRules, for: .autoExportRules)
     }
 
     /// Takes a folder the user picked in an open panel, which needs no privacy prompt, and keeps it as a bookmark.

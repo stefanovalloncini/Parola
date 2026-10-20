@@ -452,15 +452,15 @@ final class AppModel {
     /// 0–1 fraction of the media transcribed so far, or nil while indeterminate (duration unknown, or the engine reports no progress).
     var fileTranscribeFraction: Double?
     var fileTranscribeStage: TranscribeStage?
-    var useStreaming: Bool = true { didSet { defaults.set(useStreaming, forKey: "useStreaming"); if !isReloadingSettings { applyDictationModelChange() } } }
-    var wordTimestamps: Bool = false { didSet { defaults.set(wordTimestamps, forKey: "wordTimestamps") } }
-    var readAloudRate: Double = 1 {
+    var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
+    var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
+    var readAloudRate: Double = SettingKey.readAloudRate.defaultDouble {
         didSet {
             guard ReadAloudController.speeds.contains(readAloudRate) else {
                 readAloudRate = 1
                 return
             }
-            defaults.set(readAloudRate, forKey: "readAloudRate")
+            defaults.set(readAloudRate, for: .readAloudRate)
             readAloud.setSpeed(readAloudRate)
         }
     }
@@ -468,34 +468,34 @@ final class AppModel {
         didSet {
             guard readAloudVoices != oldValue else { return }
             if let json = ReadAloudVoices.encodeSaved(readAloudVoices) {
-                defaults.set(json, forKey: "readAloudVoices")
+                defaults.set(json, for: .readAloudVoices)
             } else {
-                defaults.removeObject(forKey: "readAloudVoices")
+                defaults.removeObject(for: .readAloudVoices)
             }
         }
     }
-    var karaokeHighlight: Bool = true { didSet { defaults.set(karaokeHighlight, forKey: "karaokeHighlight") } }
-    var initialPrompt: String = "" { didSet { defaults.set(initialPrompt, forKey: "initialPrompt") } }
-    var diarize: Bool = false { didSet { defaults.set(diarize, forKey: "diarize") } }
+    var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
+    var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
+    var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
-    var expectedSpeakersRaw: Int = 0 { didSet { defaults.set(expectedSpeakersRaw, forKey: "expectedSpeakersRaw") } }
-    var generatesCardMetadata: Bool = true { didSet { defaults.set(generatesCardMetadata, forKey: "generateCardMetadata") } }
+    var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
+    var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
     // Bumps libraryVersion in a settings reload (Reset, Import) as in a bridge write, so rows whose title or excerpt this toggle switches repaint.
-    var showAITitles: Bool = true {
+    var showAITitles: Bool = SettingKey.showAITitles.defaultBool {
         didSet {
-            defaults.set(showAITitles, forKey: "showAITitles")
+            defaults.set(showAITitles, for: .showAITitles)
             if librarySortOrder == .titleAZ || librarySortOrder == .titleZA { reapplyLibrarySort() }
             libraryVersion &+= 1
         }
     }
-    var showAISummaries: Bool = true {
+    var showAISummaries: Bool = SettingKey.showAISummaries.defaultBool {
         didSet {
-            defaults.set(showAISummaries, forKey: "showAISummaries")
+            defaults.set(showAISummaries, for: .showAISummaries)
             libraryVersion &+= 1
         }
     }
-    var customTitlePrompt: String = "" { didSet { defaults.set(customTitlePrompt, forKey: "customTitlePrompt") } }
-    var customSummaryPrompt: String = "" { didSet { defaults.set(customSummaryPrompt, forKey: "customSummaryPrompt") } }
+    var customTitlePrompt: String = SettingKey.customTitlePrompt.defaultString { didSet { defaults.set(customTitlePrompt, for: .customTitlePrompt) } }
+    var customSummaryPrompt: String = SettingKey.customSummaryPrompt.defaultString { didSet { defaults.set(customSummaryPrompt, for: .customSummaryPrompt) } }
     /// Test seam: when set, replaces CardMetadataService so a test never touches the shared mock LLM store.
     @ObservationIgnored var cardMetadataOperation: (@Sendable (Transcript) async -> CardMetadata?)?
     /// The last card job queued; the next one waits for it.
@@ -508,76 +508,76 @@ final class AppModel {
     /// Test seam: when set, replaces the rule pipeline, so a test controls the one suspension
     /// between the engine returning and the old take being overwritten.
     @ObservationIgnored var postProcessOperation: (@Sendable (Transcript) async -> Transcript)?
-    var subtitleFPS: Double = 30 { didSet { defaults.set(subtitleFPS, forKey: "subtitleFPS") } }
-    var subtitleCaptionLengthRaw: String = CaptionLength.none.rawValue { didSet { defaults.set(subtitleCaptionLengthRaw, forKey: "subtitleCaptionLength") } }
-    var transcriptCompact: Bool = false { didSet { defaults.set(transcriptCompact, forKey: "transcriptCompact") } }
-    var showSubtitleQC: Bool = false { didSet { defaults.set(showSubtitleQC, forKey: "showSubtitleQC") } }
-    var translationSideBySide: Bool = true { didSet { defaults.set(translationSideBySide, forKey: "translationSideBySide") } }
+    var subtitleFPS: Double = SettingKey.subtitleFPS.defaultDouble { didSet { defaults.set(subtitleFPS, for: .subtitleFPS) } }
+    var subtitleCaptionLengthRaw: String = SettingKey.subtitleCaptionLength.defaultString { didSet { defaults.set(subtitleCaptionLengthRaw, for: .subtitleCaptionLength) } }
+    var transcriptCompact: Bool = SettingKey.transcriptCompact.defaultBool { didSet { defaults.set(transcriptCompact, for: .transcriptCompact) } }
+    var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
+    var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
-    var skipSilences: Bool = false { didSet { defaults.set(skipSilences, forKey: "skipSilences") } }
-    var pausePlayerOnAppHidden: Bool = false { didSet { defaults.set(pausePlayerOnAppHidden, forKey: "pausePlayerOnAppHidden") } }
-    var markdownTimestamps: Bool = false { didSet { defaults.set(markdownTimestamps, forKey: "markdownTimestamps") } }
-    var txtExportTimestamps: Bool = false { didSet { defaults.set(txtExportTimestamps, forKey: "txtExportTimestamps") } }
-    var burnFontSizeRaw: String = BurnFontSize.medium.rawValue { didSet { defaults.set(burnFontSizeRaw, forKey: "burnFontSize") } }
-    var burnTextColorRaw: String = BurnTextColor.white.rawValue { didSet { defaults.set(burnTextColorRaw, forKey: "burnTextColor") } }
-    var burnOutline: Bool = true { didSet { defaults.set(burnOutline, forKey: "burnOutline") } }
-    var htmlExportThemeRaw: String = HtmlExportTheme.light.rawValue { didSet { defaults.set(htmlExportThemeRaw, forKey: "htmlExportTheme") } }
+    var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
+    var pausePlayerOnAppHidden: Bool = SettingKey.pausePlayerOnAppHidden.defaultBool { didSet { defaults.set(pausePlayerOnAppHidden, for: .pausePlayerOnAppHidden) } }
+    var markdownTimestamps: Bool = SettingKey.markdownTimestamps.defaultBool { didSet { defaults.set(markdownTimestamps, for: .markdownTimestamps) } }
+    var txtExportTimestamps: Bool = SettingKey.txtExportTimestamps.defaultBool { didSet { defaults.set(txtExportTimestamps, for: .txtExportTimestamps) } }
+    var burnFontSizeRaw: String = SettingKey.burnFontSize.defaultString { didSet { defaults.set(burnFontSizeRaw, for: .burnFontSize) } }
+    var burnTextColorRaw: String = SettingKey.burnTextColor.defaultString { didSet { defaults.set(burnTextColorRaw, for: .burnTextColor) } }
+    var burnOutline: Bool = SettingKey.burnOutline.defaultBool { didSet { defaults.set(burnOutline, for: .burnOutline) } }
+    var htmlExportThemeRaw: String = SettingKey.htmlExportTheme.defaultString { didSet { defaults.set(htmlExportThemeRaw, for: .htmlExportTheme) } }
     var autoExportFolder: AutoExportFolder? {
         didSet {
-            if let autoExportFolder { writeJSON(autoExportFolder, forKey: "autoExportFolder") } else {
-                defaults.removeObject(forKey: "autoExportFolder")
+            if let autoExportFolder { writeJSON(autoExportFolder, for: .autoExportFolder) } else {
+                defaults.removeObject(for: .autoExportFolder)
             }
         }
     }
-    var autoExportRecording: Bool = false { didSet { defaults.set(autoExportRecording, forKey: "autoExportRecording") } }
-    var autoExportSummary: Bool = false { didSet { defaults.set(autoExportSummary, forKey: "autoExportSummary") } }
+    var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
+    var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
     @ObservationIgnored var autoExportNoticeShown = false
     @ObservationIgnored var summaryExports: Task<Void, Never>?
     /// Folders whose files are cleared later, so nothing is written beside them. A test seam.
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {
         [FileManager.default.temporaryDirectory, RecordingScratch.directory]
     }
-    var dictationHudOpacity: Double = 1.0 { didSet { defaults.set(dictationHudOpacity, forKey: "dictationHudOpacity") } }
-    var lastFindQuery: String = "" { didSet { defaults.set(lastFindQuery, forKey: "lastFindQuery") } }
-    var userPrivacyMode: Bool = false { didSet { defaults.set(userPrivacyMode, forKey: "parola.userPrivacyMode") } }
-    var pinnedModel: String = "" { didSet { defaults.set(pinnedModel, forKey: "pinnedModel") } }
-    var mainWindowAlwaysOnTop: Bool = false { didSet { defaults.set(mainWindowAlwaysOnTop, forKey: "mainWindowAlwaysOnTop") } }
-    var recentFilesRaw: String = "[]" { didSet { defaults.set(recentFilesRaw, forKey: "recentFiles"); cachedRecentFiles = nil } }
-    var micHotkeyKeyCode: Int = 15 { didSet { defaults.set(micHotkeyKeyCode, forKey: "micHotkeyKeyCode") } } // kVK_ANSI_R
-    var micHotkeyModifiers: Int = 786721 { didSet { defaults.set(micHotkeyModifiers, forKey: "micHotkeyModifiers") } } // ⌃⌥⌘
-    var micHotkeyEnabled: Bool = false { didSet { defaults.set(micHotkeyEnabled, forKey: "micHotkeyEnabled") } }
-    var dictationStripSelfCorrections: Bool = false {
+    var dictationHudOpacity: Double = SettingKey.dictationHudOpacity.defaultDouble { didSet { defaults.set(dictationHudOpacity, for: .dictationHudOpacity) } }
+    var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
+    var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool { didSet { defaults.set(userPrivacyMode, for: .userPrivacyMode) } }
+    var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
+    var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
+    var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
+    var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
+    var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥⌘
+    var micHotkeyEnabled: Bool = SettingKey.micHotkeyEnabled.defaultBool { didSet { defaults.set(micHotkeyEnabled, for: .micHotkeyEnabled) } }
+    var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
         didSet {
-            defaults.set(dictationStripSelfCorrections, forKey: "dictationStripSelfCorrections")
+            defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
         }
     }
-    var dictationPasteDelayMs: Int = 0 {
+    var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
         didSet {
-            defaults.set(dictationPasteDelayMs, forKey: "dictationPasteDelayMs")
+            defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
         }
     }
-    var dictationContextSelection: Bool = false {
+    var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
-            defaults.set(dictationContextSelection, forKey: "dictationContextSelection")
+            defaults.set(dictationContextSelection, for: .dictationContextSelection)
         }
     }
-    var dictationContextClipboard: Bool = false {
+    var dictationContextClipboard: Bool = SettingKey.dictationContextClipboard.defaultBool {
         didSet {
-            defaults.set(dictationContextClipboard, forKey: "dictationContextClipboard")
+            defaults.set(dictationContextClipboard, for: .dictationContextClipboard)
         }
     }
-    var dictationContextScreen: Bool = false {
+    var dictationContextScreen: Bool = SettingKey.dictationContextScreen.defaultBool {
         didSet {
-            defaults.set(dictationContextScreen, forKey: "dictationContextScreen")
+            defaults.set(dictationContextScreen, for: .dictationContextScreen)
         }
     }
-    var recordingMaxMinutes: Int = 0 { didSet { defaults.set(recordingMaxMinutes, forKey: "recordingMaxMinutes") } }
+    var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
     /// Derived from `appVisibilityMode` and never persisted: the stored key is the mode.
     var showMenuBarExtra: Bool = false
-    var appVisibilityModeRaw: String = AppVisibilityMode.dockAndMenuBar.rawValue {
+    var appVisibilityModeRaw: String = SettingKey.appVisibilityMode.defaultString {
         didSet {
-            defaults.set(appVisibilityModeRaw, forKey: "appVisibilityMode")
+            defaults.set(appVisibilityModeRaw, for: .appVisibilityMode)
             applyAppVisibilityMode()
         }
     }
@@ -592,9 +592,9 @@ final class AppModel {
     /// A headless launch has no UI to show, so neither half of the mode is applied to it.
     @ObservationIgnored var isHeadless = CommandLine.arguments.contains("--headless")
 
-    var playSoundWhenFinished: Bool = false { didSet { defaults.set(playSoundWhenFinished, forKey: "playSoundWhenFinished") } }
-    var duplicateImportPolicyRaw: String = DuplicateImportPolicy.alwaysAsk.rawValue {
-        didSet { defaults.set(duplicateImportPolicyRaw, forKey: "duplicateImportPolicy") }
+    var playSoundWhenFinished: Bool = SettingKey.playSoundWhenFinished.defaultBool { didSet { defaults.set(playSoundWhenFinished, for: .playSoundWhenFinished) } }
+    var duplicateImportPolicyRaw: String = SettingKey.duplicateImportPolicy.defaultString {
+        didSet { defaults.set(duplicateImportPolicyRaw, for: .duplicateImportPolicy) }
     }
     var duplicateImportPolicy: DuplicateImportPolicy {
         get { DuplicateImportPolicy(rawValue: duplicateImportPolicyRaw) ?? .alwaysAsk }
@@ -608,11 +608,11 @@ final class AppModel {
     @ObservationIgnored var refusalBeep: (@MainActor () -> Void)? = { NSSound.beep() }
     /// Whether Parola is the app in front, which a count-in needs; a test model counts as such unless its test says otherwise.
     @ObservationIgnored var appIsActive: @MainActor () -> Bool = { NSApp.isActive }
-    var recordingCountInSeconds: Int = 0 { didSet { defaults.set(recordingCountInSeconds, forKey: "recordingCountInSeconds") } }
-    var autoMuteWhileRecording: Bool = false { didSet { defaults.set(autoMuteWhileRecording, forKey: "autoMuteWhileRecording") } }
-    var autoPauseMediaWhileRecording: Bool = false { didSet { defaults.set(autoPauseMediaWhileRecording, forKey: "autoPauseMediaWhileRecording") } }
-    var showRecordingStatusItem: Bool = true { didSet { defaults.set(showRecordingStatusItem, forKey: "showRecordingStatusItem") } }
-    var showRecordingPill: Bool = true { didSet { defaults.set(showRecordingPill, forKey: "showRecordingPill") } }
+    var recordingCountInSeconds: Int = SettingKey.recordingCountInSeconds.defaultInt { didSet { defaults.set(recordingCountInSeconds, for: .recordingCountInSeconds) } }
+    var autoMuteWhileRecording: Bool = SettingKey.autoMuteWhileRecording.defaultBool { didSet { defaults.set(autoMuteWhileRecording, for: .autoMuteWhileRecording) } }
+    var autoPauseMediaWhileRecording: Bool = SettingKey.autoPauseMediaWhileRecording.defaultBool { didSet { defaults.set(autoPauseMediaWhileRecording, for: .autoPauseMediaWhileRecording) } }
+    var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
+    var showRecordingPill: Bool = SettingKey.showRecordingPill.defaultBool { didSet { defaults.set(showRecordingPill, for: .showRecordingPill) } }
     /// The count-in's number, mirrored from the session so the window's overlay redraws only when it moves.
     private(set) var recordingCountdown: Int?
     /// The Stage has a take on it, by the rule its page draws by: the sidebar row, Show Recording and `showStage()` all go by this. Mirrored so the sidebar redraws only when it flips.
@@ -804,7 +804,7 @@ final class AppModel {
     @ObservationIgnored var lastSavedBatchQueueURLs: [URL]?
 
     var exportPresets: [ExportPreset] = ExportPreset.builtIns { didSet { saveExportPresets() } }
-    var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, forKey: "batchExportPresets") } }
+    var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
 
     var findIsOpen: Bool = false
     /// Bumped by Edit › Find…; the find bar watches the count, so a second ⌘F puts the caret back too.
@@ -833,7 +833,7 @@ final class AppModel {
     var currentMatchIndex: Int = 0
     @ObservationIgnored var matchesDebounce: Task<Void, Never>?
 
-    var inputDeviceUID: String = "" { didSet { defaults.set(inputDeviceUID, forKey: "inputDeviceUID") } }
+    var inputDeviceUID: String = SettingKey.inputDeviceUID.defaultString { didSet { defaults.set(inputDeviceUID, for: .inputDeviceUID) } }
 
     var preferredInputDeviceUID: String? {
         inputDeviceUID.isEmpty ? nil : inputDeviceUID
@@ -841,20 +841,20 @@ final class AppModel {
 
     var selectedModel: String = ModelCatalog.defaultModelID() {
         didSet {
-            defaults.set(selectedModel, forKey: "selectedModel")
+            defaults.set(selectedModel, for: .selectedModel)
             if !isReloadingSettings {
                 applyDictationModelChange()
                 applyLiveCaptionsTranslateChange()
             }
         }
     }
-    private var selectedLanguageRaw: String = "" {
+    private var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
         didSet {
-            defaults.set(selectedLanguageRaw, forKey: "selectedLanguageRaw")
+            defaults.set(selectedLanguageRaw, for: .selectedLanguageRaw)
             if !isReloadingSettings { applyDictationModelChange() }
         }
     }
-    var translate: Bool = false { didSet { defaults.set(translate, forKey: "translate") } }
+    var translate: Bool = SettingKey.translate.defaultBool { didSet { defaults.set(translate, for: .translate) } }
 
     /// What Apple Speech says it can transcribe; nil until its language list is first opened.
     var appleSpeechLanguageCodes: Set<String>?
@@ -1032,7 +1032,7 @@ final class AppModel {
     var personFilter: UUID?
     /// Bumped when a sidebar pick opens nothing; @Observable skips the same-value writes such a pick makes, so this makes the list look again.
     var sidebarRefusedPicks = 0
-    var showMostUsedPeople: Bool = true { didSet { defaults.set(showMostUsedPeople, forKey: "showMostUsedPeople") } }
+    var showMostUsedPeople: Bool = SettingKey.showMostUsedPeople.defaultBool { didSet { defaults.set(showMostUsedPeople, for: .showMostUsedPeople) } }
     /// The speaker-map writes in flight, kept in order so the bundle never sees them out of turn.
     @ObservationIgnored var speakerAssignmentWriteTask: Task<Void, Never>?
     /// The person renames in flight, run in order so a quick undo and redo never interleave their rewrites.
@@ -1080,7 +1080,7 @@ final class AppModel {
     /// Written only through `setLanguageModelSelection(_:)`.
     var languageModelSelection: LanguageModelSelection = .onDevice
     /// Written only through `acknowledgeRemoteAI()`.
-    var remoteAIAcknowledged: Bool = false
+    var remoteAIAcknowledged: Bool = SettingKey.remoteAIAcknowledged.defaultBool
 
     // MARK: - Send To
 
@@ -1236,32 +1236,32 @@ final class AppModel {
 
     // MARK: - Dictation
 
-    var dictationEnabled: Bool = false {
+    var dictationEnabled: Bool = SettingKey.dictationEnabled.defaultBool {
         didSet {
-            defaults.set(dictationEnabled, forKey: "dictationEnabled")
+            defaults.set(dictationEnabled, for: .dictationEnabled)
             if !isReloadingSettings { applyDictationEnabledChange() }
         }
     }
 
-    var dictationModeRaw: String = DictationMode.pushToTalk.rawValue {
+    var dictationModeRaw: String = SettingKey.dictationModeRaw.defaultString {
         didSet {
-            defaults.set(dictationModeRaw, forKey: "dictationModeRaw")
+            defaults.set(dictationModeRaw, for: .dictationModeRaw)
             if !isReloadingSettings { restartDictation() }
         }
     }
 
-    var dictationKeyCode: Int = 96 {
+    var dictationKeyCode: Int = SettingKey.dictationKeyCode.defaultInt {
         didSet {
             guard oldValue != dictationKeyCode else { return }
-            defaults.set(dictationKeyCode, forKey: "dictationKeyCode")
+            defaults.set(dictationKeyCode, for: .dictationKeyCode)
             if !isReloadingSettings { restartDictation() }
         }
     }
 
-    var dictationKeyModifiers: Int = 0 {
+    var dictationKeyModifiers: Int = SettingKey.dictationKeyModifiers.defaultInt {
         didSet {
             guard oldValue != dictationKeyModifiers else { return }
-            defaults.set(dictationKeyModifiers, forKey: "dictationKeyModifiers")
+            defaults.set(dictationKeyModifiers, for: .dictationKeyModifiers)
             if !isReloadingSettings { restartDictation() }
         }
     }
@@ -1271,9 +1271,9 @@ final class AppModel {
             .intersection(.deviceIndependentFlagsMask)
     }
 
-    var dictationIndicatorStyleRaw: String = DictationIndicatorStyle.nearField.rawValue {
+    var dictationIndicatorStyleRaw: String = SettingKey.dictationIndicatorStyleRaw.defaultString {
         didSet {
-            defaults.set(dictationIndicatorStyleRaw, forKey: "dictationIndicatorStyleRaw")
+            defaults.set(dictationIndicatorStyleRaw, for: .dictationIndicatorStyleRaw)
             if !isReloadingSettings { applyIndicatorStyleChange() }
         }
     }
@@ -1288,13 +1288,13 @@ final class AppModel {
 
     // MARK: - Customization
 
-    var appTheme: String = "system" { didSet { defaults.set(appTheme, forKey: "appTheme") } }  // "system" | "light" | "dark"
-    var monospacedTimestamps: Bool = true { didSet { defaults.set(monospacedTimestamps, forKey: "monospacedTimestamps") } }
-    var serifTranscript: Bool = false { didSet { defaults.set(serifTranscript, forKey: "serifTranscript") } }
+    var appTheme: String = SettingKey.appTheme.defaultString { didSet { defaults.set(appTheme, for: .appTheme) } }  // "system" | "light" | "dark"
+    var monospacedTimestamps: Bool = SettingKey.monospacedTimestamps.defaultBool { didSet { defaults.set(monospacedTimestamps, for: .monospacedTimestamps) } }
+    var serifTranscript: Bool = SettingKey.serifTranscript.defaultBool { didSet { defaults.set(serifTranscript, for: .serifTranscript) } }
 
-    var transcriptDisplayModeRaw: String = TranscriptDisplayMode.transcript.rawValue {
+    var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
         didSet {
-            defaults.set(transcriptDisplayModeRaw, forKey: "transcriptDisplayMode")
+            defaults.set(transcriptDisplayModeRaw, for: .transcriptDisplayMode)
             if oldValue != transcriptDisplayModeRaw { readAloud.layoutWillSwap() }
         }
     }
@@ -1329,97 +1329,97 @@ final class AppModel {
     /// Both init and reloadSettings call this inside an isReloadingSettings bracket,
     /// so a key added here is automatically covered by Reset and Import.
     private func readPersistedSettings() {
-        self.dictationEnabled = defaults.bool(forKey: "dictationEnabled")
-        self.dictationModeRaw = defaults.string(forKey: "dictationModeRaw") ?? DictationMode.pushToTalk.rawValue
-        self.dictationKeyCode = defaults.object(forKey: "dictationKeyCode") == nil ? 96 : defaults.integer(forKey: "dictationKeyCode")
-        self.dictationKeyModifiers = defaults.object(forKey: "dictationKeyModifiers") == nil ? 0 : defaults.integer(forKey: "dictationKeyModifiers")
-        self.dictationIndicatorStyleRaw = defaults.string(forKey: "dictationIndicatorStyleRaw") ?? DictationIndicatorStyle.nearField.rawValue
-        self.dictationCleanupPromptID = defaults.string(forKey: "dictationCleanupPromptID") ?? ""
-        self.dictationPerAppOverridesJSON = defaults.string(forKey: "dictationPerAppOverridesJSON") ?? "{}"
-        self.transcriptDisplayModeRaw = defaults.string(forKey: "transcriptDisplayMode") ?? TranscriptDisplayMode.transcript.rawValue
-        self.useStreaming = readBool("useStreaming", default: true)
-        self.wordTimestamps = defaults.bool(forKey: "wordTimestamps")
-        self.karaokeHighlight = readBool("karaokeHighlight", default: true)
-        let storedRate = readDouble("readAloudRate", default: 1)
-        self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : 1
-        self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: "readAloudVoices"))
+        self.dictationEnabled = defaults.bool(.dictationEnabled)
+        self.dictationModeRaw = defaults.string(.dictationModeRaw)
+        self.dictationKeyCode = defaults.int(.dictationKeyCode)
+        self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
+        self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
+        self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
+        self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
+        self.transcriptDisplayModeRaw = defaults.string(.transcriptDisplayMode)
+        self.useStreaming = defaults.bool(.useStreaming)
+        self.wordTimestamps = defaults.bool(.wordTimestamps)
+        self.karaokeHighlight = defaults.bool(.karaokeHighlight)
+        let storedRate = defaults.double(.readAloudRate)
+        self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
+        self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
-        self.initialPrompt = defaults.string(forKey: "initialPrompt") ?? ""
-        self.diarize = defaults.bool(forKey: "diarize")
-        self.expectedSpeakersRaw = defaults.integer(forKey: "expectedSpeakersRaw")
-        self.generatesCardMetadata = readBool("generateCardMetadata", default: true)
-        self.showAITitles = readBool("showAITitles", default: true)
-        self.showAISummaries = readBool("showAISummaries", default: true)
-        self.customTitlePrompt = defaults.string(forKey: "customTitlePrompt") ?? ""
-        self.customSummaryPrompt = defaults.string(forKey: "customSummaryPrompt") ?? ""
-        self.summaryOptions = readJSON(SummaryOptions.self, forKey: "summaryOptions") ?? .default
-        self.autostartSummary = readBool("autostartSummary", default: false)
-        self.meetingCaptureAppOnly = defaults.bool(forKey: "meetingCaptureAppOnly")
-        self.meetingRecordsMicrophone = readBool("meetingRecordsMicrophone", default: true)
-        self.subtitleFPS = readDouble("subtitleFPS", default: 30)
-        self.subtitleCaptionLengthRaw = defaults.string(forKey: "subtitleCaptionLength") ?? CaptionLength.none.rawValue
-        self.transcriptCompact = defaults.bool(forKey: "transcriptCompact")
-        self.showSubtitleQC = defaults.bool(forKey: "showSubtitleQC")
-        self.translationSideBySide = readBool("translationSideBySide", default: true)
-        self.skipSilences = defaults.bool(forKey: "skipSilences")
-        self.pausePlayerOnAppHidden = defaults.bool(forKey: "pausePlayerOnAppHidden")
-        self.markdownTimestamps = defaults.bool(forKey: "markdownTimestamps")
-        self.txtExportTimestamps = defaults.bool(forKey: "txtExportTimestamps")
-        self.burnFontSizeRaw = defaults.string(forKey: "burnFontSize") ?? BurnFontSize.medium.rawValue
-        self.burnTextColorRaw = defaults.string(forKey: "burnTextColor") ?? BurnTextColor.white.rawValue
-        self.burnOutline = readBool("burnOutline", default: true)
-        self.htmlExportThemeRaw = defaults.string(forKey: "htmlExportTheme") ?? HtmlExportTheme.light.rawValue
-        self.autoExportFolder = readJSON(AutoExportFolder.self, forKey: "autoExportFolder")
-        self.autoExportRecording = defaults.bool(forKey: "autoExportRecording")
-        self.autoExportSummary = defaults.bool(forKey: "autoExportSummary")
-        self.dictationHudOpacity = readDouble("dictationHudOpacity", default: 1.0)
-        self.lastFindQuery = defaults.string(forKey: "lastFindQuery") ?? ""
-        self.userPrivacyMode = defaults.bool(forKey: "parola.userPrivacyMode")
-        self.pinnedModel = defaults.string(forKey: "pinnedModel") ?? ""
-        self.mainWindowAlwaysOnTop = defaults.bool(forKey: "mainWindowAlwaysOnTop")
-        self.recentFilesRaw = defaults.string(forKey: "recentFiles") ?? "[]"
-        self.micHotkeyKeyCode = readInt("micHotkeyKeyCode", default: 15)
-        self.micHotkeyModifiers = readInt("micHotkeyModifiers", default: 786721)
-        self.micHotkeyEnabled = defaults.bool(forKey: "micHotkeyEnabled")
-        self.dictationStripSelfCorrections = defaults.bool(forKey: "dictationStripSelfCorrections")
-        self.dictationPasteDelayMs = defaults.integer(forKey: "dictationPasteDelayMs")
-        self.dictationContextSelection = defaults.bool(forKey: "dictationContextSelection")
-        self.dictationContextClipboard = defaults.bool(forKey: "dictationContextClipboard")
-        self.dictationContextScreen = defaults.bool(forKey: "dictationContextScreen")
-        self.recordingMaxMinutes = defaults.integer(forKey: "recordingMaxMinutes")
+        self.initialPrompt = defaults.string(.initialPrompt)
+        self.diarize = defaults.bool(.diarize)
+        self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
+        self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
+        self.showAITitles = defaults.bool(.showAITitles)
+        self.showAISummaries = defaults.bool(.showAISummaries)
+        self.customTitlePrompt = defaults.string(.customTitlePrompt)
+        self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
+        self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
+        self.autostartSummary = defaults.bool(.autostartSummary)
+        self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
+        self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
+        self.subtitleFPS = defaults.double(.subtitleFPS)
+        self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
+        self.transcriptCompact = defaults.bool(.transcriptCompact)
+        self.showSubtitleQC = defaults.bool(.showSubtitleQC)
+        self.translationSideBySide = defaults.bool(.translationSideBySide)
+        self.skipSilences = defaults.bool(.skipSilences)
+        self.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
+        self.markdownTimestamps = defaults.bool(.markdownTimestamps)
+        self.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
+        self.burnFontSizeRaw = defaults.string(.burnFontSize)
+        self.burnTextColorRaw = defaults.string(.burnTextColor)
+        self.burnOutline = defaults.bool(.burnOutline)
+        self.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
+        self.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
+        self.autoExportRecording = defaults.bool(.autoExportRecording)
+        self.autoExportSummary = defaults.bool(.autoExportSummary)
+        self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
+        self.lastFindQuery = defaults.string(.lastFindQuery)
+        self.userPrivacyMode = defaults.bool(.userPrivacyMode)
+        self.pinnedModel = defaults.string(.pinnedModel)
+        self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
+        self.recentFilesRaw = defaults.string(.recentFiles)
+        self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
+        self.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
+        self.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
+        self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
+        self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
+        self.dictationContextSelection = defaults.bool(.dictationContextSelection)
+        self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
+        self.dictationContextScreen = defaults.bool(.dictationContextScreen)
+        self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
         let visibility = AppModel.storedVisibilityMode(in: defaults)
-        defaults.set(visibility.rawValue, forKey: "appVisibilityMode")
+        defaults.set(visibility.rawValue, for: .appVisibilityMode)
         // The old toggle has had its say; leaving it behind would let it out-vote a later reset.
         defaults.removeObject(forKey: "showMenuBarExtra")
         self.appVisibilityModeRaw = visibility.rawValue
         applyAppVisibilityMode()
-        self.playSoundWhenFinished = defaults.bool(forKey: "playSoundWhenFinished")
-        self.duplicateImportPolicyRaw = defaults.string(forKey: "duplicateImportPolicy") ?? DuplicateImportPolicy.alwaysAsk.rawValue
-        self.recordingCountInSeconds = defaults.integer(forKey: "recordingCountInSeconds")
-        self.autoMuteWhileRecording = defaults.bool(forKey: "autoMuteWhileRecording")
-        self.autoPauseMediaWhileRecording = defaults.bool(forKey: "autoPauseMediaWhileRecording")
-        self.showRecordingStatusItem = readBool("showRecordingStatusItem", default: true)
-        self.showRecordingPill = readBool("showRecordingPill", default: true)
-        self.inputDeviceUID = defaults.string(forKey: "inputDeviceUID") ?? ""
-        self.selectedModel = defaults.string(forKey: "selectedModel") ?? ModelCatalog.defaultModelID()
-        self.selectedLanguageRaw = defaults.string(forKey: "selectedLanguageRaw") ?? ""
-        self.translate = defaults.bool(forKey: "translate")
-        self.appTheme = defaults.string(forKey: "appTheme") ?? "system"
-        self.monospacedTimestamps = readBool("monospacedTimestamps", default: true)
-        self.serifTranscript = readBool("serifTranscript", default: false)
+        self.playSoundWhenFinished = defaults.bool(.playSoundWhenFinished)
+        self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
+        self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
+        self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
+        self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
+        self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
+        self.showRecordingPill = defaults.bool(.showRecordingPill)
+        self.inputDeviceUID = defaults.string(.inputDeviceUID)
+        self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
+        self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
+        self.translate = defaults.bool(.translate)
+        self.appTheme = defaults.string(.appTheme)
+        self.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
+        self.serifTranscript = defaults.bool(.serifTranscript)
         self.appAccentRaw = Self.migratedAccentRaw(from: defaults)
-        self.themeIsCustom = defaults.bool(forKey: "themeIsCustom")
-        self.themeCustomPaletteJSON = defaults.string(forKey: "themeCustomPaletteJSON") ?? ""
-        self.automationBridgeEnabled = readBool("automationBridgeEnabled", default: AppModel.defaultBridgeEnabled)
-        self.sparkleChannelRaw = defaults.string(forKey: "sparkleChannel") ?? SparkleChannel.stable.rawValue
-        self.sparkleAutomatic = readBool("sparkleAutomatic", default: true)
-        self.liveCaptionsTranslate = defaults.bool(forKey: "liveCaptionsTranslate")
-        self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(forKey: "liveCaptionsSource")).setting
-        self.remoteAIAcknowledged = defaults.bool(forKey: "remoteAIAcknowledged")
-        self.showMostUsedPeople = readBool("showMostUsedPeople", default: true)
-        self.openEntriesInNewWindow = defaults.bool(forKey: "openEntriesInNewWindow")
-        self.libraryGroupsByDate = readBool("libraryGroupsByDate", default: true)
-        self.lastRecordSource = defaults.string(forKey: "lastRecordSource").flatMap(RecordSource.init(rawValue:)) ?? .microphone
+        self.themeIsCustom = defaults.bool(.themeIsCustom)
+        self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
+        self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
+        self.sparkleChannelRaw = defaults.string(.sparkleChannel)
+        self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
+        self.liveCaptionsTranslate = defaults.bool(.liveCaptionsTranslate)
+        self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
+        self.remoteAIAcknowledged = defaults.bool(.remoteAIAcknowledged)
+        self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
+        self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
+        self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
+        self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
         introduction.reloadFromDefaults()
     }
 
@@ -1477,19 +1477,19 @@ final class AppModel {
             store.pruneExportPresets(keeping: Set(exportPresets.map(\.id)))
         }
     }
-    var appAccentRaw: String = AppAccent.defaultAccent.rawValue { didSet { defaults.set(appAccentRaw, forKey: AppAccent.storageKey) } }
+    var appAccentRaw: String = SettingKey.appAccentColor.defaultString { didSet { defaults.set(appAccentRaw, for: .appAccentColor) } }
 
     /// Every pre-Sage install wrote "slate" back on each launch, so nil-means-unset would never surface Sage; migrates that one value once, behind a flag a later explicit pick of Slate won't retrigger.
     private static func migratedAccentRaw(from defaults: UserDefaults) -> String {
         let migrationKey = "didMigrateSlateAccentToSage"
         guard !defaults.bool(forKey: migrationKey) else {
-            return defaults.string(forKey: AppAccent.storageKey) ?? AppAccent.defaultAccent.rawValue
+            return defaults.string(.appAccentColor)
         }
         defaults.set(true, forKey: migrationKey)
-        guard defaults.string(forKey: AppAccent.storageKey) == ThemePreset.slate.rawValue else {
-            return defaults.string(forKey: AppAccent.storageKey) ?? AppAccent.defaultAccent.rawValue
+        guard defaults.string(forKey: SettingKey.appAccentColor.rawValue) == ThemePreset.slate.rawValue else {
+            return defaults.string(.appAccentColor)
         }
-        defaults.set(ThemePreset.sage.rawValue, forKey: AppAccent.storageKey)
+        defaults.set(ThemePreset.sage.rawValue, for: .appAccentColor)
         return ThemePreset.sage.rawValue
     }
 
@@ -1498,8 +1498,8 @@ final class AppModel {
         set { appAccentRaw = newValue.rawValue }
     }
 
-    var themeIsCustom: Bool = false { didSet { defaults.set(themeIsCustom, forKey: "themeIsCustom") } }
-    var themeCustomPaletteJSON: String = "" { didSet { defaults.set(themeCustomPaletteJSON, forKey: "themeCustomPaletteJSON") } }
+    var themeIsCustom: Bool = SettingKey.themeIsCustom.defaultBool { didSet { defaults.set(themeIsCustom, for: .themeIsCustom) } }
+    var themeCustomPaletteJSON: String = SettingKey.themeCustomPaletteJSON.defaultString { didSet { defaults.set(themeCustomPaletteJSON, for: .themeCustomPaletteJSON) } }
 
     /// Bumped on every theme change. The window root keys `.id` off it so the whole tree repaints —
     /// most leaf views read DS.Color.* statically and would not otherwise re-render on a palette swap.
@@ -1604,15 +1604,15 @@ final class AppModel {
         }
     }
 
-    var dictationCleanupPromptID: String = "" {
+    var dictationCleanupPromptID: String = SettingKey.dictationCleanupPromptID.defaultString {
         didSet {
-            defaults.set(dictationCleanupPromptID, forKey: "dictationCleanupPromptID")
+            defaults.set(dictationCleanupPromptID, for: .dictationCleanupPromptID)
         }
     }
 
-    var dictationPerAppOverridesJSON: String = "{}" {
+    var dictationPerAppOverridesJSON: String = SettingKey.dictationPerAppOverridesJSON.defaultString {
         didSet {
-            defaults.set(dictationPerAppOverridesJSON, forKey: "dictationPerAppOverridesJSON")
+            defaults.set(dictationPerAppOverridesJSON, for: .dictationPerAppOverridesJSON)
             cachedDictationWorkflows = nil
         }
     }
@@ -1656,25 +1656,6 @@ final class AppModel {
         var runningSince: ContinuousClock.Instant?
     }
 
-    private func readString(_ key: String, default fallback: String) -> String {
-        defaults.string(forKey: key) ?? fallback
-    }
-
-    private func readInt(_ key: String, default fallback: Int) -> Int {
-        if defaults.object(forKey: key) == nil { return fallback }
-        return defaults.integer(forKey: key)
-    }
-
-    private func readBool(_ key: String, default fallback: Bool) -> Bool {
-        if defaults.object(forKey: key) == nil { return fallback }
-        return defaults.bool(forKey: key)
-    }
-
-    private func readDouble(_ key: String, default fallback: Double) -> Double {
-        if defaults.object(forKey: key) == nil { return fallback }
-        return defaults.double(forKey: key)
-    }
-
     private static let sharedJSONDecoder = JSONDecoder()
     private static let sharedJSONEncoder = JSONEncoder()
 
@@ -1683,10 +1664,18 @@ final class AppModel {
         return try? AppModel.sharedJSONDecoder.decode(T.self, from: data)
     }
 
+    func readJSON<T: Decodable>(_ type: T.Type, for key: SettingKey) -> T? {
+        readJSON(type, forKey: key.rawValue)
+    }
+
     func writeJSON<T: Encodable>(_ value: T, forKey key: String) {
         if let data = try? AppModel.sharedJSONEncoder.encode(value) {
             defaults.set(data, forKey: key)
         }
+    }
+
+    func writeJSON<T: Encodable>(_ value: T, for key: SettingKey) {
+        writeJSON(value, forKey: key.rawValue)
     }
 
     // MARK: - Meeting detection
@@ -1702,9 +1691,9 @@ final class AppModel {
     @ObservationIgnored var meetingNotifier: MeetingNotifier?
     /// The meeting app the detector saw last, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises.
     var detectedMeetingAppName: String?
-    var meetingCaptureAppOnly: Bool = false { didSet { defaults.set(meetingCaptureAppOnly, forKey: "meetingCaptureAppOnly") } }
+    var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
     /// A meeting take records your microphone too, as a second track beside the Mac audio.
-    var meetingRecordsMicrophone: Bool = true { didSet { defaults.set(meetingRecordsMicrophone, forKey: "meetingRecordsMicrophone") } }
+    var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
     /// The category the next take's Record asked for; nil files it by its source, through `defaultCategory(for:)`.
     @ObservationIgnored var pendingRecordingCategory: EntryCategory?
     /// Where the take in flight is listening, for the manifest a persist writes after the phase has moved on.
@@ -1898,8 +1887,8 @@ final class AppModel {
     @ObservationIgnored var openMainWindowAction: (() -> Void)?
     @ObservationIgnored var openSceneWindowAction: ((String) -> Void)?
     var keyViewerEntryIDs: Set<LibraryEntry.ID> = []
-    var openEntriesInNewWindow: Bool = false {
-        didSet { defaults.set(openEntriesInNewWindow, forKey: "openEntriesInNewWindow") }
+    var openEntriesInNewWindow: Bool = SettingKey.openEntriesInNewWindow.defaultBool {
+        didSet { defaults.set(openEntriesInNewWindow, for: .openEntriesInNewWindow) }
     }
 
     @ObservationIgnored private var libraryEntriesByID: [String: LibraryEntry] = [:]
@@ -1992,9 +1981,9 @@ final class AppModel {
             if librarySortOrder == .lastOpened { refreshLibrary() }
         }
     }
-    var libraryGroupsByDate: Bool = true { didSet { defaults.set(libraryGroupsByDate, forKey: "libraryGroupsByDate") } }
+    var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }
     /// The empty library's Microphone | System Audio choice.
-    var lastRecordSource: RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, forKey: "lastRecordSource") } }
+    var lastRecordSource: RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, for: .lastRecordSource) } }
     // Observed on purpose: the settings pane reads these, and refreshBundleSizes fills them asynchronously, so the assignment must re-render.
     var libraryBundleSizes: [String: Int64] = [:] {
         didSet { libraryBundleSizesVersion &+= 1 }
@@ -2383,24 +2372,18 @@ final class AppModel {
     private(set) var automationBridgeRunning: Bool = false
     private(set) var automationBridgePort: UInt16?
 
-    var automationBridgeEnabled: Bool = AppModel.defaultBridgeEnabled { didSet { defaults.set(automationBridgeEnabled, forKey: "automationBridgeEnabled") } }
+    var automationBridgeEnabled: Bool = SettingKey.automationBridgeEnabled.defaultBool { didSet { defaults.set(automationBridgeEnabled, for: .automationBridgeEnabled) } }
 
-    static var defaultBridgeEnabled: Bool {
-        #if DEBUG
-        return true
-        #else
-        return false
-        #endif
-    }
+    static var defaultBridgeEnabled: Bool { SettingKey.automationBridgeEnabled.defaultBool }
 
     // MARK: - Sparkle
 
-    var sparkleChannelRaw: String = SparkleChannel.stable.rawValue {
-        didSet { if !isReloadingSettings { applySparkleChannelChange() }; defaults.set(sparkleChannelRaw, forKey: "sparkleChannel") }
+    var sparkleChannelRaw: String = SettingKey.sparkleChannel.defaultString {
+        didSet { if !isReloadingSettings { applySparkleChannelChange() }; defaults.set(sparkleChannelRaw, for: .sparkleChannel) }
     }
 
-    var sparkleAutomatic: Bool = true {
-        didSet { if !isReloadingSettings { SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic }; defaults.set(sparkleAutomatic, forKey: "sparkleAutomatic") }
+    var sparkleAutomatic: Bool = SettingKey.sparkleAutomatic.defaultBool {
+        didSet { if !isReloadingSettings { SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic }; defaults.set(sparkleAutomatic, for: .sparkleAutomatic) }
     }
 
     var sparkleChannel: SparkleChannel {
@@ -2415,9 +2398,9 @@ final class AppModel {
 
     @ObservationIgnored lazy var captionApps = CaptionAppList()
 
-    var liveCaptionsSourceRaw: String = "microphone" {
+    var liveCaptionsSourceRaw: String = SettingKey.liveCaptionsSource.defaultString {
         didSet {
-            defaults.set(liveCaptionsSourceRaw, forKey: "liveCaptionsSource")
+            defaults.set(liveCaptionsSourceRaw, for: .liveCaptionsSource)
             if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(liveCaptionsSource) } }
         }
     }
@@ -2438,8 +2421,8 @@ final class AppModel {
 
     // MARK: - Live captions translation
 
-    var liveCaptionsTranslate: Bool = false {
-        didSet { if !isReloadingSettings { applyLiveCaptionsTranslateChange() }; defaults.set(liveCaptionsTranslate, forKey: "liveCaptionsTranslate") }
+    var liveCaptionsTranslate: Bool = SettingKey.liveCaptionsTranslate.defaultBool {
+        didSet { if !isReloadingSettings { applyLiveCaptionsTranslateChange() }; defaults.set(liveCaptionsTranslate, for: .liveCaptionsTranslate) }
     }
 
     private func applyLiveCaptionsTranslateChange() {
@@ -6377,11 +6360,11 @@ final class AppModel {
     @ObservationIgnored var summariseOperation: (@Sendable (Transcript, SummaryOptions) async throws -> Summary)?
 
     var summaryOptions: SummaryOptions = .default {
-        didSet { writeJSON(summaryOptions, forKey: "summaryOptions") }
+        didSet { writeJSON(summaryOptions, for: .summaryOptions) }
     }
 
-    var autostartSummary: Bool = false {
-        didSet { defaults.set(autostartSummary, forKey: "autostartSummary") }
+    var autostartSummary: Bool = SettingKey.autostartSummary.defaultBool {
+        didSet { defaults.set(autostartSummary, for: .autostartSummary) }
     }
 
     // MARK: - Transcript pane mode

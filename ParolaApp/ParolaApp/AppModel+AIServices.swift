@@ -126,8 +126,8 @@ extension AppModel {
     /// Reads the configured services and the per-task selection, then fills in each row's key
     /// status from the key store.
     func loadAIServices() {
-        setAIServices(readJSON([AIServiceConfig].self, forKey: "aiServices") ?? [])
-        setLanguageModelSelection(readJSON(LanguageModelSelection.self, forKey: "languageModelSelection") ?? .onDevice)
+        setAIServices(readJSON([AIServiceConfig].self, for: .aiServices) ?? [])
+        setLanguageModelSelection(readJSON(LanguageModelSelection.self, for: .languageModelSelection) ?? .onDevice)
         refreshAIServiceKeyStatus()
     }
 
@@ -161,7 +161,7 @@ extension AppModel {
         guard aiEnabled else { return }
         let remapped = Self.remappedSelection(languageModelSelection, from: aiServices, to: services)
         aiServices = services
-        writeJSON(services, forKey: "aiServices")
+        writeJSON(services, for: .aiServices)
         if remapped != languageModelSelection {
             setLanguageModelSelection(remapped)
         }
@@ -239,7 +239,7 @@ extension AppModel {
     func setLanguageModelSelection(_ selection: LanguageModelSelection) {
         guard aiEnabled else { return }
         languageModelSelection = selection
-        writeJSON(selection, forKey: "languageModelSelection")
+        writeJSON(selection, for: .languageModelSelection)
     }
 
     func setLanguageModel(_ choice: LanguageModelProviderChoice, for task: LanguageModelTask) {
@@ -409,7 +409,7 @@ extension AppModel {
 
     func acknowledgeRemoteAI() {
         remoteAIAcknowledged = true
-        defaults.set(true, forKey: "remoteAIAcknowledged")
+        defaults.set(true, for: .remoteAIAcknowledged)
     }
 
     // MARK: - Test
