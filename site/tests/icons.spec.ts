@@ -81,7 +81,7 @@ test("every brand mark and every tile hue paints something", async ({ page }) =>
     document.body.append(shelf);
     return shelf.children.length;
   }, marks);
-  expect(count).toBe(marks.length + 7);
+  expect(count).toBe(marks.length + 8);
   const shelf = page.locator("#paint-check > [data-tile]");
   for (let i = 0; i < count; i++) {
     const tile = shelf.nth(i);

@@ -82,6 +82,18 @@ const english: IncludedGroup[] = [
       "Recently Deleted keeps transcripts for 30 days",
     ],
   },
+  {
+    title: "Read Aloud",
+    glyph: "speaker-high",
+    hue: "amber",
+    items: [
+      "Listen to a transcript, its summary or its translation",
+      "The voices built into macOS, plus Supertonic and Pocket voices to download",
+      "The sentence being read lights up in the transcript",
+      "Keeps reading while you use other apps",
+      "Pause and resume from the media keys or AirPods",
+    ],
+  },
 ];
 
 const italian: IncludedGroup[] = [
@@ -157,6 +169,18 @@ const italian: IncludedGroup[] = [
       "Modifica qualsiasi riga e correggi un nome ovunque con Trova e sostituisci",
       "Righe preferite, trascrizioni fissate in alto ed etichette",
       "Eliminati di recente conserva le trascrizioni per 30 giorni",
+    ],
+  },
+  {
+    title: "Lettura ad alta voce",
+    glyph: "speaker-high",
+    hue: "amber",
+    items: [
+      "Ascolta una trascrizione, il suo riassunto o la sua traduzione",
+      "Le voci integrate in macOS, più le voci Supertonic e Pocket da scaricare",
+      "La frase in lettura si illumina nella trascrizione",
+      "Continua a leggere mentre usi altre app",
+      "Metti in pausa e riprendi con i tasti multimediali o gli AirPods",
     ],
   },
 ];

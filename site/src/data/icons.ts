@@ -20,6 +20,7 @@ import plugsBold from "@phosphor-icons/core/bold/plugs-bold.svg?raw";
 import questionFill from "@phosphor-icons/core/fill/question-fill.svg?raw";
 import recordFill from "@phosphor-icons/core/fill/record-fill.svg?raw";
 import sparkleFill from "@phosphor-icons/core/fill/sparkle-fill.svg?raw";
+import speakerHighFill from "@phosphor-icons/core/fill/speaker-high-fill.svg?raw";
 import stopFill from "@phosphor-icons/core/fill/stop-fill.svg?raw";
 import terminalWindowFill from "@phosphor-icons/core/fill/terminal-window-fill.svg?raw";
 import translateBold from "@phosphor-icons/core/bold/translate-bold.svg?raw";
@@ -53,6 +54,7 @@ const sources = {
   question: questionFill,
   record: recordFill,
   sparkle: sparkleFill,
+  "speaker-high": speakerHighFill,
   stop: stopFill,
   "terminal-window": terminalWindowFill,
   translate: translateBold,
@@ -77,6 +79,7 @@ export const hues = {
   rose: { top: "#d98c80", bottom: "#a5554d", accent: "#b0655c" },
   teal: { top: "#7db3aa", bottom: "#44756e", accent: "#4f8279" },
   graphite: { top: "#6b736e", bottom: "#2f3531", accent: "#4a524d" },
+  amber: { top: "#d4b154", bottom: "#8c7128", accent: "#9a7d30" },
 };
 
 export type Hue = keyof typeof hues;
