@@ -33,7 +33,7 @@ public enum LinkFetchEvent: Sendable, Equatable {
     case metadata(LinkMetadata)
     /// Nil when the site doesn't say how big the file is.
     case downloading(fraction: Double?)
-    /// yt-dlp is converting or remuxing what it downloaded, which reports no progress of its own.
+    /// What was downloaded is being remuxed by yt-dlp or converted by Parola, and neither reports progress.
     case processing
 }
 

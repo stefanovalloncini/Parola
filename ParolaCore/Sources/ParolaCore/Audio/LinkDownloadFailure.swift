@@ -15,6 +15,10 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         case unsupportedLink
         case toolMissing
         case toolFailedToStart
+        /// The download is in a format macOS can't read, and there is no ffmpeg that runs to convert it.
+        case needsFFmpeg
+        /// ffmpeg ran on a download macOS can't read and didn't produce audio.
+        case conversionFailed
         /// yt-dlp's own error line, cleaned of its extractor prefix and command-line hints.
         case toolError(String)
         case toolExited(status: Int)
@@ -125,6 +129,10 @@ public struct LinkDownloadFailure: Sendable, Equatable {
             return "yt-dlp isn't installed. Install it with: brew install yt-dlp"
         case .toolFailedToStart:
             return "Parola couldn't start yt-dlp."
+        case .needsFFmpeg:
+            return "This video came in a format Parola can't read without ffmpeg."
+        case .conversionFailed:
+            return "Parola couldn't convert this video's audio."
         case .toolError(let detail):
             return "yt-dlp failed: \(detail)"
         case .toolExited(let status):
@@ -136,6 +144,7 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         switch reason {
         case .refused: return "Try again later."
         case .unreachable, .timedOut, .stalled: return "Check your internet connection and try again."
+        case .needsFFmpeg: return "Install ffmpeg with Homebrew (brew install ffmpeg), or reinstall it if you already have it. Then try again."
         default: return nil
         }
     }
@@ -210,6 +219,8 @@ extension LinkDownloadFailure: LogSafe {
         case .unsupportedLink: token = "unsupportedLink"
         case .toolMissing: token = "toolMissing"
         case .toolFailedToStart: token = "toolFailedToStart"
+        case .needsFFmpeg: token = "needsFFmpeg"
+        case .conversionFailed: token = "conversionFailed"
         case .toolError: token = "toolError"
         case .toolExited(let status): token = "toolExited.\(status)"
         }

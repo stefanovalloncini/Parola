@@ -118,6 +118,8 @@ final class ExitSignal: Sendable {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
+    var hasExited: Bool { state.withLock { $0.exited } }
+
     func fire() {
         let waiters = state.withLock { state in
             state.exited = true

@@ -39,17 +39,20 @@ public extension URL {
 
 /// Downloads a video's audio via `yt-dlp`.
 ///
-/// Requires `yt-dlp` on `$PATH`. Common install: `brew install yt-dlp`.
+/// Requires `yt-dlp` on `$PATH`. Common install: `brew install yt-dlp`. ffmpeg is used only for a download macOS can't read.
 public actor YouTubeAudioSource {
     public let url: URL
 
     nonisolated let workingDir: URL
     private let ytDlpPath: String?
+    private let ffmpegPath: String?
     private let limits: YtDlpRunner.ProgressLimits
     private let clock: any Clock<Duration>
 
     public init(url: URL, features: FeatureSet = .resolve()) throws {
-        try self.init(url: url, features: features, ytDlpPath: YtDlpLocator.locate(), limits: .init())
+        try self.init(
+            url: url, features: features, ytDlpPath: YtDlpLocator.locate(), limits: .init(), ffmpegPath: FFmpegTool.locate()
+        )
     }
 
     init(
@@ -57,7 +60,8 @@ public actor YouTubeAudioSource {
         features: FeatureSet,
         ytDlpPath: String?,
         limits: YtDlpRunner.ProgressLimits,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        ffmpegPath: String? = nil
     ) throws {
         try features.require(.youtube)
         guard url.isYtDlpSupported else {
@@ -66,6 +70,7 @@ public actor YouTubeAudioSource {
         }
         self.url = url
         self.ytDlpPath = ytDlpPath
+        self.ffmpegPath = ffmpegPath
         self.limits = limits
         self.clock = clock
         self.workingDir = FileManager.default.temporaryDirectory
@@ -119,20 +124,21 @@ public actor YouTubeAudioSource {
         guard let path = output.filePath, FileManager.default.fileExists(atPath: path) else {
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .noAudio, site: site))
         }
-        return FetchedMedia(
-            fileURL: URL(fileURLWithPath: path), metadata: output.metadata ?? LinkMetadata(), workingDirectory: workingDir
+        let metadata = output.metadata ?? LinkMetadata()
+        let converter = LinkAudioConverter(ffmpegPath: ffmpegPath, site: site, clock: clock)
+        let file = try await converter.openableFile(
+            from: URL(fileURLWithPath: path), budget: limits.processing(mediaSeconds: metadata.duration), progress: progress
         )
+        try Task.checkCancellation()
+        return FetchedMedia(fileURL: file, metadata: metadata, workingDirectory: workingDir)
     }
 
-    /// The m4a stream when the site has one, so yt-dlp only remuxes it; anything else is converted to m4a.
+    /// Formats macOS reads, and no `-x`, so yt-dlp itself never needs ffmpeg.
     static func arguments(url: URL, outputTemplate: String) -> [String] {
         [
-            "-f", "bestaudio[ext=m4a]/bestaudio/best",
+            "-f", "bestaudio[ext=m4a]/bestaudio[ext=mp4]/bestaudio[ext=mp3]/best[ext=mp4]/bestaudio/best",
             // An external downloader from the user's yt-dlp config reports no progress for the watchdog to see.
             "--downloader", "native",
-            "-x",
-            "--audio-format", "m4a",
-            "--audio-quality", "0",
             "--no-playlist",
             "--socket-timeout", "30",
             "--progress",

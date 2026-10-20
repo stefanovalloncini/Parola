@@ -47,6 +47,8 @@ struct LinkFailureMessageTests {
         LinkDownloadFailure(reason: .noAudio, site: "YouTube"),
         LinkDownloadFailure(reason: .unsupportedLink),
         LinkDownloadFailure(reason: .toolFailedToStart, site: "YouTube"),
+        LinkDownloadFailure(reason: .needsFFmpeg, site: "YouTube"),
+        LinkDownloadFailure(reason: .conversionFailed, site: "YouTube"),
         LinkDownloadFailure(reason: .toolError("Unable to extract uploader id."), site: "YouTube"),
         LinkDownloadFailure(reason: .toolExited(status: 9), site: "YouTube"),
         LinkDownloadFailure(reason: .timedOut(seconds: 120), site: "YouTube", ytDlpIsStale: true),

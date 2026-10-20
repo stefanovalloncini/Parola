@@ -9028,6 +9028,17 @@
         }
       }
     },
+    "Install ffmpeg with Homebrew (brew install ffmpeg), or reinstall it if you already have it. Then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installa ffmpeg con Homebrew (brew install ffmpeg) o, se ce l'hai già, installalo di nuovo. Poi riprova."
+          }
+        }
+      }
+    },
     "Install with Homebrew": {
       "extractionState": "manual",
       "localizations": {
@@ -12771,6 +12782,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non è riuscita ad aggiungere la traccia del tuo microfono a “%@”."
+          }
+        }
+      }
+    },
+    "Parola couldn't convert this video's audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a convertire l'audio di questo video."
           }
         }
       }
@@ -19326,6 +19348,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa versione di Parola non può inviare a una destinazione %@."
+          }
+        }
+      }
+    },
+    "This video came in a format Parola can't read without ffmpeg.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo video è in un formato che Parola non riesce a leggere senza ffmpeg."
           }
         }
       }

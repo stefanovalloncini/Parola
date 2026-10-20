@@ -2,10 +2,11 @@
 import Foundation
 import os
 import Testing
+import ParolaTestSupport
 @testable import ParolaCore
 
-private func fakeYtDlp(_ body: String) throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-fake-yt-dlp-\(UUID().uuidString)")
+private func fakeYtDlp(_ body: String, in directory: URL = FileManager.default.temporaryDirectory) throws -> URL {
+    let url = directory.appendingPathComponent("parola-fake-yt-dlp-\(UUID().uuidString)")
     try "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     return url
@@ -379,23 +380,41 @@ struct YouTubeProcessTests {
 }
 
 @Suite("yt-dlp link download")
-struct YouTubeAudioDownloadTests {
+final class YouTubeAudioDownloadTests {
     private static let link = URL(string: "https://youtu.be/dQw4w9WgXcQ")!
 
-    private static func source(_ fake: URL) throws -> YouTubeAudioSource {
-        try YouTubeAudioSource(url: link, features: .all, ytDlpPath: fake.path, limits: tight(), clock: TestClock())
+    private let scratch: URL
+
+    /// A real audio file for fake downloads to copy into place: what a link download returns has to open.
+    private var sample: URL { scratch.appendingPathComponent("sample.wav") }
+
+    init() throws {
+        scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-link-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        try TestAudio.tone(seconds: 0.3, hz: 440, amplitude: 0.1, at: sample)
     }
 
-    @Test("the audio download remuxes the m4a stream and prints what Parola reads")
+    deinit {
+        try? FileManager.default.removeItem(at: scratch)
+    }
+
+    private static func source(_ fake: URL, ffmpeg: URL? = nil) throws -> YouTubeAudioSource {
+        try YouTubeAudioSource(
+            url: link, features: .all, ytDlpPath: fake.path, limits: tight(), clock: TestClock(), ffmpegPath: ffmpeg?.path
+        )
+    }
+
+    @Test("the audio download asks for formats macOS reads and never needs ffmpeg itself")
     func arguments() {
         let arguments = YouTubeAudioSource.arguments(url: Self.link, outputTemplate: "/tmp/x/audio.%(ext)s")
 
         func value(after flag: String) -> String? {
             arguments.firstIndex(of: flag).map { arguments[$0 + 1] }
         }
-        #expect(value(after: "-f") == "bestaudio[ext=m4a]/bestaudio/best")
+        #expect(value(after: "-f") == "bestaudio[ext=m4a]/bestaudio[ext=mp4]/bestaudio[ext=mp3]/best[ext=mp4]/bestaudio/best")
+        #expect(!arguments.contains("-x"))
+        #expect(!arguments.contains("--audio-format"))
         #expect(value(after: "--downloader") == "native")
-        #expect(value(after: "--audio-format") == "m4a")
         #expect(value(after: "--socket-timeout") == "30")
         #expect(value(after: "-o") == "/tmp/x/audio.%(ext)s")
         #expect(arguments.contains("--progress"))
@@ -462,7 +481,7 @@ struct YouTubeAudioDownloadTests {
             echo "[PAROLA_P] 400 400"
             sleep 1
             echo "[PAROLA_PP] started ExtractAudio" >&2
-            printf 'audio' > "$file"
+            cp '\(sample.path)' "$file"
             echo "[PAROLA_FILE] $file"
             """)
         defer { try? FileManager.default.removeItem(at: fake) }
@@ -488,18 +507,21 @@ struct YouTubeAudioDownloadTests {
         #expect(delivered.filter { $0 == .processing }.count == 1)
     }
 
-    private static let writesAudio = """
+    private var writesAudio: String {
+        """
+        [ "$1" = "--version" ] && exit 1
         while [ $# -gt 0 ]; do
           [ "$1" = "-o" ] && out="$2"
           shift
         done
         file=$(printf '%s' "$out" | sed 's/%(ext)s/m4a/')
-        printf 'audio' > "$file"
+        cp '\(sample.path)' "$file"
         """
+    }
 
     @Test("a finished download owns its folder until it's discarded")
     func finishedDownloadOwnsItsFolder() async throws {
-        let fake = try fakeYtDlp(Self.writesAudio + "\necho \"[PAROLA_FILE] $file\"")
+        let fake = try fakeYtDlp(writesAudio + "\necho \"[PAROLA_FILE] $file\"")
         defer { try? FileManager.default.removeItem(at: fake) }
         let source = try Self.source(fake)
 
@@ -515,7 +537,7 @@ struct YouTubeAudioDownloadTests {
 
     @Test("a failed download leaves no folder behind")
     func failedDownloadCleansUp() async throws {
-        let fake = try fakeYtDlp(Self.writesAudio + "\necho 'ERROR: [youtube] x: Video unavailable' >&2\nexit 1")
+        let fake = try fakeYtDlp(writesAudio + "\necho 'ERROR: [youtube] x: Video unavailable' >&2\nexit 1")
         defer { try? FileManager.default.removeItem(at: fake) }
         let source = try Self.source(fake)
 
@@ -528,7 +550,7 @@ struct YouTubeAudioDownloadTests {
     @Test("a cancelled download ends yt-dlp and leaves no folder behind")
     func cancelledDownloadCleansUp() async throws {
         let pidFile = FileManager.default.temporaryDirectory.appendingPathComponent("parola-pid-\(UUID().uuidString)")
-        let fake = try fakeYtDlp(Self.writesAudio + "\necho $$ > '\(pidFile.path)'\nexec sleep 30")
+        let fake = try fakeYtDlp(writesAudio + "\necho $$ > '\(pidFile.path)'\nexec sleep 30")
         defer { try? FileManager.default.removeItem(at: fake) }
         defer { try? FileManager.default.removeItem(at: pidFile) }
         let source = try Self.source(fake)
@@ -578,7 +600,7 @@ struct YouTubeAudioDownloadTests {
               [ $i -eq 100 ] && echo "[PAROLA_PP] started ExtractAudio" >&2
               i=$((i + 1))
             done
-            printf 'audio' > "$file"
+            cp '\(sample.path)' "$file"
             echo "[PAROLA_FILE] $file"
             """)
         defer { try? FileManager.default.removeItem(at: fake) }
@@ -604,6 +626,121 @@ struct YouTubeAudioDownloadTests {
 
         let failure = await linkFailure { _ = try await fetched(source) }
         #expect(failure == LinkDownloadFailure(reason: .noAudio, site: "YouTube"))
+    }
+
+    // MARK: - Downloads macOS can't read
+
+    enum Unreadable: String, CaseIterable {
+        /// AVURLAsset reads it and AVAudioFile doesn't, so AVFoundation converts it.
+        case transportStream
+        /// Nothing in AVFoundation reads it, so only ffmpeg can convert it.
+        case webm
+    }
+
+    enum NoWorkingFFmpeg: String, CaseIterable {
+        case missing
+        case wontStart
+    }
+
+    private func transportStream() throws -> Data {
+        try #require(Data(base64Encoded: """
+        R0AAMKYA////////////////////////////////////////////////////////////////////////////////////////
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ////////////////////////////////////AACwDQABwQAAAAHwACqxBLJHUAAwoQD/////////////////////////////
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ////////////////////////////////////////////////////////////////////////////////////////AAKwEgAB
+        wQAA4QDwAA/hAPAAtpvA2UdBABAAAAHAAfCAgAUhAAW/If/5XGABYAAA0EAH//lcYB5gAADon+LMw0HNms3Am/wZpJlcFkBb
+        Mb9zhrQyQ+Z4JeiGP9cLx1MmtkcP7/FvTR/i2JwjxerHgAAAAAQHSIXYwB/X/gAD0vxgB3fxgB0eoH/6wOmaI5wVliLMnVsR
+        A1Zble+fWuIZ++mqgJzEXAxRJJUxzMJ6iW/s3/TNBf4hdE0hiXE2Euwuo9gOT6hsfJPQf5zeO+uKb3viRwEAEcm0wdjSH2/T
+        7yy4q+4VSoupjicEpKa5TuOzx9f3Ls90MznMUd6f1DxsptyO2Nn/wNMUHyCsjqua780Oiux7v3YiT6Jicgjoaehy9eFDiRxZ
+        cxGol//5XGAdQAABOp++0xIs0LFWRUgbLEmxNoTIpCBdN9Kmqc3P0+3nym7cPbkIhmzwDlHpbb7/XQqH1IuCWXQ/XfCy+p1F
+        ZWd6PasDMuiPWKVGXLyTQaM4fvWMEc1dc739v9erU4VHAQAyMQD/////////////////////////////////////////////
+        //////////////////91g/w2IZxWi6AP84c2hC5wdLWenYExkOvHsagTUMDkNNMPVmMm0b/fIuZ7k5l3kocao1ll66RXOi27
+        dbOTFwbGsYaGw2K7q/VX8GGvB473GJ6qcXe1ja0R/JnC9j1cxn9UeowY5s+5rwuOx02BhKZ1uvzeBQNSpLkpLI854hasFGtM
+        Wb278A==
+        """, options: .ignoreUnknownCharacters))
+    }
+
+    private func fixture(_ data: Data, named name: String) throws -> URL {
+        let url = scratch.appendingPathComponent(name)
+        try data.write(to: url)
+        return url
+    }
+
+    private func fakeDownload(named ext: String, copying bytes: URL) throws -> URL {
+        try fakeYtDlp("""
+            [ "$1" = "--version" ] && exit 1
+            while [ $# -gt 0 ]; do
+              [ "$1" = "-o" ] && out="$2"
+              shift
+            done
+            file=$(printf '%s' "$out" | sed 's/%(ext)s/\(ext)/')
+            cp '\(bytes.path)' "$file"
+            echo "[PAROLA_FILE] $file"
+            """, in: scratch)
+    }
+
+    /// Logs each call. Working: answers `-version` and copies the sample to the output. Broken: aborts, as a missing library does.
+    private func fakeFFmpeg(works: Bool) throws -> (tool: URL, calls: URL) {
+        let calls = scratch.appendingPathComponent("ffmpeg-calls-\(UUID().uuidString)")
+        let tool = try fakeYtDlp(works ? """
+            echo "$*" >> '\(calls.path)'
+            [ "$1" = "-version" ] && exit 0
+            for last; do :; done
+            cp '\(sample.path)' "$last"
+            """ : """
+            echo "$*" >> '\(calls.path)'
+            exit 134
+            """, in: scratch)
+        return (tool, calls)
+    }
+
+    private func recordedCalls(_ log: URL) -> [String] {
+        ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+    }
+
+    @Test("a download AVFoundation can't open comes back as a file it can", arguments: Unreadable.allCases)
+    func unreadableDownloadIsConverted(kind: Unreadable) async throws {
+        let ffmpeg = try fakeFFmpeg(works: true)
+        let fake: URL
+        switch kind {
+        case .transportStream:
+            fake = try fakeDownload(named: "ts", copying: fixture(transportStream(), named: "tiny.ts"))
+        case .webm:
+            fake = try fakeDownload(named: "webm", copying: fixture(Data("not audio".utf8), named: "fake.webm"))
+        }
+        let events = EventLog()
+        let source = try Self.source(fake, ffmpeg: ffmpeg.tool)
+
+        let download = try await fetched(source) { events.append($0) }
+        let media = try #require(download)
+        defer { media.discard() }
+
+        #expect(media.fileURL.lastPathComponent == "audio.m4a")
+        #expect(FileAudioSource(url: media.fileURL).synchronousDuration() != nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: source.workingDir.path) == ["audio.m4a"])
+        #expect(events.all.contains(.processing))
+        let calls = recordedCalls(ffmpeg.calls)
+        switch kind {
+        case .transportStream:
+            #expect(calls.isEmpty)
+        case .webm:
+            #expect(calls.count == 2 && calls[0] == "-version" && calls[1].contains("-i \(source.workingDir.path)/audio.webm"))
+        }
+    }
+
+    @Test("with no ffmpeg that runs, an unreadable download fails in plain words and ffmpeg is never asked to convert",
+          arguments: NoWorkingFFmpeg.allCases)
+    func unreadableDownloadWithoutFFmpegFails(case situation: NoWorkingFFmpeg) async throws {
+        let ffmpeg = try fakeFFmpeg(works: false)
+        let fake = try fakeDownload(named: "webm", copying: fixture(Data("not audio".utf8), named: "fake.webm"))
+        let source = try Self.source(fake, ffmpeg: situation == .wontStart ? ffmpeg.tool : nil)
+
+        let failure = await linkFailure { _ = try await fetched(source) }
+
+        #expect(failure == LinkDownloadFailure(reason: .needsFFmpeg, site: "YouTube"))
+        #expect(!FileManager.default.fileExists(atPath: source.workingDir.path))
+        #expect(recordedCalls(ffmpeg.calls).allSatisfy { $0 == "-version" })
     }
 }
 

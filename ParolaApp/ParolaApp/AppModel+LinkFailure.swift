@@ -92,6 +92,10 @@ extension AppModel {
             return String(localized: "yt-dlp isn't installed. Install it in Settings › Links.", bundle: bundle)
         case .toolFailedToStart:
             return String(localized: "Parola couldn't start yt-dlp.", bundle: bundle)
+        case .needsFFmpeg:
+            return String(localized: "This video came in a format Parola can't read without ffmpeg.", bundle: bundle)
+        case .conversionFailed:
+            return String(localized: "Parola couldn't convert this video's audio.", bundle: bundle)
         case .toolError(let detail):
             return String(localized: "yt-dlp failed: \(detail)", bundle: bundle)
         case .toolExited(let status):
@@ -105,6 +109,8 @@ extension AppModel {
             return String(localized: "Try again later.", bundle: bundle)
         case .unreachable, .timedOut, .stalled:
             return String(localized: "Check your internet connection and try again.", bundle: bundle)
+        case .needsFFmpeg:
+            return String(localized: "Install ffmpeg with Homebrew (brew install ffmpeg), or reinstall it if you already have it. Then try again.", bundle: bundle)
         default:
             return nil
         }
