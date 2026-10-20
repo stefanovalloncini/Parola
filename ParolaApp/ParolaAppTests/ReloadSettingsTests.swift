@@ -123,8 +123,8 @@ struct ReloadSettingsTests {
         #expect(!model.availableModels.isEmpty)
     }
 
-    @Test("reloadObservedSetting syncs an arbitrary writable key into its live property")
-    func reloadObservedSettingSyncsAnyKey() {
+    @Test("reloadSettings syncs a changed key into its live property")
+    func reloadSyncsAnyChangedKey() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
         #expect(model.generatesCardMetadata == true)
@@ -132,15 +132,15 @@ struct ReloadSettingsTests {
         #expect(model.translate == false)
 
         defaults.set(false, forKey: "generateCardMetadata")
-        model.reloadObservedSetting(key: "generateCardMetadata")
+        model.reloadSettings()
         #expect(model.generatesCardMetadata == false)
 
         defaults.set(true, forKey: "wordTimestamps")
-        model.reloadObservedSetting(key: "wordTimestamps")
+        model.reloadSettings()
         #expect(model.wordTimestamps == true)
 
         defaults.set(true, forKey: "translate")
-        model.reloadObservedSetting(key: "translate")
+        model.reloadSettings()
         #expect(model.translate == true)
     }
 
@@ -151,7 +151,7 @@ struct ReloadSettingsTests {
         let before = model.libraryVersion
 
         defaults.set(false, forKey: "showAITitles")
-        model.reloadObservedSetting(key: "showAITitles")
+        model.reloadSettings()
 
         #expect(model.showAITitles == false)
         #expect(model.libraryVersion != before)

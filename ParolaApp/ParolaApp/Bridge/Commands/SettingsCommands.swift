@@ -97,21 +97,20 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "setSetting",
                 area: .settings,
-                summary: "Writes a UserDefaults value through the bridge allowlist.",
+                summary: "Writes one setting through the same path its Settings control takes, so its own effect runs and nothing else reloads. The value has to match the setting's type; getSettings lists the writable keys.",
                 kind: .mutating,
                 args: [
-                    .init(name: "key", kind: .string(), required: true, summary: "UserDefaults key"),
-                    .init(name: "value", kind: .any, required: false, summary: "JSON value to store"),
+                    .init(name: "key", kind: .string(), required: true, summary: "Setting key, as getSettings lists it"),
+                    .init(name: "value", kind: .any, required: true, summary: "A boolean, integer, number or string, as the setting takes; a setting with choices takes one of them"),
                 ],
                 handler: { args, ctx in
-                    let key = try args.string("key")
-                    guard ParolaAutomationServer.writableSettingKeys.contains(key) else {
-                        throw AutomationError.invalidArgs(field: "key", reason: "setting '\(key)' is not writable through the bridge")
+                    let name = try args.string("key")
+                    guard let key = SettingKey(rawValue: name), let write = key.descriptor.bridge else {
+                        throw AutomationError.invalidArgs(field: "key", reason: "setting '\(name)' is not writable through the bridge")
                     }
                     let value = args.rawValue("value") ?? .null
-                    ctx.model.defaults.set(value.jsonObject, forKey: key)
-                    ctx.model.reloadObservedSetting(key: key)
-                    return .object(["key": .string(key), "value": value])
+                    try write(ctx.model, value)
+                    return .object(["key": .string(name), "value": value])
                 }
             ),
 

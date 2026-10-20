@@ -373,7 +373,7 @@ struct ReadAloudVoiceChooserTests {
         #expect(defaults.string(forKey: "readAloudVoices") != nil)
 
         for key in SettingsPaneScope.readAloud.resetKeys(features: .all) { defaults.removeObject(forKey: key) }
-        model.reloadObservedSetting(key: "readAloudVoices")
+        model.reloadSettings()
 
         #expect(model.readAloudVoices.isEmpty)
         #expect(model.readAloudRate == 1)

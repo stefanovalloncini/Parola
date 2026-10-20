@@ -480,8 +480,7 @@ final class AppModel {
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = 0 { didSet { defaults.set(expectedSpeakersRaw, forKey: "expectedSpeakersRaw") } }
     var generatesCardMetadata: Bool = true { didSet { defaults.set(generatesCardMetadata, forKey: "generateCardMetadata") } }
-    // Bumps libraryVersion even during a settings reload: a bridge setSetting, an import, or a
-    // Reset must repaint rows whose title or excerpt this toggle switches.
+    // Bumps libraryVersion in a settings reload (Reset, Import) as in a bridge write, so rows whose title or excerpt this toggle switches repaint.
     var showAITitles: Bool = true {
         didSet {
             defaults.set(showAITitles, forKey: "showAITitles")
@@ -1305,11 +1304,6 @@ final class AppModel {
         set { transcriptDisplayModeRaw = newValue.rawValue }
     }
 
-    /// Syncs the live model after a bridge `setSetting` writes `key` to defaults; reloads the whole snapshot, not just `key`, since many observed properties (transcribe options, theme, dictation) drive live behavior.
-    func reloadObservedSetting(key: String) {
-        reloadSettings()
-    }
-
     @ObservationIgnored private(set) var isReloadingSettings = false
     @ObservationIgnored private(set) var activeSideEffects: Set<BootstrapSideEffect> = []
     @ObservationIgnored let features: FeatureSet
@@ -1320,6 +1314,13 @@ final class AppModel {
     /// The palette's keys only: Light and Dark are NSApp.appearance's, and need no repaint.
     private func themeKeySnapshot() -> [String] {
         [appAccentRaw, String(themeIsCustom), themeCustomPaletteJSON]
+    }
+
+    /// Repaints the app if `change` moved the palette; a write that leaves it where it was costs no repaint.
+    func repaintThemeIfPaletteMoved(_ change: () -> Void) {
+        let before = themeKeySnapshot()
+        change()
+        if themeKeySnapshot() != before { repaintTheme() }
     }
 
     /// Re-reads every persisted setting into its observed property after a Reset or Import, suppressing the
@@ -2697,7 +2698,7 @@ final class AppModel {
     @ObservationIgnored private var modelScanTask: Task<Void, Never>?
 
     /// Republishes the model list, off the main actor unless the store can replay a scan it already
-    /// has. Launch and the bridge's post-`setSetting` reload both land here, so it must not block.
+    /// has. Launch, a settings reload and the bridge's `selectedModel` write all land here, so it must not block.
     func refreshModelList() {
         if let scan = store.cachedScan() {
             applyModelScan(scan)

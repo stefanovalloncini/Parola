@@ -137,7 +137,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
 
     /// What the pane's Reset to Defaults clears: its settings and where its panel was dragged, never the lists people made. Ignored Segments' list is not one of them: clearing it restores the suggested phrases.
     func resetKeys(features: FeatureSet) -> [String] {
-        defaultsKeys(features: features).filter { !SettingKey.paneResetSurvivors.contains($0) } + SettingKey.dragSpotKeys(resetBy: self)
+        defaultsKeys(features: features).filter { !SettingKey.paneResetSurvivors.contains($0) } + SettingKey.dragSpots(resetBy: self)
     }
 
     func searchKeywords(features: FeatureSet) -> [String] {

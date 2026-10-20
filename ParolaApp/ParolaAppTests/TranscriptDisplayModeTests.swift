@@ -57,14 +57,14 @@ struct TranscriptDisplayModeTests {
         #expect(model.transcriptDisplayMode == .segments)
     }
 
-    @Test("reloadObservedSetting reflects an external default write into the live property")
+    @Test("reloadSettings reflects an external default write into the live property")
     func externalWriteReflectsAfterReload() {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
         #expect(model.transcriptDisplayMode == .transcript)
 
         defaults.set(TranscriptDisplayMode.segments.rawValue, forKey: "transcriptDisplayMode")
-        model.reloadObservedSetting(key: "transcriptDisplayMode")
+        model.reloadSettings()
 
         #expect(model.transcriptDisplayMode == .segments)
     }

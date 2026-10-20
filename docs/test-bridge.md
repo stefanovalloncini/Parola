@@ -229,7 +229,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 | Tool | Args | What it does |
 |---|---|---|
 | `parola_app_get_settings` | — | All UserDefaults-backed settings: theme, model, language, streaming, diarize, wordTimestamps, dictation, meeting detector. |
-| `parola_app_set_setting` | **key**, value | Generic UserDefaults setter. Bypasses `@AppStorage`'s outside-of-View flakiness by writing directly + nudging `objectWillChange`. |
+| `parola_app_set_setting` | **key**, **value** | Writes one setting through the path its Settings control takes, so that control's own effect runs and nothing else reloads. The value has to match the setting's type (a boolean, an integer, a number, a string, or one of the setting's choices). Anything else, `null` included, gets INVALID_ARGS and stores nothing. `parola_app_get_settings` lists the writable keys. `automationBridgeEnabled` is refused, since the bridge can't switch itself off: Settings → MCP & Automation does. |
 | `parola_app_open_settings` | — | Open the Settings window via the standard `showSettingsWindow:` selector. |
 | `parola_app_close_settings` | — | Close any open Settings window. |
 | `parola_app_search` | **query**, limit | Full-text search across the library; polls until the 200 ms debounce settles. |

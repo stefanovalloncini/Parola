@@ -367,22 +367,7 @@ final class ParolaAutomationServer {
         return diff == 0
     }
 
-    static let writableSettingKeys: Set<String> = [
-        "useStreaming", "wordTimestamps", "karaokeHighlight", "initialPrompt",
-        "diarize", "selectedModel", "selectedLanguageRaw",
-        "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
-        "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
-        "meetingDetectorEnabled", "dictationModeRaw", "dictationKeyCode",
-        "dictationIndicatorStyleRaw", "automationBridgeEnabled",
-        "transcriptDisplayMode", "generateCardMetadata", "showAITitles", "showAISummaries",
-        "customTitlePrompt", "customSummaryPrompt", "appAccentColor",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
-        "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople",
-        "openEntriesInNewWindow", "playSoundWhenFinished", "appVisibilityMode",
-        "duplicateImportPolicy", "libraryGroupsByDate",
-        "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "readAloudRate", "readAloudVoices",
-        "autoExportRecording", "autoExportSummary",
-    ]
+    static let writableSettingKeys = SettingKey.bridgeWritableKeys
 
     static func watchedFoldersValue(_ model: AppModel) -> AutomationValue {
         guard let store = model.watchedFoldersIfWatching else { return .array([]) }

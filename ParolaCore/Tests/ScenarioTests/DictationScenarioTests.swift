@@ -97,7 +97,6 @@ extension ScenarioSuite {
             defer { Task { await client.close() } }
 
             _ = try await client.send("resetTestState")
-            // A setSetting reloads the settings and corrects a pick that isn't installed, so style first.
             _ = try await client.send("setSetting", ["key": "dictationIndicatorStyleRaw", "value": "nearField"])
             _ = try await client.send("selectModel", ["name": "openai_whisper-tiny"])
             _ = try await client.send("installMockStreamingTranscriber", ["response": [
