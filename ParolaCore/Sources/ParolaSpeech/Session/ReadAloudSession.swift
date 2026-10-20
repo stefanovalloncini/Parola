@@ -188,7 +188,9 @@ public actor ReadAloudSession {
         }
         phase = .playing
         announce()
-        if isEngineYielded { await restoreHold() }
+        wantsHold = renderer is any EngineHolding
+        await restoreHold()
+        guard phase == .playing else { return }
         let playEpoch = epoch
         await subscribe(epoch: playEpoch)
         guard epoch == playEpoch, phase == .playing else { return }
@@ -209,8 +211,15 @@ public actor ReadAloudSession {
     public func resume() async {
         guard phase == .paused else { return }
         phase = .playing
-        await restoreHold()
-        guard phase == .playing else { return }
+        holdRelease?.cancel()
+        holdRelease = nil
+        slowHold = nil
+        rtf = nil
+        isBaselinePending = true
+        if isAnnouncePending {
+            isAnnouncePending = false
+            announce()
+        }
         if !isSuperseded {
             updateTimer()
             let resumeEpoch = epoch
@@ -218,6 +227,7 @@ public actor ReadAloudSession {
             case .playing:
                 kickRenderer()
                 requestPump()
+                await restoreHold()
                 return
             case .failed(let error):
                 await end(.failed(String(describing: error), unit: current))
@@ -228,6 +238,7 @@ public actor ReadAloudSession {
             }
         }
         await reposition(to: current, resubscribing: true)
+        await restoreHold()
     }
 
     public func next() async {
@@ -256,16 +267,19 @@ public actor ReadAloudSession {
         if !blocked { requestPump() }
     }
 
-    public func continueReading() {
+    public func continueReading() async {
         guard slowHold != nil else { return }
         slowHold = nil
         rtf = nil
+        holdRelease?.cancel()
+        holdRelease = nil
         if isAnnouncePending {
             isAnnouncePending = false
             announce()
         }
         kickRenderer()
         requestPump()
+        await restoreHold()
     }
 
     /// Takes effect at the end of the unit playing now, or at once when nothing of it plays yet or the
@@ -295,10 +309,6 @@ public actor ReadAloudSession {
         defer { releaseLane() }
         await cancelsSettled()
         try await renderer.prewarm(voice: voice, language: language)
-        wantsHold = renderer is any EngineHolding
-        guard !isEngineYielded else { return }
-        try await holdEngine()
-        if phase == .ended { await releaseHold() }
     }
 
     // MARK: - Sink events
@@ -389,6 +399,10 @@ public actor ReadAloudSession {
         if let switching {
             adopt(switching)
             await reconcileHold()
+            if epoch != repositionEpoch {
+                if let stale { await finishAbandoning(stale) }
+                return
+            }
         }
         current = target
         scheduledUnit = target
@@ -396,6 +410,8 @@ public actor ReadAloudSession {
         failure = nil
         isBaselinePending = true
         isAnnouncePending = false
+        slowHold = nil
+        rtf = nil
         resetTimer()
         trimCache()
         announce()
@@ -497,13 +513,9 @@ public actor ReadAloudSession {
         holdIsStale = false
         await releaseHold()
         wantsHold = phase != .ended && renderer is any EngineHolding
-        guard wantsHold else { return }
+        guard wantsHold, !isEngineYielded, phase == .playing || phase == .paused else { return }
         try? await holdEngine()
-        if phase == .ended {
-            await releaseHold()
-        } else if phase == .paused || isSuperseded {
-            armHoldRelease()
-        }
+        await settleHeldEngine()
     }
 
     private func armHoldRelease() {
@@ -517,7 +529,7 @@ public actor ReadAloudSession {
 
     private func releaseIdleHold() async {
         holdRelease = nil
-        guard phase == .paused, let held = heldRenderer else { return }
+        guard phase == .paused || slowHold != nil, let held = heldRenderer else { return }
         heldRenderer = nil
         await held.releaseEngine()
     }
@@ -527,9 +539,9 @@ public actor ReadAloudSession {
         guard phase == .ready || phase == .paused || isSuperseded, VoiceCatalog.pack(for: voice)?.id != VoiceCatalog.pack(for: previewVoice)?.id else { return }
         holdRelease?.cancel()
         holdRelease = nil
+        isEngineYielded = true
         guard let held = heldRenderer else { return }
         heldRenderer = nil
-        isEngineYielded = true
         await held.releaseEngine()
     }
 
@@ -539,9 +551,13 @@ public actor ReadAloudSession {
         isEngineYielded = false
         guard wantsHold, heldRenderer == nil else { return }
         try? await holdEngine()
-        if phase == .ended {
+        await settleHeldEngine()
+    }
+
+    private func settleHeldEngine() async {
+        if phase == .ended || isEngineYielded {
             await releaseHold()
-        } else if phase == .paused {
+        } else if phase == .paused || isSuperseded {
             armHoldRelease()
         }
     }
@@ -748,6 +764,7 @@ public actor ReadAloudSession {
         rtf = smoothed
         guard phase == .playing, job.unit == current, job.unit < units.count - 1, smoothed * speed > 1 else { return }
         slowHold = job.unit
+        armHoldRelease()
         ParolaLog.notice(
             .readAloud, "the voice renders slower than it plays; the reading waits",
             [.engine: .safe(job.renderer.engine)]

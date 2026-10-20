@@ -22,11 +22,11 @@ struct ReadAloudActivityTests {
         #expect(rig.activity.begun == 1)
     }
 
-    @Test("every state decides whether an activity is held: preparing, reading and waiting hold it, nothing else does", arguments: [
+    @Test("every state decides whether an activity is held: preparing and reading hold it, nothing else does", arguments: [
         (ReadAloudController.State.idle, false),
         (.preparing, true),
         (.reading, true),
-        (.waiting(.slow), true),
+        (.waiting(.slow), false),
         (.paused(.user), false),
         (.paused(.media), false),
         (.failed("x"), false),
@@ -85,18 +85,19 @@ struct ReadAloudActivityTests {
         #expect(rig.activity.held == 0)
     }
 
-    @Test("a reading that waits on a slow voice keeps the activity, and a pause then releases it")
-    func waitingKeepsIt() async {
+    @Test("a reading that waits on a slow voice lets the activity go, and Resume holds it again")
+    func waitingReleasesIt() async {
         let rig = ReadAloudRig()
         await rig.start()
 
         rig.controller.handle(.waiting(.slow), generation: rig.controller.currentGeneration)
 
         #expect(rig.controller.state == .waiting(.slow))
-        #expect(rig.activity.held == 1)
-        #expect(rig.controller.activityHeld)
-        await rig.controller.pause()
         #expect(rig.activity.held == 0)
+        #expect(!rig.controller.activityHeld)
+        await rig.controller.resume()
+        #expect(rig.controller.state == .reading)
+        #expect(rig.activity.held == 1)
     }
 
     @Test("a refused start never holds one")

@@ -25,7 +25,7 @@ public actor SpeechEngineHost {
         var loading: Task<any ResidentSpeechEngine, any Error>?
         var leases = 0
         var pressureDeferred = false
-        var drainWaiters: [CheckedContinuation<Void, Never>] = []
+        var drainWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
         init(id: Int, pack: String) {
             self.id = id
@@ -54,12 +54,15 @@ public actor SpeechEngineHost {
 
     public var residentPack: String? { resident?.pack }
 
+    package var pendingDrainWaits: Int { resident?.drainWaiters.count ?? 0 }
+
     public func leaseCount(of pack: String) -> Int {
         resident?.pack == pack ? resident?.leases ?? 0 : 0
     }
 
     /// Takes the engine for `pack`, building it with `make` when it isn't loaded. The lease is counted before
-    /// anything is awaited, so an eviction or an idle fire that lands during the load can't unload it.
+    /// anything is awaited, so an eviction or an idle fire that lands during the load can't unload it. A task
+    /// cancelled while it waits for another pack to drain throws `CancellationError` and holds nothing.
     public func lease(
         pack: String,
         make: @escaping @Sendable () async throws -> any ResidentSpeechEngine
@@ -67,8 +70,9 @@ public actor SpeechEngineHost {
         installPressureSourceIfNeeded()
         idleUnload.disarm()
         while let current = resident, current.pack != pack {
+            try Task.checkCancellation()
             guard current.leases == 0 else {
-                await withCheckedContinuation { current.drainWaiters.append($0) }
+                try await waitForDrain(of: current)
                 continue
             }
             await unloadNow(current)
@@ -126,7 +130,7 @@ public actor SpeechEngineHost {
     public func evict(_ pack: String) async {
         while let current = resident, current.pack == pack {
             if current.leases > 0 {
-                await withCheckedContinuation { current.drainWaiters.append($0) }
+                await withCheckedContinuation { current.drainWaiters[UUID()] = $0 }
             } else {
                 await unloadNow(current)
             }
@@ -172,10 +176,30 @@ public actor SpeechEngineHost {
         }
     }
 
+    private func waitForDrain(of target: Resident) async throws {
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    target.drainWaiters[id] = continuation
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelDrainWait(id) }
+        }
+        try Task.checkCancellation()
+    }
+
+    private func cancelDrainWait(_ id: UUID) {
+        resident?.drainWaiters.removeValue(forKey: id)?.resume()
+    }
+
     private func resumeWaiters(of target: Resident) {
         let waiters = target.drainWaiters
-        target.drainWaiters = []
-        for waiter in waiters { waiter.resume() }
+        target.drainWaiters = [:]
+        for waiter in waiters.values { waiter.resume() }
     }
 
     private func armIdleUnload(_ target: Resident) {

@@ -985,7 +985,7 @@ extension ReadAloudController.State {
 
     var holdsActivity: Bool {
         switch self {
-        case .preparing, .reading, .waiting: true
+        case .preparing, .reading: true
         default: false
         }
     }

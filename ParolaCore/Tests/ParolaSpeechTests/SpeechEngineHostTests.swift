@@ -156,6 +156,45 @@ struct SpeechEngineHostTests {
         await host.release(lease)
     }
 
+    @Test("a lease waiting for another pack to drain stops waiting when its task is cancelled, and the other pack carries on")
+    func cancelledDrainWait() async throws {
+        let log = Log()
+        let host = host()
+        let held = try await host.lease(pack: "a", make: maker("a", log))
+        let waiting = GuardedTask { try await host.lease(pack: "b", make: self.maker("b", log)) }
+        var parked = false
+        for _ in 0..<10_000 where !parked {
+            parked = await host.pendingDrainWaits > 0
+            if !parked { await Task.yield() }
+        }
+        try #require(parked)
+
+        waiting.cancel()
+        await #expect(throws: CancellationError.self) { _ = try await waiting.value("the cancelled lease") }
+        #expect(await host.pendingDrainWaits == 0)
+        #expect(await host.leaseCount(of: "a") == 1)
+
+        await host.release(held)
+        await host.evict("a")
+        let lease = try await host.lease(pack: "b", make: maker("b", log))
+        #expect(log.all == ["load a", "unload a", "load b"])
+        await host.release(lease)
+    }
+
+    @Test("a lease cancelled before it starts to wait never waits")
+    func cancelledBeforeWaiting() async throws {
+        let log = Log()
+        let host = host()
+        let held = try await host.lease(pack: "a", make: maker("a", log))
+        let waiting = GuardedTask { try await host.lease(pack: "b", make: self.maker("b", log)) }
+        waiting.cancel()
+
+        await #expect(throws: CancellationError.self) { _ = try await waiting.value("the cancelled lease") }
+        #expect(await host.pendingDrainWaits == 0)
+        await host.release(held)
+        #expect(log.all == ["load a"])
+    }
+
     @Test("a load that fails leaves nothing resident, and the next lease tries again")
     func failedLoad() async throws {
         struct Boom: Error {}

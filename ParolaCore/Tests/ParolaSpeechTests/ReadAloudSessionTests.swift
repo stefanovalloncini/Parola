@@ -567,11 +567,11 @@ struct ReadAloudSessionTests {
         await second.session.stop()
     }
 
-    @Test("a reading holds the renderer's engine from its prewarm until it stops")
+    @Test("a reading holds the renderer's engine from its first play until it stops")
     func holdsEngineUntilStop() async throws {
         let h = harness(Array(repeating: sentence(100), count: 3))
         try await h.session.prewarm()
-        #expect(await h.renderer.isHeld)
+        #expect(!(await h.renderer.isHeld))
         await h.session.play()
         await h.session.settle()
         #expect(await h.renderer.isHeld)
@@ -639,11 +639,11 @@ struct ReadAloudSessionTests {
         #expect(!(await h.renderer.isHeld))
     }
 
-    @Test("a reading that never started lets its engine go to a preview, a later prewarm doesn't take it back, and play does")
+    @Test("a reading that never started holds no engine after its prewarm, a preview doesn't change that, and play takes it")
     func previewTakesTheEngineBeforePlay() async throws {
         let h = harness(Array(repeating: sentence(100), count: 3))
         try await h.session.prewarm()
-        #expect(await h.renderer.isHeld)
+        #expect(!(await h.renderer.isHeld))
         let pocket = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
 
         await h.session.yieldEngine(toPreviewOf: pocket)
@@ -655,6 +655,43 @@ struct ReadAloudSessionTests {
         #expect(await h.renderer.isHeld)
         await h.session.stop()
         #expect(!(await h.renderer.isHeld))
+    }
+
+    @Test("a preview of another pack started during the reading's prewarm gets the engine when the prewarm ends, and stops cleanly")
+    func previewDuringPrewarmGetsTheEngine() async throws {
+        let clock = TestClock()
+        let host = SpeechEngineHost(idleTimeout: .seconds(600), clock: clock, watchesMemoryPressure: false)
+        let unloadGate = TestSignal()
+        let reader = HostedTestRenderer(host: host, pack: "supertonic-3", unloadGate: unloadGate)
+        let previewer = HostedTestRenderer(host: host, pack: "pocket-tts-italian", unloadGate: unloadGate)
+        let readingVoice = VoiceID.neural(pack: "supertonic-3", voice: "F1")!
+        let previewVoice = VoiceID.neural(pack: "pocket-tts-italian", voice: "giovanni")!
+        let previewSink = FakeOutputSink()
+        let reading = ReadAloudSession(
+            units: units([sentence(20)]), renderer: reader, voice: readingVoice, language: "en",
+            sink: FakeOutputSink(), clock: clock
+        )
+        let preview = ReadAloudSession(
+            units: units([sentence(20)]), renderer: previewer, voice: previewVoice, language: "it",
+            sink: previewSink, clock: clock
+        )
+        let prewarm = GuardedTask { try await reading.prewarm() }
+        try #require(await reader.prewarmStarted.wait("the prewarm to hold the engine"))
+
+        await reading.yieldEngine(toPreviewOf: previewVoice)
+        let playing = GuardedTask { await preview.play() }
+        for _ in 0..<200 { await Task.yield() }
+        reader.endPrewarm()
+        for _ in 0..<200 { await Task.yield() }
+        unloadGate.fire()
+
+        try await prewarm.value("the prewarm to end")
+        _ = try await playing.value("the preview to play")
+        await preview.settle()
+        #expect(previewSink.finishedUnits == [0])
+        await preview.stop()
+        await reading.stop()
+        #expect(await host.residentPack == "pocket-tts-italian")
     }
 
     @Test("switching renderers moves the hold to the new one and frees the old one")
@@ -753,6 +790,43 @@ struct ReadAloudSessionTests {
         try #require(await h.log.wait(for: .waiting(.slow), count: 2))
         await h.session.settle()
         #expect(await h.renderer.rendered.map(\.unitID) == [0, 1, 2])
+        await h.session.stop()
+    }
+
+    private func reachSlowWait() async throws -> Harness {
+        let h = harness(Array(repeating: sentence(25), count: 5), realTimeFactor: 2)
+        await h.session.play()
+        try await startRenderingAhead(h, afterUnit: 0, sleeps: 6, of: .milliseconds(500))
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await h.log.waitForStarts(2))
+        await drive(h.clock, sleeps: 6, of: .milliseconds(500))
+        try #require(await h.log.wait(for: .waiting(.slow)))
+        await h.session.settle()
+        return h
+    }
+
+    @Test("Next while waiting on a slow voice renders the unit it moves to")
+    func skipLeavesTheSlowWait() async throws {
+        let h = try await reachSlowWait()
+
+        await h.session.next()
+
+        #expect(await h.renderLog.wait(for: .started(unitID: 2)))
+        await h.session.stop()
+    }
+
+    @Test("Resume after a pause during the slow wait announces and renders the unit that was held back")
+    func resumeLeavesTheSlowWait() async throws {
+        let h = try await reachSlowWait()
+        try #require(h.sink.completeNextUnit() != nil)
+        await h.session.settle()
+        await expectStarts(h, [0, 1])
+
+        await h.session.pause(fade: false)
+        await h.session.resume()
+
+        await expectStarts(h, [0, 1, 2])
+        #expect(await h.renderLog.wait(for: .started(unitID: 2)))
         await h.session.stop()
     }
 
@@ -1006,5 +1080,89 @@ extension FakeOutputSink {
             guard case .finishUnit(let unitID, _, _) = call else { return nil }
             return unitID
         }
+    }
+}
+
+/// A renderer shaped like the live neural ones: its prewarm, its hold and each render lease the engine from a shared host.
+actor HostedTestRenderer: EngineHolding {
+    struct Engine: ResidentSpeechEngine {
+        let unloadGate: TestSignal
+        func unload() async { await unloadGate.wait("the test to let the engine unload") }
+    }
+
+    nonisolated let engine = SpeechEngineKind.supertonic
+    nonisolated let capabilities = SpeechRendererCapabilities(
+        languages: [], expandsNumbers: true, usesNeuralEngine: true, nominalRTF: 0, maxUnitChars: 400
+    )
+    nonisolated let prewarmStarted = TestSignal()
+    private nonisolated let prewarmGate = TestSignal()
+    private let host: SpeechEngineHost
+    private let pack: String
+    private let unloadGate: TestSignal
+    private var held: SpeechEngineHost.Lease?
+    private var current: Task<Void, Never>?
+
+    init(host: SpeechEngineHost, pack: String, unloadGate: TestSignal) {
+        self.host = host
+        self.pack = pack
+        self.unloadGate = unloadGate
+    }
+
+    nonisolated func endPrewarm() {
+        prewarmGate.fire()
+    }
+
+    func prewarm(voice: VoiceID, language: String) async throws {
+        let lease = try await leaseEngine()
+        prewarmStarted.fire()
+        await prewarmGate.wait("the test to end the prewarm")
+        await host.release(lease)
+    }
+
+    func render(
+        text: String, unitID: Int, voice: VoiceID, language: String
+    ) async throws -> AsyncThrowingStream<PCMChunk, any Error> {
+        let (stream, continuation) = AsyncThrowingStream.makeStream(of: PCMChunk.self, throwing: (any Error).self)
+        let task = Task {
+            do {
+                let lease = try await self.leaseEngine()
+                continuation.yield(PCMChunk(unitID: unitID, samples: [Float](repeating: 0, count: 2_400), sampleRate: 24_000))
+                continuation.finish()
+                await self.host.release(lease)
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+        current = task
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
+
+    func cancel() async {
+        guard let task = current else { return }
+        current = nil
+        task.cancel()
+        await task.value
+    }
+
+    func holdEngine() async throws {
+        guard held == nil else { return }
+        let lease = try await leaseEngine()
+        if held == nil {
+            held = lease
+        } else {
+            await host.release(lease)
+        }
+    }
+
+    func releaseEngine() async {
+        guard let lease = held else { return }
+        held = nil
+        await host.release(lease)
+    }
+
+    private func leaseEngine() async throws -> SpeechEngineHost.Lease {
+        let gate = unloadGate
+        return try await host.lease(pack: pack) { Engine(unloadGate: gate) }
     }
 }

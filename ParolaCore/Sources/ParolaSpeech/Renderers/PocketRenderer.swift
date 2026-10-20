@@ -9,7 +9,6 @@ struct PocketFrame: Sendable {
     let utteranceIndex: Int?
 }
 
-/// The calls a renderer makes on a Pocket session. The live one wraps `PocketTtsSession`, tests use a stand-in.
 protocol PocketVoiceSession: Sendable {
     func enqueue(_ text: String)
     func finish()
@@ -69,8 +68,7 @@ final class LivePocketBackend: PocketBackend {
     }
 }
 
-/// Maps the ordinal FluidAudio gives each enqueued text back to the unit it came from. A session drops empty text
-/// without advancing its ordinal, so empty text never enters the table either.
+/// Maps FluidAudio's ordinal for each enqueued text to its unit; a session skips empty text, so the table does too.
 struct PocketOrdinals: Equatable {
     private var unitIDs: [Int] = []
 
@@ -88,7 +86,7 @@ struct PocketOrdinals: Equatable {
 }
 
 /// Drops frames of a silent stall past `silentFramesKept` and remembers the loudest frame seen, so a render that never spoke can be retried.
-final class PocketFrameGate: @unchecked Sendable {
+final class PocketFrameGate: Sendable {
     private let state = OSAllocatedUnfairLock(initialState: (silentRun: 0, peak: Float(0)))
 
     var peak: Float { state.withLock { $0.peak } }
@@ -268,17 +266,25 @@ public actor PocketRenderer: EngineHolding {
     public func measureSpeed(voice: VoiceID, language: String) async throws -> Double {
         let code = SpokenLanguage.baseCode(language)
         guard code == languageCode, let texts = Self.speedSentences[code] else { throw Failure.unsupportedLanguage(code) }
-        var factors: [Double] = []
-        for (index, text) in texts.enumerated() {
-            let started = ContinuousClock.now
-            var audio = 0.0
-            for try await chunk in try await render(text: text, unitID: index, voice: voice, language: code) {
-                audio += chunk.duration
+        let lease = try await leaseEngine()
+        do {
+            var factors: [Double] = []
+            for (index, text) in texts.enumerated() {
+                let stream = try await render(text: text, unitID: index, voice: voice, language: code)
+                let started = ContinuousClock.now
+                var audio = 0.0
+                for try await chunk in stream {
+                    audio += chunk.duration
+                }
+                guard audio > 0 else { throw Failure.noAudio }
+                factors.append((ContinuousClock.now - started).secondsValue / audio)
             }
-            guard audio > 0 else { throw Failure.noAudio }
-            factors.append((ContinuousClock.now - started).secondsValue / audio)
+            await host.release(lease)
+            return Self.median(factors)
+        } catch {
+            await host.release(lease)
+            throw error
         }
-        return Self.median(factors)
     }
 
     static func median(_ values: [Double]) -> Double {
