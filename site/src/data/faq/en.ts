@@ -29,7 +29,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "No. Transcription runs on your Mac. Parola goes online only to download a model, fetch a link you paste, or reach an AI service you add yourself. An AI service gets text, never audio, and Parola asks before the first time.",
+          "No. Transcription runs on your Mac. Parola goes online only to download a model or a voice, fetch a link you paste, or reach an AI service, a webhook or a Notion page you add yourself. An AI service gets text, never audio, and Parola asks before the first time.",
         ],
       },
     ],

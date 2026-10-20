@@ -29,7 +29,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "No. La trascrizione avviene sul tuo Mac. Parola va online solo per scaricare un modello, recuperare l’audio di un link che incolli o collegarsi a un servizio AI che aggiungi tu. Un servizio AI riceve il testo, mai l’audio, e Parola chiede conferma la prima volta.",
+          "No. La trascrizione avviene sul tuo Mac. Parola va online solo per scaricare un modello o una voce, recuperare l’audio di un link che incolli o collegarsi a un servizio AI, a un webhook o a una pagina Notion che aggiungi tu. Un servizio AI riceve il testo, mai l’audio, e Parola chiede conferma la prima volta.",
         ],
       },
     ],
