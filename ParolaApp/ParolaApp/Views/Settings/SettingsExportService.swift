@@ -13,16 +13,7 @@ struct SettingsTransferFailure: Identifiable {
 }
 
 enum SettingsExportService {
-    private static let exportedKeys: [String] = {
-        var keys: Set<String> = []
-        for scope in SettingsPaneScope.allCases {
-            for key in scope.defaultsKeys {
-                keys.insert(key)
-            }
-        }
-        keys.formUnion(UnscopedSettingsKeys.all)
-        return Array(keys).sorted()
-    }()
+    private static let exportedKeys = SettingKey.backedUpKeys
 
     @MainActor
     static func exportSettings(using picker: any FilePicker) async -> SettingsTransferFailure? {

@@ -303,6 +303,36 @@ struct SettingsTableTests {
         "inspectorDetailsExpanded", "inspectorInsightsExpanded",
     ]
 
+    private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
+        "meetingDetectorEnabled": .bool(true),
+        "dictationKeyCode": .int(96),
+        "dictationKeyModifiers": .int(0),
+        "shortcutsInSidebar": .bool(true),
+        "shortcutsOnLibraryPage": .string("whenSidebarHidden"),
+        "batchExportFormats": .string("txt,srt"),
+        "batchExportToSourceFolder": .bool(true),
+        "batchExportIncludeTimestamps": .bool(false),
+        "batchExportFormatOptions": .string("{}"),
+        "remoteAIAcknowledged": .bool(false),
+        "playbackRate": .double(1),
+        "liveCaptions.fontSize": .double(22),
+        "liveCaptions.opacity": .double(1),
+        "presenter.fontSize": .double(96),
+        "introductionComplete": .bool(false),
+        "inspectorDetailsExpanded": .bool(false),
+        "inspectorInsightsExpanded": .bool(false),
+    ]
+
+    private static func tableDefault(of key: SettingKey) -> Scalar? {
+        switch key.descriptor.kind {
+        case .bool(let value): .bool(value)
+        case .int(let value): .int(value)
+        case .double(let value): .double(value)
+        case .string(let value): .string(value)
+        case .ownerDecoded: nil
+        }
+    }
+
     @Test("a fresh launch stores the same defaults")
     func freshLaunchStoresTheSameDefaults() {
         let sorted = (Array(Self.launchStoresScalars.keys) + Self.launchStoresOwnerKeys + Self.launchLeavesUnstored).sorted()
@@ -321,5 +351,14 @@ struct SettingsTableTests {
         for key in Self.launchLeavesUnstored {
             #expect(defaults.object(forKey: key) == nil, "\(key) is now stored at launch")
         }
+
+        #expect(SettingKey.allCases.map(\.rawValue) == Self.tableKeys)
+        for key in SettingKey.allCases {
+            let launched = Self.launchStoresScalars[key.rawValue] ?? Self.fallbackWhereLaunchStoresNothing[key.rawValue]
+            #expect(Self.tableDefault(of: key) == launched, "\(key.rawValue) has a different default in the table")
+        }
+        let ownerKeys = Set(SettingKey.allCases.filter { Self.tableDefault(of: $0) == nil }.map(\.rawValue))
+        let unstoredOwners = Self.launchLeavesUnstored.filter { Self.fallbackWhereLaunchStoresNothing[$0] == nil }
+        #expect(ownerKeys == Set(Self.launchStoresOwnerKeys + unstoredOwners + ["selectedModel"]))
     }
 }

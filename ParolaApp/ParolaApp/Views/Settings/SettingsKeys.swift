@@ -126,7 +126,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
     }
 
     /// The take's menu bar and pill switches, which the Microphone pane shows, and Record Meetings in a build without that pane.
-    static let recordingControlsKeys = ["showRecordingStatusItem", "showRecordingPill"]
+    static let recordingControlsKeys = [SettingKey.showRecordingStatusItem, .showRecordingPill].map(\.rawValue)
     static let recordingControlsKeywords = ["menu bar", "pill", "floating", "barra dei menu", "pillola", "fluttuante"]
 
     /// What a pane holds only in some builds: Record Meetings shows the recording switches where there is no Microphone pane, so its reset and its search cover them there.
@@ -135,21 +135,9 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         return defaultsKeys + Self.recordingControlsKeys
     }
 
-    /// The folders, rules, presets, destinations and services people make: a pane's Reset leaves them, and only Advanced's full reset clears them.
-    static let userListKeys: Set<String> = [
-        "watchedFolders", "snippets", "correctionRules", "ignoredSegmentRules", "findReplaceRules",
-        "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
-    ]
-
-    /// What the pane's Reset to Defaults clears: its settings and where its panel was dragged, never its lists. Ignored Segments is the exception: clearing its list restores the suggested phrases.
+    /// What the pane's Reset to Defaults clears: its settings and where its panel was dragged, never the lists people made. Ignored Segments' list is not one of them: clearing it restores the suggested phrases.
     func resetKeys(features: FeatureSet) -> [String] {
-        if self == .ignoredSegments { return defaultsKeys(features: features) }
-        return defaultsKeys(features: features).filter { !Self.userListKeys.contains($0) } + dragSpotKeys
-    }
-
-    /// A backup leaves these out, since they name this Mac's screens.
-    private var dragSpotKeys: [String] {
-        self == .dictation ? [DictationHUDPositioner.spotsKey] : []
+        defaultsKeys(features: features).filter { !SettingKey.paneResetSurvivors.contains($0) } + SettingKey.dragSpotKeys(resetBy: self)
     }
 
     func searchKeywords(features: FeatureSet) -> [String] {
@@ -157,101 +145,9 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         return searchKeywords + Self.recordingControlsKeywords
     }
 
+    /// What the pane shows. parola.modelsStoragePath is in no pane's list: it points at a machine-specific folder.
     var defaultsKeys: [String] {
-        switch self {
-        case .general:
-            return [
-                "useStreaming", "karaokeHighlight",
-                "generateCardMetadata", "showAITitles", "showAISummaries",
-                "customTitlePrompt", "customSummaryPrompt",
-                "openEntriesInNewWindow",
-                "playSoundWhenFinished", "appVisibilityMode", "duplicateImportPolicy"
-            ]
-        case .customization:
-            return [
-                "appTheme", "monospacedTimestamps", "serifTranscript", "appAccentColor",
-                "themeIsCustom", "themeCustomPaletteJSON"
-            ]
-        case .watchedFolders:
-            return ["watchedFolders"]
-        case .recordMeetings:
-            return ["meetingDetectorEnabled", "meetingCaptureAppOnly", "meetingRecordsMicrophone"]
-        case .shortcuts:
-            // The dictation hotkey keys also live in the .dictation scope; both panes
-            // show the recorder, and removeObject is idempotent across scopes.
-            return [
-                "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
-                "dictationKeyCode", "dictationKeyModifiers",
-                ShortcutStore.listKey, ShortcutStore.sidebarKey, ShortcutStore.libraryPageKey
-            ]
-        case .microphone:
-            return [
-                "inputDeviceUID",
-                "recordingMaxMinutes", "recordingCountInSeconds",
-                "autoMuteWhileRecording", "autoPauseMediaWhileRecording",
-                "showRecordingStatusItem", "showRecordingPill"
-            ]
-        case .liveCaptions:
-            return ["liveCaptionsTranslate", "liveCaptionsSource"]
-        case .dictation:
-            return [
-                "dictationEnabled",
-                "dictationModeRaw",
-                "dictationKeyCode",
-                "dictationKeyModifiers",
-                "dictationIndicatorStyleRaw",
-                "dictationCleanupPromptID",
-                "dictationPerAppOverridesJSON",
-                "dictationHudOpacity",
-                "dictationStripSelfCorrections",
-                "dictationPasteDelayMs",
-                "dictationContextSelection",
-                "dictationContextClipboard",
-                "dictationContextScreen"
-            ]
-        case .snippets:
-            return ["snippets"]
-        case .corrections:
-            return ["correctionRules"]
-        case .translation:
-            return ["translate", "translationSideBySide"]
-        case .readAloud:
-            return ["readAloudVoices", "readAloudRate"]
-        case .people:
-            return ["showMostUsedPeople"]
-        case .transcriptionDefaults:
-            return [
-                "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw",
-                "pausePlayerOnAppHidden", "initialPrompt",
-                "wordTimestamps", "diarize"
-            ]
-        case .ignoredSegments:
-            return ["ignoredSegmentRules"]
-        case .findReplace:
-            return ["findReplaceRules"]
-        case .exportFormats:
-            return ["exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"]
-        case .batchExport:
-            return [
-                "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder",
-                "batchExportIncludeTimestamps", "batchExportFormatOptions"
-            ]
-        case .autoExport:
-            return ["autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary"]
-        case .sendTo:
-            return ["destinations"]
-        case .aiServices:
-            return ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"]
-        case .integrations, .prompts:
-            return []
-        case .automation:
-            return ["automationBridgeEnabled"]
-        case .updates:
-            return ["sparkleChannel", "sparkleAutomatic"]
-        case .advanced:
-            // parola.modelsStoragePath stays out of every scope: it points at a machine-specific folder.
-            return []
-        }
+        SettingKey.keysByPane[self] ?? []
     }
 }
 
@@ -259,19 +155,10 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
 /// the burn-in sheet and the captions windows. They stay out of `SettingsPaneScope.defaultsKeys` so a
 /// pane's own Reset button only clears what that pane shows, but a backup or a full reset covers them.
 enum UnscopedSettingsKeys {
-    static let all: [String] = [
-        "burnFontSize", "burnTextColor", "burnOutline",
-        "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
-        "transcriptCompact", "transcriptDisplayMode",
-        "mainWindowAlwaysOnTop", "pinnedModel",
-        "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
-        "introductionComplete",
-        "summaryOptions", "autostartSummary",
-        "libraryGroupsByDate", "lastRecordSource", ShortcutStore.collapsedKey,
-    ]
+    static let all: [String] = SettingKey.noPaneKeys
 
-    /// Where the recording pill and the dictation HUD were dragged: a full reset clears them, a backup leaves them out.
-    static let dragSpots = [RecordingPill.originKey, DictationHUDPositioner.spotsKey]
+    /// Where the recording pill and the dictation HUD were dragged: a full reset clears them, a backup leaves them out since they name this Mac's screens.
+    static let dragSpots: [String] = SettingKey.dragSpotKeys
 }
 
 struct ResetPaneButton: View {
