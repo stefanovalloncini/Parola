@@ -25,7 +25,7 @@ governs every frontend.
 | `disableYouTubeIngestion` | bool | Legacy switch for the `youtube` unit. |
 | `disableDestinations` | bool | Switch for the `destinations` unit (Send To). |
 | `disableCloudLLM` | bool | Blocks cloud LLM providers; on-device AI keeps working. |
-| `disableModelDownloads` | bool | Blocks new model downloads. |
+| `disableModelDownloads` | bool | Blocks new model and voice downloads. Installed models and voices keep working. |
 | `requireEnglishOnly` | bool | Forces English transcription. |
 
 Legacy booleans intersect with `enabledFeatures`; the most restrictive
@@ -35,6 +35,8 @@ combination wins.
 
 `dictation`, `meetings`, `micRecording`, `liveCaptions`, `youtube`, `batch`,
 `ai`, `automation`, `watchedFolders`, `destinations`.
+
+Read Aloud is not a unit. It always works with the voices built into macOS and with voices already installed; `disableModelDownloads` stops new voice downloads.
 
 A dictation-only deployment:
 
