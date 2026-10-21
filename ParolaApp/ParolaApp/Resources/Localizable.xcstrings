@@ -14772,6 +14772,17 @@
         }
       }
     },
+    "Remove label %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi l'etichetta %@"
+          }
+        }
+      }
+    },
     "Remove Pattern": {
       "extractionState": "manual",
       "localizations": {
