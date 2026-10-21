@@ -45,8 +45,10 @@ private struct VoiceCardFrame<Content: View>: View {
 }
 
 private struct PreviewButton: View {
+    let name: String
     let isPreviewing: Bool
     let isEnabled: Bool
+    let blockedMessage: String?
     let preview: () -> Void
     let stop: () -> Void
     let leaf: String
@@ -55,11 +57,14 @@ private struct PreviewButton: View {
         if isPreviewing {
             Button("Stop", action: stop)
                 .sheetSecondaryAction()
+                .accessibilityLabel("Stop the preview of \(name)")
                 .axLeaf("Button.StopPreview.\(leaf)")
         } else {
             Button("Preview", action: preview)
                 .sheetSecondaryAction()
                 .disabled(!isEnabled)
+                .help(blockedMessage ?? "")
+                .accessibilityLabel("Preview \(name)")
                 .axLeaf("Button.Preview.\(leaf)")
         }
     }
@@ -76,11 +81,16 @@ private struct BuiltInVoiceCard: View {
         ReadAloudVoices.menuEntries(for: language, in: model.readAloud.appleInventory)
     }
 
+    private var selectionTitle: String {
+        entries.first { $0.voice == selection }?.title ?? String(localized: "Built-in")
+    }
+
     var body: some View {
         VoiceCardFrame {
             Text("Built-in")
                 .font(DS.Font.heading)
                 .foregroundStyle(DS.Color.primaryText)
+                .accessibilityAddTraits(.isHeader)
             Text("Built into macOS. Ready now.")
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.secondaryText)
@@ -94,13 +104,15 @@ private struct BuiltInVoiceCard: View {
             HStack(spacing: DS.Spacing.small) {
                 Spacer(minLength: 0)
                 PreviewButton(
+                    name: selectionTitle,
                     isPreviewing: model.readAloud.previewing == selection,
                     isEnabled: model.readingBlockedReason == nil && (entries.first { $0.voice == selection }?.isUsable ?? true),
+                    blockedMessage: model.readingBlockedReason?.message,
                     preview: { Task { await model.previewVoice(selection, language: language) } },
                     stop: { Task { await model.readAloud.stopPreview() } },
                     leaf: "BuiltIn"
                 )
-                UseButton(isInUse: saved == selection, leaf: "BuiltIn") {
+                UseButton(name: selectionTitle, isInUse: saved == selection, leaf: "BuiltIn") {
                     Task { await model.chooseVoice(selection, for: language) }
                 }
             }
@@ -115,6 +127,7 @@ private struct BuiltInVoiceCard: View {
 }
 
 private struct UseButton: View {
+    let name: String
     let isInUse: Bool
     let leaf: String
     let action: () -> Void
@@ -128,6 +141,7 @@ private struct UseButton: View {
         } else {
             Button("Use", action: action)
                 .sheetPrimaryAction()
+                .accessibilityLabel("Use \(name)")
                 .axLeaf("Button.Use.\(leaf)")
         }
     }
@@ -158,6 +172,7 @@ private struct NeuralVoiceCard: View {
                 Text(verbatim: title)
                     .font(DS.Font.heading)
                     .foregroundStyle(DS.Color.primaryText)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: DS.Spacing.small)
                 if ReadAloudVoices.isRecommended(pack, for: language) {
                     Text("Recommended").accentPill(font: DS.Font.caption)
@@ -207,6 +222,8 @@ private struct NeuralVoiceCard: View {
     }
 
     private var title: String { ReadAloudVoices.engineTitle(pack) }
+    private var voiceLabel: String { chosen.flatMap { id in options.first { $0.id == id } }.map(ReadAloudVoices.voiceName) ?? title }
+    private var packTitle: String { ReadAloudVoices.packTitle(pack) }
 
     private var pickerSelection: Binding<VoiceID> {
         Binding(get: { chosen ?? options[0].id }, set: { selection = $0 })
@@ -284,7 +301,7 @@ private struct NeuralVoiceCard: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Cancel this download")
-                .accessibilityLabel("Cancel download")
+                .accessibilityLabel("Cancel download of \(packTitle)")
                 .axLeaf("Button.CancelDownload.\(pack.id)")
             }
         } else if isTesting {
@@ -296,8 +313,10 @@ private struct NeuralVoiceCard: View {
             HStack(spacing: DS.Spacing.small) {
                 Spacer(minLength: 0)
                 PreviewButton(
+                    name: voiceLabel,
                     isPreviewing: model.readAloud.previewing == chosen && chosen != nil,
                     isEnabled: canPreview,
+                    blockedMessage: model.readingBlockedReason?.message,
                     preview: { if let chosen { Task { await model.previewVoice(chosen, language: language) } } },
                     stop: { Task { await model.readAloud.stopPreview() } },
                     leaf: pack.id
@@ -307,9 +326,10 @@ private struct NeuralVoiceCard: View {
                         Task { await model.testVoiceSpeedAgain(pack) }
                     }
                     .sheetPrimaryAction()
+                    .accessibilityLabel("Test \(packTitle) again")
                     .axLeaf("Button.TestAgain.\(pack.id)")
                 } else if isInstalled {
-                    UseButton(isInUse: saved == chosen && chosen != nil, leaf: pack.id) {
+                    UseButton(name: voiceLabel, isInUse: saved == chosen && chosen != nil, leaf: pack.id) {
                         if let chosen { Task { await model.chooseVoice(chosen, for: language) } }
                     }
                 } else {
@@ -317,6 +337,7 @@ private struct NeuralVoiceCard: View {
                         if let chosen { model.downloadVoice(chosen, for: language) }
                     }
                     .sheetPrimaryAction()
+                    .accessibilityLabel("Download \(packTitle)")
                     .disabled(board.isBusy)
                     .help(board.isBusy ? Text("Wait for the other voice to finish downloading.") : Text(""))
                     .axLeaf("Button.Download.\(pack.id)")

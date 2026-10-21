@@ -345,6 +345,7 @@ struct PlaybackCommands: View {
         Button("Read Aloud") { Task { await model.readAloudFromMenu() } }
             .keyboardShortcut("r", modifiers: [.command, .option])
             .disabled(model.introduction.isPresented || !(model.readAloudMenuStatus?.isEnabled ?? false))
+            .help(model.readAloudMenuStatus?.blockedMessage ?? "")
             .axLeaf("Menu.Playback.ReadAloud")
         if transport.toggle == .pause {
             Button("Pause Reading") { Task { await model.pauseReading() } }

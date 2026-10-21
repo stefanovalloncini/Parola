@@ -22723,17 +22723,6 @@
         }
       }
     },
-    "Sentence %lld of %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frase %1$lld di %2$lld"
-          }
-        }
-      }
-    },
     "Use Built-in Voice": {
       "extractionState": "manual",
       "localizations": {
@@ -22767,7 +22756,7 @@
         }
       }
     },
-    "Playing, Sentence %lld of %lld": {
+    "Playing, sentence %lld of %lld": {
       "extractionState": "manual",
       "localizations": {
         "it": {
@@ -22778,7 +22767,7 @@
         }
       }
     },
-    "Paused, Sentence %lld of %lld": {
+    "Paused, sentence %lld of %lld": {
       "extractionState": "manual",
       "localizations": {
         "it": {
@@ -22789,7 +22778,7 @@
         }
       }
     },
-    "Waiting for the voice, Sentence %lld of %lld": {
+    "Waiting for the voice, sentence %lld of %lld": {
       "extractionState": "manual",
       "localizations": {
         "it": {
@@ -23838,6 +23827,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Troppo veloce per questa voce"
+          }
+        }
+      }
+    },
+    "Preview %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima di %@"
+          }
+        }
+      }
+    },
+    "Stop the preview of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferma l'anteprima di %@"
+          }
+        }
+      }
+    },
+    "Use %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa %@"
+          }
+        }
+      }
+    },
+    "Download %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica %@"
+          }
+        }
+      }
+    },
+    "Test %@ again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripeti il test di %@"
+          }
+        }
+      }
+    },
+    "Cancel download of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla il download di %@"
           }
         }
       }

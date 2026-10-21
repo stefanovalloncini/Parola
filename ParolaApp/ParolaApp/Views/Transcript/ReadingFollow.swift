@@ -33,8 +33,8 @@ enum ReadingFollowRules {
     }
 
     /// With no frame to read, the side the card was last seen leaving on.
-    static func pointsUp(sentence: CGRect?, lastSide: Side = .below) -> Bool {
-        sentence.map { $0.maxY <= 0 } ?? (lastSide == .above)
+    static func pointsUp(sentence: CGRect?, lastSide: Side = .below, topInset: CGFloat = 0) -> Bool {
+        sentence.map { $0.maxY <= topInset } ?? (lastSide == .above)
     }
 }
 
@@ -79,7 +79,7 @@ final class ReadingFollowMetrics {
         )
     }
 
-    var pointsUp: Bool { ReadingFollowRules.pointsUp(sentence: sentence, lastSide: lastSide) }
+    var pointsUp: Bool { ReadingFollowRules.pointsUp(sentence: sentence, lastSide: lastSide, topInset: topInset) }
 
     func expect(_ target: Target?) {
         guard self.target != target else { return }

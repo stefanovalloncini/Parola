@@ -59,6 +59,7 @@ struct ReadAloudPane: View {
                                 ProgressView().controlSize(.small)
                             } else {
                                 Button("Delete", role: .destructive) { pendingDeletion = item }
+                                    .accessibilityLabel("Delete \(ReadAloudVoices.packTitle(item.pack))")
                                     .axLeaf("ReadAloud.Button.Delete.\(item.id)")
                             }
                         }
@@ -207,11 +208,12 @@ private struct ReadAloudVoiceRow: View {
                 } label: {
                     Text(verbatim: name)
                 }
+                .axLeaf("ReadAloud.RowLabel.\(language)")
             }
             .onAppear {
                 isExpanded = model.readAloud.pendingVoices[ReadAloudVoices.key(for: language)] != nil
             }
-            .axLeaf("ReadAloud.Row.\(language)")
+            .axBranch("ReadAloud.Row.\(language)")
         } else {
             LabeledContent {
                 Text("No voice on this Mac reads \(LanguageDisplay.midSentenceName(for: language) ?? language).")

@@ -1292,7 +1292,10 @@ final class AppModel {
     var serifTranscript: Bool = false { didSet { defaults.set(serifTranscript, forKey: "serifTranscript") } }
 
     var transcriptDisplayModeRaw: String = TranscriptDisplayMode.transcript.rawValue {
-        didSet { defaults.set(transcriptDisplayModeRaw, forKey: "transcriptDisplayMode") }
+        didSet {
+            defaults.set(transcriptDisplayModeRaw, forKey: "transcriptDisplayMode")
+            if oldValue != transcriptDisplayModeRaw { readAloud.layoutWillSwap() }
+        }
     }
 
     var transcriptDisplayMode: TranscriptDisplayMode {

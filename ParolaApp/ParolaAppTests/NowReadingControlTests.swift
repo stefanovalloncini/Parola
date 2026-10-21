@@ -96,16 +96,16 @@ struct NowReadingControlTests {
 
     @Test("VoiceOver hears the state with the position, in English and Italian")
     func spokenStates() throws {
-        #expect(NowReadingControl.spokenState(.paused(.user), sentence: 3, of: 12) == "Paused, Sentence 3 of 12")
-        #expect(NowReadingControl.spokenState(.reading, sentence: 3, of: 12) == "Playing, Sentence 3 of 12")
-        #expect(NowReadingControl.spokenState(.waiting(.slow), sentence: 3, of: 12) == "Waiting for the voice, Sentence 3 of 12")
+        #expect(NowReadingControl.spokenState(.paused(.user), sentence: 3, of: 12) == "Paused, sentence 3 of 12")
+        #expect(NowReadingControl.spokenState(.reading, sentence: 3, of: 12) == "Playing, sentence 3 of 12")
+        #expect(NowReadingControl.spokenState(.waiting(.slow), sentence: 3, of: 12) == "Waiting for the voice, sentence 3 of 12")
         #expect(NowReadingControl.spokenState(.preparing, sentence: 1, of: 12) == "Preparing…")
         let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
         let italian = try #require(Bundle(path: path))
         for (key, expected) in [
-            ("Paused, Sentence %lld of %lld", "In pausa, frase %1$lld di %2$lld"),
-            ("Playing, Sentence %lld of %lld", "In lettura, frase %1$lld di %2$lld"),
-            ("Waiting for the voice, Sentence %lld of %lld", "In attesa della voce, frase %1$lld di %2$lld"),
+            ("Paused, sentence %lld of %lld", "In pausa, frase %1$lld di %2$lld"),
+            ("Playing, sentence %lld of %lld", "In lettura, frase %1$lld di %2$lld"),
+            ("Waiting for the voice, sentence %lld of %lld", "In attesa della voce, frase %1$lld di %2$lld"),
         ] {
             #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) == expected, "Italian for \(key)")
         }
@@ -217,14 +217,12 @@ struct NowReadingControlTests {
             ("Stop Reading", "Ferma la lettura"),
             ("Now Reading", "In lettura"),
             ("Now Reading: %@ · %@", "In lettura: %1$@ · %2$@"),
-            ("Sentence %lld of %lld", "Frase %1$lld di %2$lld"),
             ("Use Built-in Voice", "Usa la voce integrata"),
             ("Try Again", "Riprova"),
         ]
         for (key, expected) in keys {
             #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) == expected, "Italian for \(key)")
         }
-        #expect(String(localized: "Sentence \(2) of \(5)") == "Sentence 2 of 5")
     }
 
     @Test("getState says whether the control shows and whether the activity is held")

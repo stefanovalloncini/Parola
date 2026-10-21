@@ -278,6 +278,8 @@ struct ReadingHighlightTests {
     func arrow() {
         #expect(ReadingFollowRules.pointsUp(sentence: CGRect(x: 0, y: -400, width: 1, height: 40)))
         #expect(!ReadingFollowRules.pointsUp(sentence: CGRect(x: 0, y: 1200, width: 1, height: 40)))
+        #expect(ReadingFollowRules.pointsUp(sentence: CGRect(x: 0, y: -10, width: 1, height: 40), topInset: 60))
+        #expect(!ReadingFollowRules.pointsUp(sentence: CGRect(x: 0, y: -10, width: 1, height: 40)))
         #expect(!ReadingFollowRules.pointsUp(sentence: nil))
         #expect(ReadingFollowRules.pointsUp(sentence: nil, lastSide: .above))
         #expect(!ReadingFollowRules.pointsUp(sentence: nil, lastSide: .below))

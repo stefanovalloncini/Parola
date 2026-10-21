@@ -368,7 +368,8 @@ struct ContinuousChunks: View {
     ) -> ReadingPlacement {
         guard let highlight else { return ReadingPlacement() }
         var placement = ReadingPlacement()
-        for segmentID in Set(highlight.spans.map(\.segmentID)) {
+        var seen = Set<TranscriptSegment.ID>()
+        for segmentID in highlight.spans.map(\.segmentID) where seen.insert(segmentID).inserted {
             guard let index = chunkIndexBySegment[segmentID], chunks.indices.contains(index) else { continue }
             let part = highlight.spans(for: segmentID)
             let marks = ReadingHighlight.Part(entryID: highlight.entryID, spans: part, isPrimary: false).marks(sideBySide: sideBySide)

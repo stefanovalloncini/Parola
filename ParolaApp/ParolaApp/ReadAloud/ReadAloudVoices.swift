@@ -150,6 +150,19 @@ enum ReadAloudVoices {
         return readable.first { $0.voicesByLanguage[key]?.isEmpty == false }?.id == pack.id
     }
 
+    /// What a pack is called on screen: "Pocket TTS · italiano", "Supertonic-3".
+    static func packTitle(_ pack: VoicePack) -> String {
+        switch pack.engine {
+        case .pocket:
+            guard let code = pack.voicesByLanguage.keys.first else { return "Pocket TTS" }
+            return "Pocket TTS · " + (LanguageDisplay.midSentenceName(for: code) ?? code)
+        case .supertonic:
+            return "Supertonic-3"
+        case .apple, .qwen:
+            return pack.displayName
+        }
+    }
+
     static func engineTitle(_ pack: VoicePack) -> String {
         switch pack.engine {
         case .pocket: "Pocket"

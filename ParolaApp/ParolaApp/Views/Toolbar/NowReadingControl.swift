@@ -70,11 +70,6 @@ struct NowReadingControl: View {
     private var controller: ReadAloudController { model.readAloud }
     private var isCompact: Bool { layout == .compact }
 
-    private var sentenceValue: String {
-        guard let item = controller.item else { return "" }
-        return String(localized: "Sentence \(min(item.unitIndex + 1, item.unitCount)) of \(item.unitCount)")
-    }
-
     private var stateValue: String {
         guard let item = controller.item else { return "" }
         return Self.spokenState(controller.state, sentence: min(item.unitIndex + 1, item.unitCount), of: item.unitCount)
@@ -83,9 +78,9 @@ struct NowReadingControl: View {
     static func spokenState(_ state: ReadAloudController.State, sentence: Int, of count: Int) -> String {
         switch state {
         case .preparing: String(localized: "Preparing…")
-        case .reading: String(localized: "Playing, Sentence \(sentence) of \(count)")
-        case .waiting: String(localized: "Waiting for the voice, Sentence \(sentence) of \(count)")
-        case .paused: String(localized: "Paused, Sentence \(sentence) of \(count)")
+        case .reading: String(localized: "Playing, sentence \(sentence) of \(count)")
+        case .waiting: String(localized: "Waiting for the voice, sentence \(sentence) of \(count)")
+        case .paused: String(localized: "Paused, sentence \(sentence) of \(count)")
         case .idle, .failed, .noVoice: ""
         }
     }
@@ -131,7 +126,7 @@ struct NowReadingControl: View {
         .padding(.horizontal, isCompact ? 0 : DS.Spacing.snug)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Now Reading")
-        .accessibilityValue(sentenceValue)
+        .accessibilityValue(stateValue)
         .axBranch("Toolbar.NowReading")
     }
 
@@ -250,6 +245,8 @@ struct NowReadingControl: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Reading speed")
+        .accessibilityLabel("Reading speed")
+        .accessibilityValue(Self.speedLabel(controller.speed))
         .axLeaf("Toolbar.Menu.ReadingSpeed")
     }
 

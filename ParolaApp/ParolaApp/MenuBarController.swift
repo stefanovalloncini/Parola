@@ -109,7 +109,8 @@ final class MenuBarController: NSObject {
             _ = model.libraryEntries
             _ = model.inputDeviceUID
             _ = model.readAloud.state
-            _ = model.readAloud.item
+            _ = model.readAloud.identity
+            _ = model.readAloud.sentenceStarted
             if model.features.isEnabled(.meetings) {
                 _ = model.detectedMeetingAppName
                 _ = model.meetingDetectedApp

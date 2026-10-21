@@ -156,6 +156,7 @@ final class ReadAloudController {
     @ObservationIgnored private var highlightSlots: [Int: ReadingHighlightSlot] = [:]
     @ObservationIgnored private var publishedParts: [Int: ReadingHighlight.Part] = [:]
     @ObservationIgnored private var viewedEntryKey: String?
+    @ObservationIgnored private var layoutSwapEvents = 0
     @ObservationIgnored private var queuedVoice: QueuedVoice?
     @ObservationIgnored private var packSpeedFactor: @MainActor (String) -> Double? = { _ in nil }
 
@@ -642,14 +643,31 @@ final class ReadAloudController {
         return ReadingHighlight(entryID: item.entryID, anchors: readingAnchors)
     }
 
+    /// A display-mode swap replaces the scroll view in place: its hide and its replacement's show leave following alone, in either order.
+    func layoutWillSwap() {
+        guard viewedEntryKey != nil else { return }
+        layoutSwapEvents = 2
+    }
+
     /// Arriving at an entry the user was not watching leaves following off, so coming back never jumps; an Open in flight keeps it.
     func transcriptViewShown(entryKey: String) {
+        if layoutSwapEvents > 0 {
+            if viewedEntryKey == entryKey {
+                layoutSwapEvents -= 1
+                return
+            }
+            layoutSwapEvents = 0
+        }
         guard viewedEntryKey != entryKey else { return }
         viewedEntryKey = entryKey
         if !revealPending, isFollowing { isFollowing = false }
     }
 
     func transcriptViewHidden() {
+        if layoutSwapEvents > 0 {
+            layoutSwapEvents -= 1
+            return
+        }
         viewedEntryKey = nil
     }
 
