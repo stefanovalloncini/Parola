@@ -5,6 +5,13 @@ import ParolaCore
 /// Drives an `MCPServer` from line-delimited JSON-RPC over stdin/stdout.
 public enum StdioRunner {
     public static func run(server: MCPServer) async {
+        let protocolFD: Int32
+        if let diverted = divertStdout() {
+            protocolFD = diverted
+        } else {
+            protocolFD = STDOUT_FILENO
+            log("could not move stdout aside; protocol frames stay on stdout")
+        }
         let decoder = JSONDecoder()
 
         log("parola-mcp listening on stdio")
@@ -15,7 +22,7 @@ public enum StdioRunner {
         // task; the same trick the signal handlers use ends the line sequence and exits the loop.
         let dispatcher = RequestDispatcher(
             server: server,
-            output: Self.write,
+            output: { Self.write($0, to: protocolFD) },
             onShutdown: { close(fileno(stdin)) }
         )
 
@@ -55,17 +62,29 @@ public enum StdioRunner {
         return try? JSONDecoder().decode(Envelope.self, from: data).id
     }
 
+    /// Keeps a private copy of `stdoutFD` for protocol frames and points `stdoutFD` at `stderrFD`, so whatever else prints lands on stderr; nil when a descriptor call fails.
+    static func divertStdout(_ stdoutFD: Int32 = STDOUT_FILENO, to stderrFD: Int32 = STDERR_FILENO) -> Int32? {
+        fflush(stdout)
+        let protocolFD = dup(stdoutFD)
+        guard protocolFD >= 0 else { return nil }
+        guard dup2(stderrFD, stdoutFD) >= 0 else {
+            close(protocolFD)
+            return nil
+        }
+        return protocolFD
+    }
+
     private static let writer = DispatchQueue(label: "app.parola.mcp.stdout")
 
-    /// Queued, not written inline: a client that stops draining stdout blocks the pipe, and the caller is the dispatcher actor.
-    private static func write(_ message: JSONRPCMessage) {
+    /// Queued, not written inline: a client that stops draining the protocol pipe blocks it, and the caller is the dispatcher actor.
+    static func write(_ message: JSONRPCMessage, to protocolFD: Int32) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         do {
             let line = try encoder.encode(message) + Data([0x0A])
             writer.async {
                 do {
-                    try FileHandle.standardOutput.write(contentsOf: line)
+                    try FileHandle(fileDescriptor: protocolFD, closeOnDealloc: false).write(contentsOf: line)
                 } catch {
                     log("write error: \(error)")
                 }
@@ -75,7 +94,7 @@ public enum StdioRunner {
         }
     }
 
-    private static func drainOutput() {
+    static func drainOutput() {
         writer.sync {}
     }
 

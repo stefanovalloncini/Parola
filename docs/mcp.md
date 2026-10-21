@@ -3,8 +3,9 @@
 Parola ships a Model Context Protocol server, so Claude or any other MCP
 client can transcribe files and drive the running app.
 
-The transport is line-delimited JSON-RPC 2.0 over stdin and stdout. Start it
-with:
+The transport is line-delimited JSON-RPC 2.0 over stdin and stdout. Only
+protocol messages go to stdout; logs and anything an engine prints go to
+stderr. Start it with:
 
 ```sh
 parola mcp
