@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import os
 import ParolaCore
 
 struct Bench: AsyncParsableCommand {
@@ -96,8 +97,9 @@ struct Bench: AsyncParsableCommand {
         var totalAudioSeconds: Double = 0
         var totalWallSeconds: Double = 0
         var totalWords = 0
-        let startRSS = currentResidentBytes()
-        var peakRSS = startRSS
+        let footprintBefore = currentFootprintBytes()
+        let sampler = FootprintSampler(startingAt: footprintBefore)
+        defer { sampler.cancel() }
 
         for file in audioFiles {
             let source = FileAudioSource(url: file)
@@ -112,37 +114,36 @@ struct Bench: AsyncParsableCommand {
             totalWallSeconds += elapsed
             totalAudioSeconds += transcript.durationSeconds ?? estimateDuration(file)
             totalWords += transcript.text.split(whereSeparator: { $0.isWhitespace }).count
-            peakRSS = max(peakRSS, currentResidentBytes())
         }
+        let peakFootprint = await sampler.finish()
         await session.unloadModel()
 
-        let endRSS = currentResidentBytes()
         return BenchRow(
             model: modelID,
             displayName: variant?.displayName ?? modelID,
             audioSeconds: totalAudioSeconds,
             wallSeconds: totalWallSeconds,
             wordsTranscribed: totalWords,
-            peakRSSBytes: peakRSS,
-            deltaRSSBytes: Int64(endRSS) - Int64(startRSS)
+            peakFootprintBytes: peakFootprint,
+            afterUnloadDeltaBytes: Int64(currentFootprintBytes()) - Int64(footprintBefore)
         )
     }
 
     private func printRow(_ row: BenchRow) {
-        stderr(String(format: "  %@ → wall %.2fs, RTF %.1fx, %d words, peak RSS %@",
+        stderr(String(format: "  %@ → wall %.2fs, RTF %.1fx, %d words, peak memory %@",
                       row.model,
                       row.wallSeconds,
                       row.realTimeFactor,
                       row.wordsTranscribed,
-                      humanBytes(Int(row.peakRSSBytes))))
+                      sizeString(row.peakFootprintBytes)))
     }
 
     private func printTable(rows: [BenchRow]) {
         print("")
-        print("| Model | Audio | Wall | RTF | Words | Peak RSS | ΔRSS |")
+        print("| Model | Audio | Wall | RTF | Words | Peak memory | Δ after unload |")
         print("|---|---:|---:|---:|---:|---:|---:|")
         for row in rows {
-            print("| \(row.displayName) | \(format(row.audioSeconds))s | \(format(row.wallSeconds))s | \(String(format: "%.1fx", row.realTimeFactor)) | \(row.wordsTranscribed) | \(humanBytes(Int(row.peakRSSBytes))) | \(deltaString(row.deltaRSSBytes)) |")
+            print("| \(row.displayName) | \(format(row.audioSeconds))s | \(format(row.wallSeconds))s | \(String(format: "%.1fx", row.realTimeFactor)) | \(row.wordsTranscribed) | \(sizeString(row.peakFootprintBytes)) | \(deltaString(row.afterUnloadDeltaBytes)) |")
         }
     }
 
@@ -168,8 +169,13 @@ struct Bench: AsyncParsableCommand {
     private func format(_ s: Double) -> String { String(format: "%.2f", s) }
 
     private func deltaString(_ bytes: Int64) -> String {
-        let abs = humanBytes(Int(Swift.abs(bytes)))
+        let abs = sizeString(bytes.magnitude)
         return bytes >= 0 ? "+\(abs)" : "-\(abs)"
+    }
+
+    private func sizeString(_ bytes: UInt64) -> String {
+        Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes)
+            .formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
     }
 
     private func estimateDuration(_ url: URL) -> Double {
@@ -185,8 +191,8 @@ struct BenchRow: Codable {
     let audioSeconds: Double
     let wallSeconds: Double
     let wordsTranscribed: Int
-    let peakRSSBytes: UInt64
-    let deltaRSSBytes: Int64
+    let peakFootprintBytes: UInt64
+    let afterUnloadDeltaBytes: Int64
 
     var realTimeFactor: Double {
         guard wallSeconds > 0 else { return 0 }
@@ -194,15 +200,47 @@ struct BenchRow: Codable {
     }
 }
 
-private func currentResidentBytes() -> UInt64 {
-    var info = mach_task_basic_info()
-    var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info_data_t>.size / MemoryLayout<natural_t>.size)
-    let kr = withUnsafeMutablePointer(to: &info) { infoPtr -> kern_return_t in
+private func currentFootprintBytes() -> UInt64 {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let status = withUnsafeMutablePointer(to: &info) { infoPtr -> kern_return_t in
         infoPtr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { ptr in
-            task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), ptr, &count)
+            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), ptr, &count)
         }
     }
-    return kr == KERN_SUCCESS ? UInt64(info.resident_size) : 0
+    return status == KERN_SUCCESS ? info.phys_footprint : 0
+}
+
+/// Reads the footprint every 100 ms until `finish()`: the kernel's own peak counters last the whole process, and bench runs every model in one.
+private final class FootprintSampler: Sendable {
+    private let peak: OSAllocatedUnfairLock<UInt64>
+    private let task: Task<Void, Never>
+
+    init(startingAt footprint: UInt64) {
+        let peak = OSAllocatedUnfairLock(initialState: footprint)
+        self.peak = peak
+        task = Task.detached(priority: .utility) {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                let now = currentFootprintBytes()
+                peak.withLock { $0 = max($0, now) }
+            }
+        }
+    }
+
+    func cancel() {
+        task.cancel()
+    }
+
+    func finish() async -> UInt64 {
+        task.cancel()
+        await task.value
+        let now = currentFootprintBytes()
+        return peak.withLock { peak in
+            peak = max(peak, now)
+            return peak
+        }
+    }
 }
 
 private func runShell(_ launchPath: String, _ arguments: [String]) throws {
