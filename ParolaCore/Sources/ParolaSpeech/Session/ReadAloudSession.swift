@@ -271,6 +271,7 @@ public actor ReadAloudSession {
         guard slowHold != nil else { return }
         slowHold = nil
         rtf = nil
+        isBaselinePending = true
         holdRelease?.cancel()
         holdRelease = nil
         if isAnnouncePending {

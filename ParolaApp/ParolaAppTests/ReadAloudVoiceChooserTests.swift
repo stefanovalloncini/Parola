@@ -124,6 +124,24 @@ struct ReadAloudVoiceChooserTests {
         await model.stopReading()
     }
 
+    @Test("Use after a failure retries the same reading from the sentence that failed")
+    func useAfterFailureRetries() async {
+        let model = makeModel()
+        load(model)
+        model.readAloud.mockVoice?.install(msPerUnit: 20, failAtUnit: 2)
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { if case .failed = model.readAloud.state { true } else { false } }
+
+        model.presentVoiceChooser(for: .transcript)
+        model.readAloud.mockVoice?.clear()
+        await model.chooseVoice(premium, for: "en")
+        await waitUntil { model.readAloud.state == .reading }
+
+        #expect(model.readAloud.item?.voice == premium)
+        #expect((model.readAloud.item?.unitIndex ?? 0) >= 2)
+        await model.stopReading()
+    }
+
     @Test("Close saves nothing and starts nothing")
     func closeSavesNothing() async {
         let model = makeModel()

@@ -68,7 +68,6 @@ public actor SpeechEngineHost {
         make: @escaping @Sendable () async throws -> any ResidentSpeechEngine
     ) async throws -> Lease {
         installPressureSourceIfNeeded()
-        idleUnload.disarm()
         while let current = resident, current.pack != pack {
             try Task.checkCancellation()
             guard current.leases == 0 else {
@@ -77,6 +76,7 @@ public actor SpeechEngineHost {
             }
             await unloadNow(current)
         }
+        idleUnload.disarm()
         let target: Resident
         if let existing = resident, existing.pack == pack {
             target = existing

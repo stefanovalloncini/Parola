@@ -29,6 +29,7 @@ public enum SpokenTextNormalizer {
         result = replacingTimes(result, rules)
         result = replacingDigitByDigitRuns(result, rules)
         result = replacingDegrees(result, rules)
+        result = replacingUnitRanges(result, rules)
         result = replacingRanges(result, rules)
         result = replacingNegativeNumbers(result, rules)
         result = replacingCurrency(result, rules)
@@ -274,6 +275,36 @@ public enum SpokenTextNormalizer {
         return replaceMatches(pattern: #"(?<![\d.,])(\#(number))-(\#(number))(?![\d]|[.,]\d)"#, in: text) { match, ns in
             guard let first = rules.spell(ns.substring(with: match.range(at: 1))),
                   let second = rules.spell(ns.substring(with: match.range(at: 2))) else { return nil }
+            return first + " " + rules.rangeWord + " " + second
+        }
+    }
+
+    /// "10-20%", "$5-10 million" and "5-10 €": the percent sign or the currency belongs to the range's last number, so it runs before the plain range.
+    private static func replacingUnitRanges(_ text: String, _ rules: SpokenRules) -> String {
+        let number = "(?:\(rules.numberPattern))"
+        let symbol = rules.symbolPattern
+        let scale = rules.scalePattern
+        let pattern = #"(?<![\d.,])(?:(\#(symbol))\s?)?(\#(number))-(\#(number))(?:\s*(\#(scale))\b)?(?:\s?(%|\#(symbol)))?(?![\d]|[.,]\d)"#
+        return replaceMatches(pattern: pattern, options: [.caseInsensitive], in: text) { match, ns in
+            let leading = match.range(at: 1)
+            let scaleRange = match.range(at: 4)
+            let trailing = match.range(at: 5)
+            guard (leading.location == NSNotFound) != (trailing.location == NSNotFound) else { return nil }
+            let mark = ns.substring(with: leading.location == NSNotFound ? trailing : leading)
+            let firstRaw = ns.substring(with: match.range(at: 2))
+            let secondRaw = ns.substring(with: match.range(at: 3))
+            if mark == "%" {
+                guard scaleRange.location == NSNotFound,
+                      let first = rules.spell(firstRaw, noun: rules.percentWord),
+                      let second = rules.spell(secondRaw, noun: rules.percentWord) else { return nil }
+                return first + " " + rules.rangeWord + " " + second + " " + rules.percentWord
+            }
+            guard let first = rules.spell(firstRaw),
+                  let second = rules.money(
+                      secondRaw,
+                      scale: scaleRange.location == NSNotFound ? nil : ns.substring(with: scaleRange),
+                      currency: rules.currency(forSymbol: mark)
+                  ) else { return nil }
             return first + " " + rules.rangeWord + " " + second
         }
     }

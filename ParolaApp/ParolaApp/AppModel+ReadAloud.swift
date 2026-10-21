@@ -152,8 +152,13 @@ extension AppModel {
         )
     }
 
+    private var readingCanChangeVoice: Bool {
+        if case .failed = readAloud.state { return true }
+        return readAloud.isInProgress
+    }
+
     func presentVoiceChooser(for kind: ReadAloudRequest.Kind) {
-        if let item = readAloud.item, readAloud.isInProgress, readAloud.reads(entryID: readButtonEntryID, inPane: kind) {
+        if let item = readAloud.item, readingCanChangeVoice, readAloud.reads(entryID: readButtonEntryID, inPane: kind) {
             readAloud.present(.init(
                 language: item.language, mode: chooserMode(for: item.language), request: nil, origin: .main, switchesReading: true
             ))
@@ -179,13 +184,13 @@ extension AppModel {
         }
         readAloud.dismissVoicePrompt()
         if prompt.switchesReading {
-            await readAloud.switchVoice(to: voice)
+            await applyVoiceToReading(voice, key: key)
         } else if let request = prompt.request {
             await readAloud(request)
         }
     }
 
-    /// Settings' Use and the bridge have no sheet: a reading in that language goes on with the new voice from the next sentence.
+    /// A reading in that language goes on with the new voice from the next sentence; a failed one retries from where it stopped.
     private func applyVoiceToReading(_ voice: VoiceID, key: String) async {
         guard let item = readAloud.item, ReadAloudVoices.key(for: item.language) == key else { return }
         switch readAloud.state {
@@ -199,7 +204,7 @@ extension AppModel {
         guard let prompt = readAloud.voicePrompt else { return }
         readAloud.dismissVoicePrompt()
         if prompt.switchesReading {
-            await readAloud.switchVoice(to: .appleAutomatic)
+            await applyVoiceToReading(.appleAutomatic, key: ReadAloudVoices.key(for: prompt.language))
         } else if let request = prompt.request {
             await readAloud(request, using: .appleAutomatic)
         }

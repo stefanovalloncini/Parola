@@ -515,8 +515,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 =================
 EXTERNAL LICENSES
 =================
-EXTERNAL LICENSES
-=================
 
 bspatch.c and bsdiff.c, from bsdiff 4.3 <http://www.daemonology.net/bsdiff/>:
 

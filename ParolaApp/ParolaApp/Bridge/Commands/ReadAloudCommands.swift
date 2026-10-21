@@ -8,7 +8,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "readAloud",
                 area: .readAloud,
-                summary: "Starts reading an entry aloud, replacing any reading. Replies {started: true}, or {started: false, reason} with blockedReason while a take, dictation or live captions block reading.",
+                summary: "Starts reading an entry aloud, replacing any reading. Replies {started: true}, or {started: false, reason}: blocked (with blockedReason, while a take, dictation or live captions block reading), noTranscript, unknownEntry, nothingToRead, needsVoice, noVoice or introduction (the introduction is showing).",
                 kind: .mutating,
                 args: [
                     .init(name: "source", kind: .string(enum: ["transcript", "summary", "translation"]), required: false, summary: "What to read", defaultValue: .string("transcript")),
@@ -44,7 +44,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "resumeReading",
                 area: .readAloud,
-                summary: "Resumes a paused reading. Replies {resumed: true, state}, or {resumed: false, reason, blockedReason, state} while a take, dictation or live captions block reading.",
+                summary: "Resumes a paused reading. Replies {resumed: true, state}, or {resumed: false, reason, state}: blocked (with blockedReason, while a take, dictation or live captions block reading) or nothingToResume (idle, preparing, reading or failed).",
                 kind: .mutating,
                 handler: { _, ctx in
                     let refusal = await ctx.model.resumeReading()
@@ -169,7 +169,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "chooseVoice",
                 area: .readAloud,
-                summary: "Saves a voice for a language, as Use does in the chooser; when the chooser is open for that language, it also starts the parked reading. Replies {saved, voiceID} or {saved: false, reason}.",
+                summary: "Saves a voice for a language, as Use does in the chooser; when the chooser is open for that language, it also starts the parked reading. A reading in progress in that language switches to the voice at the next sentence, and a failed one retries from its failed sentence with it. Replies {saved: true, voiceID}, or {saved: false, reason: voiceUnavailable} for a voice that isn't installed for the language.",
                 kind: .mutating,
                 args: [
                     .init(name: "language", kind: .string(), required: true, summary: "Language code"),

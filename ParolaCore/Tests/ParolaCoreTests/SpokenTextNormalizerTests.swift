@@ -436,6 +436,17 @@ struct SpokenTextNormalizerTests {
         #expect(SpokenTextNormalizer.normalize("10-12", language: "it") == "dieci a dodici")
     }
 
+    @Test("a range keeps its percent sign or currency on the last number", arguments: [
+        ("10-20%", "en", "ten to twenty percent"),
+        ("$5-10", "en", "five to ten dollars"),
+        ("$5-10 million", "en", "five to ten million dollars"),
+        ("5-10 €", "it", "cinque a dieci euro"),
+        ("1-2 %", "de", "ein bis zwei Prozent"),
+    ])
+    func rangeWithUnit(input: String, language: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: language) == expected)
+    }
+
     // MARK: - M3: keycap emoji (adversarial)
 
     @Test("a digit keycap emoji is stripped, not left as a stray symbol")

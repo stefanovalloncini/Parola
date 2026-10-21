@@ -796,6 +796,7 @@ final class ReadAloudController {
                     guard let self, self.previewSession === made else { return }
                     self.previewSession = nil
                     self.previewing = nil
+                    if case .interrupted = event { await made.stop() }
                     return
                 default:
                     continue

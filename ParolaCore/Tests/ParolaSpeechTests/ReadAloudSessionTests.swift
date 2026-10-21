@@ -765,9 +765,9 @@ struct ReadAloudSessionTests {
         await h.session.settlePump()
     }
 
-    @Test("a renderer slower than playback finishes the unit it is waited on for, waits, and continueReading goes on")
+    @Test("a renderer slower than playback finishes the unit it is waited on for, waits, and continueReading goes on without timing the next render")
     func slowRendererWaits() async throws {
-        let h = harness(Array(repeating: sentence(25), count: 4), realTimeFactor: 2)
+        let h = harness(Array(repeating: sentence(25), count: 5), realTimeFactor: 2)
         await h.session.play()
         try await startRenderingAhead(h, afterUnit: 0, sleeps: 6, of: .milliseconds(500))
         try #require(h.sink.completeNextUnit() != nil)
@@ -786,10 +786,14 @@ struct ReadAloudSessionTests {
 
         await h.session.continueReading()
         try #require(await h.log.waitForStarts(3))
+        try await startRenderingAhead(h, afterUnit: 2, sleeps: 6, of: .milliseconds(500))
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await h.log.waitForStarts(4))
+
         await drive(h.clock, sleeps: 6, of: .milliseconds(500))
         try #require(await h.log.wait(for: .waiting(.slow), count: 2))
         await h.session.settle()
-        #expect(await h.renderer.rendered.map(\.unitID) == [0, 1, 2])
+        #expect(await h.renderer.rendered.map(\.unitID) == [0, 1, 2, 3])
         await h.session.stop()
     }
 

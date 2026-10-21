@@ -55,6 +55,19 @@ struct ReadAloudPreviewTests {
         #expect(rig.controller.state == .reading)
     }
 
+    @Test("a preview the output interrupts lets go of its engine at once")
+    func interruptedPreviewReleasesEngine() async {
+        let rig = ReadAloudRig(installedPacks: ["supertonic-3"])
+        let supertonic = VoiceID.neural(pack: "supertonic-3", voice: "F1")!
+        #expect(await rig.controller.preview(supertonic, language: "en"))
+        #expect(await rig.neuralRenderer.holdCount == 1)
+
+        rig.sink.simulateOutputChange()
+
+        await waitUntil { await rig.neuralRenderer.releaseCount == 1 }
+        #expect(rig.controller.previewing == nil)
+    }
+
     @Test("media starting ends a preview when nothing is reading")
     func mediaEndsPreviewFromIdle() async {
         let rig = ReadAloudRig()
