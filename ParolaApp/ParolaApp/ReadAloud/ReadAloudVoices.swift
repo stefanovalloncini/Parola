@@ -113,10 +113,22 @@ enum ReadAloudVoices {
     private static func title(of voice: VoiceDescriptor) -> String {
         if voice.isPersonal { return String(localized: "\(voice.name) · Personal Voice") }
         switch voice.quality {
-        case .premium: return String(localized: "\(voice.name) · Premium")
-        case .enhanced: return String(localized: "\(voice.name) · Enhanced")
+        case .premium: return String(localized: "\(plainName(of: voice)) · Premium")
+        case .enhanced: return String(localized: "\(plainName(of: voice)) · Enhanced")
         case .default: return voice.name
         }
+    }
+
+    /// A downloaded voice's own name often ends in its quality, "Ava (Premium)"; the menu adds the quality itself.
+    private static func plainName(of voice: VoiceDescriptor) -> String {
+        let badges = ["Premium", "Enhanced", badge(String(localized: "\("") · Premium")), badge(String(localized: "\("") · Enhanced"))]
+        let pattern = "\\s*\\((?:" + badges.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|") + ")\\)\\s*$"
+        guard let range = voice.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return voice.name }
+        return voice.name.replacingCharacters(in: range, with: "")
+    }
+
+    private static func badge(_ title: String) -> String {
+        title.split(separator: "·").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
     }
 
     /// The packs with a renderer that offer the language, installed or not; a managed Mac drops the ones it can't download.
@@ -124,7 +136,10 @@ enum ReadAloudVoices {
         let key = key(for: language)
         return VoiceCatalog.readablePacks
             .filter { $0.voicesByLanguage[key]?.isEmpty == false && (installed.contains($0.id) || downloadsAllowed) }
-            .sorted { cardRank($0) < cardRank($1) }
+            .sorted { lhs, rhs in
+                let (left, right) = (isRecommended(lhs, for: language), isRecommended(rhs, for: language))
+                return left != right ? left : cardRank(lhs) < cardRank(rhs)
+            }
     }
 
     static func neuralOffers(for language: String, installed: Set<String>, downloadsAllowed: Bool = true) -> [VoiceOption] {
@@ -173,7 +188,21 @@ enum ReadAloudVoices {
     }
 
     static var creditLines: [String] {
-        VoiceCatalog.readablePacks.compactMap(\.licence?.attribution)
+        var seen = Set<String>()
+        return VoiceCatalog.readablePacks.compactMap(\.licence?.attribution).filter { seen.insert($0).inserted }
+    }
+
+    /// The engines whose packs can read, each once, as About lists them.
+    static var engineCredits: [String] {
+        var seen = Set<SpeechEngineKind>()
+        return VoiceCatalog.readablePacks.compactMap { pack -> String? in
+            guard seen.insert(pack.engine).inserted else { return nil }
+            switch pack.engine {
+            case .supertonic: return String(localized: "Supertonic-3 by Supertone")
+            case .pocket: return String(localized: "Pocket TTS by Kyutai")
+            case .apple, .qwen: return nil
+            }
+        }
     }
 
     /// Supertonic's ten styles read "Female 1" … "Male 5"; a named voice keeps its name.

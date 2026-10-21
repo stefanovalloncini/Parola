@@ -40,11 +40,11 @@ struct ReadAloudVoicesTests {
         }
     }
 
-    @Test("every pack with a renderer offers its languages, installed or not, Pocket's native voices first")
+    @Test("every pack with a renderer offers its languages, installed or not, the Recommended pack first")
     func neuralOffersListPacksWithRenderers() {
         #expect(ReadAloudVoices.neuralOffers(for: "it-IT", installed: []).map(\.id.rawValue) == ["pocket-tts-italian/giovanni", "supertonic-3/F1", "supertonic-3/M1"])
-        #expect(ReadAloudVoices.neuralOffers(for: "en", installed: []).map(\.id.rawValue) == ["pocket-tts-english/alba", "pocket-tts-english/michael", "supertonic-3/F1", "supertonic-3/M1"])
-        #expect(ReadAloudVoices.neuralOffers(for: "fr", installed: []).map(\.id.rawValue) == ["pocket-tts-french/estelle", "supertonic-3/F1", "supertonic-3/M1"])
+        #expect(ReadAloudVoices.neuralOffers(for: "en", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1", "pocket-tts-english/alba", "pocket-tts-english/michael"])
+        #expect(ReadAloudVoices.neuralOffers(for: "fr", installed: []).map(\.id.rawValue) == ["supertonic-3/F1", "supertonic-3/M1", "pocket-tts-french/estelle"])
         #expect(ReadAloudVoices.neuralOffers(for: "yue", installed: []).isEmpty)
     }
 
@@ -197,7 +197,12 @@ struct ReadAloudVoicesTests {
         let keys: [(String, String)] = [
             ("Choose a voice to read %@", "Scegli una voce per leggere in %@"),
             ("No voice on this Mac reads %@.", "Nessuna voce su questo Mac legge in %@."),
-            ("Built into macOS. Ready now.", "Integrato in macOS. Pronto subito."),
+            ("ReadAloud.Card.BuiltIn", "Integrata"),
+            ("ReadAloud.Card.BuiltIn.Detail", "Integrata in macOS. Pronta subito."),
+            ("ReadAloud.Card.Recommended", "Consigliata"),
+            ("Settings.Route.ReadAloud", "Lettura ad alta voce"),
+            ("This voice can't keep up at this speed.", "A questa velocità la voce non riesce a stare al passo."),
+            ("Too fast for this voice", "Troppo veloce per questa voce"),
             ("Use the built-in voice for now", "Usa la voce integrata per ora"),
             ("Couldn't continue with %@.", "Impossibile continuare con %@."),
             ("Choose Voice…", "Scegli la voce…"),

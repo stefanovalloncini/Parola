@@ -32,9 +32,12 @@ struct ReadAloudPane: View {
             personalStatus = model.readAloud.personalVoiceStatus
             model.refreshVoicesOnDisk()
         }
+        .onChange(of: model.readAloud.voicesRevision) { _, _ in
+            personalStatus = model.readAloud.personalVoiceStatus
+        }
         .voiceAcknowledgementSheet(yieldsToChooser: true)
         .confirmationDialog(
-            pendingDeletion.map { String(localized: "Delete \($0.pack.displayName)?") } ?? "",
+            pendingDeletion.map { String(localized: "Delete \(ReadAloudVoices.packTitle($0.pack))?") } ?? "",
             isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
             presenting: pendingDeletion
         ) { item in
@@ -65,10 +68,15 @@ struct ReadAloudPane: View {
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.pack.displayName)
+                            Text(verbatim: ReadAloudVoices.packTitle(item.pack))
                             Text(verbatim: AppFormat.byteSize(item.bytes))
                                 .font(DS.Font.secondary)
                                 .foregroundStyle(DS.Color.secondaryText)
+                            if board.isTooSlow(item.pack) {
+                                Text("Too slow on this Mac for reading aloud.")
+                                    .font(DS.Font.secondary)
+                                    .foregroundStyle(DS.Color.warningText)
+                            }
                         }
                     }
                 }
@@ -182,6 +190,11 @@ private struct ReadAloudVoiceRow: View {
     private var summary: String {
         let inventory = model.readAloud.appleInventory
         let key = ReadAloudVoices.key(for: language)
+        if let job = model.voiceDownloads.job, ReadAloudVoices.key(for: job.language) == key {
+            if model.voiceDownloads.progress >= 1 { return String(localized: "Getting the voice ready…") }
+            let name = ReadAloudVoices.displayName(of: job.voice, language: language, in: inventory)
+            return String(localized: "Downloading \(name), \(AppFormat.percent(model.voiceDownloads.progress))")
+        }
         if let saved = model.readAloudVoices[key] {
             guard ReadAloudVoices.isUsable(saved, for: language, in: inventory) else {
                 return String(localized: "Voice not installed")

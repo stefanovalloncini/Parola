@@ -22580,24 +22580,13 @@
         }
       }
     },
-    "This voice can't be used on this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questa voce non può essere usata su questo Mac."
-          }
-        }
-      }
-    },
     "Download a voice for %@ in System Settings, then come back.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scarica una voce per %@ in Impostazioni di Sistema, poi torna qui."
+            "value": "Scarica una voce in %@ da Impostazioni di Sistema, poi torna qui."
           }
         }
       }
@@ -23893,6 +23882,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annulla il download di %@"
+          }
+        }
+      }
+    },
+    "Parola checks it runs fast enough on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola controlla che su questo Mac sia abbastanza veloce."
+          }
+        }
+      }
+    },
+    "Supertonic-3 by Supertone": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic-3 di Supertone"
+          }
+        }
+      }
+    },
+    "Pocket TTS by Kyutai": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket TTS di Kyutai"
+          }
+        }
+      }
+    },
+    "Settings.Route.ReadAloud": {
+      "comment": "The Read Aloud pane's title in Settings: the noun in Italian, as About has it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read Aloud"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lettura ad alta voce"
+          }
+        }
+      }
+    },
+    "ReadAloud.Card.BuiltIn": {
+      "comment": "A voice card's title; the voice is feminine in Italian.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Integrata"
+          }
+        }
+      }
+    },
+    "ReadAloud.Card.BuiltIn.Detail": {
+      "comment": "A voice card's line under its title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into macOS. Ready now."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Integrata in macOS. Pronta subito."
+          }
+        }
+      }
+    },
+    "ReadAloud.Card.Recommended": {
+      "comment": "A voice card's pill; the voice is feminine in Italian.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consigliata"
+          }
+        }
+      }
+    },
+    "Downloading %@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %1$@, %2$@"
           }
         }
       }

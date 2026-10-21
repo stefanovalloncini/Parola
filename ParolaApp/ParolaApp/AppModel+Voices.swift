@@ -191,7 +191,7 @@ extension AppModel {
             forgetVoiceSpeed(of: id)
             voiceDownloads.endDeleting(id)
         } catch {
-            voiceDownloads.endDeleting(id, failure: String(localized: "Couldn't delete \(pack.displayName)."))
+            voiceDownloads.endDeleting(id, failure: String(localized: "Couldn't delete \(ReadAloudVoices.packTitle(pack))."))
         }
         readAloud.refreshVoices()
         refreshVoicesOnDisk()

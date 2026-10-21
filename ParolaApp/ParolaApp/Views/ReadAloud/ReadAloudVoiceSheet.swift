@@ -14,16 +14,24 @@ struct ReadAloudVoiceSheet: View {
         ReadAloudVoices.hasAppleVoice(for: prompt.language, in: model.readAloud.appleInventory)
     }
 
+    private var mode: ReadAloudController.VoicePrompt.Mode {
+        model.chooserMode(for: prompt.language)
+    }
+
+    private var downloadsHere: Bool {
+        model.voiceDownloads.job.map { ReadAloudVoices.key(for: $0.language) == ReadAloudVoices.key(for: prompt.language) } ?? false
+    }
+
     var body: some View {
         SheetFrame(
-            titleVerbatim: prompt.mode == .noVoice
+            titleVerbatim: mode == .noVoice
                 ? String(localized: "No voice reads \(languageName)")
                 : String(localized: "Choose a voice to read \(languageName)"),
             onClose: { model.dismissVoicePrompt() },
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetSize(width: 520, minHeight: prompt.mode == .noVoice ? 120 : 260, maxHeight: 680)
+        .sheetSize(width: 520, minHeight: mode == .noVoice ? 120 : 260, maxHeight: 680)
         .footerHasCancel()
         .axBranch("VoiceSheet")
         .voiceAcknowledgementSheet()
@@ -33,7 +41,7 @@ struct ReadAloudVoiceSheet: View {
     @ViewBuilder
     private var contentBody: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            switch prompt.mode {
+            switch mode {
             case .choose:
                 ScrollView {
                     ReadAloudVoiceCards(language: prompt.language)
@@ -56,12 +64,12 @@ struct ReadAloudVoiceSheet: View {
                 .sheetSecondaryAction()
                 .axLeaf("Button.MoreVoices")
             Spacer(minLength: 0)
-            if prompt.mode == .choose, hasBuiltIn {
+            if mode == .choose, hasBuiltIn {
                 Button("Use the built-in voice for now") { Task { await model.readWithBuiltInVoiceForNow() } }
                     .sheetSecondaryAction()
                     .axLeaf("Button.BuiltInForNow")
             }
-            Button("Cancel") { model.dismissVoicePrompt() }
+            Button(LocalizedStringKey(downloadsHere ? "Close" : "Cancel")) { model.dismissVoicePrompt() }
                 .sheetSecondaryAction()
                 .keyboardShortcut(.cancelAction)
                 .axLeaf("Button.Cancel")

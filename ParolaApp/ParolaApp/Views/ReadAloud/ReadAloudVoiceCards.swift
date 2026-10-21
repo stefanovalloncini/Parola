@@ -82,16 +82,16 @@ private struct BuiltInVoiceCard: View {
     }
 
     private var selectionTitle: String {
-        entries.first { $0.voice == selection }?.title ?? String(localized: "Built-in")
+        entries.first { $0.voice == selection }?.title ?? String(localized: "ReadAloud.Card.BuiltIn")
     }
 
     var body: some View {
         VoiceCardFrame {
-            Text("Built-in")
+            Text("ReadAloud.Card.BuiltIn")
                 .font(DS.Font.heading)
                 .foregroundStyle(DS.Color.primaryText)
                 .accessibilityAddTraits(.isHeader)
-            Text("Built into macOS. Ready now.")
+            Text("ReadAloud.Card.BuiltIn.Detail")
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.secondaryText)
             Picker("Voice", selection: $selection) {
@@ -175,7 +175,7 @@ private struct NeuralVoiceCard: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: DS.Spacing.small)
                 if ReadAloudVoices.isRecommended(pack, for: language) {
-                    Text("Recommended").accentPill(font: DS.Font.caption)
+                    Text("ReadAloud.Card.Recommended").accentPill(font: DS.Font.caption)
                 }
             }
             Text(line)
@@ -183,10 +183,14 @@ private struct NeuralVoiceCard: View {
                 .foregroundStyle(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if pack.maxRealTimeFactor != nil {
-                Text("The first load takes about two minutes.")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .axLeaf("Text.FirstLoad.\(pack.id)")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("The first load takes about two minutes.")
+                    Text("Parola checks it runs fast enough on this Mac.")
+                }
+                .font(DS.Font.caption)
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("Text.FirstLoad.\(pack.id)")
             }
             credit
             if options.count > 1 {

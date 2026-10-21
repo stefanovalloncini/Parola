@@ -89,7 +89,7 @@ struct AboutInfoView: View {
     }
 
     static var readAloudCredit: String {
-        ([String(localized: "Apple voices")] + VoiceCatalog.readablePacks.map(\.displayName)).joined(separator: " · ")
+        ([String(localized: "Apple voices")] + ReadAloudVoices.engineCredits).joined(separator: " · ")
     }
 
     static func modelsLine(_ summary: ModelsDiskSummary) -> String? {

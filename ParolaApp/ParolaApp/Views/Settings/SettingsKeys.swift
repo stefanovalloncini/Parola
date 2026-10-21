@@ -75,7 +75,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .snippets: return String(localized: "Snippets")
         case .corrections: return String(localized: "Corrections")
         case .translation: return String(localized: "Translation")
-        case .readAloud: return String(localized: "Read Aloud")
+        case .readAloud: return String(localized: "Settings.Route.ReadAloud")
         case .people: return String(localized: "People")
         case .transcriptionDefaults: return String(localized: "Transcription Defaults")
         case .ignoredSegments: return String(localized: "Ignored Segments")
@@ -107,7 +107,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .snippets: return ["snippet", "expand", "abbreviation", "trigger", "placeholder", "date", "time"]
         case .corrections: return ["correction", "fix", "replace", "dictation", "vocabulary"]
         case .translation: return ["translate", "english", "side by side", "language"]
-        case .readAloud: return ["voice", "speak", "speech", "text to speech", "tts", "listen", "read aloud", "premium", "enhanced", "voce", "leggi", "lettura ad alta voce", "sintesi vocale"]
+        case .readAloud: return ["voice", "speak", "speech", "text to speech", "tts", "listen", "read aloud", "premium", "enhanced", "voce", "leggi", "lettura ad alta voce", "sintesi vocale", "voices", "voci", "supertonic", "pocket", "personal voice", "voce personale", "download"]
         case .people: return ["people", "person", "speaker", "diarize", "identify speakers", "name", "colour", "color", "merge"]
         case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "apple speech", "playback"]
         case .ignoredSegments: return ["filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]

@@ -189,7 +189,7 @@ public enum VoiceCatalog {
         return VoicePack(
             id: supertonicPackID,
             engine: .supertonic,
-            displayName: "Supertonic 3",
+            displayName: "Supertonic-3",
             sizeBytes: part.sizeBytes,
             parts: [part],
             voicesByLanguage: Dictionary(uniqueKeysWithValues: supertonicLanguages.map {
@@ -224,16 +224,16 @@ public enum VoiceCatalog {
         let displayName: String
         let sizeBytes: Int64
         let gainDB: Double
-        let voices: [(name: String, gender: VoiceOption.Gender)]
+        let voices: [(name: String, displayName: String, gender: VoiceOption.Gender)]
     }
 
     private static let pocketSpecs = [
-        PocketSpec(language: "italian", model: "italian", code: "it", displayName: "Pocket TTS Italian", sizeBytes: 292_848_682, gainDB: 5.5, voices: [("giovanni", .male)]),
-        PocketSpec(language: "english", model: "english", code: "en", displayName: "Pocket TTS English", sizeBytes: 301_696_583, gainDB: 0.0, voices: [("alba", .female), ("michael", .male)]),
-        PocketSpec(language: "spanish", model: "spanish", code: "es", displayName: "Pocket TTS Spanish", sizeBytes: 294_176_612, gainDB: 3.0, voices: [("lola", .female)]),
-        PocketSpec(language: "german", model: "german", code: "de", displayName: "Pocket TTS German", sizeBytes: 294_470_465, gainDB: 5.0, voices: [("juergen", .male)]),
-        PocketSpec(language: "portuguese", model: "portuguese", code: "pt", displayName: "Pocket TTS Portuguese", sizeBytes: 294_422_471, gainDB: 7.5, voices: [("rafael", .male)]),
-        PocketSpec(language: "french", model: "french_24l", code: "fr", displayName: "Pocket TTS French", sizeBytes: 1_002_878_971, gainDB: 1.0, voices: [("estelle", .female)]),
+        PocketSpec(language: "italian", model: "italian", code: "it", displayName: "Pocket TTS Italian", sizeBytes: 292_848_682, gainDB: 5.5, voices: [("giovanni", "Giovanni", .male)]),
+        PocketSpec(language: "english", model: "english", code: "en", displayName: "Pocket TTS English", sizeBytes: 301_696_583, gainDB: 0.0, voices: [("alba", "Alba", .female), ("michael", "Michael", .male)]),
+        PocketSpec(language: "spanish", model: "spanish", code: "es", displayName: "Pocket TTS Spanish", sizeBytes: 294_176_612, gainDB: 3.0, voices: [("lola", "Lola", .female)]),
+        PocketSpec(language: "german", model: "german", code: "de", displayName: "Pocket TTS German", sizeBytes: 294_470_465, gainDB: 5.0, voices: [("juergen", "Jürgen", .male)]),
+        PocketSpec(language: "portuguese", model: "portuguese", code: "pt", displayName: "Pocket TTS Portuguese", sizeBytes: 294_422_471, gainDB: 7.5, voices: [("rafael", "Rafael", .male)]),
+        PocketSpec(language: "french", model: "french_24l", code: "fr", displayName: "Pocket TTS French", sizeBytes: 1_002_878_971, gainDB: 1.0, voices: [("estelle", "Estelle", .female)]),
     ]
 
     public static let pocketPacks: [VoicePack] = pocketSpecs.map { spec in
@@ -259,7 +259,7 @@ public enum VoiceCatalog {
         let options = spec.voices.enumerated().map { index, voice in
             VoiceOption(
                 id: VoiceID.neural(pack: packID, voice: voice.name)!,
-                displayName: voice.name.prefix(1).uppercased() + voice.name.dropFirst(),
+                displayName: voice.displayName,
                 gender: voice.gender, isDefault: index == 0
             )
         }
