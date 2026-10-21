@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -152,6 +153,87 @@ struct RefusedPermissionTests {
             return true
         }
         #expect(model.recording?.missingPermission == .screenRecording)
+    }
+}
+
+/// Holds a step until the test lets it go.
+private actor Gate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var reached = false
+
+    func wait() async {
+        reached = true
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for waiter in waiters { waiter.resume() }
+        waiters.removeAll()
+    }
+}
+
+/// A tap on one app that only counts how often a take starts or cancels it.
+private final class CountingTap: TargetsGoneReporting {
+    private struct Counts {
+        var starts = 0
+        var cancels = 0
+    }
+
+    private let counts = OSAllocatedUnfairLock(initialState: Counts())
+    var starts: Int { counts.withLock { $0.starts } }
+    var cancels: Int { counts.withLock { $0.cancels } }
+
+    func start() async throws { counts.withLock { $0.starts += 1 } }
+    func prepare() async throws -> URL { URL(fileURLWithPath: "/dev/null") }
+    func cancel() async { counts.withLock { $0.cancels += 1 } }
+    func whenTargetsGone(_ handler: @escaping @Sendable () -> Void) async {}
+}
+
+@MainActor
+@Suite("App-only take consent")
+struct AppTapConsentTests {
+    @Test("a tap take whose consent answers no fails at start with the System Audio Recording banner, and never starts the tap")
+    func deniedConsentNeverStartsTheTap() async {
+        let model = makeRecordingModel("tap-consent-denied")
+        model.useStreaming = false
+        let tap = CountingTap()
+        model.takeCaptureOverride = { _ in tap }
+        model.takeTapConsentOverride = { false }
+
+        model.startRecording(source: .systemAudio)
+
+        await waitUntil {
+            guard case .failed = model.recording?.state else { return false }
+            return true
+        }
+        #expect(model.recording?.missingPermission == .systemAudioRecording)
+        #expect(tap.starts == 0)
+    }
+
+    @Test("Stop while the consent dialog is up ends the take at once, and a yes afterwards cancels the tap without starting it")
+    func stopDuringConsentStartsNothing() async {
+        let model = makeRecordingModel("tap-consent-stop")
+        model.useStreaming = false
+        let tap = CountingTap()
+        let gate = Gate()
+        model.takeCaptureOverride = { _ in tap }
+        model.takeTapConsentOverride = {
+            await gate.wait()
+            return true
+        }
+
+        model.startRecording(source: .systemAudio)
+        await waitUntil { await gate.reached }
+
+        model.stopRecordingAndTranscribe()
+        #expect(!model.recordingActive)
+
+        await gate.open()
+        await waitUntil { tap.cancels == 1 }
+        #expect(tap.starts == 0)
     }
 }
 

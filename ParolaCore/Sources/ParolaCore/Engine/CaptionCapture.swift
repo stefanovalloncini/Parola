@@ -61,11 +61,21 @@ struct CaptionCapture: Sendable {
 #if os(macOS)
 
 /// Whether macOS will let Parola capture, read before anything starts so a refusal never parks a capture.
-struct CapturePermissionCheck: Sendable {
+public struct CapturePermissionCheck: Sendable {
     var screenRecordingGranted: @Sendable () -> Bool
     var tapStatus: @Sendable () -> SystemAudioRecordingPermission
     /// Raises the consent dialog and returns once it is answered.
     var probeTapConsent: @Sendable () async -> Void
+
+    public init(
+        screenRecordingGranted: @escaping @Sendable () -> Bool,
+        tapStatus: @escaping @Sendable () -> SystemAudioRecordingPermission,
+        probeTapConsent: @escaping @Sendable () async -> Void
+    ) {
+        self.screenRecordingGranted = screenRecordingGranted
+        self.tapStatus = tapStatus
+        self.probeTapConsent = probeTapConsent
+    }
 
     static let live = CapturePermissionCheck(
         screenRecordingGranted: { CGPreflightScreenCaptureAccess() },
@@ -75,7 +85,8 @@ struct CapturePermissionCheck: Sendable {
         }
     )
 
-    func tapAllowed() async -> Bool {
+    /// Whether a process tap may start: yes when System Audio Recording is granted, no when denied, and when undetermined the consent dialog decides.
+    public func tapAllowed() async -> Bool {
         switch tapStatus() {
         case .granted: return true
         case .denied: return false

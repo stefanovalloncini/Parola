@@ -310,6 +310,8 @@ final class AppModel {
     @ObservationIgnored var takeEndSettle: Duration = .seconds(1)
     /// Test seam: when set, stands in for the capture a take records to a file, so a test decides when it comes up and what it meters.
     @ObservationIgnored var takeCaptureOverride: (@MainActor (RecordSource) -> any LiveAudioSource)?
+    /// Test seam: when set, answers the System Audio Recording consent an app-only take asks for before it taps.
+    @ObservationIgnored var takeTapConsentOverride: (@MainActor () async -> Bool)?
     /// Test seam: whether Screen Recording is granted when a system-audio capture fails.
     @ObservationIgnored var screenRecordingCheck: () -> Bool = { CGPreflightScreenCaptureAccess() }
     /// A meeting take's microphone track, from the moment it is asked for until Stop; nil for every other take.
@@ -4335,8 +4337,19 @@ final class AppModel {
                     let sys = await makeTakeCapture(.systemAudio, take: take)
                     tapsApps = sys is ProcessTapAudioSource
                     await sys.whenCaptureEnds(macCaptureEndHandler(take: take.id))
-                    // Tap setup blocks indefinitely while macOS waits for the System Audio
-                    // Recording consent; abandon it after 20s so Stop never goes dead.
+                    if sys is any TargetsGoneReporting {
+                        let allowed = await tapConsentAnswer()
+                        guard takeIsCurrent(take) else {
+                            await sys.cancel()
+                            return
+                        }
+                        guard !stopRequestedDuringStart else {
+                            _ = await dropCaptureStoppedDuringStart(sys, take: take)
+                            return
+                        }
+                        guard allowed else { throw SystemAudioDidNotStart() }
+                    }
+                    // Backs up a HAL call that never returns.
                     let started: Result<Void, any Error>? = await AsyncTimeout.run(.seconds(20)) {
                         do { try await sys.start(); return .success(()) } catch { return .failure(error) }
                     }
@@ -4455,6 +4468,11 @@ final class AppModel {
         recordingAutoStopTask?.cancel()
         recordingAutoStopTask = nil
         recordingAutoStop = nil
+    }
+
+    private func tapConsentAnswer() async -> Bool {
+        if let takeTapConsentOverride { return await takeTapConsentOverride() }
+        return await capturePermissions.allowsAppAudio()
     }
 
     private func makeTakeCapture(_ source: RecordSource, take: TakeContext) async -> any LiveAudioSource {

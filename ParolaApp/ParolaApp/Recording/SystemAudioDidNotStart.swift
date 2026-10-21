@@ -1,6 +1,6 @@
 import Foundation
 
-/// Mac audio that never came up: macOS holds the tap while it waits on the System Audio Recording consent, and the take gives up after a while.
+/// Mac audio that never came up: System Audio Recording was refused, or macOS held the tap past the take's deadline.
 struct SystemAudioDidNotStart: LocalizedError {
     var errorDescription: String? { Self.message() }
 

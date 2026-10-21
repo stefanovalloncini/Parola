@@ -101,6 +101,15 @@ final class SystemCapturePermissions {
         refresh()
     }
 
+    /// The answer an app-only take waits for before it taps: yes unless System Audio Recording is refused, asking first when macOS hasn't been asked.
+    func allowsAppAudio() async -> Bool {
+        let allowed = await CapturePermissionCheck(
+            screenRecordingGranted: screenCheck, tapStatus: audioCheck, probeTapConsent: consentProbe
+        ).tapAllowed()
+        refresh()
+        return allowed
+    }
+
     func requestSystemAudio() {
         if systemAudioStatus == .denied {
             openSettingsPane("Privacy_AudioCapture")
