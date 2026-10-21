@@ -31,14 +31,14 @@ struct SpokenTextNormalizerTests {
         #expect(SpokenTextNormalizer.normalize("3,5", language: "it") == "tre virgola cinque")
     }
 
-    @Test("EN decimal with a trailing zero drops it, digit by digit")
+    @Test("EN decimal with a trailing zero keeps it, digit by digit")
     func englishDecimalTrailingZero() {
-        #expect(SpokenTextNormalizer.normalize("1.250", language: "en") == "one point two five")
+        #expect(SpokenTextNormalizer.normalize("1.250", language: "en") == "one point two five zero")
     }
 
     @Test("IT decimal reads each fraction digit on its own, not the combined value")
     func italianDecimalDigitByDigit() {
-        #expect(SpokenTextNormalizer.normalize("1,250", language: "it") == "uno virgola due cinque")
+        #expect(SpokenTextNormalizer.normalize("1,250", language: "it") == "uno virgola due cinque zero")
     }
 
     // MARK: - Years
@@ -255,14 +255,21 @@ struct SpokenTextNormalizerTests {
 
     // MARK: - Other languages
 
-    @Test("a language other than EN/IT only strips and spells out plain integers")
+    @Test("a language without rules only strips and spells out plain integers")
     func otherLanguagePlainIntegerOnly() {
-        #expect(SpokenTextNormalizer.normalize("J'ai 25 ans.", language: "fr") == "J'ai vingt-cinq ans.")
+        #expect(SpokenTextNormalizer.normalize("Jag har 25 år.", language: "sv") == "Jag har tjugofem år.")
     }
 
-    @Test("a language other than EN/IT leaves a decimal untouched")
+    @Test("a language without rules leaves a decimal untouched")
     func otherLanguageLeavesDecimalAlone() {
-        #expect(SpokenTextNormalizer.normalize("Le prix est 3,5 euros.", language: "fr") == "Le prix est 3,5 euros.")
+        #expect(SpokenTextNormalizer.normalize("Priset är 3,5 kronor.", language: "sv") == "Priset är 3,5 kronor.")
+    }
+
+    @Test("a language without rules reads space-grouped digits as one number, never two")
+    func otherLanguageReadsGroupedDigitsAsOneNumber() {
+        #expect(SpokenTextNormalizer.normalize("2 500", language: "sv") == "tvåtusen femhundra")
+        #expect(SpokenTextNormalizer.normalize("2\u{202F}500\u{00A0}000", language: "sv") == "två miljoner femhundratusen")
+        #expect(SpokenTextNormalizer.normalize("25 500 men 3", language: "sv") == "tjugofemtusen femhundra men tre")
     }
 
     // MARK: - C1: no leaked format characters (adversarial — failed on the original code)
@@ -412,9 +419,9 @@ struct SpokenTextNormalizerTests {
         #expect(SpokenTextNormalizer.normalize("COVID-19", language: "en") == "COVID-19")
     }
 
-    @Test("an ordinal glued to its number like 3rd is left untouched")
-    func gluedOrdinalUnchanged() {
-        #expect(SpokenTextNormalizer.normalize("3rd place", language: "en") == "3rd place")
+    @Test("an ordinal glued to its number like 3rd reads as the ordinal word")
+    func gluedOrdinalReadsAsWord() {
+        #expect(SpokenTextNormalizer.normalize("3rd place", language: "en") == "third place")
     }
 
     // MARK: - M2: number ranges (adversarial)
@@ -573,5 +580,125 @@ struct SpokenTextNormalizerTests {
         #expect(result == "Call between ten thirty to eleven please.")
         #expect(!result.contains(":"))
         #expect(!result.contains("-"))
+    }
+
+    // MARK: - Six languages (spelled by macOS 27.2's NumberFormatter)
+
+    @Test("EN reads money, years, decades, times, ordinals and versions", arguments: [
+        ("$3.2 million", "three point two million dollars"),
+        ("$3.50", "three dollars and fifty cents"),
+        ("$2.99", "two dollars and ninety-nine cents"),
+        ("in 2026.", "in twenty twenty-six."),
+        ("It was 1990.", "It was nineteen ninety."),
+        ("1990s", "nineteen nineties"),
+        ("the '80s", "the eighties"),
+        ("March 21st", "March twenty-first"),
+        ("3pm", "three p m"),
+        ("3 p.m. tomorrow", "three p m tomorrow"),
+        ("10:30am", "ten thirty a m"),
+        ("Python 3.10", "Python three point one zero"),
+        ("2.0", "two point zero"),
+        ("24/7", "twenty-four seven"),
+        ("GPT-4.5", "GPT-4.5"),
+        ("20°C and -5°C", "twenty degrees Celsius and minus five degrees Celsius"),
+        ("12%", "twelve percent"),
+    ])
+    func englishNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "en") == expected)
+    }
+
+    @Test("IT reads cents, thousands, ordinals, dotted times and versions", arguments: [
+        ("3,50 €", "tre euro e cinquanta"),
+        ("€ 1.200", "milleduecento euro"),
+        ("€3,2 milioni", "tre virgola due milioni di euro"),
+        ("2° posto", "secondo posto"),
+        ("1ª fila", "prima fila"),
+        ("alle 10.30", "alle dieci e trenta"),
+        ("iOS 17.5", "iOS diciassette punto cinque"),
+        ("GPT-4.5", "GPT-4.5"),
+        ("12,5%", "dodici virgola cinque per cento"),
+        ("21/10/2026", "ventuno ottobre duemilaventisei"),
+    ])
+    func italianNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "it") == expected)
+    }
+
+    @Test("ES reads percent, cents, times, the apocope of one and dates", arguments: [
+        ("12%", "doce por ciento"),
+        ("3,50 €", "tres euros con cincuenta"),
+        ("las 10:30,", "las diez y treinta,"),
+        ("1 euro", "un euro"),
+        ("21 euros", "veintiún euros"),
+        ("1:30", "una y treinta"),
+        ("17/10/2026", "diecisiete de octubre de dos mil veintiséis"),
+        ("2.ª vez", "segunda vez"),
+    ])
+    func spanishNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "es") == expected)
+    }
+
+    @Test("DE reads percent, thousands, cents, times and dates", arguments: [
+        ("12 %", "zwölf Prozent"),
+        ("12%", "zwölf Prozent"),
+        ("1 %", "ein Prozent"),
+        ("2.300", "zweitausenddreihundert"),
+        ("3,50 €", "drei Euro fünfzig"),
+        ("1 Euro", "ein Euro"),
+        ("um 10:30.", "um zehn Uhr dreißig."),
+        ("um 10:30 Uhr", "um zehn Uhr dreißig"),
+        ("17.10.2026", "siebzehnter Oktober zweitausendsechsundzwanzig"),
+        ("am 17.10.2026", "am siebzehnten Oktober zweitausendsechsundzwanzig"),
+        ("12 %.", "zwölf Prozent."),
+    ])
+    func germanNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "de") == expected)
+    }
+
+    @Test("FR reads space-grouped numbers, hours, percent and ordinals", arguments: [
+        ("2 500 clients", "deux mille cinq cents clients"),
+        ("2\u{00A0}500 clients", "deux mille cinq cents clients"),
+        ("1\u{202F}200\u{202F}000 euros", "un million deux cent mille euros"),
+        ("1 200 000 euros", "un million deux cent mille euros"),
+        ("555 123 4567", "cinq cinq cinq, un deux trois, quatre cinq six sept"),
+        ("14h30", "quatorze heures trente"),
+        ("14h", "quatorze heures"),
+        ("1h", "une heure"),
+        ("3,5 %", "trois virgule cinq pour cent"),
+        ("3,5\u{202F}%", "trois virgule cinq pour cent"),
+        ("1er mars", "premier mars"),
+        ("3ème", "troisième"),
+    ])
+    func frenchNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "fr") == expected)
+    }
+
+    @Test("PT reads times with the feminine hour, cents and reais", arguments: [
+        ("Às 14:30,", "Às catorze e trinta,"),
+        ("3,50 €", "três euros e cinquenta"),
+        ("2:30", "duas e trinta"),
+        ("1:30", "uma e trinta"),
+        ("R$ 3,2 milhões", "três vírgula dois milhões de reais"),
+        ("1º lugar", "primeiro lugar"),
+    ])
+    func portugueseNumbers(input: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: "pt") == expected)
+    }
+
+    @Test("a two-part slash is never a date or a fraction, and an invalid date drops its slashes", arguments: [
+        ("12/10", "en", "twelve ten"),
+        ("31/13/2026", "it", "trentuno tredici duemilaventisei"),
+    ])
+    func slashIsNotADate(input: String, language: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: language) == expected)
+    }
+
+    @Test("sound words in Spanish, German, French and Portuguese are dropped", arguments: [
+        ("hola (risas) amigos", "es", "hola amigos"),
+        ("wir (lacht) gehen", "de", "wir gehen"),
+        ("[musique de fond] bonjour", "fr", "bonjour"),
+        ("olá (risos) [música]", "pt", "olá"),
+    ])
+    func soundWordsInOtherLanguages(input: String, language: String, expected: String) {
+        #expect(SpokenTextNormalizer.normalize(input, language: language) == expected)
     }
 }
