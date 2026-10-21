@@ -25,6 +25,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private var captureFailure: String?
     private let sink: (@Sendable ([Float]) -> Void)?
     private var cancelled = false
+    private var discarded = false
+    private var starting = false
     private let processList: @Sendable () -> [AudioObjectID]
     private let subscribeToProcessList: @Sendable (@escaping @Sendable () -> Void) -> ProcessEndWatch.Unsubscribe
     private var endWatch: ProcessEndWatch?
@@ -80,7 +82,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         self.init(processObjects: processObjects, sink: nil)
     }
 
-    /// Hands the converted samples to `sink` instead of writing a file, and sets the tap up off the cooperative pool.
+    /// Hands the converted samples to `sink` instead of writing a file.
     public init(processObjects: [AudioObjectID], samples sink: @escaping @Sendable ([Float]) -> Void) {
         self.init(processObjects: processObjects, sink: sink)
     }
@@ -120,7 +122,9 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     public func start() async throws {
-        guard ioProcID == nil else { return }
+        guard ioProcID == nil, !starting else { return }
+        starting = true
+        defer { starting = false }
         let objects = processObjects
         let output = outputFormat
         let url = outputURL
@@ -131,9 +135,16 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             try Self.installTap(processObjects: objects, outputFormat: output, outputURL: url, sink: sink, queue: queue, levelMeter: meter)
         }
         // A consent prompt parks AudioDeviceCreateIOProcIDWithBlock, which must not hold a cooperative thread.
-        let parts = sink == nil ? try build() : try await Self.offCooperativePool(build)
+        let parts: TapParts
+        do {
+            parts = try await Self.offCooperativePool(build)
+        } catch {
+            removeDiscardedFile()
+            throw error
+        }
         guard !cancelled else {
             Self.tearDown(parts)
+            removeDiscardedFile()
             throw CancellationError()
         }
         tapID = parts.tapID
@@ -301,8 +312,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     public func cancel() async {
+        discarded = true
         await stop()
-        guard let outputURL else { return }
+        removeDiscardedFile()
+    }
+
+    /// A setup still running when cancel() lands creates the file afterwards, so a discarded source removes it again when the setup returns.
+    private func removeDiscardedFile() {
+        guard discarded, let outputURL else { return }
         try? FileManager.default.removeItem(at: outputURL)
     }
 
