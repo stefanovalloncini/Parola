@@ -16,6 +16,31 @@ enum DS {
         static let transcriptLeading: CGFloat = 5
         /// The same rule for the compact tier, tighter so compact mode still buys the rows it promises.
         static let transcriptLeadingCompact: CGFloat = 3
+        static let transcriptLeadingLarge: CGFloat = 6
+        static let transcriptLeadingExtraLarge: CGFloat = 7
+    }
+
+    enum Layout {
+        static let listColumn: CGFloat = 820
+        static let listGutter: CGFloat = 24
+        static let stageColumn: CGFloat = 720
+        /// From the header band's hairline to the top of a page's title block.
+        static let pageTop: CGFloat = 24
+        static let inspectorWidth: CGFloat = 300
+        static let inspectorMinWidth: CGFloat = 260
+        static let inspectorMaxWidth: CGFloat = 360
+        static let inspectorPadding = EdgeInsets(top: 16, leading: 16, bottom: 24, trailing: 16)
+        static let mediaBand: CGFloat = 52
+        static let transcriptBand: CGFloat = 36
+        static let findBand: CGFloat = 44
+        static let replaceRow: CGFloat = 36
+        static let toastHeight: CGFloat = 44
+        static let toastMinWidth: CGFloat = 300
+        static let toastMaxWidth: CGFloat = 600
+        static let sheetMargin: CGFloat = 20
+        static let popoverPadding: CGFloat = 12
+        static let popoverMinWidth: CGFloat = 260
+        static let popoverMaxWidth: CGFloat = 340
     }
 
     enum Radius {
@@ -24,6 +49,11 @@ enum DS {
         static let large: CGFloat = 14
         /// A kind's tile, in a row or on the shelf.
         static let tile: CGFloat = 8
+        /// Chat bubbles and the chat composer, on both platforms.
+        static let bubble: CGFloat = 18
+
+        /// An icon tile's corner: a quarter of its side, so 30 and 32 pt tiles take `tile`.
+        static func forTile(side: CGFloat) -> CGFloat { (side / 4).rounded() }
     }
 
     /// Durations for chrome that moves on its own; every site pairs these with `accessibilityReduceMotion`.
@@ -34,6 +64,10 @@ enum DS {
         static let progress = SwiftUI.Animation.easeOut(duration: 0.5)
         static let resize = SwiftUI.Animation.easeOut(duration: 0.25)
         static let followSegment = SwiftUI.Animation.easeInOut(duration: 0.2)
+        static let follow = SwiftUI.Animation.smooth(duration: 0.35)
+        static let nowMarker = SwiftUI.Animation.smooth(duration: 0.25)
+        static let toastIn = SwiftUI.Animation.spring(duration: 0.35, bounce: 0.15)
+        static let toastOut = SwiftUI.Animation.easeOut(duration: 0.2)
 
         static func follow(reduceMotion: Bool) -> SwiftUI.Animation? { reduceMotion ? nil : followSegment }
     }
@@ -57,10 +91,10 @@ enum DS {
         static let display: CGFloat = -0.5
     }
 
-    /// Sixteen fixed tiers, ours rather than the system text styles, so a tier means the same thing
+    /// Fixed tiers, ours rather than the system text styles, so a tier means the same thing
     /// on every surface. Pick by role — page title, section heading, row title, meta line, caption.
-    /// SF throughout, SF Rounded for the timer. The transcript reading surface can switch to New York:
-    /// pass `serif:` to `transcript` or `transcriptCompact`.
+    /// SF throughout, SF Rounded for the clocks. The transcript reading surface can switch to New York:
+    /// pass `serif:` to `transcript`.
     enum Font {
         /// The brand lockup on the first-run stage, nowhere else.
         static let wordmark = SwiftUI.Font.system(size: 56, weight: .bold)
@@ -70,9 +104,13 @@ enum DS {
         /// One step above `heading`, so a sheet's title still leads the sections inside it.
         static let sheetTitle = SwiftUI.Font.system(size: 17, weight: .bold)
         static let heading = SwiftUI.Font.system(size: 15, weight: .semibold)
+        /// Group and section headers: `SectionCaption` level 1.
+        static let sectionHeader = SwiftUI.Font.system(size: 13, weight: .semibold)
         static let body = SwiftUI.Font.system(size: 13)
         static let bodyStrong = SwiftUI.Font.system(size: 13, weight: .medium)
+        static let bodyDigits = SwiftUI.Font.system(size: 13).monospacedDigit()
         static let secondary = SwiftUI.Font.system(size: 12)
+        static let secondaryDigits = SwiftUI.Font.system(size: 12).monospacedDigit()
         static let caption = SwiftUI.Font.system(size: 11, weight: .medium)
         static let mono = SwiftUI.Font.system(size: 12, design: .monospaced).monospacedDigit()
         static let transcript = SwiftUI.Font.system(size: 17)
@@ -83,7 +121,10 @@ enum DS {
         static func transcript(serif: Bool) -> SwiftUI.Font { serif ? serifTranscript : transcript }
         static func transcriptCompact(serif: Bool) -> SwiftUI.Font { serif ? serifTranscriptCompact : transcriptCompact }
         static let excerpt = SwiftUI.Font.system(size: 14)
-        static let timer = SwiftUI.Font.system(size: 22, weight: .light, design: .rounded).monospacedDigit()
+
+        static func transcript(size: TranscriptTextSize, serif: Bool) -> SwiftUI.Font {
+            SwiftUI.Font.system(size: size.points, design: serif ? .serif : .default)
+        }
     }
 
     /// The active palette every element color funnels through. AppModel.applyTheme() sets it on the main actor.
@@ -98,10 +139,10 @@ enum DS {
 
     // nonisolated(unsafe): both slots are written and read on the main actor only — work that runs off it takes the colors it needs as parameters.
     nonisolated(unsafe) private static var activeTheme = ThemePreset.defaultPreset.palette
-    nonisolated(unsafe) private static var resolved = Resolved(ThemePreset.defaultPreset.palette)
+    nonisolated(unsafe) private(set) static var resolved = Resolved(ThemePreset.defaultPreset.palette)
 
     /// One instance per palette, so repeated reads compare equal and SwiftUI can skip redraws; a dynamic NSColor re-runs its provider per draw, so the cached instance still follows the appearance.
-    private struct Resolved {
+    struct Resolved {
         let accent: SwiftUI.Color
         let accentFill: SwiftUI.Color
         let accentInk: SwiftUI.Color
@@ -111,10 +152,14 @@ enum DS {
         let dangerOnDark: SwiftUI.Color
         let successText: SwiftUI.Color
         let highlight: SwiftUI.Color
+        let highlightInk: SwiftUI.Color
+        let nowWash: SwiftUI.Color
+        let nowWordWash: SwiftUI.Color
         let primaryText: SwiftUI.Color
         let secondaryText: SwiftUI.Color
         let surface: SwiftUI.Color
         let surfaceElevated: SwiftUI.Color
+        let raisedCard: SwiftUI.Color
         let divider: SwiftUI.Color
         let danger: SwiftUI.Color
         let onAccent: SwiftUI.Color
@@ -135,10 +180,14 @@ enum DS {
             dangerOnDark = palette.dangerOnDark.color
             successText = palette.successText.color
             highlight = palette.highlight.color
+            highlightInk = palette.highlightInk.color
+            nowWash = palette.nowWash.color
+            nowWordWash = palette.nowWordWash.color
             primaryText = palette.textPrimary.color
             secondaryText = palette.textSecondary.color
             surface = palette.surface.color
             surfaceElevated = palette.surfaceElevated.color
+            raisedCard = palette.raisedCard.color
             divider = palette.divider.color
             danger = palette.danger.color
             onAccent = palette.onAccent.color
@@ -218,13 +267,13 @@ enum DS {
         static var canvas: SwiftUI.Color { DS.resolved.canvas }
         static var surface: SwiftUI.Color { DS.resolved.surface }
         static var surfaceElevated: SwiftUI.Color { DS.resolved.surfaceElevated }
-        static let surfaceHover = SwiftUI.Color.primary.opacity(0.06)
-        static let subtleFill = SwiftUI.Color.primary.opacity(0.06)
+        static let surfaceHover = ThemePalette.sharedNeutrals.surfaceHover.color
+        static let subtleFill = ThemePalette.sharedNeutrals.subtleFill.color
         static var divider: SwiftUI.Color { DS.resolved.divider }
-        static let pillFill = SwiftUI.Color.primary.opacity(0.08)
+        static let pillFill = ThemePalette.sharedNeutrals.pillFill.color
         /// What AppKit paints behind a text field, so ours sit at the same depth as the system ones.
         static let fieldFill = SwiftUI.Color(nsColor: .textBackgroundColor)
-        static let pillFillHover = SwiftUI.Color.primary.opacity(0.14)
+        static let pillFillHover = ThemePalette.sharedNeutrals.pillFillHover.color
         static var success: SwiftUI.Color { DS.resolved.success }
         static var warning: SwiftUI.Color { DS.resolved.warning }
     }
@@ -239,15 +288,7 @@ enum DS {
     }
 
     /// One pair per hue, each clearing 5.0 on `surfaceElevated` and 3.2-4.7 on the segment card — see `SpeakerPaletteTests`.
-    static let speakerTints: [ThemeColor] = [
-        .dynamic(light: RGBA(0.272, 0.407, 0.616), dark: RGBA(0.538, 0.640, 0.796)),  // dusty blue
-        .dynamic(light: RGBA(0.539, 0.365, 0.261), dark: RGBA(0.761, 0.601, 0.506)),  // warm tan
-        .dynamic(light: RGBA(0.067, 0.439, 0.561), dark: RGBA(0.451, 0.663, 0.765)),  // steel blue
-        .dynamic(light: RGBA(0.529, 0.347, 0.475), dark: RGBA(0.733, 0.593, 0.691)),  // mauve
-        .dynamic(light: RGBA(0.370, 0.406, 0.476), dark: RGBA(0.606, 0.635, 0.694)),  // slate
-        .dynamic(light: RGBA(0.503, 0.381, 0.259), dark: RGBA(0.736, 0.612, 0.488)),  // ochre
-        .dynamic(light: RGBA(0.307, 0.426, 0.426), dark: RGBA(0.526, 0.659, 0.659)),  // teal-grey
-    ]
+    static let speakerTints: [ThemeColor] = BrandPalette.speakerTints.map(ThemeColor.brand)
 
     static let speakerPalette: [SwiftUI.Color] = speakerTints.map(\.color)
 
@@ -259,7 +300,7 @@ enum DS {
     /// The one symbol table for entry categories: sidebar, library empty states and Recently Deleted.
     static func categorySymbol(for category: EntryCategory) -> String {
         switch category {
-        case .transcription: return "text.alignleft"
+        case .transcription: return "waveform"
         case .meeting: return "person.2"
         case .dictation: return "keyboard"
         }
@@ -267,9 +308,9 @@ enum DS {
 
     static func categoryTint(for category: EntryCategory) -> SwiftUI.Color {
         switch category {
-        case .transcription: return SwiftUI.Color(red: 0.20, green: 0.62, blue: 0.62)
-        case .meeting: return SwiftUI.Color(red: 0.34, green: 0.62, blue: 0.36)
-        case .dictation: return SwiftUI.Color(red: 0.82, green: 0.50, blue: 0.18)
+        case .transcription: return KindTile.audio.color
+        case .meeting: return KindTile.meeting.color
+        case .dictation: return KindTile.dictation.color
         }
     }
 
@@ -290,14 +331,14 @@ enum DS {
 
     static func mediaTint(for kind: BatchMediaKind) -> SwiftUI.Color {
         switch kind {
-        case .video: return SwiftUI.Color(red: 0.30, green: 0.62, blue: 0.42)
-        case .audio: return SwiftUI.Color(red: 0.24, green: 0.62, blue: 0.66)
+        case .video: return KindTile.video.color
+        case .audio: return KindTile.audio.color
         }
     }
 
-    /// The solid tile a row's kind leads with: this colour at its foot, lightened by `highlight` at its top. A white glyph clears 3:1 on both ends in both appearances (`KindTileTests`).
+    /// The one table of kind colours: the solid tile a row leads with is this colour at its foot, lightened by `highlight` at its top. A white glyph clears 3:1 on both ends in both appearances (`KindTileTests`).
     enum KindTile {
-        static let highlight = 0.14
+        static let highlight = BrandPalette.KindTile.highlight
 
         /// The lighter top of the tile, blended in sRGB like the contrast test reads it.
         static func top(of foot: ThemeColor) -> ThemeColor {
@@ -307,11 +348,11 @@ enum DS {
                 dark: dark.blended(toward: .white, amount: highlight)
             )
         }
-        static let audio = ThemeColor.dynamic(light: RGBA(0.14, 0.56, 0.56), dark: RGBA(0.12, 0.52, 0.54))
-        static let meeting = ThemeColor.dynamic(light: RGBA(0.31, 0.36, 0.82), dark: RGBA(0.40, 0.44, 0.90))
-        static let dictation = ThemeColor.dynamic(light: RGBA(0.74, 0.42, 0.14), dark: RGBA(0.72, 0.41, 0.14))
-        static let video = ThemeColor.dynamic(light: RGBA(0.55, 0.32, 0.80), dark: RGBA(0.60, 0.38, 0.85))
-        static let web = ThemeColor.dynamic(light: RGBA(0.20, 0.50, 0.78), dark: RGBA(0.22, 0.50, 0.80))
+        static let audio = ThemeColor.brand(BrandPalette.KindTile.audio)
+        static let meeting = ThemeColor.brand(BrandPalette.KindTile.meeting)
+        static let dictation = ThemeColor.brand(BrandPalette.KindTile.dictation)
+        static let video = ThemeColor.brand(BrandPalette.KindTile.video)
+        static let web = ThemeColor.brand(BrandPalette.KindTile.web)
     }
 
     /// A label assigned to a person wears that person's colour; an unassigned one keeps its hash.
@@ -334,22 +375,8 @@ enum DS {
 }
 
 extension View {
-    func cardBackground(
-        radius: CGFloat = DS.Radius.regular,
-        bordered: Bool = true
-    ) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(DS.Palette.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(DS.Palette.divider, lineWidth: bordered ? 1 : 0)
-        )
-    }
-
     /// A live readout that must hold the accent on video: a soft wash rather than a solid pill.
-    func accentPill(font: SwiftUI.Font = DS.Font.mono) -> some View {
+    func accentPill(font: SwiftUI.Font = DS.Font.secondaryDigits) -> some View {
         self.font(font)
             .foregroundStyle(DS.Color.accentInk)
             .padding(.horizontal, DS.Spacing.small)

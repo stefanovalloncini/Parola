@@ -2,10 +2,7 @@ import SwiftUI
 
 extension DS.Color {
     /// The words a live take has not settled yet: #6E6E73 is 5.07:1 on white, #98989D 5.46:1 on the dark window.
-    static let liveTailTheme = ThemeColor.dynamic(
-        light: RGBA(0.431, 0.431, 0.451),
-        dark: RGBA(0.596, 0.596, 0.616)
-    )
+    static let liveTailTheme = ThemeColor.brand(BrandPalette.liveTail)
     static let liveTail = liveTailTheme.color
 }
 

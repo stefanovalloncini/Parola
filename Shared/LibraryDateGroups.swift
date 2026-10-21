@@ -172,10 +172,3 @@ enum LibraryDateGroups {
         return groups
     }
 }
-
-extension LibrarySortOrder {
-    /// Date headers only make sense while the rows run in the order their dates do.
-    var isChronological: Bool {
-        self == .newest || self == .oldest
-    }
-}

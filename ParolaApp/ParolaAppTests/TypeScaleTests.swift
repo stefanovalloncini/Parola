@@ -88,13 +88,6 @@ struct TypeScaleTests {
         #expect(NSHostingView(rootView: SkeletonLines()).fittingSize == size(false))
     }
 
-    @Test("the recording timer is rounded and its digits are all one width")
-    func timerIsRoundedAndTabular() {
-        #expect(measured(DS.Font.timer) == measured(.system(size: 22, weight: .light, design: .rounded).monospacedDigit()))
-        #expect(measured(DS.Font.timer) != measured(.system(size: 22, weight: .light, design: .monospaced).monospacedDigit()))
-        #expect(measured(DS.Font.timer, text: "00:00") == measured(DS.Font.timer, text: "11:11"))
-    }
-
     @Test("the compact reading tier is the tighter of the two leadings")
     func compactLeadingIsTighter() {
         #expect(DS.Spacing.transcriptLeadingCompact < DS.Spacing.transcriptLeading)

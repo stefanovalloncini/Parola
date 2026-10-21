@@ -2,30 +2,6 @@ import Foundation
 import SwiftUI
 import ParolaCore
 
-enum LibrarySortOrder: String, CaseIterable, Identifiable {
-    case newest
-    case oldest
-    case titleAZ
-    case titleZA
-    case longest
-    case shortest
-    case lastOpened
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .newest: return "Newest First"
-        case .oldest: return "Oldest First"
-        case .titleAZ: return "Title A→Z"
-        case .titleZA: return "Title Z→A"
-        case .longest: return "Longest First"
-        case .shortest: return "Shortest First"
-        case .lastOpened: return "Last Opened"
-        }
-    }
-}
-
 /// A stored title and how it was set, the pair an undone rename puts back.
 struct EntryTitle: Equatable, Sendable {
     var title: String?

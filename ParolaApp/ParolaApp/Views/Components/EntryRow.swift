@@ -2,36 +2,7 @@ import AppKit
 import SwiftUI
 import ParolaCore
 
-/// What a row's badge says an entry is: its category, or for a transcription what it was made from.
-enum EntrySourceKind: Equatable {
-    case meeting
-    case dictation
-    case audio
-    case video
-    case web
-
-    init(entry: LibraryEntry) {
-        switch entry.category {
-        case .meeting: self = .meeting
-        case .dictation: self = .dictation
-        case .transcription:
-            switch entry.manifest.source {
-            case .web: self = .web
-            case .microphone, .systemAudio: self = .audio
-            case .file: self.init(fileName: entry.manifest.originalAudioName)
-            }
-        }
-    }
-
-    init(fileName: String) {
-        self.init(url: URL(fileURLWithPath: fileName))
-    }
-
-    /// Intake's own audio/video table answers this; a row must not grow a second one.
-    init(url: URL) {
-        self = BatchMediaKind(url: url) == .video ? .video : .audio
-    }
-
+extension EntrySourceKind {
     var symbol: String {
         switch self {
         case .meeting: return DS.categorySymbol(for: .meeting)
@@ -52,15 +23,7 @@ enum EntrySourceKind: Equatable {
         }
     }
 
-    var tint: Color {
-        switch self {
-        case .meeting: return DS.categoryTint(for: .meeting)
-        case .dictation: return DS.categoryTint(for: .dictation)
-        case .audio: return DS.mediaTint(for: .audio)
-        case .video: return DS.mediaTint(for: .video)
-        case .web: return DS.categoryTint(for: .transcription)
-        }
-    }
+    var tint: Color { tileFill.color }
 }
 
 /// How tall every row of entries is, and where its parts sit.
@@ -70,7 +33,7 @@ enum EntryRowMetrics {
     static let badgeSide: CGFloat = 28
     static let rowBadgeSide: CGFloat = 30
     /// The width a library list keeps its rows to, centred in a wider pane.
-    static let columnWidth: CGFloat = 820
+    static let columnWidth: CGFloat = DS.Layout.listColumn
     /// Where a queue row's text starts, so what runs under a row lines up with its text instead of its badge.
     static let textInset: CGFloat = badgeSide + DS.Spacing.regular
     static let rowTextInset: CGFloat = rowBadgeSide + DS.Spacing.regular

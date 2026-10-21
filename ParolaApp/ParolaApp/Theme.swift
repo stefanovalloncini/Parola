@@ -8,14 +8,19 @@ import os
 enum ThemeColor: Sendable, Codable, Hashable {
     case dynamic(light: RGBA, dark: RGBA)
     case system(SystemColor)
+    case increasedContrast(light: RGBA, dark: RGBA, increasedLight: RGBA, increasedDark: RGBA)
 
     static func uniform(_ rgba: RGBA) -> ThemeColor { .dynamic(light: rgba, dark: rgba) }
+
+    static func brand(_ pair: BrandPalette.Pair) -> ThemeColor {
+        .dynamic(light: RGBA(pair.light), dark: RGBA(pair.dark))
+    }
 
     var color: Color {
         switch self {
         case .system(let semantic):
             return semantic.color
-        case .dynamic:
+        case .dynamic, .increasedContrast:
             return ThemeColorMemo.shared.resolved(self).color
         }
     }
@@ -25,18 +30,40 @@ enum ThemeColor: Sendable, Codable, Hashable {
         switch self {
         case .system(let semantic):
             return semantic.nsColor
-        case .dynamic:
+        case .dynamic, .increasedContrast:
             return ThemeColorMemo.shared.resolved(self).nsColor
         }
     }
 
     fileprivate var makeDynamicNSColor: NSColor {
-        guard case .dynamic(let light, let dark) = self else { return nsColor }
-        return NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return (isDark ? dark : light).nsColor
+        switch self {
+        case .system:
+            return nsColor
+        case .dynamic(let light, let dark):
+            return NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                return (isDark ? dark : light).nsColor
+            }
+        case .increasedContrast(let light, let dark, let increasedLight, let increasedDark):
+            return NSColor(name: nil) { appearance in
+                let match = appearance.bestMatch(from: Self.contrastAppearances)
+                let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
+                let increased = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+                    || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast // the setting backs up the appearance name
+                switch (isDark, increased) {
+                case (false, false): return light.nsColor
+                case (true, false): return dark.nsColor
+                case (false, true): return increasedLight.nsColor
+                case (true, true): return increasedDark.nsColor
+                }
+            }
         }
     }
+
+    /// Contrast names first, so a high-contrast appearance matches its own name before the plain one it derives from.
+    fileprivate static let contrastAppearances: [NSAppearance.Name] = [
+        .accessibilityHighContrastDarkAqua, .accessibilityHighContrastAqua, .darkAqua, .aqua,
+    ]
 }
 
 /// One dynamic NSColor and Color per value, so a lamp read every second doesn't build a new closure-backed color each time.
@@ -106,6 +133,26 @@ struct RGBA: Sendable, Codable, Hashable {
 
     func blended(toward target: RGBA, amount: Double) -> RGBA {
         RGBA(r + (target.r - r) * amount, g + (target.g - g) * amount, b + (target.b - b) * amount, a)
+    }
+
+    /// This tint washed over `base` as strongly as `limit` allows while `ink`, drawn over the result, still clears `textContrastMinimum`.
+    func washing(_ base: RGBA, upTo limit: Double, keeping ink: RGBA) -> RGBA {
+        func contrastWith(_ amount: Double) -> Double {
+            let fill = base.blended(toward: self, amount: amount)
+            return fill.blended(toward: ink, amount: ink.a).contrast(against: fill)
+        }
+        guard contrastWith(limit) < Self.textContrastMinimum else { return base.blended(toward: self, amount: limit) }
+        var low = 0.0
+        var high = limit
+        for _ in 0..<24 {
+            let mid = (low + high) / 2
+            if contrastWith(mid) >= Self.textContrastMinimum {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return base.blended(toward: self, amount: low)
     }
 
     /// Moved toward black or white, whichever the backdrop isn't, by the smallest amount that clears `textContrastMinimum`.
@@ -251,15 +298,51 @@ extension ThemePalette {
     /// Neutrals shared by every preset: the dark surfaces sit above the window's #1E1E1E so a raised card reads raised, and textSecondary is fixed because .secondary is 3.95 on white.
     static let sharedNeutrals = (
         canvas: ThemeColor.dynamic(light: RGBA(0.972, 0.972, 0.970), dark: RGBA(0.098, 0.098, 0.098)),
+        page: pageFill,
+        band: ThemeColor.dynamic(light: RGBA(1, 1, 1), dark: RGBA(0.149, 0.149, 0.149)),
         surface: ThemeColor.dynamic(light: RGBA(1, 1, 1), dark: RGBA(0.157, 0.157, 0.157)),
         surfaceElevated: ThemeColor.dynamic(light: RGBA(0.945, 0.945, 0.945), dark: RGBA(0.196, 0.196, 0.196)),
-        divider: ThemeColor.dynamic(light: RGBA(0, 0, 0, 0.08), dark: RGBA(1, 1, 1, 0.08)),
+        divider: ThemeColor.increasedContrast(
+            light: RGBA(0, 0, 0, 0.08), dark: RGBA(1, 1, 1, 0.08),
+            increasedLight: RGBA(0, 0, 0, 0.25), increasedDark: RGBA(1, 1, 1, 0.25)
+        ),
+        findMatch: findMatchFill,
+        findCurrent: ThemeColor.brand(BrandPalette.findYellow),
+        surfaceHover: primaryFill(0.06, increased: 0.12),
+        subtleFill: primaryFill(0.06, increased: 0.10),
+        pillFill: primaryFill(0.08, increased: 0.14),
+        pillFillHover: primaryFill(0.14, increased: 0.20),
         textSecondary: ThemeColor.dynamic(light: RGBA(0.412, 0.412, 0.412), dark: RGBA(0.63, 0.63, 0.63)),
         success: ThemeColor.uniform(RGBA(0.32, 0.74, 0.42)),
         warning: ThemeColor.uniform(RGBA(0.95, 0.66, 0.20)),
         // `Color.red`'s two resolved values, spelled out so derived text doesn't wait for a drawing appearance.
         danger: ThemeColor.dynamic(light: RGBA(1.0, 0.220, 0.235), dark: RGBA(1.0, 0.259, 0.271))
     )
+
+    private static let pageFill = ThemeColor.dynamic(light: RGBA(1, 1, 1), dark: RGBA(0.1176, 0.1176, 0.1176))
+
+    /// Find's yellow washed over the page; Increase Contrast strengthens it in light, where primary text has room.
+    private static let findMatchFill: ThemeColor = {
+        let page = pageFill.appearanceVariants
+        let yellow = BrandPalette.findYellow
+        func wash(_ base: RGBA, _ shade: BrandPalette.Shade, _ amount: Double) -> RGBA {
+            base.blended(toward: RGBA(shade), amount: amount)
+        }
+        return .increasedContrast(
+            light: wash(page.light, yellow.light, 0.45), dark: wash(page.dark, yellow.dark, 0.38),
+            increasedLight: wash(page.light, yellow.light, 0.60), increasedDark: wash(page.dark, yellow.dark, 0.38)
+        )
+    }()
+
+    /// `labelColor` draws at 85 % alpha, so a fill of "primary 6 %" is 0.06 of that: the same pixels as `Color.primary.opacity(0.06)`.
+    private static let labelAlpha = 0.847
+
+    private static func primaryFill(_ opacity: Double, increased: Double) -> ThemeColor {
+        .increasedContrast(
+            light: RGBA(0, 0, 0, opacity * labelAlpha), dark: RGBA(1, 1, 1, opacity * labelAlpha),
+            increasedLight: RGBA(0, 0, 0, increased * labelAlpha), increasedDark: RGBA(1, 1, 1, increased * labelAlpha)
+        )
+    }
 
     /// Recolors only the accent, keeping the shared neutrals, so switching accent never moves a contrast ratio.
     static func accented(_ accent: ThemeColor) -> ThemePalette {
@@ -306,8 +389,8 @@ extension ThemePalette {
         return (.dynamic(light: light.fill, dark: dark.fill), .dynamic(light: light.ink, dark: dark.ink))
     }
 
-    private static let sageAccentFill = ThemeColor.dynamic(light: RGBA(0.290, 0.439, 0.337), dark: RGBA(0.373, 0.490, 0.408))
-    private static let sageAccentInk = ThemeColor.dynamic(light: RGBA(0.247, 0.376, 0.282), dark: RGBA(0.663, 0.761, 0.651))
+    private static let sageAccentFill = ThemeColor.brand(BrandPalette.accentFill)
+    private static let sageAccentInk = ThemeColor.brand(BrandPalette.accentInk)
 
     /// The accent as small text on a surface: legible on the card fill, the accent wash, and the darkest material chrome composites to (#E5E5E7 light / #2C2B2A dark — no token matches it).
     var accentInk: ThemeColor {
@@ -339,6 +422,61 @@ extension ThemePalette {
 
     /// Active-segment highlight tint: the accent, unless it's too grey to stand out (Mono) — then azure.
     var highlight: ThemeColor { accent.asHighlight }
+
+    /// A card raised on a tinted stage: the surface in light, one step above it in dark.
+    var raisedCard: ThemeColor {
+        .dynamic(light: surface.appearanceVariants.light, dark: surfaceElevated.appearanceVariants.dark)
+    }
+
+    private var isSage: Bool { accent == ThemePreset.sage.accent }
+
+    private static let nowWashStrength = (normal: (light: 0.10, dark: 0.14), increased: (light: 0.18, dark: 0.22))
+    private static let nowWordWashStrength = (normal: (light: 0.30, dark: 0.36), increased: (light: 0.40, dark: 0.44))
+
+    /// The current row and chapter: the highlight washed over the page, opaque so text on it keeps its contrast.
+    var nowWash: ThemeColor {
+        let page = Self.sharedNeutrals.page.appearanceVariants
+        let tint = highlight.appearanceVariants
+        func wash(_ strength: (light: Double, dark: Double)) -> (light: RGBA, dark: RGBA) {
+            (page.light.blended(toward: tint.light, amount: strength.light), page.dark.blended(toward: tint.dark, amount: strength.dark))
+        }
+        let normal = isSage ? Self.pinned(BrandPalette.nowWash) : wash(Self.nowWashStrength.normal)
+        let increased = wash(Self.nowWashStrength.increased)
+        return .increasedContrast(light: normal.light, dark: normal.dark, increasedLight: increased.light, increasedDark: increased.dark)
+    }
+
+    /// The karaoke word: stronger than `nowWash`, and no stronger than primary text still clears AA on.
+    var nowWordWash: ThemeColor {
+        let tint = highlight.appearanceVariants
+        let base = nowWash
+        func wash(over base: (light: RGBA, dark: RGBA), _ strength: (light: Double, dark: Double)) -> (light: RGBA, dark: RGBA) {
+            (
+                tint.light.washing(base.light, upTo: strength.light, keeping: RGBA(0, 0, 0, Self.labelAlpha)),
+                tint.dark.washing(base.dark, upTo: strength.dark, keeping: RGBA(1, 1, 1, Self.labelAlpha))
+            )
+        }
+        let normal = isSage
+            ? Self.pinned(BrandPalette.nowWordWash)
+            : wash(over: base.appearanceVariants, Self.nowWordWashStrength.normal)
+        let increased = wash(over: base.increasedContrastVariants, Self.nowWordWashStrength.increased)
+        return .increasedContrast(light: normal.light, dark: normal.dark, increasedLight: increased.light, increasedDark: increased.dark)
+    }
+
+    /// The playing segment's text: the highlight, moved until it clears AA on the page and on `nowWash`.
+    var highlightInk: ThemeColor {
+        let page = Self.sharedNeutrals.page
+        let now = nowWash
+        let increasedNow = ThemeColor.dynamic(light: now.increasedContrastVariants.light, dark: now.increasedContrastVariants.dark)
+        let normal = isSage
+            ? Self.pinned(BrandPalette.highlightInk)
+            : highlight.legibleText(on: page).legibleText(on: now).appearanceVariants
+        let increased = highlight.legibleText(on: page).legibleText(on: increasedNow).appearanceVariants
+        return .increasedContrast(light: normal.light, dark: normal.dark, increasedLight: increased.light, increasedDark: increased.dark)
+    }
+
+    private static func pinned(_ pair: BrandPalette.Pair) -> (light: RGBA, dark: RGBA) {
+        (RGBA(pair.light), RGBA(pair.dark))
+    }
 }
 
 extension ThemeColor {
@@ -355,12 +493,18 @@ extension ThemeColor {
     /// The light and dark values behind this color; a system color answers with one value for both.
     var appearanceVariants: (light: RGBA, dark: RGBA) {
         switch self {
-        case .dynamic(let light, let dark):
+        case .dynamic(let light, let dark), .increasedContrast(let light, let dark, _, _):
             return (light, dark)
         case .system(let semantic):
             let resolved = RGBA(semantic.color)
             return (resolved, resolved)
         }
+    }
+
+    /// The values Increase Contrast draws; a color with none of its own answers with `appearanceVariants`.
+    var increasedContrastVariants: (light: RGBA, dark: RGBA) {
+        guard case .increasedContrast(_, _, let light, let dark) = self else { return appearanceVariants }
+        return (light, dark)
     }
 
     /// Below this RGB chroma a colour reads as grey, not a tint — Mono 0.035–0.047, Sage ink 0.110–0.129.
@@ -382,6 +526,11 @@ extension ThemeColor {
             return self
         case .dynamic(let light, let dark):
             return .dynamic(light: legible(light), dark: legible(dark))
+        case .increasedContrast(let light, let dark, let increasedLight, let increasedDark):
+            return .increasedContrast(
+                light: legible(light), dark: legible(dark),
+                increasedLight: legible(increasedLight), increasedDark: legible(increasedDark)
+            )
         }
     }
 }
@@ -425,7 +574,7 @@ enum ThemePreset: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var accent: ThemeColor {
         switch self {
-        case .sage: return .dynamic(light: RGBA(0.36, 0.53, 0.42), dark: RGBA(0.55, 0.72, 0.60))
+        case .sage: return .brand(BrandPalette.accent)
         case .slate: return .dynamic(light: RGBA(0.33, 0.45, 0.62), dark: RGBA(0.52, 0.64, 0.80))
         case .terracotta: return .dynamic(light: RGBA(0.78, 0.42, 0.25), dark: RGBA(0.93, 0.58, 0.41))
         case .blue: return .uniform(RGBA(0.20, 0.49, 0.96))
@@ -461,6 +610,10 @@ enum ThemeSelection: Equatable, Sendable {
 }
 
 extension RGBA {
+    init(_ shade: BrandPalette.Shade) {
+        self.init(shade.r, shade.g, shade.b, shade.a)
+    }
+
     init(_ color: Color) {
         let ns = NSColor(color).usingColorSpace(.sRGB) ?? .black
         self.init(Double(ns.redComponent), Double(ns.greenComponent), Double(ns.blueComponent), Double(ns.alphaComponent))
@@ -472,7 +625,7 @@ extension ThemeColor {
     var editableColor: Color {
         switch self {
         case .system(let semantic): return semantic.color
-        case .dynamic(let light, _): return Color(nsColor: light.nsColor)
+        case .dynamic(let light, _), .increasedContrast(let light, _, _, _): return Color(nsColor: light.nsColor)
         }
     }
 
@@ -480,7 +633,8 @@ extension ThemeColor {
     func editableColor(dark: Bool) -> Color {
         switch self {
         case .system(let semantic): return semantic.color
-        case .dynamic(let light, let darkVariant): return Color(nsColor: (dark ? darkVariant : light).nsColor)
+        case .dynamic(let light, let darkVariant), .increasedContrast(let light, let darkVariant, _, _):
+            return Color(nsColor: (dark ? darkVariant : light).nsColor)
         }
     }
 }

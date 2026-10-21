@@ -186,6 +186,19 @@ struct ThemePaletteTests {
         #expect(palette.danger == ThemePalette.sharedNeutrals.danger)
     }
 
+    /// What the build before the Increase Contrast case wrote to the defaults; a user's palette has to keep decoding.
+    @Test("a custom palette saved before the Increase Contrast case still decodes")
+    func palettesSavedBeforeIncreasedContrastDecode() throws {
+        let saved = #"{"accent":{"dynamic":{"dark":{"a":1,"b":0.6,"g":0.4,"r":0.2},"light":{"a":1,"b":0.6,"g":0.4,"r":0.2}}},"canvas":{"dynamic":{"dark":{"a":1,"b":0.098,"g":0.098,"r":0.098},"light":{"a":1,"b":0.97,"g":0.972,"r":0.972}}},"danger":{"dynamic":{"dark":{"a":1,"b":0.271,"g":0.259,"r":1},"light":{"a":1,"b":0.235,"g":0.22,"r":1}}},"divider":{"dynamic":{"dark":{"a":0.08,"b":1,"g":1,"r":1},"light":{"a":0.08,"b":0,"g":0,"r":0}}},"success":{"dynamic":{"dark":{"a":1,"b":0.42,"g":0.74,"r":0.32},"light":{"a":1,"b":0.42,"g":0.74,"r":0.32}}},"surface":{"dynamic":{"dark":{"a":1,"b":0.157,"g":0.157,"r":0.157},"light":{"a":1,"b":1,"g":1,"r":1}}},"surfaceElevated":{"dynamic":{"dark":{"a":1,"b":0.196,"g":0.196,"r":0.196},"light":{"a":1,"b":0.945,"g":0.945,"r":0.945}}},"textPrimary":{"system":{"_0":"primary"}},"textSecondary":{"dynamic":{"dark":{"a":1,"b":0.63,"g":0.63,"r":0.63},"light":{"a":1,"b":0.412,"g":0.412,"r":0.412}}},"warning":{"dynamic":{"dark":{"a":1,"b":0.2,"g":0.66,"r":0.95},"light":{"a":1,"b":0.2,"g":0.66,"r":0.95}}}}"#
+        let palette = try JSONDecoder().decode(ThemePalette.self, from: Data(saved.utf8))
+        #expect(palette.accent == .uniform(RGBA(0.2, 0.4, 0.6)))
+        #expect(palette.textPrimary == .system(.primary))
+        #expect(palette.divider == .dynamic(light: RGBA(0, 0, 0, 0.08), dark: RGBA(1, 1, 1, 0.08)))
+
+        let preset = ThemePreset.slate.palette
+        #expect(try JSONDecoder().decode(ThemePalette.self, from: JSONEncoder().encode(preset)) == preset)
+    }
+
     @Test("a custom palette seeded from a preset keeps the divider's and primary text's transparency")
     func seededPaletteKeepsAlpha() {
         let preset = ThemePreset.slate.palette

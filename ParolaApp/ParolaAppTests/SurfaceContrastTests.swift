@@ -302,6 +302,61 @@ struct SurfaceContrastTests {
         }
     }
 
+    /// Every new ink on the backdrop it is drawn on, with the values Increase Contrast draws as well as the normal ones.
+    @Test("the transcript inks clear their targets for every preset, in both appearances and under Increase Contrast",
+          arguments: ThemePreset.allCases)
+    func transcriptInksClearTheirTargets(preset: ThemePreset) throws {
+        let palette = preset.palette
+        let neutrals = ThemePalette.sharedNeutrals
+        let primary = try Self.primaryInk(palette)
+        let secondary = try #require(Self.pair(neutrals.textSecondary))
+        let liveTail = try #require(Self.pair(.brand(BrandPalette.liveTail)))
+
+        func drawn(_ label: RGBA, on fill: RGBA) -> RGBA { fill.blended(toward: label, amount: label.a) }
+
+        let states: [(String, (ThemeColor) -> (light: RGBA, dark: RGBA))] = [
+            ("normal", { $0.appearanceVariants }),
+            ("increased contrast", { $0.increasedContrastVariants }),
+        ]
+        for (state, pick) in states {
+            let page = pick(neutrals.page)
+            let band = pick(neutrals.band)
+            let now = pick(palette.nowWash)
+            let word = pick(palette.nowWordWash)
+            let ink = pick(palette.highlightInk)
+            let match = pick(neutrals.findMatch)
+            for (scheme, label, backdrops) in [
+                ("light", primary.light, (page.light, band.light, now.light, word.light, ink.light, match.light, secondary.light, liveTail.light)),
+                ("dark", primary.dark, (page.dark, band.dark, now.dark, word.dark, ink.dark, match.dark, secondary.dark, liveTail.dark)),
+            ] {
+                let (page, band, now, word, ink, match, secondary, liveTail) = backdrops
+                let site = "\(preset.rawValue) \(scheme), \(state)"
+                #expect(ink.contrast(against: page) >= Self.minimum, "highlightInk on the page, \(site)")
+                #expect(ink.contrast(against: now) >= Self.minimum, "highlightInk on the current row, \(site)")
+                #expect(drawn(label, on: now).contrast(against: now) >= Self.minimum, "primary on the current row, \(site)")
+                #expect(drawn(label, on: word).contrast(against: word) >= Self.minimum, "primary on the karaoke word, \(site)")
+                #expect(word != now, "the karaoke word stays stronger than its row, \(site)")
+                #expect(drawn(label, on: match).contrast(against: match) >= Self.minimum, "primary on a Find match, \(site)")
+                #expect(secondary.contrast(against: page) >= Self.minimum, "secondary on the page, \(site)")
+                #expect(secondary.contrast(against: band) >= Self.minimum, "secondary on the band, \(site)")
+                #expect(liveTail.contrast(against: page) >= Self.minimum, "live tail on the page, \(site)")
+            }
+        }
+
+        let yellow = BrandPalette.findYellow
+        let current = RGBA(BrandPalette.findInk)
+        #expect(current.contrast(against: RGBA(yellow.light)) >= Self.minimum, "near-black on the current match, light")
+        #expect(current.contrast(against: RGBA(yellow.dark)) >= Self.minimum, "near-black on the current match, dark")
+        for (name, appearance, shade) in [("light", NSAppearance.Name.aqua, yellow.light), ("dark", .darkAqua, yellow.dark)] {
+            var system = RGBA(0, 0, 0)
+            try #require(NSAppearance(named: appearance)).performAsCurrentDrawingAppearance {
+                system = RGBA(Color(nsColor: .systemYellow))
+            }
+            #expect(abs(system.r - shade.r) < 0.02 && abs(system.g - shade.g) < 0.02 && abs(system.b - shade.b) < 0.02,
+                    "Find's yellow still is the system yellow, \(name)")
+        }
+    }
+
     @Test("accent ink leaves an accent that already clears AA alone")
     func accentInkKeepsLegibleAccents() {
         let dark = RGBA(0.1, 0.1, 0.1)
