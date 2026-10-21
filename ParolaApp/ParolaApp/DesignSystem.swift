@@ -292,6 +292,21 @@ enum DS {
 
     static let speakerPalette: [SwiftUI.Color] = speakerTints.map(\.color)
 
+    /// The same choice `speakerColor` makes, as the theme colour an avatar derives its fills from.
+    static func speakerTint(for label: String, colorIndex: Int?) -> ThemeColor {
+        if let colorIndex, speakerTints.indices.contains(colorIndex) { return speakerTints[colorIndex] }
+        return speakerTints[speakerHashIndex(for: label)]
+    }
+
+    private static func speakerHashIndex(for label: String) -> Int {
+        let key = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        var hash: UInt64 = 0xcbf29ce484222325
+        for scalar in key.unicodeScalars {
+            hash = (hash ^ UInt64(scalar.value)) &* 0x100000001b3
+        }
+        return Int(hash % UInt64(speakerTints.count))
+    }
+
     /// A `List` fills a selected row with the accent only while it holds focus; anywhere else the selection is a grey wash.
     static func onAccent(isSelected: Bool, prominence: BackgroundProminence) -> Bool {
         isSelected && prominence == .increased
@@ -364,13 +379,7 @@ enum DS {
     }
 
     static func speakerColor(for label: String) -> SwiftUI.Color {
-        let key = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        var hash: UInt64 = 0xcbf29ce484222325
-        for scalar in key.unicodeScalars {
-            hash = (hash ^ UInt64(scalar.value)) &* 0x100000001b3
-        }
-        let idx = Int(hash % UInt64(speakerPalette.count))
-        return speakerPalette[idx]
+        speakerPalette[speakerHashIndex(for: label)]
     }
 }
 

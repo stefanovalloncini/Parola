@@ -4,6 +4,8 @@ struct DSPillButtonStyle: ButtonStyle {
     enum Kind {
         case primary
         case secondary
+        /// A quiet capsule for glass faces: toasts, the HUD, the pill.
+        case quiet
     }
 
     enum Size {
@@ -49,13 +51,13 @@ struct DSPillButtonStyle: ButtonStyle {
                 .onHover { hovering = $0 }
         }
 
-        /// Only the secondary pill fades whole: the primary swaps its pair instead, so neither half thins out.
-        private var dimsWholeView: Bool { kind == .secondary }
+        /// Only the neutral pills fade whole: the primary swaps its pair instead, so neither half thins out.
+        private var dimsWholeView: Bool { kind != .primary }
 
         private var foreground: Color {
             switch kind {
             case .primary: return isEnabled ? DS.Color.onAccent : DSPillButtonStyle.disabledLabel
-            case .secondary: return DS.Color.primaryText
+            case .secondary, .quiet: return DS.Color.primaryText
             }
         }
 
@@ -66,6 +68,8 @@ struct DSPillButtonStyle: ButtonStyle {
                 return isEnabled ? DS.Color.accentFill.opacity(pressed ? 0.85 : 1.0) : DSPillButtonStyle.disabledFill
             case .secondary:
                 return isEnabled && hovering ? DS.Palette.pillFillHover : DS.Color.surfaceElevated
+            case .quiet:
+                return isEnabled && hovering ? DS.Palette.pillFillHover : DS.Palette.pillFill
             }
         }
     }
@@ -138,6 +142,13 @@ struct GlyphButtonStyle: ButtonStyle {
     var tinted: Bool
     /// A toggle that is on rests on this fill and, like a selected row, takes no hover.
     var selectedFill: Color?
+    var form: Form
+
+    enum Form {
+        case rounded
+        /// Transport targets: Now Reading, the media band, controls inside floating faces.
+        case circle
+    }
 
     static let defaultSide: CGFloat = 24
     static let shape = RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
@@ -146,16 +157,18 @@ struct GlyphButtonStyle: ButtonStyle {
         width: CGFloat = GlyphButtonStyle.defaultSide,
         height: CGFloat = GlyphButtonStyle.defaultSide,
         tinted: Bool = false,
-        selectedFill: Color? = nil
+        selectedFill: Color? = nil,
+        form: Form = .rounded
     ) {
         self.width = width
         self.height = height
         self.tinted = tinted
         self.selectedFill = selectedFill
+        self.form = form
     }
 
-    init(side: CGFloat, tinted: Bool = false) {
-        self.init(width: side, height: side, tinted: tinted)
+    init(side: CGFloat, tinted: Bool = false, form: Form = .rounded) {
+        self.init(width: side, height: side, tinted: tinted, form: form)
     }
 
     func makeBody(configuration: Configuration) -> some View {
@@ -169,6 +182,10 @@ struct GlyphButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
+        private var highlight: AnyShape {
+            style.form == .circle ? AnyShape(Circle()) : AnyShape(GlyphButtonStyle.shape)
+        }
+
         var body: some View {
             let appearance = GlyphButtonAppearance(
                 hovered: hovering,
@@ -179,9 +196,9 @@ struct GlyphButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(style.tinted ? AnyShapeStyle(.tint) : AnyShapeStyle(.foreground))
                 .frame(width: style.width, height: style.height)
-                .background(GlyphButtonStyle.shape.fill(appearance.fill))
+                .background(highlight.fill(appearance.fill))
                 .opacity(appearance.opacity)
-                .contentShape(Rectangle())
+                .contentShape(style.form == .circle ? AnyShape(Circle()) : AnyShape(Rectangle()))
                 .rowStateAnimation(hovering)
                 .onHover { hovering = $0 }
         }

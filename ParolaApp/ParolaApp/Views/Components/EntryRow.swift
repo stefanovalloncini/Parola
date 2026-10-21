@@ -295,7 +295,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
                 .accessibilityLabel(Text(verbatim: display.spokenDuration ?? ""))
                 .accessibilityHidden(display.duration == nil)
             if titleAccessory != nil {
-                Color.clear.frame(width: RowMenuSlot.width, height: 1)
+                Color.clear.frame(width: RowActionSlot.width, height: 1)
             }
         }
         .overlay(alignment: .trailing) { titleAccessory }

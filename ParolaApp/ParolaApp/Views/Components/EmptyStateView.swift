@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one empty-state layout every route uses: the system's, with pill actions.
+/// The one empty-state layout every route uses: the system's, with pill actions, set above the middle where the eye lands.
 struct EmptyStateView<Actions: View>: View {
     let systemImage: String
     let title: LocalizedStringKey
@@ -22,20 +22,56 @@ struct EmptyStateView<Actions: View>: View {
     }
 
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            if let message {
-                Text(message)
-            }
-        } actions: {
-            if hasActions {
-                // Wrapping rather than squeezing: two pills can overrun a narrow pane in Italian.
-                CentredFlow(spacing: DS.Spacing.small) {
-                    actions
+        OpticalCentre {
+            ContentUnavailableView {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: systemImage)
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
+            } description: {
+                if let message {
+                    Text(message)
+                }
+            } actions: {
+                if hasActions {
+                    EmptyStateActions { actions }
                 }
             }
         }
+    }
+}
+
+/// One row while the actions fit in 420 pt, else stacked; Italian can run a pill past that.
+private struct EmptyStateActions<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DS.Spacing.small) { content }
+            VStack(spacing: DS.Spacing.small) { content }
+        }
+        .frame(maxWidth: 420)
+    }
+}
+
+/// Splits the free space around its content 2 : 3, so the block lands near 42 % down instead of at the middle.
+struct OpticalCentre: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let natural = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: proposal.width ?? natural.width, height: proposal.height ?? natural.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let content = subviews.first else { return }
+        let size = content.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        let free = max(0, bounds.height - size.height)
+        content.place(
+            at: CGPoint(x: bounds.midX, y: bounds.minY + free * 2 / 5),
+            anchor: .top,
+            proposal: ProposedViewSize(width: bounds.width, height: size.height)
+        )
     }
 }
 

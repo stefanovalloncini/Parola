@@ -94,11 +94,16 @@ struct TypeScaleTests {
         #expect(DS.Spacing.transcriptLeadingCompact > 0)
     }
 
-    @Test("a section caption is the caption tier, not a one-off")
-    func sectionCaptionUsesTheCaptionTier() {
-        let caption = NSHostingView(rootView: SectionCaption("Library"))
-        let reference = NSHostingView(rootView: Text(verbatim: "LIBRARY").font(DS.Font.caption).tracking(0.6))
-        #expect(caption.fittingSize.height == reference.fittingSize.height)
-        #expect(abs(caption.fittingSize.width - reference.fittingSize.width) < 0.5)
+    @Test("a section caption is the section-header tier and a nested one the caption tier, neither uppercased")
+    func sectionCaptionLevels() {
+        func size(_ view: some View) -> CGSize { NSHostingView(rootView: view).fittingSize }
+        let section = size(SectionCaption("Library"))
+        let reference = size(Text(verbatim: "Library").font(DS.Font.sectionHeader))
+        #expect(abs(section.width - reference.width) < 0.5)
+        #expect(section.height == reference.height)
+        let nested = size(SectionCaption("Library", level: .nested))
+        let nestedReference = size(Text(verbatim: "Library").font(DS.Font.caption))
+        #expect(abs(nested.width - nestedReference.width) < 0.5)
+        #expect(nested.height == nestedReference.height)
     }
 }

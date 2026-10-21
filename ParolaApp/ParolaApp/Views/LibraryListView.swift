@@ -652,32 +652,6 @@ private struct LibraryBrowseList: View, Equatable {
     }
 }
 
-/// The page's name and count in the toolbar's centre once the big title has scrolled off; it fades with the title's return.
-struct CompactPageTitle: View {
-    let title: String
-    let count: Int
-    /// A binding, so the scroll threshold invalidates this leaf and not the page that owns the flag.
-    @Binding var isShown: Bool
-    /// True under search results, where the browse list is covered and its title would read over them.
-    let hidden: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    nonisolated static func isVisible(shown: Bool, hidden: Bool) -> Bool { shown && !hidden }
-
-    private var visible: Bool { Self.isVisible(shown: isShown, hidden: hidden) }
-
-    var body: some View {
-        Text(verbatim: "\(title) · \(AppFormat.integer(count))")
-            .font(DS.Font.heading)
-            .foregroundStyle(DS.Color.primaryText)
-            .lineLimit(1)
-            .opacity(visible ? 1 : 0)
-            .animation(reduceMotion ? nil : DS.Motion.route, value: visible)
-            .accessibilityHidden(!visible)
-    }
-}
-
 /// Its own view, so a phase change repaints the banner and never the rows under it.
 struct LibraryFailureBanner: View {
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".

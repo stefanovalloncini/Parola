@@ -4,6 +4,7 @@ import ParolaCore
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var windowUndoManager
+    @State private var pageDrawsItsTop = false
 
     var body: some View {
         Group {
@@ -19,6 +20,7 @@ struct ContentView: View {
         }
         .modifier(HideToolbarTitleIfAvailable())
         .toolbarBackgroundVisibility(toolbarBackground, for: .windowToolbar)
+        .onPreferenceChange(HeaderBandPageKey.self) { pageDrawsItsTop = $0 }
         .animation(.smooth(duration: 0.35), value: model.introduction.isPresented)
         .background(MainWindowReporter(model: model))
         .background(LinkPasteInstaller(model: model))
@@ -28,9 +30,9 @@ struct ContentView: View {
         .axBranch("App")
     }
 
-    /// A solid band keeps scrolled text from showing behind the toolbar's glass; the Stage and the introduction draw their own top.
+    /// A solid band keeps scrolled text from showing behind the toolbar's glass; the Stage and the introduction draw their own top, and so does a page that opted into the header band.
     private var toolbarBackground: Visibility {
-        model.introduction.isPresented || model.route == .recording ? .hidden : .visible
+        model.introduction.isPresented || model.route == .recording || pageDrawsItsTop ? .hidden : .visible
     }
 
     private var home: some View {
@@ -39,6 +41,7 @@ struct ContentView: View {
         } detail: {
             ContentRoutes()
                 .scrollEdgeEffectStyle(.hard, for: .top)
+                .headerBand()
                 .toolbar { ContentToolbar() }
                 .background(ToolbarFitProbe())
         }

@@ -162,15 +162,7 @@ struct ModelEngineIcon: View {
     let engineID: EngineID
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .fill(Self.tint(for: engineID).opacity(0.15))
-            Image(systemName: Self.symbol(for: engineID))
-                .font(DS.Font.heading)
-                .foregroundStyle(Self.tint(for: engineID))
-        }
-        .frame(width: 34, height: 34)
-        .accessibilityHidden(true)
+        TintedIconChip(symbol: Self.symbol(for: engineID), tint: Self.tint(for: engineID), side: 34)
     }
 
     static func symbol(for engineID: EngineID) -> String {

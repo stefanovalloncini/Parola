@@ -460,7 +460,7 @@ extension LibraryListRow {
                 .transition(.opacity)
             }
         }
-        .frame(width: RowMenuSlot.width, height: RowMenuSlot.height)
+        .frame(width: RowActionSlot.width, height: RowActionSlot.height)
         .animation(reduceMotion ? nil : DS.Motion.rowState, value: isHovered)
     }
 }
@@ -482,12 +482,6 @@ struct LibraryRowActionButtons: View {
     }
 }
 
-/// The room a row keeps on its title line for the menu button.
-enum RowMenuSlot {
-    static let width: CGFloat = 28
-    static let height: CGFloat = 20
-}
-
 /// The row's own right-click menu, one click away while the pointer is over it.
 struct RowMenuButton<Items: View>: View {
     let isSelected: Bool
@@ -498,11 +492,7 @@ struct RowMenuButton<Items: View>: View {
 
     var body: some View {
         Menu(content: items) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.primaryText)
-                .frame(width: RowMenuSlot.width, height: RowMenuSlot.height)
-                .background(Capsule().fill(onAccent ? DS.Color.onAccentWash : DS.Palette.pillFill))
+            RowActionGlyph(systemImage: "ellipsis", onAccent: onAccent)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

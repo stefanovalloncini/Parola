@@ -1,25 +1,31 @@
 import SwiftUI
 
-/// The take's light where a colour alone would carry its state: a pause sign while it pauses, else the recording dot.
+/// The take's light, one lamp wherever its state shows: a red dot while it records, a grey one while it starts or finishes, a pause sign while it pauses, a warning sign once it stopped.
 struct TakeLight: View {
     let take: RecordingSession
     var pulsesFrom: Date?
 
     nonisolated static let pauseSymbol = "pause.fill"
+    nonisolated static let stoppedSymbol = "exclamationmark.triangle.fill"
 
     /// The sign drawn in the dot's place; nil while the dot shows.
     nonisolated static func symbol(for take: RecordingSession) -> String? {
-        take.isPaused ? pauseSymbol : nil
+        switch TakeRemote.lamp(for: take) {
+        case .paused: pauseSymbol
+        case .stopped: stoppedSymbol
+        case .recording, .waiting: nil
+        }
     }
 
     var body: some View {
+        let lamp = TakeRemote.lamp(for: take)
         if let symbol = Self.symbol(for: take) {
             Image(systemName: symbol)
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(TakeRemote.Lamp.paused.tint.color)
+                .foregroundStyle(lamp.tint.color)
                 .accessibilityHidden(true)
         } else {
-            RecDot(color: TakeRemote.lamp(for: take).tint.color, pulsesFrom: pulsesFrom)
+            RecDot(color: lamp.tint.color, pulsesFrom: pulsesFrom)
         }
     }
 }

@@ -271,7 +271,6 @@ private struct ReadingPill: View {
     let metrics: ReadingFollowMetrics
 
     @Environment(AppModel.self) private var model
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shows = ReadingFollowRules.pillShows(
@@ -289,13 +288,6 @@ private struct ReadingPill: View {
                     .font(DS.Font.bodyStrong)
             }
             .buttonStyle(GlassCapsuleButtonStyle(height: 32, horizontalPadding: DS.Spacing.medium))
-            .overlay {
-                if contrast == .increased {
-                    Capsule()
-                        .strokeBorder(.primary.opacity(0.5), lineWidth: 1)
-                        .accessibilityHidden(true)
-                }
-            }
             .padding(.bottom, DS.Spacing.regular)
             .transition(.opacity)
             .accessibilityLabel("Back to reading")

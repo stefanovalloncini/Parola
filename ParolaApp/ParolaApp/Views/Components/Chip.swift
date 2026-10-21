@@ -187,3 +187,73 @@ private struct SelectedTrait: ViewModifier {
         content.accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
+
+/// A chip that opens a menu narrowing a list. Idle it is a quiet capsule; once it narrows, it shows its value on the accent wash.
+struct FilterChipStyle: ButtonStyle {
+    var isActive = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Chrome(configuration: configuration, isActive: isActive)
+    }
+
+    private struct Chrome: View {
+        let configuration: Configuration
+        let isActive: Bool
+
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.colorSchemeContrast) private var contrast
+        @State private var hovering = false
+
+        var body: some View {
+            HStack(spacing: DS.Spacing.tight) {
+                configuration.label
+                    .font(DS.Font.secondary.weight(.medium))
+                    .foregroundStyle(isActive ? DS.Color.accentInk : DS.Color.primaryText.opacity(0.85))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(isActive ? DS.Color.accentInk : DS.Color.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            .background(Capsule(style: .continuous).fill(fill))
+            .overlay(Capsule(style: .continuous).strokeBorder(border.color, lineWidth: border.width))
+            .contentShape(Capsule(style: .continuous))
+            .contentShape(.focusEffect, Capsule(style: .continuous))
+            .opacity(isEnabled ? 1 : DS.Opacity.disabled)
+            .rowStateAnimation(FilterChipState(active: isActive, lit: lit))
+            .onHover { hovering = $0 }
+        }
+
+        private var lit: Bool { configuration.isPressed || (isEnabled && hovering) }
+
+        private var fill: Color {
+            if isActive { return DS.Color.accentWash }
+            return lit ? DS.Palette.pillFillHover : DS.Palette.pillFill
+        }
+
+        private var border: (color: Color, width: CGFloat) {
+            switch (isActive, contrast == .increased) {
+            case (true, true): (DS.Color.accentInk, 1)
+            case (true, false): (DS.Color.accent.opacity(0.35), 0.5)
+            case (false, true): (DS.Color.primaryText.opacity(0.25), 0.5)
+            case (false, false): (.clear, 0)
+            }
+        }
+    }
+}
+
+private struct FilterChipState: Equatable {
+    var active: Bool
+    var lit: Bool
+}
+
+extension View {
+    /// A menu drawn as a filter chip; the chip draws its own chevron, so the menu's is hidden.
+    func filterChip(isActive: Bool = false) -> some View {
+        menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(FilterChipStyle(isActive: isActive))
+            .fixedSize()
+    }
+}
