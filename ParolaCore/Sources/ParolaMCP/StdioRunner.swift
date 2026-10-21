@@ -65,7 +65,7 @@ public enum StdioRunner {
     /// Keeps a private copy of `stdoutFD` for protocol frames and points `stdoutFD` at `stderrFD`, so whatever else prints lands on stderr; nil when a descriptor call fails.
     static func divertStdout(_ stdoutFD: Int32 = STDOUT_FILENO, to stderrFD: Int32 = STDERR_FILENO) -> Int32? {
         fflush(stdout)
-        let protocolFD = dup(stdoutFD)
+        let protocolFD = fcntl(stdoutFD, F_DUPFD_CLOEXEC, 0)
         guard protocolFD >= 0 else { return nil }
         guard dup2(stderrFD, stdoutFD) >= 0 else {
             close(protocolFD)
