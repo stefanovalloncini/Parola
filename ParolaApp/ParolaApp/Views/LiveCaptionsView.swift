@@ -3,9 +3,9 @@ import ParolaCore
 
 struct LiveCaptionsView: View {
     @Bindable var controller: LiveCaptionsController
-    @AppStorage("liveCaptions.opacity", store: DefaultsStore.current) private var opacity: Double = 1.0
+    @AppStorage(SettingKey.liveCaptionsOpacity.rawValue, store: DefaultsStore.current) private var opacity: Double = SettingKey.liveCaptionsOpacity.defaultDouble
     // Fixed pt by design: the caption overlay has its own user size control (context menu → Caption size).
-    @AppStorage("liveCaptions.fontSize", store: DefaultsStore.current) private var fontSize: Double = 22
+    @AppStorage(SettingKey.liveCaptionsFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.liveCaptionsFontSize.defaultDouble
 
     private static let horizontalInset: CGFloat = 22
     private static let verticalInset: CGFloat = 18

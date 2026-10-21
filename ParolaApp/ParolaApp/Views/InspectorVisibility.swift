@@ -4,8 +4,8 @@ import Foundation
 enum InspectorVisibility {
     static let preferenceKey = "inspectorVisible"
     static let forcedAtNarrowWidthKey = "inspectorForcedAtNarrowWidth"
-    static let detailsExpandedKey = "inspectorDetailsExpanded"
-    static let insightsExpandedKey = "inspectorInsightsExpanded"
+    static let detailsExpandedKey = SettingKey.inspectorDetailsExpanded.rawValue
+    static let insightsExpandedKey = SettingKey.inspectorInsightsExpanded.rawValue
 
     static func isVisible(preference: Bool, forcedAtNarrowWidth: Bool, isNarrow: Bool) -> Bool {
         isNarrow ? forcedAtNarrowWidth : preference

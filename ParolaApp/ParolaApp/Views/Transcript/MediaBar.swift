@@ -51,7 +51,7 @@ struct PlaybackSkipButton: View {
 
 struct MediaBar: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("playbackRate", store: DefaultsStore.current) private var playbackRate: Double = 1.0
+    @AppStorage(SettingKey.playbackRate.rawValue, store: DefaultsStore.current) private var playbackRate: Double = SettingKey.playbackRate.defaultDouble
     @State private var scrubbingTo: Double?
 
     var body: some View {

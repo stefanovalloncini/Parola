@@ -4,7 +4,7 @@ struct PresenterCaptionsView: View {
     @Bindable var controller: LiveCaptionsController
     let onClose: () -> Void
 
-    @AppStorage("presenter.fontSize", store: DefaultsStore.current) private var fontSize: Double = 96
+    @AppStorage(SettingKey.presenterFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.presenterFontSize.defaultDouble
     private static let closeGlyphSize: CGFloat = 28
     @State private var hovering = false
 

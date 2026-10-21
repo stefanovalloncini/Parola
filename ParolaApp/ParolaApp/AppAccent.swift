@@ -18,5 +18,5 @@ enum AppAccent: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static let storageKey = "appAccentColor"
+    static let storageKey = SettingKey.appAccentColor.rawValue
 }

@@ -4,7 +4,7 @@ import Foundation
 /// Puts the dictation HUD where its style places it, or where the user dragged it, per style, as the recording pill remembers its spot.
 @MainActor
 final class DictationHUDPositioner {
-    nonisolated static let spotsKey = "dictationHUDSpots"
+    nonisolated static let spotsKey = SettingKey.dictationHUDSpots.rawValue
 
     private let defaults: UserDefaults
     private let screens: @MainActor () -> [NSRect]
@@ -51,7 +51,7 @@ final class DictationHUDPositioner {
         var spots = storedSpots
         let spot = DictationHUDPlacement.spot(of: frame, style: style)
         spots[style.rawValue] = [spot.x, spot.y]
-        defaults.set(spots, forKey: Self.spotsKey)
+        defaults.set(spots, for: .dictationHUDSpots)
     }
 
     private func spot(for style: DictationIndicatorStyle) -> NSPoint? {

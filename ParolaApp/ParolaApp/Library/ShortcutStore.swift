@@ -21,10 +21,10 @@ enum LibraryPageShortcuts: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class ShortcutStore {
-    nonisolated static let listKey = "libraryShortcuts"
-    nonisolated static let sidebarKey = "shortcutsInSidebar"
-    nonisolated static let libraryPageKey = "shortcutsOnLibraryPage"
-    nonisolated static let collapsedKey = "shortcutsSidebarCollapsed"
+    nonisolated static let listKey = SettingKey.libraryShortcuts.rawValue
+    nonisolated static let sidebarKey = SettingKey.shortcutsInSidebar.rawValue
+    nonisolated static let libraryPageKey = SettingKey.shortcutsOnLibraryPage.rawValue
+    nonisolated static let collapsedKey = SettingKey.shortcutsSidebarCollapsed.rawValue
 
     private(set) var meetingApps: [LibraryShortcut] = []
     private(set) var meetingAppsLoaded = false
@@ -50,10 +50,10 @@ final class ShortcutStore {
     }
 
     func reload() {
-        stored = defaults.string(forKey: Self.listKey).flatMap(LibraryShortcut.decode)
-        inSidebar = defaults.object(forKey: Self.sidebarKey) as? Bool ?? true
-        libraryPage = defaults.string(forKey: Self.libraryPageKey).flatMap(LibraryPageShortcuts.init) ?? .whenSidebarHidden
-        collapsedChoice = defaults.object(forKey: Self.collapsedKey) as? Bool
+        stored = defaults.string(forKey: SettingKey.libraryShortcuts.rawValue).flatMap(LibraryShortcut.decode)
+        inSidebar = defaults.bool(.shortcutsInSidebar)
+        libraryPage = LibraryPageShortcuts(rawValue: defaults.string(.shortcutsOnLibraryPage)) ?? .whenSidebarHidden
+        collapsedChoice = defaults.object(forKey: SettingKey.shortcutsSidebarCollapsed.rawValue) as? Bool
     }
 
     // MARK: - Meeting apps
@@ -138,7 +138,7 @@ final class ShortcutStore {
         for shortcut in list {
             if let bundleID = shortcut.bundleID, appNames[bundleID] == nil, let name = shortcut.appName { appNames[bundleID] = name }
         }
-        if let text = LibraryShortcut.encode(list) { defaults.set(text, forKey: Self.listKey) }
+        if let text = LibraryShortcut.encode(list) { defaults.set(text, for: .libraryShortcuts) }
     }
 
     // MARK: - Where they show
@@ -146,18 +146,18 @@ final class ShortcutStore {
     func setInSidebar(_ shown: Bool) {
         guard shown != inSidebar else { return }
         inSidebar = shown
-        defaults.set(shown, forKey: Self.sidebarKey)
+        defaults.set(shown, for: .shortcutsInSidebar)
     }
 
     func setLibraryPage(_ placement: LibraryPageShortcuts) {
         guard placement != libraryPage else { return }
         libraryPage = placement
-        defaults.set(placement.rawValue, forKey: Self.libraryPageKey)
+        defaults.set(placement.rawValue, for: .shortcutsOnLibraryPage)
     }
 
     func setCollapsed(_ collapsed: Bool) {
         collapsedChoice = collapsed
-        defaults.set(collapsed, forKey: Self.collapsedKey)
+        defaults.set(collapsed, for: .shortcutsSidebarCollapsed)
     }
 
     var showsInSidebar: Bool { inSidebar && !items.isEmpty }

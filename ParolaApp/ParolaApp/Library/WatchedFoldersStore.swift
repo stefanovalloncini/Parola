@@ -536,7 +536,7 @@ final class WatchedFoldersStore {
     }
 
     private func load() {
-        guard let data = defaults.data(forKey: "watchedFolders") else { return }
+        guard let data = defaults.data(forKey: SettingKey.watchedFolders.rawValue) else { return }
         if let stored = try? JSONDecoder().decode([WatchedFolder].self, from: data) {
             folders = stored
         }
@@ -544,7 +544,7 @@ final class WatchedFoldersStore {
 
     private func save() {
         if let data = try? JSONEncoder().encode(folders) {
-            defaults.set(data, forKey: "watchedFolders")
+            defaults.set(data, for: .watchedFolders)
         }
     }
 

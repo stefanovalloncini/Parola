@@ -22,7 +22,7 @@ final class MeetingDetector {
 
     var isEnabled: Bool {
         didSet {
-            DefaultsStore.current.set(isEnabled, forKey: Self.defaultsKey)
+            DefaultsStore.current.set(isEnabled, for: .meetingDetectorEnabled)
             if oldValue, !isEnabled { onDisabled() }
         }
     }
@@ -37,11 +37,9 @@ final class MeetingDetector {
     @ObservationIgnored private var snoozedApps: Set<String> = []
     @ObservationIgnored private var observerTokens: [NSObjectProtocol] = []
 
-    private static let defaultsKey = "meetingDetectorEnabled"
-
     /// Re-reads the enabled flag after a settings reset or import.
     func reloadFromDefaults() {
-        isEnabled = (DefaultsStore.current.object(forKey: Self.defaultsKey) as? Bool) ?? true
+        isEnabled = DefaultsStore.current.bool(.meetingDetectorEnabled)
     }
 
     init(
@@ -56,7 +54,7 @@ final class MeetingDetector {
         self.onDisabled = onDisabled
         self.clock = clock
         self.runningApps = runningApps
-        self.isEnabled = (DefaultsStore.current.object(forKey: Self.defaultsKey) as? Bool) ?? true
+        self.isEnabled = DefaultsStore.current.bool(.meetingDetectorEnabled)
         startObserving()
     }
 

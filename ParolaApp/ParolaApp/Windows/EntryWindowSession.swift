@@ -51,8 +51,8 @@ final class EntryWindowSession {
     init(entryID: LibraryEntry.ID, model: AppModel) {
         self.entryID = entryID
         self.model = model
-        let stored = model.defaults.object(forKey: "playbackRate") as? Double
-        self.rate = (stored ?? 0) > 0 ? (stored ?? 1) : 1
+        let stored = model.defaults.object(forKey: SettingKey.playbackRate.rawValue) as? Double
+        self.rate = stored.flatMap { $0 > 0 ? $0 : nil } ?? SettingKey.playbackRate.defaultDouble
         // The title the main window's header and the bridge's displayTitle use, so a driver finds it by name.
         self.title = model.libraryEntry(id: entryID)
             .map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: model.showAITitles) }

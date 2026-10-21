@@ -6,8 +6,8 @@ struct TranscriptInspector: View {
     @Environment(AppModel.self) private var model
     @State private var facts = TranscriptFacts()
     @State private var factsTask: Task<Void, Never>?
-    @AppStorage(InspectorVisibility.detailsExpandedKey, store: DefaultsStore.current) private var detailsExpanded = false
-    @AppStorage(InspectorVisibility.insightsExpandedKey, store: DefaultsStore.current) private var insightsExpanded = false
+    @AppStorage(SettingKey.inspectorDetailsExpanded.rawValue, store: DefaultsStore.current) private var detailsExpanded = SettingKey.inspectorDetailsExpanded.defaultBool
+    @AppStorage(SettingKey.inspectorInsightsExpanded.rawValue, store: DefaultsStore.current) private var insightsExpanded = SettingKey.inspectorInsightsExpanded.defaultBool
 
     var body: some View {
         ScrollViewReader { proxy in

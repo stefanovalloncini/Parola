@@ -39,3 +39,11 @@ If the feature plugs into `Transcriber`, `LanguageModel`, or `AudioSource`, the 
 ## Coverage check
 
 `scripts/check-feature-coverage.sh` compares UI elements, `.axLeaf` identifiers, and the command catalog. It also expects a `docs/agent-coverage.md` table mapping leaf ids to commands; that file doesn't exist yet, so strict mode currently fails on it. It runs strict by default and exits non-zero on any miss; pass `--soft` to log warnings without failing (the optional `.githooks/pre-commit` invocation uses that).
+
+## Adding a setting
+
+Every persisted setting is a case of `SettingKey` in `ParolaApp/ParolaApp/SettingKey.swift`.
+
+1. Add the case in its pane's place, and its line in `descriptor`: the value an absent key reads as, the pane that shows it (or `.noPane`, `.dragSpot`, `.notBackedUp`), whether the pane's Reset leaves it alone, and a bridge write when `setSetting` should reach it. The backup, the Reset lists and the bridge's key list follow from that line.
+2. Start the property from `SettingKey.key.defaultBool` (or `defaultInt`, `defaultDouble`, `defaultString`), read it with `defaults.bool(.key)` and its siblings, and store it in the didSet with `defaults.set(value, for: .key)`.
+3. Add the key to the golden lists in `SettingsTableTests`: its pane's keys, the writable keys when it has a bridge write, and the launch defaults.

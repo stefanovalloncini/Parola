@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 @Observable
 final class IntroductionController {
-    static let completionKey = "introductionComplete"
+    static let completionKey = SettingKey.introductionComplete.rawValue
     private static let welcomeKey = "hasSeenWelcome"
 
     let steps: [IntroductionStep]
@@ -48,11 +48,11 @@ final class IntroductionController {
 
         if defaults.object(forKey: Self.completionKey) == nil, defaults.bool(forKey: Self.welcomeKey) {
             self.isComplete = true
-            defaults.set(true, forKey: Self.completionKey)
+            defaults.set(true, for: .introductionComplete)
             // Retiring the old key is what lets Reset ▸ all bring the introduction back for an upgrader.
             defaults.removeObject(forKey: Self.welcomeKey)
         } else {
-            self.isComplete = defaults.bool(forKey: Self.completionKey)
+            self.isComplete = defaults.bool(.introductionComplete)
         }
 
         var opening = steps[0]
@@ -126,12 +126,12 @@ final class IntroductionController {
     func reloadFromDefaults() {
         // A reload landing mid-introduction would drop the engine pick and pull the scene out from under the user.
         guard !isPresented else { return }
-        isComplete = defaults.bool(forKey: Self.completionKey)
+        isComplete = defaults.bool(.introductionComplete)
         selectedEngineID = nil
     }
 
     private func setComplete(_ value: Bool) {
         isComplete = value
-        defaults.set(value, forKey: Self.completionKey)
+        defaults.set(value, for: .introductionComplete)
     }
 }

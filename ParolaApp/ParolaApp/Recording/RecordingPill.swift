@@ -4,7 +4,7 @@ import SwiftUI
 /// The take while Parola is in the background: "● 12:34 ▂▅▇ ■" floating over other apps, dragged wherever the user likes.
 @MainActor
 final class RecordingPill {
-    nonisolated static let originKey = "recordingPillOrigin"
+    nonisolated static let originKey = SettingKey.recordingPillOrigin.rawValue
 
     private weak var model: AppModel?
     private let makesPanel: Bool
@@ -131,7 +131,7 @@ final class RecordingPill {
 
     private func remember() {
         guard !placing, let panel, let model else { return }
-        model.defaults.set([panel.frame.origin.x, panel.frame.origin.y], forKey: Self.originKey)
+        model.defaults.set([panel.frame.origin.x, panel.frame.origin.y], for: .recordingPillOrigin)
     }
 
     private func showParola() {

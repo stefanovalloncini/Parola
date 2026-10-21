@@ -312,7 +312,7 @@ struct EditCommands: View {
 
 struct PlaybackCommands: View {
     @Bindable var model: AppModel
-    @AppStorage("playbackRate", store: DefaultsStore.current) private var mainRate: Double = 1.0
+    @AppStorage(SettingKey.playbackRate.rawValue, store: DefaultsStore.current) private var mainRate: Double = SettingKey.playbackRate.defaultDouble
 
     var body: some View {
         Button(model.keyWindowIsPlaying ? "Pause" : "Play") { model.togglePlayPauseInKeyWindow() }

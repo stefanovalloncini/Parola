@@ -478,13 +478,13 @@ final class ParolaAutomationServer {
     func snapshotState(residentModels: [String] = []) -> AutomationValue {
         guard let model else { return .null }
         let defaults = model.defaults
-        let selectedModel = defaults.string(forKey: "selectedModel") ?? ModelCatalog.defaultModelID()
-        let language = defaults.string(forKey: "selectedLanguageRaw") ?? ""
-        let appTheme = defaults.string(forKey: "appTheme") ?? "system"
-        let themePreset = defaults.string(forKey: "appAccentColor") ?? ThemePreset.defaultPreset.rawValue
-        let themeIsCustom = defaults.bool(forKey: "themeIsCustom")
-        let useStreaming = (defaults.object(forKey: "useStreaming") as? Bool) ?? true
-        let translate = defaults.bool(forKey: "translate")
+        let selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
+        let language = defaults.string(.selectedLanguageRaw)
+        let appTheme = defaults.string(.appTheme)
+        let themePreset = defaults.string(.appAccentColor)
+        let themeIsCustom = defaults.bool(.themeIsCustom)
+        let useStreaming = defaults.bool(.useStreaming)
+        let translate = defaults.bool(.translate)
 
         return .object([
             "phase": .string(Self.phaseName(for: model)),
