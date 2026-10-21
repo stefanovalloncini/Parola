@@ -83,7 +83,8 @@ struct SupertonicRendererTests {
         let pieces = SupertonicRenderer.pieces(of: long, language: "en")
         #expect(pieces.count > 1)
         #expect(pieces.allSatisfy { $0.count <= 70 })
-        #expect(pieces.joined(separator: " ") == long)
+        #expect(pieces.dropLast().allSatisfy { $0.hasSuffix(",") })
+        #expect(pieces.joined(separator: " ").replacingOccurrences(of: ",", with: "") == long)
     }
 
     @Test("Japanese and Korean pieces stay within 57 characters")
@@ -103,7 +104,7 @@ struct SupertonicRendererTests {
         let pieces = SupertonicRenderer.pieces(of: text, language: "hi")
         #expect(pieces.count > 1)
         #expect(pieces.allSatisfy { $0.decomposedStringWithCompatibilityMapping.unicodeScalars.count <= SupertonicRenderer.scalarBudget })
-        #expect(pieces.joined(separator: " ") == text)
+        #expect(pieces.joined(separator: " ").replacingOccurrences(of: ",", with: "") == text)
     }
 
     @Test("pieces with no letter or digit are dropped")
@@ -130,7 +131,7 @@ struct SupertonicRendererTests {
         #expect(chunks.count == rig.backend.calls.count && chunks.count > 1)
         #expect(chunks.allSatisfy { $0.unitID == 7 && $0.sampleRate == 44_100 })
         #expect(rig.backend.calls.allSatisfy { $0.language == "en" && $0.voice == "F1" })
-        #expect(rig.backend.calls.map(\.text).joined(separator: " ") == text)
+        #expect(rig.backend.calls.map(\.text).joined(separator: " ").replacingOccurrences(of: ",", with: "") == text)
         #expect(await rig.host.leaseCount(of: "supertonic-3") == 0)
         #expect(rig.loads.withLock { $0 } == 1)
     }

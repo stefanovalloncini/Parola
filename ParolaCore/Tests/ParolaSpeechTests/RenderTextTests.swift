@@ -69,16 +69,42 @@ struct RenderTextTests {
         #expect(pieces.joined() == url)
     }
 
-    @Test("a clause mark followed by a space wins over a later space")
+    @Test("a clause mark near the even share wins over the space nearest to it")
     func clauseBeforeSpace() {
-        let pieces = RenderText.split("alpha beta, gamma delta epsilon zeta", maxLength: 20)
-        #expect(pieces == ["alpha beta,", "gamma delta epsilon", "zeta"])
+        let pieces = RenderText.split("aaaa bbbb cccc, dddd eeee ffff gggg hhhh", maxLength: 30)
+        #expect(pieces == ["aaaa bbbb cccc,", "dddd eeee ffff gggg hhhh"])
     }
 
     @Test("a comma inside a number is not a clause mark")
     func numberComma() {
         let pieces = RenderText.split("The total came to 1,000,000 dollars today", maxLength: 24)
-        #expect(pieces == ["The total came to", "1,000,000 dollars today"])
+        #expect(pieces == ["The total came to,", "1,000,000 dollars today"])
+    }
+
+    @Test("a text that needs three pieces is cut near thirds, and every piece cut at a space ends with a comma but the last")
+    func balancedCutsEndWithCommas() {
+        let pieces = RenderText.split("one two three four five six seven eight nine ten eleven twelve", maxLength: 30)
+        #expect(pieces == ["one two three four five,", "six seven eight nine,", "ten eleven twelve"])
+        #expect(pieces.allSatisfy { $0.count <= 30 })
+    }
+
+    @Test("a cut after an end mark or a clause mark gets no extra comma, and a hard cut gets none at all")
+    func noCommaWhereTheCutHasOne() {
+        #expect(RenderText.split("aaaa bbbb cccc dddd. eeee ffff gggg hhhh", maxLength: 30) == ["aaaa bbbb cccc dddd.", "eeee ffff gggg hhhh"])
+        #expect(
+            RenderText.split("The first part ends here: and the second goes on a little", maxLength: 40)
+                == ["The first part ends here:", "and the second goes on a little"]
+        )
+        #expect(RenderText.split(String(repeating: "x", count: 25), maxLength: 10) == ["xxxxxxxxxx", "xxxxxxxxxx", "xxxxx"])
+    }
+
+    @Test("a long sentence never ends on a one- or two-word tail")
+    func noShortTail() {
+        let sentence = "The quarterly report shows that revenue grew by twelve percent across all regions in Europe."
+        let pieces = RenderText.split(sentence, maxLength: 70)
+        #expect(pieces.count == 2)
+        #expect(pieces.allSatisfy { $0.count <= 70 })
+        #expect((pieces.last?.split(separator: " ").count ?? 0) >= 4)
     }
 
     @Test("with no mark and no space the cut falls between grapheme clusters", arguments: [
