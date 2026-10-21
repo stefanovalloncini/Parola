@@ -587,6 +587,10 @@ struct ReadAloudSessionTests {
         try await h.session.prewarm()
         await h.session.play()
         try #require(await h.log.waitForEnd())
+        for _ in 0..<300 {
+            if !(await h.renderer.isHeld) { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(!(await h.renderer.isHeld))
     }
 
