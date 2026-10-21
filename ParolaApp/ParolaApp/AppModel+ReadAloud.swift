@@ -27,6 +27,8 @@ enum ReadAloudRefusal: Equatable, Sendable {
     case nothingToRead
     case needsVoice
     case noVoice
+    case introduction
+    case nothingToResume
 }
 
 extension AppModel {
@@ -67,6 +69,7 @@ extension AppModel {
     func readAloud(
         _ request: ReadAloudRequest, using voice: VoiceID? = nil, origin: ReadAloudController.VoicePrompt.Origin = .main
     ) async -> ReadAloudRefusal? {
+        if introduction.isPresented { return .introduction }
         if let blocked = readingBlockedReason { return .blocked(blocked) }
         guard let material = await readingMaterial(for: request.entryID) else {
             return request.entryID == nil ? .noTranscript : .unknownEntry
@@ -267,8 +270,7 @@ extension AppModel {
     @discardableResult
     func resumeReading() async -> ReadAloudRefusal? {
         if let blocked = readingBlockedReason { return .blocked(blocked) }
-        await readAloud.resume()
-        return nil
+        return await readAloud.resume() ? nil : .nothingToResume
     }
 
     func toggleReading() async {

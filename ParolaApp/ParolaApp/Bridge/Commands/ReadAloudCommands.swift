@@ -478,6 +478,10 @@ extension ParolaAutomationServer {
             return .object([key: .bool(false), "reason": .string("needsVoice")])
         case .noVoice:
             return .object([key: .bool(false), "reason": .string("noVoice")])
+        case .introduction:
+            return .object([key: .bool(false), "reason": .string("introduction")])
+        case .nothingToResume:
+            return .object([key: .bool(false), "reason": .string("nothingToResume")])
         }
     }
 

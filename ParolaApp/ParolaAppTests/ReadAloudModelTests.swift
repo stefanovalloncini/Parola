@@ -73,6 +73,21 @@ struct ReadAloudModelTests {
         #expect(model.readAloud.state == .idle)
     }
 
+    @Test("installing another unsaved transcript stops the reading of the first, whose segment ids the second would share")
+    func anotherUnsavedTranscriptStopsTheReading() async {
+        let model = makeModel()
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        load(model, transcript())
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        #expect(model.readAloud.item?.entryID == AppModel.unsavedReadingID)
+
+        model.installFetchedSubtitles(transcript(language: "en", segments: 3))
+
+        await waitUntil { model.readAloud.state == .idle }
+        #expect(model.readAloud.item == nil)
+    }
+
     @Test("a segment to start from skips the ones before it")
     func readFromSegment() async {
         let model = makeModel()

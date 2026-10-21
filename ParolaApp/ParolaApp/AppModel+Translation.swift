@@ -53,6 +53,9 @@ extension AppModel {
             createdAt: Date(),
             provider: outcome.provider
         )
+        if let previous = transcript.translation, readAloud.reads(entryID: entryID, source: .translation(language: previous.targetLanguage)) {
+            await readAloud.stop()
+        }
         // The write is addressed to the entry that asked for it, so a run that finishes after the
         // user moved on still lands; only the transcript on screen is left alone.
         if selectedEntryID == entryID { self.transcript?.translation = translation }
@@ -64,6 +67,9 @@ extension AppModel {
     func removeTranslation() async {
         guard let entryID = selectedEntryID, let removed = transcript?.translation else { return }
         translationCoordinator.remove(entryID: entryID)
+        if readAloud.reads(entryID: entryID, source: .translation(language: removed.targetLanguage)) {
+            await readAloud.stop()
+        }
         transcript?.translation = nil
         registerTranslationUndo(String(localized: "Remove Translation"), restoring: removed, for: entryID)
         await persistTranslation(nil, for: entryID)

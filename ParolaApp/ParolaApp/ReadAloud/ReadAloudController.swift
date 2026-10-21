@@ -469,6 +469,7 @@ final class ReadAloudController {
         state = .idle
         item = nil
         plan = nil
+        activeEngine = nil
         readingAnchors = []
         endFollowing()
         sentenceStarted = false
@@ -949,14 +950,18 @@ final class ReadAloudController {
             Task { await pause() }
             return .success
         case .play:
-            return isRunning ? .success : startRemote { await self.resume() }
+            switch state {
+            case .preparing, .reading: return .success
+            default: return startRemote { await self.resume() }
+            }
         case .toggle:
             switch state {
             case .preparing, .reading:
                 Task { await pause() }
                 return .success
+            default:
+                return startRemote { await self.resume() }
             }
-            return startRemote { await self.resume() }
         case .next:
             return startRemote { await self.skip(by: 1) }
         case .previous:
