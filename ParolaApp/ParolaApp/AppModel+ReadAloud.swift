@@ -62,6 +62,7 @@ extension AppModel {
             introductionShown: { [weak self] in self?.introduction.isPresented ?? false },
             players: { [weak self] in self?.ownPlayers() ?? [] }
         )
+        readAloud.bindSpeedFactor { [weak self] pack in self?.voiceDownloads.speeds[pack] }
         readAloud.setSpeed(readAloudRate)
     }
 

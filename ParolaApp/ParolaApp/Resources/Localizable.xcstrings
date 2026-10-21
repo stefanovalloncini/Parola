@@ -23819,6 +23819,28 @@
           }
         }
       }
+    },
+    "This voice can't keep up at this speed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A questa velocità la voce non riesce a stare al passo."
+          }
+        }
+      }
+    },
+    "Too fast for this voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troppo veloce per questa voce"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

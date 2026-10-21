@@ -108,7 +108,7 @@ struct NowReadingControl: View {
                 )
             }
             .disabled(!transport.toggleEnabled)
-            .help(blocked.map { Text($0) } ?? Text(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")))
+            .help((blocked ?? transport.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")))
             .axLeaf("Toolbar.Button.ReadingPause")
             Button { Task { await model.skipReading(by: 1) } } label: {
                 Label("Skip Sentence", systemImage: "forward.end.fill")
@@ -138,6 +138,12 @@ struct NowReadingControl: View {
     private var minimal: some View {
         let transport = model.readingTransport
         return Menu {
+            if let waiting = transport.waitingMessage {
+                Button(waiting) {}
+                    .disabled(true)
+                    .axLeaf("Toolbar.MenuItem.ReadingWaiting")
+                Divider()
+            }
             Button("Open") { Task { await model.openReading() } }
                 .axLeaf("Toolbar.MenuItem.ReadingOpen")
             if let item = controller.item {
@@ -169,7 +175,7 @@ struct NowReadingControl: View {
         }
         .menuIndicator(.visible)
         .fixedSize()
-        .help(transport.blockedMessage.map { Text($0) } ?? Text(minimalHelp))
+        .help((transport.blockedMessage ?? transport.waitingMessage).map { Text($0) } ?? Text(minimalHelp))
         .accessibilityLabel("Now Reading")
         .accessibilityValue(stateValue)
         .axLeaf("Toolbar.Menu.ReadingMinimal")
@@ -247,13 +253,18 @@ struct NowReadingControl: View {
         .axLeaf("Toolbar.Menu.ReadingSpeed")
     }
 
+    @ViewBuilder
     private var speedItems: some View {
+        let allowed = controller.allowedSpeeds
         Picker("Speed", selection: Binding(get: { controller.speed }, set: { model.setReadingSpeed($0) })) {
             ForEach(ReadAloudController.speeds, id: \.self) { speed in
-                Text(verbatim: Self.speedLabel(speed)).tag(speed)
+                Text(verbatim: Self.speedLabel(speed)).tag(speed).disabled(!allowed.contains(speed))
             }
         }
         .pickerStyle(.inline)
+        if allowed.count < ReadAloudController.speeds.count {
+            Text("Too fast for this voice")
+        }
     }
 
     static func speedLabel(_ speed: Double, locale: Locale = .current) -> String {

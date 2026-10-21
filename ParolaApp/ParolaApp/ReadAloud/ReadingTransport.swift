@@ -12,6 +12,7 @@ struct ReadingTransport: Equatable {
     var stepEnabled: Bool
     var stopEnabled: Bool
     var blockedMessage: String?
+    var waitingMessage: String?
 
     var toggleTitle: String {
         switch toggle {
@@ -31,7 +32,12 @@ struct ReadingTransport: Equatable {
                 toggle: .pause, toggleEnabled: true, stepEnabled: state == .reading && canStep, stopEnabled: true,
                 blockedMessage: message
             )
-        case .waiting, .paused:
+        case .waiting:
+            return ReadingTransport(
+                toggle: .resume, toggleEnabled: blocked == nil, stepEnabled: canStep, stopEnabled: true, blockedMessage: message,
+                waitingMessage: String(localized: "This voice can't keep up at this speed.")
+            )
+        case .paused:
             return ReadingTransport(
                 toggle: .resume, toggleEnabled: blocked == nil, stepEnabled: canStep, stopEnabled: true, blockedMessage: message
             )

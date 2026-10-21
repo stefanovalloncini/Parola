@@ -126,6 +126,7 @@ final class ReadAloudController {
     private(set) var revealToken = 0
     /// The speed in use: the saved one, or the highest the voice can keep up with below it.
     private(set) var speed: Double = 1
+    private(set) var savedSpeed: Double = 1
     private(set) var sentenceStarted = false
     var voicePrompt: VoicePrompt?
     private(set) var activeEngine: SpeechEngineKind?
@@ -156,6 +157,7 @@ final class ReadAloudController {
     @ObservationIgnored private var publishedParts: [Int: ReadingHighlight.Part] = [:]
     @ObservationIgnored private var viewedEntryKey: String?
     @ObservationIgnored private var queuedVoice: QueuedVoice?
+    @ObservationIgnored private var packSpeedFactor: @MainActor (String) -> Double? = { _ in nil }
 
     init(environment: ReadAloudEnvironment) {
         self.environment = environment
@@ -174,6 +176,11 @@ final class ReadAloudController {
         playersProvider = players
         wasBlocked = blocked() != nil
         trackFocus()
+    }
+
+    func bindSpeedFactor(_ factor: @escaping @MainActor (String) -> Double?) {
+        packSpeedFactor = factor
+        applySpeed()
     }
 
     func refocus() {
@@ -310,6 +317,7 @@ final class ReadAloudController {
             voiceName: voiceName, unitIndex: min(startAt, max(plan.units.count - 1, 0)), unitCount: plan.units.count
         )
         sentenceStarted = false
+        applySpeed()
         state = .preparing
         pausePlayers()
         let previous = session
@@ -473,14 +481,31 @@ final class ReadAloudController {
         readingAnchors = []
         endFollowing()
         sentenceStarted = false
+        applySpeed()
         await ending?.stop()
     }
 
     func setSpeed(_ value: Double) {
-        let allowed = Self.speeds.contains(value) ? value : 1
-        speed = allowed
+        savedSpeed = Self.speeds.contains(value) ? value : 1
+        applySpeed()
         guard let session else { return }
-        Task { await session.setSpeed(allowed) }
+        let inUse = speed
+        Task { await session.setSpeed(inUse) }
+    }
+
+    /// The speeds the voice in use keeps up with; the rest are off in the menus.
+    var allowedSpeeds: [Double] {
+        ReadAloudVoices.allowedSpeeds(for: item?.voice ?? .appleAutomatic, factor: speedFactor(of: item?.voice))
+    }
+
+    private func speedFactor(of voice: VoiceID?) -> Double? {
+        voice.flatMap(VoiceCatalog.pack(for:)).flatMap { packSpeedFactor($0.id) }
+    }
+
+    private func applySpeed() {
+        let allowed = allowedSpeeds
+        let next = allowed.last { $0 <= savedSpeed } ?? allowed[0]
+        if speed != next { speed = next }
     }
 
     /// Withdraws Now Playing and marks the reading paused before the first suspension; the task ends once the output has paused.
@@ -824,6 +849,7 @@ final class ReadAloudController {
                 item?.voiceName = queued.name
                 activeEngine = queued.engine
                 plan?.voice = queued.voice
+                adoptSpeed()
             }
             readingAnchors = anchors
             switch state {
@@ -848,6 +874,13 @@ final class ReadAloudController {
         }
     }
 
+    private func adoptSpeed() {
+        applySpeed()
+        guard let session else { return }
+        let inUse = speed
+        Task { await session.setSpeed(inUse) }
+    }
+
     private var isRunning: Bool {
         switch state {
         case .preparing, .reading, .waiting: true
@@ -867,6 +900,7 @@ final class ReadAloudController {
         endFollowing()
         sentenceStarted = false
         state = .idle
+        applySpeed()
     }
 
     private func tearDownSession() {

@@ -17,6 +17,7 @@ struct ReadAloudButtonStatus: Equatable {
     var isEnabled: Bool
     var blockedMessage: String?
     var failureMessage: String?
+    var waitingMessage: String?
 
     static func resolve(
         state: ReadAloudController.State,
@@ -29,11 +30,15 @@ struct ReadAloudButtonStatus: Equatable {
         let symbol: String
         let key: String
         var failure: String?
+        var waiting: String?
         switch effective {
         case .reading:
             (action, symbol, key) = (.pause, "speaker.wave.2.fill", "Pause reading")
-        case .paused, .waiting:
+        case .paused:
             (action, symbol, key) = (.resume, "speaker.wave.2.fill", "Resume reading")
+        case .waiting:
+            (action, symbol, key) = (.resume, "speaker.wave.2.fill", "Resume reading")
+            waiting = String(localized: "This voice can't keep up at this speed.")
         case .preparing:
             (action, symbol, key) = (.none, "speaker.wave.2.fill", "Preparing…")
         case .failed(let message):
@@ -50,7 +55,8 @@ struct ReadAloudButtonStatus: Equatable {
             titleKey: key,
             isEnabled: action != .none && !isBlocked && (hasContent || action == .pause || action == .resume),
             blockedMessage: isBlocked ? blocked?.message : nil,
-            failureMessage: failure
+            failureMessage: failure,
+            waitingMessage: waiting
         )
     }
 }
@@ -94,7 +100,7 @@ struct ReadAloudButton: View {
                 if status.isEnabled { perform(status.action, kind: kind) }
             }
             .disabled(!status.isEnabled && status.action != .none && model.readAloud.item == nil)
-            .help((status.blockedMessage ?? status.failureMessage).map { Text($0) } ?? Text(LocalizedStringKey(status.titleKey)))
+            .help((status.blockedMessage ?? status.failureMessage ?? status.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(status.titleKey)))
             .axLeaf("Toolbar.Transcript.Button.ReadAloud")
         }
     }
@@ -141,6 +147,12 @@ struct ReadAloudMenuItems: View {
             Button("Try Again") { Task { await model.retryReading() } }
                 .disabled(blocked)
                 .axLeaf("Toolbar.Transcript.MenuItem.TryAgain")
+            Divider()
+        }
+        if !forReadingItem, let waiting = status.waitingMessage {
+            Button(waiting) {}
+                .disabled(true)
+                .axLeaf("Toolbar.Transcript.MenuItem.WaitingReason")
             Divider()
         }
         if kind == .transcript {

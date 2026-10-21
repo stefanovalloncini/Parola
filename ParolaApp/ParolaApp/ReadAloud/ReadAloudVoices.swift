@@ -47,6 +47,15 @@ enum ReadAloudVoices {
         SpokenLanguage.baseCode(language)
     }
 
+    /// The speeds a voice keeps up with: its render time per second of audio, times the speed, stays within the pack's limit. 0.75 always stays.
+    @MainActor
+    static func allowedSpeeds(for voice: VoiceID, factor: Double?) -> [Double] {
+        let speeds = ReadAloudController.speeds
+        guard let limit = VoiceCatalog.pack(for: voice)?.maxRealTimeFactor, let factor else { return speeds }
+        let allowed = speeds.filter { factor * $0 <= limit }
+        return allowed.isEmpty ? [speeds[0]] : allowed
+    }
+
     static func decide(
         saved: VoiceID?, savedIsUsable: Bool, neuralOffers: Bool, appleVoices: Bool, pending: Bool = false
     ) -> ReadAloudVoiceDecision {
