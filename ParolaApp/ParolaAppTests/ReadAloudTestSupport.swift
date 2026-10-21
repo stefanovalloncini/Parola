@@ -219,7 +219,8 @@ final class ReadAloudRig {
         events: MockSpeechRenderer.Observer? = nil,
         output: (any ReadAloudOutputSink)? = nil,
         gatesCancel: Bool = false,
-        installedPacks: Set<String> = []
+        installedPacks: Set<String> = [],
+        appleVoices: AppleVoiceInventory = AppleVoiceInventory()
     ) {
         let neuralRenderer = neuralRenderer
         let renderer = MockSpeechRenderer(
@@ -251,6 +252,7 @@ final class ReadAloudRig {
             appNotifications: appCenter,
             clock: clock,
             mockVoice: nil,
+            appleVoices: { appleVoices },
             activity: activity.seam,
             neuralVoices: NeuralVoices(
                 installedPacks: { installedPacks },

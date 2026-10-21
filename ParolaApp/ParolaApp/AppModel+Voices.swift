@@ -44,7 +44,9 @@ extension AppModel {
         readAloud.setPending(voice, forLanguage: key)
         let parked = parkedPrompt(for: key)
         let hasApple = ReadAloudVoices.hasAppleVoice(for: language, in: readAloud.appleInventory)
-        if let parked, hasApple {
+        if let prompt = readAloud.voicePrompt, prompt.switchesReading, ReadAloudVoices.key(for: prompt.language) == key {
+            readAloud.dismissVoicePrompt()
+        } else if let parked, hasApple {
             readAloud.dismissVoicePrompt()
             Task { await readAloud(parked.request, origin: parked.origin) }
         } else {

@@ -101,6 +101,7 @@ final class ReadAloudController {
         var mode: Mode
         var request: ReadAloudRequest?
         var origin: Origin
+        var switchesReading = false
     }
 
     static let refusalWindow: Duration = .seconds(2)
@@ -123,6 +124,7 @@ final class ReadAloudController {
     private(set) var isFollowing = false
     private(set) var revealPending = false
     private(set) var revealToken = 0
+    /// The speed in use: the saved one, or the highest the voice can keep up with below it.
     private(set) var speed: Double = 1
     private(set) var sentenceStarted = false
     var voicePrompt: VoicePrompt?
@@ -242,7 +244,19 @@ final class ReadAloudController {
 
     var currentGeneration: Int { generation }
 
-    var canUseBuiltInVoice: Bool { item.map { $0.voice != .appleAutomatic } ?? false }
+    var canUseBuiltInVoice: Bool {
+        _ = voicesRevision
+        guard let item, item.voice != .appleAutomatic else { return false }
+        return ReadAloudVoices.hasAppleVoice(for: item.language, in: environment.appleVoices())
+    }
+
+    /// A reading in progress, whatever it waits for.
+    var isInProgress: Bool {
+        switch state {
+        case .preparing, .reading, .waiting, .paused: true
+        case .idle, .failed, .noVoice: false
+        }
+    }
 
     var readingOwnsKeys: Bool {
         switch state {
@@ -649,6 +663,10 @@ final class ReadAloudController {
 
     func dismissVoicePrompt() {
         voicePrompt = nil
+        guard case .noVoice = state else { return }
+        state = .idle
+        item = nil
+        plan = nil
     }
 
     func declareNoVoice(_ plan: Plan, prompt: VoicePrompt) async {
@@ -933,7 +951,8 @@ final class ReadAloudController {
         case .play:
             return isRunning ? .success : startRemote { await self.resume() }
         case .toggle:
-            if isRunning, case .reading = state {
+            switch state {
+            case .preparing, .reading:
                 Task { await pause() }
                 return .success
             }

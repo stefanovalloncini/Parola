@@ -75,6 +75,55 @@ struct ReadAloudVoiceChooserTests {
         #expect(reloaded.readAloudVoices["en"] == premium)
     }
 
+    @Test("Use on the chooser of a reading in progress switches its voice from where it is, and keeps its source")
+    func useSwitchesTheRunningReading() async {
+        let model = makeModel()
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        load(model)
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        await model.skipReading(by: 1)
+        await model.skipReading(by: 1)
+        await waitUntil { model.readAloud.item?.unitIndex == 2 }
+
+        model.presentVoiceChooser(for: .transcript)
+        #expect(model.readAloud.voicePrompt?.switchesReading == true)
+        await model.chooseVoice(premium, for: "en")
+        await model.skipReading(by: 1)
+        await waitUntil { model.readAloud.item?.voice == premium }
+
+        #expect(model.readAloud.voicePrompt == nil)
+        #expect(model.readAloud.item?.unitIndex == 3)
+        #expect(model.readAloud.item?.source == .transcript(fromSegment: nil))
+        #expect(model.readAloudVoices["en"] == premium)
+        await model.stopReading()
+    }
+
+    @Test("a translation reading is offered the translation's voices, and stays a translation after Use")
+    func translationReadingKeepsItsSource() async {
+        let model = makeModel()
+        model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+        load(model)
+        model.transcript?.translation = TranscriptTranslation(
+            targetLanguage: "fr", segments: [0: "Bonjour.", 1: "Salut.", 2: "Merci."], createdAt: Date(), provider: "mock"
+        )
+        await model.readAloud(ReadAloudRequest(kind: .translation))
+        await waitUntil { model.readAloud.state == .reading }
+        await model.skipReading(by: 1)
+        await waitUntil { model.readAloud.item?.unitIndex == 1 }
+
+        model.presentVoiceChooser(for: .transcript)
+        #expect(model.readAloud.voicePrompt?.language == "fr")
+        let french = VoiceID.apple(identifier: "com.parola.mock.fr.premium")!
+        await model.chooseVoice(french, for: "fr")
+        await model.skipReading(by: 1)
+        await waitUntil { model.readAloud.item?.voice == french }
+
+        #expect(model.readAloud.item?.source == .translation(language: "fr"))
+        #expect(model.readAloud.item?.unitIndex == 2)
+        await model.stopReading()
+    }
+
     @Test("Close saves nothing and starts nothing")
     func closeSavesNothing() async {
         let model = makeModel()

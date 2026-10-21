@@ -94,7 +94,18 @@ extension AppModel {
             }
         }
         await readAloud.start(plan)
-        return nil
+        return presentChooserIfNoVoice(language: language, request: request, origin: origin)
+    }
+
+    /// A start can end with no voice and no sheet; the chooser then says why, and keeps the request for the voice the user picks.
+    @discardableResult
+    private func presentChooserIfNoVoice(
+        language: String, request: ReadAloudRequest, origin: ReadAloudController.VoicePrompt.Origin
+    ) -> ReadAloudRefusal? {
+        guard case .noVoice = readAloud.state, readAloud.voicePrompt == nil else { return nil }
+        let mode = chooserMode(for: language)
+        readAloud.present(.init(language: language, mode: mode, request: request, origin: origin))
+        return mode == .choose ? .needsVoice : .noVoice
     }
 
     private func readingSource(for request: ReadAloudRequest, in transcript: Transcript) -> (ReadingSource, String)? {
@@ -138,6 +149,12 @@ extension AppModel {
     }
 
     func presentVoiceChooser(for kind: ReadAloudRequest.Kind) {
+        if let item = readAloud.item, readAloud.isInProgress, readAloud.reads(entryID: readButtonEntryID, inPane: kind) {
+            readAloud.present(.init(
+                language: item.language, mode: chooserMode(for: item.language), request: nil, origin: .main, switchesReading: true
+            ))
+            return
+        }
         guard let transcript, let (_, language) = readingSource(for: ReadAloudRequest(kind: kind), in: transcript) else { return }
         readAloud.present(.init(
             language: language, mode: chooserMode(for: language), request: ReadAloudRequest(kind: kind), origin: .main
@@ -152,15 +169,36 @@ extension AppModel {
         let key = ReadAloudVoices.key(for: language)
         readAloudVoices[key] = voice
         readAloud.clearPending(key)
-        guard let prompt = readAloud.voicePrompt, ReadAloudVoices.key(for: prompt.language) == key else { return }
+        guard let prompt = readAloud.voicePrompt, ReadAloudVoices.key(for: prompt.language) == key else {
+            await applyVoiceToReading(voice, key: key)
+            return
+        }
         readAloud.dismissVoicePrompt()
-        if let request = prompt.request { await readAloud(request) }
+        if prompt.switchesReading {
+            await readAloud.switchVoice(to: voice)
+        } else if let request = prompt.request {
+            await readAloud(request)
+        }
+    }
+
+    /// Settings' Use and the bridge have no sheet: a reading in that language goes on with the new voice from the next sentence.
+    private func applyVoiceToReading(_ voice: VoiceID, key: String) async {
+        guard let item = readAloud.item, ReadAloudVoices.key(for: item.language) == key else { return }
+        switch readAloud.state {
+        case .preparing, .reading, .waiting, .paused: await readAloud.switchVoice(to: voice)
+        case .failed: await readAloud.retry(using: voice)
+        case .idle, .noVoice: break
+        }
     }
 
     func readWithBuiltInVoiceForNow() async {
         guard let prompt = readAloud.voicePrompt else { return }
         readAloud.dismissVoicePrompt()
-        if let request = prompt.request { await readAloud(request, using: .appleAutomatic) }
+        if prompt.switchesReading {
+            await readAloud.switchVoice(to: .appleAutomatic)
+        } else if let request = prompt.request {
+            await readAloud(request, using: .appleAutomatic)
+        }
     }
 
     @discardableResult
@@ -249,26 +287,34 @@ extension AppModel {
     }
 
     func retryReading(origin: ReadAloudController.VoicePrompt.Origin = .main) async {
-        guard let item = readAloud.item, case .failed = readAloud.state,
-              !ReadAloudVoices.isUsable(item.voice, for: item.language, in: readAloud.appleInventory) else {
+        guard let item = readAloud.item, case .failed = readAloud.state else {
             await readAloud.retry()
             return
         }
+        let request = retryRequest(for: item)
+        guard ReadAloudVoices.isUsable(item.voice, for: item.language, in: readAloud.appleInventory) else {
+            readAloud.present(.init(language: item.language, mode: chooserMode(for: item.language), request: request, origin: origin))
+            return
+        }
+        await readAloud.retry()
+        presentChooserIfNoVoice(language: item.language, request: request, origin: origin)
+    }
+
+    private func retryRequest(for item: ReadAloudController.Item) -> ReadAloudRequest {
         let kind: ReadAloudRequest.Kind
         switch item.source {
         case .transcript: kind = .transcript
         case .summary: kind = .summary
         case .translation: kind = .translation
         }
-        let request = ReadAloudRequest(
+        return ReadAloudRequest(
             kind: kind,
             entryID: item.entryID == Self.unsavedReadingID ? nil : item.entryID,
             fromSegment: kind == .transcript ? readAloud.failedSegmentID() : nil
         )
-        readAloud.present(.init(language: item.language, mode: chooserMode(for: item.language), request: request, origin: origin))
     }
 
-    private func chooserMode(for language: String) -> ReadAloudController.VoicePrompt.Mode {
+    func chooserMode(for language: String) -> ReadAloudController.VoicePrompt.Mode {
         let hasVoice = ReadAloudVoices.hasAppleVoice(for: language, in: readAloud.appleInventory)
             || !ReadAloudVoices.neuralOffers(
                 for: language, installed: readAloud.appleInventory.installedPacks, downloadsAllowed: voiceDownloadsAllowed
@@ -277,7 +323,13 @@ extension AppModel {
     }
 
     func retryReadingWithBuiltInVoice() async {
+        guard let item = readAloud.item, case .failed = readAloud.state else {
+            await readAloud.retry(using: .appleAutomatic)
+            return
+        }
+        let request = retryRequest(for: item)
         await readAloud.retry(using: .appleAutomatic)
+        presentChooserIfNoVoice(language: item.language, request: request, origin: .main)
     }
 
     func setReadingSpeed(_ rate: Double) {

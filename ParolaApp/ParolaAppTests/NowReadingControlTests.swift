@@ -173,9 +173,13 @@ struct NowReadingControlTests {
         #expect(model.nowReadingLayout == .hidden)
     }
 
-    @Test("Use Built-in Voice is offered only when the failed voice is not already the built-in one")
+    @Test("Use Built-in Voice is offered only when the failed voice is not already the built-in one, and a built-in voice reads the language")
     func builtInOffer() async throws {
-        let rig = ReadAloudRig(failAtUnit: 0)
+        let english = VoiceDescriptor(
+            identifier: "com.example.voice", name: "Example", language: "en", quality: .default, isNovelty: false,
+            isPersonal: false, family: .standard
+        )
+        let rig = ReadAloudRig(failAtUnit: 0, appleVoices: AppleVoiceInventory(voices: [english]))
         await rig.controller.start(ReadAloudRig.plan())
         await waitUntil { rig.controller.state.name == "failed" }
         #expect(!rig.controller.canUseBuiltInVoice)
@@ -185,6 +189,12 @@ struct NowReadingControlTests {
         await rig.controller.start(other)
         await waitUntil { rig.controller.state.name == "failed" }
         #expect(rig.controller.canUseBuiltInVoice)
+
+        var elsewhere = other
+        elsewhere.language = "et"
+        await rig.controller.start(elsewhere)
+        await waitUntil { rig.controller.state.name == "failed" }
+        #expect(!rig.controller.canUseBuiltInVoice)
     }
 
     @Test("the speed label drops trailing zeros")
