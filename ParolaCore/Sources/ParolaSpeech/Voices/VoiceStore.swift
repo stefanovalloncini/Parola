@@ -121,6 +121,7 @@ public struct VoiceStore: Sendable {
         guard !pack.parts.isEmpty else { return }
         try await gate.serialized(pack.id) {
             await evict(pack.id)
+            removeInterruptedDeletes(of: pack)
             for part in pack.parts {
                 try remove(installURL(of: part), pack: pack)
             }
@@ -133,6 +134,7 @@ public struct VoiceStore: Sendable {
             progress?(1)
             return
         }
+        removeInterruptedDeletes(of: pack)
         try checkSpace(for: pack)
         let total = max(1, pack.parts.reduce(Int64(0)) { $0 + $1.sizeBytes })
         var finished: Int64 = 0
@@ -198,12 +200,28 @@ public struct VoiceStore: Sendable {
         return !revision.isEmpty && revision != part.revision
     }
 
+    private static let deletingMarker = "-deleting-"
+
+    /// Renames the folder to a hidden sibling first, so the pack stops counting as installed in one step before any file goes.
     private func remove(_ url: URL, pack: VoicePack) throws {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let sibling = url.deletingLastPathComponent()
+            .appendingPathComponent(".\(url.lastPathComponent)\(Self.deletingMarker)\(UUID().uuidString)", isDirectory: true)
         do {
-            try FileManager.default.removeItem(at: url)
+            try FileManager.default.moveItem(at: url, to: sibling)
+            try FileManager.default.removeItem(at: sibling)
         } catch {
             throw Failure.removalFailed(pack: pack.id, reason: error.localizedDescription)
+        }
+    }
+
+    private func removeInterruptedDeletes(of pack: VoicePack) {
+        let fileManager = FileManager.default
+        for parent in Set(pack.parts.map { installURL(of: $0).deletingLastPathComponent() }) {
+            let names = (try? fileManager.contentsOfDirectory(atPath: parent.path)) ?? []
+            for name in names where name.hasPrefix(".") && name.contains(Self.deletingMarker) {
+                try? fileManager.removeItem(at: parent.appendingPathComponent(name))
+            }
         }
     }
 

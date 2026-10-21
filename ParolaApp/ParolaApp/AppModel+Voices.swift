@@ -128,7 +128,7 @@ extension AppModel {
     func checkVoiceSpeed(_ pack: VoicePack, voice: VoiceID) async -> Bool {
         guard let limit = pack.maxRealTimeFactor, let language = pack.voicesByLanguage.keys.first else { return true }
         guard let factor = await readAloud.neuralVoices.speed(voice, language) else { return true }
-        var stored = Self.storedVoiceSpeedEntries(in: defaults)
+        var stored = Self.storedVoiceSpeedEntries(in: defaults).filter { $0.key.hasSuffix(Self.voiceSpeedBuildSuffix) }
         stored[Self.voiceSpeedKey(pack.id)] = factor
         defaults.set(stored, forKey: Self.voiceSpeedsKey)
         voiceDownloads.record(speed: factor, for: pack.id)
@@ -151,8 +151,10 @@ extension AppModel {
         voiceDownloads.record(speed: nil, for: pack)
     }
 
+    private static var voiceSpeedBuildSuffix: String { "@\(ProcessInfo.processInfo.operatingSystemVersionString)" }
+
     private static func voiceSpeedKey(_ pack: String) -> String {
-        "\(pack)@\(ProcessInfo.processInfo.operatingSystemVersionString)"
+        pack + voiceSpeedBuildSuffix
     }
 
     private static func storedVoiceSpeedEntries(in defaults: UserDefaults) -> [String: Double] {
@@ -160,7 +162,7 @@ extension AppModel {
     }
 
     static func storedVoiceSpeeds(in defaults: UserDefaults) -> [String: Double] {
-        let suffix = "@\(ProcessInfo.processInfo.operatingSystemVersionString)"
+        let suffix = voiceSpeedBuildSuffix
         return storedVoiceSpeedEntries(in: defaults).reduce(into: [:]) { result, entry in
             guard entry.key.hasSuffix(suffix) else { return }
             result[String(entry.key.dropLast(suffix.count))] = entry.value
@@ -177,7 +179,7 @@ extension AppModel {
 
     func deleteVoicePack(_ id: String) async {
         guard let pack = VoiceCatalog.pack(id: id), !voiceDownloads.deleting.contains(id) else { return }
-        if let item = readAloud.item, case .neural(let owner, _) = item.voice.kind, owner == id {
+        if readAloud.usesPack(id) {
             await readAloud.stop()
         }
         await readAloud.stopPreview()

@@ -214,7 +214,7 @@ public enum VoiceCatalog {
     private static let pocketLicence = VoiceLicence(
         name: "CC BY 4.0",
         attribution: "Pocket TTS by Kyutai, CC BY 4.0, Core ML conversion by FluidInference",
-        requiresSyntheticSpeechDisclosure: false
+        requiresSyntheticSpeechDisclosure: true
     )
 
     private struct PocketSpec {

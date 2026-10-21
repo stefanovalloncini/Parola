@@ -252,6 +252,13 @@ final class ReadAloudController {
         }
     }
 
+    func usesPack(_ id: String) -> Bool {
+        [item?.voice, queuedVoice?.voice].contains { voice in
+            guard case .neural(let owner, _)? = voice?.kind else { return false }
+            return owner == id
+        }
+    }
+
     func reads(entryID: String, source: ReadingSource) -> Bool {
         guard let item, item.entryID == entryID else { return false }
         switch (item.source, source) {

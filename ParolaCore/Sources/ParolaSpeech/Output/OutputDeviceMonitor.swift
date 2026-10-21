@@ -2,6 +2,7 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 import ParolaCore
+import os
 
 /// Tells the reader that the output it plays to has gone: the system default output changed, or the device
 /// the reading is bound to stopped. `start(boundDevice:)` replaces any earlier watch; `onChange` runs on
@@ -63,31 +64,70 @@ public final class OutputDeviceMonitor: OutputDeviceMonitoring {
 }
 
 private final class PropertyListener {
-    private let object: AudioObjectID
-    private var address: AudioObjectPropertyAddress
-    private let block: AudioObjectPropertyListenerBlock
-    private let isRegistered: Bool
+    private let remove: @Sendable () -> Void
 
     init(object: AudioObjectID, selector: AudioObjectPropertySelector, onChange: @escaping @Sendable () -> Void) {
-        self.object = object
-        address = AudioObjectPropertyAddress(
+        remove = PropertyListeners.add(object: object, selector: selector, onChange)
+    }
+
+    deinit {
+        remove()
+    }
+}
+
+/// Core Audio never removes a Swift block listener, so listeners are C functions that get a token, not a pointer.
+private enum PropertyListeners {
+    private struct Registry {
+        var next: UInt = 1
+        var live: [UInt: @Sendable () -> Void] = [:]
+    }
+
+    private static let registry = OSAllocatedUnfairLock(initialState: Registry())
+
+    static func add(
+        object: AudioObjectID, selector: AudioObjectPropertySelector, _ notify: @escaping @Sendable () -> Void
+    ) -> @Sendable () -> Void {
+        let token = registry.withLock { registry -> UInt in
+            defer { registry.next += 1 }
+            registry.live[registry.next] = notify
+            return registry.next
+        }
+        var added = propertyAddress(selector)
+        let status = AudioObjectAddPropertyListener(object, &added, propertyChanged, UnsafeMutableRawPointer(bitPattern: token))
+        guard status == noErr else {
+            ParolaLog.error(.readAloud, "could not watch the audio output for changes")
+            _ = registry.withLock { $0.live.removeValue(forKey: token) }
+            return {}
+        }
+        return {
+            guard registry.withLock({ $0.live.removeValue(forKey: token) }) != nil else { return }
+            var removed = propertyAddress(selector)
+            AudioObjectRemovePropertyListener(object, &removed, propertyChanged, UnsafeMutableRawPointer(bitPattern: token))
+        }
+    }
+
+    /// A delivery already handed to the main queue is dropped there if the listener was removed meanwhile.
+    static func deliver(token: UInt) {
+        guard registry.withLock({ $0.live[token] }) != nil else { return }
+        DispatchQueue.main.async {
+            registry.withLock { $0.live[token] }?()
+        }
+    }
+
+    private static func propertyAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(
             mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
-        let block: AudioObjectPropertyListenerBlock = { _, _ in onChange() }
-        self.block = block
-        isRegistered = AudioObjectAddPropertyListenerBlock(object, &address, DispatchQueue.main, block) == noErr
-        if !isRegistered {
-            ParolaLog.error(.readAloud, "could not watch the audio output for changes")
-        }
     }
+}
 
-    deinit {
-        if isRegistered {
-            AudioObjectRemovePropertyListenerBlock(object, &address, DispatchQueue.main, block)
-        }
-    }
+private func propertyChanged(
+    _: AudioObjectID, _: UInt32, _: UnsafePointer<AudioObjectPropertyAddress>, context: UnsafeMutableRawPointer?
+) -> OSStatus {
+    PropertyListeners.deliver(token: UInt(bitPattern: context))
+    return noErr
 }
 
 enum OutputDevices {
