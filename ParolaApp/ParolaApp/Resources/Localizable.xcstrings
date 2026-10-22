@@ -22029,17 +22029,6 @@
         }
       }
     },
-    "parola-mcp can now connect over loopback and expose Parola actions to MCP clients. Clients authenticate with a token file in ~/Library/Caches/Parola that only your macOS user can read.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "parola-mcp ora può connettersi via loopback ed esporre le azioni di Parola ai client MCP. I client si autenticano con un file token in ~/Library/Caches/Parola che solo il tuo utente macOS può leggere."
-          }
-        }
-      }
-    },
     "parola-mcp isn't bundled in this build.": {
       "extractionState": "manual",
       "localizations": {
@@ -24009,6 +23998,171 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download di %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Allow automation to record and use files?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentire all'automazione di registrare e usare i file?"
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to record audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole registrare l'audio."
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to read your live captions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole leggere i tuoi sottotitoli in tempo reale."
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to use “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole usare “%@”."
+          }
+        }
+      }
+    },
+    "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio e aprire o salvare file finché non esci da Parola."
+          }
+        }
+      }
+    },
+    "Don't Allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non consentire"
+          }
+        }
+      }
+    },
+    "Allow Until Quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti fino all'uscita"
+          }
+        }
+      }
+    },
+    "Recording and files": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione e file"
+          }
+        }
+      }
+    },
+    "Parola asks first": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola chiede prima"
+          }
+        }
+      }
+    },
+    "Allowed until Parola quits": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentito fino all'uscita da Parola"
+          }
+        }
+      }
+    },
+    "Revoke": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoca"
+          }
+        }
+      }
+    },
+    "Not allowed until Parola quits": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non consentito fino all'uscita da Parola"
+          }
+        }
+      }
+    },
+    "Ask Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi di nuovo"
+          }
+        }
+      }
+    },
+    "Not asked in test mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna richiesta in modalità test"
+          }
+        }
+      }
+    },
+    "parola-mcp connects over loopback and lets MCP clients drive Parola. Any program running as your macOS user can read the bridge's token, so Parola asks you before the bridge records audio or opens or saves a file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "parola-mcp si collega via loopback e permette ai client MCP di controllare Parola. Qualsiasi programma eseguito con il tuo utente macOS può leggere il token del bridge, quindi Parola ti chiede il permesso prima che il bridge registri l'audio o apra o salvi un file."
           }
         }
       }

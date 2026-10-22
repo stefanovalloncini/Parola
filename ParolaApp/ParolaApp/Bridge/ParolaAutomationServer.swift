@@ -330,6 +330,9 @@ final class ParolaAutomationServer {
 
         do {
             let validatedArgs = try command.validate(parsedArgs)
+            if model.automationConsent.isEnforced, let reason = command.asksFirst?(validatedArgs, model) {
+                try await model.automationConsent.authorise(reason, for: command)
+            }
             let result = try await command.handler(validatedArgs, context)
             if command.kind == .mutating {
                 revision &+= 1
@@ -565,6 +568,7 @@ final class ParolaAutomationServer {
             "aiServices": Self.aiServicesState(model),
             "languageModelSelection": Self.encode(model.languageModelSelection),
             "remoteAIAcknowledged": .bool(model.remoteAIAcknowledged),
+            "automationConsent": Self.automationConsentState(model.automationConsent),
             "people": Self.peopleState(model),
             "speakerAssignments": Self.speakerAssignmentsState(model),
             "personFilter": model.personFilter.map { .string($0.uuidString) } ?? .null,
@@ -576,6 +580,13 @@ final class ParolaAutomationServer {
             "playSoundWhenFinished": .bool(model.playSoundWhenFinished),
             "models": .object(["resident": .array(residentModels.map { .string($0) })]),
             "readAloud": Self.readAloudState(model),
+        ])
+    }
+
+    static func automationConsentState(_ consent: AutomationConsent) -> AutomationValue {
+        .object([
+            "state": .string(consent.isEnforced ? consent.state.rawValue : "notAsked"),
+            "asking": .bool(consent.asking),
         ])
     }
 

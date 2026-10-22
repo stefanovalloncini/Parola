@@ -200,6 +200,11 @@ public struct ObsidianVaultFolderDestination: DeliveryDestination, Codable, Send
         throw DeliveryError.vaultUnavailable(name, vaultPath)
     }
 
+    /// The folder the bookmark points at now, or nil when it no longer resolves. Never mounts a volume or asks for a password.
+    public var resolvedVaultPath: String? {
+        try? resolvedVaultURL(options: Self.reachabilityResolution).path
+    }
+
     /// A bookmark for a folder the user picked. Security-scoped where the process can mint one,
     /// plain where it cannot — the app is not sandboxed, so a plain bookmark still resolves.
     public static func bookmark(for url: URL) throws -> Data {

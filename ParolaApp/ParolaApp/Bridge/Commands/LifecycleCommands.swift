@@ -30,6 +30,20 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "answerAutomationConsent",
+                area: .test,
+                summary: "Test mode: answers the question that asks to allow automation to record or use files, the way a click on its buttons does, and closes it. Replies {answered}; false when no question is up.",
+                kind: .mutating,
+                args: [
+                    .init(name: "allow", kind: .boolean, required: true, summary: "true for Allow Until Quit, false for Don't Allow"),
+                ],
+                handler: { args, ctx in
+                    let answered = ctx.model.automationConsent.answerOpenQuestion(try args.bool("allow") ? .allow : .deny)
+                    return .object(["answered": .bool(answered)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "resetTestState",
                 area: .test,
                 summary: "Wipes in-memory and on-disk state, once a take still saving lands (5 s at most). Test-mode only.",

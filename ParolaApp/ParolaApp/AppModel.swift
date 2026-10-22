@@ -2337,6 +2337,7 @@ final class AppModel {
     }
 
     @ObservationIgnored private var testBridge: ParolaAutomationServer?
+    @ObservationIgnored let automationConsent: AutomationConsent
     private(set) var automationBridgeRunning: Bool = false
     private(set) var automationBridgePort: UInt16?
 
@@ -2435,6 +2436,7 @@ final class AppModel {
     }
 
     func stopAutomationBridge() {
+        automationConsent.reset()
         testBridge?.stop()
         testBridge = nil
         automationBridgeRunning = false
@@ -2484,6 +2486,10 @@ final class AppModel {
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
         self.find = TranscriptFinder(clock: bootstrap.clock)
+        self.automationConsent = AutomationConsent(
+            isEnforced: bootstrap.mode == .normal || bootstrap.asksAutomationConsent,
+            clock: bootstrap.clock
+        )
         self.fileReadDeadline = bootstrap.fileReadDeadline
         self.library = LibraryStore(libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL)
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2546,6 +2552,13 @@ final class AppModel {
 
         let sideEffects = bootstrap.sideEffects.subtracting(features.excludedSideEffects(mode: bootstrap.mode))
         self.activeSideEffects = sideEffects
+        automationConsent.asker = { [weak self] reason, answer in
+            guard let self else {
+                answer(.deny)
+                return {}
+            }
+            return self.askAutomationConsent(reason, answer: answer)
+        }
         ParolaLog.info(
             .appLifecycle,
             "side effects \(TokenList(sideEffects)), features \(TokenList(features.enabled))"

@@ -14,6 +14,7 @@ extension ParolaAutomationServer {
                     .init(name: "translate", kind: .boolean, required: false, summary: "Override translate mode for this run"),
                 ],
                 followsWith: ["waitForPhase"],
+                asksFirst: { args, _ in .file(named: "path", in: args) },
                 handler: { args, ctx in
                     let path = try args.string("path")
                     let url = URL(fileURLWithPath: path)

@@ -16,6 +16,8 @@ struct AppBootstrap: @unchecked Sendable {
     let fileReadDeadline: Duration
     /// Test mode hides the first-run introduction; this flag is how a sandbox asks for it back.
     let showsIntroduction: Bool
+    /// A normal launch asks before the bridge records or touches a file; test mode asks only when this is set.
+    let asksAutomationConsent: Bool
     /// Where API keys are read and written. Left nil, a test-mode launch keeps them in memory and
     /// a normal launch uses the keychain, so a sandbox never writes into the real one.
     let apiKeyStore: (any APIKeyStore)?
@@ -36,6 +38,7 @@ struct AppBootstrap: @unchecked Sendable {
         enabledFeaturesOverride: Set<ParolaFeature>? = nil,
         fileReadDeadline: Duration = FileReadDeadline.header,
         showsIntroduction: Bool = false,
+        asksAutomationConsent: Bool = false,
         apiKeyStore: (any APIKeyStore)? = nil,
         deliverySecrets: (any SecretStore)? = nil,
         linkFetcher: (any LinkFetcher)? = nil
@@ -51,6 +54,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.enabledFeaturesOverride = enabledFeaturesOverride
         self.fileReadDeadline = fileReadDeadline
         self.showsIntroduction = showsIntroduction
+        self.asksAutomationConsent = asksAutomationConsent
         self.apiKeyStore = apiKeyStore
         self.deliverySecrets = deliverySecrets
         self.linkFetcher = linkFetcher
@@ -82,7 +86,8 @@ struct AppBootstrap: @unchecked Sendable {
             enabledFeaturesOverride: map["--enabled-features"].map { raw in
                 Set(raw.split(separator: ",").compactMap { ParolaFeature(rawValue: String($0)) })
             },
-            showsIntroduction: args.contains("--show-introduction")
+            showsIntroduction: args.contains("--show-introduction"),
+            asksAutomationConsent: args.contains("--ask-automation-consent")
         )
         #else
         return nil

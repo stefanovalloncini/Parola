@@ -182,12 +182,18 @@ enum TakeRemote {
         return otherWindowAvailable ? .sheetOnOtherWindow : .appModal
     }
 
-    /// The Recording menu and the status item ask here; the Stage button has its own in-window alert with the same words.
-    static func askToDiscard(_ model: AppModel) async -> Bool {
+    /// The windows a question raised from outside any scene can hang off: the main window while it shows, else another titled window with no sheet on it.
+    static func questionHosts(for model: AppModel) -> (main: NSWindow?, other: NSWindow?) {
         let main = model.mainWindow.flatMap { $0.isVisible && !$0.isMiniaturized ? $0 : nil }
         let other = NSApp.windows.first {
             $0 !== model.mainWindow && $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) && $0.attachedSheet == nil
         }
+        return (main, other)
+    }
+
+    /// The Recording menu and the status item ask here; the Stage button has its own in-window alert with the same words.
+    static func askToDiscard(_ model: AppModel) async -> Bool {
+        let (main, other) = questionHosts(for: model)
         switch discardPresentation(mainWindowVisible: main != nil, otherWindowAvailable: other != nil) {
         case .sheetOnMainWindow:
             guard let main else { return false }

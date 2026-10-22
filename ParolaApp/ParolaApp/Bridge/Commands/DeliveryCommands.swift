@@ -13,6 +13,13 @@ extension ParolaAutomationServer {
                     .init(name: "entryID", kind: .string(), required: true, summary: "Library entry id"),
                     .init(name: "destinationID", kind: .string(), required: true, summary: "Destination id from getState.destinations"),
                 ],
+                asksFirst: { args, model in
+                    guard let raw = try? args.string("destinationID"),
+                          let id = UUID(uuidString: raw),
+                          case .obsidianFolder(let folder)? = model.destination(id: id)
+                    else { return nil }
+                    return .file(folder.resolvedVaultPath ?? folder.vaultPath)
+                },
                 handler: { args, ctx in
                     let entryID = try args.string("entryID")
                     let raw = try args.string("destinationID")

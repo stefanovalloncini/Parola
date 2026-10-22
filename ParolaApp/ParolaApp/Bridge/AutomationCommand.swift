@@ -40,12 +40,15 @@ struct AutomationCommand: Sendable {
         }
     }
 
+    typealias AsksFirst = @MainActor @Sendable (AutomationArgs, AppModel) -> AutomationConsent.Reason?
+
     let name: String
     let area: Area
     let summary: String
     let kind: Kind
     let args: [Argument]
     let followsWith: [String]
+    let asksFirst: AsksFirst?
     let handler: @MainActor @Sendable (AutomationArgs, AutomationContext) async throws -> AutomationValue
 
     init(
@@ -55,6 +58,7 @@ struct AutomationCommand: Sendable {
         kind: Kind,
         args: [Argument] = [],
         followsWith: [String] = [],
+        asksFirst: AsksFirst? = nil,
         handler: @escaping @MainActor @Sendable (AutomationArgs, AutomationContext) async throws -> AutomationValue
     ) {
         self.name = name
@@ -63,6 +67,7 @@ struct AutomationCommand: Sendable {
         self.kind = kind
         self.args = args
         self.followsWith = followsWith
+        self.asksFirst = asksFirst
         self.handler = handler
     }
 

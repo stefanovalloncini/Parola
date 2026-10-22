@@ -8,6 +8,7 @@ extension ParolaAutomationServer {
                 area: .dictation,
                 summary: "Starts the dictation flow (App Intents path).",
                 kind: .mutating,
+                asksFirst: { _, _ in .audio },
                 handler: { _, ctx in
                     try ctx.require(.dictation)
                     ctx.model.startDictationFromIntent()

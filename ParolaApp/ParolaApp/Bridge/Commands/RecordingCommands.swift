@@ -30,6 +30,7 @@ extension ParolaAutomationServer {
                         summary: "Capture only these apps' audio (systemAudio source only)"
                     ),
                 ],
+                asksFirst: { _, _ in .audio },
                 handler: { args, ctx in
                     let source = (try args.optionalString("source")) ?? "microphone"
                     let recordSource: AppModel.RecordSource = (source == "systemAudio") ? .systemAudio : .microphone
@@ -120,6 +121,7 @@ extension ParolaAutomationServer {
                 area: .recording,
                 summary: "Toggles live captions; waits up to 1s for the flip.",
                 kind: .async,
+                asksFirst: { _, model in model.liveCaptions?.isActive == true ? nil : .audio },
                 handler: { _, ctx in
                     try ctx.require(.liveCaptions)
                     let before = ctx.model.liveCaptions?.isActive ?? false
@@ -139,6 +141,12 @@ extension ParolaAutomationServer {
                 area: .recording,
                 summary: "Returns the live-captions state (active, partial, confirmed lines).",
                 kind: .sync,
+                asksFirst: { _, model in
+                    guard let state = model.liveCaptions?.state,
+                          !state.partial.isEmpty || !state.confirmedLines.isEmpty || !state.displayedText.isEmpty
+                    else { return nil }
+                    return .captions
+                },
                 handler: { _, ctx in
                     let s = ctx.model.liveCaptions?.state ?? LiveCaptionsState()
                     return .object([
@@ -166,6 +174,7 @@ extension ParolaAutomationServer {
                         summary: "\"microphone\", \"systemAudio\", or \"app:<bundleID>\""
                     ),
                 ],
+                asksFirst: { _, model in model.liveCaptions?.isActive == true ? .audio : nil },
                 handler: { args, ctx in
                     try ctx.require(.liveCaptions)
                     let setting = try args.string("source")

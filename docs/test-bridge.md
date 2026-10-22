@@ -112,6 +112,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `queueFolderChoice` | **path** | Test mode: queue the folder the next folder panel returns (Add Folder, Re-Add, or the Auto-Export folder's Choose…). |
 | `exportDiagnostics` | path | Render the diagnostics report and write it. With `path` (an absolute file path whose folder already exists), writes there directly and opens no panel. Without it: test mode queues the destination with `queueSaveDestination` first; outside test mode this is `PRECONDITION`, since the bridge never opens a save panel on the user's screen. Returns `{path}`. A dismissed panel, a relative or missing-folder `path`, or the outside-test-mode refusal are all `PRECONDITION`; a failed write is `INTERNAL`. |
 | `parola_app_dismiss_error` | — | Clear a failed phase (equivalent to clicking "Try again"). |
+| `answerAutomationConsent` | **allow** | Test mode: answer the question that asks to allow automation to record or use files, the way its buttons do, and close it. `true` is Allow Until Quit, `false` is Don't Allow. Replies `{answered}`; `answered` is false when no question is up. See [Asking first](#asking-first). |
 | `pressNoticeAction` | **actionID** | Test mode: press a button under the page, the way a click does. `getState.exportNotice` carries `tone` (`success`, `info` or `failure`) and `actions`, each `{id, title}`; so do `getState.takeSavedNotice` (Summarize, Copy, Dismiss) and `getState.arrivalNotice` (Open, Open Batch, Stop, Retry, Reveal or Dismiss, as the toast draws them; its `state` is `queued` for a watched file held in Batch and `exported` for one only exported). Pass that `id`. Replies `{pressed, notice, takeSavedNotice, arrivalNotice}`, and after Copy `copied` with the text, which goes to a pasteboard of the bridge's own and never to the clipboard. `pressed: false` when nothing drawn has that button: while the Stage holds a take and draws none, or for the saved take's toast away from its take. |
 | `parola_app_screenshot` | path | Capture the main window to PNG via ScreenCaptureKit (needs Screen Recording permission). `path` is a bare filename stored under `Caches/Parola/Screenshots`. |
 | `parola_app_list_windows` | — | Visible NSWindows: title, size, key/main flags. A transcript window carries the entry's title, so a driver can find it. The main window reads "Recording — Parola" while a take runs, and "Parola" otherwise. |
@@ -209,6 +210,7 @@ or failed out of sight, `{title, state, origin, entryID, reason, actions}` with 
 `getState.summaryOptions` is the saved summary options as `setSummaryOptions` takes them, and `getState.autostartSummary` whether a finished transcription summarises itself.
 `getState.aiServices` lists the configured AI services (`id`, `kind`, `name`, `model`, `endpoint`, `hasKey`) — the API key itself is never returned by any command, and never reaches the diagnostics export.
 `getState.languageModelSelection` is the per-task selection as `setLanguageModelSelection` takes it, and `getState.remoteAIAcknowledged` says whether the one-time "transcripts leave this Mac" notice has been accepted (`setSetting remoteAIAcknowledged true` skips the sheet in a script).
+`getState.automationConsent` is `{state, asking}`: `state` is `askFirst`, `allowed` or `denied`, or `notAsked` in a test-mode launch that wasn't given `--ask-automation-consent`; `asking` is true while the question is on screen.
 `getState.people` is the people directory as `listPeople` returns it, `getState.speakerAssignments` the open entry's label → person id map (empty for a transcript that isn't in the library), `getState.personFilter` the person the library list is filtered to, and `getState.showMostUsedPeople` whether the PEOPLE sidebar section shows (`setSetting showMostUsedPeople false` hides it).
 `getState.retranscribing` is true while a re-run started by `retranscribeEntry` or the Language and Model menus in the inspector's Details is going; poll it to wait one out, since a second `retranscribeEntry` is refused until it settles.
 `getState.appVisibilityMode` is where Parola shows itself — `dockAndMenuBar` (the default), `menuBarOnly` (no Dock icon, no ⌘-Tab) or `dockOnly` (no menu bar item); `setSetting appVisibilityMode menuBarOnly` applies it live, and `showMenuBarExtra` follows it rather than being set on its own.
@@ -283,10 +285,37 @@ parola_wait_for_phase     { "phase": "ready", "timeoutMs": 120000 }
 parola_app_dispatch       { "command": "getTranscript" }
 ```
 
+## Asking first
+
+A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records or touches a file the caller names, Parola asks the person at the Mac, once per launch.
+
+Thirteen commands ask:
+
+| Asks to | Commands |
+|---|---|
+| Record audio | `startRecording`, `startDictation`, `toggleLiveCaptions` while captions are off, `setLiveCaptionsSource` while captions are on, and `runShortcut` for Record Microphone, Record System Audio, a `Record <app>` shortcut, or Live Captions while captions are off |
+| Read live captions | `getLiveCaptionsState`, whenever its reply would carry caption text (`partial`, `confirmedLines` or `displayedText` not empty). Nothing saves captions, so this is the one way another program could read what the microphone or a meeting app is saying while you run them |
+| Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
+
+The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, AI services or the Send To list (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion), for anything that stays inside the library, or for stopping a capture.
+
+The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?" Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
+
+- **Allow Until Quit** lets that request and every later one run until Parola quits.
+- **Don't Allow** refuses the request with `PERMISSION` ("The user didn't allow automation to record or use files. Ask Again in Settings → MCP & Automation lets Parola ask them again."). Later requests get the same answer without a new question, until Parola quits or the person picks Ask Again.
+- Requests that arrive while the alert is up wait for the same answer and don't bring Parola forward again.
+- A request waits 25 s at most. If nobody has answered by then it fails with `TIMEOUT` ("Parola is asking the user to allow automation to record or use files. Try again once they answer.") and the alert stays up, so the call can be repeated once the person has answered.
+- Stopping the bridge closes the alert, refuses the requests waiting on it with `PERMISSION`, and goes back to asking.
+
+The answer is kept in memory only. Settings → MCP & Automation shows it in the "Recording and files" row, with Revoke after an Allow and Ask Again after a Don't Allow. Nothing over the bridge can give the answer: `answerAutomationConsent` is a test-mode command, and a Release build has no test mode.
+
+In test mode nothing asks unless the launch passes `--ask-automation-consent`. A test-mode launch never brings Parola forward for the question and never runs an app-modal alert: with a window to hang it on the question is a sheet, and with none `getState.automationConsent.asking` is true with no alert on screen until `answerAutomationConsent` answers it or the 25 s limit runs out.
+
 ## Adding a new command
 
 1. Add an `AutomationCommand` to the matching list in `ParolaApp/ParolaApp/Bridge/Commands/` (name, area, `kind` — `.mutating` bumps the revision counter — declared args, handler). Declared args are validated before the handler runs.
 2. That's enough: the command is callable through `parola_app_dispatch` and shows up in `_handshake`. A command only a harness may run (it installs a mock, simulates input, resets state, presses a control or acts on a take) takes `area: .test`. The server then refuses it outside test mode in one place and leaves it out of a normal launch's `_handshake`, so its handler carries no test-mode check of its own. Checks on one argument stay in the handler.
+   A command that records audio, reads live captions or reads or writes a path the caller names also sets `asksFirst`: a closure that returns the `AutomationConsent.Reason` (`.audio`, `.captions` or `.file(path)`) for the arguments it was given, or `nil` when that call needs no question. `dispatch` asks after validation and before the handler. Tests inject their own asker and clock (`model.automationConsent.asker`, `AppBootstrap(clock:)`) and call `dispatch`.
 3. If it's common enough to deserve a listed schema, promote it with a `TypedTool` entry in `TypedToolRegistry.swift`.
 
 If validation or the handler throws, the MCP client surfaces the structured error as an `isError` content block.
@@ -301,10 +330,10 @@ For CI-friendly regression coverage, XCUITest is the right layer. For driving th
 
 ## Caveats
 
-The bridge ships in Release too, but stays off unless `automationBridgeEnabled` is set — it defaults on in Debug and off in Release, so notarised binaries aren't remote-controlled out of the box.
+The bridge ships in Release too, but stays off unless `automationBridgeEnabled` is set — it defaults on in Debug and off in Release, so notarised binaries aren't remote-controlled out of the box. That default is not a defence against a program on the same Mac: it can write Parola's defaults and switch the bridge on.
 
-TCP loopback is bound with `acceptLocalOnly = true`. Anyone on this machine could connect to it. If you don't trust your local user, don't run Debug builds with the bridge.
+The caller the bridge has to withstand is a program running as your macOS user that holds none of Parola's grants (microphone, Mac and app audio, Accessibility, Desktop and Documents). It can read `bridge.token`, run the signed `parola` binary with its own pipes, write Parola's defaults and launch Parola with any arguments. A stricter token, a check of the client's signature and "off by default" all fail against it. Two things hold. The first is the question under [Asking first](#asking-first): only the person at the Mac can answer it, and the answer lives in memory. The second is that test mode exists in Debug builds only: a Release build ignores `--test-mode` and every flag that goes with it, so a program can't relaunch a notarised Parola into test mode to reach the test-only commands or to answer the question itself.
 
-Test mode exists in Debug builds only. A Release build ignores `--test-mode` and every flag that goes with it, so a program can't relaunch a notarised Parola into test mode to reach the test-only commands.
+TCP loopback is bound with `acceptLocalOnly = true`, so anyone on this machine can connect to it. If you don't trust your local user, don't run Debug builds with the bridge.
 
 The bridge holds a weak reference to `AppModel`. When the app quits, the listener stops and the port file goes stale. `BridgeClient` reads the file fresh on every call, so it picks up a relaunched app on a new port without any restart on the MCP side.

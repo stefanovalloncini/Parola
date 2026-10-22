@@ -108,6 +108,8 @@ plus 5 s. A `wait…` command sent through `parola_app_dispatch` without
 `timeoutMs` runs to the app's own default, so the connection stays open up to
 ten minutes.
 
+App tools that record audio, read live captions or open or save a file you name (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
+
 These fail with a clean error when the app isn't running. Call
 `parola_open_app` first; it launches the app and blocks until the bridge
 answers. The wire protocol and the bridge's own gating live in
@@ -254,6 +256,8 @@ mechanism: `enabledFeatures` doesn't list `ai`. Every other tool keeps working.
 **App tools say the bridge is unreachable.** Call `parola_open_app`. If it
 still fails, the app is running with the automation bridge switched off —
 [test-bridge.md](test-bridge.md) covers the setting.
+
+**An app tool fails with `PERMISSION` or `TIMEOUT` and says the user didn't allow automation.** The tool records audio, reads live captions or uses a file, so Parola asks you first. `TIMEOUT` means the alert is still on screen: answer it in Parola and call the tool again. `PERMISSION` means it was answered Don't Allow, or the bridge was restarted while it was up. Settings → MCP & Automation → Recording and files → Ask Again lets Parola ask again. The answer lasts until Parola quits.
 
 **The client shows no tools at all.** Run the server by hand and look at
 stderr; it logs `parola-mcp listening on stdio` on startup. A crash on launch

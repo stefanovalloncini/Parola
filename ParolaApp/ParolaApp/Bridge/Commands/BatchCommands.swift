@@ -11,6 +11,7 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
                 ],
+                asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
                 handler: { args, ctx in
                     try ctx.require(.batch)
                     let urls = try resolveExistingPaths(args)
@@ -27,6 +28,7 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
                 ],
+                asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
                 handler: { args, ctx in
                     try ctx.require(.batch)
                     let urls = try resolveExistingPaths(args)
@@ -57,6 +59,7 @@ extension ParolaAutomationServer {
                         defaultValue: .bool(false)
                     ),
                 ],
+                asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
                 handler: { args, ctx in
                     let urls = try resolveExistingPaths(args)
                     let raw = (try args.optionalString("half")) ?? AppModel.DropHalf.now.rawValue

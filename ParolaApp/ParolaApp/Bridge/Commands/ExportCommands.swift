@@ -46,6 +46,7 @@ extension ParolaAutomationServer {
                     .init(name: "spec", kind: .object, required: true, summary: "ExportSpec fields to merge over the current spec"),
                     .init(name: "path", kind: .string(), required: true, summary: "Absolute path of the file to write"),
                 ],
+                asksFirst: { args, _ in .file(named: "path", in: args) },
                 handler: { args, ctx in
                     let spec = try ctx.model.mergedExportSpec(overriding: try args.object("spec"))
                     let url = URL(fileURLWithPath: try args.string("path"))

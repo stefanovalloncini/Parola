@@ -232,6 +232,13 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Shortcut id, from listShortcuts"),
                 ],
+                asksFirst: { args, model in
+                    guard let id = try? args.string("id"),
+                          let shortcut = model.shortcuts.items.first(where: { $0.id == id })
+                    else { return nil }
+                    if shortcut.startsRecording { return .audio }
+                    return shortcut.kind == .liveCaptions && model.liveCaptions?.isActive != true ? .audio : nil
+                },
                 handler: { args, ctx in
                     let id = try args.string("id")
                     guard let shortcut = ctx.model.shortcuts.items.first(where: { $0.id == id }) else {

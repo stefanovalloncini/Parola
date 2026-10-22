@@ -16,6 +16,7 @@ extension ParolaAutomationServer {
                         summary: "Absolute file path to write the report to, with no save panel; its folder must already exist."
                     ),
                 ],
+                asksFirst: { args, _ in .file(named: "path", in: args) },
                 handler: { args, ctx in
                     if let path = try args.optionalString("path") {
                         guard path.hasPrefix("/") else {

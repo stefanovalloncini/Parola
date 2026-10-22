@@ -71,6 +71,9 @@ struct AutomationPane: View {
                 LabeledContent("Status") {
                     statusRow
                 }
+                LabeledContent("Recording and files") {
+                    consentRow
+                }
             } footer: {
                 Text(bridgeBlurb)
                     .foregroundStyle(.secondary)
@@ -160,9 +163,40 @@ struct AutomationPane: View {
         }
     }
 
+    @ViewBuilder
+    private var consentRow: some View {
+        let consent = model.automationConsent
+        HStack(spacing: 10) {
+            if !consent.isEnforced {
+                consentText("Not asked in test mode")
+                    .foregroundStyle(DS.Color.secondaryText)
+            } else {
+                switch consent.state {
+                case .askFirst:
+                    consentText("Parola asks first")
+                case .allowed:
+                    consentText("Allowed until Parola quits")
+                    Button("Revoke") { consent.reset() }
+                        .axLeaf("Automation.Button.RevokeConsent")
+                case .denied:
+                    consentText("Not allowed until Parola quits")
+                    Button("Ask Again") { consent.reset() }
+                        .axLeaf("Automation.Button.AskConsentAgain")
+                }
+            }
+        }
+    }
+
+    private func consentText(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(DS.Font.secondary)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var bridgeBlurb: String {
         if model.automationBridgeRunning {
-            return String(localized: "parola-mcp can now connect over loopback and expose Parola actions to MCP clients. Clients authenticate with a token file in ~/Library/Caches/Parola that only your macOS user can read.")
+            return String(localized: "parola-mcp connects over loopback and lets MCP clients drive Parola. Any program running as your macOS user can read the bridge's token, so Parola asks you before the bridge records audio or opens or saves a file.")
         }
         #if DEBUG
         return String(localized: "Debug builds default the bridge on for development. Toggle it off to ship the same workflow as a Release user.")
