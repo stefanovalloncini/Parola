@@ -491,25 +491,6 @@ extension AppModel {
         )
     }
 
-    /// Writes the whole note map, for an edit that renumbered the segments it is keyed by.
-    func replaceSegmentNotes(_ notes: [Int: String]) {
-        guard let entryID = selectedEntryID else { return }
-        let stored = Dictionary(
-            notes.map { (String($0.key), $0.value) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        patchLibraryEntry(id: entryID) { $0.segmentNotes = stored }
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await library.setSegmentNotes(stored, for: entryID)
-            } catch {
-                nonFatalWarning = FailureText.message(for: error)
-            }
-            refreshLibrary()
-        }
-    }
-
     func currentSegmentNote(for segmentID: Int) -> String? {
         selectedEntryNotes[String(segmentID)]
     }
@@ -551,20 +532,6 @@ extension AppModel {
     /// The highlighted segment, the one playing or last clicked; never one the user can't see chosen.
     var focusedSegmentIDForCommands: Int? {
         transcript == nil ? nil : currentSegmentID
-    }
-
-    func replaceFavorites(_ ids: Set<Int>) {
-        guard let entryID = selectedEntryID else { return }
-        if ids.isEmpty, favoritesOnly { favoritesOnly = false }
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await library.setFavoriteSegments(ids, for: entryID)
-            } catch {
-                nonFatalWarning = FailureText.message(for: error)
-            }
-            refreshLibrary()
-        }
     }
 
     func deleteEntry(_ id: LibraryEntry.ID) {
@@ -646,6 +613,7 @@ extension AppModel {
     func clearLoadedEntry() {
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
+        pendingSaveMaps = nil
         clearDerivedArtifacts()
         selectedEntryID = nil
         transcript = nil

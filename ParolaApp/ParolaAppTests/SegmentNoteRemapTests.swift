@@ -4,28 +4,6 @@ import Testing
 import ParolaCore
 import ParolaTestSupport
 
-@Suite("Segment note remap rules")
-struct SegmentNoteRemapTests {
-    @Test("split keeps the note on the first half")
-    func split() {
-        #expect(SegmentNoteRemap.afterSplit([0: "keep", 1: "other"], of: 0, into: 20) == [20: "keep", 1: "other"])
-        #expect(SegmentNoteRemap.afterSplit([1: "other"], of: 0, into: 20) == [1: "other"])
-    }
-
-    @Test("merge keeps the survivor's note and appends the absorbed one")
-    func merge() {
-        #expect(SegmentNoteRemap.afterMerge([0: "first", 1: "second"], of: 0, with: 1) == [0: "first\n\nsecond"])
-        #expect(SegmentNoteRemap.afterMerge([1: "second"], of: 0, with: 1) == [0: "second"])
-        #expect(SegmentNoteRemap.afterMerge([0: "first"], of: 0, with: 1) == [0: "first"])
-        #expect(SegmentNoteRemap.afterMerge([2: "elsewhere"], of: 0, with: 1) == [2: "elsewhere"])
-    }
-
-    @Test("delete drops it")
-    func delete() {
-        #expect(SegmentNoteRemap.afterDelete([0: "gone", 1: "kept"], of: 0) == [1: "kept"])
-    }
-}
-
 @MainActor
 @Suite("Segment notes follow the edit", .serialized)
 struct SegmentNoteEditTests {

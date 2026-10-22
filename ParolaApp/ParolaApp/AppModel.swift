@@ -1986,6 +1986,14 @@ final class AppModel {
     @ObservationIgnored var transcriptCloseTask: Task<Void, Never>?
     @ObservationIgnored var pendingTranscriptSaveGeneration: Int = 0
     @ObservationIgnored private var pendingSaveTextChanged = false
+
+    /// The stars and notes an edit put on the open entry's row that no write has carried yet; every save carries them until one has returned.
+    struct PendingSaveMaps: Equatable {
+        let entryID: LibraryEntry.ID
+        let favorites: Set<Int>
+        let notes: [Int: String]
+    }
+    @ObservationIgnored var pendingSaveMaps: PendingSaveMaps?
     /// Each undo step holds a whole transcript, so an editing session can't pin them without limit.
     static let undoLevels = 100
     @ObservationIgnored weak var undoManager: UndoManager? {
@@ -6166,34 +6174,56 @@ final class AppModel {
 
     /// Schedules a debounced (~1 s) persist of the current transcript. Rapid edits coalesce: only the
     /// latest snapshot (identified by the generation counter) is written; earlier tasks cancel themselves.
-    func persistCurrentTranscriptIfLoaded(textChanged: Bool = true) {
+    /// An edit that moved the stars or notes passes them as `maps`: it saves at once, with them, in the same write.
+    func persistCurrentTranscriptIfLoaded(textChanged: Bool = true, carrying maps: (favorites: Set<Int>, notes: [Int: String])? = nil) {
         guard let id = selectedEntryID, let transcript else {
             keepUnsavedBatchEdit()
             return
         }
         if textChanged { pendingSaveTextChanged = true }
+        if let maps { pendingSaveMaps = PendingSaveMaps(entryID: id, favorites: maps.favorites, notes: maps.notes) }
         pendingTranscriptSaveGeneration &+= 1
         let generation = pendingTranscriptSaveGeneration
         pendingTranscriptSaveTask?.cancel()
         let clock = clock
+        let waitsForQuiet = maps == nil
         pendingTranscriptSaveTask = Task { [weak self, library] in
-            try? await Task.sleep(for: .seconds(1), clock: clock)
+            if waitsForQuiet { try? await Task.sleep(for: .seconds(1), clock: clock) }
             guard !Task.isCancelled else { return }
             guard self?.pendingTranscriptSaveGeneration == generation else { return }
             // Read at fire time: a duration correction may have patched the transcript since the edit was scheduled.
-            let pending: (transcript: Transcript, reindex: Bool) = await MainActor.run { [weak self] in
+            let pending: (transcript: Transcript, reindex: Bool, maps: PendingSaveMaps?) = await MainActor.run { [weak self] in
                 let flag = self?.pendingSaveTextChanged ?? false
                 self?.pendingSaveTextChanged = false
                 let latest = self?.selectedEntryID == id ? self?.transcript : nil
-                return (latest ?? transcript, flag)
+                return (latest ?? transcript, flag, self?.pendingSaveMaps?.entryID == id ? self?.pendingSaveMaps : nil)
             }
-            try? await library.updateTranscript(pending.transcript, for: id, reindex: pending.reindex)
+            do {
+                try await library.updateTranscript(
+                    pending.transcript, for: id, reindex: pending.reindex,
+                    favorites: pending.maps?.favorites, notes: pending.maps?.notes
+                )
+            } catch {
+                await MainActor.run { [weak self] in
+                    if pending.reindex { self?.pendingSaveTextChanged = true }
+                    if pending.maps != nil { self?.nonFatalWarning = FailureText.message(for: error) }
+                }
+                return
+            }
             await MainActor.run { [weak self] in
+                self?.savedMaps(pending.maps)
                 if self?.pendingTranscriptSaveGeneration == generation {
                     self?.pendingTranscriptSaveTask = nil
                 }
             }
         }
+    }
+
+    /// A write that carried the maps has returned: the slot empties unless a later edit refilled it, and the library is listed once.
+    private func savedMaps(_ carried: PendingSaveMaps?) {
+        guard let carried else { return }
+        if pendingSaveMaps == carried { pendingSaveMaps = nil }
+        refreshLibrary()
     }
 
     /// Flushes a pending debounced transcript write immediately. Call at entry-switch or batch-select.
@@ -6205,18 +6235,29 @@ final class AppModel {
         let reindex = pendingSaveTextChanged
         pendingSaveTextChanged = false
         guard hadEdit, let id = selectedEntryID, let transcript else { return }
-        try? await library.updateTranscript(transcript, for: id, reindex: reindex)
+        let maps = pendingSaveMaps?.entryID == id ? pendingSaveMaps : nil
+        do {
+            try await library.updateTranscript(transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes)
+            savedMaps(maps)
+        } catch {
+            if maps != nil { nonFatalWarning = FailureText.message(for: error) }
+        }
     }
 
-    /// Synchronously cancels a pending debounced save and returns the snapshot to write.
+    /// Synchronously cancels a pending save and returns the snapshot to write, with the stars and notes it carries.
     /// Used by AppDelegate.applicationWillTerminate, which cannot await async functions.
-    func cancelAndDrainPendingTranscriptSave() -> (id: LibraryEntry.ID, transcript: Transcript)? {
+    func cancelAndDrainPendingTranscriptSave() -> (
+        id: LibraryEntry.ID, transcript: Transcript, favorites: Set<Int>?, notes: [Int: String]?
+    )? {
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
         pendingSaveTextChanged = false
+        let maps = pendingSaveMaps
+        pendingSaveMaps = nil
         guard hadEdit, let id = selectedEntryID, let transcript else { return nil }
-        return (id, transcript)
+        let carried = maps?.entryID == id ? maps : nil
+        return (id, transcript, carried?.favorites, carried?.notes)
     }
 
     // MARK: - Find & replace
@@ -6274,7 +6315,9 @@ final class AppModel {
             let pending = cancelAndDrainPendingTranscriptSave()
             if let pending {
                 Task { [library] in
-                    try? await library.updateTranscript(pending.transcript, for: pending.id)
+                    try? await library.updateTranscript(
+                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
+                    )
                 }
             }
             selectedEntryID = nil

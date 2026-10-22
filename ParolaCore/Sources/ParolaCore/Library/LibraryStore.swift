@@ -870,11 +870,14 @@ public actor LibraryStore {
     /// Overwrites the transcript.json inside an existing bundle, bumps the manifest `updatedAt`,
     /// and (when `reindex` is true) re-indexes the entry so search and Spotlight reflect the edited text.
     /// Pass `reindex: false` for timing-only nudges where segment text is unchanged — saves the index hop.
+    /// `favorites` and `notes`, keyed by segment id, replace the manifest's in the same update, for an edit that renumbered the segments they hang off.
     public func updateTranscript(
         _ transcript: Transcript,
         for id: LibraryEntry.ID,
         at now: Date = Date(),
-        reindex: Bool = true
+        reindex: Bool = true,
+        favorites: Set<Int>? = nil,
+        notes: [Int: String]? = nil
     ) async throws {
         let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
@@ -893,6 +896,12 @@ public actor LibraryStore {
                 manifest.wordCount = transcript.wordCount
                 if let duration = transcript.durationSeconds, duration > 0 {
                     manifest.durationSeconds = duration
+                }
+                if let favorites { manifest.favoriteSegments = favorites.sorted() }
+                if let notes {
+                    manifest.segmentNotes = Dictionary(
+                        notes.map { (String($0.key), $0.value) }, uniquingKeysWith: { first, _ in first }
+                    )
                 }
             }
         } catch {

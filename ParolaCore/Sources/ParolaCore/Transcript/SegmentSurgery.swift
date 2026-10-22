@@ -1,12 +1,14 @@
 import Foundation
 
-/// Pure split/merge transforms over a segment list. Returns nil when the request is a no-op,
+/// Pure split, merge and delete transforms over a segment list. Returns nil when the request is a no-op,
 /// so callers can skip the undo registration entirely.
 public enum SegmentSurgery {
 
-    /// The split list and the two ids it minted, so a caller remapping what the old id carried
-    /// does not have to work them out again.
-    public typealias Split = (segments: [TranscriptSegment], firstID: Int, secondID: Int)
+    /// The new list, and how what hung off the old ids moves with it.
+    public typealias Edit = (segments: [TranscriptSegment], remap: SegmentRemap)
+
+    /// The split list, the two ids it minted and the remap of what the old id carried.
+    public typealias Split = (segments: [TranscriptSegment], firstID: Int, secondID: Int, remap: SegmentRemap)
 
     public static func split(segments: [TranscriptSegment], id: TranscriptSegment.ID, atWordIndex index: Int) -> Split? {
         guard let position = segments.firstIndex(where: { $0.id == id }) else { return nil }
@@ -35,7 +37,7 @@ public enum SegmentSurgery {
         guard !first.text.isEmpty, !second.text.isEmpty else { return nil }
         var out = segments
         out.replaceSubrange(position...position, with: [first, second])
-        return (out, firstID, secondID)
+        return (out, firstID, secondID, .split(id: id, firstID: firstID))
     }
 
     public static func split(segments: [TranscriptSegment], id: TranscriptSegment.ID, atFraction fraction: Double) -> Split? {
@@ -57,10 +59,10 @@ public enum SegmentSurgery {
             TranscriptSegment(id: firstID, start: segment.start, end: boundary, text: head, speaker: segment.speaker),
             TranscriptSegment(id: secondID, start: boundary, end: segment.end, text: tail, speaker: segment.speaker),
         ])
-        return (out, firstID, secondID)
+        return (out, firstID, secondID, .split(id: id, firstID: firstID))
     }
 
-    public static func mergeWithNext(segments: [TranscriptSegment], id: TranscriptSegment.ID) -> [TranscriptSegment]? {
+    public static func mergeWithNext(segments: [TranscriptSegment], id: TranscriptSegment.ID) -> Edit? {
         guard let position = segments.firstIndex(where: { $0.id == id }), position + 1 < segments.count else { return nil }
         let first = segments[position]
         let second = segments[position + 1]
@@ -77,7 +79,12 @@ public enum SegmentSurgery {
         }
         var out = segments
         out.replaceSubrange(position...(position + 1), with: [merged])
-        return out
+        return (out, .merge(id: id, nextID: second.id))
+    }
+
+    public static func delete(segments: [TranscriptSegment], id: TranscriptSegment.ID) -> Edit? {
+        guard segments.contains(where: { $0.id == id }) else { return nil }
+        return (segments.filter { $0.id != id }, .delete(id: id))
     }
 
     private static func nextID(after segments: [TranscriptSegment]) -> Int {

@@ -106,7 +106,7 @@ struct SegmentSurgeryTests {
             TranscriptSegment(id: 0, start: 0, end: 2, text: "Uno due", words: Self.words(["Uno", "due"], segmentID: 0)),
             TranscriptSegment(id: 1, start: 2, end: 4, text: "tre", words: Self.words(["tre"], segmentID: 1, start: 2)),
         ]
-        let merged = try #require(SegmentSurgery.mergeWithNext(segments: segments, id: 0))
+        let merged = try #require(SegmentSurgery.mergeWithNext(segments: segments, id: 0)).segments
 
         #expect(merged.count == 1)
         #expect(merged[0].id == 0)
@@ -117,7 +117,7 @@ struct SegmentSurgeryTests {
 
     @Test("merge drops word timings when either side has none")
     func mergeWithoutWords() throws {
-        let merged = try #require(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 0))
+        let merged = try #require(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 0)).segments
         #expect(merged[0].text == "Uno due tre quattro Coda finale.")
         #expect(merged[0].words == nil)
     }
@@ -126,5 +126,24 @@ struct SegmentSurgeryTests {
     func mergeAtTheEndReturnsNil() {
         #expect(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 1) == nil)
         #expect(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 99) == nil)
+    }
+
+    @Test("delete drops the segment; an unknown id returns nil")
+    func deleteDropsTheSegment() throws {
+        let deleted = try #require(SegmentSurgery.delete(segments: Self.worded, id: 0))
+
+        #expect(deleted.segments.map(\.id) == [1])
+        #expect(SegmentSurgery.delete(segments: Self.worded, id: 99) == nil)
+    }
+
+    @Test("each edit hands back the remap for the ids it changed")
+    func editsCarryTheirRemap() throws {
+        let split = try #require(SegmentSurgery.split(segments: Self.worded, id: 0, atWordIndex: 2))
+        let merged = try #require(SegmentSurgery.mergeWithNext(segments: Self.worded, id: 0))
+        let deleted = try #require(SegmentSurgery.delete(segments: Self.worded, id: 1))
+
+        #expect(split.remap == .split(id: 0, firstID: split.firstID))
+        #expect(merged.remap == .merge(id: 0, nextID: 1))
+        #expect(deleted.remap == .delete(id: 1))
     }
 }

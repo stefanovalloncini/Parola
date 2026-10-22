@@ -61,32 +61,4 @@ struct TranscriptTranslationTests {
 
         #expect(!json.contains("translation"))
     }
-
-    @Test("split moves the text to the first half and leaves the second empty")
-    func afterSplit() {
-        let remapped = translation([4: "four", 9: "nine"]).afterSplit(of: 4, into: 20)
-
-        #expect(remapped.segments == [20: "four", 9: "nine"])
-        #expect(remapped.targetLanguage == "en")
-    }
-
-    @Test("split of an untranslated segment changes nothing")
-    func afterSplitUntranslated() {
-        let remapped = translation([9: "nine"]).afterSplit(of: 4, into: 20)
-
-        #expect(remapped.segments == [9: "nine"])
-    }
-
-    @Test("merge joins both texts with a single space")
-    func afterMerge() {
-        #expect(translation([4: "four", 5: "five"]).afterMerge(of: 4, with: 5).segments == [4: "four five"])
-        #expect(translation([4: "four"]).afterMerge(of: 4, with: 5).segments == [4: "four"])
-        #expect(translation([5: "five"]).afterMerge(of: 4, with: 5).segments == [4: "five"])
-        #expect(translation([8: "eight"]).afterMerge(of: 4, with: 5).segments == [8: "eight"])
-    }
-
-    @Test("delete drops the segment's text")
-    func afterDelete() {
-        #expect(translation([4: "four", 8: "eight"]).afterDelete(of: 4).segments == [8: "eight"])
-    }
 }

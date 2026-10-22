@@ -20,9 +20,12 @@ extension AppModel {
         // Read before the edit lands: the inverse has to restore what the map held a moment ago.
         let inverseAssignments = assignments.map { $0.inverse(of: speakerAssignments) }
         transcript = new
-        persistCurrentTranscriptIfLoaded(textChanged: textChanged)
-        if resolvedFavorites.new != resolvedFavorites.old { replaceFavorites(resolvedFavorites.new) }
-        if resolvedNotes.new != resolvedNotes.old { replaceSegmentNotes(resolvedNotes.new) }
+        let mapsChanged = resolvedFavorites.new != resolvedFavorites.old || resolvedNotes.new != resolvedNotes.old
+        if mapsChanged { patchEntryMaps(favorites: resolvedFavorites.new, notes: resolvedNotes.new) }
+        persistCurrentTranscriptIfLoaded(
+            textChanged: textChanged,
+            carrying: mapsChanged ? (resolvedFavorites.new, resolvedNotes.new) : nil
+        )
         if let assignments { applySpeakerAssignmentEdit(assignments) }
         guard undoable else { return }
         registerTranscriptUndo(
@@ -131,18 +134,35 @@ extension AppModel {
     }
 
     func deleteSegment(id: TranscriptSegment.ID) {
-        guard var t = transcript else { return }
+        guard let segments = transcript?.segments, let deleted = SegmentSurgery.delete(segments: segments, id: id) else { return }
         if currentSegmentID == id { currentSegmentID = nil }
-        t.segments.removeAll { $0.id == id }
-        t.translation = t.translation?.afterDelete(of: id)
+        applySegmentSurgery(deleted, actionName: String(localized: "Delete Segment"))
+    }
+
+    /// Split, merge and delete move the stars, notes and translation once, and save them with the transcript in one write.
+    private func applySegmentSurgery(_ surgery: SegmentSurgery.Edit, actionName: String) {
+        guard var t = transcript else { return }
+        t.segments = surgery.segments
+        t.translation = surgery.remap.translation(t.translation)
         let favorites = favoriteSegmentIDs
         let notes = segmentNotesByID
         applyTranscriptEdit(
             t,
-            actionName: String(localized: "Delete Segment"),
-            favorites: (favorites, FavoriteRemap.afterDelete(favorites, of: id)),
-            notes: (notes, SegmentNoteRemap.afterDelete(notes, of: id))
+            actionName: actionName,
+            favorites: (favorites, surgery.remap.favorites(favorites)),
+            notes: (notes, surgery.remap.notes(notes))
         )
+    }
+
+    /// The open entry's row takes the new stars and notes at once; the write that saves them goes with the transcript's.
+    private func patchEntryMaps(favorites: Set<Int>, notes: [Int: String]) {
+        guard let entryID = selectedEntryID else { return }
+        if favorites.isEmpty, favoritesOnly { favoritesOnly = false }
+        let stored = Dictionary(notes.map { (String($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        patchLibraryEntry(id: entryID) {
+            $0.favoriteSegments = favorites.sorted()
+            $0.segmentNotes = stored
+        }
     }
 
     func assignSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID) {
@@ -189,50 +209,21 @@ extension AppModel {
     }
 
     func splitSegment(id: TranscriptSegment.ID, atWordIndex index: Int) {
-        guard var t = transcript else { return }
-        guard let split = SegmentSurgery.split(segments: t.segments, id: id, atWordIndex: index) else { return }
-        t.segments = split.segments
-        t.translation = t.translation?.afterSplit(of: id, into: split.firstID)
-        let favorites = favoriteSegmentIDs
-        let notes = segmentNotesByID
-        applyTranscriptEdit(
-            t,
-            actionName: String(localized: "Split Segment"),
-            favorites: (favorites, FavoriteRemap.afterSplit(favorites, of: id, into: split.firstID)),
-            notes: (notes, SegmentNoteRemap.afterSplit(notes, of: id, into: split.firstID))
-        )
+        guard let segments = transcript?.segments,
+              let split = SegmentSurgery.split(segments: segments, id: id, atWordIndex: index) else { return }
+        applySegmentSurgery((split.segments, split.remap), actionName: String(localized: "Split Segment"))
     }
 
     func splitSegment(id: TranscriptSegment.ID, atFraction fraction: Double) {
-        guard var t = transcript else { return }
-        guard let split = SegmentSurgery.split(segments: t.segments, id: id, atFraction: fraction) else { return }
-        t.segments = split.segments
-        t.translation = t.translation?.afterSplit(of: id, into: split.firstID)
-        let favorites = favoriteSegmentIDs
-        let notes = segmentNotesByID
-        applyTranscriptEdit(
-            t,
-            actionName: String(localized: "Split Segment"),
-            favorites: (favorites, FavoriteRemap.afterSplit(favorites, of: id, into: split.firstID)),
-            notes: (notes, SegmentNoteRemap.afterSplit(notes, of: id, into: split.firstID))
-        )
+        guard let segments = transcript?.segments,
+              let split = SegmentSurgery.split(segments: segments, id: id, atFraction: fraction) else { return }
+        applySegmentSurgery((split.segments, split.remap), actionName: String(localized: "Split Segment"))
     }
 
     func mergeSegmentWithNext(id: TranscriptSegment.ID) {
-        guard var t = transcript,
-              let position = t.segments.firstIndex(where: { $0.id == id }), position + 1 < t.segments.count,
-              let segments = SegmentSurgery.mergeWithNext(segments: t.segments, id: id) else { return }
-        let nextID = t.segments[position + 1].id
-        t.segments = segments
-        t.translation = t.translation?.afterMerge(of: id, with: nextID)
-        let favorites = favoriteSegmentIDs
-        let notes = segmentNotesByID
-        applyTranscriptEdit(
-            t,
-            actionName: String(localized: "Merge Segments"),
-            favorites: (favorites, FavoriteRemap.afterMerge(favorites, of: id, with: nextID)),
-            notes: (notes, SegmentNoteRemap.afterMerge(notes, of: id, with: nextID))
-        )
+        guard let segments = transcript?.segments,
+              let merged = SegmentSurgery.mergeWithNext(segments: segments, id: id) else { return }
+        applySegmentSurgery(merged, actionName: String(localized: "Merge Segments"))
     }
 
     func nudgeSegmentStart(id: TranscriptSegment.ID, frames: Int) {

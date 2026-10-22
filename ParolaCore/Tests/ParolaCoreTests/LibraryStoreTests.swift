@@ -1224,6 +1224,31 @@ struct LibraryStoreTests {
         #expect(await store.search("quarterly").contains(where: { $0.entryID == entry.id }) == false)
     }
 
+    @Test("updateTranscript saves the stars and notes it is given with the transcript, and a later call without them leaves them")
+    func updateTranscriptCarriesStarsAndNotes() async throws {
+        let (store, _) = try makeTempLibrary()
+        let entry = try await store.add(transcript: makeTranscript(), audioSource: nil)
+        try await store.setFavoriteSegments([0], for: entry.id)
+        try await store.setSegmentNote("oldmarker", segmentID: 0, for: entry.id)
+
+        var edited = makeTranscript()
+        edited.segments[0].text = "edited"
+        try await store.updateTranscript(edited, for: entry.id, favorites: [3], notes: [3: "newmarker"])
+
+        let refreshed = try #require(await store.list().first { $0.id == entry.id })
+        #expect(refreshed.favoriteSegments == [3])
+        #expect(refreshed.segmentNotes == ["3": "newmarker"])
+        #expect(await store.search("newmarker").contains(where: { $0.entryID == entry.id }))
+        #expect(await store.search("oldmarker").isEmpty)
+
+        edited.segments[0].text = "edited again"
+        try await store.updateTranscript(edited, for: entry.id)
+
+        let after = try #require(await store.list().first { $0.id == entry.id })
+        #expect(after.favoriteSegments == [3])
+        #expect(after.segmentNotes == ["3": "newmarker"])
+    }
+
     @Test("segment boundaries land where the joined transcript puts each segment")
     func segmentBoundariesMatchJoinedText() {
         let transcript = Transcript(

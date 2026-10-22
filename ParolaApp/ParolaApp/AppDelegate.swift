@@ -236,7 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached {
             if let library {
                 if let pending {
-                    try? await library.updateTranscript(pending.transcript, for: pending.id)
+                    try? await library.updateTranscript(
+                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
+                    )
                 }
                 await library.flush()
             }
