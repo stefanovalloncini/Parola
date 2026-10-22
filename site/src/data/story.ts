@@ -136,7 +136,7 @@ export const storyBeats: Record<Locale, Beat[]> = {
       after: "Nessun bot in chiamata.",
     },
     {
-      before: "Tieni premuto F5 e",
+      before: "Tieni premuto un tasto e",
       mark: "parla",
       punct: ".",
       after: "Il testo arriva dove scrivi.",
