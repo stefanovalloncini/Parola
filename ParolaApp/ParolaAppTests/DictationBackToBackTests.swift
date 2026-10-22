@@ -216,6 +216,37 @@ struct DictationTargetTests {
         #expect(used.withLock { $0 } == ["Mail", "Chat"])
     }
 
+    @Test("the browser URL is looked up only for an app with a URL rule, and the target carries it")
+    func urlLookupFollowsTheRules() async {
+        let github = URL(string: "https://github.com/pulls")
+        let looked = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let workflows = [
+            "com.plain": [DictationWorkflow(insertion: .keystroke)],
+            "com.browser": [DictationWorkflow(urlPattern: "github.com")],
+        ]
+        func target(of bundleID: String) async -> DictationTarget? {
+            await DictationController.readTarget(
+                workflows: workflows,
+                frontmostApp: { (processID: 7, bundleID: bundleID, name: "App") },
+                browserURL: { id in
+                    looked.withLock { $0.append(id) }
+                    return github
+                }
+            )
+        }
+
+        let plain = await target(of: "com.plain")
+        let unlisted = await target(of: "com.unlisted")
+        #expect(looked.withLock { $0 }.isEmpty)
+        #expect(plain?.processID == 7)
+        #expect(plain?.url == nil)
+        #expect(unlisted?.url == nil)
+
+        let browser = await target(of: "com.browser")
+        #expect(looked.withLock { $0 } == ["com.browser"])
+        #expect(browser?.url == github)
+    }
+
     @Test("a take's binding takes its insertion mode and delay from its own target")
     func bindingFollowsTheTargetWorkflow() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("target"))

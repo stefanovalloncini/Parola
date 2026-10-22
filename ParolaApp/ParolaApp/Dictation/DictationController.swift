@@ -574,16 +574,19 @@ final class DictationController {
         hud?.orderOut(nil)
     }
 
-    static func readTarget(workflows: [String: [DictationWorkflow]]) async -> DictationTarget? {
-        let app = await MainActor.run {
+    static func readTarget(
+        workflows: [String: [DictationWorkflow]],
+        frontmostApp: @MainActor () -> (processID: Int32, bundleID: String?, name: String?)? = {
             NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.bundleIdentifier, $0.localizedName) }
-        }
-        guard let app else { return nil }
+        },
+        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURL(for: $0) }
+    ) async -> DictationTarget? {
+        guard let app = frontmostApp() else { return nil }
         var url: URL?
-        if let bundleID = app.1, DictationWorkflowMap.hasURLRules(in: workflows, for: bundleID) {
-            url = await BrowserURLResolver.shared.currentURL(for: bundleID)
+        if let bundleID = app.bundleID, DictationWorkflowMap.hasURLRules(in: workflows, for: bundleID) {
+            url = await browserURL(bundleID)
         }
-        return DictationTarget(processID: app.0, bundleID: app.1, appName: app.2, url: url)
+        return DictationTarget(processID: app.processID, bundleID: app.bundleID, appName: app.name, url: url)
     }
 }
 

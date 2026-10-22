@@ -41,8 +41,12 @@ struct MacContextSource: DictationContextSource {
         }
     }
 
+    /// A hung app would hold the abandoned AX thread for the system's 6 s default. The system-wide timeout is process-wide, so it keeps the HUD probe's value.
+    private static let focusedElementTimeout: Float = 0.5
+
     private func readSelectionViaAccessibility() -> String? {
         let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, FocusedFieldLocator.messagingTimeout)
         var focused: CFTypeRef?
         let focusedResult = AXUIElementCopyAttributeValue(
             systemWide,
@@ -51,6 +55,7 @@ struct MacContextSource: DictationContextSource {
         )
         guard focusedResult == .success, let element = focused else { return nil }
         let axElement = element as! AXUIElement
+        AXUIElementSetMessagingTimeout(axElement, Self.focusedElementTimeout)
         var owner: pid_t = 0
         guard AXUIElementGetPid(axElement, &owner) == .success, Self.accepts(owner: owner, target: targetProcessID) else { return nil }
         var selectedText: CFTypeRef?

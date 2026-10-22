@@ -88,7 +88,7 @@ struct FocusedFieldLocator: FieldAnchorProviding {
     }
 
     /// The default AX messaging timeout is 6 s per call; a beachballing frontmost app would hold the probe queue that long.
-    private static let messagingTimeout: Float = 0.25
+    static let messagingTimeout: Float = 0.25
 
     private static func focusedElement() -> AXUIElement? {
         let systemWide = AXUIElementCreateSystemWide()
