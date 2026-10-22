@@ -85,11 +85,11 @@ extension AppModel {
         case .noCaptions:
             return String(localized: "This video has no captions. Transcribe it instead.", bundle: bundle)
         case .noAudio:
-            return String(localized: "yt-dlp finished without saving any audio.", bundle: bundle)
+            return String(localized: "There's no audio at this link.", bundle: bundle)
         case .unsupportedLink:
-            return String(localized: "yt-dlp can't download from this site.", bundle: bundle)
+            return String(localized: "Parola couldn't find audio or video at this link.", bundle: bundle)
         case .toolMissing:
-            return String(localized: "yt-dlp isn't installed. Install it in Settings › Links.", bundle: bundle)
+            return String(localized: "Link downloads aren't set up yet.", bundle: bundle)
         case .toolFailedToStart:
             return String(localized: "Parola couldn't start yt-dlp.", bundle: bundle)
         case .needsFFmpeg:

@@ -68,6 +68,7 @@ struct LinkDownloadFailureTests {
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to download API page: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by TransportError('<urlopen error [Errno 8] nodename nor servname provided, or not known>'))", .unreachable),
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: HTTPSConnectionPool(host='www.youtube.com', port=443): Max retries exceeded with url: /watch?v=9XUo28kxQt4 (Caused by NameResolutionError(\"Failed to resolve 'www.youtube.com'\"))", .unreachable),
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: The read operation timed out", .unreachable),
+        ("ERROR: [generic] Unsupported URL: https://example.com/page", .unsupportedLink),
     ])
     func classifies(stderr: String, expected: LinkDownloadFailure.Reason) {
         #expect(read(stderr, installedVersion: "2026.09.20").reason == expected)
@@ -76,7 +77,6 @@ struct LinkDownloadFailureTests {
     @Test("anything else keeps yt-dlp's error line, without the extractor prefix or the command-line hints", arguments: [
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to extract uploader id; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U", "Unable to extract uploader id."),
         ("ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location", "Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path using --ffmpeg-location."),
-        ("ERROR: [generic] Unsupported URL: https://example.com/page", "Unsupported URL: https://example.com/page."),
     ])
     func keepsTheCleanedErrorLine(stderr: String, detail: String) {
         let failure = read(stderr, installedVersion: "2026.09.20")

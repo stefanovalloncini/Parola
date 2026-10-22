@@ -126,9 +126,9 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_transcribe_youtube",
             bridgeCmd: "transcribeYouTube",
-            description: "Submit a YouTube URL to the running app. The app downloads audio via yt-dlp, then transcribes.",
+            description: "Submit a link to the running app: a page on YouTube or another site, or a link straight to an audio or video file. The app downloads the audio, then transcribes.",
             properties: [
-                .string("url", description: "YouTube URL."),
+                .string("url", description: "Link to a page, or to an audio or video file."),
             ],
             required: ["url"]
         ),

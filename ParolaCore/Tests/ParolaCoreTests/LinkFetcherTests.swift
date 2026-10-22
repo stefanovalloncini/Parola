@@ -28,12 +28,17 @@ struct LinkFetcherTests {
         }
     }
 
-    @Test("the yt-dlp fetcher refuses both kinds of fetch with YouTube turned off")
-    func ytDlpFetcherHonoursTheFeature() async {
-        let fetcher = YtDlpLinkFetcher(features: FeatureSet(enabled: []))
+    @Test("the link fetchers refuse both kinds of fetch with links turned off, a direct media link included")
+    func linkFetchersHonourTheFeature() async {
+        let direct = URL(string: "https://example.com/talk.m4a")!
+        let off = FeatureSet(enabled: [])
+        let fetchers: [any LinkFetcher] = [YtDlpLinkFetcher(features: off), WebLinkFetcher(features: off)]
 
-        await #expect(throws: ParolaError.self) { _ = try await fetcher.fetchAudio(url: link) { _ in } }
-        await #expect(throws: ParolaError.self) { _ = try await fetcher.fetchCaptions(url: link, language: nil) }
+        for fetcher in fetchers {
+            await #expect(throws: ParolaError.self) { _ = try await fetcher.fetchAudio(url: link) { _ in } }
+            await #expect(throws: ParolaError.self) { _ = try await fetcher.fetchAudio(url: direct) { _ in } }
+            await #expect(throws: ParolaError.self) { _ = try await fetcher.fetchCaptions(url: link, language: nil) }
+        }
     }
 }
 #endif

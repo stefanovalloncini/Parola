@@ -122,11 +122,11 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         case .noCaptions:
             return "This video has no captions. Transcribe it instead."
         case .noAudio:
-            return "yt-dlp finished without saving any audio."
+            return "There's no audio at this link."
         case .unsupportedLink:
-            return "yt-dlp can't download from this site."
+            return "Parola couldn't find audio or video at this link."
         case .toolMissing:
-            return "yt-dlp isn't installed. Install it with: brew install yt-dlp"
+            return "Links from this site need yt-dlp. Set it up in Parola › Settings › Links, or install it with Homebrew: brew install yt-dlp"
         case .toolFailedToStart:
             return "Parola couldn't start yt-dlp."
         case .needsFFmpeg:
@@ -164,6 +164,7 @@ extension LinkDownloadFailure {
         let text = detail.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         func mentions(_ needles: [String]) -> Bool { needles.contains { text.contains($0) } }
 
+        if mentions(["unsupported url"]) { return .unsupportedLink }
         if mentions(["private video", "this video is private"]) { return .unavailable(.privateVideo) }
         if mentions(["members-only", "channel's members", "join this channel"]) { return .unavailable(.membersOnly) }
         if mentions(["confirm your age", "age-restricted", "age restricted", "inappropriate for some users"]) {

@@ -27,6 +27,33 @@ public struct YtDlpLinkFetcher: LinkFetcher {
     }
 }
 
+/// The fetcher behind every link: a link straight to an audio or video file is downloaded with URLSession, anything else by yt-dlp.
+public struct WebLinkFetcher: LinkFetcher {
+    private let features: FeatureSet
+    private let ytDlp: YtDlpLinkFetcher
+    private let direct: DirectMediaFetcher
+
+    public init(features: FeatureSet = .resolve(), locator: YtDlpLocator = .standard) {
+        self.features = features
+        ytDlp = YtDlpLinkFetcher(features: features, locator: locator)
+        direct = DirectMediaFetcher(ffmpegPath: FFmpegTool.locate(searchPath: locator.childSearchPath))
+    }
+
+    public func fetchAudio(url: URL, progress: @escaping @Sendable (LinkFetchEvent) -> Void) async throws -> FetchedMedia {
+        try features.require(.youtube)
+        if url.isDirectMediaLink { return try await direct.fetchAudio(url: url, progress: progress) }
+        return try await ytDlp.fetchAudio(url: url, progress: progress)
+    }
+
+    public func fetchCaptions(url: URL, language: String?) async throws -> FetchedCaptions {
+        try features.require(.youtube)
+        if url.isDirectMediaLink {
+            throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .noCaptions, site: LinkDownloadFailure.site(for: url)))
+        }
+        return try await ytDlp.fetchCaptions(url: url, language: language)
+    }
+}
+
 /// Answers every link with a local file it doesn't own, or with one failure; for tests and the bridge.
 public struct FixtureLinkFetcher: LinkFetcher {
     private let outcome: Result<URL, ParolaError>

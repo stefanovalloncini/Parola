@@ -10253,6 +10253,17 @@
         }
       }
     },
+    "Link downloads aren't set up yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I download dei link non sono ancora configurati."
+          }
+        }
+      }
+    },
     "Link speaker names": {
       "extractionState": "manual",
       "localizations": {
@@ -13173,6 +13184,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non è riuscita a trovare %@."
+          }
+        }
+      }
+    },
+    "Parola couldn't find audio or video at this link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha trovato audio o video a questo link."
           }
         }
       }
@@ -19314,6 +19336,17 @@
         }
       }
     },
+    "There's no audio at this link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non c'è audio a questo link."
+          }
+        }
+      }
+    },
     "There's no room to prepare this meeting for transcription. Free some disk space and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -22485,17 +22518,6 @@
         }
       }
     },
-    "yt-dlp can't download from this site.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yt-dlp non può scaricare da questo sito."
-          }
-        }
-      }
-    },
     "yt-dlp failed: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -22503,17 +22525,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Errore di yt-dlp: %@"
-          }
-        }
-      }
-    },
-    "yt-dlp finished without saving any audio.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yt-dlp ha terminato senza salvare l'audio."
           }
         }
       }
@@ -22526,17 +22537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "yt-dlp non è installato"
-          }
-        }
-      }
-    },
-    "yt-dlp isn't installed. Install it in Settings › Links.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yt-dlp non è installato. Installalo da Impostazioni › Link."
           }
         }
       }

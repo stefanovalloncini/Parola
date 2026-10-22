@@ -91,11 +91,11 @@ struct LinkFailureMessageTests {
             == "Non è possibile scaricare questo video perché è privato. Anche la tua versione di yt-dlp (2026.03.17) non è aggiornata.")
     }
 
-    @Test("a missing yt-dlp points at Settings instead of a Terminal command")
-    func missingToolPointsAtSettings() {
+    @Test("a missing yt-dlp says link downloads aren't set up instead of naming a tool")
+    func missingToolSaysNotSetUp() {
         let message = AppModel.linkFailureMessage(LinkDownloadFailure(reason: .toolMissing, site: "YouTube"))
 
-        #expect(message == "yt-dlp isn't installed. Install it in Settings › Links.")
+        #expect(message == "Link downloads aren't set up yet.")
     }
 
     @Test("every reason has Italian copy", arguments: everyReason + [LinkDownloadFailure(reason: .toolMissing)])

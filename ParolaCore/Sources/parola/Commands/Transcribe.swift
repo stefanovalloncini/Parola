@@ -8,7 +8,7 @@ struct Transcribe: AsyncParsableCommand {
         abstract: "Transcribe an audio or video file."
     )
 
-    @Argument(help: "Path to one or more audio/video files, or a single video link. Multiple paths require --output-dir.")
+    @Argument(help: "Path to one or more audio/video files, or a single link to a page or to an audio or video file. Multiple paths require --output-dir.")
     var inputs: [String]
 
     @Option(name: .shortAndLong, help: "Model variant (e.g. openai_whisper-large-v3_turbo). Defaults to the recommended model — Apple Speech on macOS 26, no download.")
@@ -125,8 +125,8 @@ struct Transcribe: AsyncParsableCommand {
 
     private static func resolveInput(_ raw: String) throws -> ResolvedInput {
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
-            guard let url = URL(string: raw), url.isYtDlpSupported else {
-                throw ValidationError("yt-dlp can't download from this site. Got: \(raw)")
+            guard let url = URL(string: raw), url.isWebLink else {
+                throw ValidationError("That isn't a web address. Got: \(raw)")
             }
             return .youtube(url)
         }
@@ -147,7 +147,7 @@ struct Transcribe: AsyncParsableCommand {
             emitter.progress(.downloading, detail: url.absoluteString)
             let captions: FetchedCaptions
             do {
-                captions = try await YtDlpLinkFetcher(features: ParolaCLI.features).fetchCaptions(url: url, language: language)
+                captions = try await WebLinkFetcher(features: ParolaCLI.features).fetchCaptions(url: url, language: language)
             } catch {
                 throw addingYtDlpUpdateHint(to: error)
             }
@@ -179,7 +179,7 @@ struct Transcribe: AsyncParsableCommand {
             try ParolaCLI.features.require(.youtube)
             stderr("Downloading audio from \(url.absoluteString)…")
             emitter.progress(.downloading, detail: url.absoluteString)
-            let fetcher = YtDlpLinkFetcher(features: ParolaCLI.features)
+            let fetcher = WebLinkFetcher(features: ParolaCLI.features)
             let bar = mcp ? nil : ProgressReporter(label: "downloading audio")
             let media: FetchedMedia
             do {

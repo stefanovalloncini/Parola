@@ -39,6 +39,21 @@ public extension URL {
         guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         return host?.isEmpty == false
     }
+
+    /// True for https, and for http to this Mac or the local network, which is all App Transport Security lets through.
+    var isTransportAllowed: Bool {
+        guard let host = host?.lowercased(), !host.isEmpty else { return false }
+        switch scheme?.lowercased() {
+        case "https": return true
+        case "http": return LanguageModelProviderChoice.isLoopback(self) || host.hasSuffix(".local")
+        default: return false
+        }
+    }
+
+    /// True for a link that points straight at an audio or video file the file intake takes, which needs no tool to download.
+    var isDirectMediaLink: Bool {
+        isTransportAllowed && FolderWatcher.isMediaFile(self)
+    }
 }
 
 #if os(macOS)
