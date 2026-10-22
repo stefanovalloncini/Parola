@@ -221,6 +221,7 @@ only when `engineChoices` is non-empty; otherwise it is left out of `steps` and 
 that is one of `engineChoices` and nothing has been clicked yet — never a fallback to the first choice, since
 Continue only ever commits an explicit pick. `engineChoices` lists the ids the engine scene offers.
 `setSetting introductionComplete false` brings a finished introduction back once `showIntroduction` has run at least once this session (it lifts the test-mode suppression for the rest of the process); before that, the flag changes but nothing appears.
+In test mode the Transcribe scene's demo clip plays at volume 0 whatever the mute chip shows, so sandbox and scenario runs stay silent.
 
 Rows named without the `parola_app_` prefix are raw bridge commands, called through `parola_app_dispatch`.
 

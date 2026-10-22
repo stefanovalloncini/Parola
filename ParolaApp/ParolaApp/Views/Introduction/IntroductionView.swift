@@ -123,7 +123,7 @@ private struct DemoPlaybackOwner: ViewModifier {
             .environment(playback)
             .task(id: model.introduction.isPresented) {
                 guard model.introduction.isPresented else { return }
-                playback = DemoPlayback()
+                playback = DemoPlayback(silent: model.mode == .test)
             }
     }
 }

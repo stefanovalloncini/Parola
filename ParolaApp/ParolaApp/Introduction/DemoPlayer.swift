@@ -7,20 +7,23 @@ import Foundation
 final class DemoPlayer {
     private let player: AVAudioPlayer
     private let listener = FinishListener()
+    private let isSilent: Bool
 
     private(set) var isPlaying = false
     private(set) var isFinished = false
 
     var isMuted = false {
-        didSet { player.volume = isMuted ? 0 : 1 }
+        didSet { player.volume = (isSilent || isMuted) ? 0 : 1 }
     }
 
     // AVAudioPlayer rewinds to 0 as it ends, a turn before the delegate says so.
     var currentTime: Double { isPlaying && !player.isPlaying ? player.duration : player.currentTime }
     var volume: Float { player.volume }
 
-    init(url: URL) throws {
+    init(url: URL, silent: Bool = false) throws {
         player = try AVAudioPlayer(contentsOf: url)
+        isSilent = silent
+        if silent { player.volume = 0 }
         player.delegate = listener
         player.prepareToPlay()
         listener.onFinish = { [weak self] in
@@ -63,8 +66,8 @@ final class DemoPlayback {
     /// The first visit plays the clip; coming back to the scene leaves the transcript where it stopped.
     static func autoplays(hasPlayed: Bool, hasPlayer: Bool) -> Bool { hasPlayer && !hasPlayed }
 
-    init() {
-        player = DemoPlayback.bundledClip.flatMap { try? DemoPlayer(url: $0.audioURL) }
+    init(silent: Bool = false) {
+        player = DemoPlayback.bundledClip.flatMap { try? DemoPlayer(url: $0.audioURL, silent: silent) }
     }
 
     func start() {

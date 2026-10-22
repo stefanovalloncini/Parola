@@ -170,6 +170,13 @@ struct DemoScriptTests {
             #expect(player.volume == 0)
             player.isMuted = false
             #expect(player.volume == 1)
+
+            let silent = try DemoPlayer(url: try clip(languages).audioURL, silent: true)
+            #expect(silent.volume == 0)
+            silent.isMuted = true
+            #expect(silent.volume == 0)
+            silent.isMuted = false
+            #expect(silent.volume == 0)
         }
     }
 }
