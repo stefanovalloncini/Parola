@@ -184,7 +184,7 @@ struct AssignSpeakerPeopleTests {
         let ada = try #require(model.person(forSpeaker: "Ada"))
 
         #expect(DS.speakerColor(for: "Ada", colorIndex: ada.colorIndex) == DS.speakerPalette[ada.colorIndex])
-        #expect(DS.speakerColor(for: "SPEAKER_01", colorIndex: nil) == DS.speakerColor(for: "SPEAKER_01"))
+        #expect(DS.speakerPalette.contains(DS.speakerColor(for: "SPEAKER_01", colorIndex: nil)))
     }
 
     /// SpeakerFilterRow, SegmentCard and the inspector's People rows all wear `model.speakerColor(for:)`, so this checks that one function rather than retyping its expression.

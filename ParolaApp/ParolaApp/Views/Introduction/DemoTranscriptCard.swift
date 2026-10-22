@@ -63,7 +63,7 @@ struct DemoTranscriptCard: View {
     private var speakerLine: some View {
         HStack(spacing: DS.Spacing.small) {
             Circle()
-                .fill(DS.speakerColor(for: script.speaker))
+                .fill(DS.speakerColor(for: script.speaker, colorIndex: nil))
                 .frame(width: 8, height: 8)
             Text(verbatim: script.speaker)
                 .font(DS.Font.caption)

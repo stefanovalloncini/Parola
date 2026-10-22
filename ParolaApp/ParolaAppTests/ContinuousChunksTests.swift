@@ -403,7 +403,7 @@ struct ContinuousChunksTests {
         let segments = [segment(0, "Hi.", speaker: "Alice"), segment(1, "Yo.", speaker: "Bob")]
         let chunks = build(segments, useSpeakerColor: true)
         let heading = chunks[0].text.runs.first
-        #expect(heading?.foregroundColor == DS.speakerColor(for: "Alice"))
+        #expect(heading?.foregroundColor == DS.speakerColor(for: "Alice", colorIndex: nil))
         #expect(heading?.font == DS.Font.bodyStrong)
         #expect(chunks[0].runs[0]?.baseColor == DS.Color.primaryText)
         #expect(chunks[1].runs[1]?.baseColor == DS.Color.primaryText)
@@ -414,7 +414,7 @@ struct ContinuousChunksTests {
         let segments = [segment(0, "Hi.", speaker: "Alice"), segment(1, "Yo.", speaker: "Bob")]
         let chunks = build(segments, useSpeakerColor: true, speakerColorIndices: ["Alice": 3])
         #expect(chunks[0].text.runs.first?.foregroundColor == DS.speakerPalette[3])
-        #expect(chunks[1].text.runs.first?.foregroundColor == DS.speakerColor(for: "Bob"))
+        #expect(chunks[1].text.runs.first?.foregroundColor == DS.speakerColor(for: "Bob", colorIndex: nil))
     }
 
     @Test("a colour change alone rebuilds the chunks")

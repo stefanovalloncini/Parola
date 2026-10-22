@@ -378,7 +378,7 @@ enum DS {
         return speakerPalette[colorIndex]
     }
 
-    static func speakerColor(for label: String) -> SwiftUI.Color {
+    private static func speakerColor(for label: String) -> SwiftUI.Color {
         speakerPalette[speakerHashIndex(for: label)]
     }
 }

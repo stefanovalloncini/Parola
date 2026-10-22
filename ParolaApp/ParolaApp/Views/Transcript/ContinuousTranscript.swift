@@ -122,6 +122,7 @@ struct ContinuousChunks: View {
         .onChange(of: chunkIndexBySegment) { _, _ in scrollToPendingReveal() }
         .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
         .onChange(of: host.favorites) { _, _ in rebuildChunks() }
+        .onChange(of: host.speakerColorIndices) { _, _ in rebuildChunks() }
         // The chunks cache resolved colours, so a theme change has to rebuild them.
         .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
         .onChange(of: contrast) { _, _ in applyReadingHighlight() }

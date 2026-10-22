@@ -53,8 +53,8 @@ struct SpeakerPaletteTests {
 
     @Test("speakerColor is stable for the same label")
     func stableHashing() {
-        #expect(DS.speakerColor(for: "Marta") == DS.speakerColor(for: " Marta "))
-        #expect(DS.speakerPalette.contains(DS.speakerColor(for: "Giulio")))
+        #expect(DS.speakerColor(for: "Marta", colorIndex: nil) == DS.speakerColor(for: " Marta ", colorIndex: nil))
+        #expect(DS.speakerPalette.contains(DS.speakerColor(for: "Giulio", colorIndex: nil)))
     }
 
     /// Steel blue (hue #3) against every other hue and against Sage — not a full mesh: two pre-existing pairs already sit under 10 ΔE, outside this fix's scope.
