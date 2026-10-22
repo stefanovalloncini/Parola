@@ -62,7 +62,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             let entry = try await open(Self.talk(), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
@@ -82,7 +82,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
@@ -109,7 +109,7 @@ struct TranscriptRenderBreadthTests {
             let model = makeModel(defaults)
             _ = try await open(Self.talk(), in: model)
             model.karaokeHighlight = true
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
@@ -200,7 +200,7 @@ struct TranscriptRenderBreadthTests {
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: count), in: model)
             model.pendingRevealSegmentID = hit
-            let cards = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let cards = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { cards.close() }
             let cardShown = await waitUntil { visibleText(containing: "Turn number \(hit) about", in: cards) }
             #expect(cardShown, "card \(hit) never reached the screen")
@@ -232,7 +232,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
@@ -244,7 +244,7 @@ struct TranscriptRenderBreadthTests {
             await waitUntil { model.readAloud.item?.unitIndex == 1 }
             await settle()
             #expect(probe("SegmentCard", model) >= 1 && probe("SegmentCard", model) <= 2, "\(BodyProbe.counts(for: model))")
-            #expect(probe("CurrentSegmentCard", model) <= 2, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentCardSlot", model) <= 2, "\(BodyProbe.counts(for: model))")
             #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
             await model.stopReading()
         }
@@ -255,7 +255,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: count), in: model)
-            let cards = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let cards = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { cards.close() }
             await waitUntil { probe("SegmentCard", model) > 3 }
             await startReading(model, from: from)
@@ -283,7 +283,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: 200), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             await waitUntil { probe("SegmentCard", model) > 3 }
             await startReading(model)
@@ -325,7 +325,7 @@ struct TranscriptRenderBreadthTests {
             #expect(model.readAloud.revealPending)
 
             let hosted = segments
-                ? HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+                ? HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
                 : HostedWindow(ContinuousTranscriptView().environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let shown = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number 150 about", in: hosted) }
@@ -341,7 +341,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             _ = try await open(Self.talk(segments: 200), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             await waitUntil { probe("SegmentCard", model) > 3 }
             await startReading(model)
@@ -361,7 +361,7 @@ struct TranscriptRenderBreadthTests {
         try await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
             let entry = try await open(Self.talk(segments: 200), in: model)
-            let hosted = HostedWindow(SegmentsScroll().environment(model), width: 700, height: 900)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             await waitUntil { probe("SegmentCard", model) > 3 }
             await startReading(model)

@@ -10,14 +10,14 @@ import ParolaTestSupport
 @Suite("Entry window viewer")
 struct EntryWindowViewerTests {
 
-    @Test("an edit that keeps the segment count still changes the flowing key")
-    func aTextEditChangesTheFlowingKey() async throws {
+    @Test("an edit that keeps the segment count still hands the shared views a new version")
+    func aTextEditMovesTheVersion() async throws {
         let model = EntryWindowTestSupport.makeModel("viewerkey")
         let entry = try await EntryWindowTestSupport.seed(
             model, texts: ["alpha", "beta"], speakers: [nil, nil], audio: nil
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let before = session.contentSignature
+        let before = session.transcriptVersion
 
         var edited = try #require(session.transcript)
         edited.segments[0].text = "alpha edited"
@@ -28,7 +28,7 @@ struct EntryWindowViewerTests {
 
         #expect(session.transcript?.segments.count == 2)
         #expect(session.transcript?.segments.first?.text == "alpha edited")
-        #expect(session.contentSignature != before)
+        #expect(session.transcriptVersion == before + 1)
     }
 
     @Test("the window's title follows a rename, a late AI title and the AI-title setting")
@@ -65,7 +65,7 @@ struct EntryWindowViewerTests {
         #expect(session.title == "Kickoff call")
     }
 
-    @Test("the window's text, speakers, words and flowing key are taken at load and follow a reload")
+    @Test("the window's text, speakers and words are taken at load and follow a reload")
     func derivationsFollowTheLoad() async throws {
         let model = EntryWindowTestSupport.makeModel("viewerderived")
         let entry = try await EntryWindowTestSupport.seed(
@@ -75,11 +75,6 @@ struct EntryWindowViewerTests {
         #expect(session.transcript?.segments.map(\.text) == ["alpha beta", "gamma"])
         #expect(session.speakers == ["Ada", "Bo"])
         #expect(session.wordCount == 3)
-        let before = session.contentSignature
-        #expect(before == ContinuousChunks.contentSignature(
-            segments: session.transcript?.segments ?? [], useSpeakerColor: true, favoritesOnly: false,
-            favorites: [], translations: [:], speakerColorIndices: [:]
-        ))
 
         let edited = EntryWindowTestSupport.transcript(texts: ["alpha", "gamma delta epsilon"], speakers: ["Ada", "Ada"])
         try await EntryWindowTestSupport.store(model).updateTranscript(edited, for: entry.id, reindex: false)
@@ -90,7 +85,6 @@ struct EntryWindowViewerTests {
         #expect(session.transcript?.segments.map(\.text) == ["alpha", "gamma delta epsilon"])
         #expect(session.speakers == ["Ada"])
         #expect(session.wordCount == 4)
-        #expect(session.contentSignature != before)
     }
 
     @Test("Copy Transcript copies paragraphs with speaker names, as the main window does")
@@ -358,7 +352,7 @@ struct EntryWindowViewerTests {
         let long = String(repeating: "word ", count: 300)
         let entry = try await EntryWindowTestSupport.seed(model, texts: [long], speakers: [nil], audio: nil)
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let hosted = HostedWindow(EntryViewerSegments(session: session, onEditAttempt: {}).environment(model), width: 1400, height: 600)
+        let hosted = HostedWindow(SegmentsScroll(host: .viewer(session)).environment(model), width: 1400, height: 600)
         defer { hosted.close() }
         let texts = HostedAccessibility.elements(in: hosted.host).filter { element in
             element.words.contains { $0.hasPrefix("word word") }
@@ -366,6 +360,36 @@ struct EntryWindowViewerTests {
         let widest = texts.map(\.frame.width).max() ?? 0
         #expect(!texts.isEmpty)
         #expect(widest <= DS.Size.readingWidth, "the text runs \(widest) pt wide")
+    }
+
+    @Test("a viewer's cards offer what leaves the document alone, and play from a card moves the viewer's own clock")
+    func viewerCardsAreReadOnly() async throws {
+        let model = EntryWindowTestSupport.makeModel("viewer-readonly")
+        let audio = try EntryWindowTestSupport.silentAudioFile()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await EntryWindowTestSupport.seed(
+            model, texts: ["alpha one", "beta two", "gamma three"], speakers: ["Ada", "Bo", "Ada"], audio: audio
+        )
+        let session = await EntryWindowTestSupport.openSession(model, entry)
+        defer { model.releaseEntryWindow(session) }
+        let hosted = HostedWindow(SegmentsScroll(host: .viewer(session)).environment(model), width: 900, height: 700)
+        defer { hosted.close() }
+
+        let cards = HostedAccessibility.elements(in: hosted.host).filter { $0.actions.contains("Copy Segment") }
+        #expect(cards.count == 3)
+        let editing: Set<String> = [
+            "Edit Segment", "Favorite", "Unfavorite", "Add Note…", "Read Aloud from Here",
+            "Split Segment", "Merge with Next Segment", "Delete Segment",
+        ]
+        for card in cards {
+            #expect(card.actions.contains("Play from Here"))
+            #expect(editing.isDisjoint(with: card.actions), "offers \(editing.intersection(card.actions))")
+        }
+
+        let second = try #require(cards.dropFirst().first)
+        #expect(HostedAccessibility.perform("Play from Here", on: second))
+        #expect(session.playback.currentTime == 1)
+        #expect(model.playback.currentTime == 0)
     }
 
     @Test("the viewer shows the language as a pill")

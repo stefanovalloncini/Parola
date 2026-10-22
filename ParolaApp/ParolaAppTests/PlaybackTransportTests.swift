@@ -67,7 +67,7 @@ struct PlaybackTransportTests {
     func everyFollowAsksReduceMotion() throws {
         let files = [
             "Views/Transcript/ContinuousTranscript", "Views/Transcript/SegmentsScroll",
-            "Windows/EntryViewerContinuous", "Windows/EntryViewerTranscript",
+            "Windows/EntryViewerContinuous",
         ]
         for file in files {
             let view = try source(file)

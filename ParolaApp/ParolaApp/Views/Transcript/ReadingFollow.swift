@@ -136,20 +136,31 @@ extension View {
     func readingFollow(
         metrics: ReadingFollowMetrics,
         position: Binding<ScrollPosition>,
+        isEnabled: Bool = true,
         scrollNear: @escaping (ReadingFollowMetrics.Target) -> Void
     ) -> some View {
-        modifier(ReadingFollowModifier(metrics: metrics, position: position, scrollNear: scrollNear))
+        modifier(ReadingFollowModifier(metrics: metrics, position: position, isEnabled: isEnabled, scrollNear: scrollNear))
     }
 }
 
 private struct ReadingFollowModifier: ViewModifier {
     let metrics: ReadingFollowMetrics
     @Binding var position: ScrollPosition
+    let isEnabled: Bool
     let scrollNear: (ReadingFollowMetrics.Target) -> Void
 
     @Environment(AppModel.self) private var model
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if isEnabled {
+            followed(content)
+        } else {
+            content
+        }
+    }
+
+    private func followed(_ content: Content) -> some View {
         content
             .environment(metrics)
             .onScrollPhaseChange { _, phase in

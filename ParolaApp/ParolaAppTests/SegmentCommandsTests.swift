@@ -90,9 +90,12 @@ struct SegmentCommandsTests {
 
     private func hostCard(_ index: Int) throws -> HostedWindow {
         let segment = try #require(model.transcript?.segments[index])
-        let card = SegmentCard(segment: segment, isCurrent: false, translation: nil, translationSideBySide: false)
-            .environment(model)
-            .frame(width: 600)
+        let card = SegmentCardSlot(
+            host: .main(model), segment: segment, hoveredSpeaker: .constant(nil), confidenceBucket: nil, qcIssues: [],
+            translation: nil, translationSideBySide: false, isLast: index == 2
+        )
+        .environment(model)
+        .frame(width: 600)
         return HostedWindow(card, width: 600, height: 200)
     }
 
@@ -109,7 +112,7 @@ struct SegmentCommandsTests {
 
     @Test("on a wide window the cards keep the reading width Paragraphs keeps, centred")
     func cardsKeepTheReadingWidth() {
-        let hosted = HostedWindow(SegmentsScroll().environment(model), width: 1400, height: 600)
+        let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 1400, height: 600)
         defer { hosted.close() }
         let cards = HostedAccessibility.elements(in: hosted.host).filter { $0.actions.contains("Edit Segment") }
         #expect(cards.count == 3)

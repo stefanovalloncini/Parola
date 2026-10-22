@@ -148,7 +148,7 @@ struct TranscriptPane: View {
             } else {
                 switch displayMode {
                 case .segments:
-                    SegmentsScroll()
+                    SegmentsScroll(host: .main(model))
                 case .transcript:
                     ContinuousTranscriptView()
                 }

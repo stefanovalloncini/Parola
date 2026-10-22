@@ -2,6 +2,8 @@ import SwiftUI
 
 struct LongPauseDivider: View {
     let seconds: Double
+    /// Unread: the divider paints with DS colours, so a theme change reaches it as a changed input.
+    let themeRevision: Int
 
     private var label: String {
         if seconds < 60 { return String(format: "%.0fs silence", seconds) }

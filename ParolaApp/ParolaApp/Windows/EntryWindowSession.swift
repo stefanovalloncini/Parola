@@ -15,6 +15,11 @@ final class EntryWindowSession {
     private(set) var isLoading = true
     private(set) var loadFailed = false
     var showsInfo = false
+    var speakerFilter: String?
+    /// Counts the double clicks on text this window can't edit; the window flashes its hint on each.
+    private(set) var editHintRequests = 0
+    /// Moves with each load, so the shared transcript views know the text changed.
+    private(set) var transcriptVersion = 0
 
     let playback = TranscriptPlayback()
     let find: TranscriptFinder
@@ -45,13 +50,12 @@ final class EntryWindowSession {
 
     var transcript: Transcript? { document?.transcript }
 
-    /// The rows the window draws: every segment that has something to say, built once per load.
-    private(set) var visibleSegments: [TranscriptSegment] = []
-
     var entry: LibraryEntry? { model.libraryEntry(id: entryID) }
 
-    /// Rebuilt when the document lands, not per row: every visible row reads it.
+    /// Copied out of the library row on every library change, each only when it differs, so a star, a note or a person set in the main window shows here at once.
     private(set) var favorites: Set<Int> = []
+    private(set) var notes: [String: String] = [:]
+    private(set) var speakerAssignments: [String: UUID] = [:]
 
     var translations: [Int: String] { document?.transcript.translation?.segments ?? [:] }
 
@@ -62,26 +66,31 @@ final class EntryWindowSession {
     /// The library's count when it has one: `LibraryStore` keeps it with every transcript write.
     private(set) var wordCount = 0
 
-    /// What the flowing view rebuilds on, taken once per load instead of hashed on every body pass.
-    private(set) var contentSignature = 0
-
     /// The library's length first: a correction measured from the media lands there, never in transcript.json.
     var durationSeconds: Double {
         appliedDurationSeconds ?? document?.transcript.durationSeconds ?? 0
     }
 
-    /// The colour each speaker label wears in this window, read from this entry's own map.
-    /// Cached with the document: rebuilding it cost a person lookup per assignment per row.
-    private(set) var speakerColorIndices: [String: Int] = [:]
+    /// What the flowing view rebuilds on, taken once per load instead of hashed on every body pass.
+    private(set) var contentSignature = 0
 
-    private func rebuildSideMaps() {
-        favorites = Set(document?.manifest.favoriteSegments ?? [])
-        var indices: [String: Int] = [:]
-        for (label, personID) in document?.manifest.speakerAssignments ?? [:] {
-            guard let person = model.person(id: personID) else { continue }
-            indices[label] = person.colorIndex
-        }
-        speakerColorIndices = indices
+    /// The colour index of the person a speaker label is assigned to, read through the people directory when drawn.
+    func colorIndex(forSpeaker label: String) -> Int? {
+        speakerAssignments[label].flatMap { model.person(id: $0)?.colorIndex }
+    }
+
+    var speakerColorIndices: [String: Int] {
+        speakerAssignments.compactMapValues { model.person(id: $0)?.colorIndex }
+    }
+
+    func requestEditHint() {
+        editHintRequests &+= 1
+    }
+
+    private func refreshMirrors(favorites: Set<Int>, notes: [String: String], assignments: [String: UUID]) {
+        if self.favorites != favorites { self.favorites = favorites }
+        if self.notes != notes { self.notes = notes }
+        if speakerAssignments != assignments { speakerAssignments = assignments }
     }
 
     private func rebuildDerivations(storedWordCount: Int?) {
@@ -99,10 +108,6 @@ final class EntryWindowSession {
             speakerColorIndices: speakerColorIndices
         )
         if signature != contentSignature { contentSignature = signature }
-    }
-
-    func isFavorite(_ segmentID: TranscriptSegment.ID) -> Bool {
-        favorites.contains(segmentID)
     }
 
     // MARK: - Loading
@@ -124,6 +129,7 @@ final class EntryWindowSession {
         }
         let shown = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
         if shown != title { title = shown }
+        refreshMirrors(favorites: entry.favoriteSegments, notes: entry.segmentNotes, assignments: entry.speakerAssignments)
         guard entry.updatedAt != appliedUpdatedAt else { return }
         reload()
     }
@@ -152,8 +158,12 @@ final class EntryWindowSession {
         appliedDurationSeconds = loaded.entry.durationSeconds
         isLoading = false
         loadFailed = false
-        rebuildSegmentIndex()
-        rebuildSideMaps()
+        transcriptVersion &+= 1
+        refreshMirrors(
+            favorites: Set(loaded.document.manifest.favoriteSegments),
+            notes: loaded.document.manifest.segmentNotes,
+            assignments: loaded.document.manifest.speakerAssignments
+        )
         rebuildDerivations(storedWordCount: loaded.entry.wordCount)
         playback.segments = transcript?.segments ?? []
         playback.durationSeconds = durationSeconds
@@ -176,20 +186,13 @@ final class EntryWindowSession {
         appliedDurationSeconds = nil
         isLoading = false
         loadFailed = true
-        rebuildSegmentIndex()
-        rebuildSideMaps()
+        transcriptVersion &+= 1
+        refreshMirrors(favorites: [], notes: [:], assignments: [:])
         rebuildDerivations(storedWordCount: nil)
         playback.segments = []
         playback.durationSeconds = 0
         find.transcript = nil
         playback.tearDown()
-    }
-
-    private func rebuildSegmentIndex() {
-        let segments = transcript?.segments ?? []
-        visibleSegments = segments.filter {
-            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
     }
 
     /// Frees the window's player and its observers. The registry calls this when the window closes.

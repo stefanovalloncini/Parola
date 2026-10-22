@@ -322,7 +322,7 @@ struct EntryWindowSessionTests {
         #expect(session.transcript == nil)
         #expect(session.loadFailed)
         #expect(session.playback.player == nil)
-        #expect(session.visibleSegments.isEmpty)
+        #expect(session.playback.segments.isEmpty)
     }
 
     @Test("an entry that is gone leaves an empty window instead of crashing")

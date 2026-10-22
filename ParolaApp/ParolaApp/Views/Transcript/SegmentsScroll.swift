@@ -23,6 +23,8 @@ struct SegmentsScroll: View {
         let captionLength: CaptionLength
     }
 
+    let host: TranscriptHost
+
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredSpeaker: String?
@@ -35,24 +37,11 @@ struct SegmentsScroll: View {
     @State private var follow = ReadingFollowMetrics()
 
     private var speakerFilterBinding: Binding<String?> {
-        Binding(
-            get: {
-                guard let entryID = model.selectedEntryID else { return nil }
-                return model.entrySpeakerFilters[entryID]
-            },
-            set: { newValue in
-                guard let entryID = model.selectedEntryID else { return }
-                if let newValue {
-                    model.entrySpeakerFilters[entryID] = newValue
-                } else {
-                    model.entrySpeakerFilters.removeValue(forKey: entryID)
-                }
-            }
-        )
+        Binding(get: { host.speakerFilter }, set: { host.speakerFilter = $0 })
     }
 
     private var speakerFilter: String? {
-        speakerFilterBinding.wrappedValue
+        host.speakerFilter
     }
 
     var body: some View {
@@ -60,27 +49,34 @@ struct SegmentsScroll: View {
             let _ = BodyProbe.hit("SegmentsScroll", model)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    if model.transcript != nil {
-                        TranscriptTitleHeading()
-                        let speakers = model.transcriptSpeakers
-                        let translations = model.transcript?.translation?.segments ?? [:]
+                    if host.transcript != nil {
+                        if host.showsTitleHeading { TranscriptTitleHeading() }
+                        let speakers = host.speakers
+                        let translations = host.transcript?.translation?.segments ?? [:]
+                        let lastID = host.transcript?.segments.last?.id
+                        let themeRevision = model.themeRevision
                         if speakers.count >= 2 {
-                            SpeakerFilterRow(speakers: speakers, selection: speakerFilterBinding)
-                                .padding(.bottom, DS.Spacing.tight)
+                            SpeakerFilterRow(
+                                speakers: speakers, selection: speakerFilterBinding,
+                                color: host.speakerColor(for:), themeRevision: themeRevision
+                            )
+                            .padding(.bottom, DS.Spacing.tight)
                         }
                         ForEach(derived.visible) { seg in
-                            CurrentSegmentCard(
+                            SegmentCardSlot(
+                                host: host,
                                 segment: seg,
                                 hoveredSpeaker: $hoveredSpeaker,
                                 confidenceBucket: derived.confidenceByID[seg.id],
                                 qcIssues: qcByID[seg.id] ?? [],
                                 translation: translations[seg.id],
-                                translationSideBySide: model.translationSideBySide
+                                translationSideBySide: model.translationSideBySide,
+                                isLast: seg.id == lastID
                             )
                             .id(seg.id)
                             .opacity(opacity(for: seg))
                             if let gap = derived.pauseByPrev[seg.id] {
-                                LongPauseDivider(seconds: gap)
+                                LongPauseDivider(seconds: gap, themeRevision: themeRevision)
                             }
                         }
                     }
@@ -92,22 +88,24 @@ struct SegmentsScroll: View {
             }
             .scrollPosition($scrollPosition)
             .background {
-                PlaybackFollower(proxy: proxy, speakerFilter: speakerFilterBinding) { id in
+                PlaybackFollower(host: host, proxy: proxy, speakerFilter: speakerFilterBinding) { id in
                     derived.visible.contains { $0.id == id }
                 }
-                SegmentReadingTarget(metrics: follow) { id in
-                    derived.visible.first { $0.id == id }
+                if host.readingKey != nil {
+                    SegmentReadingTarget(metrics: follow) { id in
+                        derived.visible.first { $0.id == id }
+                    }
                 }
             }
-            .readingFollow(metrics: follow, position: $scrollPosition) { target in
+            .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .center)
                 }
             }
             .onChange(of: speakerFilter) { _, newValue in
-                if newValue != nil, model.findIsOpen { model.toggleFind() }
+                if newValue != nil, host.find.isOpen { host.find.close() }
             }
-            .onChange(of: model.transcriptSpeakers) { _, speakers in
+            .onChange(of: host.speakers) { _, speakers in
                 if let current = speakerFilter, !speakers.contains(current) {
                     speakerFilterBinding.wrappedValue = nil
                 }
@@ -124,20 +122,20 @@ struct SegmentsScroll: View {
 
     private var derivedKey: DerivedKey {
         DerivedKey(
-            transcriptVersion: model.transcriptVersion,
-            entryID: model.selectedEntryID,
+            transcriptVersion: host.version,
+            entryID: host.entryID,
             speakerFilter: speakerFilter,
-            favoritesOnly: model.favoritesOnly,
+            favoritesOnly: host.favoritesOnly,
             // With the filter off the set cannot change the result, and carrying it would re-derive
             // the whole transcript on every star click.
-            favorites: model.favoritesOnly ? model.selectedEntryFavorites : []
+            favorites: host.favoritesOnly ? host.favorites : []
         )
     }
 
     private var qcKey: QCKey {
         QCKey(
-            transcriptVersion: model.transcriptVersion,
-            entryID: model.selectedEntryID,
+            transcriptVersion: host.version,
+            entryID: host.entryID,
             enabled: model.showSubtitleQC,
             captionLength: model.subtitleCaptionLength
         )
@@ -145,7 +143,7 @@ struct SegmentsScroll: View {
 
     private func recomputeDerived(for key: DerivedKey) {
         deriveTask?.cancel()
-        guard let segments = model.transcript?.segments else {
+        guard let segments = host.transcript?.segments else {
             derived = Derived()
             return
         }
@@ -167,13 +165,13 @@ struct SegmentsScroll: View {
 
     private func recomputeQC(for key: QCKey) {
         qcTask?.cancel()
-        guard key.enabled, let segments = model.transcript?.segments else {
+        guard key.enabled, let segments = host.transcript?.segments else {
             qcByID = [:]
             qcEntryID = nil
             return
         }
         let captionLength = key.captionLength
-        let language = model.transcript?.language
+        let language = host.transcript?.language
         // Segment ids repeat across entries, so a kept-around map would badge the new entry's cards until the rebuild lands.
         if qcEntryID != key.entryID { qcByID = [:] }
         qcEntryID = key.entryID
@@ -232,30 +230,53 @@ struct SegmentsScroll: View {
     }
 }
 
-/// Reads the playhead so the scroll's own body doesn't; only the two cards whose current flag flips re-run.
-private struct CurrentSegmentCard: View {
+/// Reads what one card draws from the window's state, so the scroll's own body doesn't and the card, which stays Equatable over those values, runs only when one of them moved.
+struct SegmentCardSlot: View {
+    let host: TranscriptHost
     let segment: TranscriptSegment
     let hoveredSpeaker: Binding<String?>
     let confidenceBucket: SegmentConfidence.Bucket?
     let qcIssues: [SubtitleQC.Issue]
     let translation: String?
     let translationSideBySide: Bool
+    let isLast: Bool
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        BodyProbe.hit("CurrentSegmentCard", model)
-        let part = model.readAloud.highlightSlot(forSegment: segment.id).part
-        let reading = part?.entryID == model.readingViewKey ? part : nil
+        BodyProbe.hit("SegmentCardSlot", model)
+        let playback = host.playback
+        let find = host.find
+        let found = find.matches(in: segment.id)
+        let speaker = SegmentCard.speakerLabel(for: segment.speaker) == nil ? nil : segment.speaker
+        let part = host.readingKey == nil ? nil : model.readAloud.highlightSlot(forSegment: segment.id).part
+        let reading = part?.entryID == host.readingKey ? part : nil
         return SegmentCard(
             segment: segment,
-            isCurrent: model.currentSegmentID == segment.id,
+            isCurrent: playback.currentSegmentID == segment.id,
             hoveredSpeaker: hoveredSpeaker,
             confidenceBucket: confidenceBucket,
             qcIssues: qcIssues,
             translation: translation,
             translationSideBySide: translationSideBySide,
-            reading: reading?.marks(sideBySide: translationSideBySide)
+            reading: reading?.marks(sideBySide: translationSideBySide),
+            isFavorite: host.favorites.contains(segment.id),
+            note: host.note(for: segment.id),
+            speakerColor: speaker.map { host.speakerColor(for: $0) },
+            speakerHasPerson: speaker.map { host.hasPerson(forSpeaker: $0) } ?? false,
+            matches: found,
+            currentMatchID: found.isEmpty ? nil : find.currentMatch.flatMap { $0.segmentID == segment.id ? $0.id : nil },
+            isHighlighting: find.isHighlighting,
+            hasPlayer: playback.player != nil,
+            isLast: isLast,
+            entryID: host.entryID,
+            monospacedTimestamps: model.monospacedTimestamps,
+            karaoke: model.karaokeHighlight,
+            themeRevision: model.themeRevision,
+            isEditable: host.isEditable,
+            pendingEdit: host.pendingEditSegmentID == segment.id,
+            playback: playback,
+            onEditAttempt: host.isEditable ? nil : { host.requestEditHint() }
         )
         .equatable()
         .background {
@@ -293,40 +314,37 @@ private struct SegmentReadingTarget: View {
 
 /// Scrolls to the playing segment and to a search hit; a zero-size view so these reads leave the scroll's body alone.
 private struct PlaybackFollower: View {
+    let host: TranscriptHost
     let proxy: ScrollViewProxy
     let speakerFilter: Binding<String?>
     let isShown: (TranscriptSegment.ID) -> Bool
 
-    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let playback = host.playback
         Color.clear
             .frame(width: 0, height: 0)
-            .onChange(of: model.currentSegmentID) { _, id in
-                guard let id, model.player?.timeControlStatus == .playing || model.findIsOpen else { return }
-                model.readingScrolledByUser()
+            .onChange(of: playback.currentSegmentID) { _, id in
+                guard let id, playback.followsSelection(id, findIsOpen: host.find.isOpen) else { return }
+                host.readingScrolledByUser()
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(id, anchor: .center)
                 }
             }
-            .onChange(of: model.findIsOpen) { _, isOpen in
+            .onChange(of: host.find.isOpen) { _, isOpen in
                 if isOpen { speakerFilter.wrappedValue = nil }
             }
-            .task(id: model.pendingRevealSegmentID) { await revealPendingSegment() }
+            .task(id: playback.pendingRevealSegmentID) { await revealPendingSegment() }
     }
 
     /// A search result writes its segment before this view is built, so the jump is read here rather
     /// than watched on `currentSegmentID`; the row it names exists only once the derive lands, which
     /// is a detached hop for a long transcript.
     private func revealPendingSegment() async {
-        guard let id = model.pendingRevealSegmentID else { return }
-        let deadline = ContinuousClock.now + .seconds(10)
-        repeat {
-            try? await Task.sleep(for: .milliseconds(16))
-        } while !(isShown(id)) && !Task.isCancelled && ContinuousClock.now < deadline
-        guard isShown(id) else { return }
-        model.readingScrolledByUser()
+        guard let id = host.playback.pendingRevealSegmentID else { return }
+        guard await PendingReveal.waitUntil({ isShown(id) }) else { return }
+        host.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             proxy.scrollTo(id, anchor: .center)
         }

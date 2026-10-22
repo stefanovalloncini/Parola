@@ -86,6 +86,7 @@ struct EntryWindowView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsEditHint)
+        .onChange(of: session.editHintRequests) { _, _ in flashEditHint() }
         .navigationTitle(session.title)
         .background(WindowCloseReporter { model.releaseEntryWindow(session) })
         .sheet(item: Binding(
@@ -113,7 +114,10 @@ struct EntryWindowView: View {
             EntryViewerNotice(icon: "text.alignleft", message: "This transcript has no text.")
                 .id(model.themeRevision)
         } else {
-            EntryViewerTranscript(session: session, onEditAttempt: flashEditHint)
+            switch model.transcriptDisplayMode {
+            case .segments: SegmentsScroll(host: .viewer(session))
+            case .transcript: EntryViewerContinuous(session: session, onEditAttempt: flashEditHint)
+            }
         }
     }
 
