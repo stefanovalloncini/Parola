@@ -305,4 +305,6 @@ The bridge ships in Release too, but stays off unless `automationBridgeEnabled` 
 
 TCP loopback is bound with `acceptLocalOnly = true`. Anyone on this machine could connect to it. If you don't trust your local user, don't run Debug builds with the bridge.
 
+Test mode exists in Debug builds only. A Release build ignores `--test-mode` and every flag that goes with it, so a program can't relaunch a notarised Parola into test mode to reach the test-only commands.
+
 The bridge holds a weak reference to `AppModel`. When the app quits, the listener stops and the port file goes stale. `BridgeClient` reads the file fresh on every call, so it picks up a relaunched app on a new port without any restart on the MCP side.

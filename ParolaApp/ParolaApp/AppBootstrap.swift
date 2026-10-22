@@ -62,11 +62,12 @@ struct AppBootstrap: @unchecked Sendable {
         filePicker: SystemFilePicker()
     )
 
-    /// A `--test-mode` launch reads its sandbox from the flags; the unit-test host gets one of its own.
+    /// A `--test-mode` launch reads its sandbox from the flags; the unit-test host gets one of its own. A Release build has no test mode, whatever it is launched with.
     static func test(
         from args: [String],
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> AppBootstrap? {
+        #if DEBUG
         guard args.contains("--test-mode") else { return testHost(environment: environment) }
         let map = parseKeyValueFlags(args)
         return AppBootstrap(
@@ -83,6 +84,9 @@ struct AppBootstrap: @unchecked Sendable {
             },
             showsIntroduction: args.contains("--show-introduction")
         )
+        #else
+        return nil
+        #endif
     }
 
     /// Every test builds its own AppModel; the host's only has to stay off the user's settings, library, models and keychain.
