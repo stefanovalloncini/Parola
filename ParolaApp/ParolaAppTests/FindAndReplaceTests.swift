@@ -190,6 +190,24 @@ struct FindAndReplaceTests {
         #expect(model.matches.count == 2)
     }
 
+    @Test("a new query starts at its first match, and an edit under an open query leaves the selection where it is")
+    func theMatchRule() throws {
+        openFind(query: "Hello")
+        #expect(model.currentSegmentID == 0)
+        model.goToNextMatch()
+        #expect(model.currentSegmentID == 1)
+
+        model.editSegment(id: 2, newText: "Goodbye there!")
+        model.recomputeMatches()
+        #expect(model.currentMatchIndex == 1)
+        #expect(model.currentSegmentID == 1)
+
+        model.findQuery = "world"
+        model.recomputeMatches()
+        #expect(model.currentMatchIndex == 0)
+        #expect(model.currentSegmentID == 0)
+    }
+
     @Test("toggleFind clears state on close")
     func toggleFindClearsState() throws {
         openFind(query: "world")

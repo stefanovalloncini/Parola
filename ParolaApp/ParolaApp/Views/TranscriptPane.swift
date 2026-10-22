@@ -64,7 +64,10 @@ struct TranscriptPane: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.transcriptFindBarShows {
-                FindBar()
+                FindBar(
+                    find: model.find,
+                    replace: FindReplaceActions(replaceCurrent: model.replaceCurrentMatch, replaceAll: model.replaceAllMatches)
+                )
             }
 
             // Not an HSplitView: it lays its panes out at their combined minimum and overflows a narrow window.
@@ -124,7 +127,7 @@ struct TranscriptPane: View {
 
             if model.player != nil {
                 Divider()
-                MediaBar()
+                MediaBar(playback: model.playback)
                     .stageLandingDestination(.band)
             }
         }

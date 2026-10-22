@@ -51,9 +51,8 @@ struct EntryWindowView: View {
                 .id(model.themeRevision)
             Divider()
             if session.find.isOpen {
-                EntryViewerSearchBar(find: session.find)
+                FindBar(find: session.find, replace: nil)
                     .id(model.themeRevision)
-                Divider()
             }
             HStack(spacing: 0) {
                 transcriptColumn(session)
@@ -82,7 +81,7 @@ struct EntryWindowView: View {
             }
             if session.playback.player != nil {
                 Divider()
-                EntryViewerPlaybackBar(session: session)
+                MediaBar(playback: session.playback)
                     .id(model.themeRevision)
             }
         }

@@ -379,16 +379,24 @@ struct EntryWindowViewerTests {
         #expect(!viewerHeader.contains("Text(verbatim: language)"))
     }
 
-    @Test("the viewer keeps its own pop-up for the speed")
-    func viewerKeepsItsSpeedPopUp() async throws {
-        let model = EntryWindowTestSupport.makeModel("viewer-speed")
-        let entry = try await EntryWindowTestSupport.seed(model, texts: ["alpha"], speakers: [nil], audio: nil)
+    @Test("a media bar in a viewer drives that window's own playback and leaves the main window's alone")
+    func viewerMediaBarActsOnItsSession() async throws {
+        let model = EntryWindowTestSupport.makeModel("viewer-bar")
+        let audio = try EntryWindowTestSupport.silentAudioFile()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await EntryWindowTestSupport.seed(
+            model, texts: ["alpha", "beta"], speakers: [nil, nil], audio: audio
+        )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let hosted = HostedWindow(EntryViewerPlaybackBar(session: session).environment(model), width: 600, height: 120)
+        defer { model.releaseEntryWindow(session) }
+        let hosted = HostedWindow(MediaBar(playback: session.playback).environment(model), width: 700, height: 120)
         defer { hosted.close() }
-        let found = HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix("Picker.Rate") == true }
-        let speed = try #require(found)
-        #expect(speed.role == NSAccessibility.Role.popUpButton.rawValue, "the speed reads as \(speed.role ?? "nothing")")
+
+        let pressed = HostedAccessibility.press(endingWith: "MediaBar.Button.SkipForward", in: hosted.host)
+
+        #expect(pressed)
+        #expect(session.playback.currentTime > 0)
+        #expect(model.playback.currentTime == 0)
     }
 
     @Test("the viewer cuts a long title at its end and reads it whole on hover")

@@ -50,12 +50,14 @@ struct PlaybackSkipButton: View {
 }
 
 struct MediaBar: View {
+    let playback: TranscriptPlayback
+
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
 
     var body: some View {
         VStack(spacing: DS.Spacing.small) {
-            PlaybackProgressView(scrubbingTo: $scrubbingTo)
+            PlaybackProgressView(playback: playback, scrubbingTo: $scrubbingTo)
             HStack(spacing: DS.Spacing.regular) {
                 skipSilencesButton
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,24 +73,24 @@ struct MediaBar: View {
 
     private var transport: some View {
         HStack(spacing: DS.Spacing.regular) {
-            PlaybackSkipButton(skip: .back) { model.skip(by: PlaybackSkip.back.seconds) }
+            PlaybackSkipButton(skip: .back) { playback.skip(by: PlaybackSkip.back.seconds) }
                 .accessibilityIdentifier("transcript.player.skipBack")
                 .axLeaf("MediaBar.Button.SkipBack")
 
-            Button { model.togglePlayPause() } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+            Button { playback.togglePlayPause() } label: {
+                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                     .font(DS.Font.bodyStrong)
                     .foregroundStyle(DS.Color.onAccent)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(DS.Color.accentFill))
             }
             .buttonStyle(.plain)
-            .help(model.isPlaying ? "Pause" : "Play")
-            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+            .help(playback.isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
             .accessibilityIdentifier("transcript.player.playPause")
             .axLeaf("MediaBar.Button.PlayPause")
 
-            PlaybackSkipButton(skip: .forward) { model.skip(by: PlaybackSkip.forward.seconds) }
+            PlaybackSkipButton(skip: .forward) { playback.skip(by: PlaybackSkip.forward.seconds) }
                 .accessibilityIdentifier("transcript.player.skipForward")
                 .axLeaf("MediaBar.Button.SkipForward")
         }
@@ -111,7 +113,7 @@ struct MediaBar: View {
 
     private var readout: some View {
         HStack(spacing: DS.Spacing.small) {
-            PlaybackTimeLabel(scrubbingTo: scrubbingTo)
+            PlaybackTimeLabel(playback: playback, scrubbingTo: scrubbingTo)
             speedMenu
         }
     }
@@ -120,9 +122,9 @@ struct MediaBar: View {
         Menu {
             ForEach(PlaybackSpeed.all, id: \.self) { s in
                 Button {
-                    model.playback.setRate(s)
+                    playback.setRate(s)
                 } label: {
-                    if abs(s - model.playback.rate) < 0.001 {
+                    if abs(s - playback.rate) < 0.001 {
                         Label(speedLabel(s), systemImage: "checkmark")
                     } else {
                         Text(speedLabel(s))
@@ -131,7 +133,7 @@ struct MediaBar: View {
             }
         } label: {
             HStack(spacing: 3) {
-                Text(speedLabel(model.playback.rate))
+                Text(speedLabel(playback.rate))
                     .monospacedDigit()
                 Image(systemName: "chevron.down")
                     .font(DS.Font.caption)
@@ -143,7 +145,7 @@ struct MediaBar: View {
         .fixedSize()
         .help("Playback speed")
         .accessibilityLabel("Playback speed")
-        .accessibilityValue(speedLabel(model.playback.rate))
+        .accessibilityValue(speedLabel(playback.rate))
         .accessibilityIdentifier("transcript.player.speed")
         .axLeaf("MediaBar.Menu.Speed")
     }
@@ -201,17 +203,16 @@ private struct SkipSilencesButtonStyle: ButtonStyle {
 }
 
 struct PlaybackProgressView: View {
-    @Environment(AppModel.self) private var model
+    let playback: TranscriptPlayback
     @Binding var scrubbingTo: Double?
 
     var body: some View {
-        let duration = model.transcript?.durationSeconds ?? 0
         ScrubberTrack(
-            progress: scrubbingTo ?? model.currentTimeSeconds,
-            duration: duration,
+            progress: scrubbingTo ?? playback.currentTime,
+            duration: playback.durationSeconds,
             onScrub: { scrubbingTo = $0 },
             onCommit: { target in
-                model.seekPlayer(to: target, precise: false)
+                playback.seek(to: target, precise: false)
                 scrubbingTo = nil
             }
         )
@@ -234,12 +235,12 @@ struct PlaybackProgressView: View {
 
 /// The playhead's time, then the duration on its own, which a landing take's clock shrinks into.
 struct PlaybackTimeLabel: View {
-    @Environment(AppModel.self) private var model
+    let playback: TranscriptPlayback
     let scrubbingTo: Double?
 
     var body: some View {
-        let current = scrubbingTo ?? model.currentTimeSeconds
-        let total = model.transcript?.durationSeconds ?? 0
+        let current = scrubbingTo ?? playback.currentTime
+        let total = playback.durationSeconds
         HStack(spacing: 0) {
             Text(verbatim: PlaybackProgressView.format(current) + " / ")
             Text(verbatim: PlaybackProgressView.format(total))

@@ -25,7 +25,7 @@ struct PlaybackTransportTests {
 
     @Test("both windows' transports skip back and forward with the same buttons")
     func bothTransportsHaveBothButtons() throws {
-        for file in ["Views/Transcript/MediaBar", "Windows/EntryViewerPlayback"] {
+        for file in ["Views/Transcript/MediaBar"] {
             let bar = try source(file)
             #expect(bar.contains("PlaybackSkipButton(skip: .back)"), "\(file)")
             #expect(bar.contains("PlaybackSkipButton(skip: .forward)"), "\(file)")

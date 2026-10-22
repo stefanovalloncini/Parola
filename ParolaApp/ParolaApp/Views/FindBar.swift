@@ -2,8 +2,15 @@ import AppKit
 import SwiftUI
 import ParolaCore
 
+/// The replace row's two actions; a window that can't edit its transcript passes none and gets no replace row.
+struct FindReplaceActions {
+    let replaceCurrent: () -> Void
+    let replaceAll: () -> Void
+}
+
 struct FindBar: View {
-    @Environment(AppModel.self) private var model
+    @Bindable var find: TranscriptFinder
+    let replace: FindReplaceActions?
     @State private var showReplace = false
     @FocusState private var queryFocused: Bool
     @FocusState private var replaceFocused: Bool
@@ -11,7 +18,7 @@ struct FindBar: View {
     var body: some View {
         VStack(spacing: 8) {
             searchRow
-            if showReplace { replaceRow }
+            if showReplace, let replace { replaceRow(replace) }
         }
         .padding(DS.Spacing.small)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
@@ -22,8 +29,8 @@ struct FindBar: View {
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.top, DS.Spacing.small)
         .padding(.bottom, DS.Spacing.tight)
-        .task(id: model.findFocusRequests) { await $queryFocused.request() }
-        .onChange(of: model.findReplacements) { _, _ in refocusAfterReplacing() }
+        .task(id: find.focusRequests) { await $queryFocused.request() }
+        .onChange(of: find.replacementCount) { _, _ in refocusAfterReplacing() }
     }
 
     /// The field keeps the caret, in a fresh editing session: the old one's typing would take the first ⌘Z from the replacement.
@@ -45,19 +52,18 @@ struct FindBar: View {
     }
 
     private var searchRow: some View {
-        @Bindable var model = model
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             BarPill {
                 Image(systemName: "magnifyingglass")
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.secondaryText)
-                TextField("Find", text: $model.findQuery)
+                TextField("Find", text: $find.query)
                     .textFieldStyle(.plain)
                     .focused($queryFocused)
-                    .onSubmit { model.goToNextMatch() }
+                    .onSubmit { find.next() }
                     .accessibilityIdentifier("find.query")
                     .axLeaf("FindBar.TextField.Query")
-                if !model.findQuery.isEmpty {
+                if !find.query.isEmpty {
                     Text(matchSummary)
                         .font(DS.Font.mono)
                         .foregroundStyle(DS.Color.secondaryText)
@@ -69,16 +75,16 @@ struct FindBar: View {
                 FindIconButton(
                     systemName: "chevron.up",
                     help: "Previous match",
-                    disabled: model.matches.isEmpty
-                ) { model.goToPreviousMatch() }
+                    disabled: find.matches.isEmpty
+                ) { find.previous() }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
                     .accessibilityIdentifier("find.prev")
                     .accessibilityLabel("Previous match")
                 FindIconButton(
                     systemName: "chevron.down",
                     help: "Next match",
-                    disabled: model.matches.isEmpty
-                ) { model.goToNextMatch() }
+                    disabled: find.matches.isEmpty
+                ) { find.next() }
                     .keyboardShortcut("g", modifiers: [.command])
                     .accessibilityIdentifier("find.next")
                     .accessibilityLabel("Next match")
@@ -86,31 +92,33 @@ struct FindBar: View {
 
             FindToggleButton(
                 systemName: "textformat.size",
-                isOn: model.findCaseSensitive,
+                isOn: find.caseSensitive,
                 help: "Case-sensitive"
-            ) { model.findCaseSensitive.toggle() }
+            ) { find.caseSensitive.toggle() }
                 .accessibilityLabel("Case sensitive")
 
             FindToggleButton(
                 systemName: "text.word.spacing",
-                isOn: model.findWholeWords,
+                isOn: find.wholeWords,
                 help: "Whole words"
-            ) { model.findWholeWords.toggle() }
+            ) { find.wholeWords.toggle() }
                 .accessibilityLabel("Whole words")
                 .accessibilityIdentifier("find.wholeWords")
 
-            FindToggleButton(
-                systemName: "arrow.2.squarepath",
-                isOn: showReplace,
-                help: showReplace ? "Hide replace" : "Show replace"
-            ) {
-                showReplace.toggle()
-                if showReplace { replaceFocused = true } else { queryFocused = true }
+            if replace != nil {
+                FindToggleButton(
+                    systemName: "arrow.2.squarepath",
+                    isOn: showReplace,
+                    help: showReplace ? "Hide replace" : "Show replace"
+                ) {
+                    showReplace.toggle()
+                    if showReplace { replaceFocused = true } else { queryFocused = true }
+                }
+                .accessibilityLabel(showReplace ? "Hide replace" : "Show replace")
             }
-            .accessibilityLabel(showReplace ? "Hide replace" : "Show replace")
 
             Button {
-                model.toggleFind()
+                find.close()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(DS.Font.heading)
@@ -126,31 +134,30 @@ struct FindBar: View {
         }
     }
 
-    private var replaceRow: some View {
-        @Bindable var model = model
-        return HStack(spacing: 12) {
+    private func replaceRow(_ replace: FindReplaceActions) -> some View {
+        HStack(spacing: 12) {
             BarPill {
                 Image(systemName: "arrow.2.squarepath")
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.secondaryText)
-                TextField("Replace", text: $model.findReplacement)
+                TextField("Replace", text: $find.replacement)
                     .textFieldStyle(.plain)
                     .focused($replaceFocused)
                     .accessibilityIdentifier("find.replacement")
                     .axLeaf("FindBar.TextField.Replace")
             }
 
-            Button("Replace") { model.replaceCurrentMatch() }
+            Button("Replace") { replace.replaceCurrent() }
                 .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                 .keyboardShortcut("=", modifiers: [.command])
-                .disabled(model.matches.isEmpty)
+                .disabled(find.matches.isEmpty)
                 .accessibilityIdentifier("find.replace")
                 .axLeaf("FindBar.Button.Replace")
 
-            Button("Replace All") { model.replaceAllMatches() }
+            Button("Replace All") { replace.replaceAll() }
                 .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                 .keyboardShortcut("e", modifiers: [.command, .option])
-                .disabled(model.matches.isEmpty)
+                .disabled(find.matches.isEmpty)
                 .accessibilityIdentifier("find.replaceAll")
                 .axLeaf("FindBar.Button.ReplaceAll")
         }
@@ -158,8 +165,8 @@ struct FindBar: View {
     }
 
     private var matchSummary: String {
-        if model.matches.isEmpty { return String(localized: "No matches") }
-        return String(localized: "\(model.currentMatchIndex + 1) of \(model.matches.count)")
+        if find.matches.isEmpty { return String(localized: "No matches") }
+        return String(localized: "\(find.currentMatchIndex + 1) of \(find.matches.count)")
     }
 }
 

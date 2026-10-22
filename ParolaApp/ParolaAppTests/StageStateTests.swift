@@ -341,7 +341,7 @@ struct StageStateTests {
         model.transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "x")], language: "en", modelName: "stub", durationSeconds: 280
         )
-        let hosted = HostedWindow(PlaybackTimeLabel(scrubbingTo: 0).environment(model), width: 300, height: 40)
+        let hosted = HostedWindow(PlaybackTimeLabel(playback: model.playback, scrubbingTo: 0).environment(model), width: 300, height: 40)
         defer { hosted.close() }
         let words = HostedAccessibility.words(in: hosted.host)
         #expect(words.contains("00:00 / 04:40"))
