@@ -621,6 +621,9 @@ struct AppModelDictationTests {
 
         configuration.listensForHotkey = true
         #expect(DictationController.hotkeyMonitor(for: configuration) is GlobalHotkeyMonitor)
+
+        configuration.hotkeyKeyCode = 54
+        #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
     }
 
     @Test("without the mic hotkey side effect, binding installs no key monitor")

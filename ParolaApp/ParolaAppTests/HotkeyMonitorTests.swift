@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import os
 import Testing
 @testable import Parola
 import ParolaDictation
@@ -40,6 +41,49 @@ final class FakeFallback: HotkeyFallbackSource {
     func send(down: Bool, flags: NSEvent.ModifierFlags, isRepeat: Bool = false) {
         for handler in handlers { handler(FallbackKeyEvent(isDown: down, isRepeat: isRepeat, flags: flags)) }
     }
+}
+
+@MainActor
+private final class FakeLoneSource: LoneModifierEventSource {
+    var installs = 0
+    var removals = 0
+    private var handler: (@MainActor (LoneModifierPress.Input) -> Void)?
+
+    func install(key: LoneModifierKey, handler: @escaping @MainActor (LoneModifierPress.Input) -> Void) -> [Any] {
+        installs += 1
+        self.handler = handler
+        return [key]
+    }
+
+    func remove(_ tokens: [Any]) {
+        removals += tokens.count
+        handler = nil
+    }
+
+    func send(_ input: LoneModifierPress.Input) { handler?(input) }
+}
+
+private actor ArmGate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for continuation in waiting { continuation.resume() }
+        waiting = []
+    }
+}
+
+private final class TimedLog: Sendable {
+    private let items = OSAllocatedUnfairLock<[(event: HotkeyEvent, at: Date)]>(initialState: [])
+    func append(_ event: HotkeyEvent, at: Date) { items.withLock { $0.append((event, at)) } }
+    var events: [HotkeyEvent] { items.withLock { $0.map(\.event) } }
+    var times: [Date] { items.withLock { $0.map(\.at) } }
 }
 
 private final class HeldKey: @unchecked Sendable {
@@ -347,6 +391,83 @@ struct HotkeyMonitorTests {
         await monitor.start { _ in }
         #expect(backend.registerCalls == 0)
         #expect(registry.health.refusal(keyCode: kVK_ANSI_V, modifiers: [.command]) == .byParola)
+    }
+
+    @Test("a lone key reads as a clean down and an up, and anything beside it as other input")
+    func loneModifierReader() {
+        let command = NSEvent.ModifierFlags.command.rawValue
+        let option = NSEvent.ModifierFlags.option.rawValue
+        let shift = NSEvent.ModifierFlags.shift.rawValue
+        let control = NSEvent.ModifierFlags.control.rawValue
+        let rightCommand: UInt = 0x10, leftCommand: UInt = 0x08, rightOption: UInt = 0x40, leftOption: UInt = 0x20
+        let key = LoneModifierKey.rightCommand
+
+        #expect(key.input(type: .flagsChanged, keyCode: 54, rawFlags: command | rightCommand) == .cleanKeyDown)
+        #expect(key.input(type: .flagsChanged, keyCode: 54, rawFlags: 0) == .keyUp)
+        #expect(key.input(type: .flagsChanged, keyCode: 54, rawFlags: command) == .cleanKeyDown, "a keyboard with no device bits")
+        #expect(key.input(type: .flagsChanged, keyCode: 54, rawFlags: command | leftCommand | rightCommand) == .otherInput)
+        #expect(key.input(type: .flagsChanged, keyCode: 54, rawFlags: command | rightCommand | shift) == .otherInput)
+        #expect(key.input(type: .flagsChanged, keyCode: 56, rawFlags: command | rightCommand | shift) == .otherInput)
+        #expect(key.input(type: .keyDown, keyCode: 8, rawFlags: command | rightCommand) == .otherInput)
+        #expect(key.input(type: .leftMouseDown, keyCode: 0, rawFlags: command | rightCommand) == .otherInput)
+        #expect(key.input(type: .keyUp, keyCode: 8, rawFlags: command | rightCommand) == nil)
+
+        let option61 = LoneModifierKey.rightOption
+        #expect(option61.input(type: .flagsChanged, keyCode: 61, rawFlags: option | rightOption) == .cleanKeyDown)
+        #expect(option61.input(type: .flagsChanged, keyCode: 61, rawFlags: option | leftOption | rightOption) == .otherInput)
+        #expect(option61.input(type: .flagsChanged, keyCode: 59, rawFlags: option | rightOption | control) == .otherInput, "VoiceOver's second modifier")
+
+        let function = LoneModifierKey.function
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: NSEvent.ModifierFlags.function.rawValue) == .cleanKeyDown)
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: 0) == .keyUp)
+        #expect(function.input(type: .flagsChanged, keyCode: 63, rawFlags: NSEvent.ModifierFlags([.function, .command]).rawValue) == .otherInput)
+
+        #expect(LoneModifierKey(keyCode: 54, modifiers: []) == .rightCommand)
+        #expect(LoneModifierKey(keyCode: 54, modifiers: .command) == nil)
+        #expect(LoneModifierKey(keyCode: kVK_F5, modifiers: []) == nil)
+    }
+
+    @Test("the paste and typing events Parola posts carry its tag, and an untagged key event does not")
+    func ownKeyEventsAreTagged() throws {
+        let paste = ClipboardPasteInserter.cmdVEvents()
+        let typing = KeystrokeTextInserter.events(for: Array("a".utf16))
+        for event in [paste.down, paste.up, typing.down, typing.up] {
+            #expect(SyntheticKeyEvent.isOwn(event))
+        }
+        let pasteDown = try #require(paste.down)
+        #expect(SyntheticKeyEvent.isOwn(NSEvent(cgEvent: pasteDown)?.cgEvent), "the tag survives the trip through NSEvent")
+
+        let untagged = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true)
+        #expect(!SyntheticKeyEvent.isOwn(untagged))
+    }
+
+    @Test("a lone-key monitor installs only when started, sends a hold as a press stamped at key-down then a release, and removes itself on stop")
+    func loneModifierMonitorHold() async throws {
+        let source = FakeLoneSource()
+        let gate = ArmGate()
+        let monitor = LoneModifierMonitor(
+            key: .rightCommand, mode: .pushToTalk, registry: CarbonHotkeyRegistry(backend: FakeBackend()), source: source,
+            secureInputIsOn: { false }, accessibilityGranted: { true }, keyIsDown: { _ in false },
+            armSleep: { _ in await gate.wait() }
+        )
+        #expect(source.installs == 0)
+        let log = TimedLog()
+        await monitor.startTimed { log.append($0, at: $1) }
+        #expect(source.installs == 1)
+
+        let keyDown = Date()
+        source.send(.cleanKeyDown)
+        let beforeTimer = Date()
+        await gate.open()
+        await waitUntil { log.events == [.press] }
+        source.send(.keyUp)
+
+        #expect(log.events == [.press, .release])
+        let pressedAt = try #require(log.times.first)
+        #expect(pressedAt >= keyDown && pressedAt <= beforeTimer, "the press carries the time the key went down, not the time the timer ran out")
+
+        await monitor.stop()
+        #expect(source.removals == 1)
     }
 
     @Test("rules: bare keys, option-only and reserved command keys are rejected; F keys and ⌃/⌘ combos pass")

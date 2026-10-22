@@ -95,6 +95,8 @@ struct ClipboardPasteInserter: TextInserter {
         down?.flags = .maskCommand
         let up = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
         up?.flags = .maskCommand
+        SyntheticKeyEvent.mark(down)
+        SyntheticKeyEvent.mark(up)
         return (down, up)
     }
 }

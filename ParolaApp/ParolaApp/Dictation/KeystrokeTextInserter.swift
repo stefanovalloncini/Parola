@@ -68,6 +68,8 @@ struct KeystrokeTextInserter: TextInserter {
         let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
         up?.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: &buffer)
         up?.flags = []
+        SyntheticKeyEvent.mark(down)
+        SyntheticKeyEvent.mark(up)
         return (down, up)
     }
 }

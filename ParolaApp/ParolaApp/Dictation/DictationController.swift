@@ -201,6 +201,9 @@ final class DictationController {
     /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
     static func hotkeyMonitor(for configuration: Configuration) -> any HotkeyMonitor {
         guard configuration.listensForHotkey else { return SilentHotkeyMonitor() }
+        if let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers) {
+            return LoneModifierMonitor(key: key, mode: configuration.mode)
+        }
         return GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
     }
 
