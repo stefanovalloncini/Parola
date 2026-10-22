@@ -16,10 +16,6 @@ enum AboutInfo {
         #if DEBUG
         return "DEBUG"
         #else
-        guard let receiptURL = Bundle.main.appStoreReceiptURL else { return nil }
-        let path = receiptURL.path
-        if path.contains("sandboxReceipt") { return "TESTFLIGHT" }
-        if FileManager.default.fileExists(atPath: path) { return "APP STORE" }
         return nil
         #endif
     }
