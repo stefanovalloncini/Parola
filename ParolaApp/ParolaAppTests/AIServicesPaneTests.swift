@@ -39,6 +39,7 @@ struct AIServicesPaneTests {
         let defaults = temporaryDefaults()
         let service = openAI()
         let first = makeModel(defaults: defaults)
+        first.acknowledgeRemoteAI()
         first.setAIServices([service])
         first.setLanguageModel(service.choice, for: .summary)
 
@@ -52,6 +53,7 @@ struct AIServicesPaneTests {
     @Test("editing a service keeps the tasks that pointed at it")
     func editingKeepsSelections() throws {
         let model = makeModel(defaults: temporaryDefaults())
+        model.acknowledgeRemoteAI()
         var service = openAI()
         model.setAIServices([service])
         model.setLanguageModel(service.choice, for: .prompts)
@@ -61,6 +63,24 @@ struct AIServicesPaneTests {
 
         #expect(model.resolvedLanguageModelChoice(for: .prompts) == service.choice)
         #expect(model.languageModelSelection[.prompts] == .cloud(provider: .openAI, model: "gpt-4.1-mini"))
+    }
+
+    @Test("a remote pick answers on device until the notice is accepted and remotely after it; a local one never waits")
+    func remotePickWaitsForTheNotice() throws {
+        let model = makeModel(defaults: temporaryDefaults())
+        let cloud = openAI()
+        let local = AIServiceConfig(kind: .ollama, name: "Ollama", endpoint: ollamaEndpoint, model: "llama3.2:3b")
+        model.setAIServices([cloud, local])
+        model.setLanguageModel(cloud.choice, for: .summary)
+        model.setLanguageModel(local.choice, for: .prompts)
+
+        #expect(model.languageModelSelection[.summary] == cloud.choice)
+        #expect(model.resolvedLanguageModelChoice(for: .summary) == .onDevice)
+        #expect(model.resolvedLanguageModelChoice(for: .prompts) == local.choice)
+
+        model.acknowledgeRemoteAI()
+
+        #expect(model.resolvedLanguageModelChoice(for: .summary) == cloud.choice)
     }
 
     @Test("a saved key lands in the key store, never in the settings")

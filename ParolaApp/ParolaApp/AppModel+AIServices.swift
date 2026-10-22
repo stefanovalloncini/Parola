@@ -248,8 +248,9 @@ extension AppModel {
         setLanguageModelSelection(updated)
     }
 
-    /// The model a task actually runs on. A pick whose service was removed, or one the managed
-    /// policy refuses, reads as on-device, so a call site never throws over a stale choice.
+    /// The model a task actually runs on. A pick whose service was removed, one the managed
+    /// policy refuses, or a remote one before the notice is accepted, reads as on-device, so a
+    /// call site never throws over a stale choice.
     /// Silent: the pickers read this on every redraw, and the fallback is logged once per call
     /// in ``makeLanguageModel(for:instructions:)``.
     func resolvedLanguageModelChoice(for task: LanguageModelTask) -> LanguageModelProviderChoice {
@@ -257,6 +258,7 @@ extension AppModel {
         guard choice != .onDevice else { return .onDevice }
         guard aiService(for: choice) != nil else { return .onDevice }
         guard !(choice.isRemote && managedConfiguration.disableCloudLLM) else { return .onDevice }
+        guard !needsRemoteAIAcknowledgement(for: choice) else { return .onDevice }
         return choice
     }
 
@@ -267,7 +269,7 @@ extension AppModel {
     func makeLanguageModel(for task: LanguageModelTask, instructions: String?) async throws -> any LanguageModel {
         let choice = resolvedLanguageModelChoice(for: task)
         if choice == .onDevice, languageModelSelection[task] != .onDevice {
-            ParolaLog.notice(.ai, "\(task) answers on device: the service it points at is gone or refused by policy")
+            ParolaLog.notice(.ai, "\(task) answers on device: its service is gone, refused by policy or waiting for the remote AI notice")
         }
         return try await makeLanguageModel(choice: choice, task: task, instructions: instructions)
     }

@@ -89,6 +89,7 @@ struct AICallSiteTests {
 
     @discardableResult
     private func pick(_ service: AIServiceConfig, for task: LanguageModelTask, on model: AppModel) -> AIServiceConfig {
+        if service.choice.isRemote { model.acknowledgeRemoteAI() }
         model.setAIServices(model.aiServices + [service])
         model.setLanguageModel(service.choice, for: task)
         return service

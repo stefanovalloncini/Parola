@@ -31,6 +31,9 @@ extension ParolaAutomationServer {
                             reason: "a custom service needs an endpoint (\(broken.name))"
                         )
                     }
+                    if !ctx.model.remoteAIAcknowledged, decoded.contains(where: { $0.choice.isRemote }) {
+                        throw Self.noticeRequired
+                    }
                     ctx.model.setAIServices(decoded)
                     await Self.storeTestKeys(from: raw, services: decoded, model: ctx.model)
                     return .object(["aiServices": ParolaAutomationServer.aiServicesState(ctx.model)])
@@ -53,6 +56,9 @@ extension ParolaAutomationServer {
                     guard let data = try? JSONSerialization.data(withJSONObject: raw.jsonObject),
                           let decoded = try? JSONDecoder().decode(LanguageModelSelection.self, from: data) else {
                         throw AutomationError.invalidArgs(field: "selection", reason: "could not decode the given selection")
+                    }
+                    if !ctx.model.remoteAIAcknowledged, LanguageModelTask.allCases.contains(where: { decoded[$0].isRemote }) {
+                        throw Self.noticeRequired
                     }
                     ctx.model.setLanguageModelSelection(decoded)
                     return .object([
@@ -87,6 +93,10 @@ extension ParolaAutomationServer {
             ),
         ]
     }
+
+    static let noticeRequired = AutomationError.precondition(
+        "Transcripts would leave this Mac. Accept the notice first by picking the service once in Settings → AI Services."
+    )
 
     static func carriesAPIKey(_ value: AutomationValue) -> Bool {
         guard case .object(let fields) = value, case .string(let key)? = fields["apiKey"] else { return false }

@@ -334,6 +334,9 @@ extension SettingKey {
         case .aiServices: .owner(.pane(.aiServices), survives: true)
         case .languageModelSelection: .owner(.pane(.aiServices))
         case .remoteAIAcknowledged: .bool(false, .pane(.aiServices)) { model, value in
+            guard model.mode == .test else {
+                throw AutomationError.precondition("remoteAIAcknowledged is only writable in --test-mode")
+            }
             let acknowledged = try value.settingBool()
             model.defaults.set(acknowledged, for: .remoteAIAcknowledged)
             model.remoteAIAcknowledged = acknowledged
