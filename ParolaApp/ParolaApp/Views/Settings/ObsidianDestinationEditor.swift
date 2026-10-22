@@ -158,18 +158,17 @@ struct ObsidianDestinationEditor: View {
     }
 
     private func pickFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.message = String(localized: "Choose the Obsidian vault folder Parola writes notes into.")
-        guard panel.runModal() == .OK, let url = panel.url, url.hasDirectoryPath else { return }
-        do {
-            draft.vaultBookmark = try ObsidianVaultFolderDestination.bookmark(for: url)
-            draft.vaultPath = url.path
-            testNote = nil
-        } catch {
-            testNote = .failed(FailureText.message(for: error))
+        Task {
+            guard let url = await model.filePicker.chooseFolder(
+                message: String(localized: "Choose the Obsidian vault folder Parola writes notes into.")
+            ), url.hasDirectoryPath else { return }
+            do {
+                draft.vaultBookmark = try ObsidianVaultFolderDestination.bookmark(for: url)
+                draft.vaultPath = url.path
+                testNote = nil
+            } catch {
+                testNote = .failed(FailureText.message(for: error))
+            }
         }
     }
 

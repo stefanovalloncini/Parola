@@ -64,16 +64,13 @@ struct StorageRow: View {
     }
 
     private func chooseStorage() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.title = String(localized: "Choose models folder")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        defaults.set(url.path, forKey: ModelStore.storageOverrideKey)
-        ModelStore.writeSharedOverride(url.path, to: sharedOverrideFile)
-        overridePath = currentOverride()
-        showingRestartAlert = true
+        Task {
+            guard let url = await model.filePicker.chooseFolder(message: String(localized: "Choose models folder")) else { return }
+            defaults.set(url.path, forKey: ModelStore.storageOverrideKey)
+            ModelStore.writeSharedOverride(url.path, to: sharedOverrideFile)
+            overridePath = currentOverride()
+            showingRestartAlert = true
+        }
     }
 
     private func resetStorage() {

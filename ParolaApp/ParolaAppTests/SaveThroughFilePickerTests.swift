@@ -89,3 +89,67 @@ struct SaveThroughFilePickerTests {
         #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) is [String: Any])
     }
 }
+
+@MainActor
+@Suite("Open panels go through the file picker", .serialized)
+struct OpenThroughFilePickerTests {
+    private func makeModel(picker: TestFilePicker) -> AppModel {
+        AppModel(bootstrap: AppBootstrap(
+            mode: .test,
+            library: makeTempLibraryURL("open-picker"),
+            defaultsOverride: temporaryDefaults(),
+            sideEffects: [],
+            filePicker: picker
+        ))
+    }
+
+    private func file(_ name: String, containing data: Data) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("open-picker-\(UUID().uuidString)-\(name)")
+        try data.write(to: url)
+        return url
+    }
+
+    @Test("Import… in Snippets merges by trigger, ignoring case, and keeps the snippet already there")
+    func snippetsImport() async throws {
+        let picker = TestFilePicker()
+        let imported = [Snippet(trigger: "BRB", replacement: "back soon"), Snippet(trigger: "ty", replacement: "thank you")]
+        let url = try file("snippets.json", containing: JSONEncoder().encode(imported))
+        defer { try? FileManager.default.removeItem(at: url) }
+        await picker.queueInputResponse([url])
+        let model = makeModel(picker: picker)
+        model.snippets = [Snippet(trigger: "brb", replacement: "be right back")]
+
+        await model.importSnippetsFromFile()
+
+        #expect(model.snippets.map(\.trigger) == ["brb", "ty"])
+        #expect(model.snippets.first?.replacement == "be right back")
+    }
+
+    @Test("Import Settings applies the file's keys to the defaults it is given")
+    func settingsImport() async throws {
+        let picker = TestFilePicker()
+        let payload: [String: Any] = ["appTheme": "graphite", "useStreaming": true]
+        let url = try file("settings.parola-settings", containing: JSONSerialization.data(withJSONObject: payload))
+        defer { try? FileManager.default.removeItem(at: url) }
+        await picker.queueInputResponse([url])
+        let defaults = temporaryDefaults()
+
+        let failure = await SettingsExportService.importSettings(using: picker, defaults: defaults)
+
+        #expect(failure == nil)
+        #expect(defaults.string(forKey: "appTheme") == "graphite")
+        #expect(defaults.bool(forKey: "useStreaming"))
+    }
+
+    @Test("a cancelled Import Settings changes nothing")
+    func settingsImportCancelled() async {
+        let defaults = temporaryDefaults()
+        defaults.set("sage", forKey: "appTheme")
+
+        let failure = await SettingsExportService.importSettings(using: TestFilePicker(), defaults: defaults)
+
+        #expect(failure == nil)
+        #expect(defaults.string(forKey: "appTheme") == "sage")
+        #expect(defaults.object(forKey: "useStreaming") == nil)
+    }
+}

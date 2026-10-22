@@ -357,12 +357,15 @@ extension AppModel {
     }
 
     func presentBatchOpenPanel() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.audio, .movie]
-        panel.allowsMultipleSelection = true
-        panel.message = String(localized: "Select audio or video files to transcribe.")
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        importBatchFiles(panel.urls)
+        Task { [weak self] in
+            guard let self else { return }
+            let urls = await filePicker.chooseInputFiles(
+                allowedTypes: [.audio, .movie], allowsMultiple: true,
+                message: String(localized: "Select audio or video files to transcribe.")
+            )
+            guard !urls.isEmpty else { return }
+            importBatchFiles(urls)
+        }
     }
 
     private func isCancelled(_ id: BatchJob.ID) -> Bool {

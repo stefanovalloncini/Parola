@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 struct SettingsTransferFailure: Identifiable {
@@ -31,19 +30,18 @@ enum SettingsExportService {
     }
 
     @MainActor
-    static func presentImportPanel() -> SettingsTransferFailure? {
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.message = String(localized: "Pick a .parola-settings file")
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+    static func importSettings(
+        using picker: any FilePicker, defaults: UserDefaults = DefaultsStore.current
+    ) async -> SettingsTransferFailure? {
+        guard let url = await picker.chooseInputFiles(
+            allowedTypes: [], allowsMultiple: false, message: String(localized: "Pick a .parola-settings file")
+        ).first else { return nil }
         do {
             let data = try Data(contentsOf: url)
             guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw NSError(domain: "ParolaSettings", code: -1, userInfo: [NSLocalizedDescriptionKey: String(localized: "Not a valid settings file.")])
             }
-            apply(payload)
+            apply(payload, defaults: defaults)
             return nil
         } catch {
             return SettingsTransferFailure(operation: .restore, message: error.localizedDescription)

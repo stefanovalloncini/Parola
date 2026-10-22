@@ -141,7 +141,7 @@ struct ExportLoggingTests {
         #expect(record.formattedLine.contains("secret-notes") == false)
     }
 
-    // The bulk library export runs an NSOpenPanel modally, so its catch is pinned in source.
+    // The bulk library export's catch is pinned in source.
     private func appSource(_ name: String) throws -> String {
         try flattened(appDirectory.appendingPathComponent("\(name).swift"))
     }

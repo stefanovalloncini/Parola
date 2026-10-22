@@ -6,12 +6,16 @@ protocol FilePicker: Sendable {
     func chooseInputFiles(allowedTypes: [UTType], allowsMultiple: Bool, message: String?) async -> [URL]
     func chooseSaveDestination(suggestedName: String, allowedTypes: [UTType], message: String?) async -> URL?
     func chooseFolder(message: String?, startingAt: URL?, canCreateDirectories: Bool, prompt: String?) async -> URL?
-    func chooseApplication(startingAt: URL) async -> URL?
+    func chooseApplication(startingAt: URL, message: String?) async -> URL?
 }
 
 extension FilePicker {
     func chooseApplication(startingAt: URL) async -> URL? {
-        await chooseInputFiles(allowedTypes: [.applicationBundle], allowsMultiple: false).first
+        await chooseApplication(startingAt: startingAt, message: nil)
+    }
+
+    func chooseApplication(startingAt: URL, message: String?) async -> URL? {
+        await chooseInputFiles(allowedTypes: [.applicationBundle], allowsMultiple: false, message: message).first
     }
 
     func chooseFolder(message: String? = nil, startingAt: URL? = nil, canCreateDirectories: Bool = false) async -> URL? {
@@ -40,11 +44,12 @@ final class SystemFilePicker: FilePicker {
         return panel.urls
     }
 
-    func chooseApplication(startingAt: URL) async -> URL? {
+    func chooseApplication(startingAt: URL, message: String?) async -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.applicationBundle]
         panel.allowsMultipleSelection = false
         panel.directoryURL = startingAt
+        if let message { panel.message = message }
         return panel.runModal() == .OK ? panel.url : nil
     }
 

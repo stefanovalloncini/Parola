@@ -18,7 +18,7 @@ struct AdvancedPane: View {
                         .accessibilityLabel("Export Settings…")
                         .axLeaf("Advanced.Button.ExportSettings")
                         Button("Import…") {
-                            transferFailure = SettingsExportService.presentImportPanel()
+                            Task { transferFailure = await SettingsExportService.importSettings(using: model.filePicker) }
                         }
                         .accessibilityLabel("Import Settings…")
                         .axLeaf("Advanced.Button.ImportSettings")

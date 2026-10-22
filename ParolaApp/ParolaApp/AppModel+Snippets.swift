@@ -31,22 +31,16 @@ extension AppModel {
         }
     }
 
-    func importSnippetsFromFile() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { [weak self] in
-            do {
-                let imported = try await AppModel.offMainIO {
-                    try JSONDecoder().decode([Snippet].self, from: Data(contentsOf: url))
-                }
-                guard let self else { return }
-                let existing = Set(self.snippets.map { $0.trigger.lowercased() })
-                self.snippets += imported.filter { !existing.contains($0.trigger.lowercased()) }
-            } catch {
-                self?.phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
+    func importSnippetsFromFile() async {
+        guard let url = await filePicker.chooseInputFiles(allowedTypes: [.json], allowsMultiple: false).first else { return }
+        do {
+            let imported = try await AppModel.offMainIO {
+                try JSONDecoder().decode([Snippet].self, from: Data(contentsOf: url))
             }
+            let existing = Set(snippets.map { $0.trigger.lowercased() })
+            snippets += imported.filter { !existing.contains($0.trigger.lowercased()) }
+        } catch {
+            phase = .failed(message: String(localized: "Import failed: \(FailureText.message(for: error))"))
         }
     }
 

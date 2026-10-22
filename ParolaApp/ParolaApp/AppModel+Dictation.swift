@@ -159,14 +159,14 @@ extension AppModel {
     }
 
     func presentAddDictationAppPanel() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.message = String(localized: "Pick an app to give it a custom dictation workflow.")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return }
-        registerDictationOverrideApp(bundleID)
+        Task { [weak self] in
+            guard let self, let url = await filePicker.chooseApplication(
+                startingAt: URL(fileURLWithPath: "/Applications"),
+                message: String(localized: "Pick an app to give it a custom dictation workflow.")
+            ) else { return }
+            guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return }
+            registerDictationOverrideApp(bundleID)
+        }
     }
 
     // An all-defaults workflow can't round-trip storage (cleaned() strips empty entries),

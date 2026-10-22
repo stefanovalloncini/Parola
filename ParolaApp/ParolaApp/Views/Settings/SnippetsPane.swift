@@ -30,7 +30,7 @@ struct SnippetsPane: View {
                     canRemove: visible.contains { $0.id == selection },
                     onAdd: add, onRemove: removeSelected
                 ) {
-                    Button("Import…") { model.importSnippetsFromFile() }
+                    Button("Import…") { Task { await model.importSnippetsFromFile() } }
                         .axLeaf("Snippets.MenuItem.Import")
                     Button("Export…") { Task { await model.exportSnippetsToFile() } }
                         .disabled(model.snippets.isEmpty)

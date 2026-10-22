@@ -658,16 +658,12 @@ extension AppModel {
 
     func bulkExportEntries(ids: Set<LibraryEntry.ID>, format: ExportFormat) {
         guard !ids.isEmpty else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = String(localized: "Export here")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let entriesByID = Dictionary(uniqueKeysWithValues: libraryEntries.map { ($0.id, $0) })
-        let targets = ids.compactMap { entriesByID[$0] }
         Task { [weak self] in
-            guard let self else { return }
+            guard let self, let folder = await filePicker.chooseFolder(
+                message: nil, startingAt: nil, canCreateDirectories: true, prompt: String(localized: "Export here")
+            ) else { return }
+            let entriesByID = Dictionary(uniqueKeysWithValues: libraryEntries.map { ($0.id, $0) })
+            let targets = ids.compactMap { entriesByID[$0] }
             exportNotice = await exportEntries(targets, format: format, to: folder)
         }
     }
