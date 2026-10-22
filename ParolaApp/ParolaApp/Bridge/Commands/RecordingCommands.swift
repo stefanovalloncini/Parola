@@ -60,11 +60,10 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "pauseRecording",
-                area: .recording,
+                area: .test,
                 summary: "Pauses the take that is recording, as the Stage's Pause does. Test-mode only.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let paused = ctx.model.pauseTake()
                     return .object([
                         "paused": .bool(paused),
@@ -75,11 +74,10 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "resumeRecording",
-                area: .recording,
+                area: .test,
                 summary: "Resumes a paused take. Test-mode only.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let resumed = ctx.model.resumeTake()
                     return .object([
                         "resumed": .bool(resumed),
@@ -90,11 +88,10 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "addRecordingMarker",
-                area: .recording,
+                area: .test,
                 summary: "Marks this moment of the take, as ⌘B on the Stage does. Test-mode only.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let marker = ctx.model.addTakeMarker()
                     return .object([
                         "marker": marker.map { .double($0) } ?? .null,
@@ -105,11 +102,10 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "discardRecording",
-                area: .recording,
+                area: .test,
                 summary: "The Stage's confirmed Discard: the take's audio is deleted and nothing is saved. Test-mode only.",
                 kind: .async,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let takeID = ctx.model.recording?.takeID
                     await ctx.model.discardTake()
                     return .object([

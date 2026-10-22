@@ -207,16 +207,4 @@ struct DropCommandsTests {
         #expect(model.dropHighlight == nil)
         #expect(model.dropZonePlan == .none)
     }
-
-    @Test("previewDropZone stays out of a normal build")
-    func previewNeedsTestMode() async throws {
-        let (_, server, context, commands) = try makeRig(mode: .normal)
-        let command = try #require(commands["previewDropZone"])
-        let args = try command.validate(AutomationArgs(["payload": .string("media")]))
-
-        await #expect(throws: AutomationError.self) {
-            _ = try await command.handler(args, context)
-        }
-        withExtendedLifetime(server) {}
-    }
 }

@@ -90,6 +90,10 @@ final class ParolaAutomationServer {
 
     func commandNames() -> [String] { commands.keys.sorted() }
 
+    func servedCommandNames() -> [String] {
+        commands.values.filter { $0.area != .test || isTestMode }.map(\.name).sorted()
+    }
+
     func command(named name: String) -> AutomationCommand? { commands[name] }
 
     var isTestMode: Bool { model?.mode == .test }
@@ -283,14 +287,21 @@ final class ParolaAutomationServer {
             ))
         }
 
+        let response = await dispatch(id: id, cmd: cmd, args: AutomationArgs(jsonObject: rawArgs))
+        return AutomationResponseEncoder.encode(response)
+    }
+
+    func dispatch(id: String, cmd: String, args parsedArgs: AutomationArgs) async -> AutomationResponse {
+        let start = ContinuousClock.now
+
         guard let model else {
-            return AutomationResponseEncoder.encode(.failure(
+            return .failure(
                 id: id,
                 command: cmd,
                 error: .appDead("AppModel released"),
                 serverVersion: Self.serverVersion,
                 elapsedMs: Self.elapsedMs(since: start)
-            ))
+            )
         }
 
         guard let command = commands[cmd] else {
@@ -300,11 +311,21 @@ final class ParolaAutomationServer {
                 serverVersion: Self.serverVersion,
                 elapsedMs: Self.elapsedMs(since: start)
             )
-            await auditLog?.record(id: id, command: cmd, args: AutomationArgs(jsonObject: rawArgs), ok: false, elapsedMs: response.elapsedMs, errorCode: response.error?.code)
-            return AutomationResponseEncoder.encode(response)
+            await auditLog?.record(id: id, command: cmd, args: parsedArgs, ok: false, elapsedMs: response.elapsedMs, errorCode: response.error?.code)
+            return response
         }
 
-        let parsedArgs = AutomationArgs(jsonObject: rawArgs)
+        guard command.area != .test || isTestMode else {
+            let response = AutomationResponse.failure(
+                id: id, command: cmd,
+                error: .precondition("\(cmd) is only available in --test-mode"),
+                serverVersion: Self.serverVersion,
+                elapsedMs: Self.elapsedMs(since: start)
+            )
+            await auditLog?.record(id: id, command: cmd, args: parsedArgs, ok: false, elapsedMs: response.elapsedMs, errorCode: response.error?.code)
+            return response
+        }
+
         let context = AutomationContext(model: model, server: self)
 
         do {
@@ -328,7 +349,7 @@ final class ParolaAutomationServer {
                 elapsedMs: Self.elapsedMs(since: start)
             )
             await auditLog?.record(id: id, command: cmd, args: validatedArgs, ok: true, elapsedMs: response.elapsedMs)
-            return AutomationResponseEncoder.encode(response)
+            return response
         } catch let err as AutomationError {
             let response = AutomationResponse.failure(
                 id: id, command: cmd,
@@ -337,7 +358,7 @@ final class ParolaAutomationServer {
                 elapsedMs: Self.elapsedMs(since: start)
             )
             await auditLog?.record(id: id, command: cmd, args: parsedArgs, ok: false, elapsedMs: response.elapsedMs, errorCode: err.code)
-            return AutomationResponseEncoder.encode(response)
+            return response
         } catch {
             ParolaLog.error(.appBridge, "bridge command threw an unmapped error", [.error: .error(error)])
             let mapped: AutomationError = .internal("\(error)")
@@ -348,7 +369,7 @@ final class ParolaAutomationServer {
                 elapsedMs: Self.elapsedMs(since: start)
             )
             await auditLog?.record(id: id, command: cmd, args: parsedArgs, ok: false, elapsedMs: response.elapsedMs, errorCode: mapped.code)
-            return AutomationResponseEncoder.encode(response)
+            return response
         }
     }
 

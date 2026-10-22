@@ -35,9 +35,6 @@ extension ParolaAutomationServer {
                 summary: "Wipes in-memory and on-disk state, once a take still saving lands (5 s at most). Test-mode only.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("resetTestState is only available in --test-mode")
-                    }
                     let model = ctx.model
                     model.coveredNotice = nil
                     model.cancelAllTasks()

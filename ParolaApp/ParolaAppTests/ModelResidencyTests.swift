@@ -508,22 +508,8 @@ struct ModelResidencyTests {
         #expect(models["resident"] == .array([.string("openai_whisper-base"), .string(Self.turbo)].sorted { "\($0)" < "\($1)" }))
     }
 
-    @Test("the test-mode bridge commands refuse a normal launch and a non-positive timeout")
-    func bridgeCommandGuards() async throws {
-        let normal = AppModel(bootstrap: AppBootstrap(
-            mode: .normal, library: makeTempLibraryURL("residency-normal"), defaultsOverride: temporaryDefaults(),
-            sideEffects: [], filePicker: TestFilePicker()
-        ))
-        let normalServer = try ParolaAutomationServer(model: normal)
-        let normalContext = AutomationContext(model: normal, server: normalServer)
-        for name in ["setStreamingIdleTimeout", "warmStreamingModel"] {
-            let command = try #require(normalServer.mockCommands().first { $0.name == name })
-            let args: [String: AutomationValue] = name == "warmStreamingModel" ? ["name": .string(Self.turbo)] : ["seconds": .double(5)]
-            await #expect(throws: AutomationError.self) {
-                _ = try await command.handler(try command.validate(AutomationArgs(args)), normalContext)
-            }
-        }
-
+    @Test("setStreamingIdleTimeout refuses a non-positive timeout and forwards a positive one")
+    func idleTimeoutCommand() async throws {
         let rig = makeRig()
         let testMode = AppModel(bootstrap: AppBootstrap(
             mode: .test, library: makeTempLibraryURL("residency-test-mode"), defaultsOverride: temporaryDefaults(),

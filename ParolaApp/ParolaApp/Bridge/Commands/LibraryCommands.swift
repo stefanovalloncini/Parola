@@ -245,7 +245,7 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "setShortcuts",
-                area: .library,
+                area: .test,
                 summary: "Test mode: sets where the shortcuts show (inSidebar, libraryPage = never, whenSidebarHidden or always, collapsed for the sidebar section) and, with ids, the list itself (kinds such as microphone, or app.<bundleID>).",
                 kind: .mutating,
                 args: [
@@ -255,7 +255,6 @@ extension ParolaAutomationServer {
                     .init(name: "ids", kind: .stringArray, required: false, summary: "Replace the list"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let store = ctx.model.shortcuts
                     if let shown = try args.optionalBool("inSidebar") { store.setInSidebar(shown) }
                     if let raw = try args.optionalString("libraryPage"), let placement = LibraryPageShortcuts(rawValue: raw) {

@@ -115,9 +115,6 @@ extension ParolaAutomationServer {
                     ),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("previewDropZone needs --test-mode")
-                    }
                     let name = (try args.optionalString("payload")) ?? ""
                     guard !name.isEmpty else {
                         ctx.model.dropDragPayload = nil

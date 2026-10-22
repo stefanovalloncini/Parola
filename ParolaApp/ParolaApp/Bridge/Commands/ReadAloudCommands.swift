@@ -145,7 +145,6 @@ extension ParolaAutomationServer {
                     .init(name: "asUser", kind: .boolean, required: false, summary: "Count it as a user scroll", defaultValue: .bool(false)),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let destination: ReadAloudController.ScrollRequest.Destination = try args.string("to") == "top" ? .top : .bottom
                     let asUser = (try args.optionalBool("asUser")) ?? false
                     ctx.model.readAloud.requestScroll(to: destination, asUser: asUser)
@@ -252,14 +251,13 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "answerVoiceAcknowledgement",
-                area: .readAloud,
+                area: .test,
                 summary: "Test mode: answers the Supertonic licence sheet: accept starts the download and remembers the answer, otherwise nothing downloads. Replies {answered}.",
                 kind: .mutating,
                 args: [
                     .init(name: "accept", kind: .boolean, required: true, summary: "Agree and download, or cancel"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let open = ctx.model.voiceDownloads.acknowledgement != nil
                     ctx.model.answerVoiceAcknowledgement(accept: try args.bool("accept"))
                     return .object(["answered": .bool(open)])
@@ -316,7 +314,6 @@ extension ParolaAutomationServer {
                     .init(name: "speedFactor", kind: .double, required: false, summary: "The render time over audio time the speed check of a pack with a limit (Pocket French) measures", defaultValue: .double(0.4)),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let voice = ctx.model.readAloud.mockVoice else {
                         throw AutomationError.precondition("this launch reads with the real voice")
                     }
@@ -343,7 +340,6 @@ extension ParolaAutomationServer {
                     .init(name: "window", kind: .string(enum: ["about", "acknowledgements"]), required: true, summary: "Which window"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let id = try args.string("window") == "about" ? AboutWindowScene.id : AcknowledgementsWindowScene.id
                     guard let open = ctx.model.openSceneWindowAction else {
                         throw AutomationError.precondition("no window scene has handed over its opener yet")
@@ -365,7 +361,6 @@ extension ParolaAutomationServer {
                     .init(name: "unusable", kind: .stringArray, required: false, summary: "Mock voice identifiers marked unusable for reading aloud"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let voice = ctx.model.readAloud.mockVoice else {
                         throw AutomationError.precondition("this launch reads with the real voice")
                     }
@@ -397,7 +392,6 @@ extension ParolaAutomationServer {
                     .init(name: "pack", kind: .string(), required: true, summary: "A neural pack id, e.g. supertonic-3 or pocket-tts-italian"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let voice = ctx.model.readAloud.mockVoice else {
                         throw AutomationError.precondition("this launch reads with the real voice")
                     }

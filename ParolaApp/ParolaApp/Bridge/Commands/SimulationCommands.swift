@@ -24,9 +24,6 @@ extension ParolaAutomationServer {
                     ),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("simulateHotkey is only available in --test-mode")
-                    }
                     let name = try args.string("name")
                     let micTakeRunning = ctx.model.takeIsRunning && ctx.model.recording?.source == .microphone
                     switch name {
@@ -62,9 +59,6 @@ extension ParolaAutomationServer {
                     .init(name: "bundleID", kind: .string(), required: true, summary: "Bundle identifier"),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("simulateFrontmostApp is only available in --test-mode")
-                    }
                     let bundleID = try args.string("bundleID")
                     let appName = MeetingDetector.knownMeetingApps[bundleID] ?? bundleID
                     ctx.model.meetingDetector.fire(appName: appName)

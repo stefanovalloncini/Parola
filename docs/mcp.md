@@ -98,7 +98,8 @@ installed. App tools talk to a running Parola.app over a local bridge.
 `parola_open_settings`, `parola_reset_test_state`.
 
 `parola_app_dispatch` forwards any bridge command that has no typed tool. Call
-it with `{"command": "_handshake"}` for the full catalog.
+it with `{"command": "_handshake"}` for the commands this Parola serves; a normal
+launch leaves out the test-only ones.
 
 A wait tool called without `timeoutMs` sends the default its description names:
 10 s for `parola_wait_for_phase`, 30 s for `parola_wait_for_batch_job`, 10 s for

@@ -89,8 +89,8 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "clickElement",
-                area: .window,
-                summary: "Presses the control whose accessibility identifier matches (e.g. Customization.Button.Theme.blue). Needs Accessibility; uses the out-of-process AX server so it can reach SwiftUI controls.",
+                area: .test,
+                summary: "Presses the control whose accessibility identifier matches (e.g. Customization.Button.Theme.blue). Needs Accessibility; uses the out-of-process AX server so it can reach SwiftUI controls. Test-mode only.",
                 kind: .async,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "accessibilityIdentifier of the control"),
@@ -113,8 +113,8 @@ extension ParolaAutomationServer {
 
             AutomationCommand(
                 name: "listClickable",
-                area: .window,
-                summary: "Lists every control that has an accessibility identifier (id, role, label, enabled), via the out-of-process AX server. Needs Accessibility. Use the ids with clickElement.",
+                area: .test,
+                summary: "Lists every control that has an accessibility identifier (id, role, label, enabled), via the out-of-process AX server. Needs Accessibility. Use the ids with clickElement. Test-mode only.",
                 kind: .async,
                 handler: { _, _ in
                     try requireAXTrust()

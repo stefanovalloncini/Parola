@@ -222,7 +222,7 @@ struct DeliveryCommandsTests {
         withExtendedLifetime(server) {}
     }
 
-    @Test("openDestinationEditor files a request for a kind or a destination, in test mode only")
+    @Test("openDestinationEditor files a request for a kind or a destination")
     func openEditorRequest() async throws {
         let (model, server, context, commands) = try makeRig()
         _ = try await run(commands, "openDestinationEditor", ["kind": .string("notion")], context)
@@ -234,19 +234,6 @@ struct DeliveryCommandsTests {
 
         await #expect(throws: AutomationError.self) {
             _ = try await run(commands, "openDestinationEditor", ["kind": .string("carrierPigeon")], context)
-        }
-        let (_, otherServer, otherContext, otherCommands) = try makeRig(mode: .normal)
-        await #expect(throws: AutomationError.self) {
-            _ = try await run(otherCommands, "openDestinationEditor", ["kind": .string("webhook")], otherContext)
-        }
-        withExtendedLifetime((server, otherServer)) {}
-    }
-
-    @Test("setDestinationSecret is test-mode only")
-    func secretCommandNeedsTestMode() async throws {
-        let (_, server, context, commands) = try makeRig(mode: .normal)
-        await #expect(throws: AutomationError.self) {
-            _ = try await run(commands, "setDestinationSecret", ["reference": .string("r"), "value": .string("v")], context)
         }
         withExtendedLifetime(server) {}
     }
@@ -275,18 +262,6 @@ struct DeliveryCommandsTests {
             return
         }
         #expect(destination.vaultBookmark.isEmpty)
-        withExtendedLifetime(server) {}
-    }
-
-    @Test("the test-mode commands refuse to run outside test mode")
-    func testModeOnly() async throws {
-        let (_, server, context, commands) = try makeRig(mode: .normal)
-        await #expect(throws: AutomationError.self) {
-            _ = try await run(commands, "installMockDestination", [:], context)
-        }
-        await #expect(throws: AutomationError.self) {
-            _ = try await run(commands, "readMockDeliveries", [:], context)
-        }
         withExtendedLifetime(server) {}
     }
 

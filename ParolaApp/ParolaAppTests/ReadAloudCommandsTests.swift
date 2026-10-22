@@ -299,14 +299,6 @@ struct ReadAloudCommandsTests {
         _ = try await run(rig, "stopReading")
     }
 
-    @Test("installing a mock voice is for test mode only")
-    func mockVoiceNeedsTestMode() async throws {
-        let rig = try makeRig(mode: .normal)
-        await #expect(throws: AutomationError.self) {
-            _ = try await self.run(rig, "installMockVoice")
-        }
-    }
-
     @Test("getState reports following and the highlighted sentence, and scrollTranscript is a test-mode request")
     func followingAndHighlightInState() async throws {
         let rig = try makeRig()
@@ -339,14 +331,6 @@ struct ReadAloudCommandsTests {
         let stopped = try reading()
         #expect(stopped["isFollowing"] == .bool(false))
         #expect(stopped["highlight"] == .null)
-    }
-
-    @Test("scrolling the transcript is for test mode only")
-    func scrollNeedsTestMode() async throws {
-        let rig = try makeRig(mode: .normal)
-        await #expect(throws: AutomationError.self) {
-            _ = try await self.run(rig, "scrollTranscript", ["to": .string("top")])
-        }
     }
 
     private struct StubSource: AudioSource {

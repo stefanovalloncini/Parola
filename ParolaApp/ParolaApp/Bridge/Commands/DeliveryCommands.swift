@@ -77,9 +77,6 @@ extension ParolaAutomationServer {
                     .init(name: "failuresBeforeSuccess", kind: .integer, required: false, summary: "How many attempts fail first"),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("only available in --test-mode")
-                    }
                     let categories = try args.optionalStringArray("categories")
                         .map { Set($0.compactMap(EntryCategory.init(rawValue:))) }
                         ?? Set(EntryCategory.allCases)
@@ -108,9 +105,6 @@ extension ParolaAutomationServer {
                     .init(name: "value", kind: .string(), required: true, summary: "The secret"),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("only available in --test-mode")
-                    }
                     try await ctx.model.deliveryEnvironment.secrets.set(try args.string("value"), for: try args.string("reference"))
                     return .object(["stored": .bool(true)])
                 }
@@ -126,9 +120,6 @@ extension ParolaAutomationServer {
                     .init(name: "destinationID", kind: .string(), required: false, summary: "Edit this destination instead"),
                 ],
                 handler: { args, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("only available in --test-mode")
-                    }
                     if let raw = try args.optionalString("destinationID") {
                         guard let id = UUID(uuidString: raw) else {
                             throw AutomationError.invalidArgs(field: "destinationID", reason: "must be a UUID")
@@ -149,10 +140,7 @@ extension ParolaAutomationServer {
                 area: .test,
                 summary: "What the mock destinations were handed, and the receipts they gave back. Test-mode only.",
                 kind: .sync,
-                handler: { _, ctx in
-                    guard ctx.model.mode == .test else {
-                        throw AutomationError.precondition("only available in --test-mode")
-                    }
+                handler: { _, _ in
                     let payloads = await MockDeliveryRecorder.shared.recorded()
                     let receipts = await MockDeliveryRecorder.shared.receipts()
                     return .object([

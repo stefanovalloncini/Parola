@@ -16,7 +16,6 @@ extension ParolaAutomationServer {
                     .init(name: "failure", kind: .object, required: false, summary: "Canned failure JSON"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let engineRaw = try args.string("engineID")
                     let engine = parseEngineID(engineRaw)
                     let response = try buildTranscriberResponse(args: args)
@@ -42,7 +41,6 @@ extension ParolaAutomationServer {
                     .init(name: "holdStart", kind: .boolean, required: false, summary: "Keep the take loading its model until releaseMockStreamingStart"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     var response = try buildTranscriberResponse(args: args)
                     await ctx.server.releaseHeldStreamingStart()
                     if try args.optionalBool("holdStart") == true {
@@ -61,7 +59,6 @@ extension ParolaAutomationServer {
                 summary: "Lets a take held by installMockStreamingTranscriber's holdStart finish loading its model. Test-mode only.",
                 kind: .mutating,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let released = await ctx.server.releaseHeldStreamingStart()
                     return .object(["released": .bool(released)])
                 }
@@ -76,7 +73,6 @@ extension ParolaAutomationServer {
                     .init(name: "fixturePath", kind: .string(), required: true, summary: "Absolute path to a local audio file"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let path = try args.string("fixturePath")
                     ctx.model.linkFetcher = FixtureLinkFetcher(fixtureURL: URL(fileURLWithPath: path))
                     return .object(["installed": .bool(true)])
@@ -94,7 +90,6 @@ extension ParolaAutomationServer {
                     .init(name: "failure", kind: .object, required: false, summary: "Canned failure JSON"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let providerRaw = try args.string("provider")
                     let provider = parseProvider(providerRaw)
                     let response = try buildLanguageModelResponse(args: args)
@@ -117,7 +112,6 @@ extension ParolaAutomationServer {
                     .init(name: "delayMs", kind: .integer, required: false, summary: "Milliseconds to hold each batch"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let modeRaw = try args.string("mode")
                     guard let mode = MockTranslator.Mode(rawValue: modeRaw) else {
                         throw AutomationError.invalidArgs(field: "mode", reason: "unknown mode '\(modeRaw)'")
@@ -150,7 +144,6 @@ extension ParolaAutomationServer {
                     .init(name: "fixturePath", kind: .string(), required: true, summary: "Absolute path to a WAV fixture"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let kindRaw = try args.string("kind")
                     let kind = parseAudioKind(kindRaw)
                     let path = try args.string("fixturePath")
@@ -176,7 +169,6 @@ extension ParolaAutomationServer {
                     .init(name: "fixturePath", kind: .string(), required: true, summary: "Absolute path to a WAV fixture"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let url = URL(fileURLWithPath: try args.string("fixturePath"))
                     guard FileManager.default.fileExists(atPath: url.path) else {
                         throw AutomationError.invalidArgs(field: "fixturePath", reason: "file does not exist")
@@ -207,7 +199,6 @@ extension ParolaAutomationServer {
                     .init(name: "scope", kind: .string(enum: ["transcriber", "llm", "audio", "media", "translator", "speech", "streaming", "all"]), required: false, summary: "Scope to clear", defaultValue: .string("all")),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let scope = (try args.optionalString("scope")) ?? "all"
                     if scope == "transcriber" || scope == "all" {
                         await MockTranscriberRegistry.shared.clear()
@@ -252,7 +243,6 @@ extension ParolaAutomationServer {
                 summary: "Lists currently installed mocks. Test-mode only.",
                 kind: .sync,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let transcribers = await MockTranscriberRegistry.shared.list()
                     let languageModels = await MockLanguageModelStore.shared.list()
                     let audioMap = await MockAudioSourceRegistry.shared.list()
@@ -291,7 +281,6 @@ extension ParolaAutomationServer {
                     .init(name: "name", kind: .string(), required: true, summary: "Installed model name"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let name = try args.string("name")
                     guard ModelStore.shared.isInstalled(name) else {
                         throw AutomationError.precondition("\(name) is not installed")
@@ -311,7 +300,6 @@ extension ParolaAutomationServer {
                     .init(name: "seconds", kind: .double, required: true, summary: "Seconds; the app's own value is 600"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     let seconds = try args.double("seconds")
                     guard seconds > 0 else { throw AutomationError.invalidArgs(field: "seconds", reason: "must be positive") }
                     await ctx.model.modelResidency.setStreamingIdleTimeout(.seconds(seconds))
@@ -330,7 +318,6 @@ extension ParolaAutomationServer {
                     .init(name: "url", kind: .string(), required: false, summary: "Browser URL the pinned app shows"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let bundleID = try args.optionalString("bundleID") else {
                         ctx.model.dictationController.targetReader = { await DictationController.readTarget(workflows: $0) }
                         return .object(["pinned": .bool(false)])
@@ -352,7 +339,6 @@ extension ParolaAutomationServer {
                 summary: "The prompt, language and insertion the next dictation take would use for the app it is bound to, field by field. Test-mode only.",
                 kind: .sync,
                 handler: { _, ctx in
-                    try requireTestMode(ctx)
                     let workflows = ctx.model.dictationWorkflows()
                     let target = await ctx.model.dictationController.targetReader(workflows)
                     let resolved = DictationWorkflowMap.resolve(
@@ -375,8 +361,7 @@ extension ParolaAutomationServer {
                 area: .test,
                 summary: "Returns the captured-insertion buffer. Test-mode only.",
                 kind: .sync,
-                handler: { _, ctx in
-                    try requireTestMode(ctx)
+                handler: { _, _ in
                     let last = CapturedInsertionStore.shared.last()
                     let log = CapturedInsertionStore.shared.all()
                     return .object([
@@ -395,7 +380,6 @@ extension ParolaAutomationServer {
                     .init(name: "path", kind: .string(), required: true, summary: "Absolute path of the folder the panel returns"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let picker = ctx.model.filePicker as? TestFilePicker else {
                         throw AutomationError.precondition("file picker is not a TestFilePicker")
                     }
@@ -413,7 +397,6 @@ extension ParolaAutomationServer {
                     .init(name: "path", kind: .string(), required: true, summary: "Absolute path to return as the save destination"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let picker = ctx.model.filePicker as? TestFilePicker else {
                         throw AutomationError.precondition("file picker is not a TestFilePicker")
                     }
@@ -434,13 +417,6 @@ extension ParolaAutomationServer {
         heldStreamingStart = nil
         await gate.open()
         return true
-    }
-}
-
-@MainActor
-func requireTestMode(_ ctx: AutomationContext) throws {
-    guard ctx.model.mode == .test else {
-        throw AutomationError.precondition("only available in --test-mode")
     }
 }
 

@@ -85,7 +85,6 @@ extension ParolaAutomationServer {
                     .init(name: "id", kind: .string(), required: false, summary: "The folder's id, from getSettings watchedFolders"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let store = ctx.model.watchedFoldersIfWatching else {
                         throw AutomationError.precondition("Watched Folders isn't running; open its Settings pane first")
                     }
@@ -115,7 +114,6 @@ extension ParolaAutomationServer {
                     .init(name: "exportTo", kind: .string(), required: false, summary: "nextToFile or autoExportFolder"),
                 ],
                 handler: { args, ctx in
-                    try requireTestMode(ctx)
                     guard let store = ctx.model.watchedFoldersIfWatching else {
                         throw AutomationError.precondition("Watched Folders isn't running; open its Settings pane first")
                     }
