@@ -63,11 +63,10 @@ struct PlaybackTransportTests {
         #expect(DS.Motion.follow(reduceMotion: false) == DS.Motion.followSegment)
     }
 
-    @Test("every transcript scroll that follows the playhead or a hit asks Reduce Motion first, in both windows")
+    @Test("every transcript scroll that follows the playhead or a hit asks Reduce Motion first")
     func everyFollowAsksReduceMotion() throws {
         let files = [
             "Views/Transcript/ContinuousTranscript", "Views/Transcript/SegmentsScroll",
-            "Windows/EntryViewerContinuous",
         ]
         for file in files {
             let view = try source(file)

@@ -207,7 +207,7 @@ struct TranscriptRenderBreadthTests {
 
             model.pendingRevealSegmentID = nil
             model.pendingRevealSegmentID = hit - 1
-            let paragraphs = HostedWindow(ContinuousTranscriptView().environment(model), width: 700, height: 900)
+            let paragraphs = HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
             defer { paragraphs.close() }
             let chunkShown = await waitUntil { visibleText(containing: "Turn number \(hit - 1) about", in: paragraphs) }
             #expect(chunkShown, "the chunk holding \(hit - 1) never reached the screen")
@@ -266,7 +266,7 @@ struct TranscriptRenderBreadthTests {
             #expect(model.readAloud.isFollowing, "the follow scroll counted as the user's")
             await model.stopReading()
 
-            let paragraphs = HostedWindow(ContinuousTranscriptView().environment(model), width: 700, height: 900)
+            let paragraphs = HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
             defer { paragraphs.close() }
             await settle()
             await startReading(model, from: from - 1)
@@ -326,7 +326,7 @@ struct TranscriptRenderBreadthTests {
 
             let hosted = segments
                 ? HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
-                : HostedWindow(ContinuousTranscriptView().environment(model), width: 700, height: 900)
+                : HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
             defer { hosted.close() }
             let shown = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number 150 about", in: hosted) }
             #expect(shown, "the sentence never reached the screen")

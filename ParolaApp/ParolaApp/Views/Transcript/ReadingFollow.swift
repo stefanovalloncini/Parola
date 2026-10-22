@@ -136,7 +136,7 @@ extension View {
     func readingFollow(
         metrics: ReadingFollowMetrics,
         position: Binding<ScrollPosition>,
-        isEnabled: Bool = true,
+        isEnabled: Bool,
         scrollNear: @escaping (ReadingFollowMetrics.Target) -> Void
     ) -> some View {
         modifier(ReadingFollowModifier(metrics: metrics, position: position, isEnabled: isEnabled, scrollNear: scrollNear))

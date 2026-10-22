@@ -150,7 +150,7 @@ struct TranscriptPane: View {
                 case .segments:
                     SegmentsScroll(host: .main(model))
                 case .transcript:
-                    ContinuousTranscriptView()
+                    ContinuousTranscriptView(host: .main(model))
                 }
             }
         }

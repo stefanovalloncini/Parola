@@ -71,9 +71,6 @@ final class EntryWindowSession {
         appliedDurationSeconds ?? document?.transcript.durationSeconds ?? 0
     }
 
-    /// What the flowing view rebuilds on, taken once per load instead of hashed on every body pass.
-    private(set) var contentSignature = 0
-
     /// The colour index of the person a speaker label is assigned to, read through the people directory when drawn.
     func colorIndex(forSpeaker label: String) -> Int? {
         speakerAssignments[label].flatMap { model.person(id: $0)?.colorIndex }
@@ -99,15 +96,6 @@ final class EntryWindowSession {
         if uniqueSpeakers != speakers { speakers = uniqueSpeakers }
         let words = storedWordCount ?? transcript?.wordCount ?? 0
         if words != wordCount { wordCount = words }
-        let signature = ContinuousChunks.contentSignature(
-            segments: transcript?.segments ?? [],
-            useSpeakerColor: uniqueSpeakers.count >= 2,
-            favoritesOnly: false,
-            favorites: favorites,
-            translations: translations,
-            speakerColorIndices: speakerColorIndices
-        )
-        if signature != contentSignature { contentSignature = signature }
     }
 
     // MARK: - Loading

@@ -116,7 +116,7 @@ struct EntryWindowView: View {
         } else {
             switch model.transcriptDisplayMode {
             case .segments: SegmentsScroll(host: .viewer(session))
-            case .transcript: EntryViewerContinuous(session: session, onEditAttempt: flashEditHint)
+            case .transcript: ContinuousTranscriptView(host: .viewer(session))
             }
         }
     }

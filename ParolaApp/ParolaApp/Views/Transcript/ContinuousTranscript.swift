@@ -2,6 +2,8 @@ import SwiftUI
 import ParolaCore
 
 struct ContinuousTranscriptView: View {
+    let host: TranscriptHost
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
@@ -11,7 +13,7 @@ struct ContinuousTranscriptView: View {
             ScrollView {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    ContinuousChunks(scrollProxy: proxy)
+                    ContinuousChunks(host: host, scrollProxy: proxy)
                         .frame(maxWidth: DS.Size.readingWidth, alignment: .leading)
                         .padding(.horizontal, DS.Spacing.large)
                         .padding(.vertical, DS.Spacing.large)
@@ -19,7 +21,7 @@ struct ContinuousTranscriptView: View {
                 }
             }
             .scrollPosition($scrollPosition)
-            .readingFollow(metrics: follow, position: $scrollPosition) { target in
+            .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .top)
                 }
@@ -77,6 +79,7 @@ struct ContinuousChunks: View {
         let inTranslation: Bool
     }
 
+    let host: TranscriptHost
     let scrollProxy: ScrollViewProxy
 
     @Environment(AppModel.self) private var model
@@ -98,7 +101,7 @@ struct ContinuousChunks: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            TranscriptTitleHeading()
+            if host.showsTitleHeading { TranscriptTitleHeading() }
             ForEach(chunks) { chunk in
                 chunkRow(chunk)
                     .id(chunk.id)
@@ -107,22 +110,25 @@ struct ContinuousChunks: View {
         .tint(.primary)
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "parola-assign", let chunk = url.host.flatMap(Int.init) {
-                assigningChunkID = chunk
+                if host.isEditable { assigningChunkID = chunk }
                 return .handled
             }
             guard url.scheme == "parola-seek", let id = url.host.flatMap(Int.init) else { return .systemAction }
-            model.seekToSegment(id: id)
+            host.playback.chooseSegment(id: id)
             return .handled
         })
         .onAppear { rebuildChunks() }
-        .onChange(of: model.transcriptVersion) { _, _ in rebuildChunks() }
+        .onChange(of: host.version) { _, _ in rebuildChunks() }
         .onChange(of: chunkIndexBySegment) { _, _ in scrollToPendingReveal() }
-        .onChange(of: model.favoritesOnly) { _, _ in rebuildChunks() }
-        .onChange(of: model.selectedEntryFavorites) { _, _ in rebuildChunks() }
+        .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
+        .onChange(of: host.favorites) { _, _ in rebuildChunks() }
+        // The chunks cache resolved colours, so a theme change has to rebuild them.
+        .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
         .onChange(of: contrast) { _, _ in applyReadingHighlight() }
         .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
         .background {
             ChunkFollower(
+                host: host,
                 moveHighlight: {
                     applyHighlight()
                     followCurrentSegment()
@@ -155,9 +161,10 @@ struct ContinuousChunks: View {
 
     @ViewBuilder
     private func chunkRow(_ chunk: Chunk) -> some View {
-        let text = model.matches.isEmpty
+        let find = host.find
+        let text = find.matches.isEmpty
             ? chunk.text
-            : Self.searched(chunk, matches: model.match(in:), currentMatchID: model.currentMatch?.id)
+            : Self.searched(chunk, matches: find.matches(in:), currentMatchID: find.currentMatch?.id)
         let probeOriginal = readingChunkID == chunk.id && !readingInTranslation
         let probeTranslation = readingChunkID == chunk.id && readingInTranslation
         Group {
@@ -175,11 +182,9 @@ struct ContinuousChunks: View {
                 }
             }
         }
-        .accessibilityAction(named: Text("Read Aloud from Here")) {
-            guard let first = chunk.firstSegmentID, model.readingBlockedReason == nil else { return }
-            Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: first)) }
-        }
+        .modifier(ChunkReadAloudAction(isOffered: host.readingKey != nil, firstSegmentID: chunk.firstSegmentID))
         .modifier(ChunkSpeakerAssignment(
+            isEditable: host.isEditable,
             speaker: chunk.speaker,
             isPresented: assigningBinding(for: chunk),
             onRenameLabel: { label in
@@ -187,6 +192,7 @@ struct ContinuousChunks: View {
                 renamingSpeaker = label
             }
         ))
+        .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
     private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
@@ -205,16 +211,13 @@ struct ContinuousChunks: View {
     /// A search result writes its segment before this view is built, so the jump is read here rather
     /// than watched on `currentSegmentID`; the chunk holding it exists only once the build lands.
     private func revealPendingSegment() async {
-        guard let id = model.pendingRevealSegmentID else { return }
+        guard let id = host.playback.pendingRevealSegmentID else { return }
         // The scroll on the chunk change lands before the new rows are laid out and can miss; this one follows it.
         revealAwaitingChunk = id
         defer { if revealAwaitingChunk == id { revealAwaitingChunk = nil } }
-        let deadline = ContinuousClock.now + .seconds(10)
-        repeat {
-            try? await Task.sleep(for: .milliseconds(16))
-        } while chunkIndexBySegment[id] == nil && !Task.isCancelled && ContinuousClock.now < deadline
+        _ = await PendingReveal.waitUntil { chunkIndexBySegment[id] != nil }
         guard revealAwaitingChunk == id, let chunkID = chunkIndexBySegment[id] else { return }
-        model.readingScrolledByUser()
+        host.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             scrollProxy.scrollTo(chunkID, anchor: .center)
         }
@@ -222,14 +225,14 @@ struct ContinuousChunks: View {
 
     private func scrollToPendingReveal() {
         guard let id = revealAwaitingChunk, let chunkID = chunkIndexBySegment[id] else { return }
-        model.readingScrolledByUser()
+        host.readingScrolledByUser()
         scrollProxy.scrollTo(chunkID, anchor: .center)
     }
 
     static let synchronousBuildCap = 200
 
-    private func rebuildChunks() {
-        guard let transcript = model.transcript else {
+    private func rebuildChunks(force: Bool = false) {
+        guard let transcript = host.transcript else {
             buildTask?.cancel()
             gate.reset()
             chunks = []
@@ -240,10 +243,10 @@ struct ContinuousChunks: View {
             follow?.expect(nil)
             return
         }
-        let useSpeakerColor = model.transcriptSpeakers.count >= 2
-        let speakerColorIndices = useSpeakerColor ? model.speakerColorIndices : [:]
-        let favoritesOnly = model.favoritesOnly
-        let favorites = model.selectedEntryFavorites
+        let useSpeakerColor = host.speakers.count >= 2
+        let speakerColorIndices = useSpeakerColor ? host.speakerColorIndices : [:]
+        let favoritesOnly = host.favoritesOnly
+        let favorites = host.favorites
         let segments = favoritesOnly ? transcript.segments.filter { favorites.contains($0.id) } : transcript.segments
         let translations = transcript.translation?.segments ?? [:]
         // transcriptVersion also bumps for mutations that can't change the rendered text
@@ -252,7 +255,7 @@ struct ContinuousChunks: View {
             segments: segments, useSpeakerColor: useSpeakerColor, favoritesOnly: favoritesOnly,
             favorites: favorites, translations: translations, speakerColorIndices: speakerColorIndices
         )
-        guard gate.needsRebuild(for: signature) else { return }
+        guard force || gate.needsRebuild(for: signature) else { return }
         buildTask?.cancel()
         // DS's resolved palette is main-actor storage; read it here so the detached build never touches it.
         let primaryText = DS.Color.primaryText
@@ -332,10 +335,12 @@ struct ContinuousChunks: View {
                 ReadingHighlightStyle.paint(&updated[painted.chunk].text, offsets: painted.offsets, wash: nil)
             }
         }
-        let placement = Self.readingPlacement(
-            for: model.readingHighlights(), in: updated, chunkIndexBySegment: chunkIndexBySegment,
-            sideBySide: model.translationSideBySide
-        )
+        let placement = host.readingKey == nil
+            ? ReadingPlacement()
+            : Self.readingPlacement(
+                for: model.readingHighlights(), in: updated, chunkIndexBySegment: chunkIndexBySegment,
+                sideBySide: model.translationSideBySide
+            )
         let wash = ReadingHighlightStyle.wash(increasedContrast: contrast == .increased)
         for painted in placement.painted {
             if painted.inTranslation {
@@ -430,7 +435,7 @@ struct ContinuousChunks: View {
     }
 
     private func applyHighlight() {
-        let nextID = model.currentSegmentID
+        let nextID = host.playback.currentSegmentID
         guard nextID != highlightedSegmentID else { return }
         Self.moveHighlight(
             in: &chunks,
@@ -443,10 +448,11 @@ struct ContinuousChunks: View {
     }
 
     private func followCurrentSegment() {
-        guard let id = model.currentSegmentID,
-              model.player?.timeControlStatus == .playing || model.findIsOpen,
+        let playback = host.playback
+        guard let id = playback.currentSegmentID,
+              playback.followsSelection(id, findIsOpen: host.find.isOpen),
               let chunkID = chunkIndexBySegment[id] else { return }
-        model.readingScrolledByUser()
+        host.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             scrollProxy.scrollTo(chunkID, anchor: .center)
         }
@@ -637,6 +643,7 @@ struct ContinuousChunks: View {
 
 /// A speaker run's assign affordance: the context menu that opens the popover, and the popover.
 private struct ChunkSpeakerAssignment: ViewModifier {
+    let isEditable: Bool
     let speaker: String?
     @Binding var isPresented: Bool
     let onRenameLabel: (String) -> Void
@@ -644,7 +651,7 @@ private struct ChunkSpeakerAssignment: ViewModifier {
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        if let speaker, let label = SegmentCard.speakerLabel(for: speaker) {
+        if isEditable, let speaker, let label = SegmentCard.speakerLabel(for: speaker) {
             content
                 .contextMenu {
                     Button("Assign \(label)…") { isPresented = true }
@@ -660,8 +667,29 @@ private struct ChunkSpeakerAssignment: ViewModifier {
     }
 }
 
+/// Offers VoiceOver the chunk's Read Aloud from Here, in the one window the reading belongs to.
+private struct ChunkReadAloudAction: ViewModifier {
+    let isOffered: Bool
+    let firstSegmentID: TranscriptSegment.ID?
+
+    @Environment(AppModel.self) private var model
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOffered {
+            content.accessibilityAction(named: Text("Read Aloud from Here")) {
+                guard let first = firstSegmentID, model.readingBlockedReason == nil else { return }
+                Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: first)) }
+            }
+        } else {
+            content
+        }
+    }
+}
+
 /// Reads the playhead so the chunk list's own body doesn't; the highlight moves and the scroll follows from here.
 private struct ChunkFollower: View {
+    let host: TranscriptHost
     let moveHighlight: () -> Void
     let moveReading: () -> Void
     let reveal: () async -> Void
@@ -669,10 +697,11 @@ private struct ChunkFollower: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let playback = host.playback
         Color.clear
             .frame(width: 0, height: 0)
-            .onChange(of: model.currentSegmentID) { _, _ in moveHighlight() }
-            .onChange(of: model.readingHighlights(), initial: true) { _, _ in moveReading() }
-            .task(id: model.pendingRevealSegmentID) { await reveal() }
+            .onChange(of: playback.currentSegmentID) { _, _ in moveHighlight() }
+            .onChange(of: host.readingKey == nil ? nil : model.readingHighlights(), initial: true) { _, _ in moveReading() }
+            .task(id: playback.pendingRevealSegmentID) { await reveal() }
     }
 }
