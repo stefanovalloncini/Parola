@@ -291,12 +291,12 @@ struct EditCommands: View {
         Button("Find…") { model.beginFind() }
             .keyboardShortcut("f", modifiers: [.command])
             .disabled(!model.findCommandEnabled)
-        Button("Find Next") { model.goToNextMatchInKeyWindow() }
+        Button("Find Next") { model.keyWindowFind.next() }
             .keyboardShortcut("g", modifiers: [.command])
-            .disabled(!model.keyWindowFindIsOpen || !model.keyWindowHasMatches)
-        Button("Find Previous") { model.goToPreviousMatchInKeyWindow() }
+            .disabled(!model.keyWindowFindIsOpen || !model.keyWindowFind.hasMatches)
+        Button("Find Previous") { model.keyWindowFind.previous() }
             .keyboardShortcut("g", modifiers: [.command, .shift])
-            .disabled(!model.keyWindowFindIsOpen || !model.keyWindowHasMatches)
+            .disabled(!model.keyWindowFindIsOpen || !model.keyWindowFind.hasMatches)
         Button("Replace All") { model.replaceAllMatches() }
             .keyboardShortcut("e", modifiers: [.command, .option])
             .disabled(!model.transcriptFindBarShows || !model.hasMatches || model.keyWindowIsViewer)
@@ -314,25 +314,26 @@ struct PlaybackCommands: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Button(model.keyWindowIsPlaying ? "Pause" : "Play") { model.togglePlayPauseInKeyWindow() }
+        let playback = model.keyWindowPlayback
+        Button(playback.isPlaying ? "Pause" : "Play") { playback.togglePlayPause() }
             .keyboardShortcut(.space, modifiers: [])
-            .disabled(!model.keyWindowHasPlayer)
-        Button("Skip Back 5 Seconds") { model.skipInKeyWindow(by: PlaybackSkip.back.seconds) }
+            .disabled(playback.player == nil)
+        Button("Skip Back 5 Seconds") { playback.skip(by: PlaybackSkip.back.seconds) }
             .keyboardShortcut(.leftArrow, modifiers: [.command])
-            .disabled(!model.keyWindowHasPlayer)
-        Button("Skip Forward 5 Seconds") { model.skipInKeyWindow(by: PlaybackSkip.forward.seconds) }
+            .disabled(playback.player == nil)
+        Button("Skip Forward 5 Seconds") { playback.skip(by: PlaybackSkip.forward.seconds) }
             .keyboardShortcut(.rightArrow, modifiers: [.command])
-            .disabled(!model.keyWindowHasPlayer)
+            .disabled(playback.player == nil)
         Divider()
         Picker("Playback Speed", selection: rate) {
             ForEach(PlaybackSpeed.all, id: \.self) { speed in
                 Text(verbatim: PlaybackSpeed.label(speed)).tag(speed)
             }
         }
-        .disabled(!model.keyWindowHasPlayer)
+        .disabled(playback.player == nil)
         .axLeaf("Menu.Playback.Speed")
         Toggle("Skip Silences", isOn: $model.skipSilences)
-            .disabled(!model.keyWindowHasPlayer || model.keyWindowIsViewer)
+            .disabled(playback.player == nil)
             .axLeaf("Menu.Playback.SkipSilences")
         Divider()
         readAloudItems
@@ -372,8 +373,8 @@ struct PlaybackCommands: View {
 
     private var rate: Binding<Double> {
         Binding(
-            get: { (model.keyViewerSession?.playback ?? model.playback).rate },
-            set: { (model.keyViewerSession?.playback ?? model.playback).setRate($0) }
+            get: { model.keyWindowPlayback.rate },
+            set: { model.keyWindowPlayback.setRate($0) }
         )
     }
 }
@@ -466,11 +467,11 @@ struct TranscriptCommands: View {
             .disabled(!model.backCommandEnabled)
         Button("Next Segment") { model.stepSegment(forward: true) }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            .disabled(!model.mainTranscriptCommandsEnabled || !model.keyWindowHasPlayer)
+            .disabled(!model.mainTranscriptCommandsEnabled || model.player == nil)
             .axLeaf("Menu.Transcript.NextSegment")
         Button("Previous Segment") { model.stepSegment(forward: false) }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            .disabled(!model.mainTranscriptCommandsEnabled || !model.keyWindowHasPlayer)
+            .disabled(!model.mainTranscriptCommandsEnabled || model.player == nil)
             .axLeaf("Menu.Transcript.PreviousSegment")
         Button("Jump to Next Speaker") { model.jumpToNextSpeaker() }
             .keyboardShortcut("j", modifiers: [.command, .shift])

@@ -184,5 +184,6 @@ extension AppModel {
     func handleAppResignedActive() {
         guard pausePlayerOnAppHidden else { return }
         playback.pauseIfPlaying()
+        for session in entryWindows.sessions.values { session.playback.pauseIfPlaying() }
     }
 }

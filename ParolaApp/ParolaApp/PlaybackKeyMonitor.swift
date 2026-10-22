@@ -64,16 +64,16 @@ final class PlaybackKeyMonitor {
             keyCode: keyCode,
             modifiers: modifiers,
             textInputActive: (firstResponder as? NSTextView)?.isEditable == true,
-            hasPlayer: model.keyWindowHasPlayer,
+            hasPlayer: model.keyWindowPlayback.player != nil,
             stageShowsTake: inMainWindow && stageShowsTake(model),
             isRepeat: isRepeat,
             focusedControlTakesSpace: takesSpace(firstResponder),
             readingOwnsKeys: model.readAloud.readingOwnsKeys
         ) else { return false }
         switch action {
-        case .togglePlayPause: model.togglePlayPauseInKeyWindow()
-        case .skipBack: model.skipInKeyWindow(by: PlaybackSkip.back.seconds)
-        case .skipForward: model.skipInKeyWindow(by: PlaybackSkip.forward.seconds)
+        case .togglePlayPause: model.keyWindowPlayback.togglePlayPause()
+        case .skipBack: model.keyWindowPlayback.skip(by: PlaybackSkip.back.seconds)
+        case .skipForward: model.keyWindowPlayback.skip(by: PlaybackSkip.forward.seconds)
         case .toggleTakePause: StageControls.togglePause(model)
         case .toggleReading: Task { await model.toggleReading() }
         case .previousSentence: Task { await model.skipReading(by: -1) }

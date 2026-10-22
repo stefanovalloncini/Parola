@@ -177,42 +177,16 @@ extension AppModel {
         }
     }
 
-    func goToNextMatchInKeyWindow() {
-        if let session = keyViewerSession { session.find.next() } else { goToNextMatch() }
-    }
+    /// What the transport keys and the Playback menu act on: the key viewer's playback, else the main window's.
+    var keyWindowPlayback: TranscriptPlayback { keyViewerSession?.playback ?? playback }
 
-    func goToPreviousMatchInKeyWindow() {
-        if let session = keyViewerSession { session.find.previous() } else { goToPreviousMatch() }
-    }
-
-    var keyWindowHasMatches: Bool {
-        if let session = keyViewerSession { return session.find.hasMatches }
-        return hasMatches
-    }
+    /// What Find Next and Find Previous act on: the key viewer's Find, else the main window's.
+    var keyWindowFind: TranscriptFinder { keyViewerSession?.find ?? find }
 
     /// Find stays open behind Summary and Chat, so coming back finds the query where it was.
     var transcriptFindBarShows: Bool { findIsOpen && transcriptPaneMode == .transcript }
 
     var keyWindowFindIsOpen: Bool {
-        if let session = keyViewerSession { return session.find.isOpen }
-        return transcriptFindBarShows
-    }
-
-    var keyWindowHasPlayer: Bool {
-        if let session = keyViewerSession { return session.playback.player != nil }
-        return player != nil
-    }
-
-    var keyWindowIsPlaying: Bool {
-        if let session = keyViewerSession { return session.playback.isPlaying }
-        return isPlaying
-    }
-
-    func togglePlayPauseInKeyWindow() {
-        if let session = keyViewerSession { session.playback.togglePlayPause() } else { togglePlayPause() }
-    }
-
-    func skipInKeyWindow(by seconds: Double) {
-        if let session = keyViewerSession { session.playback.skip(by: seconds) } else { skip(by: seconds) }
+        keyViewerSession == nil ? transcriptFindBarShows : keyWindowFind.isOpen
     }
 }

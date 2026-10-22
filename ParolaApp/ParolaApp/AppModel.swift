@@ -2003,8 +2003,7 @@ final class AppModel {
     )
 
     func ownPlayers() -> [PlayerHandle] {
-        let windowPlayers = entryWindows.sessions.values.compactMap(\.playback.player)
-        return ([player].compactMap { $0 } + windowPlayers).map(PlayerHandle.init)
+        ([playback] + entryWindows.sessions.values.map(\.playback)).compactMap(\.player).map(PlayerHandle.init)
     }
 
     func mediaSessionConfig(allowMute: Bool) -> MediaSessionConfig {
