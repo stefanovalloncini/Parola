@@ -19,6 +19,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private let callbackQueue = DispatchQueue(label: "com.parola.process-tap")
     public nonisolated let levelMeter = LevelMeter()
     private var tapID = AudioObjectID(kAudioObjectUnknown)
+    private var tapDescription: CATapDescription?
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var ioProcID: AudioDeviceIOProcID?
     private var handler: TapHandler?
@@ -148,14 +149,16 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw CancellationError()
         }
         tapID = parts.tapID
+        tapDescription = parts.description
         aggregateID = parts.aggregateID
         ioProcID = parts.ioProcID
         handler = parts.handler
     }
 
-    // Unchecked Sendable: the parts move once from the setup thread to this actor, then only the IO queue touches the handler.
+    // Unchecked Sendable: the parts move once from the setup thread to this actor, which alone touches the description; only the IO queue touches the handler.
     private struct TapParts: @unchecked Sendable {
         var tapID: AudioObjectID
+        var description: CATapDescription
         var aggregateID: AudioObjectID
         var ioProcID: AudioDeviceIOProcID
         var handler: TapHandler
@@ -180,7 +183,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let description = CATapDescription(stereoMixdownOfProcesses: processObjects)
         description.isPrivate = true
         var tap = AudioObjectID(kAudioObjectUnknown)
-        guard AudioHardwareCreateProcessTap(description, &tap) == noErr else {
+        guard createProcessTap(description, into: &tap) == noErr else {
             ParolaLog.error(
                 .audioCapture,
                 "could not create the audio process tap",
@@ -213,15 +216,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             return ParolaError.captureUnavailable(message)
         }
 
-        var formatAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioTapPropertyFormat,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var asbd = AudioStreamBasicDescription()
-        var asbdSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        guard AudioObjectGetPropertyData(tap, &formatAddress, 0, nil, &asbdSize, &asbd) == noErr,
-              let srcFormat = AVAudioFormat(streamDescription: &asbd) else {
+        guard var asbd = try? tapFormat(of: tap), let srcFormat = AVAudioFormat(streamDescription: &asbd) else {
             throw fail("could not read the tap stream format")
         }
         guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
@@ -266,7 +261,46 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             AudioDeviceDestroyIOProcID(aggregateID, procID)
             throw fail("could not start the tap aggregate device")
         }
-        return TapParts(tapID: tap, aggregateID: aggregateID, ioProcID: procID, handler: handler)
+        return TapParts(tapID: tap, description: description, aggregateID: aggregateID, ioProcID: procID, handler: handler)
+    }
+
+    /// With process restore on, the system puts an app's helper back into the tap when it starts again; a creation that fails with it on is tried once without.
+    private static func createProcessTap(_ description: CATapDescription, into tap: inout AudioObjectID) -> OSStatus {
+        if #available(macOS 26.0, *) {
+            description.isProcessRestoreEnabled = true
+            let status = AudioHardwareCreateProcessTap(description, &tap)
+            if status == noErr { return status }
+            ParolaLog.notice(.audioCapture, "could not create the audio process tap with process restore on, trying without it")
+            description.isProcessRestoreEnabled = false
+            tap = AudioObjectID(kAudioObjectUnknown)
+        }
+        return AudioHardwareCreateProcessTap(description, &tap)
+    }
+
+    private static func tapFormat(of tap: AudioObjectID) throws -> AudioStreamBasicDescription {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioTapPropertyFormat,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var asbd = AudioStreamBasicDescription()
+        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        let status = AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &asbd)
+        guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        return asbd
+    }
+
+    private static func write(_ description: CATapDescription, to tap: AudioObjectID) throws {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioTapPropertyDescription,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var reference = description
+        let status = withUnsafePointer(to: &reference) { pointer in
+            AudioObjectSetPropertyData(tap, &address, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), pointer)
+        }
+        guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 
     private static func tearDown(_ parts: TapParts) {
@@ -300,6 +334,42 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     public func rewatchTargets(_ survivors: [UInt32], _ handler: @escaping @Sendable () -> Void) async {
         await watch(survivors, handler)
+    }
+
+    public func retarget(to objects: [UInt32]) async -> Bool {
+        guard !objects.isEmpty, !cancelled, ioProcID != nil, let description = tapDescription else {
+            ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")
+            return false
+        }
+        let previous = description.processes
+        func putBack() {
+            description.processes = previous
+            try? Self.write(description, to: tapID)
+        }
+        let before: AudioStreamBasicDescription
+        do { before = try Self.tapFormat(of: tapID) } catch { return couldNotRetarget(error) }
+        description.processes = objects
+        do { try Self.write(description, to: tapID) } catch {
+            description.processes = previous
+            return couldNotRetarget(error)
+        }
+        let after: AudioStreamBasicDescription
+        do { after = try Self.tapFormat(of: tapID) } catch {
+            putBack()
+            return couldNotRetarget(error)
+        }
+        guard after.mSampleRate == before.mSampleRate, after.mChannelsPerFrame == before.mChannelsPerFrame else {
+            putBack()
+            ParolaLog.notice(.audioCapture, "app audio tap changed format when retargeted, kept the old processes")
+            return false
+        }
+        ParolaLog.notice(.audioCapture, "app audio tap follows a new audio process", [.count: .int(objects.count)])
+        return true
+    }
+
+    private func couldNotRetarget(_ error: any Error) -> Bool {
+        ParolaLog.error(.audioCapture, "could not retarget the app audio tap", [.error: .error(error)])
+        return false
     }
 
     private func watch(_ objects: [AudioObjectID], _ handler: @escaping @Sendable () -> Void) async {
@@ -352,6 +422,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     private func teardownTap() {
+        tapDescription = nil
         if tapID != kAudioObjectUnknown {
             AudioHardwareDestroyProcessTap(tapID)
             tapID = AudioObjectID(kAudioObjectUnknown)

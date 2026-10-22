@@ -127,15 +127,20 @@ struct CaptureLoggingTests {
         #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 5)
     }
 
-    @Test("the process tap source logs the tap, the aggregate device and a cut-short take")
+    @Test("the process tap source logs the tap, the aggregate device, a cut-short take and each retarget outcome")
     func processTapSites() throws {
         let source = try audioSource("ProcessTapAudioSource")
         expectCalls([
             #"ParolaLog.error( .audioCapture, "could not create the audio process tap", [.count: .int(processObjects.count)] )"#,
+            #"ParolaLog.notice(.audioCapture, "could not create the audio process tap with process restore on, trying without it")"#,
             #"ParolaLog.error(.audioCapture, "tap aggregate device failed to start")"#,
             #"ParolaLog.error(.audioRecording, "app audio take cut short by a write failure")"#,
+            #"ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")"#,
+            #"ParolaLog.error(.audioCapture, "could not retarget the app audio tap", [.error: .error(error)])"#,
+            #"ParolaLog.notice(.audioCapture, "app audio tap changed format when retargeted, kept the old processes")"#,
+            #"ParolaLog.notice(.audioCapture, "app audio tap follows a new audio process", [.count: .int(objects.count)])"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 3)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 8)
     }
 
     // The pinned counts are also what rules out a per-buffer record appearing later.

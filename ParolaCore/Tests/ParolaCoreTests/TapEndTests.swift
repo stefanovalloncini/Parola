@@ -5,14 +5,23 @@ import Testing
 
 private actor FakeTap: TargetsGoneReporting {
     var watched: [UInt32]
+    var retargetResult: Bool
     private(set) var rewatched: [[UInt32]] = []
+    private(set) var retargeted: [[UInt32]] = []
 
-    init(watched: [UInt32]) { self.watched = watched }
+    init(watched: [UInt32], retargetResult: Bool = false) {
+        self.watched = watched
+        self.retargetResult = retargetResult
+    }
 
     func watchedProcessObjects() async -> [UInt32] { watched }
     func rewatchTargets(_ survivors: [UInt32], _ handler: @escaping @Sendable () -> Void) async {
         rewatched.append(survivors)
         watched = survivors
+    }
+    func retarget(to objects: [UInt32]) async -> Bool {
+        retargeted.append(objects)
+        return retargetResult
     }
     func whenTargetsGone(_ handler: @escaping @Sendable () -> Void) async {}
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
@@ -23,6 +32,14 @@ private actor FakeTap: TargetsGoneReporting {
 
 private func probe(_ objects: [UInt32], outputting: Set<UInt32> = []) -> TapEnd.Probe {
     TapEnd.Probe(objects: { objects }, isRunningOutput: { outputting.contains($0) })
+}
+
+private func resolved(_ tap: FakeTap, probe: TapEnd.Probe) async -> TapEnd? {
+    let clock = TestClock()
+    let task = Task { await TapEnd.resolve(tap, after: .seconds(1), on: clock, probe: probe, rearm: {}) }
+    await clock.waitForSleeper()
+    clock.advance(by: .seconds(1))
+    return await task.value
 }
 
 @Suite("TapEnd")
@@ -107,6 +124,38 @@ struct TapEndTests {
         await clock.waitForSleeper()
         clock.advance(by: .seconds(1))
         #expect(await task.value == .quit)
+        #expect(await tap.rewatched.isEmpty)
+    }
+
+    @Test("a respawn the tap follows is no end, and every current object is watched", .timeLimit(.minutes(1)))
+    func respawnFollowed() async {
+        let tap = FakeTap(watched: [1, 2], retargetResult: true)
+        #expect(await resolved(tap, probe: probe([1, 3])) == nil)
+        #expect(await tap.retargeted == [[1, 3]])
+        #expect(await tap.rewatched == [[1, 3]])
+    }
+
+    @Test("a respawn the tap can't follow still reads as stopped sending", .timeLimit(.minutes(1)))
+    func respawnNotFollowed() async {
+        let tap = FakeTap(watched: [2], retargetResult: false)
+        #expect(await resolved(tap, probe: probe([5])) == .stoppedSending)
+        #expect(await tap.retargeted == [[5]])
+        #expect(await tap.rewatched.isEmpty)
+    }
+
+    @Test("a playing survivor with a new object beside it is followed too", .timeLimit(.minutes(1)))
+    func playingSurvivorFollowed() async {
+        let tap = FakeTap(watched: [1, 2], retargetResult: true)
+        #expect(await resolved(tap, probe: probe([1, 3], outputting: [1])) == nil)
+        #expect(await tap.retargeted == [[1, 3]])
+        #expect(await tap.rewatched == [[1, 3]])
+    }
+
+    @Test("a quit never asks the tap to retarget", .timeLimit(.minutes(1)))
+    func quitDoesNotRetarget() async {
+        let tap = FakeTap(watched: [1, 2], retargetResult: true)
+        #expect(await resolved(tap, probe: probe([])) == .quit)
+        #expect(await tap.retargeted.isEmpty)
         #expect(await tap.rewatched.isEmpty)
     }
 }
