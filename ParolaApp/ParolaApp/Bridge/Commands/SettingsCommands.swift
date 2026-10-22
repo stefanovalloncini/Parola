@@ -18,6 +18,11 @@ private func isSettingsWindow(_ win: NSWindow) -> Bool {
     )
 }
 
+@MainActor
+private func visibleSettingsWindow() -> NSWindow? {
+    NSApp.windows.first { $0.isVisible && isSettingsWindow($0) }
+}
+
 enum SettingsWindowClassifier {
     static func isSettings(identifier: String?, title: String, isMainWindow: Bool, isTitled: Bool) -> Bool {
         if isMainWindow { return false }
@@ -59,13 +64,8 @@ extension ParolaAutomationServer {
                     NSApp.activate(ignoringOtherApps: true)
                     ctx.model.showSettingsWindow()
 
-                    var settingsWin = NSApp.windows.first(where: { $0.isVisible && isSettingsWindow($0) })
-                    var waitedMs = 0
-                    while settingsWin == nil, waitedMs < 800 {
-                        try? await Task.sleep(for: .milliseconds(50))
-                        waitedMs += 50
-                        settingsWin = NSApp.windows.first(where: { $0.isVisible && isSettingsWindow($0) })
-                    }
+                    _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 800) { visibleSettingsWindow() != nil }
+                    let settingsWin = visibleSettingsWindow()
 
                     return .object([
                         "opened": .bool(settingsWin != nil),

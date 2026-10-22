@@ -91,23 +91,17 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     let jobID = try args.string("jobID")
+                    let id = UUID(uuidString: jobID)
                     let finals = Set((try? args.stringArray("finalStates")) ?? ["done", "failed", "cancelled", "removed"])
                     let timeoutMs = (try args.optionalInt("timeoutMs")) ?? 300_000
                     return await waitForCondition(
                         ctx: ctx,
                         timeoutMs: timeoutMs,
                         observed: {
-                            let state = batchJobState(ctx.model, jobID: jobID)
-                            return ["jobID": .string(jobID), "state": .string(state)]
+                            ["jobID": .string(jobID), "state": .string(batchJobState(ctx.model, jobID: id))]
                         },
-                        predicate: {
-                            let state = batchJobState(ctx.model, jobID: jobID)
-                            return finals.contains(state)
-                        },
-                        successFields: {
-                            let state = batchJobState(ctx.model, jobID: jobID)
-                            return ["finalState": .string(state)]
-                        }
+                        predicate: { finals.contains(batchJobState(ctx.model, jobID: id)) },
+                        successFields: { ["finalState": .string(batchJobState(ctx.model, jobID: id))] }
                     )
                 }
             ),
@@ -283,28 +277,37 @@ func waitForCondition(
     predicate: @MainActor () -> Bool,
     successFields: @MainActor () -> [String: AutomationValue] = { [:] }
 ) async -> AutomationValue {
-    let clock = ctx.model.clock
-    let pollIntervalMs = 50
-    func matchedResult() -> AutomationValue {
-        var result: [String: AutomationValue] = [
-            "matched": .bool(true),
+    guard await pollUntilHolds(on: ctx.model.clock, timeoutMs: timeoutMs, predicate) else {
+        return .object([
+            "matched": .bool(false),
+            "timedOut": .bool(true),
             "observed": .object(observed()),
-        ]
-        for (k, v) in successFields() { result[k] = v }
-        return .object(result)
+        ])
     }
+    var result: [String: AutomationValue] = [
+        "matched": .bool(true),
+        "observed": .object(observed()),
+    ]
+    for (k, v) in successFields() { result[k] = v }
+    return .object(result)
+}
+
+/// Polls `condition` until it holds, `timeoutMs` run out on `clock`, or the task is cancelled, which ends it at once. True when it held.
+@MainActor
+func pollUntilHolds(
+    on clock: any Clock<Duration>,
+    timeoutMs: Int,
+    everyMs intervalMs: Int = 50,
+    _ condition: @MainActor () -> Bool
+) async -> Bool {
     var elapsedMs = 0
     while elapsedMs < timeoutMs {
-        if predicate() { return matchedResult() }
-        try? await Task.sleep(for: .milliseconds(pollIntervalMs), clock: clock)
-        elapsedMs += pollIntervalMs
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(intervalMs), clock: clock)
+        if Task.isCancelled { return false }
+        elapsedMs += intervalMs
     }
-    if predicate() { return matchedResult() }
-    return .object([
-        "matched": .bool(false),
-        "timedOut": .bool(true),
-        "observed": .object(observed()),
-    ])
+    return condition()
 }
 
 @MainActor
@@ -313,15 +316,7 @@ private func takeStateName(_ model: AppModel) -> String {
 }
 
 @MainActor
-private func batchJobState(_ model: AppModel, jobID: String) -> String {
-    if let job = model.batchJobs.first(where: { $0.id.uuidString == jobID }) {
-        switch job.status {
-        case .pending:      return "pending"
-        case .transcribing: return "transcribing"
-        case .done:         return "done"
-        case .failed:       return "failed"
-        case .cancelled:    return "cancelled"
-        }
-    }
-    return "removed"
+private func batchJobState(_ model: AppModel, jobID: UUID?) -> String {
+    guard let jobID, let job = model.batchJobs.first(where: { $0.id == jobID }) else { return "removed" }
+    return job.status.rawValue
 }

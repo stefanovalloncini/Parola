@@ -106,7 +106,8 @@ A wait tool called without `timeoutMs` sends the default its description names:
 `parola_wait_for_revision`. `parola-mcp` keeps the connection open for the wait
 plus 5 s. A `wait…` command sent through `parola_app_dispatch` without
 `timeoutMs` runs to the app's own default, so the connection stays open up to
-ten minutes.
+ten minutes. Cancelling a wait in the client closes the connection, and Parola
+stops the wait.
 
 App tools that record audio, read live captions or open or save a file you name (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
 

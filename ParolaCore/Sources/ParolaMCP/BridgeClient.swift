@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 /// Talks to the in-app `ParolaAutomationServer` over TCP loopback. One request per call:
 /// reads the port + auth token from `~/Library/Caches/Parola/`, opens a socket,
@@ -57,22 +58,29 @@ public struct BridgeClient: BridgeProtocol {
         let token = readToken() ?? ""
         let payload = encodeRequest(cmd: cmd, argsJSON: argsJSON, token: token)
         let timeout = Self.socketTimeout(cmd: cmd, argsJSON: argsJSON, floor: self.timeout)
+        let cancellation = SocketCancellation()
 
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let response = try BridgeClient.exchange(
-                        host: "127.0.0.1",
-                        port: port,
-                        request: payload,
-                        timeout: timeout
-                    )
-                    let text = try BridgeClient.parse(response: response)
-                    continuation.resume(returning: text)
-                } catch {
-                    continuation.resume(throwing: error)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let response = try BridgeClient.exchange(
+                            host: "127.0.0.1",
+                            port: port,
+                            request: payload,
+                            timeout: timeout,
+                            cancellation: cancellation
+                        )
+                        if cancellation.isCancelled { throw CancellationError() }
+                        let text = try BridgeClient.parse(response: response)
+                        continuation.resume(returning: text)
+                    } catch {
+                        continuation.resume(throwing: cancellation.isCancelled ? CancellationError() : error)
+                    }
                 }
             }
+        } onCancel: {
+            cancellation.cancel()
         }
     }
 
@@ -138,10 +146,23 @@ public struct BridgeClient: BridgeProtocol {
         return out
     }
 
-    private static func exchange(host: String, port: Int, request: Data, timeout: TimeInterval) throws -> Data {
+    private static func exchange(
+        host: String,
+        port: Int,
+        request: Data,
+        timeout: TimeInterval,
+        cancellation: SocketCancellation
+    ) throws -> Data {
         let socketFD = socket(AF_INET, SOCK_STREAM, 0)
         guard socketFD >= 0 else { throw BridgeFailure(message: "socket() failed") }
-        defer { close(socketFD) }
+        guard cancellation.adopt(socketFD) else {
+            close(socketFD)
+            throw CancellationError()
+        }
+        defer {
+            cancellation.release()
+            close(socketFD)
+        }
 
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
@@ -228,6 +249,37 @@ public struct BridgeClient: BridgeProtocol {
         }
         if let msg = dict["error"] as? String { return msg }
         return "unknown bridge error"
+    }
+}
+
+/// The socket a call is blocked on. Cancelling the call shuts it, which wakes the read and tells the app its client is gone.
+private final class SocketCancellation: Sendable {
+    private struct State {
+        var descriptor: Int32?
+        var cancelled = false
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    var isCancelled: Bool { state.withLock { $0.cancelled } }
+
+    func adopt(_ descriptor: Int32) -> Bool {
+        state.withLock { state in
+            guard !state.cancelled else { return false }
+            state.descriptor = descriptor
+            return true
+        }
+    }
+
+    func release() {
+        state.withLock { $0.descriptor = nil }
+    }
+
+    func cancel() {
+        state.withLock { state in
+            state.cancelled = true
+            if let descriptor = state.descriptor { shutdown(descriptor, SHUT_RDWR) }
+        }
     }
 }
 

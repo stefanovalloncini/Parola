@@ -117,10 +117,8 @@ extension ParolaAutomationServer {
                     }
                     if ctx.model.selectedEntryID != id {
                         ctx.model.loadEntry(id)
-                        var waitedMs = 0
-                        while ctx.model.selectedEntryID != id, waitedMs < 4_000 {
-                            try? await Task.sleep(for: .milliseconds(25))
-                            waitedMs += 25
+                        _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 4_000, everyMs: 25) {
+                            ctx.model.selectedEntryID == id
                         }
                     }
                     guard ctx.model.selectedEntryID == id else {
@@ -289,11 +287,8 @@ extension ParolaAutomationServer {
                     // This command measures what the sidebar does, which never clears the results first; the version tells it when the query landed.
                     let baseline = ctx.model.searchResultsVersion
                     ctx.model.search(query)
-                    let clock = ctx.model.clock
-                    var waitedMs = 0
-                    while ctx.model.searchResultsVersion == baseline, waitedMs < 2000 {
-                        try? await Task.sleep(for: .milliseconds(50), clock: clock)
-                        waitedMs += 50
+                    _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 2_000) {
+                        ctx.model.searchResultsVersion != baseline
                     }
                     let results = ctx.model.searchResults ?? []
                     let limit = max(0, (try args.optionalInt("limit")) ?? 20)

@@ -32,8 +32,7 @@ public actor RequestDispatcher {
     }
 
     public func emit(_ response: JSONRPCResponse) {
-        // BridgeClient's blocking socket exchange ignores task cancellation, so a cancelled
-        // request's handle() can return a stale result much later — that result must not be written.
+        // A handler can return a value before it notices its request was cancelled; that result must not be written.
         guard !Task.isCancelled else { return }
         output(.response(response))
     }

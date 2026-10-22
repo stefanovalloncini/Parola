@@ -126,11 +126,8 @@ extension ParolaAutomationServer {
                     try ctx.require(.liveCaptions)
                     let before = ctx.model.liveCaptions?.isActive ?? false
                     ctx.model.toggleLiveCaptions()
-                    let clock = ctx.model.clock
-                    var waitedMs = 0
-                    while (ctx.model.liveCaptions?.isActive ?? false) == before, waitedMs < 1000 {
-                        try? await Task.sleep(for: .milliseconds(50), clock: clock)
-                        waitedMs += 50
+                    _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 1_000) {
+                        (ctx.model.liveCaptions?.isActive ?? false) != before
                     }
                     return .object(["liveCaptionsActive": .bool(ctx.model.liveCaptions?.isActive ?? false)])
                 }

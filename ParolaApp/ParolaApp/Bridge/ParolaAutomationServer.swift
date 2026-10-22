@@ -25,6 +25,7 @@ final class ParolaAutomationServer {
 
     private var commands: [String: AutomationCommand] = [:]
     private var revision: Int = 0
+    private(set) var runningCommandCount = 0
     /// Test mode: the gate a mock live take's model load waits behind, from `holdStart` until it is released.
     var heldStreamingStart: MockTranscriberGate?
     /// Test seam: what `quit` does once its work is done; a test host must not terminate.
@@ -32,7 +33,12 @@ final class ParolaAutomationServer {
     private let auditLog: AutomationAuditLog?
     let revisionLog: RevisionLog
 
-    init(model: AppModel, auditLog: AutomationAuditLog? = nil, revisionLog: RevisionLog? = nil) throws {
+    init(
+        model: AppModel,
+        auditLog: AutomationAuditLog? = nil,
+        revisionLog: RevisionLog? = nil,
+        cacheDirectory: URL? = nil
+    ) throws {
         self.model = model
         self.auditLog = auditLog
         self.revisionLog = revisionLog ?? RevisionLog()
@@ -42,10 +48,15 @@ final class ParolaAutomationServer {
         params.allowLocalEndpointReuse = true
         self.listener = try NWListener(using: params)
 
-        let caches = try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
-        let dir = caches.appendingPathComponent("Parola", isDirectory: true)
+        let dir: URL
+        if let cacheDirectory {
+            dir = cacheDirectory
+        } else {
+            let caches = try FileManager.default.url(
+                for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            )
+            dir = caches.appendingPathComponent("Parola", isDirectory: true)
+        }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         self.portFileURL = dir.appendingPathComponent("bridge.port")
         self.tokenFileURL = dir.appendingPathComponent("bridge.token")
@@ -181,45 +192,46 @@ final class ParolaAutomationServer {
         }
         conn.start(queue: .main)
         connectionTasks[key] = Task { @MainActor [weak self] in
-            await self?.runConnection(conn)
+            await self?.runConnection(conn, key: key)
         }
     }
 
-    private func runConnection(_ conn: NWConnection) async {
+    private func runConnection(_ conn: NWConnection, key: ObjectIdentifier) async {
+        defer { conn.cancel() }
+        let input = BridgeConnectionInput(conn) { [weak self] in self?.connectionTasks[key]?.cancel() }
         var reader = BridgeLineReader()
         while !Task.isCancelled {
-            do {
-                let (data, isComplete) = try await receive(from: conn)
-                if let data { reader.append(data) }
-                var lines: [Data] = []
-                var tooLong = false
-                do {
-                    while let line = try reader.nextLine() { lines.append(line) }
-                } catch {
-                    tooLong = true
-                }
-                for (index, lineData) in lines.enumerated() {
-                    var out = await handle(line: lineData)
-                    out.append(0x0A)
-                    await send(out, on: conn, ending: isComplete && !tooLong && index == lines.count - 1)
-                }
-                if tooLong {
-                    ParolaLog.notice(.appBridge, "bridge closed a connection whose request line passed the size limit")
-                    await send(Self.lineTooLongReply(), on: conn, ending: true)
-                    return
-                }
-                if isComplete {
-                    if lines.isEmpty { conn.cancel() }
-                    return
-                }
-            } catch {
+            let chunk: BridgeConnectionInput.Chunk
+            switch await input.next() {
+            case .chunk(let received):
+                chunk = received
+            case .failed(let error):
                 FileHandle.standardError.write(
                     Data("[ParolaAutomationServer] receive error: \(error)\n".utf8)
                 )
                 ParolaLog.error(.appBridge, "bridge receive failed", [.error: .error(error)])
-                conn.cancel()
                 return
             }
+            if let data = chunk.data { reader.append(data) }
+            var lines: [Data] = []
+            var tooLong = false
+            do {
+                while let line = try reader.nextLine() { lines.append(line) }
+            } catch {
+                tooLong = true
+            }
+            for (index, lineData) in lines.enumerated() {
+                var out = await handle(line: lineData, watching: chunk.isComplete ? nil : input)
+                guard !Task.isCancelled else { return }
+                out.append(0x0A)
+                await send(out, on: conn, ending: chunk.isComplete && !tooLong && index == lines.count - 1)
+            }
+            if tooLong {
+                ParolaLog.notice(.appBridge, "bridge closed a connection whose request line passed the size limit")
+                await send(Self.lineTooLongReply(), on: conn, ending: true)
+                return
+            }
+            if chunk.isComplete { return }
         }
     }
 
@@ -233,18 +245,6 @@ final class ParolaAutomationServer {
         ))
         out.append(0x0A)
         return out
-    }
-
-    private func receive(from conn: NWConnection) async throws -> (Data?, Bool) {
-        try await withCheckedThrowingContinuation { cont in
-            conn.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, error in
-                if let error {
-                    cont.resume(throwing: error)
-                } else {
-                    cont.resume(returning: (data, isComplete))
-                }
-            }
-        }
     }
 
     private func send(_ data: Data, on conn: NWConnection, ending: Bool) async {
@@ -264,14 +264,14 @@ final class ParolaAutomationServer {
         }
     }
 
-    func handle(line: Data) async -> Data {
+    func handle(line: Data, watching input: BridgeConnectionInput? = nil) async -> Data {
         let start = ContinuousClock.now
         let token = authToken
         let parsed = try? await AppModel.offMainIO { Self.parse(line: line, token: token) }
 
         switch parsed {
         case .request(let id, let cmd, let args):
-            return AutomationResponseEncoder.encode(await dispatch(id: id, cmd: cmd, args: args))
+            return AutomationResponseEncoder.encode(await run(id: id, cmd: cmd, args: args, watching: input))
         case .rejected(let id, let cmd):
             ParolaLog.notice(.appBridge, "bridge rejected a command with a bad token")
             return AutomationResponseEncoder.encode(.failure(
@@ -300,6 +300,24 @@ final class ParolaAutomationServer {
         }
     }
 
+    /// A wait is cancelled when its client goes away; any other command runs to the end whatever its connection does.
+    private func run(
+        id: String,
+        cmd: String,
+        args: AutomationArgs,
+        watching input: BridgeConnectionInput?
+    ) async -> AutomationResponse {
+        let isWaiter = commands[cmd]?.kind == .waiter
+        let work = Task { @MainActor in await self.dispatch(id: id, cmd: cmd, args: args) }
+        if isWaiter { input?.watch() }
+        defer { input?.unwatch() }
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            if isWaiter { work.cancel() }
+        }
+    }
+
     private enum ParsedLine: Sendable {
         case invalidJSON(String)
         case rejected(id: String, cmd: String)
@@ -322,6 +340,8 @@ final class ParolaAutomationServer {
     }
 
     func dispatch(id: String, cmd: String, args parsedArgs: AutomationArgs) async -> AutomationResponse {
+        runningCommandCount += 1
+        defer { runningCommandCount -= 1 }
         let start = ContinuousClock.now
 
         guard let model else {
