@@ -93,7 +93,7 @@ struct PlaybackKeyMonitorTests {
         defer { model.releaseEntryWindow(session) }
         model.entryWindowKeyChanged(entry.id, isKey: true)
         #expect(model.player == nil)
-        #expect(session.player != nil)
+        #expect(session.playback.player != nil)
 
         let space = PlaybackKeyMonitor.handle(
             keyCode: 49, modifiers: [], firstResponder: nil, inMainWindow: false, model: model
@@ -104,7 +104,7 @@ struct PlaybackKeyMonitorTests {
 
         #expect(space)
         #expect(forward)
-        #expect(session.currentTime > 0)
+        #expect(session.playback.currentTime > 0)
     }
 
     @Test("on the Stage, Space typed into the title stays text, and modified Space is not Pause")

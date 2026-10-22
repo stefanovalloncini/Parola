@@ -38,7 +38,7 @@ struct EntryViewerContinuous: View {
                 guard url.scheme == "parola-seek", let id = url.host.flatMap(Int.init) else {
                     return .systemAction
                 }
-                session.seek(toSegment: id)
+                session.playback.chooseSegment(id: id)
                 return .handled
             })
             .onAppear { rebuild() }
@@ -46,9 +46,9 @@ struct EntryViewerContinuous: View {
             // The chunks cache resolved colours, so a theme change has to rebuild them.
             .onChange(of: model.themeRevision) { _, _ in rebuild(force: true) }
             .onDisappear { buildTask?.cancel() }
-            .onChange(of: session.currentSegmentID) { _, id in
+            .onChange(of: session.playback.currentSegmentID) { _, id in
                 applyHighlight()
-                guard let id, session.shouldScrollToCurrentSegment(id), let chunkID = chunkIndexBySegment[id] else { return }
+                guard let id, session.playback.shouldScrollToCurrentSegment(id), let chunkID = chunkIndexBySegment[id] else { return }
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) { proxy.scrollTo(chunkID, anchor: .center) }
             }
         }
@@ -73,8 +73,8 @@ struct EntryViewerContinuous: View {
     }
 
     private func searched(_ chunk: ContinuousChunks.Chunk) -> AttributedString {
-        guard !session.matches.isEmpty else { return chunk.text }
-        return ContinuousChunks.searched(chunk, matches: session.matches(in:), currentMatchID: session.currentMatch?.id)
+        guard !session.find.matches.isEmpty else { return chunk.text }
+        return ContinuousChunks.searched(chunk, matches: session.find.matches(in:), currentMatchID: session.find.currentMatch?.id)
     }
 
     private func chunkText(_ text: AttributedString) -> some View {
@@ -143,7 +143,7 @@ struct EntryViewerContinuous: View {
     }
 
     private func applyHighlight() {
-        let next = session.currentSegmentID
+        let next = session.playback.currentSegmentID
         guard next != highlightedSegmentID else { return }
         ContinuousChunks.moveHighlight(
             in: &chunks,

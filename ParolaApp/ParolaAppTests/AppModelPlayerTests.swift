@@ -230,35 +230,35 @@ struct AppModelPlayerTests {
     func silenceSkipInsideSpeech() {
         let segments = Self.makeSegments([(0, 39, 42), (1, 46, 50)])
 
-        #expect(AppModel.silenceSkipTarget(at: 39.5, in: segments, duration: 60) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 41.95, in: segments, duration: 60) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 42, in: segments, duration: 60) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 49.9, in: segments, duration: 60) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 39.5, in: segments, duration: 60) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 41.95, in: segments, duration: 60) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 42, in: segments, duration: 60) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 49.9, in: segments, duration: 60) == nil)
     }
 
     @Test("Skip silences jumps from a long gap to just before the next segment")
     func silenceSkipLongGap() {
         let segments = Self.makeSegments([(0, 39, 42), (1, 46, 50), (2, 50, 54)])
 
-        #expect(AppModel.silenceSkipTarget(at: 42.1, in: segments, duration: 54) == 46 - 0.1)
-        #expect(AppModel.silenceSkipTarget(at: 44, in: segments, duration: 54) == 46 - 0.1)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 42.1, in: segments, duration: 54) == 46 - 0.1)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 44, in: segments, duration: 54) == 46 - 0.1)
     }
 
     @Test("Skip silences leaves back-to-back segments and short gaps alone")
     func silenceSkipBackToBackAndShortGaps() {
         let segments = Self.makeSegments([(0, 10, 12), (1, 12, 15), (2, 15.2, 18), (3, 18.4, 20)])
 
-        #expect(AppModel.silenceSkipTarget(at: 12, in: segments, duration: 20) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 15.1, in: segments, duration: 20) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 18.2, in: segments, duration: 20) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 12, in: segments, duration: 20) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 15.1, in: segments, duration: 20) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 18.2, in: segments, duration: 20) == nil)
     }
 
     @Test("Skip silences treats speech from an earlier, longer segment as covering the playhead")
     func silenceSkipOverlappingSegments() {
         let segments = Self.makeSegments([(0, 10, 20), (1, 12, 14), (2, 25, 30)])
 
-        #expect(AppModel.silenceSkipTarget(at: 16, in: segments, duration: 30) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 21, in: segments, duration: 30) == 25 - 0.1)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 16, in: segments, duration: 30) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 21, in: segments, duration: 30) == 25 - 0.1)
     }
 
     @Test("Skip silences skips a long lead-in before the first segment")
@@ -266,36 +266,36 @@ struct AppModelPlayerTests {
         let late = Self.makeSegments([(0, 5, 8)])
         let early = Self.makeSegments([(0, 0.3, 8)])
 
-        #expect(AppModel.silenceSkipTarget(at: 0, in: late, duration: 8) == 5 - 0.1)
-        #expect(AppModel.silenceSkipTarget(at: 0.1, in: early, duration: 8) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 0, in: late, duration: 8) == 5 - 0.1)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 0.1, in: early, duration: 8) == nil)
     }
 
     @Test("Skip silences jumps from a long silent tail to the end")
     func silenceSkipTail() {
         let segments = Self.makeSegments([(0, 5, 8)])
 
-        #expect(AppModel.silenceSkipTarget(at: 8.2, in: segments, duration: 20) == 20)
-        #expect(AppModel.silenceSkipTarget(at: 12, in: segments, duration: 20) == 20)
-        #expect(AppModel.silenceSkipTarget(at: 7.9, in: segments, duration: 20) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 8.2, in: segments, duration: 20) == 20)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 12, in: segments, duration: 20) == 20)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 7.9, in: segments, duration: 20) == nil)
     }
 
     @Test("Skip silences plays a short tail, an unknown length and an empty transcript as they are")
     func silenceSkipTailLeftAlone() {
         let segments = Self.makeSegments([(0, 5, 8)])
 
-        #expect(AppModel.silenceSkipTarget(at: 8.1, in: segments, duration: 8.3) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 9, in: segments, duration: 0) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 3, in: [], duration: 20) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 8.1, in: segments, duration: 8.3) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 9, in: segments, duration: 0) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 3, in: [], duration: 20) == nil)
     }
 
     @Test("Skip silences doesn't seek again once the playhead reached its target")
     func silenceSkipAlreadyAtTarget() {
         let segments = Self.makeSegments([(0, 0, 2), (1, 6, 8)])
 
-        #expect(AppModel.silenceSkipTarget(at: 6 - 0.1, in: segments, duration: 12) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 5.88, in: segments, duration: 12) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 12, in: segments, duration: 12) == nil)
-        #expect(AppModel.silenceSkipTarget(at: 13, in: segments, duration: 12) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 6 - 0.1, in: segments, duration: 12) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 5.88, in: segments, duration: 12) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 12, in: segments, duration: 12) == nil)
+        #expect(TranscriptPlayback.silenceSkipTarget(at: 13, in: segments, duration: 12) == nil)
     }
 
     @Test("handleAppResignedActive does nothing when pause-on-hide is off")
@@ -441,34 +441,34 @@ struct AppModelPlayerTests {
 
     @Test("skipTarget clamps to zero")
     func testSkipTargetClampsToZero() {
-        #expect(AppModel.skipTarget(current: 2, by: -5) == 0)
+        #expect(TranscriptPlayback.skipTarget(current: 2, by: -5) == 0)
     }
 
     @Test("skipTarget adds delta")
     func testSkipTargetAddsDelta() {
-        #expect(AppModel.skipTarget(current: 10, by: 5) == 15)
-        #expect(AppModel.skipTarget(current: 10, by: -5) == 5)
+        #expect(TranscriptPlayback.skipTarget(current: 10, by: 5) == 15)
+        #expect(TranscriptPlayback.skipTarget(current: 10, by: -5) == 5)
     }
 
     @Test("Play counts as at the end once the time label reads the total")
     func playbackAtEndFollowsTheLabel() {
-        #expect(AppModel.playbackIsAtEnd(current: 159.5, duration: 160))
-        #expect(AppModel.playbackIsAtEnd(current: 159.7, duration: 160))
-        #expect(AppModel.playbackIsAtEnd(current: 160, duration: 160))
-        #expect(AppModel.playbackIsAtEnd(current: 175, duration: 160))
-        #expect(!AppModel.playbackIsAtEnd(current: 159.4, duration: 160))
-        #expect(!AppModel.playbackIsAtEnd(current: 0, duration: 160))
+        #expect(TranscriptPlayback.playbackIsAtEnd(current: 159.5, duration: 160))
+        #expect(TranscriptPlayback.playbackIsAtEnd(current: 159.7, duration: 160))
+        #expect(TranscriptPlayback.playbackIsAtEnd(current: 160, duration: 160))
+        #expect(TranscriptPlayback.playbackIsAtEnd(current: 175, duration: 160))
+        #expect(!TranscriptPlayback.playbackIsAtEnd(current: 159.4, duration: 160))
+        #expect(!TranscriptPlayback.playbackIsAtEnd(current: 0, duration: 160))
     }
 
     @Test("Play counts as at the end within 0.05 s of a length the label hasn't rounded up to")
     func playbackAtEndNearTheRealEnd() {
-        #expect(AppModel.playbackIsAtEnd(current: 159.48, duration: 159.52))
-        #expect(!AppModel.playbackIsAtEnd(current: 159.3, duration: 159.52))
+        #expect(TranscriptPlayback.playbackIsAtEnd(current: 159.48, duration: 159.52))
+        #expect(!TranscriptPlayback.playbackIsAtEnd(current: 159.3, duration: 159.52))
     }
 
     @Test("without a known length Play never counts as at the end")
     func playbackAtEndNeedsALength() {
-        #expect(!AppModel.playbackIsAtEnd(current: 12, duration: 0))
+        #expect(!TranscriptPlayback.playbackIsAtEnd(current: 12, duration: 0))
     }
 
     @Test("togglePlayPause from the end seeks back to the start, and from mid-way stays put")
@@ -490,13 +490,15 @@ struct AppModelPlayerTests {
         model.player?.pause()
     }
 
-    @Test("seekToSegment without a player is a no-op")
+    @Test("seekToSegment without a player chooses the segment and moves the clock to its start")
     func testSeekToSegmentWithoutPlayer() {
         let model = makeModel()
         model.transcript = Self.makeTranscript([(7, 3, 5)])
 
         model.seekToSegment(id: 7)
-        #expect(model.currentSegmentID == nil)
+        #expect(model.currentSegmentID == 7)
+        #expect(model.currentTimeSeconds == 3)
+        #expect(model.player == nil)
     }
 
     @Test("adopting the media's length bumps transcriptVersion once")

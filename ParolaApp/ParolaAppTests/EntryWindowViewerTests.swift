@@ -295,7 +295,7 @@ struct EntryWindowViewerTests {
 
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        #expect(session.player == nil)
+        #expect(session.playback.player == nil)
         #expect(session.transcript?.segments.count == 1)
         #expect(session.loadFailed == false)
     }

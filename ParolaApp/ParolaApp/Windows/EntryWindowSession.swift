@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import Foundation
 import Observation
 import ParolaCore
@@ -15,34 +14,13 @@ final class EntryWindowSession {
     private(set) var title: String
     private(set) var isLoading = true
     private(set) var loadFailed = false
-
-    private(set) var player: AVPlayer?
-    private(set) var currentTime: Double = 0
-    private(set) var isPlaying = false
-    private(set) var currentSegmentID: TranscriptSegment.ID?
-    var rate: Double { didSet { applyRate() } }
-
-    var searchIsOpen = false
-    var searchFocusRequests = 0
-    var searchQuery: String = "" { didSet { scheduleMatchRecompute() } }
-    private(set) var matches: [TranscriptMatch] = []
-    private(set) var currentMatchIndex = 0
     var showsInfo = false
+
+    let playback = TranscriptPlayback()
+    let find: TranscriptFinder
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var playerURL: URL?
-    @ObservationIgnored private var timeObserver: Any?
-    @ObservationIgnored private var statusObserver: NSKeyValueObservation?
-    @ObservationIgnored private var matchesBySegment: [TranscriptSegment.ID: [TranscriptMatch]] = [:]
-    @ObservationIgnored private var searchDebounceTask: Task<Void, Never>?
-    @ObservationIgnored private(set) var matchesTask: Task<Void, Never>?
-    /// Runs the search off the main actor; a test swaps it to hold one scan open.
-    @ObservationIgnored var scanMatches: @Sendable (Transcript, String) async -> [TranscriptMatch] = { transcript, query in
-        await Task.detached { transcript.findMatches(query) }.value
-    }
-    /// A new query jumps to its first match even when a reload's scan supersedes the query's own.
-    @ObservationIgnored private var matchesResetPending = false
     @ObservationIgnored private(set) var appliedUpdatedAt: Date?
     private var appliedDurationSeconds: Double?
     /// Counts the bundle reads, so a test can tell a skipped reload from a silent one.
@@ -51,12 +29,15 @@ final class EntryWindowSession {
     init(entryID: LibraryEntry.ID, model: AppModel) {
         self.entryID = entryID
         self.model = model
-        let stored = model.defaults.object(forKey: SettingKey.playbackRate.rawValue) as? Double
-        self.rate = stored.flatMap { $0 > 0 ? $0 : nil } ?? SettingKey.playbackRate.defaultDouble
+        self.find = TranscriptFinder(clock: model.clock)
         // The title the main window's header and the bridge's displayTitle use, so a driver finds it by name.
         self.title = model.libraryEntry(id: entryID)
             .map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: model.showAITitles) }
             ?? String(localized: "Transcript")
+        playback.adoptRate(model.playbackRate)
+        playback.skipsSilences = { [weak model] in model?.skipSilences ?? false }
+        playback.onStartedPlaying = { [weak model] in model?.readAloud.mediaStartedPlaying() }
+        find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         load()
     }
 
@@ -174,15 +155,19 @@ final class EntryWindowSession {
         rebuildSegmentIndex()
         rebuildSideMaps()
         rebuildDerivations(storedWordCount: loaded.entry.wordCount)
-        refreshMatches()
+        playback.segments = transcript?.segments ?? []
+        playback.durationSeconds = durationSeconds
+        find.transcript = transcript
         let audioURL = loaded.document.audioURL
-        if let audioURL, player == nil || !keepingPlace || audioURL != playerURL {
-            installPlayer(for: audioURL)
+        if let audioURL, playback.player == nil || !keepingPlace || audioURL != playback.installedURL {
+            playback.install(url: audioURL)
         } else if audioURL == nil {
-            tearDownPlayer()
+            playback.tearDown()
         }
-        // A reload can move the segment under a standing clock; a first load has no clock to honour.
-        if keepingPlace { updateCurrentSegment(time: currentTime) }
+        // A reload can move the segment under a standing clock, unless the reader's selection still names one; a first load has no clock to honour.
+        if keepingPlace, !playback.segments.contains(where: { $0.id == playback.currentSegmentID }) {
+            playback.updateCurrentSegment(time: playback.currentTime)
+        }
     }
 
     private func markUnavailable() {
@@ -194,8 +179,10 @@ final class EntryWindowSession {
         rebuildSegmentIndex()
         rebuildSideMaps()
         rebuildDerivations(storedWordCount: nil)
-        refreshMatches()
-        tearDownPlayer()
+        playback.segments = []
+        playback.durationSeconds = 0
+        find.transcript = nil
+        playback.tearDown()
     }
 
     private func rebuildSegmentIndex() {
@@ -209,184 +196,8 @@ final class EntryWindowSession {
     func release() {
         loadTask?.cancel()
         loadTask = nil
-        searchDebounceTask?.cancel()
-        searchDebounceTask = nil
-        matchesTask?.cancel()
-        matchesTask = nil
-        tearDownPlayer()
-    }
-
-    private func tearDownPlayer() {
-        if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
-        timeObserver = nil
-        statusObserver?.invalidate()
-        statusObserver = nil
-        player?.pause()
-        player = nil
-        playerURL = nil
-        isPlaying = false
-    }
-
-    // MARK: - Playback
-
-    private func installPlayer(for url: URL) {
-        tearDownPlayer()
-        playerURL = url
-        let player = AVPlayer(url: url)
-        player.defaultRate = Float(rate)
-        self.player = player
-        let interval = CMTime(seconds: 0.2, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            let seconds = CMTimeGetSeconds(time)
-            MainActor.assumeIsolated { self?.clockAdvanced(to: seconds) }
-        }
-        statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            let playing = player.timeControlStatus == .playing
-            Task { @MainActor in
-                guard let self, self.isPlaying != playing else { return }
-                self.isPlaying = playing
-                if playing { self.model.readAloud.mediaStartedPlaying() }
-            }
-        }
-    }
-
-    private func clockAdvanced(to seconds: Double) {
-        guard seconds.isFinite else { return }
-        currentTime = seconds
-        updateCurrentSegment(time: seconds)
-    }
-
-    func togglePlayPause() {
-        guard let player else { return }
-        if player.timeControlStatus == .playing {
-            player.pause()
-            return
-        }
-        if AppModel.playbackIsAtEnd(current: currentTime, duration: durationSeconds) { scrub(to: 0) }
-        player.play()
-        player.rate = Float(rate)
-    }
-
-    /// Moves the window's clock even with no player behind it, so a media-less transcript still follows along.
-    func scrub(to seconds: Double) {
-        guard seconds.isFinite else { return }
-        let target = durationSeconds > 0 ? min(max(0, seconds), durationSeconds) : max(0, seconds)
-        currentTime = target
-        updateCurrentSegment(time: target)
-        player?.seek(to: CMTime(seconds: target, preferredTimescale: 600))
-    }
-
-    @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
-
-    /// A clicked row is already under the pointer; scrolling it to the centre would put the second click of a double click on another row.
-    func shouldScrollToCurrentSegment(_ id: TranscriptSegment.ID) -> Bool {
-        defer { clickedSegmentID = nil }
-        return id != clickedSegmentID
-    }
-
-    func seek(toSegment id: TranscriptSegment.ID) {
-        guard let segment = transcript?.segments.first(where: { $0.id == id }) else { return }
-        if id != currentSegmentID { clickedSegmentID = id }
-        scrub(to: segment.start)
-        player?.play()
-    }
-
-    func skip(by seconds: Double) {
-        scrub(to: currentTime + seconds)
-    }
-
-    private func applyRate() {
-        guard let player else { return }
-        player.defaultRate = Float(rate)
-        if player.timeControlStatus == .playing { player.rate = Float(rate) }
-    }
-
-    private func updateCurrentSegment(time: Double) {
-        let id = transcript?.segments.binarySearchSegment(coveringTime: time)?.id
-        if currentSegmentID != id { currentSegmentID = id }
-    }
-
-    // MARK: - Search
-
-    func toggleSearch() {
-        searchIsOpen.toggle()
-        if !searchIsOpen { searchQuery = "" }
-    }
-
-    /// What Edit › Find… does here, as in the main window: open the bar, or put the caret back in it.
-    func beginSearch() {
-        searchIsOpen = true
-        searchFocusRequests &+= 1
-    }
-
-    var currentMatch: TranscriptMatch? {
-        matches.indices.contains(currentMatchIndex) ? matches[currentMatchIndex] : nil
-    }
-
-    func matches(in segmentID: TranscriptSegment.ID) -> [TranscriptMatch] {
-        matchesBySegment[segmentID] ?? []
-    }
-
-    func goToNextMatch() {
-        guard !matches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex + 1) % matches.count
-        snapToCurrentMatch()
-    }
-
-    func goToPreviousMatch() {
-        guard !matches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex - 1 + matches.count) % matches.count
-        snapToCurrentMatch()
-    }
-
-    /// A keystroke must not scan the whole transcript: the scan follows the typing by ~150 ms.
-    private func scheduleMatchRecompute() {
-        searchDebounceTask?.cancel()
-        guard !searchQuery.isEmpty else {
-            recomputeMatches()
-            return
-        }
-        searchDebounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            self?.recomputeMatches()
-        }
-    }
-
-    private func recomputeMatches() {
-        matchesResetPending = true
-        refreshMatches()
-    }
-
-    /// Re-runs the standing query over a transcript that changed under it, keeping the reader's place in the list.
-    private func refreshMatches() {
-        matchesTask?.cancel()
-        guard let transcript, !searchQuery.isEmpty else {
-            matchesTask = nil
-            installMatches([])
-            return
-        }
-        let query = searchQuery
-        let scan = scanMatches
-        matchesTask = Task { [weak self] in
-            let found = await scan(transcript, query)
-            guard !Task.isCancelled else { return }
-            self?.installMatches(found)
-        }
-    }
-
-    private func installMatches(_ found: [TranscriptMatch]) {
-        let resets = matchesResetPending
-        matchesResetPending = false
-        matches = found
-        matchesBySegment = Dictionary(grouping: found, by: \.segmentID)
-        currentMatchIndex = resets ? 0 : min(currentMatchIndex, max(found.count - 1, 0))
-        if resets { snapToCurrentMatch() }
-    }
-
-    private func snapToCurrentMatch() {
-        guard let match = currentMatch else { return }
-        currentSegmentID = match.segmentID
+        find.cancelPendingScan()
+        playback.tearDown()
     }
 
     // MARK: - Copying

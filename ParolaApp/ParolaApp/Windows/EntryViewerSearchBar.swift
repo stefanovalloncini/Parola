@@ -2,7 +2,7 @@ import SwiftUI
 import ParolaCore
 
 struct EntryViewerSearchBar: View {
-    @Bindable var session: EntryWindowSession
+    @Bindable var find: TranscriptFinder
 
     @FocusState private var queryFocused: Bool
 
@@ -12,12 +12,12 @@ struct EntryViewerSearchBar: View {
                 Image(systemName: "magnifyingglass")
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.secondaryText)
-                TextField("Find", text: $session.searchQuery)
+                TextField("Find", text: $find.query)
                     .textFieldStyle(.plain)
                     .focused($queryFocused)
-                    .onSubmit { session.goToNextMatch() }
+                    .onSubmit { find.next() }
                     .axLeaf("TextField.Search")
-                if !session.searchQuery.isEmpty {
+                if !find.query.isEmpty {
                     Text(verbatim: matchSummary)
                         .font(DS.Font.mono)
                         .foregroundStyle(DS.Color.secondaryText)
@@ -26,26 +26,26 @@ struct EntryViewerSearchBar: View {
             }
 
             HStack(spacing: 0) {
-                Button { session.goToPreviousMatch() } label: {
+                Button { find.previous() } label: {
                     Image(systemName: "chevron.up")
                 }
                 .buttonStyle(GlyphButtonStyle(tinted: true))
-                .disabled(session.matches.isEmpty)
+                .disabled(find.matches.isEmpty)
                 .help("Previous match")
                 .accessibilityLabel("Previous match")
                 .axLeaf("Button.PreviousMatch")
 
-                Button { session.goToNextMatch() } label: {
+                Button { find.next() } label: {
                     Image(systemName: "chevron.down")
                 }
                 .buttonStyle(GlyphButtonStyle(tinted: true))
-                .disabled(session.matches.isEmpty)
+                .disabled(find.matches.isEmpty)
                 .help("Next match")
                 .accessibilityLabel("Next match")
                 .axLeaf("Button.NextMatch")
             }
 
-            Button { session.toggleSearch() } label: {
+            Button { find.toggle() } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(DS.Font.heading)
                     .foregroundStyle(DS.Color.secondaryText)
@@ -59,11 +59,11 @@ struct EntryViewerSearchBar: View {
         }
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.small)
-        .task(id: session.searchFocusRequests) { await $queryFocused.request() }
+        .task(id: find.focusRequests) { await $queryFocused.request() }
     }
 
     private var matchSummary: String {
-        if session.matches.isEmpty { return String(localized: "No matches") }
-        return String(localized: "\(session.currentMatchIndex + 1) of \(session.matches.count)")
+        if find.matches.isEmpty { return String(localized: "No matches") }
+        return String(localized: "\(find.currentMatchIndex + 1) of \(find.matches.count)")
     }
 }

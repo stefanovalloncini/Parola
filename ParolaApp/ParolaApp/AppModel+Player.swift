@@ -5,21 +5,92 @@ import ParolaCore
 
 extension AppModel {
 
-    func tearDownPlayer() {
-        if let obs = playerTimeObserver, let player {
-            player.removeTimeObserver(obs)
+    func wireTranscriptSurfaces() {
+        playback.skipsSilences = { [weak self] in self?.skipSilences ?? false }
+        playback.onStartedPlaying = { [weak self] in self?.readAloud.mediaStartedPlaying() }
+        playback.onSelectionChanged = { [weak self] in
+            guard let self, let pending = pendingSegmentEditID, pending != playback.currentSegmentID else { return }
+            pendingSegmentEditID = nil
         }
-        playerTimeObserver = nil
-        timeControlObserver?.invalidate()
-        timeControlObserver = nil
-        player?.pause()
-        player = nil
+        playback.onRateChanged = { [weak self] rate in self?.playbackRate = rate }
+        find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
+        find.onQueryScanned = { [weak self] query in
+            guard let self, lastFindQuery != query else { return }
+            lastFindQuery = query
+        }
+    }
+
+    // MARK: - The main window's playback, kept under the names the app and its tests know
+
+    var player: AVPlayer? {
+        get { playback.player }
+        set { playback.player = newValue }
+    }
+
+    var currentTimeSeconds: Double {
+        get { playback.currentTime }
+        set { playback.currentTime = newValue }
+    }
+
+    var isPlaying: Bool {
+        get { playback.isPlaying }
+        set { playback.isPlaying = newValue }
+    }
+
+    var currentSegmentID: TranscriptSegment.ID? {
+        get { playback.currentSegmentID }
+        set { playback.currentSegmentID = newValue }
+    }
+
+    var currentWordID: WordTiming.ID? {
+        get { playback.currentWordID }
+        set { playback.currentWordID = newValue }
+    }
+
+    /// A segment a search result asked the transcript to open on. The write lands before the route
+    /// builds the transcript view, so the view scrolls to this on appear; it holds the selection
+    /// against the player's ticks until playback starts.
+    var pendingRevealSegmentID: TranscriptSegment.ID? {
+        get { playback.pendingRevealSegmentID }
+        set { playback.pendingRevealSegmentID = newValue }
+    }
+
+    var currentSegmentIndex: Int? {
+        get { playback.currentSegmentIndex }
+        set { playback.currentSegmentIndex = newValue }
+    }
+
+    /// What the menus read, so a playing transcript's segment ticks don't redraw them.
+    var hasCurrentSegment: Bool { playback.hasCurrentSegment }
+
+    func togglePlayPause() { playback.togglePlayPause() }
+
+    func seekPlayer(to seconds: Double, precise: Bool = true) { playback.seek(to: seconds, precise: precise) }
+
+    func seek(to segment: TranscriptSegment) { playback.play(from: segment) }
+
+    func seekTo(seconds: Double) { playback.seekAndPlay(seconds: seconds) }
+
+    func seekToSegment(id: TranscriptSegment.ID) { playback.chooseSegment(id: id) }
+
+    func skip(by seconds: Double) { playback.skip(by: seconds) }
+
+    func stepSegment(forward: Bool) { playback.step(forward: forward) }
+
+    func updateCurrentSegment(time: Double) { playback.updateCurrentSegment(time: time) }
+
+    func maybeSkipSilence(currentTime: Double) { playback.maybeSkipSilence(currentTime: currentTime) }
+
+    func applyPlaybackRate(_ rate: Double) { playback.setRate(rate) }
+
+    func chooseSegment(_ segment: TranscriptSegment) { playback.choose(segment) }
+
+    // MARK: - What only the main window does around its player
+
+    func tearDownPlayer() {
+        playback.tearDown()
+        playback.resetPosition()
         hasVideo = false
-        currentTimeSeconds = 0
-        isPlaying = false
-        currentSegmentID = nil
-        pendingRevealSegmentID = nil
-        currentWordID = nil
         mediaDurationSeconds = nil
         transcriptMatchesLoadedMedia = false
     }
@@ -57,26 +128,9 @@ extension AppModel {
 
     func installPlayer(for url: URL) {
         tearDownPlayer()
-        let p = AVPlayer(url: url)
-        player = p
+        playback.install(url: url)
         playerInstallToken &+= 1
         let token = playerInstallToken
-        let interval = CMTime(seconds: 0.2, preferredTimescale: 600)
-        playerTimeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            let seconds = CMTimeGetSeconds(time)
-            MainActor.assumeIsolated {
-                self?.currentTimeSeconds = seconds
-                self?.updateCurrentSegment(time: seconds)
-                self?.maybeSkipSilence(currentTime: seconds)
-            }
-        }
-        timeControlObserver = p.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            let playing = player.timeControlStatus == .playing
-            Task { @MainActor in
-                guard let self, self.isPlaying != playing else { return }
-                self.isPlaying = playing
-            }
-        }
         Task { [weak self] in
             // An asset load on an unreachable file parks a work-queue thread that no cancel
             // reaches, so the wait is bounded and the thread abandoned on expiry.
@@ -113,7 +167,7 @@ extension AppModel {
         installPlayer(for: url)
         if matchedMedia { adoptLoadedMediaDuration() }
         if position > 0 { seekPlayer(to: position) }
-        if wasPlaying { player?.play() }
+        if wasPlaying { playback.play() }
     }
 
     /// Re-points playback at a finished run's own audio: an entry opened mid-run leaves the player on the entry's file.
@@ -123,184 +177,12 @@ extension AppModel {
         installPlayer(for: url)
     }
 
-    func applyPlaybackRate(_ rate: Double) {
-        guard let player else { return }
-        player.defaultRate = Float(rate)
-        if player.timeControlStatus == .playing { player.rate = Float(rate) }
-    }
-
-    func updateCurrentSegment(time: Double) {
-        guard let segments = transcript?.segments else { return }
-        // A reveal owns the selection until playback starts: the player's first tick lands after it,
-        // covers t = 0, and would drag a transcript opened at a search hit back to the top.
-        if pendingRevealSegmentID != nil {
-            guard player?.timeControlStatus == .playing else { return }
-            pendingRevealSegmentID = nil
-        }
-        let matchIndex = cachedOrSearchedIndex(in: segments, coveringTime: time)
-        currentSegmentIndex = matchIndex
-        let match = matchIndex.map { segments[$0] }
-        if currentSegmentID != match?.id {
-            currentSegmentID = match?.id
-        }
-        let newWordID = match?.word(at: time)?.id
-        if currentWordID != newWordID {
-            currentWordID = newWordID
-        }
-    }
-
-    private func cachedOrSearchedIndex(in segments: [TranscriptSegment], coveringTime time: Double) -> Int? {
-        if let idx = currentSegmentIndex,
-           segments.indices.contains(idx),
-           segments[idx].id == currentSegmentID,
-           time >= segments[idx].start, time <= segments[idx].end {
-            return idx
-        }
-        // Externally-set currentSegmentID (find navigation, deep links) has no cached index yet;
-        // honor its stickiness once, then the index fast path takes over.
-        if let cached = currentSegmentID,
-           let idx = segments.firstIndex(where: { $0.id == cached }),
-           time >= segments[idx].start, time <= segments[idx].end {
-            return idx
-        }
-        return segments.binarySearchSegmentIndex(coveringTime: time)
-    }
-
-    /// Every seek the user asks for lands here: it hands the selection back from a reveal first, so
-    /// the highlight follows a scrub made without pressing play. `precise` is false for the scrubber,
-    /// which reads better with the tolerance AVPlayer picks.
-    func seekPlayer(to seconds: Double, precise: Bool = true) {
-        guard seconds.isFinite else { return }
-        let target = max(0, seconds)
-        pendingRevealSegmentID = nil
-        currentTimeSeconds = target
-        updateCurrentSegment(time: target)
-        guard let player else { return }
-        let time = CMTime(seconds: target, preferredTimescale: 600)
-        if precise {
-            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
-        } else {
-            player.seek(to: time)
-        }
-    }
-
-    func seek(to segment: TranscriptSegment) {
-        guard let player else { return }
-        seekPlayer(to: segment.start)
-        player.play()
-    }
-
     func seekTo(chapter: Chapter) {
-        guard let player else { return }
-        seekPlayer(to: chapter.start)
-        player.play()
+        playback.seekAndPlay(seconds: chapter.start)
     }
 
     func handleAppResignedActive() {
-        guard pausePlayerOnAppHidden,
-              let player,
-              player.timeControlStatus == .playing else {
-            return
-        }
-        player.pause()
-    }
-
-    func maybeSkipSilence(currentTime: Double) {
-        guard skipSilences,
-              let player,
-              player.timeControlStatus == .playing,
-              let segments = transcript?.segments,
-              let target = Self.silenceSkipTarget(
-                  at: currentTime,
-                  in: segments,
-                  duration: transcript?.durationSeconds ?? 0
-              ) else {
-            return
-        }
-        seekPlayer(to: target)
-    }
-
-    /// Where Skip silences seeks from a gap of at least `minimumGap`: just before the next segment, or the end after the last; nil inside speech.
-    static func silenceSkipTarget(
-        at time: Double,
-        in segments: [TranscriptSegment],
-        duration: Double,
-        minimumGap: Double = 0.5,
-        lead: Double = 0.1
-    ) -> Double? {
-        var spokenUntil: Double?
-        var next: TranscriptSegment?
-        for segment in segments {
-            if segment.start > time {
-                next = segment
-                break
-            }
-            spokenUntil = max(spokenUntil ?? segment.end, segment.end)
-        }
-        if let spokenUntil, spokenUntil >= time { return nil }
-        let silenceStart = spokenUntil ?? 0
-        let silenceEnd: Double
-        let target: Double
-        if let next {
-            silenceEnd = next.start
-            target = max(silenceStart, next.start - lead)
-        } else {
-            guard spokenUntil != nil, duration > 0 else { return nil }
-            silenceEnd = duration
-            target = duration
-        }
-        guard silenceEnd - silenceStart >= minimumGap, target - time > 0.05 else { return nil }
-        return target
-    }
-
-    func seekTo(seconds: Double) {
-        guard let player, seconds.isFinite else { return }
-        seekPlayer(to: seconds)
-        player.play()
-    }
-
-    static func skipTarget(current: Double, by delta: Double) -> Double {
-        max(0, current + delta)
-    }
-
-    func togglePlayPause() {
-        guard let player else { return }
-        if player.timeControlStatus == .playing {
-            player.pause()
-            return
-        }
-        if Self.playbackIsAtEnd(current: currentTimeSeconds, duration: transcript?.durationSeconds ?? 0) {
-            seekPlayer(to: 0, precise: false)
-        }
-        player.play()
-    }
-
-    // The time label rounds to whole seconds, so it reads the end from half a second before the real end.
-    static func playbackIsAtEnd(current: Double, duration: Double) -> Bool {
-        guard duration > 0 else { return false }
-        return current >= duration - 0.05 || current.rounded() >= duration.rounded()
-    }
-
-    func skip(by seconds: Double) {
-        guard let player else { return }
-        let current = CMTimeGetSeconds(player.currentTime())
-        guard current.isFinite else { return }
-        seekPlayer(to: Self.skipTarget(current: current, by: seconds))
-    }
-
-    /// Next or previous from the playing segment; past either end, or with none playing, it starts from the first.
-    func stepSegment(forward: Bool) {
-        guard let segments = transcript?.segments, let first = segments.first else { return }
-        guard let current = currentSegmentID, let index = segments.firstIndex(where: { $0.id == current }) else {
-            seek(to: first)
-            return
-        }
-        let target = index + (forward ? 1 : -1)
-        seek(to: segments.indices.contains(target) ? segments[target] : first)
-    }
-
-    func seekToSegment(id: TranscriptSegment.ID) {
-        guard player != nil, let seg = transcript?.segments.first(where: { $0.id == id }) else { return }
-        seek(to: seg)
+        guard pausePlayerOnAppHidden else { return }
+        playback.pauseIfPlaying()
     }
 }

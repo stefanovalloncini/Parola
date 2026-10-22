@@ -94,7 +94,7 @@ struct OwnPlayerPauseTests {
             model, texts: ["alpha"], speakers: [nil], audio: try EntryWindowTestSupport.silentAudioFile()
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let windowPlayer = try #require(session.player)
+        let windowPlayer = try #require(session.playback.player)
         let ids = Set(model.ownPlayers().map(\.id))
         #expect(ids.count == 2)
         #expect(ids.contains(ObjectIdentifier(windowPlayer)))

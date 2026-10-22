@@ -29,7 +29,7 @@ struct EntryViewerHeader: View {
             Spacer(minLength: DS.Spacing.small)
 
             HStack(spacing: 0) {
-                Button { session.toggleSearch() } label: {
+                Button { session.find.toggle() } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .buttonStyle(GlyphButtonStyle(tinted: true))

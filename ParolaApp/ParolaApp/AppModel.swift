@@ -169,7 +169,9 @@ final class AppModel {
             transcriptMatchesLoadedMedia = false
             if transcript == nil, promptOutput != nil { promptOutput = nil }
             if transcript == nil, !inspectorOutline.isEmpty { inspectorOutline = [] }
-            currentSegmentIndex = nil
+            playback.segments = transcript?.segments ?? []
+            let duration = transcript?.durationSeconds ?? 0
+            if playback.durationSeconds != duration { playback.durationSeconds = duration }
             if !Self.sameText(oldValue, transcript) {
                 cachedTranscriptText = nil
                 transcriptTextVersion &+= 1
@@ -179,7 +181,7 @@ final class AppModel {
             if hasTranscript != (transcript != nil) { hasTranscript = transcript != nil }
             if hasTranslation != (transcript?.translation != nil) { hasTranslation = transcript?.translation != nil }
             transcriptVersion &+= 1
-            if findIsOpen { scheduleRecomputeMatches() }
+            find.transcript = transcript
         }
     }
     /// Menu enablement reads this instead of the transcript itself, so a segment edit doesn't rebuild the whole command tree.
@@ -229,25 +231,11 @@ final class AppModel {
     @ObservationIgnored var batchImportTask: Task<Void, Never>?
     /// A run the user stopped does not ring when its queue unwinds. Cleared when a wave starts.
     @ObservationIgnored var batchRunCancelled = false
-    var currentSegmentID: TranscriptSegment.ID? {
-        didSet {
-            if hasCurrentSegment != (currentSegmentID != nil) { hasCurrentSegment = currentSegmentID != nil }
-            if let pending = pendingSegmentEditID, pending != currentSegmentID { pendingSegmentEditID = nil }
-        }
-    }
     /// Transcript ▸ Edit Segment names its segment here; the card opens its field when it shows, then clears it.
     var pendingSegmentEditID: TranscriptSegment.ID?
-    /// What the menus read, so a playing transcript's segment ticks don't redraw them.
-    private(set) var hasCurrentSegment = false
-    /// A segment a search result asked the transcript to open on. The write lands before the route
-    /// builds the transcript view, so the view scrolls to this on appear rather than watching
-    /// `currentSegmentID`; it holds the selection against the player's ticks until playback starts.
-    var pendingRevealSegmentID: TranscriptSegment.ID?
-    var currentWordID: WordTiming.ID?
     var editingSegmentNote: SegmentNoteTarget?
-    // Playback-tick cache: index of currentSegmentID in transcript.segments, so the 5 Hz tick
-    // validates in O(1) instead of scanning. Nil'd whenever the transcript is replaced.
-    @ObservationIgnored var currentSegmentIndex: Int?
+    @ObservationIgnored let playback = TranscriptPlayback()
+    @ObservationIgnored let find: TranscriptFinder
 
     var liveSegments: [TranscriptSegment] = []
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
@@ -516,6 +504,13 @@ final class AppModel {
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
     var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
+    var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
+        didSet {
+            guard playbackRate != oldValue else { return }
+            defaults.set(playbackRate, for: .playbackRate)
+            playback.adoptRate(playbackRate)
+        }
+    }
     var pausePlayerOnAppHidden: Bool = SettingKey.pausePlayerOnAppHidden.defaultBool { didSet { defaults.set(pausePlayerOnAppHidden, for: .pausePlayerOnAppHidden) } }
     var markdownTimestamps: Bool = SettingKey.markdownTimestamps.defaultBool { didSet { defaults.set(markdownTimestamps, for: .markdownTimestamps) } }
     var txtExportTimestamps: Bool = SettingKey.txtExportTimestamps.defaultBool { didSet { defaults.set(txtExportTimestamps, for: .txtExportTimestamps) } }
@@ -806,9 +801,6 @@ final class AppModel {
     var exportPresets: [ExportPreset] = ExportPreset.builtIns { didSet { saveExportPresets() } }
     var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
 
-    var findIsOpen: Bool = false
-    /// Bumped by Edit › Find…; the find bar watches the count, so a second ⌘F puts the caret back too.
-    var findFocusRequests: Int = 0
     /// Bumped by Edit › Find… while Chat shows; the chat pane opens its message filter on each.
     var chatSearchRequests: Int = 0
     /// Bumped by the Transcript menu and the title's Rename…; the transcript page opens the matching popover or alert on each.
@@ -816,22 +808,6 @@ final class AppModel {
     var renameRequests: Int = 0
     /// The section the inspector scrolls to once it shows; it clears the request when it has.
     var inspectorReveal: InspectorAnchor?
-    /// Bumped by every replacement, so the find bar lets go of its field and the next ⌘Z reaches the transcript.
-    var findReplacements: Int = 0
-    var findQuery: String = "" { didSet { scheduleRecomputeMatches() } }
-    var findCaseSensitive: Bool = false { didSet { scheduleRecomputeMatches() } }
-    var findWholeWords: Bool = false { didSet { scheduleRecomputeMatches() } }
-    var findReplacement: String = ""
-    var matches: [TranscriptMatch] = [] {
-        didSet {
-            rebuildMatchesIndex()
-            if hasMatches != !matches.isEmpty { hasMatches = !matches.isEmpty }
-        }
-    }
-    private(set) var hasMatches: Bool = false
-    @ObservationIgnored var matchesBySegment: [Int: [TranscriptMatch]] = [:]
-    var currentMatchIndex: Int = 0
-    @ObservationIgnored var matchesDebounce: Task<Void, Never>?
 
     var inputDeviceUID: String = SettingKey.inputDeviceUID.defaultString { didSet { defaults.set(inputDeviceUID, for: .inputDeviceUID) } }
 
@@ -965,14 +941,7 @@ final class AppModel {
     }
     var sourceFileURL: URL?
 
-    var player: AVPlayer?
     var hasVideo: Bool = false
-    var currentTimeSeconds: Double = 0
-    var isPlaying: Bool = false {
-        didSet { if isPlaying, !oldValue { readAloud.mediaStartedPlaying() } }
-    }
-    @ObservationIgnored var playerTimeObserver: Any?
-    @ObservationIgnored var timeControlObserver: NSKeyValueObservation?
     @ObservationIgnored var playerInstallToken: Int = 0
     /// Length of the media the player holds, from the asset or a probe of the file being transcribed.
     @ObservationIgnored var mediaDurationSeconds: Double?
@@ -1362,6 +1331,8 @@ final class AppModel {
         self.showSubtitleQC = defaults.bool(.showSubtitleQC)
         self.translationSideBySide = defaults.bool(.translationSideBySide)
         self.skipSilences = defaults.bool(.skipSilences)
+        let storedPlaybackRate = defaults.double(.playbackRate)
+        self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble
         self.pausePlayerOnAppHidden = defaults.bool(.pausePlayerOnAppHidden)
         self.markdownTimestamps = defaults.bool(.markdownTimestamps)
         self.txtExportTimestamps = defaults.bool(.txtExportTimestamps)
@@ -2032,7 +2003,7 @@ final class AppModel {
     )
 
     func ownPlayers() -> [PlayerHandle] {
-        let windowPlayers = entryWindows.sessions.values.compactMap(\.player)
+        let windowPlayers = entryWindows.sessions.values.compactMap(\.playback.player)
         return ([player].compactMap { $0 } + windowPlayers).map(PlayerHandle.init)
     }
 
@@ -2348,7 +2319,7 @@ final class AppModel {
     func cancelAllTasks() {
         cancelRecordingCountdown()
         batchTask?.cancel(); batchTask = nil
-        matchesDebounce?.cancel(); matchesDebounce = nil
+        find.cancelPendingScan()
         watchesSilence = false
         cancelRecordingAutoStop()
         recordingWatchTask?.cancel(); recordingWatchTask = nil
@@ -2515,6 +2486,7 @@ final class AppModel {
         self.linkFetcher = bootstrap.linkFetcher ?? YtDlpLinkFetcher(features: features)
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
+        self.find = TranscriptFinder(clock: bootstrap.clock)
         self.fileReadDeadline = bootstrap.fileReadDeadline
         self.library = LibraryStore(libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL)
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
@@ -2543,6 +2515,7 @@ final class AppModel {
         isReloadingSettings = true
         readPersistedSettings()
         isReloadingSettings = false
+        wireTranscriptSurfaces()
         applyTheme()
         loadAutoExportRules()
         loadAIServices()
@@ -6250,28 +6223,21 @@ final class AppModel {
     // MARK: - Find & replace
 
     func toggleFind() {
-        findIsOpen.toggle()
-        if findIsOpen {
-            if findQuery.isEmpty, !lastFindQuery.isEmpty {
-                findQuery = lastFindQuery
-            }
-        } else {
-            closeFind()
+        find.toggle()
+        if find.isOpen, find.query.isEmpty, !lastFindQuery.isEmpty {
+            find.query = lastFindQuery
         }
     }
 
     /// The query belongs to the transcript it was typed against, so a new entry starts with Find shut.
     func closeFind() {
-        findIsOpen = false
-        findQuery = ""
-        matches = []
-        currentMatchIndex = 0
+        find.close()
     }
 
-    /// Opens Find on `word`. Order matters: a query set while Find is closed is discarded by the recompute.
+    /// Opens Find on `word`. Order matters: a query set while Find is closed is discarded by the rescan.
     func findWord(_ word: String) {
-        if !findIsOpen { toggleFind() }
-        findQuery = word
+        if !find.isOpen { toggleFind() }
+        find.query = word
     }
 
     // MARK: - Project document

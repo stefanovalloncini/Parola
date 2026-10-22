@@ -51,7 +51,6 @@ struct PlaybackSkipButton: View {
 
 struct MediaBar: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(SettingKey.playbackRate.rawValue, store: DefaultsStore.current) private var playbackRate: Double = SettingKey.playbackRate.defaultDouble
     @State private var scrubbingTo: Double?
 
     var body: some View {
@@ -68,10 +67,6 @@ struct MediaBar: View {
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.small)
         .chromeSurface()
-        .onAppear { applyRate() }
-        .onChange(of: model.isPlaying) { _, playing in
-            if playing { applyRate() }
-        }
     }
 
     private var transport: some View {
@@ -80,7 +75,7 @@ struct MediaBar: View {
                 .accessibilityIdentifier("transcript.player.skipBack")
                 .axLeaf("MediaBar.Button.SkipBack")
 
-            Button(action: togglePlayPause) {
+            Button { model.togglePlayPause() } label: {
                 Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                     .font(DS.Font.bodyStrong)
                     .foregroundStyle(DS.Color.onAccent)
@@ -125,10 +120,9 @@ struct MediaBar: View {
         Menu {
             ForEach(PlaybackSpeed.all, id: \.self) { s in
                 Button {
-                    playbackRate = s
-                    applyRate()
+                    model.playback.setRate(s)
                 } label: {
-                    if abs(s - playbackRate) < 0.001 {
+                    if abs(s - model.playback.rate) < 0.001 {
                         Label(speedLabel(s), systemImage: "checkmark")
                     } else {
                         Text(speedLabel(s))
@@ -137,7 +131,7 @@ struct MediaBar: View {
             }
         } label: {
             HStack(spacing: 3) {
-                Text(speedLabel(playbackRate))
+                Text(speedLabel(model.playback.rate))
                     .monospacedDigit()
                 Image(systemName: "chevron.down")
                     .font(DS.Font.caption)
@@ -149,21 +143,9 @@ struct MediaBar: View {
         .fixedSize()
         .help("Playback speed")
         .accessibilityLabel("Playback speed")
-        .accessibilityValue(speedLabel(playbackRate))
+        .accessibilityValue(speedLabel(model.playback.rate))
         .accessibilityIdentifier("transcript.player.speed")
         .axLeaf("MediaBar.Menu.Speed")
-    }
-
-    private func togglePlayPause() {
-        let wasPlaying = model.player?.timeControlStatus == .playing
-        model.togglePlayPause()
-        if !wasPlaying {
-            applyRate()
-        }
-    }
-
-    private func applyRate() {
-        model.applyPlaybackRate(playbackRate)
     }
 
     private func speedLabel(_ value: Double) -> String {

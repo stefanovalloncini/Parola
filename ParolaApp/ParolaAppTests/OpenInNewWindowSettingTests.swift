@@ -216,13 +216,13 @@ struct OpenInNewWindowSettingTests {
 
         model.beginFind()
 
-        #expect(session.searchIsOpen)
+        #expect(session.find.isOpen)
         #expect(model.findIsOpen == false)
 
-        let requests = session.searchFocusRequests
+        let requests = session.find.focusRequests
         model.beginFind()
-        #expect(session.searchIsOpen, "a second ⌘F keeps the viewer's bar open, as in the main window")
-        #expect(session.searchFocusRequests == requests &+ 1)
+        #expect(session.find.isOpen, "a second ⌘F keeps the viewer's bar open, as in the main window")
+        #expect(session.find.focusRequests == requests &+ 1)
 
         model.entryWindowKeyChanged(entry.id, isKey: false)
         model.beginFind()

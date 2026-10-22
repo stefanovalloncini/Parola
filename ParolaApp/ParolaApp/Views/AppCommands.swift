@@ -312,7 +312,6 @@ struct EditCommands: View {
 
 struct PlaybackCommands: View {
     @Bindable var model: AppModel
-    @AppStorage(SettingKey.playbackRate.rawValue, store: DefaultsStore.current) private var mainRate: Double = SettingKey.playbackRate.defaultDouble
 
     var body: some View {
         Button(model.keyWindowIsPlaying ? "Pause" : "Play") { model.togglePlayPauseInKeyWindow() }
@@ -373,15 +372,8 @@ struct PlaybackCommands: View {
 
     private var rate: Binding<Double> {
         Binding(
-            get: { model.keyViewerSession?.rate ?? mainRate },
-            set: { speed in
-                if let session = model.keyViewerSession {
-                    session.rate = speed
-                } else {
-                    mainRate = speed
-                    model.applyPlaybackRate(speed)
-                }
-            }
+            get: { (model.keyViewerSession?.playback ?? model.playback).rate },
+            set: { (model.keyViewerSession?.playback ?? model.playback).setRate($0) }
         )
     }
 }

@@ -173,11 +173,11 @@ struct FindAndReplaceTests {
         try #require(model.matches.count == 2)
 
         model.replaceCurrentMatch()
-        #expect(model.matchesDebounce?.isCancelled ?? true)
+        #expect(model.find.debounce?.isCancelled ?? true)
         #expect(model.matches.count == 1)
 
         model.replaceAllMatches()
-        #expect(model.matchesDebounce?.isCancelled ?? true)
+        #expect(model.find.debounce?.isCancelled ?? true)
         #expect(model.matches.isEmpty)
     }
 

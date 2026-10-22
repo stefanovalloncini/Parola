@@ -78,15 +78,6 @@ extension AppModel {
         applyTranscriptEdit(t, actionName: String(localized: "Edit Segment"))
     }
 
-    /// A click plays from the segment when there is audio; without it, the click still chooses the segment for the menus.
-    func chooseSegment(_ segment: TranscriptSegment) {
-        if player != nil {
-            seek(to: segment)
-        } else {
-            currentSegmentID = segment.id
-        }
-    }
-
     private var focusedSegment: TranscriptSegment? {
         guard let id = focusedSegmentIDForCommands else { return nil }
         return transcript?.segments.first { $0.id == id }

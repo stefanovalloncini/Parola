@@ -33,16 +33,16 @@ struct EntryViewerSegments: View {
                     ForEach(session.visibleSegments) { segment in
                         EntryViewerSegmentRow(
                             segment: segment,
-                            isCurrent: session.currentSegmentID == segment.id,
+                            isCurrent: session.playback.currentSegmentID == segment.id,
                             isFavorite: session.isFavorite(segment.id),
                             speakerColorIndex: segment.speaker.flatMap { session.speakerColorIndices[$0] },
                             translation: session.translations[segment.id],
                             sideBySide: model.translationSideBySide,
-                            matches: session.matches(in: segment.id),
-                            currentMatchID: session.currentMatch?.id,
+                            matches: session.find.matches(in: segment.id),
+                            currentMatchID: session.find.currentMatch?.id,
                             monospacedTimestamps: model.monospacedTimestamps,
                             themeRevision: themeRevision,
-                            onSeek: { session.seek(toSegment: segment.id) },
+                            onSeek: { session.playback.chooseSegment(id: segment.id) },
                             onEditAttempt: onEditAttempt
                         )
                         .id(segment.id)
@@ -55,8 +55,8 @@ struct EntryViewerSegments: View {
             }
             // The window deliberately ignores model.favoritesOnly: a filter set in the main pane is
             // a transient view of that pane, not of a transcript opened in its own window.
-            .onChange(of: session.currentSegmentID) { _, id in
-                guard let id, session.shouldScrollToCurrentSegment(id) else { return }
+            .onChange(of: session.playback.currentSegmentID) { _, id in
+                guard let id, session.playback.shouldScrollToCurrentSegment(id) else { return }
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .center) }
             }
         }

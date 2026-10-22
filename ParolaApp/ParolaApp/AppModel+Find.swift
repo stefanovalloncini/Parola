@@ -4,44 +4,61 @@ import ParolaCore
 
 extension AppModel {
 
-    func scheduleRecomputeMatches() {
-        matchesDebounce?.cancel()
-        guard findIsOpen, let transcript else {
-            applyMatches([])
-            return
-        }
-        let clock = clock
-        let query = findQuery
-        let caseSensitive = findCaseSensitive
-        let wholeWords = findWholeWords
-        matchesDebounce = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(150), clock: clock)
-            guard !Task.isCancelled else { return }
-            if !query.isEmpty { self?.lastFindQuery = query }
-            let result = await Task.detached {
-                transcript.findMatches(query, caseSensitive: caseSensitive, wholeWords: wholeWords)
-            }.value
-            guard !Task.isCancelled else { return }
-            self?.applyMatches(result)
-        }
+    // MARK: - The main window's Find, kept under the names the app and its tests know
+
+    var findIsOpen: Bool {
+        get { find.isOpen }
+        set { find.isOpen = newValue }
     }
 
-    /// Scans now and drops the debounced scan an edit's `transcript` write just queued, so a Replace scans once.
-    func recomputeMatches() {
-        matchesDebounce?.cancel()
-        guard findIsOpen, let transcript else {
-            applyMatches([])
-            return
-        }
-        if !findQuery.isEmpty, lastFindQuery != findQuery { lastFindQuery = findQuery }
-        applyMatches(transcript.findMatches(findQuery, caseSensitive: findCaseSensitive, wholeWords: findWholeWords))
+    var findQuery: String {
+        get { find.query }
+        set { find.query = newValue }
     }
 
-    private func applyMatches(_ result: [TranscriptMatch]) {
-        matches = result
-        currentMatchIndex = min(currentMatchIndex, max(matches.count - 1, 0))
-        snapToCurrentMatch()
+    var findCaseSensitive: Bool {
+        get { find.caseSensitive }
+        set { find.caseSensitive = newValue }
     }
+
+    var findWholeWords: Bool {
+        get { find.wholeWords }
+        set { find.wholeWords = newValue }
+    }
+
+    var findReplacement: String {
+        get { find.replacement }
+        set { find.replacement = newValue }
+    }
+
+    var matches: [TranscriptMatch] { find.matches }
+
+    var currentMatchIndex: Int {
+        get { find.currentMatchIndex }
+        set { find.currentMatchIndex = newValue }
+    }
+
+    var currentMatch: TranscriptMatch? { find.currentMatch }
+
+    var hasMatches: Bool { find.hasMatches }
+
+    /// Counts Edit › Find…; the find bar watches it, so a second ⌘F puts the caret back too.
+    var findFocusRequests: Int { find.focusRequests }
+
+    /// Counts every replacement, so the find bar lets go of its field and the next ⌘Z reaches the transcript.
+    var findReplacements: Int { find.replacementCount }
+
+    func match(in segmentID: TranscriptSegment.ID) -> [TranscriptMatch] { find.matches(in: segmentID) }
+
+    func goToNextMatch() { find.next() }
+
+    func goToPreviousMatch() { find.previous() }
+
+    func scheduleRecomputeMatches() { find.scheduleRescan(startingOver: false) }
+
+    func recomputeMatches() { find.rescanNow() }
+
+    // MARK: - What only the main window does with Find
 
     /// The index matches tokens, not substrings, so the jump stands alone and Find opens only on a query a segment holds.
     func revealInTranscript(_ query: String, at firstHit: LibrarySearchIndex.Match.FirstHit? = nil) {
@@ -51,9 +68,9 @@ extension AppModel {
             pendingRevealSegmentID = id
         }
         guard Self.transcriptHasMatch(query, caseSensitive: findCaseSensitive, wholeWords: findWholeWords, in: transcript.segments) else { return }
-        findIsOpen = true
-        // The 150 ms recompute this starts re-snaps the selection to the first Find match.
-        if findQuery == query { scheduleRecomputeMatches() } else { findQuery = query }
+        find.open()
+        // The 150 ms rescan this starts re-selects the first Find match.
+        if findQuery == query { find.scheduleRescan(startingOver: true) } else { findQuery = query }
     }
 
     /// Stops at the first hit instead of collecting every one, so a Find-closed jump doesn't rescan the whole transcript twice.
@@ -85,27 +102,14 @@ extension AppModel {
         return low > 0 ? segments[low - 1].id : nil
     }
 
-    func goToNextMatch() {
-        guard !matches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex + 1) % matches.count
-        snapToCurrentMatch()
-    }
-
-    func goToPreviousMatch() {
-        guard !matches.isEmpty else { return }
-        currentMatchIndex = (currentMatchIndex - 1 + matches.count) % matches.count
-        snapToCurrentMatch()
-    }
-
     func replaceCurrentMatch() {
-        guard let transcript, !matches.isEmpty else { return }
-        let match = matches[currentMatchIndex]
+        guard let transcript, let match = find.currentMatch else { return }
         applyTranscriptEdit(
             transcript.applying(replacement: findReplacement, to: match),
             actionName: String(localized: "Replace")
         )
-        recomputeMatches()
-        findReplacements &+= 1
+        find.rescanNow(selecting: true)
+        find.noteReplacement()
     }
 
     func replaceAllMatches() {
@@ -114,26 +118,7 @@ extension AppModel {
             transcript.replacingAll(findQuery, with: findReplacement, caseSensitive: findCaseSensitive, wholeWords: findWholeWords),
             actionName: String(localized: "Replace All")
         )
-        recomputeMatches()
-        findReplacements &+= 1
-    }
-
-    private func snapToCurrentMatch() {
-        guard !matches.isEmpty else { return }
-        let id = matches[currentMatchIndex].segmentID
-        currentSegmentID = id
-    }
-
-    func match(in segmentID: TranscriptSegment.ID) -> [TranscriptMatch] {
-        matchesBySegment[segmentID] ?? []
-    }
-
-    var currentMatch: TranscriptMatch? {
-        guard !matches.isEmpty else { return nil }
-        return matches[currentMatchIndex]
-    }
-
-    func rebuildMatchesIndex() {
-        matchesBySegment = Dictionary(grouping: matches, by: \.segmentID)
+        find.rescanNow(selecting: true)
+        find.noteReplacement()
     }
 }

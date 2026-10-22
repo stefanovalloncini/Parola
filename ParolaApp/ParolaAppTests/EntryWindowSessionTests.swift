@@ -93,15 +93,16 @@ struct EntryWindowSessionTests {
         let a = await EntryWindowTestSupport.openSession(model, first)
         let b = await EntryWindowTestSupport.openSession(model, second)
 
-        a.scrub(to: 1.5)
-        a.searchQuery = "alpha"
-        let matchesReachedTwo = await waitUntil { a.matches.count == 2 }
+        a.playback.seek(to: 1.5)
+        a.find.open()
+        a.find.query = "alpha"
+        let matchesReachedTwo = await waitUntil { a.find.matches.count == 2 }
         #expect(matchesReachedTwo)
 
-        #expect(a.currentTime == 1.5)
-        #expect(b.currentTime == 0)
-        #expect(a.matches.count == 2)
-        #expect(b.matches.isEmpty)
+        #expect(a.playback.currentTime == 1.5)
+        #expect(b.playback.currentTime == 0)
+        #expect(a.find.matches.count == 2)
+        #expect(b.find.matches.isEmpty)
         #expect(a.transcript?.segments.count == 2)
         #expect(b.transcript?.segments.count == 1)
     }
@@ -118,14 +119,14 @@ struct EntryWindowSessionTests {
         model.currentTimeSeconds = 42
         model.updateCurrentSegment(time: 42)
 
-        #expect(session.currentTime == 0)
-        #expect(session.currentSegmentID == nil)
+        #expect(session.playback.currentTime == 0)
+        #expect(session.playback.currentSegmentID == nil)
         #expect(model.currentSegmentID == nil)
 
-        session.scrub(to: 1.5)
+        session.playback.seek(to: 1.5)
 
         #expect(model.currentTimeSeconds == 42)
-        #expect(session.currentSegmentID == 1)
+        #expect(session.playback.currentSegmentID == 1)
     }
 
     @Test("a session with audio holds a player of its own")
@@ -137,8 +138,8 @@ struct EntryWindowSessionTests {
 
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        #expect(session.player != nil)
-        #expect(session.player !== model.player)
+        #expect(session.playback.player != nil)
+        #expect(session.playback.player !== model.player)
     }
 
     @Test("the registry hands back the same session and drops it on close")
@@ -188,7 +189,7 @@ struct EntryWindowSessionTests {
             model, texts: ["alpha"], speakers: [nil], audio: try EntryWindowTestSupport.silentAudioFile()
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let player = try #require(session.player)
+        let player = try #require(session.playback.player)
         let revisionBefore = model.themeRevision
 
         defaults.set(AppAccent.allCases.first { $0 != model.appAccent }?.rawValue, forKey: AppAccent.storageKey)
@@ -197,7 +198,7 @@ struct EntryWindowSessionTests {
         #expect(model.themeRevision != revisionBefore)
         #expect(model.openEntryWindowIDs == [entry.id])
         #expect(model.entryWindowSession(for: entry.id) === session)
-        #expect(session.player === player)
+        #expect(session.playback.player === player)
     }
 
     @Test("nothing opens, and nothing is registered, until a scene can show a window")
@@ -225,9 +226,10 @@ struct EntryWindowSessionTests {
             model, texts: ["alpha", "beta"], speakers: [nil, nil], audio: nil
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        session.scrub(to: 1.2)
-        session.searchQuery = "beta"
-        let sessionMatchesReachedOne = await waitUntil { session.matches.count == 1 }
+        session.playback.seek(to: 1.2)
+        session.find.open()
+        session.find.query = "beta"
+        let sessionMatchesReachedOne = await waitUntil { session.find.matches.count == 1 }
         #expect(sessionMatchesReachedOne)
 
         try await EntryWindowTestSupport.store(model).setFavoriteSegments([1], for: entry.id)
@@ -236,9 +238,9 @@ struct EntryWindowSessionTests {
         await session.loadTask?.value
 
         #expect(session.favorites == [1])
-        #expect(session.currentTime == 1.2)
-        #expect(session.searchQuery == "beta")
-        #expect(session.matches.count == 1)
+        #expect(session.playback.currentTime == 1.2)
+        #expect(session.find.query == "beta")
+        #expect(session.find.matches.count == 1)
         #expect(session.loadFailed == false)
     }
 
@@ -249,22 +251,24 @@ struct EntryWindowSessionTests {
             model, texts: ["beta", "beta two"], speakers: [nil, nil], audio: nil
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        session.searchQuery = "beta"
-        let sessionMatchesReachedTwo = await waitUntil { session.matches.count == 2 }
+        session.find.open()
+        session.find.query = "beta"
+        let sessionMatchesReachedTwo = await waitUntil { session.find.matches.count == 2 }
         #expect(sessionMatchesReachedTwo)
-        session.goToNextMatch()
-        #expect(session.currentMatchIndex == 1)
+        session.find.next()
+        #expect(session.find.currentMatchIndex == 1)
 
         let edited = EntryWindowTestSupport.transcript(texts: ["beta", "beta beta", "gamma"], speakers: [nil, nil, nil])
         try await EntryWindowTestSupport.store(model).updateTranscript(edited, for: entry.id)
         await EntryWindowTestSupport.syncLibrary(model)
         session.reload()
         await session.loadTask?.value
-        await session.matchesTask?.value
+        await session.find.debounce?.value
 
-        #expect(session.matches.map(\.segmentID) == [0, 1, 1])
-        #expect(session.matches(in: 1).map(\.range) == [0..<4, 5..<9])
-        #expect(session.currentMatchIndex == 1)
+        #expect(session.find.matches.map(\.segmentID) == [0, 1, 1])
+        #expect(session.find.matches(in: 1).map(\.range) == [0..<4, 5..<9])
+        #expect(session.find.currentMatchIndex == 1)
+        #expect(session.playback.currentSegmentID == 1, "an edit under an open query leaves the selection where the reader put it")
     }
 
     @Test("a new query still jumps to its first match when a reload's scan supersedes its own")
@@ -274,30 +278,31 @@ struct EntryWindowSessionTests {
             model, texts: ["alpha one", "beta", "alpha two", "alpine three"], speakers: [nil, nil, nil, nil], audio: nil
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        session.searchQuery = "alpha"
-        let sessionMatchesReachedTwo = await waitUntil { session.matches.count == 2 }
+        session.find.open()
+        session.find.query = "alpha"
+        let sessionMatchesReachedTwo = await waitUntil { session.find.matches.count == 2 }
         #expect(sessionMatchesReachedTwo)
-        session.goToNextMatch()
-        #expect(session.currentMatchIndex == 1)
-        #expect(session.currentSegmentID == 2)
+        session.find.next()
+        #expect(session.find.currentMatchIndex == 1)
+        #expect(session.playback.currentSegmentID == 2)
 
         let gate = ScanGate()
-        session.scanMatches = { transcript, query in
+        session.find.scanMatches = { transcript, query, caseSensitive, wholeWords in
             await gate.enter()
-            return transcript.findMatches(query)
+            return transcript.findMatches(query, caseSensitive: caseSensitive, wholeWords: wholeWords)
         }
-        session.searchQuery = "alp"
+        session.find.query = "alp"
         let gateIsHolding = await waitUntil { await gate.isHolding }
         #expect(gateIsHolding)
 
         session.reload()
         await session.loadTask?.value
-        await session.matchesTask?.value
+        await session.find.debounce?.value
         await gate.open()
 
-        #expect(session.matches.map(\.segmentID) == [0, 2, 3])
-        #expect(session.currentMatchIndex == 0)
-        #expect(session.currentSegmentID == 0)
+        #expect(session.find.matches.map(\.segmentID) == [0, 2, 3])
+        #expect(session.find.currentMatchIndex == 0)
+        #expect(session.playback.currentSegmentID == 0)
     }
 
     @Test("reloading an entry that has gone leaves the empty state")
@@ -307,7 +312,7 @@ struct EntryWindowSessionTests {
             model, texts: ["alpha"], speakers: [nil], audio: try EntryWindowTestSupport.silentAudioFile()
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        #expect(session.player != nil)
+        #expect(session.playback.player != nil)
 
         try await EntryWindowTestSupport.store(model).purge(entry.id)
         await EntryWindowTestSupport.syncLibrary(model)
@@ -316,7 +321,7 @@ struct EntryWindowSessionTests {
 
         #expect(session.transcript == nil)
         #expect(session.loadFailed)
-        #expect(session.player == nil)
+        #expect(session.playback.player == nil)
         #expect(session.visibleSegments.isEmpty)
     }
 
@@ -330,8 +335,8 @@ struct EntryWindowSessionTests {
         #expect(session.transcript == nil)
         #expect(session.loadFailed)
         #expect(session.isLoading == false)
-        #expect(session.currentSegmentID == nil)
-        #expect(session.player == nil)
+        #expect(session.playback.currentSegmentID == nil)
+        #expect(session.playback.player == nil)
     }
 
     @Test("stepping through matches moves the window's own selection")
@@ -342,20 +347,21 @@ struct EntryWindowSessionTests {
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        session.searchQuery = "al"
-        let sessionMatchesReachedThree = await waitUntil { session.matches.count == 3 }
+        session.find.open()
+        session.find.query = "al"
+        let sessionMatchesReachedThree = await waitUntil { session.find.matches.count == 3 }
         #expect(sessionMatchesReachedThree)
 
-        #expect(session.currentSegmentID == 0)
+        #expect(session.playback.currentSegmentID == 0)
 
-        session.goToNextMatch()
-        #expect(session.currentSegmentID == 1)
+        session.find.next()
+        #expect(session.playback.currentSegmentID == 1)
 
-        session.goToPreviousMatch()
-        #expect(session.currentSegmentID == 0)
+        session.find.previous()
+        #expect(session.playback.currentSegmentID == 0)
 
-        session.goToPreviousMatch()
-        #expect(session.currentSegmentID == 2)
+        session.find.previous()
+        #expect(session.playback.currentSegmentID == 2)
         #expect(model.currentSegmentID == nil)
     }
 
@@ -366,11 +372,11 @@ struct EntryWindowSessionTests {
             model, texts: ["alpha"], speakers: [nil], audio: try EntryWindowTestSupport.silentAudioFile()
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
-        let player = try #require(session.player)
+        let player = try #require(session.playback.player)
 
         model.releaseEntryWindow(session)
 
-        #expect(session.player == nil)
+        #expect(session.playback.player == nil)
         #expect(player.timeControlStatus != .playing)
     }
 
@@ -382,14 +388,14 @@ struct EntryWindowSessionTests {
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        session.scrub(to: 500)
-        #expect(session.currentTime == session.durationSeconds)
+        session.playback.seek(to: 500)
+        #expect(session.playback.currentTime == session.durationSeconds)
 
-        session.skip(by: 500)
-        #expect(session.currentTime == session.durationSeconds)
+        session.playback.skip(by: 500)
+        #expect(session.playback.currentTime == session.durationSeconds)
 
-        session.skip(by: -500)
-        #expect(session.currentTime == 0)
+        session.playback.skip(by: -500)
+        #expect(session.playback.currentTime == 0)
     }
 
     @Test("a segment click seeks the window's own clock")
@@ -400,10 +406,10 @@ struct EntryWindowSessionTests {
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        session.seek(toSegment: 2)
+        session.playback.chooseSegment(id: 2)
 
-        #expect(session.currentTime == 2)
-        #expect(session.currentSegmentID == 2)
+        #expect(session.playback.currentTime == 2)
+        #expect(session.playback.currentSegmentID == 2)
         #expect(model.currentTimeSeconds == 0)
     }
 
@@ -415,13 +421,13 @@ struct EntryWindowSessionTests {
         )
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        session.seek(toSegment: 1)
-        #expect(session.shouldScrollToCurrentSegment(1) == false)
-        #expect(session.shouldScrollToCurrentSegment(1))
+        session.playback.chooseSegment(id: 1)
+        #expect(session.playback.shouldScrollToCurrentSegment(1) == false)
+        #expect(session.playback.shouldScrollToCurrentSegment(1))
 
-        session.seek(toSegment: 1)
-        session.scrub(to: 2)
-        #expect(session.shouldScrollToCurrentSegment(2))
+        session.playback.chooseSegment(id: 1)
+        session.playback.seek(to: 2)
+        #expect(session.playback.shouldScrollToCurrentSegment(2))
     }
 }
 

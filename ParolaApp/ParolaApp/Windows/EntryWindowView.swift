@@ -50,8 +50,8 @@ struct EntryWindowView: View {
             EntryViewerHeader(session: session)
                 .id(model.themeRevision)
             Divider()
-            if session.searchIsOpen {
-                EntryViewerSearchBar(session: session)
+            if session.find.isOpen {
+                EntryViewerSearchBar(find: session.find)
                     .id(model.themeRevision)
                 Divider()
             }
@@ -80,7 +80,7 @@ struct EntryWindowView: View {
                 .onHover { inside in if inside { hintTask?.cancel() } else { flashEditHint() } }
                 .transition(.opacity)
             }
-            if session.player != nil {
+            if session.playback.player != nil {
                 Divider()
                 EntryViewerPlaybackBar(session: session)
                     .id(model.themeRevision)

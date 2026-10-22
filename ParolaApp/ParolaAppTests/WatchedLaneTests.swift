@@ -115,9 +115,9 @@ extension TranscriberMockSuites {
                 let model = rig.model
                 let own = try await openOwnEntry(rig)
                 let player = try #require(model.player)
-                if let observer = model.playerTimeObserver {
+                if let observer = model.playback.timeObserver {
                     player.removeTimeObserver(observer)
-                    model.playerTimeObserver = nil
+                    model.playback.timeObserver = nil
                 }
                 model.isPlaying = true
                 model.currentTimeSeconds = 12.5

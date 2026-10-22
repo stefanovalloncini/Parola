@@ -160,7 +160,7 @@ extension AppModel {
 
     func beginFind() {
         if let session = keyViewerSession {
-            session.beginSearch()
+            session.find.begin()
             return
         }
         guard transcriptIsOnScreen else {
@@ -173,20 +173,20 @@ extension AppModel {
         case .summary, .transcript:
             setTranscriptPaneMode(.transcript)
             if !findIsOpen { toggleFind() }
-            findFocusRequests &+= 1
+            find.begin()
         }
     }
 
     func goToNextMatchInKeyWindow() {
-        if let session = keyViewerSession { session.goToNextMatch() } else { goToNextMatch() }
+        if let session = keyViewerSession { session.find.next() } else { goToNextMatch() }
     }
 
     func goToPreviousMatchInKeyWindow() {
-        if let session = keyViewerSession { session.goToPreviousMatch() } else { goToPreviousMatch() }
+        if let session = keyViewerSession { session.find.previous() } else { goToPreviousMatch() }
     }
 
     var keyWindowHasMatches: Bool {
-        if let session = keyViewerSession { return !session.matches.isEmpty }
+        if let session = keyViewerSession { return session.find.hasMatches }
         return hasMatches
     }
 
@@ -194,25 +194,25 @@ extension AppModel {
     var transcriptFindBarShows: Bool { findIsOpen && transcriptPaneMode == .transcript }
 
     var keyWindowFindIsOpen: Bool {
-        if let session = keyViewerSession { return session.searchIsOpen }
+        if let session = keyViewerSession { return session.find.isOpen }
         return transcriptFindBarShows
     }
 
     var keyWindowHasPlayer: Bool {
-        if let session = keyViewerSession { return session.player != nil }
+        if let session = keyViewerSession { return session.playback.player != nil }
         return player != nil
     }
 
     var keyWindowIsPlaying: Bool {
-        if let session = keyViewerSession { return session.isPlaying }
+        if let session = keyViewerSession { return session.playback.isPlaying }
         return isPlaying
     }
 
     func togglePlayPauseInKeyWindow() {
-        if let session = keyViewerSession { session.togglePlayPause() } else { togglePlayPause() }
+        if let session = keyViewerSession { session.playback.togglePlayPause() } else { togglePlayPause() }
     }
 
     func skipInKeyWindow(by seconds: Double) {
-        if let session = keyViewerSession { session.skip(by: seconds) } else { skip(by: seconds) }
+        if let session = keyViewerSession { session.playback.skip(by: seconds) } else { skip(by: seconds) }
     }
 }
