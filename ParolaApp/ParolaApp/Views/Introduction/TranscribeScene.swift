@@ -18,6 +18,14 @@ struct TranscribeScene: View {
             DemoTranscriptCard(demo: demo, brand: brand)
                 .padding(.top, DS.Spacing.small)
                 .sceneEntrance(order: 2)
+            if let credit = demo.script.voiceCredit {
+                Text(verbatim: String(localized: "Computer-generated voice") + " · " + credit)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .sceneEntrance(order: 3)
+                    .axLeaf("Introduction.Text.VoiceCredit")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
