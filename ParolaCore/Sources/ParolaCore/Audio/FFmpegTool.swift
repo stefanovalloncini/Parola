@@ -12,9 +12,8 @@ enum FFmpegTool {
 
     private static let verified = OSAllocatedUnfairLock(initialState: Set<String>())
 
-    static func locate() -> String? {
-        let path = YouTubeProcess.augmentedEnvironment()["PATH"] ?? ""
-        for directory in path.split(separator: ":") {
+    static func locate(searchPath: String = YouTubeProcess.augmentedEnvironment()["PATH"] ?? "") -> String? {
+        for directory in searchPath.split(separator: ":") {
             let candidate = "\(directory)/ffmpeg"
             if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
         }

@@ -281,7 +281,7 @@ struct YtDlpProcessTests {
                 exitStatus: 1,
                 stderr: "ERROR: [youtube] 9XUo28kxQt4: Requested format is not available",
                 stdout: "",
-                ytDlpPath: fake.path,
+                tool: YtDlpTool(path: fake.path),
                 site: "YouTube",
                 clock: clock
             )
@@ -300,7 +300,7 @@ struct YtDlpProcessTests {
 
         do {
             _ = try await YouTubeProcess.fetch(
-                ytDlpPath: fake.path, arguments: [], run: .download, watch: .wallClock(seconds: 0), site: "YouTube"
+                tool: YtDlpTool(path: fake.path), arguments: [], run: .download, watch: .wallClock(seconds: 0), site: "YouTube"
             )
             Issue.record("expected the wait to time out")
         } catch ParolaError.linkDownloadFailed(let failure) {

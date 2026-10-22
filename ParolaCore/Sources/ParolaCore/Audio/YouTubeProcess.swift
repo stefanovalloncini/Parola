@@ -11,28 +11,6 @@ enum YtDlpRun: String, LogSafe {
     var logToken: String { rawValue }
 }
 
-/// Where yt-dlp is: the one lookup both the downloads and Settings use.
-public enum YtDlpLocator {
-    public static func locate() -> String? {
-        for candidate in ["/opt/homebrew/bin/yt-dlp", "/usr/local/bin/yt-dlp", "/usr/bin/yt-dlp"] {
-            if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
-        }
-        let env = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        for dir in env.split(separator: ":") {
-            let candidate = "\(dir)/yt-dlp"
-            if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
-        }
-        return nil
-    }
-
-    public static func locateBrew() -> String? {
-        for path in ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
-            if FileManager.default.isExecutableFile(atPath: path) { return path }
-        }
-        return nil
-    }
-}
-
 enum YouTubeProcess {
     /// Launches `process` with its exit signal wired up first, so a quick exit can't slip past the wait.
     static func start(_ process: Process) throws -> ExitSignal {
@@ -42,10 +20,14 @@ enum YouTubeProcess {
         return exit
     }
 
-    /// GUI-launched apps inherit a minimal PATH without `/opt/homebrew/bin`; yt-dlp needs
+    /// GUI-launched apps inherit a minimal PATH without `/opt/homebrew/bin`; a user's own yt-dlp needs
     /// `ffmpeg`/`deno` etc. to be on PATH at runtime.
-    static func augmentedEnvironment() -> [String: String] {
+    static func augmentedEnvironment(hidingSystemTools: Bool = false) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
+        guard !hidingSystemTools else {
+            env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+            return env
+        }
         let existing = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:\(existing)"
         return env
@@ -53,7 +35,7 @@ enum YouTubeProcess {
 
     /// Runs a link fetch; a stall or an overrun comes back with the site and the installed version folded in.
     static func fetch(
-        ytDlpPath: String,
+        tool: YtDlpTool,
         arguments: [String],
         run: YtDlpRun,
         watch: YtDlpRunner.Watch,
@@ -63,12 +45,13 @@ enum YouTubeProcess {
     ) async throws -> YtDlpRunner.Output {
         do {
             return try await YtDlpRunner.run(
-                ytDlpPath: ytDlpPath, arguments: arguments, run: run, watch: watch, clock: clock, onLine: onLine
+                ytDlpPath: tool.path, arguments: tool.arguments + arguments, environment: tool.environment, run: run,
+                watch: watch, clock: clock, onLine: onLine
             )
         } catch ParolaError.linkDownloadFailed(var failure) {
             failure.site = site
             guard failure.reason != .toolFailedToStart else { throw ParolaError.linkDownloadFailed(failure) }
-            let version = await YtDlpVersion.installed(at: ytDlpPath, clock: clock)
+            let version = await installedVersion(of: tool, clock: clock)
             throw ParolaError.linkDownloadFailed(failure.noting(installedVersion: version, now: Date()))
         }
     }
@@ -78,11 +61,11 @@ enum YouTubeProcess {
         exitStatus: Int32,
         stderr: String,
         stdout: String,
-        ytDlpPath: String,
+        tool: YtDlpTool,
         site: String?,
         clock: any Clock<Duration> = ContinuousClock()
     ) async -> LinkDownloadFailure {
-        let version = await YtDlpVersion.installed(at: ytDlpPath, clock: clock)
+        let version = await installedVersion(of: tool, clock: clock)
         return LinkDownloadFailure(
             exitStatus: exitStatus,
             stderr: stderr,
@@ -91,6 +74,12 @@ enum YouTubeProcess {
             site: site,
             now: Date()
         )
+    }
+
+    /// What the locator's probe saw, else a fresh `--version`.
+    private static func installedVersion(of tool: YtDlpTool, clock: any Clock<Duration>) async -> YtDlpVersion? {
+        if let version = tool.version { return version }
+        return await YtDlpVersion.installed(at: tool.path, clock: clock)
     }
 }
 

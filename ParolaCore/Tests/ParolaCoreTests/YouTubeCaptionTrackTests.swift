@@ -178,7 +178,7 @@ struct YouTubeCaptionTrackTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
         let result = try await YouTubeSubsFetcher.fetchWithTitle(
-            url: URL(string: "https://youtu.be/\(Self.videoID)")!, preferLanguage: nil, ytDlpPath: script.path
+            url: URL(string: "https://youtu.be/\(Self.videoID)")!, preferLanguage: nil, tool: YtDlpTool(path: script.path)
         )
 
         #expect(try String(contentsOf: requested, encoding: .utf8) == ".*-orig,en,en-US,en-GB")

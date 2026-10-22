@@ -29,7 +29,7 @@ extension AppModel {
         if updating { return .updating }
         if let installed, !installed.isStale(asOf: now) { return .updated(installed.text) }
         switch route {
-        case .homebrew: return .update
+        case .homebrew, .parola: return .update
         case .command(let command): return .command(command)
         case .manual: return .manual
         }

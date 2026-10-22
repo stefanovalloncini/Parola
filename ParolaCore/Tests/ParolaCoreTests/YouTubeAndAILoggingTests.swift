@@ -40,10 +40,10 @@ struct YouTubeAndAILoggingTests {
         #expect(CloudLLMProviderID("../../etc/passwd").logToken == "unrecognized")
     }
 
-    @Test("an unsupported host is logged without the URL")
+    @Test("a link that isn't http(s) is logged without the URL")
     func unsupportedURL() async throws {
         try await withSink { sink in
-            let url = URL(string: "https://videos.example.com/watch?v=secret")!
+            let url = URL(string: "ftp://videos.example.com/watch?v=secret")!
             do {
                 _ = try YouTubeAudioSource(url: url, features: .all)
                 Issue.record("expected ParolaError to be thrown")
@@ -53,7 +53,7 @@ struct YouTubeAndAILoggingTests {
             }
 
             let record = try #require(
-                records(sink, .youtube, message: "URL is not on a host yt-dlp can fetch from").first
+                records(sink, .youtube, message: "URL is not an http(s) link").first
             )
             #expect(record.level == .notice)
             #expect(record.formattedLine.contains("example.com") == false)

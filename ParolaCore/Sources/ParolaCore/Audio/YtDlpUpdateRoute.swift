@@ -4,10 +4,16 @@ import Foundation
 public enum YtDlpUpdateRoute: Equatable, Sendable {
     case homebrew(brewPath: String)
     case command(String)
+    /// Parola's own copy, which Settings › Links updates.
+    case parola
     case manual
 
-    /// Picks how this yt-dlp updates from what's on disk: Homebrew's Cellar, MacPorts, pipx, a pip script, or a standalone build.
-    public init(ytDlpPath: String) {
+    /// Picks how this yt-dlp updates from what's on disk: Parola's folder, Homebrew's Cellar, MacPorts, pipx, a pip script, or a standalone build.
+    public init(ytDlpPath: String, folder: LinkToolsFolder = .standard) {
+        if folder.contains(path: ytDlpPath) {
+            self = .parola
+            return
+        }
         let resolved = URL(fileURLWithPath: ytDlpPath).resolvingSymlinksInPath().path
         if let cellar = resolved.range(of: "/Cellar/yt-dlp/") {
             let brew = String(resolved[..<cellar.lowerBound]) + "/bin/brew"
@@ -41,7 +47,7 @@ public enum YtDlpUpdateRoute: Equatable, Sendable {
         switch self {
         case .homebrew(let brewPath): "\(Self.shellQuoted(brewPath)) upgrade yt-dlp"
         case .command(let command): command
-        case .manual: nil
+        case .parola, .manual: nil
         }
     }
 

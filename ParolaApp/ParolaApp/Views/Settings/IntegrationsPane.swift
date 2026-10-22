@@ -107,7 +107,7 @@ private struct ToolStatusRow: View {
                         YtDlpManualUpdate(command: command, axPrefix: "Integrations")
                     case .manual?:
                         YtDlpManualUpdate(command: nil, axPrefix: "Integrations")
-                    case .homebrew?, nil:
+                    case .homebrew?, .parola?, nil:
                         EmptyView()
                     }
                 }

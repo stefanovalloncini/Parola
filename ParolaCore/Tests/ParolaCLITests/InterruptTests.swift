@@ -93,7 +93,7 @@ struct InterruptTests {
         var limits = YtDlpRunner.ProgressLimits()
         limits.quiet = .seconds(30)
         let source = try YouTubeAudioSource(
-            url: URL(string: "https://youtu.be/dQw4w9WgXcQ")!, features: .all, ytDlpPath: fake.path, limits: limits
+            url: URL(string: "https://youtu.be/dQw4w9WgXcQ")!, features: .all, tool: YtDlpTool(path: fake.path), limits: limits
         )
 
         let run = Task { try await untilInterrupted { try await source.fetch() } }

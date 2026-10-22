@@ -3419,7 +3419,7 @@ final class AppModel {
     @ObservationIgnored var ytDlpVersionTask: Task<Void, Never>?
     @ObservationIgnored var ytDlpUpdateTask: Task<Void, Never>?
     @ObservationIgnored var ytDlpUpdateDeadline: Duration = YtDlpInstaller.upgradeDeadline
-    @ObservationIgnored var ytDlpLocator: () -> String? = { YtDlpLocator.locate() }
+    @ObservationIgnored var ytDlpLocator: () -> String? = { YtDlpLocator.standard.locate()?.path }
     @ObservationIgnored var brewLocator: () -> String? = { YtDlpLocator.locateBrew() }
     var homebrewAvailable: Bool = true
     @ObservationIgnored var linkFetcher: any LinkFetcher

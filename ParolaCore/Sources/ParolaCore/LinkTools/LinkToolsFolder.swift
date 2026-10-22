@@ -104,16 +104,24 @@ public struct LinkToolsFolder: Sendable, Equatable {
 
     public func status() -> LinkToolsStatus {
         let manifest = manifest()
-        let complete = LinkTool.allCases.allSatisfy { tool in
-            manifest[tool] != nil && FileManager.default.isExecutableFile(atPath: file(for: tool).path)
-        }
         return LinkToolsStatus(
             ytDlpTag: manifest[.ytDlp]?.tag,
             denoTag: manifest[.deno]?.tag,
             lastCheck: manifest.lastCheck,
-            isComplete: complete,
+            isComplete: isComplete(manifest),
             bytesOnDisk: bytesOnDisk()
         )
+    }
+
+    /// Both tools are in `tools.json` and both files exist and are executable.
+    public func isComplete() -> Bool {
+        isComplete(manifest())
+    }
+
+    private func isComplete(_ manifest: LinkToolsManifest) -> Bool {
+        LinkTool.allCases.allSatisfy { tool in
+            manifest[tool] != nil && FileManager.default.isExecutableFile(atPath: file(for: tool).path)
+        }
     }
 
     /// Whether `path` is one of this folder's files once symlinks are followed, however the caller came by it.

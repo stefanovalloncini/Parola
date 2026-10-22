@@ -33,43 +33,65 @@ public extension URL {
         ]
         return suffixes.contains { host == $0 || host.hasSuffix(".\($0)") }
     }
+
+    /// True for an http(s) address with a host: the links a fetch can start from.
+    var isWebLink: Bool {
+        guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
+        return host?.isEmpty == false
+    }
 }
 
 #if os(macOS)
 
-/// Downloads a video's audio via `yt-dlp`.
-///
-/// Requires `yt-dlp` on `$PATH`. Common install: `brew install yt-dlp`. ffmpeg is used only for a download macOS can't read.
+/// Downloads a link's audio via `yt-dlp`, the user's own copy or Parola's.
 public actor YouTubeAudioSource {
     public let url: URL
 
     nonisolated let workingDir: URL
-    private let ytDlpPath: String?
+    private let locateTool: @Sendable () async -> YtDlpTool?
     private let ffmpegPath: String?
     private let limits: YtDlpRunner.ProgressLimits
     private let clock: any Clock<Duration>
 
-    public init(url: URL, features: FeatureSet = .resolve()) throws {
+    public init(url: URL, features: FeatureSet = .resolve(), locator: YtDlpLocator = .standard) throws {
         try self.init(
-            url: url, features: features, ytDlpPath: YtDlpLocator.locate(), limits: .init(), ffmpegPath: FFmpegTool.locate()
+            url: url,
+            features: features,
+            locateTool: { await locator.locateWorking() },
+            limits: .init(),
+            clock: ContinuousClock(),
+            ffmpegPath: FFmpegTool.locate(searchPath: locator.childSearchPath)
         )
     }
 
     init(
         url: URL,
         features: FeatureSet,
-        ytDlpPath: String?,
+        tool: YtDlpTool?,
         limits: YtDlpRunner.ProgressLimits,
         clock: any Clock<Duration> = ContinuousClock(),
         ffmpegPath: String? = nil
     ) throws {
+        try self.init(
+            url: url, features: features, locateTool: { tool }, limits: limits, clock: clock, ffmpegPath: ffmpegPath
+        )
+    }
+
+    private init(
+        url: URL,
+        features: FeatureSet,
+        locateTool: @escaping @Sendable () async -> YtDlpTool?,
+        limits: YtDlpRunner.ProgressLimits,
+        clock: any Clock<Duration>,
+        ffmpegPath: String?
+    ) throws {
         try features.require(.youtube)
-        guard url.isYtDlpSupported else {
-            ParolaLog.notice(.youtube, "URL is not on a host yt-dlp can fetch from")
+        guard url.isWebLink else {
+            ParolaLog.notice(.youtube, "URL is not an http(s) link")
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .unsupportedLink))
         }
         self.url = url
-        self.ytDlpPath = ytDlpPath
+        self.locateTool = locateTool
         self.ffmpegPath = ffmpegPath
         self.limits = limits
         self.clock = clock
@@ -78,12 +100,12 @@ public actor YouTubeAudioSource {
     }
 
     public func fetch(progress: @escaping @Sendable (LinkFetchEvent) -> Void = { _ in }) async throws -> FetchedMedia {
-        guard let ytDlp = ytDlpPath else {
+        guard let tool = await locateTool() else {
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .toolMissing, site: site))
         }
         try FileManager.default.createDirectory(at: workingDir, withIntermediateDirectories: true)
         do {
-            return try await download(ytDlpPath: ytDlp, progress: progress)
+            return try await download(tool: tool, progress: progress)
         } catch {
             try? FileManager.default.removeItem(at: workingDir)
             throw error
@@ -91,12 +113,12 @@ public actor YouTubeAudioSource {
     }
 
     private func download(
-        ytDlpPath ytDlp: String, progress: @escaping @Sendable (LinkFetchEvent) -> Void
+        tool: YtDlpTool, progress: @escaping @Sendable (LinkFetchEvent) -> Void
     ) async throws -> FetchedMedia {
         // Progress comes on stdout and post-processing on stderr: forwarding under the lock keeps a late progress line out.
         let processing = OSAllocatedUnfairLock(initialState: false)
         let output = try await YouTubeProcess.fetch(
-            ytDlpPath: ytDlp,
+            tool: tool,
             arguments: Self.arguments(url: url, outputTemplate: workingDir.appendingPathComponent("audio.%(ext)s").path),
             run: .download,
             watch: .progress(limits),
@@ -114,7 +136,7 @@ public actor YouTubeAudioSource {
 
         guard output.status == 0 else {
             let failure = await YouTubeProcess.failure(
-                exitStatus: output.status, stderr: output.stderr, stdout: output.stdoutText, ytDlpPath: ytDlp, site: site,
+                exitStatus: output.status, stderr: output.stderr, stdout: output.stdoutText, tool: tool, site: site,
                 clock: clock
             )
             let error = ParolaError.linkDownloadFailed(failure)

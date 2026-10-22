@@ -50,6 +50,7 @@ enum YtDlpRunner {
     static func run(
         ytDlpPath: String,
         arguments: [String],
+        environment: [String: String]? = nil,
         run: YtDlpRun,
         watch: Watch,
         clock: any Clock<Duration> = ContinuousClock(),
@@ -58,7 +59,7 @@ enum YtDlpRunner {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: ytDlpPath)
         process.arguments = arguments
-        process.environment = YouTubeProcess.augmentedEnvironment()
+        process.environment = environment ?? YouTubeProcess.augmentedEnvironment()
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe

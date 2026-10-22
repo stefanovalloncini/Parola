@@ -3,8 +3,6 @@ import Foundation
 
 /// Fetches existing YouTube captions via `yt-dlp` and parses them into a ``Transcript``.
 /// Much faster than transcribing — Whisper isn't run at all.
-///
-/// Requires `yt-dlp` on `$PATH`. Common install: `brew install yt-dlp`.
 public struct FetchedCaptions: Sendable {
     public let transcript: Transcript
     public let metadata: LinkMetadata
@@ -18,13 +16,15 @@ public struct FetchedCaptions: Sendable {
 }
 
 public enum YouTubeSubsFetcher {
-    public static func fetchWithTitle(url: URL, preferLanguage: String? = nil) async throws -> FetchedCaptions {
-        try await fetchWithTitle(url: url, preferLanguage: preferLanguage, ytDlpPath: YtDlpLocator.locate())
+    public static func fetchWithTitle(
+        url: URL, preferLanguage: String? = nil, locator: YtDlpLocator = .standard
+    ) async throws -> FetchedCaptions {
+        try await fetchWithTitle(url: url, preferLanguage: preferLanguage, tool: await locator.locateWorking())
     }
 
-    static func fetchWithTitle(url: URL, preferLanguage: String?, ytDlpPath: String?) async throws -> FetchedCaptions {
+    static func fetchWithTitle(url: URL, preferLanguage: String?, tool: YtDlpTool?) async throws -> FetchedCaptions {
         let site = LinkDownloadFailure.site(for: url)
-        guard let ytDlp = ytDlpPath else {
+        guard let tool else {
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .toolMissing, site: site))
         }
 
@@ -34,7 +34,7 @@ public enum YouTubeSubsFetcher {
         defer { try? FileManager.default.removeItem(at: workingDir) }
 
         let output = try await YouTubeProcess.fetch(
-            ytDlpPath: ytDlp,
+            tool: tool,
             arguments: arguments(
                 url: url, preferLanguage: preferLanguage, outputTemplate: workingDir.appendingPathComponent("%(id)s").path
             ),
@@ -46,7 +46,7 @@ public enum YouTubeSubsFetcher {
 
         if output.status != 0 {
             let failure = await YouTubeProcess.failure(
-                exitStatus: output.status, stderr: output.stderr, stdout: "", ytDlpPath: ytDlp, site: site
+                exitStatus: output.status, stderr: output.stderr, stdout: "", tool: tool, site: site
             )
             let error = ParolaError.linkDownloadFailed(failure)
             ParolaLog.error(.youtube, "yt-dlp exited with status \(Int(output.status))", [.error: .error(error)])

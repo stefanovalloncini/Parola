@@ -400,7 +400,8 @@ final class YouTubeAudioDownloadTests {
 
     private static func source(_ fake: URL, ffmpeg: URL? = nil) throws -> YouTubeAudioSource {
         try YouTubeAudioSource(
-            url: link, features: .all, ytDlpPath: fake.path, limits: tight(), clock: TestClock(), ffmpegPath: ffmpeg?.path
+            url: link, features: .all, tool: YtDlpTool(path: fake.path), limits: tight(), clock: TestClock(),
+            ffmpegPath: ffmpeg?.path
         )
     }
 
