@@ -173,7 +173,6 @@ final class AppModel {
             let duration = transcript?.durationSeconds ?? 0
             if playback.durationSeconds != duration { playback.durationSeconds = duration }
             if !Self.sameText(oldValue, transcript) {
-                cachedTranscriptText = nil
                 transcriptTextVersion &+= 1
             }
             let speakers = transcript?.uniqueSpeakers ?? []
@@ -191,15 +190,6 @@ final class AppModel {
     private(set) var transcriptVersion: Int = 0
     /// Moves only when the segment texts or the language change: timing, speakers and chat leave it alone.
     private(set) var transcriptTextVersion: Int = 0
-    @ObservationIgnored private var cachedTranscriptText: String?
-    /// The full joined transcript, built once per text version instead of once per reader.
-    var transcriptText: String {
-        guard let transcript else { return "" }
-        if let cachedTranscriptText { return cachedTranscriptText }
-        let text = transcript.text
-        cachedTranscriptText = text
-        return text
-    }
     /// Compares storage-shared texts in O(1) each, so a timing nudge costs a pass of pointer checks.
     private static func sameText(_ lhs: Transcript?, _ rhs: Transcript?) -> Bool {
         guard let lhs, let rhs else { return lhs == nil && rhs == nil }

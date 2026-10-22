@@ -119,10 +119,9 @@ struct TranscriptTextVersionTests {
         return model
     }
 
-    @Test("timing, speakers and chat leave the text version and the joined text alone")
+    @Test("timing, speakers and chat leave the text version alone")
     func nonTextEditsKeepTheVersion() {
         let model = makeModel()
-        let text = model.transcriptText
         let version = model.transcriptTextVersion
         let fullVersion = model.transcriptVersion
 
@@ -134,7 +133,6 @@ struct TranscriptTextVersionTests {
         #expect(model.transcript?.segments[1].speaker == "Ada")
         #expect(model.transcriptVersion > fullVersion)
         #expect(model.transcriptTextVersion == version)
-        #expect(model.transcriptText == text)
     }
 
     @Test("a text edit, a language change and a new transcript move the text version")
@@ -144,7 +142,6 @@ struct TranscriptTextVersionTests {
 
         model.editSegment(id: 0, newText: "Hi there.")
         #expect(model.transcriptTextVersion == version + 1)
-        #expect(model.transcriptText == "Hi there. Goodbye.")
         version = model.transcriptTextVersion
 
         model.transcript?.language = "it"
@@ -153,6 +150,5 @@ struct TranscriptTextVersionTests {
 
         model.transcript = nil
         #expect(model.transcriptTextVersion == version + 1)
-        #expect(model.transcriptText == "")
     }
 }
