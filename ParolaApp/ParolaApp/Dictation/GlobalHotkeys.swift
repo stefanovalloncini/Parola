@@ -436,6 +436,8 @@ final class GlobalHotkeyMonitor: HotkeyMonitor {
             isPressed = false
             heldWatch?.cancel()
             heldWatch = nil
+        case .cancel:
+            return
         }
         handler?(event)
     }

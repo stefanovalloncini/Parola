@@ -4,6 +4,8 @@ import ParolaCore
 public enum HotkeyEvent: Sendable {
     case press
     case release
+    /// The key behind the last press went on to join another key or a click, so that press doesn't count; no release follows.
+    case cancel
 }
 
 public protocol HotkeyMonitor: AnyObject, Sendable {
@@ -11,8 +13,16 @@ public protocol HotkeyMonitor: AnyObject, Sendable {
     /// Implementations must release the prior closure to avoid leaks when `start` is called
     /// repeatedly (e.g. on settings changes).
     func start(handler: @escaping @Sendable (HotkeyEvent) -> Void) async
+    /// Like ``start(handler:)``, with the time each event happened. A monitor that sends an event after the fact stamps it with when the key moved.
+    func startTimed(_ handler: @escaping @Sendable (HotkeyEvent, Date) -> Void) async
     /// Stops listening and releases the installed handler.
     func stop() async
+}
+
+public extension HotkeyMonitor {
+    func startTimed(_ handler: @escaping @Sendable (HotkeyEvent, Date) -> Void) async {
+        await start { handler($0, Date()) }
+    }
 }
 
 public protocol TextInserter: Sendable {

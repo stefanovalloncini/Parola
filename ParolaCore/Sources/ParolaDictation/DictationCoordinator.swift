@@ -37,6 +37,9 @@ public actor DictationCoordinator {
     /// actor is reentrant, so a stop/abort can run while `recorder.start()` is still suspended.
     private var generation: UInt64 = 0
 
+    /// The generation of the take the latest press began; nil when that press began none. A `.cancel` withdraws a take only while this is still the live generation.
+    private var pressOwner: UInt64?
+
     /// True while `beginListening` is awaiting `recorder.start()`. The actor is reentrant, so a
     /// release can land before the recorder is up; we defer it and replay it once `.listening` is
     /// real, so `.listening` never reports a session that can't yet be stopped-and-transcribed.
@@ -161,10 +164,9 @@ public actor DictationCoordinator {
                 await self?.handle(event, capturedAt: capturedAt)
             }
         }
-        // Stamp at capture: events are handled serially behind recorder start/stop awaits,
-        // so handling time is not press/release time.
-        await hotkey.start { event in
-            continuation.yield((event, Date()))
+        // Events wait behind recorder start/stop awaits, so the time they carry is when the key moved, not when they are handled.
+        await hotkey.startTimed { event, capturedAt in
+            continuation.yield((event, capturedAt))
         }
     }
 
@@ -249,6 +251,8 @@ public actor DictationCoordinator {
     private func deferEvent(_ event: HotkeyEvent, at capturedAt: Date) {
         let pendingPress: Bool = { if case .press? = deferredEvents.last?.event { true } else { false } }()
         switch (mode, event) {
+        case (_, .cancel):
+            if pendingPress { deferredEvents.removeLast() }
         case (.pushToTalk, .press):
             deferredEvents.append((event, capturedAt))
         case (.pushToTalk, .release):
@@ -352,6 +356,15 @@ public actor DictationCoordinator {
 
     func handle(_ event: HotkeyEvent, capturedAt: Date = Date()) async {
         guard !shutDown else { return }
+        switch event {
+        case .press:
+            pressOwner = nil
+        case .release:
+            break
+        case .cancel:
+            await withdrawLatestPress(capturedAt: capturedAt)
+            return
+        }
         if startInFlight {
             if case .release = event {
                 releaseDuringStart = true
@@ -381,6 +394,8 @@ public actor DictationCoordinator {
             await beginListening()
         case .release:
             await finishListening()
+        case .cancel:
+            break
         }
     }
 
@@ -416,6 +431,23 @@ public actor DictationCoordinator {
             } else {
                 hybridLocked = true
             }
+        case .cancel:
+            break
+        }
+    }
+
+    /// Only the press that began the live take can withdraw it. A press that stopped a take or was ignored (during a listening push-to-talk take, or a locked hybrid one) leaves the take alone.
+    private func withdrawLatestPress(capturedAt: Date) async {
+        if endInFlight {
+            deferEvent(.cancel, at: capturedAt)
+            return
+        }
+        guard let owned = pressOwner, owned == generation else { return }
+        pressOwner = nil
+        if isListening {
+            await cancelListening()
+        } else if startInFlight {
+            generation &+= 1
         }
     }
 
@@ -424,6 +456,7 @@ public actor DictationCoordinator {
         if case .failed = state { resting = .idle }
         generation &+= 1
         let myGeneration = generation
+        pressOwner = myGeneration
         startInFlight = true
         releaseDuringStart = false
         stopRequestedDuringStart = false

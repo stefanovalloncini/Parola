@@ -677,6 +677,73 @@ struct DictationCoordinatorTests {
         #expect(stops == 0, "the rolled-back start must not transcribe audio nobody wants")
     }
 
+    @Test("a press withdrawn while listening inserts nothing, discards the recording and rests idle, never failed")
+    func withdrawnPressWhileListeningDropsTheTake() async throws {
+        let recorder = MockRecorder(outcome: .text("never said"))
+        let inserter = MockInserter()
+        let states = StateRecorder()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter) { await states.record($0) }
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await #expect(coord.state == .listening)
+
+        await coord.handle(.cancel)
+        await coord.drain()
+
+        await #expect(coord.state == .idle)
+        #expect(await recorder.discardCalls == 1)
+        #expect(await recorder.stopCalls == 0)
+        #expect(await inserter.inserted.isEmpty)
+        #expect(!(await states.captured).contains { if case .failed = $0 { true } else { false } })
+    }
+
+    @Test("a press withdrawn while the recorder is still starting never reaches listening and leaves the recorder stopped")
+    func withdrawnPressDuringStartupRollsBack() async throws {
+        let recorder = GatedRecorder()
+        let states = StateRecorder()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: MockInserter()) { await states.record($0) }
+        await coord.startMonitoring()
+        let press = Task { await coord.handle(.press) }
+        var spins = 0
+        while await recorder.gateArmed == false, spins < 100_000 {
+            await Task.yield()
+            spins += 1
+        }
+
+        await coord.handle(.cancel)
+        await recorder.openGate()
+        await press.value
+        await coord.drain()
+
+        await #expect(coord.state == .idle)
+        #expect(await recorder.running == false)
+        #expect(await recorder.discardCalls == 1)
+        #expect(!(await states.captured).contains(.listening))
+    }
+
+    @Test("a press that didn't start the take leaves it listening, and the next tap still inserts its text")
+    func withdrawnIgnoredPressLeavesTheTakeAlone() async throws {
+        let recorder = MockRecorder(outcome: .text("kept"))
+        let inserter = MockInserter()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter, mode: .hybrid)
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await #expect(coord.state == .listening)
+
+        await coord.handle(.press)
+        await coord.handle(.cancel)
+        await #expect(coord.state == .listening)
+        #expect(await recorder.discardCalls == 0)
+
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+
+        await #expect(coord.state == .idle)
+        #expect(await inserter.inserted == ["kept"])
+    }
+
     @Test("events after teardown never start the recorder")
     func eventsAfterTeardownIgnored() async throws {
         let hotkey = MockHotkey()
