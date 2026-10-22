@@ -239,7 +239,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 |---|---|---|
 | `parola_app_get_settings` | — | All UserDefaults-backed settings: theme, model, language, streaming, diarize, wordTimestamps, dictation, meeting detector. |
 | `parola_app_set_setting` | **key**, **value** | Writes one setting through the path its Settings control takes, so that control's own effect runs and nothing else reloads. The value has to match the setting's type (a boolean, an integer, a number, a string, or one of the setting's choices). Anything else, `null` included, gets INVALID_ARGS and stores nothing. `parola_app_get_settings` lists the writable keys. `automationBridgeEnabled` is refused, since the bridge can't switch itself off: Settings → MCP & Automation does (in a test-mode launch the bridge belongs to the launch, and that toggle neither stops nor starts it). `remoteAIAcknowledged` is writable in test mode only. |
-| `parola_app_open_settings` | — | Open the Settings window via the standard `showSettingsWindow:` selector. |
+| `parola_app_open_settings` | pane | Open the Settings window via the standard `showSettingsWindow:` selector, on `pane` when given (a pane id such as `general`, `dictation` or `localModels`). A pane this deployment hides isn't focused, and the reply says `visible: false`. An unknown pane is `INVALID_ARGS`. |
 | `parola_app_close_settings` | — | Close any open Settings window. |
 | `parola_app_search` | **query**, limit | Full-text search across the library; polls until the 200 ms debounce settles. |
 | `parola_app_list_deleted_entries` | limit | Recently Deleted entries with id, title, category, deletedAt. |
@@ -257,7 +257,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 | Tool | Args | What it does |
 |---|---|---|
 | `parola_app_list_prompts` | — | Built-in + user prompts: Cleanup, Translate, Professional tone, Bullet points, Action items, plus any user-added. |
-| `parola_app_run_prompt` | **name** or **id** | Run a prompt against the current transcript. Requires Apple Intelligence. |
+| `parola_app_run_prompt` | **name** or **id** | Run a prompt against the current transcript, on the model picked for prompts. |
 | `parola_app_get_prompt_output` | — | Latest `{promptName, text}` or null. |
 | `parola_app_transcribe_file` | **path**, translate | Drop-equivalent: transcribe a file by absolute path. |
 | `parola_app_start_batch` | **paths** | Submit multiple files. Opens the Queue, unless a take is recording or its Stage is showing. |
@@ -268,7 +268,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 | `parola_app_clear_batch` | — | Cancel and remove all queued jobs. |
 | `parola_app_select_batch_job` | **id** | Open a finished job's transcript, as its Open button does: its library entry, or its own copy while the save is in flight. Replies once the entry has loaded. |
 | `parola_app_get_batch_jobs` | — | All jobs: id, file, status (pending/transcribing/done/failed/cancelled), progress, error. |
-| `parola_app_summarize_latest_entry` | options | Run the on-device summarizer against the most recent library entry. `options` merges `SummaryOptions` fields over the saved ones for this run only. |
+| `parola_app_summarize_latest_entry` | options | Run the summarizer against the most recent library entry, on the model picked for summaries. `options` merges `SummaryOptions` fields over the saved ones for this run only. |
 | `parola_app_reveal_cache_directory` | — | Open Finder showing the model cache directory. |
 
 ## Workflow

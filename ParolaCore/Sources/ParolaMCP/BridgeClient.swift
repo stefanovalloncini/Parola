@@ -10,8 +10,8 @@ public struct BridgeClient: BridgeProtocol {
         public let detail: String?
         public init(detail: String? = nil) { self.detail = detail }
         public var errorDescription: String? {
-            let base = "Parola.app's test bridge is not reachable."
-            let hint = detail ?? "Launch a Debug build of Parola.app and try again."
+            let base = "Parola's automation bridge isn't reachable."
+            let hint = detail ?? "Open Parola and turn on the MCP automation bridge in Settings → MCP & Automation."
             return "\(base) \(hint)"
         }
     }
@@ -90,10 +90,10 @@ public struct BridgeClient: BridgeProtocol {
               let pid = record["pid"] as? Int, pid > 0 else { return nil }
         if processAlive(pid: pid) {
             return "Parola.app (pid \(pid)) wrote the bridge files but isn't accepting on the recorded port — "
-                + "another instance may have overwritten them. Relaunch the app or toggle the bridge in Settings → Automation."
+                + "another instance may have overwritten them. Relaunch the app or toggle the bridge in Settings → MCP & Automation."
         }
         return "The bridge files in Caches/Parola were left by a dead instance (pid \(pid)). "
-            + "Relaunch Parola.app or toggle the bridge in Settings → Automation to rewrite them."
+            + "Relaunch Parola.app or toggle the bridge in Settings → MCP & Automation to rewrite them."
     }
 
     private static func processAlive(pid: Int) -> Bool {

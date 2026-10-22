@@ -49,7 +49,7 @@ public enum AppLauncher {
             "launched": true,
             "bridgeReady": false,
             "portFile": portFile.path,
-            "hint": "App launched but bridge port file didn't appear. Open the running app and confirm the bridge is enabled (Debug builds expose it by default).",
+            "hint": "Parola started but its bridge didn't. Turn on the MCP automation bridge in Settings → MCP & Automation.",
         ] as [String: Any])
     }
 
