@@ -1,4 +1,6 @@
 import Foundation
+import ParolaCore
+import ParolaSpeech
 
 /// Precomputed transcript of the introduction's demo clip, written by scripts/build-intro-clip.sh.
 struct DemoScript: Codable, Equatable {
@@ -14,6 +16,12 @@ struct DemoScript: Codable, Equatable {
     var levelRate: Double
     var levels: [Float]
     var words: [Word]
+    var voice: VoiceID?
+
+    /// The credit the voice's licence asks for; nil for a recording and for the placeholder.
+    var voiceCredit: String? {
+        voice.flatMap { VoiceCatalog.pack(for: $0) }?.licence?.attribution
+    }
 
     func visibleWordCount(at time: Double) -> Int {
         words.count { $0.start <= time }
@@ -46,7 +54,7 @@ struct DemoScript: Codable, Equatable {
     /// Stands in when the bundled clip is missing, so the card still reads instead of going blank.
     static let placeholder = DemoScript(
         text: """
-        This is Parola. It listens to a recording and writes down every word. Right here on your Mac. \
+        This is Parola. It listens to a recording and writes down every word, right here on your Mac. \
         Nothing leaves this computer.
         """,
         speaker: "Speaker 1",

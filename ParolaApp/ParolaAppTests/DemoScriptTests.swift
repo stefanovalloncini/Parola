@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import ParolaCore
+import ParolaSpeech
 @testable import Parola
 
 @MainActor
@@ -157,6 +159,18 @@ struct DemoScriptTests {
         #expect(try clip(["en-US"]).audioURL.lastPathComponent == "demo-en.m4a")
         #expect(try clip(["fr-FR"]).audioURL.lastPathComponent == "demo-en.m4a")
         #expect(try clip([]).audioURL.lastPathComponent == "demo-en.m4a")
+    }
+
+    @Test("each bundled clip was read by its language's Pocket voice")
+    func clipsAreReadByPocketVoices() throws {
+        for (languages, expectedPack) in [(["en-US"], "pocket-tts-english"), (["it-IT"], "pocket-tts-italian")] {
+            let script = try clip(languages).script
+            let voice = try #require(script.voice)
+            let pack = try #require(VoiceCatalog.pack(for: voice))
+            #expect(pack.id == expectedPack)
+            #expect(pack.engine == .pocket)
+            #expect(script.voiceCredit != nil)
+        }
     }
 
     @Test("the player opens the bundled clip and the mute chip drives its volume")
