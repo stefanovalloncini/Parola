@@ -99,7 +99,8 @@ public struct TokenBudget: Sendable, Hashable {
         }
     }
 
-    func estimate(_ text: String) -> Int {
+    /// The tokens `text` is estimated at from its UTF-8 size; no tokenizer runs.
+    public func estimate(_ text: String) -> Int {
         estimate(utf8Count: text.utf8.count)
     }
 

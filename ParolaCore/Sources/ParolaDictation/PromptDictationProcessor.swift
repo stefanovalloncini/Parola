@@ -16,6 +16,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let triggerPrompts: [Prompt]
     public var contextProvider: DictationContextProvider?
     public let contextConfig: DictationContextConfig
+    public let contextBudget: TokenBudget?
     public let language: String?
     public let targetReader: any DictationTargetReader
     public let cleanupTimeout: Duration
@@ -31,6 +32,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         triggerPrompts: [Prompt] = [],
         contextProvider: DictationContextProvider? = nil,
         contextConfig: DictationContextConfig = DictationContextConfig(),
+        contextBudget: TokenBudget? = nil,
         language: String? = nil,
         targetReader: (any DictationTargetReader)? = nil,
         cleanupTimeout: Duration = .seconds(20),
@@ -42,6 +44,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         self.triggerPrompts = triggerPrompts
         self.contextProvider = contextProvider
         self.contextConfig = contextConfig
+        self.contextBudget = contextBudget
         self.language = language
         self.targetReader = targetReader ?? NoTargetReader()
         self.cleanupTimeout = cleanupTimeout
@@ -104,7 +107,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
         let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language)
         let context = await gatheredContext()
-        let situated = contextualizing(prompt, with: frontmost?.appName, context: context)
+        let situated = contextualizing(prompt, with: frontmost?.appName, context: context, input: input)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout) { await runner(situated, input) }
         if let cleaned = result ?? nil {
@@ -119,19 +122,24 @@ public struct PromptDictationProcessor: TextPostProcessor {
         return await contextProvider.gather(contextConfig, timeout: .milliseconds(1500))
     }
 
-    public func contextualizing(_ prompt: Prompt, with appName: String?, context: DictationContext) -> Prompt {
+    /// Adds the app line and the context block to the instructions. The block is cut to what the budget leaves after the instructions and `input`, so a long selection can't push the cleanup past the model's window.
+    public func contextualizing(_ prompt: Prompt, with appName: String?, context: DictationContext, input: String = "") -> Prompt {
         guard prompt.useSystemInstructions else { return prompt }
+        let appLine = appName.flatMap { $0.isEmpty ? nil : "Context: the user is dictating into \($0)." }
+        func instructions(with context: DictationContext) -> String? {
+            let block = context.promptBlock()
+            let prefixLines = [appLine, block.isEmpty ? nil : block].compactMap { $0 }
+            return prefixLines.isEmpty ? nil : prefixLines.joined(separator: "\n\n") + "\n\n" + prompt.instructions
+        }
+        var kept = context
+        if !context.isEmpty {
+            let budget = contextBudget ?? .onDevice
+            let sent = budget.estimate(PromptRunner.buildUserMessage(for: prompt, text: input))
+            kept = context.shrunk { budget.estimate(instructions(with: $0) ?? prompt.instructions) + sent <= budget.tokens }
+        }
+        guard let situated = instructions(with: kept) else { return prompt }
         var copy = prompt
-        var prefixLines: [String] = []
-        if let appName, !appName.isEmpty {
-            prefixLines.append("Context: the user is dictating into \(appName).")
-        }
-        let block = context.promptBlock()
-        if !block.isEmpty {
-            prefixLines.append(block)
-        }
-        if prefixLines.isEmpty { return prompt }
-        copy.instructions = prefixLines.joined(separator: "\n\n") + "\n\n" + prompt.instructions
+        copy.instructions = situated
         return copy
     }
 }

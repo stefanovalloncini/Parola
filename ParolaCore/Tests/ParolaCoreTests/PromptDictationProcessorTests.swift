@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import ParolaCore
+@testable import ParolaCore
 @testable import ParolaDictation
 
 @Suite("Prompt dictation processor")
@@ -227,6 +227,29 @@ struct PromptDictationProcessorTests {
         #expect(situated.instructions.contains("<CURRENTLY_SELECTED_TEXT>Acme Corp</CURRENTLY_SELECTED_TEXT>"))
         #expect(situated.instructions.contains("<CLIPBOARD_CONTEXT>kubectl</CLIPBOARD_CONTEXT>"))
         #expect(situated.instructions.contains("<CURRENT_WINDOW_CONTEXT>") == false)
+        #expect(situated.instructions.hasSuffix("Fix the grammar."))
+    }
+
+    @Test("a context block that would overflow a 4,096-token window is cut to fit: screen text first, then the clipboard, never the selection or the instructions")
+    func contextFitsTheModelsWindow() {
+        let budget = TokenBudget(contextTokens: 4096, answerTokens: 1024, counting: .onDevice)
+        let processor = PromptDictationProcessor(defaultPrompt: nil, contextBudget: budget)
+        let prompt = Prompt(name: "Cleanup", instructions: "Fix the grammar.")
+        let selection = String(repeating: "选", count: DictationContextProvider.selectionCap)
+        let clipboard = String(repeating: "贴", count: DictationContextProvider.clipboardCap)
+        let screen = String(repeating: "屏", count: DictationContextProvider.screenCap)
+        let input = "今天下午三点开会"
+
+        let situated = processor.contextualizing(
+            prompt, with: "Mail", context: DictationContext(selection: selection, clipboard: clipboard, screen: screen), input: input
+        )
+
+        #expect(budget.estimate(situated.instructions) + budget.estimate(input) <= budget.tokens)
+        #expect(situated.instructions.contains("<CURRENTLY_SELECTED_TEXT>\(selection)</CURRENTLY_SELECTED_TEXT>"))
+        #expect(situated.instructions.contains("<CLIPBOARD_CONTEXT>"))
+        #expect(!situated.instructions.contains(clipboard))
+        #expect(!situated.instructions.contains("<CURRENT_WINDOW_CONTEXT>"))
+        #expect(situated.instructions.contains("Context: the user is dictating into Mail."))
         #expect(situated.instructions.hasSuffix("Fix the grammar."))
     }
 

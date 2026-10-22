@@ -400,6 +400,7 @@ extension AppModel {
             triggerPrompts: cachedDictationTriggerPrompts,
             contextProvider: contextProvider,
             contextConfig: contextConfig,
+            contextBudget: contextConfig.isAllDisabled ? nil : tokenBudget(for: .dictationCleanup),
             language: selectedLanguage,
             cleanupRunner: dictationCleanupRunner()
         )

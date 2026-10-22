@@ -47,6 +47,35 @@ public struct DictationContext: Sendable, Hashable {
 
     public static let empty = DictationContext()
 
+    /// Keeps what `fits` accepts. Screen text goes first, then the clipboard, then the selection; a part is cut from its end, and one that would be left empty is dropped.
+    func shrunk(toFit fits: (DictationContext) -> Bool) -> DictationContext {
+        var kept = self
+        for part in [\DictationContext.screen, \.clipboard, \.selection] {
+            if fits(kept) { return kept }
+            guard let text = kept[keyPath: part] else { continue }
+            let current = kept
+            let cut = Self.longestPrefix(of: text) { candidate in
+                var attempt = current
+                attempt[keyPath: part] = candidate
+                return fits(attempt)
+            }
+            kept[keyPath: part] = cut
+        }
+        return kept
+    }
+
+    private static func longestPrefix(of text: String, fitting fits: (String?) -> Bool) -> String? {
+        guard fits(nil) else { return nil }
+        var kept = 0
+        var tooLong = text.count
+        while tooLong - kept > 1 {
+            let middle = (kept + tooLong) / 2
+            if fits(String(text.prefix(middle))) { kept = middle } else { tooLong = middle }
+        }
+        let prefix = String(text.prefix(kept))
+        return prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prefix
+    }
+
     public func promptBlock() -> String {
         guard !isEmpty else { return "" }
         var lines: [String] = [
