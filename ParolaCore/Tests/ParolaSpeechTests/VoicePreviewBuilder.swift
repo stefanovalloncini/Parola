@@ -2,7 +2,6 @@ import AVFAudio
 import Foundation
 import Testing
 import ParolaCore
-import ParolaTestSupport
 @testable import ParolaSpeech
 
 /// Dev-only: `scripts/build-voice-previews.sh` sets the variables, and this renders the clips into a temporary store.
@@ -22,21 +21,15 @@ struct VoicePreviewBuilder {
         let wanted = environment["PAROLA_VOICE_PREVIEWS_PACKS"].map { Set($0.split(separator: ",").map(String.init)) }
         let packs = VoiceCatalog.readablePacks.filter { wanted?.contains($0.id) ?? true }
         let reusedRoot = environment["PAROLA_VOICE_PREVIEWS_ROOT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-        let directory = reusedRoot ?? FileManager.default.temporaryDirectory
-            .appendingPathComponent("voice-previews-\(UUID().uuidString)", isDirectory: true)
-        defer { if reusedRoot == nil { try? FileManager.default.removeItem(at: directory) } }
-
-        let defaults = temporaryDefaults("parola-voice-previews-")
-        let modelStore = ModelStore(
-            modelsDirectory: directory, defaults: defaults, managedConfiguration: ManagedConfiguration(storage: defaults)
-        )
-        let host = SpeechEngineHost(watchesMemoryPressure: false)
-        let store = VoiceStore(modelStore: modelStore, isLicenceAcknowledged: { _ in true }, evict: { await host.evict($0) })
+        let scratch = try ScratchVoiceStore(reusing: reusedRoot, prefix: "voice-previews")
+        defer { scratch.close() }
+        let store = scratch.store
+        let host = scratch.host
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var report: [String] = []
         for pack in packs {
             if !store.isInstalled(pack) { try await store.download(pack) }
-            let renderer = try #require(Self.renderer(for: pack, host: host, store: store))
+            let renderer = try #require(scratch.renderer(for: pack))
             for name in VoicePreviews.clipNames(for: pack) {
                 let (voice, language) = try Self.parse(name)
                 let id = try #require(VoiceID.neural(pack: pack.id, voice: voice))
@@ -63,15 +56,6 @@ struct VoicePreviewBuilder {
             await host.evict(pack.id)
         }
         try report.joined(separator: "\n").write(to: Self.reportURL, atomically: true, encoding: .utf8)
-    }
-
-    private static func renderer(for pack: VoicePack, host: SpeechEngineHost, store: VoiceStore) -> (any SpeechRenderer)? {
-        let folder = store.root.appendingPathComponent("FluidInference", isDirectory: true)
-        switch pack.engine {
-        case .supertonic: return SupertonicRenderer(host: host, voicesFolder: folder) { store.isInstalled(pack) }
-        case .pocket: return PocketRenderer(pack: pack, host: host, voicesFolder: folder) { store.isInstalled(pack) }
-        case .apple, .qwen: return nil
-        }
     }
 
     private static func parse(_ name: String) throws -> (voice: String, language: String) {
