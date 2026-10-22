@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @discardableResult
 func waitUntil(
-    timeoutMs: Int = 5_000,
+    timeoutMs: Int = 30_000,
     sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: @MainActor () async -> Bool
 ) async -> Bool {

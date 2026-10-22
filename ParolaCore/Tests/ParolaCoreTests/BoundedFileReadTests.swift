@@ -6,7 +6,7 @@ import Testing
 struct BoundedFileReadTests {
     @Test("a read that comes back in time reports its value")
     func fastReadReturnsValue() async {
-        let outcome = await BoundedFileRead.run(deadline: .seconds(5)) { 42 }
+        let outcome = await BoundedFileRead.run(deadline: .seconds(5), clock: TestClock()) { 42 }
         guard case .done(let value) = outcome else {
             Issue.record("expected a value, got a timeout")
             return

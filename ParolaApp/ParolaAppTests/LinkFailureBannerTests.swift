@@ -150,12 +150,14 @@ extension TranscriberMockSuites {
             model.ytDlpLocator = { ytDlp.path }
             model.ytDlpUpdateRoute = .homebrew(brewPath: brew.path)
             model.updateYtDlpViaBrew()
+            let update = try #require(model.ytDlpUpdateTask)
             #expect(model.ytDlpUpdateOffer == .updating)
 
             model.dismissError()
 
             #expect(model.phase == .idle)
-            await waitUntil { !model.ytDlpUpdating }
+            await awaitGuarded("the yt-dlp update to stop") { await update.value }
+            #expect(!model.ytDlpUpdating)
             #expect(model.ytDlpUpdateError == nil)
         }
 

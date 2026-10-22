@@ -1280,11 +1280,17 @@ extension TranscriberMockSuites {
             try checkpointsOnDisk(library).filter { $0.kind == .micTrack }
         }
 
+        /// The restored take's own checkpoint goes just after the mic's record lands; a relaunch in that gap offers the take again, and the offer keeps the mic file in use.
+        private func waitForOnlyMicRecords(in library: URL) async {
+            await waitUntil { (try? checkpointsOnDisk(library))?.allSatisfy { $0.kind == .micTrack } == true }
+        }
+
         /// The next launch folds the waiting mic into the entry, labels your side, and lets the record and the mic go.
         private func expectLaterFold(library: URL, entry: LibraryEntry.ID, mic: URL) async throws {
             try repairMic(mic)
             let relaunched = makeModel(libraryURL: library)
             await relaunched.micTrackFolds?.value
+            #expect(relaunched.pendingRecovery == nil)
             await waitUntil(timeoutMs: 15_000) { !exists(mic) }
             let stored = try await relaunched.library.load(entry).document
             let audio = try #require(stored.audioURL)
@@ -1612,6 +1618,7 @@ extension TranscriberMockSuites {
             #expect(exists(files.mic))
 
             model.recoveryOwner = nil
+            await waitForOnlyMicRecords(in: library)
             try await expectLaterFold(library: library, entry: entry.id, mic: files.mic)
         }
 
@@ -1632,6 +1639,7 @@ extension TranscriberMockSuites {
             #expect(try micRecords(library).first?.entryID == entry.id)
 
             model.recoveryOwner = nil
+            await waitForOnlyMicRecords(in: library)
             try await expectLaterFold(library: library, entry: entry.id, mic: files.mic)
         }
 
