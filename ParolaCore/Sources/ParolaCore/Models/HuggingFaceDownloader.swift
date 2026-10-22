@@ -378,7 +378,7 @@ package enum HuggingFaceDownloader {
         }
     }
 
-    private static func sha256Hex(of url: URL) throws -> String {
+    static func sha256Hex(of url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA256()
@@ -441,12 +441,23 @@ private extension String {
 }
 
 /// Bridges `URLSessionDownloadDelegate` byte-level progress callbacks into a Swift closure.
-/// Safe: single immutable `let` closure, no mutable state — `onWritten` may be called from any thread.
-private final class ProgressTrackingDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let onWritten: @Sendable (Int64) -> Void
+/// Safe: immutable `let` closures, no mutable state — they may be called from any thread.
+final class ProgressTrackingDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let onProgress: @Sendable (_ written: Int64, _ expected: Int64) -> Void
+    private let allowsRedirect: @Sendable (URL) -> Bool
 
     init(onWritten: @escaping @Sendable (Int64) -> Void) {
-        self.onWritten = onWritten
+        onProgress = { written, _ in onWritten(written) }
+        allowsRedirect = { _ in true }
+    }
+
+    /// A redirect `allowsRedirect` refuses is not followed: the task ends with the redirect's own response.
+    init(
+        allowsRedirect: @escaping @Sendable (URL) -> Bool,
+        onProgress: @escaping @Sendable (_ written: Int64, _ expected: Int64) -> Void
+    ) {
+        self.onProgress = onProgress
+        self.allowsRedirect = allowsRedirect
     }
 
     func urlSession(_ session: URLSession,
@@ -454,10 +465,20 @@ private final class ProgressTrackingDelegate: NSObject, URLSessionDownloadDelega
                     didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        onWritten(totalBytesWritten)
+        onProgress(totalBytesWritten, totalBytesExpectedToWrite)
     }
 
     func urlSession(_ session: URLSession,
                     downloadTask: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {}
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        guard let target = request.url, allowsRedirect(target) else { return nil }
+        return request
+    }
 }
