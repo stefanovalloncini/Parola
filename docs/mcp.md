@@ -109,6 +109,10 @@ plus 5 s. A `wait…` command sent through `parola_app_dispatch` without
 ten minutes. Cancelling a wait in the client closes the connection, and Parola
 stops the wait.
 
+`parola_get_state_revision` and `parola_wait_for_revision` read a counter that
+rises after each bridge command that changes app state. A change made in
+Parola's own window doesn't move it.
+
 App tools that record audio, read live captions or open or save a file you name (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
 
 These fail with a clean error when the app isn't running. Call

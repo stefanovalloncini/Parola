@@ -59,7 +59,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getStateRevision",
                 area: .core,
-                summary: "Returns a monotonically increasing counter bumped after every mutating command.",
+                summary: "Returns a counter that rises after each bridge command that changes app state. Changes made in Parola's window don't move it.",
                 kind: .sync,
                 handler: { _, ctx in
                     .object(["revision": .int(ctx.server.currentRevision())])

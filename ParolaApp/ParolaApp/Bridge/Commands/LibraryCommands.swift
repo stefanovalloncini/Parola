@@ -277,7 +277,7 @@ extension ParolaAutomationServer {
                 name: "search",
                 area: .library,
                 summary: "Searches the library and waits up to 2s for results to land.",
-                kind: .async,
+                kind: .mutating,
                 args: [
                     .init(name: "query", kind: .string(), required: true, summary: "Search query"),
                     .init(name: "limit", kind: .integer, required: false, summary: "Max results", defaultValue: .int(20)),

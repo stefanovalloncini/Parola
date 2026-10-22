@@ -173,7 +173,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_get_state_revision",
             bridgeCmd: "getStateRevision",
-            description: "Returns a monotonically increasing counter bumped after every mutating command.",
+            description: "Returns a counter that rises after each bridge command that changes app state. Changes made in Parola's window don't move it.",
             properties: [],
             required: []
         ),
@@ -221,7 +221,7 @@ public enum TypedToolRegistry {
         TypedTool(
             name: "parola_wait_for_revision",
             bridgeCmd: "waitForRevision",
-            description: "Block until the state revision counter reaches 'min' or the timeout fires.",
+            description: "Block until the state revision counter reaches 'min' or the timeout fires. The counter rises after each bridge command that changes app state; changes made in Parola's window don't move it.",
             properties: [
                 .int("min", description: "Minimum revision value to wait for."),
                 .int("timeoutMs", description: "Max ms to wait. Defaults to 10000."),

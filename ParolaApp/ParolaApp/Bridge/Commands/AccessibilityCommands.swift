@@ -91,7 +91,7 @@ extension ParolaAutomationServer {
                 name: "clickElement",
                 area: .test,
                 summary: "Presses the control whose accessibility identifier matches (e.g. Customization.Button.Theme.blue). Needs Accessibility; uses the out-of-process AX server so it can reach SwiftUI controls. Test-mode only.",
-                kind: .async,
+                kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "accessibilityIdentifier of the control"),
                 ],

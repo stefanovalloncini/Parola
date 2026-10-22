@@ -231,12 +231,14 @@ In test mode the Transcribe scene's demo clip plays at volume 0 whatever the mut
 
 Rows named without the `parola_app_` prefix are raw bridge commands, called through `parola_app_dispatch`.
 
+`getStateRevision` returns a counter that rises after each bridge command that changes app state, and `waitForRevision` waits for it to reach a value. A change made in Parola's own window doesn't move it, so read `getState` for what the window shows.
+
 ### Settings + library
 
 | Tool | Args | What it does |
 |---|---|---|
 | `parola_app_get_settings` | — | All UserDefaults-backed settings: theme, model, language, streaming, diarize, wordTimestamps, dictation, meeting detector. |
-| `parola_app_set_setting` | **key**, **value** | Writes one setting through the path its Settings control takes, so that control's own effect runs and nothing else reloads. The value has to match the setting's type (a boolean, an integer, a number, a string, or one of the setting's choices). Anything else, `null` included, gets INVALID_ARGS and stores nothing. `parola_app_get_settings` lists the writable keys. `automationBridgeEnabled` is refused, since the bridge can't switch itself off: Settings → MCP & Automation does. `remoteAIAcknowledged` is writable in test mode only. |
+| `parola_app_set_setting` | **key**, **value** | Writes one setting through the path its Settings control takes, so that control's own effect runs and nothing else reloads. The value has to match the setting's type (a boolean, an integer, a number, a string, or one of the setting's choices). Anything else, `null` included, gets INVALID_ARGS and stores nothing. `parola_app_get_settings` lists the writable keys. `automationBridgeEnabled` is refused, since the bridge can't switch itself off: Settings → MCP & Automation does (in a test-mode launch the bridge belongs to the launch, and that toggle neither stops nor starts it). `remoteAIAcknowledged` is writable in test mode only. |
 | `parola_app_open_settings` | — | Open the Settings window via the standard `showSettingsWindow:` selector. |
 | `parola_app_close_settings` | — | Close any open Settings window. |
 | `parola_app_search` | **query**, limit | Full-text search across the library; polls until the 200 ms debounce settles. |
@@ -315,7 +317,7 @@ In test mode nothing asks unless the launch passes `--ask-automation-consent`. A
 
 ## Adding a new command
 
-1. Add an `AutomationCommand` to the matching list in `ParolaApp/ParolaApp/Bridge/Commands/` (name, area, `kind` — `.mutating` bumps the revision counter — declared args, handler). Declared args are validated before the handler runs.
+1. Add an `AutomationCommand` to the matching list in `ParolaApp/ParolaApp/Bridge/Commands/` (name, area, `kind`, declared args, handler). Declared args are validated before the handler runs. `kind` is `.sync` for a read, `.mutating` for a command that changes app state (the revision counter rises after it), `.async` for one that waits on work or writes a file and leaves app state alone, and `.waiter` for a `wait…` command, which stops when its client goes away.
 2. That's enough: the command is callable through `parola_app_dispatch` and shows up in `_handshake`. A command only a harness may run (it installs a mock, simulates input, resets state, presses a control or acts on a take) takes `area: .test`. The server then refuses it outside test mode in one place and leaves it out of a normal launch's `_handshake`, so its handler carries no test-mode check of its own. Checks on one argument stay in the handler.
    A command that records audio, reads live captions or reads or writes a path the caller names also sets `asksFirst`: a closure that returns the `AutomationConsent.Reason` (`.audio`, `.captions` or `.file(path)`) for the arguments it was given, or `nil` when that call needs no question. `dispatch` asks after validation and before the handler. Tests inject their own asker and clock (`model.automationConsent.asker`, `AppBootstrap(clock:)`) and call `dispatch`.
 3. If it's common enough to deserve a listed schema, promote it with a `TypedTool` entry in `TypedToolRegistry.swift`.

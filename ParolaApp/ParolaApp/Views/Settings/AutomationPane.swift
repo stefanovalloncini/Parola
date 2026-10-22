@@ -59,12 +59,8 @@ struct AutomationPane: View {
                 ) {
                     Toggle("", isOn: $model.automationBridgeEnabled)
                         .labelsHidden()
-                        .onChange(of: model.automationBridgeEnabled) { _, isOn in
-                            if isOn {
-                                model.startAutomationBridge()
-                            } else {
-                                model.stopAutomationBridge()
-                            }
+                        .onChange(of: model.automationBridgeEnabled) {
+                            model.applyAutomationBridgeSetting()
                         }
                         .axLeaf("Automation.Toggle.BridgeEnabled")
                 }

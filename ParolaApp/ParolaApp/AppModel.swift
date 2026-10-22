@@ -1423,16 +1423,7 @@ final class AppModel {
         if activeSideEffects.contains(.meetingDetector) {
             meetingDetector.reloadFromDefaults()
         }
-        switch AppModel.bridgeReloadAction(
-            sideEffects: activeSideEffects,
-            mode: mode,
-            enabled: automationBridgeEnabled,
-            running: automationBridgeRunning
-        ) {
-        case .start: startAutomationBridge()
-        case .stop: stopAutomationBridge()
-        case .keep: break
-        }
+        applyAutomationBridgeSetting()
         if let store = watchedFoldersIfWatching {
             store.reloadFromDefaults()
             store.pruneExportPresets(keeping: Set(exportPresets.map(\.id)))
@@ -2336,7 +2327,7 @@ final class AppModel {
         await dictationController.fallbackSession.unloadModel()
     }
 
-    @ObservationIgnored private var testBridge: ParolaAutomationServer?
+    @ObservationIgnored private var automationBridge: ParolaAutomationServer?
     @ObservationIgnored let automationConsent: AutomationConsent
     private(set) var automationBridgeRunning: Bool = false
     private(set) var automationBridgePort: UInt16?
@@ -2414,8 +2405,21 @@ final class AppModel {
         return enabled ? .start : .stop
     }
 
+    func applyAutomationBridgeSetting() {
+        switch AppModel.bridgeReloadAction(
+            sideEffects: activeSideEffects,
+            mode: mode,
+            enabled: automationBridgeEnabled,
+            running: automationBridgeRunning
+        ) {
+        case .start: startAutomationBridge()
+        case .stop: stopAutomationBridge()
+        case .keep: break
+        }
+    }
+
     func startAutomationBridge() {
-        guard testBridge == nil else { return }
+        guard automationBridge == nil else { return }
         // A unit-test host must not serve the bridge: it would overwrite the discovery files
         // and expose the tests' AppModels to whatever harness connects mid-run.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -2431,14 +2435,14 @@ final class AppModel {
         bridge.start { [weak self] port in
             self?.automationBridgePort = port
         }
-        testBridge = bridge
+        automationBridge = bridge
         automationBridgeRunning = true
     }
 
     func stopAutomationBridge() {
         automationConsent.reset()
-        testBridge?.stop()
-        testBridge = nil
+        automationBridge?.stop()
+        automationBridge = nil
         automationBridgeRunning = false
         automationBridgePort = nil
     }

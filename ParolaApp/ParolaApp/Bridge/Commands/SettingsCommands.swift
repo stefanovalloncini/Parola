@@ -46,7 +46,7 @@ extension ParolaAutomationServer {
                 name: "openSettings",
                 area: .settings,
                 summary: "Opens the Settings window, optionally focusing a pane, and waits ~300ms for it to appear. Panes hidden in this deployment are not focused and reply with visible: false.",
-                kind: .async,
+                kind: .mutating,
                 args: [
                     .init(name: "pane", kind: .string(), required: false, summary: "Settings pane identifier (e.g. 'general', 'dictation', 'localModels')"),
                 ],

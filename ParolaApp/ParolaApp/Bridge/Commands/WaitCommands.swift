@@ -248,7 +248,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "waitForRevision",
                 area: .core,
-                summary: "Resolves when the server's state revision counter is at least `min`.",
+                summary: "Resolves when the state revision counter is at least `min`. The counter rises after each bridge command that changes app state; changes made in Parola's window don't move it.",
                 kind: .waiter,
                 args: [
                     .init(name: "min", kind: .integer, required: true, summary: "Minimum revision to wait for"),

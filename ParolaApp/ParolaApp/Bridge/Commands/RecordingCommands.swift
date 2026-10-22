@@ -105,7 +105,7 @@ extension ParolaAutomationServer {
                 name: "discardRecording",
                 area: .test,
                 summary: "The Stage's confirmed Discard: the take's audio is deleted and nothing is saved. Test-mode only.",
-                kind: .async,
+                kind: .mutating,
                 handler: { _, ctx in
                     let takeID = ctx.model.recording?.takeID
                     await ctx.model.discardTake()
@@ -120,7 +120,7 @@ extension ParolaAutomationServer {
                 name: "toggleLiveCaptions",
                 area: .recording,
                 summary: "Toggles live captions; waits up to 1s for the flip.",
-                kind: .async,
+                kind: .mutating,
                 asksFirst: { _, model in model.liveCaptions?.isActive == true ? nil : .audio },
                 handler: { _, ctx in
                     try ctx.require(.liveCaptions)
@@ -162,7 +162,7 @@ extension ParolaAutomationServer {
                 name: "setLiveCaptionsSource",
                 area: .recording,
                 summary: "Chooses what live captions listen to; a running session restarts on it and keeps its lines.",
-                kind: .async,
+                kind: .mutating,
                 args: [
                     .init(
                         name: "source",
