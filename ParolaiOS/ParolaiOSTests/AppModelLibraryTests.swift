@@ -47,7 +47,7 @@ struct AppModelLibraryTests {
     @Test("an empty query clears the search results synchronously")
     func emptyQueryClears() throws {
         let (model, _) = try makeModel()
-        model.searchResults = []
+        model.searchScores = [:]
         model.search("")
         #expect(model.searchResults == nil)
     }
@@ -55,7 +55,7 @@ struct AppModelLibraryTests {
     @Test("a whitespace-only query is treated as empty")
     func whitespaceQueryClears() throws {
         let (model, _) = try makeModel()
-        model.searchResults = []
+        model.searchScores = [:]
         model.search("   ")
         #expect(model.searchResults == nil)
     }
@@ -88,7 +88,7 @@ struct AppModelLibraryTests {
 
         model.search("quick")
 
-        try await pollUntil { model.searchResults != nil }
+        try await pollUntil { model.searchResults?.map(\.id) == [hit.id] }
         let results = try #require(model.searchResults)
         #expect(results.map(\.id) == [hit.id])
     }

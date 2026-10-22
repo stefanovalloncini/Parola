@@ -48,7 +48,7 @@ struct LibraryListView: View {
         }
     }
 
-    private var isSearching: Bool { model.searchResults != nil }
+    private var isSearching: Bool { model.searchScores != nil }
 
     var body: some View {
         VStack(spacing: 0) {

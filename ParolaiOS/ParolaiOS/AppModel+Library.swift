@@ -70,7 +70,7 @@ extension AppModel {
         searchTask?.cancel()
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty {
-            searchResults = nil
+            searchScores = nil
             return
         }
         searchTask = Task { [weak self] in
@@ -78,13 +78,10 @@ extension AppModel {
             guard !Task.isCancelled, let self else { return }
             let matches = await library.search(q, snippetLimit: 0)
             guard !Task.isCancelled else { return }
-            let scoreByID = Dictionary(uniqueKeysWithValues: matches.map { ($0.entryID, $0.score) })
-            let active = await library.list()
-            guard !Task.isCancelled else { return }
-            let filtered = active
-                .filter { scoreByID[$0.id] != nil }
-                .sorted { (scoreByID[$0.id] ?? 0) > (scoreByID[$1.id] ?? 0) }
-            searchResults = filtered
+            searchScores = Dictionary(uniqueKeysWithValues: matches.map { ($0.entryID, $0.score) })
+            let listed = Set(libraryEntries.map(\.id))
+            // A hit the list hasn't caught up with yet shows once the refresh lands.
+            if matches.contains(where: { !listed.contains($0.entryID) }) { refreshLibrary() }
         }
     }
 }

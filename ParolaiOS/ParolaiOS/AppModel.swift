@@ -14,7 +14,14 @@ final class AppModel {
     var modelsBeingDeleted: Set<String> = []
     var libraryEntries: [LibraryEntry] = []
     var deletedEntries: [LibraryEntry] = []
-    var searchResults: [LibraryEntry]?
+    var searchScores: [LibraryEntry.ID: Int]?
+    var searchResults: [LibraryEntry]? {
+        searchScores.map { scores in
+            libraryEntries
+                .filter { scores[$0.id] != nil }
+                .sorted { (scores[$0.id] ?? 0) > (scores[$1.id] ?? 0) }
+        }
+    }
     var autoExportRules: [AutoExportRule] = [] {
         didSet { saveAutoExportRules() }
     }
