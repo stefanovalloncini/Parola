@@ -248,27 +248,27 @@ extension AppModel {
     }
 
     func shareTranscriptAsTextFile() {
-        guard let transcript,
-              let fileURL = try? TranscriptShareFile.write(title: currentTranscriptTitle, text: transcript.text),
-              let anchorView = NSApp.keyWindow?.contentView
-        else { return }
-        let picker = NSSharingServicePicker(items: [fileURL])
-        let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
-        picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
+        guard let transcript, let anchorView = NSApp.keyWindow?.contentView else { return }
+        let title = currentTranscriptTitle
+        Task {
+            let text = await Self.plainText(of: transcript)
+            guard let fileURL = try? TranscriptShareFile.write(title: title, text: text) else { return }
+            let picker = NSSharingServicePicker(items: [fileURL])
+            let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
+            picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
+        }
     }
 
-    /// Copy Transcript's text: paragraphs, with speaker names once two or more speak; a long one is built off the main actor.
-    func copyTranscriptAsPlainText(_ transcript: Transcript, to pasteboard: NSPasteboard = .general) async {
-        let segments = transcript.segments
-        let labelled = transcript.uniqueSpeakers.count >= 2
-        let text: String
-        if segments.count > TranscriptDerive.synchronousCap {
-            text = await Task.detached(priority: .userInitiated) {
-                TranscriptParagraphs.plainText(segments: segments, includeSpeakerLabels: labelled)
-            }.value
-        } else {
-            text = TranscriptParagraphs.plainText(segments: segments, includeSpeakerLabels: labelled)
+    /// Copy Transcript's text, which Share… hands out too; a long one is built off the main actor.
+    static func plainText(of transcript: Transcript) async -> String {
+        guard transcript.segments.count > TranscriptDerive.synchronousCap else {
+            return TranscriptParagraphRule.plainText(of: transcript)
         }
+        return await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+    }
+
+    func copyTranscriptAsPlainText(_ transcript: Transcript, to pasteboard: NSPasteboard = .general) async {
+        let text = await Self.plainText(of: transcript)
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
     }

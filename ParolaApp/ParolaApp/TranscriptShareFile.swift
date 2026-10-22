@@ -34,7 +34,7 @@ struct LibraryEntryShareFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { file in
-            let text = try ParolaDocument.readTranscriptText(at: file.bundleURL)
+            let text = try ParolaDocument.readPlainText(at: file.bundleURL)
             return SentTransferredFile(
                 try TranscriptShareFile.write(title: file.title, text: text), allowAccessingOriginalFile: false
             )

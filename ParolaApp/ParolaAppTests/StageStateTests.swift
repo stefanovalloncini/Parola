@@ -740,7 +740,7 @@ struct StageStateTests {
 
         await model.copyTranscriptAsPlainText(transcript, to: pasteboard)
 
-        let expected = TranscriptParagraphs.plainText(segments: segments, includeSpeakerLabels: true)
+        let expected = TranscriptParagraphRule.plainText(segments: segments, includeSpeakerLabels: true)
         #expect(pasteboard.string(forType: .string) == expected)
         #expect(expected.hasPrefix("Alice\nLine 0.\n\nBob\nLine 1."))
     }

@@ -35,7 +35,7 @@ struct LibraryEntryDragItem: Transferable, Identifiable {
         }
         .suggestedFileName { $0.fileName }
         DataRepresentation(exportedContentType: .utf8PlainText) { item in
-            Data(try ParolaDocument.readTranscriptText(at: item.bundleURL).utf8)
+            Data(try ParolaDocument.readPlainText(at: item.bundleURL).utf8)
         }
         DataRepresentation(exportedContentType: .parolaRowDrag) { item in Data(item.id.utf8) }
     }

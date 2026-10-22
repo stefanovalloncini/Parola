@@ -373,6 +373,27 @@ public struct ParolaDocument: Sendable {
         let segments: [Segment]
     }
 
+    /// The transcript's paragraphed text, as `TranscriptParagraphRule.plainText(of:)` gives it, decoding only text, speaker and times:
+    /// no word timings, chat or translation. For handing out a row's transcript without opening it.
+    public static func readPlainText(at bundleURL: URL) throws -> String {
+        let spoken: SpokenSegments = try readJSON(at: bundleURL.appendingPathComponent("transcript.json"))
+        let segments = spoken.segments.enumerated().map { index, segment in
+            TranscriptSegment(id: index, start: segment.start, end: segment.end, text: segment.text, speaker: segment.speaker)
+        }
+        return TranscriptParagraphRule.plainText(of: Transcript(segments: segments, language: "", modelName: ""))
+    }
+
+    private struct SpokenSegments: Decodable {
+        struct Segment: Decodable {
+            let text: String
+            let speaker: String?
+            let start: Double
+            let end: Double
+        }
+
+        let segments: [Segment]
+    }
+
     static func audioURL(in bundleURL: URL, manifest: Manifest) -> URL? {
         let fm = FileManager.default
         if let stamped = manifest.audioFilename, !stamped.isEmpty {

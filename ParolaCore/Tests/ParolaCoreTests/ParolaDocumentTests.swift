@@ -48,6 +48,23 @@ struct ParolaDocumentTests {
         #expect(try ParolaDocument.readTranscriptText(at: bundleURL) == ParolaDocument.read(at: bundleURL).transcript.text)
     }
 
+    @Test("a row's plain text reads the way the loaded transcript renders it, with speaker names")
+    func plainTextMatchesTheLoadedTranscript() throws {
+        let scratch = tempDir()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        var transcript = sampleTranscript()
+        transcript.chatHistory = [ChatMessage(role: .user, text: "what was decided?")]
+        transcript.translation = TranscriptTranslation(
+            targetLanguage: "it", segments: [0: "Ciao mondo."], createdAt: Date(), provider: "test"
+        )
+        let bundleURL = try ParolaDocument.write(transcript: transcript, audioURL: nil, to: scratch.appendingPathComponent("speakers"))
+
+        let text = try ParolaDocument.readPlainText(at: bundleURL)
+
+        #expect(text == "Speaker 1\nHello world.\n\nSpeaker 2\nFrom Parola.")
+        #expect(text == TranscriptParagraphRule.plainText(of: try ParolaDocument.read(at: bundleURL).transcript))
+    }
+
     @Test("round-trip preserves transcript, manifest, and audio")
     func roundTrip() throws {
         let scratch = tempDir()

@@ -16,6 +16,7 @@ struct TranscriptDetailView: View {
     @State private var filtered: [TranscriptSegment] = []
     @State private var transcriptIsEmpty = false
     @State private var shareText = ""
+    @State private var shareTextTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var model = model
@@ -77,6 +78,7 @@ struct TranscriptDetailView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         ShareLink(item: shareText)
+                            .disabled(shareText.isEmpty)
                     }
                     ToolbarItemGroup(placement: .keyboard) {
                         if !find.matchIDs.isEmpty {
@@ -151,7 +153,13 @@ struct TranscriptDetailView: View {
 
     private func install(_ entry: LoadedEntry) {
         loaded = entry
-        shareText = entry.document.transcript.text
+        let transcript = entry.document.transcript
+        shareTextTask?.cancel()
+        shareTextTask = Task {
+            let text = await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+            guard !Task.isCancelled else { return }
+            shareText = text
+        }
     }
 
     private func recomputeFiltered(resetsPosition: Bool = false) {
