@@ -125,17 +125,21 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getTranscript",
                 area: .core,
-                summary: "Returns the current transcript text and metadata, or null.",
+                summary: "Returns the open transcript's text and metadata, or null. text is the trimmed segments joined by spaces, as parola_transcribe returns it; speakerText, present when a segment has a speaker, is the speaker-labelled lines the LLM features send.",
                 kind: .sync,
                 handler: { _, ctx in
                     guard let t = ctx.model.transcript else { return .null }
-                    return .object([
-                        "text": .string(t.segments.map(\.text).joined(separator: "\n")),
+                    var reply: [String: AutomationValue] = [
+                        "text": .string(t.text),
                         "language": .string(t.language),
                         "modelName": .string(t.modelName),
                         "segmentCount": .int(t.segments.count),
                         "durationSeconds": .double(t.durationSeconds ?? 0),
-                    ])
+                    ]
+                    if t.segments.contains(where: { $0.speaker?.isEmpty == false }) {
+                        reply["speakerText"] = .string(t.promptText)
+                    }
+                    return .object(reply)
                 }
             ),
         ]

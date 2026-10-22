@@ -80,7 +80,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `parola_app_toggle_live_captions` | — | Show or hide the Live Captions overlay. |
 | `parola_app_wait_for_phase` | **phase**, timeoutMs | Poll until phase matches or timeout fires. Returns `{matched, state}`. |
 | `waitForRecordingState` | **state**, timeoutMs | Poll until the take's session reaches `state` (`arming`, `recording`, `paused`, `finishing`, `transcribing`, `done`, `failed`, or `none` for no take) or the timeout fires. Replies `{matched, observed}`, plus `recording` as `getState.recording` shows it once matched. |
-| `parola_app_get_transcript` | — | Text + language + modelName + segment count + duration. Null if none loaded. |
+| `parola_app_get_transcript` | — | The open transcript as `{text, language, modelName, segmentCount, durationSeconds}`, or null when none is loaded. `text` keeps the shape `parola_transcribe` returns: the trimmed segments joined by spaces, with no speaker labels and no paragraph breaks. A transcript with speakers also carries `speakerText`, the lines the LLM features send: one line per segment, with `Name: ` in front of the first line of each speaker's run. Neither is the text Copy Transcript and Share give people; that text breaks paragraphs at pauses and names the speakers once two or more talk. |
 | `parola_app_clear_transcript` | — | Drop the in-memory transcript. |
 | `parola_app_list_entries` | category, limit | Library entries with id, title (as stored), displayTitle (what the rows show), category, createdAt, durationSeconds, language. |
 | `parola_app_load_entry` | **id** | Open a library entry by id — into the main pane, or into its own window when `openEntriesInNewWindow` is on. |
