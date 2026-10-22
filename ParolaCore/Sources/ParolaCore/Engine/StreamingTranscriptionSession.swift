@@ -162,7 +162,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         if !ModelCatalog.canStream(id: modelName, for: purpose), let variant = ModelCatalog.variant(id: modelName) {
             ParolaLog.notice(.streaming, "engine \(variant.engineID) cannot stream")
             throw ParolaError.unsupportedForEngine(
-                "Live transcription runs on Whisper models; \(variant.displayName) can't stream. Pick a Whisper model and try again."
+                purpose == .dictation
+                    ? "Dictation streams on Whisper and Parakeet models; \(variant.displayName) can't stream. Pick one of those and try again."
+                    : "Live transcription runs on Whisper models; \(variant.displayName) can't stream. Pick a Whisper model and try again."
             )
         }
         if engine == .appleSpeech {
@@ -598,7 +600,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     /// The take's on-disk audio: the in-flight file while recording, or the file a
     /// failure left behind. `nil` when the session doesn't persist audio.
-    public func recordingAudioURL() -> URL? {
+    public func recordingAudioURL() async -> URL? {
         persister?.url ?? failureAudioURL
     }
 
