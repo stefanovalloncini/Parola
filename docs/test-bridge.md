@@ -336,4 +336,6 @@ The caller the bridge has to withstand is a program running as your macOS user t
 
 TCP loopback is bound with `acceptLocalOnly = true`, so anyone on this machine can connect to it. If you don't trust your local user, don't run Debug builds with the bridge.
 
+Each command that reaches the bridge is logged to `~/Library/Caches/Parola/automation-audit-<pid>-<start>.jsonl` (rotated at 5 MB, kept for 7 days): its id, name, result and each argument's name with its kind and size (`"string(42)"`, `"array(3)"`, `"bool"`), never the value. A key, a prompt or a path sent over the bridge doesn't reach the file.
+
 The bridge holds a weak reference to `AppModel`. When the app quits, the listener stops and the port file goes stale. `BridgeClient` reads the file fresh on every call, so it picks up a relaunched app on a new port without any restart on the MCP side.

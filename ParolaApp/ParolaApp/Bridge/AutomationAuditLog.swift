@@ -72,8 +72,19 @@ actor AutomationAuditLog {
         append(line)
     }
 
-    private func serializedArgs(_ args: AutomationArgs) -> Any {
-        AutomationValue.object(args.values).jsonObject
+    /// Argument names with a kind and size, never a value: a key, a prompt or a path would otherwise land in the file.
+    private func serializedArgs(_ args: AutomationArgs) -> [String: String] {
+        args.values.mapValues { value in
+            switch value {
+            case .string(let text): "string(\(text.count))"
+            case .array(let items): "array(\(items.count))"
+            case .object(let fields): "object(\(fields.count))"
+            case .bool: "bool"
+            case .int: "int"
+            case .double: "double"
+            case .null: "null"
+            }
+        }
     }
 
     private func append(_ data: Data) {

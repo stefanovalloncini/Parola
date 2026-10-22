@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 @testable import Parola
+import ParolaCore
+import ParolaTestSupport
 
 @Suite("AutomationAuditLog")
 struct AutomationAuditLogTests {
@@ -61,7 +63,7 @@ struct AutomationAuditLogTests {
         #expect(entry["elapsedMs"] as? Int == 12)
         #expect(entry["ts"] is String)
         let args = try #require(entry["args"] as? [String: Any])
-        #expect(args["limit"] as? Int == 5)
+        #expect(args["limit"] as? String == "int")
     }
 
     @Test("omits errorCode on success and includes it on failure")
@@ -109,8 +111,8 @@ struct AutomationAuditLogTests {
         #expect(lines.map { $0["id"] as? String } == ["req-0", "req-1", "req-2", "req-3", "req-4"])
     }
 
-    @Test("serializes nested args through AutomationValue")
-    func serializesNestedArgs() async throws {
+    @Test("writes each argument's name with its kind and size, never its value")
+    func writesShapesNotValues() async throws {
         let dir = scratchDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let log = AutomationAuditLog(cacheDir: dir)
@@ -120,17 +122,74 @@ struct AutomationAuditLogTests {
             command: "start_batch",
             args: AutomationArgs([
                 "files": .array([.string("a.wav"), .string("b.wav")]),
-                "options": .object(["timestamps": .bool(true)]),
+                "options": .object(["timestamps": .bool(true), "model": .string("tiny")]),
+                "apiKey": .string("sk-secret-value"),
+                "limit": .int(5),
+                "gain": .double(0.5),
+                "dryRun": .bool(false),
+                "note": .null,
             ]),
             ok: true,
             elapsedMs: 0
         )
 
         let entry = try #require(try readLines(in: dir).first)
-        let args = try #require(entry["args"] as? [String: Any])
-        #expect(args["files"] as? [String] == ["a.wav", "b.wav"])
-        let options = try #require(args["options"] as? [String: Any])
-        #expect(options["timestamps"] as? Bool == true)
+        let args = try #require(entry["args"] as? [String: String])
+        #expect(args == [
+            "files": "array(2)",
+            "options": "object(2)",
+            "apiKey": "string(15)",
+            "limit": "int",
+            "gain": "double",
+            "dryRun": "bool",
+            "note": "null",
+        ])
+        let file = await log.currentFileURL()
+        let text = try String(contentsOf: file, encoding: .utf8)
+        #expect(!text.contains("sk-secret-value"))
+        #expect(!text.contains("a.wav"))
+    }
+
+    @MainActor
+    @Test("an API key sent to setAIServices never reaches the audit file, whether the bridge refuses it or takes it")
+    func apiKeyStaysOutOfTheAuditFile() async throws {
+        let dir = scratchDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let secret = "sk-secret-value-4f9d"
+        let log = AutomationAuditLog(cacheDir: dir)
+        let row = AutomationValue.object([
+            "id": .string(UUID().uuidString),
+            "kind": .string("openAI"),
+            "name": .string("Work OpenAI"),
+            "model": .string("gpt-4o-mini"),
+            "apiKey": .string(secret),
+        ])
+
+        var replies: [Bool] = []
+        for mode in [AppBootstrap.Mode.normal, .test] {
+            let model = AppModel(bootstrap: AppBootstrap(
+                mode: mode,
+                library: makeTempLibraryURL("audit-key"),
+                defaultsOverride: temporaryDefaults(),
+                sideEffects: [],
+                filePicker: TestFilePicker(),
+                enabledFeaturesOverride: Set(ParolaFeature.allCases),
+                apiKeyStore: InMemoryAPIKeyStore()
+            ))
+            model.acknowledgeRemoteAI()
+            let server = try ParolaAutomationServer(model: model, auditLog: log)
+            let reply = await server.dispatch(id: "key", cmd: "setAIServices", args: AutomationArgs(["services": .array([row])]))
+            replies.append(reply.ok)
+            withExtendedLifetime((model, server)) {}
+        }
+
+        #expect(replies == [false, true], "refused outside test mode, accepted in it")
+        let lines = try readLines(in: dir)
+        #expect(lines.count == 2)
+        let file = await log.currentFileURL()
+        let text = try String(contentsOf: file, encoding: .utf8)
+        #expect(!text.contains(secret))
+        #expect(text.contains("\"services\":\"array(1)\""))
     }
 
     @Test("files past the retention window are deleted")
