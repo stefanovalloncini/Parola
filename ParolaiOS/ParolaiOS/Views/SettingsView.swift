@@ -177,7 +177,7 @@ struct SettingsSheet: View {
             NavigationLink {
                 IgnoredSegmentsSettings()
                     .environment(model)
-                    .navigationTitle("Filters")
+                    .navigationTitle("Ignored Segments")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
                 HStack {

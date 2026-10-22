@@ -9,7 +9,7 @@ struct FindReplaceSettings: View {
     private enum RuleFilter: String, CaseIterable, Identifiable {
         case all, enabled, disabled, regex
         var id: String { rawValue }
-        var label: String {
+        var label: LocalizedStringResource {
             switch self {
             case .all: return "All"
             case .enabled: return "Enabled"
@@ -123,7 +123,7 @@ private struct FindReplaceRuleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Toggle("Enabled", isOn: enabledBinding)
+                Toggle("Use this rule", isOn: enabledBinding)
                     .labelsHidden()
                     .disabled(!canEnable)
                 TextField("find", text: $rule.find)
@@ -166,7 +166,7 @@ private struct FindReplaceRuleRow: View {
 }
 
 private struct FilterChip: View {
-    let label: String
+    let label: LocalizedStringResource
     let isSelected: Bool
     let action: () -> Void
 

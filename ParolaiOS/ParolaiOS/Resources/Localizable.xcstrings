@@ -56,6 +56,23 @@
         }
       }
     },
+    "%lld active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld active"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in uso"
+          }
+        }
+      }
+    },
     "A downloaded file failed its integrity check. Download the model again.": {
       "extractionState": "manual",
       "localizations": {
@@ -74,6 +91,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI"
+          }
+        }
+      }
+    },
+    "Add pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add pattern"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi pattern"
+          }
+        }
+      }
+    },
+    "Add rule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add rule"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi regola"
+          }
+        }
+      }
+    },
+    "Add suggested phrases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add suggested phrases"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi frasi suggerite"
+          }
+        }
+      }
+    },
+    "All": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutti"
+          }
+        }
+      }
+    },
+    "Also write": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also write"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi anche"
           }
         }
       }
@@ -122,6 +224,23 @@
         }
       }
     },
+    "Applied to every new transcript before it's saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied to every new transcript before it's saved."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si applicano a ogni nuova trascrizione prima del salvataggio."
+          }
+        }
+      }
+    },
     "Audio capture unavailable: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -129,6 +248,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrazione audio non disponibile: %@"
+          }
+        }
+      }
+    },
+    "Auto-Export": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Export"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esportazione automatica"
+          }
+        }
+      }
+    },
+    "Auto-export writes additional files to your library's Exports folder whenever a transcription completes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-export writes additional files to your library's Exports folder whenever a transcription completes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'esportazione automatica scrive altri file nella cartella Exports della libreria ogni volta che finisce una trascrizione."
           }
         }
       }
@@ -189,6 +342,23 @@
         }
       }
     },
+    "Case-sensitive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Case-sensitive"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Case-sensitive"
+          }
+        }
+      }
+    },
     "Chat failed: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -211,6 +381,40 @@
         }
       }
     },
+    "Delete pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete pattern"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina pattern"
+          }
+        }
+      }
+    },
+    "Delete rule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete rule"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina regola"
+          }
+        }
+      }
+    },
     "Dictation": {
       "extractionState": "manual",
       "localizations": {
@@ -224,6 +428,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dettatura"
+          }
+        }
+      }
+    },
+    "Disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disabled"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivati"
           }
         }
       }
@@ -245,6 +466,23 @@
         }
       }
     },
+    "Enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attivi"
+          }
+        }
+      }
+    },
     "Failed to download model %@: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -252,6 +490,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile scaricare il modello %@: %@"
+          }
+        }
+      }
+    },
+    "Filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtro"
+          }
+        }
+      }
+    },
+    "Find & Replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find & Replace"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trova e sostituisci"
+          }
+        }
+      }
+    },
+    "Ignored Segments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignored Segments"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segmenti ignorati"
           }
         }
       }
@@ -406,6 +695,142 @@
         }
       }
     },
+    "Patterns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patterns"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pattern"
+          }
+        }
+      }
+    },
+    "Phrases added: %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrases added: %lld."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frasi aggiunte: %lld."
+          }
+        }
+      }
+    },
+    "Regex": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regex"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regex"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rules"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regole"
+          }
+        }
+      }
+    },
+    "Search extensions or formats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search extensions or formats"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca estensioni o formati"
+          }
+        }
+      }
+    },
+    "Search patterns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search patterns"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nei pattern"
+          }
+        }
+      }
+    },
+    "Search rules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search rules"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nelle regole"
+          }
+        }
+      }
+    },
+    "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I segmenti il cui testo è uguale a un pattern, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli di trascrizione a volte inventano durante il silenzio o la musica."
+          }
+        }
+      }
+    },
     "Send To": {
       "extractionState": "manual",
       "localizations": {
@@ -498,6 +923,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qualcosa è andato storto"
+          }
+        }
+      }
+    },
+    "Substitutions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitutions"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituzioni"
           }
         }
       }
@@ -823,6 +1265,40 @@
         }
       }
     },
+    "Use this pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this pattern"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa questo pattern"
+          }
+        }
+      }
+    },
+    "Use this rule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this rule"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa questa regola"
+          }
+        }
+      }
+    },
     "Watched folders": {
       "extractionState": "manual",
       "localizations": {
@@ -830,6 +1306,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cartelle monitorate"
+          }
+        }
+      }
+    },
+    "When source is": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When source is"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando la sorgente è"
           }
         }
       }
@@ -858,6 +1351,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importazione da YouTube"
+          }
+        }
+      }
+    },
+    "any": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "any"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "qualsiasi"
+          }
+        }
+      }
+    },
+    "e.g. uh, um, hmm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. uh, um, hmm"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "es. ehm, uhm, mmm"
+          }
+        }
+      }
+    },
+    "find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "find"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trova"
           }
         }
       }
@@ -1440,6 +1984,23 @@
         }
       }
     },
+    "nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nothing"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "niente"
+          }
+        }
+      }
+    },
     "onboarding.cta.continue": {
       "extractionState": "manual",
       "localizations": {
@@ -1861,6 +2422,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio, in parola."
+          }
+        }
+      }
+    },
+    "replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "replace"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sostituisci"
           }
         }
       }

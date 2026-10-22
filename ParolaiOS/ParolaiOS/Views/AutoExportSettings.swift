@@ -83,7 +83,7 @@ private struct AutoExportRuleEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Toggle("Enabled", isOn: $rule.enabled).labelsHidden()
+                Toggle("Use this rule", isOn: $rule.enabled).labelsHidden()
                 Text(summary).font(.body.weight(.medium))
                 Spacer()
                 Button(role: .destructive, action: onDelete) {
@@ -133,8 +133,8 @@ private struct AutoExportRuleEditor: View {
     private var summary: String {
         let exts = rule.sourceExtensions.sorted().joined(separator: ", ")
         let names = AutoExportSettings.presetNames(for: rule)
-        let left = exts.isEmpty ? "any" : exts
-        let right = names.isEmpty ? "nothing" : names.joined(separator: ", ")
+        let left = exts.isEmpty ? String(localized: "any") : exts
+        let right = names.isEmpty ? String(localized: "nothing") : names.joined(separator: ", ")
         return "\(left) → \(right)"
     }
 }
@@ -157,7 +157,7 @@ enum RuleFilter: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .all: "All"
         case .enabled: "Enabled"

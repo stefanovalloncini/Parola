@@ -5,7 +5,7 @@ struct IgnoredSegmentsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: RuleFilter = .all
-    @State private var addedCount: Int?
+    @State private var added: (count: Int, total: Int)?
 
     var body: some View {
         @Bindable var model = model
@@ -29,7 +29,7 @@ struct IgnoredSegmentsSettings: View {
                     ForEach($model.ignoredSegmentRules) { $rule in
                         if filteredRuleIDs.contains(rule.id) {
                             HStack {
-                                Toggle("Enabled", isOn: $rule.enabled).labelsHidden()
+                                Toggle("Use this pattern", isOn: $rule.enabled).labelsHidden()
                                 TextField("e.g. uh, um, hmm", text: $rule.pattern)
                                     .textFieldStyle(.roundedBorder)
                                     .autocorrectionDisabled()
@@ -39,7 +39,7 @@ struct IgnoredSegmentsSettings: View {
                                 } label: {
                                     Image(systemName: "trash")
                                 }
-                                .accessibilityLabel(Text("Delete rule"))
+                                .accessibilityLabel(Text("Delete pattern"))
                             }
                         }
                     }
@@ -50,7 +50,8 @@ struct IgnoredSegmentsSettings: View {
                     Label("Add pattern", systemImage: "plus.circle")
                 }
                 Button {
-                    addedCount = model.addSuggestedIgnoredPhrases()
+                    let count = model.addSuggestedIgnoredPhrases()
+                    added = (count, model.ignoredSegmentRules.count)
                 } label: {
                     Label("Add suggested phrases", systemImage: "text.badge.plus")
                 }
@@ -65,9 +66,9 @@ struct IgnoredSegmentsSettings: View {
     }
 
     private var footer: String {
-        let base = "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music."
-        guard let addedCount else { return base }
-        return base + (addedCount == 0 ? " No new phrases." : " Phrases added: \(addedCount).")
+        let base = String(localized: "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music.")
+        guard let added, added.total == model.ignoredSegmentRules.count else { return base }
+        return base + " " + String(localized: "Phrases added: \(added.count).")
     }
 
     private var filteredRuleIDs: Set<IgnoredSegmentRule.ID> {
