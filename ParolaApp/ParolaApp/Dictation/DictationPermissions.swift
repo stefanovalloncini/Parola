@@ -10,11 +10,13 @@ final class DictationPermissions {
     private(set) var accessibilityGranted: Bool
     private(set) var microphoneAuthorized: Bool
     private(set) var microphoneUndetermined: Bool
+    private(set) var macActsOnGlobeKey: Bool
 
     @ObservationIgnored var onAccessibilityGranted: (() -> Void)?
 
     @ObservationIgnored private let trustCheck: @Sendable () -> Bool
     @ObservationIgnored private let microphoneStatus: @Sendable () -> AVAuthorizationStatus
+    @ObservationIgnored private let globeKeyUsage: @Sendable () -> Int?
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var settled: Bool
     @ObservationIgnored private let grantPollInterval: Duration
@@ -27,6 +29,7 @@ final class DictationPermissions {
     init(
         trustCheck: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
         microphoneStatus: @escaping @Sendable () -> AVAuthorizationStatus = { AVCaptureDevice.authorizationStatus(for: .audio) },
+        globeKeyUsage: @escaping @Sendable () -> Int? = DictationPermissions.systemGlobeKeyUsage,
         grantPollInterval: Duration = .seconds(2),
         grantPollFastWindow: Duration = .seconds(120),
         grantPollSlowInterval: Duration = .seconds(15),
@@ -35,6 +38,7 @@ final class DictationPermissions {
     ) {
         self.trustCheck = trustCheck
         self.microphoneStatus = microphoneStatus
+        self.globeKeyUsage = globeKeyUsage
         self.grantPollInterval = grantPollInterval
         self.grantPollFastWindow = grantPollFastWindow
         self.grantPollSlowInterval = grantPollSlowInterval
@@ -44,12 +48,16 @@ final class DictationPermissions {
         accessibilityGranted = readsAtLaunch && trustCheck()
         microphoneAuthorized = mic == .authorized
         microphoneUndetermined = readsAtLaunch && mic == .notDetermined
+        macActsOnGlobeKey = globeKeyUsage() != 0
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshInBackground() }
+            MainActor.assumeIsolated {
+                self?.refreshInBackground()
+                self?.refreshGlobeKey()
+            }
         }
         if !readsAtLaunch { refreshInBackground() }
     }
@@ -107,6 +115,18 @@ final class DictationPermissions {
 
     func refresh() {
         apply(trusted: trustCheck(), microphone: microphoneStatus())
+        refreshGlobeKey()
+    }
+
+    /// macOS acts on the Globe key unless "Press 🌐︎ key to" is set to Do Nothing (0); no stored value means the keyboard's default, which acts.
+    func refreshGlobeKey() {
+        macActsOnGlobeKey = globeKeyUsage() != 0
+    }
+
+    nonisolated static func systemGlobeKeyUsage() -> Int? {
+        let domain = "com.apple.HIToolbox" as CFString
+        CFPreferencesAppSynchronize(domain)
+        return CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, domain) as? Int
     }
 
     private func apply(trusted: Bool, microphone mic: AVAuthorizationStatus) {
@@ -156,6 +176,10 @@ final class DictationPermissions {
 
     func openMicrophoneSettings() {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+    }
+
+    func openKeyboardSettings() {
+        open("x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
     }
 
     private func open(_ urlString: String) {

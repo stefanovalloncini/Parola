@@ -196,6 +196,33 @@ extension AppModel {
         return bundleID
     }
 
+    /// The activation key when it is one of the keys that work on their own.
+    var dictationLoneKey: LoneModifierKey? {
+        LoneModifierKey(keyCode: dictationKeyCode, modifiers: dictationModifierFlags)
+    }
+
+    /// A take already running would be torn down mid-flight by the rebind, and a half-recorded key must not arm.
+    func dictationKeyRecordingChanged(_ recording: Bool) {
+        if recording {
+            abortDictation()
+        } else if dictationEnabled {
+            startDictation()
+        }
+    }
+
+    /// Earlier builds never stored an unchanged F5, so a launch pins it for anyone who dictates with it. Once only: a later Reset leaves the key unstored with dictation still on.
+    static func keepF5DictationKey(in defaults: UserDefaults) {
+        let marker = "didKeepF5DictationKey"
+        guard !defaults.bool(forKey: marker) else { return }
+        defaults.set(true, forKey: marker)
+        guard defaults.object(forKey: SettingKey.dictationKeyCode.rawValue) == nil else { return }
+        let dictates = defaults.bool(.dictationEnabled)
+        let recordedAModifier = defaults.object(forKey: SettingKey.dictationKeyModifiers.rawValue) != nil
+        if dictates || recordedAModifier {
+            defaults.set(96, for: .dictationKeyCode)
+        }
+    }
+
     func wireDictationController() {
         dictationController.appModel = self
         dictationController.indicatorStyle = dictationIndicatorStyle

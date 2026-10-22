@@ -5,6 +5,7 @@ import SwiftUI
 struct HotkeyRecorder: View {
     @Binding var keyCode: Int
     @Binding var modifierRawValue: Int
+    var allowsLoneModifier = false
     var onRecordingChanged: ((Bool) -> Void)? = nil
     @State private var recording = false
     @State private var monitor: Any?
@@ -76,9 +77,24 @@ struct HotkeyRecorder: View {
         rejection = nil
         CarbonHotkeyRegistry.shared.suspend()
         onRecordingChanged?(true)
+        var modifiers = LoneModifierRecording()
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            if event.type == .flagsChanged { return event }
+            if event.type == .flagsChanged {
+                guard allowsLoneModifier else { return event }
+                switch modifiers.flagsChanged(keyCode: event.keyCode, flags: event.modifierFlags) {
+                case .record(let key):
+                    keyCode = key.rawValue
+                    modifierRawValue = 0
+                    stop()
+                case .reject:
+                    rejection = .loneModifier
+                case nil:
+                    break
+                }
+                return event
+            }
             guard event.type == .keyDown else { return event }
+            modifiers.keyDown()
             let pressedFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let code = Int(event.keyCode)
             if code == kVK_Escape, pressedFlags.intersection([.command, .control, .option, .shift]).isEmpty {

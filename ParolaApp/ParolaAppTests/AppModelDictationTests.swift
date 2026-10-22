@@ -433,7 +433,7 @@ struct AppModelDictationTests {
         let model = makeModel()
         model.dictationEnabled = true
         #expect(model.dictationController.isRunning)
-        #expect(model.dictationController.configuration?.hotkeyKeyCode == 96)  // default F5
+        #expect(model.dictationController.configuration?.hotkeyKeyCode == 54)  // default right ⌘
 
         model.dictationKeyCode = 97  // F6
 
@@ -577,6 +577,25 @@ struct AppModelDictationTests {
         controller.stop()
 
         #expect(controller.modelDownloadProgress == nil)
+    }
+
+    @Test("a launch keeps F5 for someone who dictates with it, once, and leaves a fresh install on right Command")
+    func launchKeepsF5ForDictationUsers() {
+        let defaults = makeIsolatedDefaults()
+        defaults.set(true, forKey: "dictationEnabled")
+        let kept = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-f5"))
+        #expect(kept.dictationKeyCode == 96)
+        #expect(defaults.integer(forKey: "dictationKeyCode") == 96)
+
+        defaults.removeObject(forKey: "dictationKeyCode")
+        let afterReset = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("dictation-f5-reset"))
+        #expect(afterReset.dictationKeyCode == 54)
+        #expect(defaults.object(forKey: "dictationKeyCode") == nil)
+
+        let fresh = makeIsolatedDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: fresh, libraryURL: makeTempLibraryURL("dictation-f5-fresh"))
+        #expect(model.dictationKeyCode == 54)
+        #expect(fresh.object(forKey: "dictationKeyCode") == nil)
     }
 
     @Test("rewriting the same hotkey values neither persists nor restarts")

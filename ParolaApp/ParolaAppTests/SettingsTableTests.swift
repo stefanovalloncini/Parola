@@ -69,7 +69,7 @@ struct SettingsTableTests {
     ]
 
     private static let keptOutsideTheTable = [
-        "didMigrateSlateAccentToSage", "showMenuBarExtra", "hasSeenWelcome",
+        "didMigrateSlateAccentToSage", "didKeepF5DictationKey", "showMenuBarExtra", "hasSeenWelcome",
         "parola.modelsStoragePath", "readAloudVoiceSpeeds", "readAloudSupertonicAcknowledged",
         "inspectorVisible", "inspectorForcedAtNarrowWidth", "sidebarFoldedByTake", "batch.exportPaneVisible", "chat.searchExpanded",
     ]
@@ -305,7 +305,7 @@ struct SettingsTableTests {
 
     private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
         "meetingDetectorEnabled": .bool(true),
-        "dictationKeyCode": .int(96),
+        "dictationKeyCode": .int(54),
         "dictationKeyModifiers": .int(0),
         "shortcutsInSidebar": .bool(true),
         "shortcutsOnLibraryPage": .string("whenSidebarHidden"),

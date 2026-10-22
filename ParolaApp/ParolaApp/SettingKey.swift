@@ -241,7 +241,7 @@ extension SettingKey {
         case .micHotkeyModifiers: .int(786721, .pane(.shortcuts))
         case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.dictationEnabled = try $1.settingBool() }
         case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
-        case .dictationKeyCode: .int(96, .pane(.dictation, also: .shortcuts)) { model, value in
+        case .dictationKeyCode: .int(54, .pane(.dictation, also: .shortcuts)) { model, value in
             let code = try value.settingInt()
             guard (0...Int(UInt16.max)).contains(code) else {
                 throw AutomationError.invalidArgs(field: "value", reason: "must be a key code from 0 to \(UInt16.max)")

@@ -80,19 +80,14 @@ struct DictationPane: View {
             }
             SettingRow("Activation key",
                        descriptionVerbatim: activationDescription) {
-                // A take already running would be torn down mid-flight by the rebind.
                 HotkeyRecorder(
                     keyCode: $model.dictationKeyCode,
                     modifierRawValue: $model.dictationKeyModifiers,
-                    onRecordingChanged: { recording in
-                        if recording {
-                            model.abortDictation()
-                        } else if model.dictationEnabled {
-                            model.startDictation()
-                        }
-                    }
+                    allowsLoneModifier: true,
+                    onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                 )
             }
+            GlobeKeyNote(axID: "Dictation.Button.OpenKeyboardSettings")
             SettingRow("Indicator style",
                        descriptionVerbatim: model.dictationIndicatorStyle.description) {
                 Picker("", selection: $model.dictationIndicatorStyleRaw) {
@@ -191,8 +186,10 @@ struct DictationPane: View {
     }
 
     private var activationDescription: String {
-        var text = String(localized: "Click to record any key combination.")
-        if isBareFunctionKey {
+        var text = String(localized: "Click to record a key combination, or one key on its own: Fn, right ⌘ or right ⌥.")
+        if model.dictationLoneKey != nil {
+            text += " " + String(localized: "Pressed with another key, as in a shortcut, it doesn't start dictation.")
+        } else if isBareFunctionKey {
             text += " " + String(localized: "Bare F-keys need Fn unless “standard function keys” is on in Keyboard settings.")
         }
         return text

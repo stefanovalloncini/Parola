@@ -2516,6 +2516,7 @@ final class AppModel {
             self.refusalBeep = nil
             self.appIsActive = { true }
         }
+        Self.keepF5DictationKey(in: defaults)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)
         // must wait until after wireDictationController + the gated side-effect block below, or the
         // dictation coordinator is built before appModel is wired.

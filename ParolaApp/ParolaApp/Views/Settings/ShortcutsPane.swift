@@ -10,7 +10,7 @@ struct ShortcutsPane: View {
         let mic = model.micHotkeyEnabled
             ? health.refusal(keyCode: model.micHotkeyKeyCode, modifiers: model.micHotkeyModifierFlags)
             : nil
-        return dictation?.needsAccessibility == true || mic?.needsAccessibility == true
+        return dictation?.needsAccessibility == true || mic?.needsAccessibility == true || model.dictationLoneKey != nil
     }
 
     private var accessibilityDetail: String {
@@ -28,9 +28,12 @@ struct ShortcutsPane: View {
                            description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
                     HotkeyRecorder(
                         keyCode: $model.dictationKeyCode,
-                        modifierRawValue: $model.dictationKeyModifiers
+                        modifierRawValue: $model.dictationKeyModifiers,
+                        allowsLoneModifier: true,
+                        onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                     )
                 }
+                GlobeKeyNote(axID: "Shortcuts.Button.OpenKeyboardSettings")
                 SettingRow("Recording shortcut",
                            description: "Starts or stops a microphone recording from any app. Off by default.") {
                     HStack(spacing: 8) {
@@ -57,6 +60,7 @@ struct ShortcutsPane: View {
             SettingHelper(text: "Every menu shortcut is listed under Help ▸ Keyboard Shortcuts.")
             ResetPaneButton(scope: .shortcuts)
         }
+        .onAppear { model.dictationPermissions.refreshGlobeKey() }
     }
 }
 

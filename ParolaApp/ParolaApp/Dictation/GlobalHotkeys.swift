@@ -9,12 +9,14 @@ enum HotkeyRejection: Equatable {
     case optionOnly
     case needsCommandOrControl
     case reserved
+    case loneModifier
 
     var message: String {
         switch self {
         case .optionOnly: String(localized: "Hotkey.Reject.OptionOnly")
         case .needsCommandOrControl: String(localized: "Hotkey.Reject.NeedsModifier")
         case .reserved: String(localized: "Hotkey.Reject.Reserved")
+        case .loneModifier: String(localized: "Hotkey.Reject.LoneModifier")
         }
     }
 }
@@ -552,6 +554,9 @@ enum HotkeyDisplay {
     }
 
     static func keyName(forKeyCode keyCode: Int) -> String {
+        if let lone = LoneModifierKey(rawValue: keyCode) {
+            return lone.displayName
+        }
         if let preset = DictationHotkey(rawValue: keyCode) {
             return preset.displayName
         }

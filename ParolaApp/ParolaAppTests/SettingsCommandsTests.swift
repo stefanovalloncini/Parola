@@ -183,7 +183,7 @@ struct SettingsCommandsTests {
         }
         withExtendedLifetime(server) {}
 
-        #expect(model.dictationKeyCode == 96)
+        #expect(model.dictationKeyCode == 54)
         #expect(model.appVisibilityMode == .dockAndMenuBar)
         #expect(model.readAloudRate == 1)
         #expect(model.automationBridgeEnabled == AppModel.defaultBridgeEnabled)
