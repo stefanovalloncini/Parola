@@ -38,7 +38,7 @@ Response (failure):
 {"id": "uuid", "ok": false, "command": "selectModel", "error": {"code": "INVALID_ARGS", "message": "missing 'name'", "details": {}}, "serverVersion": 2, "elapsedMs": 3}
 ```
 
-Every dispatch hops to `@MainActor` before touching `AppModel`, so the bridge is safe to call from any queue.
+Every dispatch hops to `@MainActor` before touching `AppModel`, so the bridge is safe to call from any queue. A request is one line of up to 16 MB; a longer line gets one `INVALID_ARGS` reply ("request line is longer than 16 MB") and the connection closes. The bridge parses each line and checks its token off the main thread, and only a request with the right token runs a command.
 
 The tools advertised over MCP are the typed `parola_*` set plus `parola_app_dispatch`. The `parola_app_*` names below stay callable but are no longer listed in `tools/list` — new integrations should reach for the typed tools or the `parola_app_dispatch` fallback. A `parola_app_*` name runs the typed tool for the same command when there is one, and otherwise sends its command with the arguments given, as `parola_app_dispatch` does.
 

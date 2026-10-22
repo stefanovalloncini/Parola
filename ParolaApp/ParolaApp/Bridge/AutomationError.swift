@@ -2,6 +2,7 @@ import Foundation
 
 enum AutomationError: Error {
     case invalidArgs(field: String, reason: String)
+    case invalidRequest(String)
     case unknownCommand(String)
     case precondition(String)
     case permission(String)
@@ -14,7 +15,7 @@ enum AutomationError: Error {
 extension AutomationError {
     var code: String {
         switch self {
-        case .invalidArgs: return "INVALID_ARGS"
+        case .invalidArgs, .invalidRequest: return "INVALID_ARGS"
         case .unknownCommand: return "UNKNOWN_COMMAND"
         case .precondition: return "PRECONDITION"
         case .permission: return "PERMISSION"
@@ -29,6 +30,8 @@ extension AutomationError {
         switch self {
         case .invalidArgs(let field, let reason):
             return "Invalid args for '\(field)': \(reason)"
+        case .invalidRequest(let reason):
+            return reason
         case .unknownCommand(let cmd):
             return "Unknown command: \(cmd)"
         case .precondition(let reason):
@@ -52,7 +55,7 @@ extension AutomationError {
             return ["field": .string(field), "reason": .string(reason)]
         case .unknownCommand(let cmd):
             return ["command": .string(cmd)]
-        case .precondition, .permission, .internal, .appDead, .timeout:
+        case .invalidRequest, .precondition, .permission, .internal, .appDead, .timeout:
             return [:]
         case .notFound(let kind, let id):
             return ["kind": .string(kind), "id": .string(id)]

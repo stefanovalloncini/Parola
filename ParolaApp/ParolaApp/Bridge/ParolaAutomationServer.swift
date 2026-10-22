@@ -186,17 +186,27 @@ final class ParolaAutomationServer {
     }
 
     private func runConnection(_ conn: NWConnection) async {
-        var buffer = Data()
+        var reader = BridgeLineReader()
         while !Task.isCancelled {
             do {
                 let (data, isComplete) = try await receive(from: conn)
-                if let data { buffer.append(data) }
-                let lines = Self.consumeLines(buffer: &buffer)
+                if let data { reader.append(data) }
+                var lines: [Data] = []
+                var tooLong = false
+                do {
+                    while let line = try reader.nextLine() { lines.append(line) }
+                } catch {
+                    tooLong = true
+                }
                 for (index, lineData) in lines.enumerated() {
-                    let response = await handle(line: lineData)
-                    var out = response
+                    var out = await handle(line: lineData)
                     out.append(0x0A)
-                    await send(out, on: conn, ending: isComplete && index == lines.count - 1)
+                    await send(out, on: conn, ending: isComplete && !tooLong && index == lines.count - 1)
+                }
+                if tooLong {
+                    ParolaLog.notice(.appBridge, "bridge closed a connection whose request line passed the size limit")
+                    await send(Self.lineTooLongReply(), on: conn, ending: true)
+                    return
                 }
                 if isComplete {
                     if lines.isEmpty { conn.cancel() }
@@ -211,6 +221,18 @@ final class ParolaAutomationServer {
                 return
             }
         }
+    }
+
+    private static func lineTooLongReply() -> Data {
+        var out = AutomationResponseEncoder.encode(.failure(
+            id: "",
+            command: "",
+            error: .invalidRequest("request line is longer than 16 MB"),
+            serverVersion: serverVersion,
+            elapsedMs: 0
+        ))
+        out.append(0x0A)
+        return out
     }
 
     private func receive(from conn: NWConnection) async throws -> (Data?, Bool) {
@@ -242,41 +264,15 @@ final class ParolaAutomationServer {
         }
     }
 
-    private static func consumeLines(buffer: inout Data) -> [Data] {
-        var out: [Data] = []
-        while let nl = buffer.firstIndex(of: 0x0A) {
-            let lineData = buffer.subdata(in: buffer.startIndex..<nl)
-            buffer.removeSubrange(buffer.startIndex...nl)
-            if !lineData.isEmpty { out.append(lineData) }
-        }
-        return out
-    }
-
     func handle(line: Data) async -> Data {
         let start = ContinuousClock.now
+        let token = authToken
+        let parsed = try? await AppModel.offMainIO { Self.parse(line: line, token: token) }
 
-        let id: String
-        let cmd: String
-        let rawArgs: [String: Any]
-        let auth: String
-
-        do {
-            let obj = try JSONSerialization.jsonObject(with: line) as? [String: Any] ?? [:]
-            id = obj["id"] as? String ?? ""
-            cmd = obj["cmd"] as? String ?? ""
-            rawArgs = obj["args"] as? [String: Any] ?? [:]
-            auth = obj["auth"] as? String ?? ""
-        } catch {
-            return AutomationResponseEncoder.encode(.failure(
-                id: "",
-                command: "",
-                error: .internal("invalid JSON: \(error.localizedDescription)"),
-                serverVersion: Self.serverVersion,
-                elapsedMs: Self.elapsedMs(since: start)
-            ))
-        }
-
-        guard authenticate(auth) else {
+        switch parsed {
+        case .request(let id, let cmd, let args):
+            return AutomationResponseEncoder.encode(await dispatch(id: id, cmd: cmd, args: args))
+        case .rejected(let id, let cmd):
             ParolaLog.notice(.appBridge, "bridge rejected a command with a bad token")
             return AutomationResponseEncoder.encode(.failure(
                 id: id,
@@ -285,10 +281,44 @@ final class ParolaAutomationServer {
                 serverVersion: Self.serverVersion,
                 elapsedMs: Self.elapsedMs(since: start)
             ))
+        case .invalidJSON(let message):
+            return AutomationResponseEncoder.encode(.failure(
+                id: "",
+                command: "",
+                error: .internal("invalid JSON: \(message)"),
+                serverVersion: Self.serverVersion,
+                elapsedMs: Self.elapsedMs(since: start)
+            ))
+        case nil:
+            return AutomationResponseEncoder.encode(.failure(
+                id: "",
+                command: "",
+                error: .internal("the request could not be read"),
+                serverVersion: Self.serverVersion,
+                elapsedMs: Self.elapsedMs(since: start)
+            ))
         }
+    }
 
-        let response = await dispatch(id: id, cmd: cmd, args: AutomationArgs(jsonObject: rawArgs))
-        return AutomationResponseEncoder.encode(response)
+    private enum ParsedLine: Sendable {
+        case invalidJSON(String)
+        case rejected(id: String, cmd: String)
+        case request(id: String, cmd: String, args: AutomationArgs)
+    }
+
+    private nonisolated static func parse(line: Data, token: String) -> ParsedLine {
+        let object: [String: Any]
+        do {
+            object = try JSONSerialization.jsonObject(with: line) as? [String: Any] ?? [:]
+        } catch {
+            return .invalidJSON(error.localizedDescription)
+        }
+        let id = object["id"] as? String ?? ""
+        let cmd = object["cmd"] as? String ?? ""
+        guard authenticates(object["auth"] as? String ?? "", token: token) else {
+            return .rejected(id: id, cmd: cmd)
+        }
+        return .request(id: id, cmd: cmd, args: AutomationArgs(jsonObject: object["args"] as? [String: Any] ?? [:]))
     }
 
     func dispatch(id: String, cmd: String, args parsedArgs: AutomationArgs) async -> AutomationResponse {
@@ -382,8 +412,8 @@ final class ParolaAutomationServer {
         return Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000)
     }
 
-    private func authenticate(_ candidate: String) -> Bool {
-        let lhs = Array(authToken.utf8)
+    private nonisolated static func authenticates(_ candidate: String, token: String) -> Bool {
+        let lhs = Array(token.utf8)
         let rhs = Array(candidate.utf8)
         guard lhs.count == rhs.count else { return false }
         var diff: UInt8 = 0
