@@ -2,7 +2,7 @@ import Foundation
 import os
 import ParolaCore
 
-/// Drives `brew install` and `brew upgrade`, off the AppModel.
+/// Drives `brew upgrade`, off the AppModel.
 enum YtDlpInstaller {
     enum Outcome: Equatable, Sendable {
         case success
@@ -14,7 +14,6 @@ enum YtDlpInstaller {
     static let upgradeDeadline: Duration = .seconds(600)
 
     enum BrewCommand: String, LogSafe {
-        case install
         case upgrade
 
         var logToken: String { rawValue }
@@ -30,12 +29,8 @@ enum YtDlpInstaller {
         var logToken: String { rawValue }
     }
 
-    static func install(formula: String, brewPath: String) async -> Outcome {
-        await runBrew(.install, formula: formula, brewPath: brewPath, autoUpdate: false, deadline: nil)
-    }
-
     static func upgrade(formula: String, brewPath: String, deadline: Duration = upgradeDeadline) async -> Outcome {
-        await runBrew(.upgrade, formula: formula, brewPath: brewPath, autoUpdate: true, deadline: deadline)
+        await runBrew(.upgrade, formula: formula, brewPath: brewPath, deadline: deadline)
     }
 
     /// brew's own `Error:` lines, at most the last two; auto-update reports and hints never reach the UI.
@@ -66,10 +61,10 @@ enum YtDlpInstaller {
         return .other
     }
 
-    static func brewEnvironment(autoUpdate: Bool) -> [String: String] {
+    static func brewEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         // An upgrade needs brew's auto-update: without it brew only knows the versions it fetched last time.
-        env["HOMEBREW_NO_AUTO_UPDATE"] = autoUpdate ? nil : "1"
+        env["HOMEBREW_NO_AUTO_UPDATE"] = nil
         env["HOMEBREW_NO_ANALYTICS"] = "1"
         env["HOMEBREW_NO_ENV_HINTS"] = "1"
         env["HOMEBREW_NO_UPDATE_REPORT_NEW"] = "1"
@@ -77,12 +72,12 @@ enum YtDlpInstaller {
     }
 
     private static func runBrew(
-        _ command: BrewCommand, formula: String, brewPath: String, autoUpdate: Bool, deadline: Duration?
+        _ command: BrewCommand, formula: String, brewPath: String, deadline: Duration?
     ) async -> Outcome {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: brewPath)
         proc.arguments = [command.rawValue, formula]
-        proc.environment = brewEnvironment(autoUpdate: autoUpdate)
+        proc.environment = brewEnvironment()
         let pipe = Pipe()
         proc.standardOutput = pipe
         proc.standardError = pipe

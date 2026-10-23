@@ -140,16 +140,15 @@ struct YtDlpUpdateTests {
 
     @Test("brew runs without its hints and new-formula lists")
     func quieterBrew() {
-        let env = YtDlpInstaller.brewEnvironment(autoUpdate: true)
+        let env = YtDlpInstaller.brewEnvironment()
         #expect(env["HOMEBREW_NO_ENV_HINTS"] == "1")
         #expect(env["HOMEBREW_NO_UPDATE_REPORT_NEW"] == "1")
     }
 
-    @Test("an upgrade lets brew refresh its formulae, an install doesn't")
+    @Test("an upgrade lets brew refresh its formulae")
     func autoUpdate() {
-        #expect(YtDlpInstaller.brewEnvironment(autoUpdate: true)["HOMEBREW_NO_AUTO_UPDATE"] == nil)
-        #expect(YtDlpInstaller.brewEnvironment(autoUpdate: false)["HOMEBREW_NO_AUTO_UPDATE"] == "1")
-        #expect(YtDlpInstaller.brewEnvironment(autoUpdate: true)["HOMEBREW_NO_ANALYTICS"] == "1")
+        #expect(YtDlpInstaller.brewEnvironment()["HOMEBREW_NO_AUTO_UPDATE"] == nil)
+        #expect(YtDlpInstaller.brewEnvironment()["HOMEBREW_NO_ANALYTICS"] == "1")
     }
 
     @Test("Update with Homebrew runs brew upgrade yt-dlp")

@@ -74,11 +74,11 @@ struct SheetFooterOrderTests {
         expectSideBySideAtTheTrailingEdge(found.frames, edges: found.edges, "Transcribe Link")
     }
 
-    @Test("Transcribe Link's buttons show whole, with or without the yt-dlp note beside them", arguments: [true, false])
+    @Test("Transcribe Link's buttons show whole, with or without the setup card above them", arguments: [true, false])
     func linkFits(_ installed: Bool) throws {
         let locale = Locale(identifier: "it_IT")
         let model = makeModel("footer-order-link-fit")
-        if !installed { model.ytDlpLocator = { nil } }
+        model.ytDlpLocator = { installed ? "/usr/bin/true" : nil }
         let buttons: [(leaf: String, title: LocalizedStringKey, primary: Bool)] = [
             ("YouTube.Button.UseCaptions", "Use Captions", false),
             ("YouTube.Button.Cancel", "Cancel", false),

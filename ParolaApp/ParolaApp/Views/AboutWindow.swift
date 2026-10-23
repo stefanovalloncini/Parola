@@ -71,6 +71,9 @@ struct AboutInfoView: View {
             AboutCredit(title: "Reading aloud", value: Self.readAloudCredit),
             AboutCredit(title: "Auto-update", value: "Sparkle"),
         ]
+        if model.features.isEnabled(.youtube) {
+            rows.append(AboutCredit(title: "Links", value: "yt-dlp · Deno"))
+        }
         if let modelsOnDiskLabel {
             rows.append(AboutCredit(title: "Models on disk", value: modelsOnDiskLabel))
         }

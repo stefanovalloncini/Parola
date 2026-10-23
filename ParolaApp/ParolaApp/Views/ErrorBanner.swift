@@ -38,6 +38,7 @@ struct ErrorBanner: View {
                     .textSelection(.enabled)
                     .help(AppModel.errorDetail(from: message))
                 ytDlpStatus(offer)
+                toolsSetUp
                 HStack(spacing: DS.Spacing.small) {
                     if updateLeads {
                         updateButton(updating: offer == .updating)
@@ -47,7 +48,7 @@ struct ErrorBanner: View {
                             .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                             .axLeaf("Error.Button.OpenSystemSettings")
                     }
-                    if canRetry {
+                    if canRetry, !showsSetupCard {
                         Button("Retry") { retry() }
                             .buttonStyle(DSPillButtonStyle(kind: updateLeads ? .secondary : .primary, size: .compact))
                             .disabled(offer == .updating)
@@ -77,6 +78,32 @@ struct ErrorBanner: View {
             RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
                 .strokeBorder(DS.Color.danger.opacity(0.4), lineWidth: 1)
         )
+    }
+
+    private var failedForMissingTools: Bool {
+        take == nil && model?.failedLinkDownload?.reason == .toolMissing
+    }
+
+    private var showsSetupCard: Bool {
+        failedForMissingTools && model?.ytDlpAvailable == false
+    }
+
+    /// The card while the tools are missing; once they are there, a line that says Retry will work now.
+    @ViewBuilder private var toolsSetUp: some View {
+        if let model, failedForMissingTools {
+            if model.ytDlpAvailable {
+                Label {
+                    Text("Link downloads are set up.")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(DS.Palette.success)
+                }
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("Error.Label.LinkToolsReady")
+            } else {
+                LinkToolsSetupCard().environment(model)
+            }
+        }
     }
 
     @ViewBuilder private func ytDlpStatus(_ offer: AppModel.YtDlpUpdateOffer) -> some View {
@@ -112,7 +139,7 @@ struct ErrorBanner: View {
     }
 
     private func updateButton(updating: Bool) -> some View {
-        Button { model?.updateYtDlpViaBrew() } label: {
+        Button { model?.updateYtDlp() } label: {
             if updating {
                 HStack(spacing: DS.Spacing.snug) {
                     ProgressView().controlSize(.small)

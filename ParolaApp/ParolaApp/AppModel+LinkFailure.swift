@@ -14,7 +14,13 @@ extension AppModel {
 
     var ytDlpUpdateOffer: YtDlpUpdateOffer {
         Self.ytDlpUpdateOffer(
-            for: failedLinkDownload, route: ytDlpUpdateRoute, installed: ytDlpVersion, updating: ytDlpUpdating, now: Date()
+            for: failedLinkDownload,
+            route: ytDlpUpdateRoute,
+            installed: ytDlpVersion,
+            updating: ytDlpUpdating || linkToolsActivity == .updating,
+            now: Date(),
+            newerYtDlpAvailable: linkToolsUpdates?.ytDlp != nil,
+            updatedTo: ytDlpUpdatedTo
         )
     }
 
@@ -23,9 +29,17 @@ extension AppModel {
         route: YtDlpUpdateRoute?,
         installed: YtDlpVersion?,
         updating: Bool,
-        now: Date
+        now: Date,
+        newerYtDlpAvailable: Bool = false,
+        updatedTo: String? = nil
     ) -> YtDlpUpdateOffer {
-        guard let failure, failure.ytDlpIsStale, let route else { return .none }
+        guard let failure, let route else { return .none }
+        if case .parola = route, mightBeFixedByNewerYtDlp(failure) {
+            if updating { return .updating }
+            if let updatedTo { return .updated(updatedTo) }
+            if newerYtDlpAvailable { return .update }
+        }
+        guard failure.ytDlpIsStale else { return .none }
         if updating { return .updating }
         if let installed, !installed.isStale(asOf: now) { return .updated(installed.text) }
         switch route {
@@ -38,6 +52,7 @@ extension AppModel {
     /// A failed run has just asked yt-dlp for its version, which is newer news than the last Settings visit.
     func noteYtDlp(from failure: LinkDownloadFailure) {
         refreshYtDlpAvailability()
+        checkForNewerYtDlp(after: failure)
         guard !ytDlpUpdating else { return }
         if let version = failure.ytDlpVersion, version != ytDlpVersion { ytDlpVersion = version }
         if failure.ytDlpIsStale { ytDlpUpdateError = nil }

@@ -253,27 +253,21 @@ struct SettingsCopyTests {
         #expect(!words.contains("Status"), "\(words)")
     }
 
-    @Test("the yt-dlp pane is named for the job, and without Homebrew it offers the download instead of a dead install")
+    @Test("the Links pane is named for the job, and with nothing set up it offers to set the tools up")
     func linksPane() {
         #expect(SettingsRoute.integrations.label == "Links")
         #expect(SettingsRoute.integrations.symbol == "link")
+        #expect(SettingsRoute.integrations.summary == "The tools Parola uses to download the audio of a link.")
         #expect(SettingsPaneScope.integrations.localizedLabel == "Links")
-        #expect(IntegrationsPane.installChoice(available: false, homebrewAvailable: true) == .homebrew)
-        #expect(IntegrationsPane.installChoice(available: false, homebrewAvailable: false) == .download)
-        #expect(IntegrationsPane.installChoice(available: true, homebrewAvailable: false) == nil)
 
         let model = makeModel("settings-copy-links")
         model.ytDlpLocator = { nil }
-        model.brewLocator = { nil }
         model.refreshYtDlpAvailability()
-        #expect(model.homebrewAvailable == false)
         let buttons = elements(IntegrationsPane(), model: model)
             .filter { $0.role == NSAccessibility.Role.button.rawValue }
             .compactMap(\.name)
-        #expect(buttons.contains("Get yt-dlp"), "a web link, so no ellipsis: \(buttons)")
-        model.brewLocator = { "/opt/homebrew/bin/brew" }
-        model.refreshYtDlpAvailability()
-        #expect(model.homebrewAvailable)
+        #expect(buttons.contains("Set Up Link Downloads"), "\(buttons)")
+        #expect(!buttons.contains("Get yt-dlp") && !buttons.contains("Install with Homebrew"), "\(buttons)")
     }
 
     @Test("a downloaded model is made the default with Use as Default, and the chosen one reads Default")

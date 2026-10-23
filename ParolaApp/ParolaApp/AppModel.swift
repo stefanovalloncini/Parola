@@ -2512,7 +2512,12 @@ final class AppModel {
         )
         self.readAloud = ReadAloudController(environment: ReadAloudEnvironment.make(for: bootstrap))
         self.filePicker = bootstrap.filePicker
-        self.linkFetcher = bootstrap.linkFetcher ?? WebLinkFetcher(features: features)
+        self.linkToolsFolder = bootstrap.linkToolsFolder
+        let linkToolLocator = bootstrap.parolaOnlyLinkTools
+            ? YtDlpLocator.parolaOnly(folder: bootstrap.linkToolsFolder)
+            : YtDlpLocator(folder: bootstrap.linkToolsFolder)
+        self.linkToolLocator = linkToolLocator
+        self.linkFetcher = bootstrap.linkFetcher ?? WebLinkFetcher(features: resolvedFeatures, locator: linkToolLocator)
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
         self.find = TranscriptFinder(clock: bootstrap.clock)
@@ -2594,10 +2599,13 @@ final class AppModel {
             .appLifecycle,
             "side effects \(TokenList(sideEffects)), features \(TokenList(features.enabled))"
         )
+        dailyLinkToolsUpdates = sideEffects.contains(.refreshYtDlp)
+            || (bootstrap.parolaOnlyLinkTools && features.isEnabled(.youtube))
         if sideEffects.contains(.refreshYtDlp) {
             refreshYtDlpAvailability()
             Task { try? await AppModel.offMainIO(qos: .utility) { LinkDownloadFolders.removeStale() } }
         }
+        updateLinkToolsIfDue()
         if sideEffects.contains(.watchedFolders) {
             _ = watchedFolders
         }
@@ -2662,7 +2670,10 @@ final class AppModel {
             enabledFeaturesOverride: features,
             // A test that skips bootstrap must not reach the real keychain either.
             apiKeyStore: apiKeyStore ?? (skipBootstrap ? InMemoryAPIKeyStore() : nil),
-            deliverySecrets: skipBootstrap ? InMemorySecretStore() : nil
+            deliverySecrets: skipBootstrap ? InMemorySecretStore() : nil,
+            linkToolsFolder: skipBootstrap
+                ? LinkToolsFolder(root: URL.temporaryDirectory.appending(path: "parola-tools-\(UUID().uuidString)", directoryHint: .isDirectory))
+                : .standard
         )
         self.init(bootstrap: bootstrap)
     }
@@ -3409,19 +3420,37 @@ final class AppModel {
     @ObservationIgnored var linkPasteboard: NSPasteboard = .general
     var youtubeURLError: String?
     var ytDlpAvailable: Bool = false
-    var ytDlpInstalling: Bool = false
-    var ytDlpInstallError: String?
     @ObservationIgnored var ytDlpPath: String?
+    var ytDlpTool: YtDlpTool?
     var ytDlpVersion: YtDlpVersion?
     var ytDlpUpdateRoute: YtDlpUpdateRoute?
     var ytDlpUpdating: Bool = false
     var ytDlpUpdateError: String?
+    /// The yt-dlp release a failure banner's Update just installed, until the banner goes.
+    var ytDlpUpdatedTo: String?
     @ObservationIgnored var ytDlpVersionTask: Task<Void, Never>?
     @ObservationIgnored var ytDlpUpdateTask: Task<Void, Never>?
     @ObservationIgnored var ytDlpUpdateDeadline: Duration = YtDlpInstaller.upgradeDeadline
-    @ObservationIgnored var ytDlpLocator: () -> String? = { YtDlpLocator.standard.locate()?.path }
-    @ObservationIgnored var brewLocator: () -> String? = { YtDlpLocator.locateBrew() }
-    var homebrewAvailable: Bool = true
+    /// A test's stand-in for finding yt-dlp; nil looks in the real places.
+    @ObservationIgnored var ytDlpLocator: (() -> String?)?
+    @ObservationIgnored var linkToolsFolder: LinkToolsFolder = .standard
+    @ObservationIgnored var linkToolLocator = YtDlpLocator.standard
+    @ObservationIgnored var linkToolsNetwork: @Sendable (_ allowsCostlyNetwork: Bool) -> any LinkToolsNetwork = {
+        GitHubReleaseNetwork(allowsCostlyNetwork: $0)
+    }
+    @ObservationIgnored var dailyLinkToolsUpdates = false
+    @ObservationIgnored var linkToolsTask: Task<Void, Never>?
+    @ObservationIgnored var linkToolsBackgroundTask: Task<Void, Never>?
+    @ObservationIgnored var linkToolsStatusTask: Task<Void, Never>?
+    @ObservationIgnored var lastFailureUpdateCheck: Date?
+    var linkToolsActivity: LinkToolsActivity = .idle
+    var linkToolsProgress: LinkToolsProgress?
+    var linkToolsFailure: LinkToolsFailure?
+    var linkToolsFailedDuring: LinkToolsActivity?
+    var linkToolsStatus: LinkToolsStatus?
+    var linkToolsUpdates: LinkToolsInstaller.Updates?
+    var linkToolsChecking = false
+    var linkToolsUpToDate = false
     @ObservationIgnored var linkFetcher: any LinkFetcher
 
     var ytDlpIsStale: Bool {
@@ -3441,27 +3470,42 @@ final class AppModel {
     }
 
     func refreshYtDlpAvailability() {
-        let path = ytDlpLocator()
-        ytDlpPath = path
-        ytDlpAvailable = path != nil
-        if ytDlpAvailable { ytDlpInstallError = nil }
-        let route = path.map { YtDlpUpdateRoute(ytDlpPath: $0) }
-        if route != ytDlpUpdateRoute { ytDlpUpdateRoute = route }
-        if path == nil, ytDlpVersion != nil { ytDlpVersion = nil }
-        let brew = path != nil || brewLocator() != nil
-        if brew != homebrewAvailable { homebrewAvailable = brew }
+        applyYtDlpTool(locateYtDlpNow())
     }
 
     /// Availability plus `yt-dlp --version`, which costs a Python start-up, so only the Links pane asks for it.
     func refreshYtDlpStatus() {
         refreshYtDlpAvailability()
-        guard let path = ytDlpPath, !ytDlpUpdating else { return }
+        refreshLinkToolsStatus()
+        guard !ytDlpUpdating, linkToolsActivity == .idle else { return }
         ytDlpVersionTask?.cancel()
+        guard ytDlpLocator == nil else {
+            guard let path = ytDlpPath else { return }
+            ytDlpVersionTask = Task { [weak self] in
+                let version = await YtDlpVersion.installed(at: path)
+                guard !Task.isCancelled, let self, !self.ytDlpUpdating else { return }
+                if version != self.ytDlpVersion { self.ytDlpVersion = version }
+                if let version, !version.isStale(asOf: Date()), self.ytDlpUpdateError != nil { self.ytDlpUpdateError = nil }
+            }
+            return
+        }
+        let locator = linkToolLocator
         ytDlpVersionTask = Task { [weak self] in
-            let version = await YtDlpVersion.installed(at: path)
-            guard !Task.isCancelled, let self, !self.ytDlpUpdating else { return }
-            if version != self.ytDlpVersion { self.ytDlpVersion = version }
-            if let version, !version.isStale(asOf: Date()), self.ytDlpUpdateError != nil { self.ytDlpUpdateError = nil }
+            let tool = await locator.locateWorking()
+            guard !Task.isCancelled, let self, !self.ytDlpUpdating, self.linkToolsActivity == .idle else { return }
+            self.applyYtDlpTool(tool)
+            if let version = tool?.version, !version.isStale(asOf: Date()), self.ytDlpUpdateError != nil {
+                self.ytDlpUpdateError = nil
+            }
+        }
+    }
+
+    /// Update yt-dlp the way its copy updates: with Homebrew, or in Settings › Links for Parola's own.
+    func updateYtDlp() {
+        switch ytDlpUpdateRoute {
+        case .homebrew?: updateYtDlpViaBrew()
+        case .parola?: updateLinkTools()
+        case .command?, .manual?, nil: break
         }
     }
 
@@ -3509,37 +3553,12 @@ final class AppModel {
 
     func cancelYtDlpUpdate() {
         ytDlpUpdateTask?.cancel()
+        if linkToolsActivity == .updating { cancelLinkTools() }
     }
 
     nonisolated static func ytDlpUpdateTimedOutMessage(_ deadline: Duration, bundle: Bundle = .main) -> String {
         let minutes = Int(deadline.components.seconds / 60)
         return String(localized: "Homebrew didn't finish within \(minutes) minutes, so Parola stopped the update.", bundle: bundle)
-    }
-
-    func installYtDlpViaBrew() {
-        guard !ytDlpInstalling else { return }
-        guard let brew = YtDlpLocator.locateBrew() else {
-            ytDlpInstallError = String(localized: "Homebrew isn't installed. Install it from https://brew.sh, then try again.")
-            return
-        }
-        ytDlpInstalling = true
-        ytDlpInstallError = nil
-        Task { [weak self] in
-            let outcome = await YtDlpInstaller.install(formula: "yt-dlp", brewPath: brew)
-            guard let self else { return }
-            self.ytDlpInstalling = false
-            switch outcome {
-            case .success:
-                self.refreshYtDlpStatus()
-                if !self.ytDlpAvailable {
-                    self.ytDlpInstallError = String(localized: "Homebrew finished, but yt-dlp still isn't on the expected path.")
-                }
-            case .failure(let message):
-                self.ytDlpInstallError = message
-            case .timedOut, .cancelled:
-                break
-            }
-        }
     }
 
     /// What became of a handed-over link: a run started, the link waits for the current work to end, or it was refused.
@@ -3622,6 +3641,7 @@ final class AppModel {
         let progress = makeLinkFetchHandler(runToken: runToken)
         leaveFailedPhase()
         phase = .fetchingLink(title: nil, progress: nil)
+        updateLinkToolsIfDue()
         // A cold model load then overlaps the download instead of following it.
         if prewarmsDuringLinkFetch { prewarmSelectedModel() }
         youtubeTranscribeTask = Task { [weak self] in
@@ -3713,6 +3733,7 @@ final class AppModel {
         cancelTranscriptionRuns()
         let fetcher = linkFetcher
         let windowGeneration = loadEntryGeneration
+        updateLinkToolsIfDue()
         youtubeSubsTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -6006,6 +6027,7 @@ final class AppModel {
         if failedTranslateOverride != nil { failedTranslateOverride = nil }
         if failedLink != nil { failedLink = nil }
         if failedLinkDownload != nil { failedLinkDownload = nil }
+        if ytDlpUpdatedTo != nil { ytDlpUpdatedTo = nil }
         if failedTakeRetry != nil { failedTakeRetry = nil }
     }
 

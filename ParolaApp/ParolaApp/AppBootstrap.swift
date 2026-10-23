@@ -23,8 +23,12 @@ struct AppBootstrap: @unchecked Sendable {
     let apiKeyStore: (any APIKeyStore)?
     /// Where Send To secrets live, with the same default as `apiKeyStore`.
     let deliverySecrets: (any SecretStore)?
-    /// Nil fetches links through yt-dlp.
+    /// Nil fetches links through the web fetcher.
     let linkFetcher: (any LinkFetcher)?
+    /// Where Parola keeps its own yt-dlp and Deno. A test host and a test model get a folder of their own.
+    let linkToolsFolder: LinkToolsFolder
+    /// A sandbox that acts like a Mac without Homebrew, and still checks for tool updates the way a launch does.
+    let parolaOnlyLinkTools: Bool
 
     init(
         mode: Mode,
@@ -41,7 +45,9 @@ struct AppBootstrap: @unchecked Sendable {
         asksAutomationConsent: Bool = false,
         apiKeyStore: (any APIKeyStore)? = nil,
         deliverySecrets: (any SecretStore)? = nil,
-        linkFetcher: (any LinkFetcher)? = nil
+        linkFetcher: (any LinkFetcher)? = nil,
+        linkToolsFolder: LinkToolsFolder = .standard,
+        parolaOnlyLinkTools: Bool = false
     ) {
         self.mode = mode
         self.library = library
@@ -58,6 +64,8 @@ struct AppBootstrap: @unchecked Sendable {
         self.apiKeyStore = apiKeyStore
         self.deliverySecrets = deliverySecrets
         self.linkFetcher = linkFetcher
+        self.linkToolsFolder = linkToolsFolder
+        self.parolaOnlyLinkTools = parolaOnlyLinkTools
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -87,7 +95,8 @@ struct AppBootstrap: @unchecked Sendable {
                 Set(raw.split(separator: ",").compactMap { ParolaFeature(rawValue: String($0)) })
             },
             showsIntroduction: args.contains("--show-introduction"),
-            asksAutomationConsent: args.contains("--ask-automation-consent")
+            asksAutomationConsent: args.contains("--ask-automation-consent"),
+            parolaOnlyLinkTools: map["--link-tools"] == "parola-only"
         )
         #else
         return nil
@@ -106,7 +115,10 @@ struct AppBootstrap: @unchecked Sendable {
             sideEffects: [],
             filePicker: TestFilePicker(),
             apiKeyStore: InMemoryAPIKeyStore(),
-            deliverySecrets: InMemorySecretStore()
+            deliverySecrets: InMemorySecretStore(),
+            linkToolsFolder: LinkToolsFolder(
+                root: sandbox.library.deletingLastPathComponent().appending(path: "Tools", directoryHint: .isDirectory)
+            )
         )
     }
 

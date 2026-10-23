@@ -67,13 +67,7 @@ struct LinkSearchPage: View {
                     .foregroundStyle(DS.Color.secondaryText)
             }
             if needsTools {
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                    Text("Install yt-dlp to transcribe a link.")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .axLeaf("DownloaderMissing")
-                }
-                YtDlpBanner()
+                LinkToolsSetupCard()
             }
             actions
         }

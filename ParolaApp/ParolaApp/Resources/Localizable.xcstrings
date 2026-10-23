@@ -232,6 +232,17 @@
         }
       }
     },
+    "%@ downloaded, but it doesn't run on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è stato scaricato, ma non funziona su questo Mac."
+          }
+        }
+      }
+    },
     "%@ failed mid-response: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -492,6 +503,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ con i timestamp"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
           }
         }
       }
@@ -5042,6 +5064,17 @@
         }
       }
     },
+    "Check for Updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla aggiornamenti"
+          }
+        }
+      }
+    },
     "Check for Updates…": {
       "extractionState": "manual",
       "localizations": {
@@ -5071,6 +5104,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Controlla la connessione a Internet e riprova."
+          }
+        }
+      }
+    },
+    "Checking %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo di %@…"
           }
         }
       }
@@ -5643,6 +5687,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confidenza"
+          }
+        }
+      }
+    },
+    "Contacting GitHub…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connessione a GitHub…"
           }
         }
       }
@@ -7106,6 +7161,28 @@
         }
       }
     },
+    "Downloading %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %@…"
+          }
+        }
+      }
+    },
+    "Downloading %@… %@ of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %@… %@ di %@"
+          }
+        }
+      }
+    },
     "Downloading audio…": {
       "extractionState": "manual",
       "localizations": {
@@ -8538,17 +8615,6 @@
         }
       }
     },
-    "Get yt-dlp": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scarica yt-dlp"
-          }
-        }
-      }
-    },
     "Getting ready to record": {
       "extractionState": "manual",
       "localizations": {
@@ -8567,6 +8633,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preparazione della registrazione da %@"
+          }
+        }
+      }
+    },
+    "GitHub refused the download (HTTP %lld). Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub ha rifiutato il download (HTTP %lld). Riprova più tardi."
+          }
+        }
+      }
+    },
+    "GitHub refused the download. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub ha rifiutato il download. Riprova più tardi."
           }
         }
       }
@@ -8758,6 +8846,17 @@
         }
       }
     },
+    "Homebrew": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homebrew"
+          }
+        }
+      }
+    },
     "Homebrew didn't finish within %lld minutes, so Parola stopped the update.": {
       "extractionState": "manual",
       "localizations": {
@@ -8798,17 +8897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Homebrew ha terminato, ma yt-dlp non si trova ancora nel percorso previsto."
-          }
-        }
-      }
-    },
-    "Homebrew isn't installed. Install it from https://brew.sh, then try again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Homebrew non è installato. Installalo da https://brew.sh e riprova."
           }
         }
       }
@@ -9419,28 +9507,6 @@
         }
       }
     },
-    "Install with Homebrew": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installa con Homebrew"
-          }
-        }
-      }
-    },
-    "Install yt-dlp to transcribe a link.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installa yt-dlp per trascrivere un link."
-          }
-        }
-      }
-    },
     "Installed": {
       "extractionState": "manual",
       "localizations": {
@@ -9481,18 +9547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installato: sì"
-          }
-        }
-      }
-    },
-    "Installing…": {
-      "comment": "A message displayed when installing a tool.",
-      "isCommentAutoGenerated": true,
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installazione in corso…"
           }
         }
       }
@@ -10253,6 +10307,17 @@
         }
       }
     },
+    "Link downloads are set up.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I download dei link sono configurati."
+          }
+        }
+      }
+    },
     "Link downloads aren't set up yet.": {
       "extractionState": "manual",
       "localizations": {
@@ -10282,6 +10347,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Link"
+          }
+        }
+      }
+    },
+    "Links need two free tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per i link servono due strumenti gratuiti"
           }
         }
       }
@@ -12176,17 +12252,6 @@
         }
       }
     },
-    "Not installed": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non installato"
-          }
-        }
-      }
-    },
     "Not needed": {
       "extractionState": "manual",
       "localizations": {
@@ -12194,6 +12259,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non serve"
+          }
+        }
+      }
+    },
+    "Not set up": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non configurato"
           }
         }
       }
@@ -13155,6 +13231,17 @@
         }
       }
     },
+    "Parola couldn't change its tools folder. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a modificare la sua cartella degli strumenti. %@"
+          }
+        }
+      }
+    },
     "Parola couldn't convert this video's audio.": {
       "extractionState": "manual",
       "localizations": {
@@ -13228,6 +13315,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non raggiunge %@. Scegli di nuovo la cartella in Impostazioni › Invia a."
+          }
+        }
+      }
+    },
+    "Parola couldn't reach GitHub. Check your internet connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non riesce a raggiungere GitHub. Controlla la connessione a internet e riprova."
           }
         }
       }
@@ -13309,6 +13407,17 @@
         }
       }
     },
+    "Parola downloads yt-dlp and Deno from their GitHub pages, about %@ in all, and keeps them in its own folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola scarica yt-dlp e Deno dalle loro pagine GitHub, circa %@ in tutto, e li tiene nella propria cartella."
+          }
+        }
+      }
+    },
     "Parola is already sending that transcript to %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -13338,17 +13447,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola ha bisogno del microfono per registrare e dettare."
-          }
-        }
-      }
-    },
-    "Parola only uses these tools when you ask it to.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola usa questi strumenti solo quando glielo chiedi."
           }
         }
       }
@@ -13419,14 +13517,24 @@
         }
       }
     },
-    "Parola uses yt-dlp to fetch YouTube audio locally. Install it once and you're set.": {
-      "comment": "A description of why yt-dlp is required.",
-      "isCommentAutoGenerated": true,
+    "Parola uses these tools only when you transcribe a link. It checks for new versions once a day and installs them, except on a hotspot or in Low Data Mode. A copy you install yourself, with Homebrew for example, comes first.": {
+      "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola usa yt-dlp per scaricare l'audio da YouTube in locale. Installalo una volta e sei a posto."
+            "value": "Parola usa questi strumenti solo quando trascrivi un link. Cerca nuove versioni una volta al giorno e le installa, tranne su un hotspot o in modalità Dati ridotti. Una copia che installi tu, per esempio con Homebrew, ha la precedenza."
+          }
+        }
+      }
+    },
+    "Parola uses your own copy first. It keeps copies of its own as well.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola usa prima la tua copia. Ne conserva anche di proprie."
           }
         }
       }
@@ -13438,6 +13546,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola scrive questi preset accanto a ogni file trascritto in batch."
+          }
+        }
+      }
+    },
+    "Parola's copies are up to date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le copie di Parola sono aggiornate."
+          }
+        }
+      }
+    },
+    "Parola's copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia di Parola"
           }
         }
       }
@@ -15113,6 +15243,17 @@
         }
       }
     },
+    "Remove from Disk": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi dal disco"
+          }
+        }
+      }
+    },
     "Remove Header": {
       "extractionState": "manual",
       "localizations": {
@@ -15236,6 +15377,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rimuovi traduzione"
+          }
+        }
+      }
+    },
+    "Remove yt-dlp and Deno?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere yt-dlp e Deno?"
+          }
+        }
+      }
+    },
+    "Remove…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi…"
           }
         }
       }
@@ -15412,6 +15575,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riascolta"
+          }
+        }
+      }
+    },
+    "Required to transcribe YouTube and other video links. Audio downloads locally; no upload happens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necessario per trascrivere i link di YouTube e di altri video. L'audio si scarica in locale e non viene caricato nulla."
           }
         }
       }
@@ -15719,6 +15893,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esegue di nuovo lo stesso modello e la stessa lingua, con le Impostazioni attuali"
+          }
+        }
+      }
+    },
+    "Runs the scripts YouTube pages need, so yt-dlp can read their audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegue gli script che servono alle pagine di YouTube, così yt-dlp può leggerne l'audio."
           }
         }
       }
@@ -16484,6 +16669,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Configura le destinazioni…"
+          }
+        }
+      }
+    },
+    "Set Up Link Downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura i download dei link"
           }
         }
       }
@@ -18398,6 +18594,17 @@
         }
       }
     },
+    "The %@ download didn't match its published checksum, so Parola deleted it. Try again later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il download di %@ non corrisponde al checksum pubblicato, quindi Parola l'ha eliminato. Riprova più tardi."
+          }
+        }
+      }
+    },
     "The address couldn't be found.": {
       "extractionState": "manual",
       "localizations": {
@@ -19253,6 +19460,17 @@
         }
       }
     },
+    "The tools Parola uses to download the audio of a link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli strumenti che Parola usa per scaricare l'audio di un link."
+          }
+        }
+      }
+    },
     "The transcript is still open, but Parola couldn't save it to your library. %@": {
       "extractionState": "manual",
       "localizations": {
@@ -19299,17 +19517,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La traduzione è ancora a schermo, ma Parola non è riuscita a salvarla nella libreria. %@"
-          }
-        }
-      }
-    },
-    "The yt-dlp tool Parola uses to download the audio of a link.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo strumento yt-dlp che Parola usa per scaricare l'audio di un link."
           }
         }
       }
@@ -19409,6 +19616,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verranno spostate in Eliminati di recente."
+          }
+        }
+      }
+    },
+    "This frees %@. Links from YouTube and other sites won't download until you set them up again. Links to audio and video files keep working.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Così liberi %@. I link di YouTube e degli altri siti non si scaricheranno finché non li configuri di nuovo. I link a file audio e video continuano a funzionare."
           }
         }
       }
@@ -20903,6 +21121,17 @@
         }
       }
     },
+    "Update to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna a %@"
+          }
+        }
+      }
+    },
     "Update with Homebrew": {
       "extractionState": "manual",
       "localizations": {
@@ -21679,17 +21908,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parole intere"
-          }
-        }
-      }
-    },
-    "With Homebrew, Parola installs and updates it for you:": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con Homebrew, Parola lo installa e lo aggiorna per te:"
           }
         }
       }
@@ -22525,18 +22743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Errore di yt-dlp: %@"
-          }
-        }
-      }
-    },
-    "yt-dlp isn't installed": {
-      "comment": "A title for a warning banner that instructs the user to install yt-dlp.",
-      "isCommentAutoGenerated": true,
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yt-dlp non è installato"
           }
         }
       }
