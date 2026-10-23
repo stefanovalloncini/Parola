@@ -42,10 +42,13 @@ struct SplitDropDelegate: DropDelegate {
             model.dropDragPayload = Self.payload(on: NSPasteboard(name: .drag))
         }
         guard model.dropZonePlan != .none else {
+            let onlySkippedFiles = model.dropDragPayload == .unsupported && !model.dragOverComposer
             model.dropDragPayload = nil
             let pasteboard = NSPasteboard(name: .drag)
-            if DragPasteboard.urls(on: pasteboard).isEmpty { DragPasteboard.logUnreadable(pasteboard) }
-            return false
+            let urls = DragPasteboard.urls(on: pasteboard)
+            if urls.isEmpty { DragPasteboard.logUnreadable(pasteboard) }
+            // Files Parola skips still drop, with no zones, so the notice can say why.
+            return onlySkippedFiles && urls.contains(where: \.isFileURL)
         }
         return true
     }
