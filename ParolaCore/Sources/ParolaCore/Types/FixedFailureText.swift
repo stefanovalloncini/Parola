@@ -5,6 +5,8 @@ public enum FixedFailureText {
     public static let modelDownloadsDisabled = "Model downloads are disabled by a managed policy."
     public static let englishOnly = "Transcription is restricted to English by a managed policy."
     public static let fileIsEmpty = "The file is empty."
+    public static let fileIsCopyProtected = "The file is copy-protected."
+    public static let fileTypeNotReadable = "macOS can't read this kind of file."
     public static let noAudioToReplace = "This entry has no audio to replace."
     public static let historyMustEndWithUserTurn = "History must end with a user turn."
     public static let engineModelNotLoaded = "model not loaded"

@@ -249,6 +249,14 @@ enum FailureText {
         switch text {
         case FixedFailureText.fileIsEmpty:
             return String(localized: "The file is empty.", bundle: bundle)
+        case FixedFailureText.fileIsCopyProtected:
+            return String(localized: "The file is copy-protected.", bundle: bundle)
+        case FixedFailureText.fileTypeNotReadable:
+            #if os(macOS)
+            return String(localized: "macOS can't read this kind of file.", bundle: bundle)
+            #else
+            return String(localized: "iOS can't read this kind of file.", bundle: bundle)
+            #endif
         case FixedFailureText.noAudioToReplace:
             return String(localized: "This transcript has no audio to replace.", bundle: bundle)
         case FixedFailureText.modelDownloadsDisabled:

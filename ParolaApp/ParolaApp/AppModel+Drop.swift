@@ -43,8 +43,10 @@ extension AppModel {
     @discardableResult
     func receive(_ urls: [URL], deliver: @escaping @MainActor ([URL]) -> Void) -> Task<Void, Never> {
         Task { [weak self] in
-            let found = await DroppedFiles.classifyOffMain(urls).all
+            let classification = await DroppedFiles.classifyOffMain(urls)
             guard let self else { return }
+            noteRefusals(classification.refused)
+            let found = classification.all
             guard found.count > Self.largeDropLimit else {
                 deliver(found)
                 return
@@ -56,6 +58,18 @@ extension AppModel {
                 deliver(found)
             }
         }
+    }
+
+    func noteRefusals(_ refused: [DroppedFiles.Refusal]) {
+        guard !refused.isEmpty else { return }
+        let covered = exportNotice
+        exportNotice = ExportNotice(
+            message: String(localized: "Parola skipped \(refused.count) items"),
+            failures: refused.map { ExportNotice.Failure(name: $0.url.lastPathComponent, reason: $0.reasonText) },
+            folder: nil,
+            tone: .failure
+        )
+        keepCovered(covered, take: nil)
     }
 
     func confirmLargeDrop() {
@@ -179,5 +193,17 @@ extension AppModel {
         pendingOpenedFiles = []
         guard !urls.isEmpty else { return nil }
         return receive(urls) { [weak self] in self?.handleIncomingFiles($0) }
+    }
+}
+
+extension DroppedFiles.Refusal {
+
+    var reasonText: String {
+        switch reason {
+        case .notMedia: String(localized: "It isn't an audio or video file.")
+        case .unreadableType: FailureText.reason(FixedFailureText.fileTypeNotReadable)
+        case .transportStreamOrCode: String(localized: "Parola reads .ts files as code. To transcribe a video, rename it to .m2ts.")
+        case .emptyFolder: String(localized: "It has no audio or video files.")
+        }
     }
 }

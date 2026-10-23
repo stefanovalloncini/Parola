@@ -556,6 +556,17 @@
         }
       }
     },
+    "iOS can't read this kind of file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS non riesce a leggere questo tipo di file."
+          }
+        }
+      }
+    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -984,6 +995,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "La conversazione deve finire con un tuo messaggio."
+          }
+        }
+      }
+    },
+    "The file is copy-protected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file è protetto da copia."
           }
         }
       }

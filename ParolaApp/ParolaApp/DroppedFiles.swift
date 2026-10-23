@@ -55,11 +55,25 @@ enum DroppedFiles {
         case recursive
     }
 
+    /// A file handed over directly that intake turned away, or a folder it found nothing in.
+    struct Refusal: Equatable, Sendable {
+        enum Reason: Equatable, Sendable {
+            case notMedia
+            case unreadableType
+            case transportStreamOrCode
+            case emptyFolder
+        }
+
+        let url: URL
+        let reason: Reason
+    }
+
     struct Classification: Equatable, Sendable {
         var media: [URL] = []
         var subtitles: [URL] = []
         var projects: [URL] = []
         var links: [URL] = []
+        var refused: [Refusal] = []
 
         var isEmpty: Bool {
             media.isEmpty && subtitles.isEmpty && projects.isEmpty && links.isEmpty
@@ -94,12 +108,15 @@ enum DroppedFiles {
                 }
                 continue
             }
-            for file in expand(url, folders: folders) {
+            let found = expand(url, folders: folders)
+            if found.isEmpty { result.refused.append(Refusal(url: url, reason: .emptyFolder)) }
+            for file in found {
                 guard seen.insert(file.standardizedFileURL.path).inserted else { continue }
                 switch role(of: file) {
                 case .media: result.media.append(file)
                 case .subtitle: result.subtitles.append(file)
                 case .project: result.projects.append(file)
+                case nil where file == url: result.refused.append(Refusal(url: file, reason: refusalReason(of: file)))
                 case nil: break
                 }
             }
@@ -131,6 +148,14 @@ enum DroppedFiles {
         if AppModel.isSubtitleImport(url) { return .subtitle }
         if FolderWatcher.isMediaFile(url) { return .media }
         return nil
+    }
+
+    private static func refusalReason(of file: URL) -> Refusal.Reason {
+        switch MediaFileKind(url: file) {
+        case .unreadable: .unreadableType
+        case .ambiguousTransportStream: .transportStreamOrCode
+        case .media, .notMedia: .notMedia
+        }
     }
 
     private static func expand(_ url: URL, folders: FolderDepth) -> [URL] {

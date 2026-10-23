@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import os
 
@@ -187,7 +188,7 @@ public actor TranscriptionSession {
                 )
                 throw ParolaError.unreadableFile(
                     name: audioURL.lastPathComponent,
-                    reason: Self.unreadableFileReason(at: audioURL)
+                    reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
             throw error
@@ -477,11 +478,21 @@ public actor TranscriptionSession {
         return caps
     }
 
-    /// The only cause worth naming without reading the file's bytes — everything else stays silent rather than guess.
-    static func unreadableFileReason(at url: URL) -> String? {
-        guard let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64,
-              size == 0 else { return nil }
-        return FixedFailureText.fileIsEmpty
+    /// The causes worth naming without reading the file's bytes — everything else stays silent rather than guess.
+    static func unreadableFileReason(
+        at url: URL,
+        deadline: Duration = FileReadDeadline.header,
+        clock: any Clock<Duration> = ContinuousClock()
+    ) async -> String? {
+        if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64, size == 0 {
+            return FixedFailureText.fileIsEmpty
+        }
+        let isProtected = await AsyncTimeout.run(deadline, clock: clock) {
+            (try? await AVURLAsset(url: url).load(.hasProtectedContent)) == true
+        }
+        if isProtected == true { return FixedFailureText.fileIsCopyProtected }
+        if !MediaFileKind.isOpenableByMacOS(name: url.lastPathComponent) { return FixedFailureText.fileTypeNotReadable }
+        return nil
     }
 
     /// Names the model rather than the engine: the usual cause is an English-only variant on an

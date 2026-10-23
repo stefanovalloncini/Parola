@@ -202,6 +202,7 @@ struct FailureTextTests {
         let it = try bundle("it")
         let constants = [
             FixedFailureText.modelDownloadsDisabled, FixedFailureText.englishOnly, FixedFailureText.fileIsEmpty,
+            FixedFailureText.fileIsCopyProtected, FixedFailureText.fileTypeNotReadable,
             FixedFailureText.noAudioToReplace, FixedFailureText.historyMustEndWithUserTurn, FixedFailureText.engineModelNotLoaded,
             FixedFailureText.speakerModelUnavailable, FixedFailureText.noResults, FixedFailureText.emptyResultSet,
             FixedFailureText.microphoneUnavailable, FixedFailureText.microphoneNotStarted, FixedFailureText.appleIntelligenceUnsupportedDevice,

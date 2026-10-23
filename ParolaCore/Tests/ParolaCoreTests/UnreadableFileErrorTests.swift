@@ -55,19 +55,19 @@ struct UnreadableFileErrorTests {
     }
 
     @Test("unreadableFileReason names an empty file")
-    func reasonNamesEmptyFile() throws {
+    func reasonNamesEmptyFile() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("empty-\(UUID().uuidString).m4a")
         try Data().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        #expect(TranscriptionSession.unreadableFileReason(at: url) == "The file is empty.")
+        #expect(await TranscriptionSession.unreadableFileReason(at: url) == "The file is empty.")
     }
 
     @Test("unreadableFileReason stays quiet for a non-empty file")
-    func reasonQuietForNonEmptyFile() throws {
+    func reasonQuietForNonEmptyFile() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("garbage-\(UUID().uuidString).m4a")
         try Data("this is not audio".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        #expect(TranscriptionSession.unreadableFileReason(at: url) == nil)
+        #expect(await TranscriptionSession.unreadableFileReason(at: url) == nil)
     }
 
     @Test("an empty file's raw engine error becomes a plain sentence, not the OSStatus")
