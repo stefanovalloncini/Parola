@@ -40,7 +40,7 @@ struct TranscribeAgainModelChoices: View {
     }
 }
 
-/// Auto, then every language, the transcript's own one checked and the ones the run's model refuses shut.
+/// Auto, the languages the transcript, this Mac and the library lead with, then Other Language… for the rest; the transcript's own one checked and the ones the run's model refuses shut.
 struct TranscribeAgainLanguageChoices: View {
     let model: AppModel
     let variants: [ModelVariant]
@@ -52,12 +52,15 @@ struct TranscribeAgainLanguageChoices: View {
             model.askToTranscribeAgain(language: nil, label: LanguagePickerPopover.autoLabel)
         }
         Divider()
-        ForEach(SupportedLanguages.codes, id: \.self) { code in
+        ForEach(LanguageChoices.unique(LanguageChoices.leading(first: current, recent: model.recentLanguages)), id: \.self) { code in
             let name = SupportedLanguages.displayName(for: code)
             TranscribeAgainChoice(title: name, isCurrent: code == current, isAllowed: scope.allows(code)) {
                 model.askToTranscribeAgain(language: code, label: name)
             }
         }
+        Divider()
+        Button("Other Language…") { model.showingTranscribeAgainLanguages = true }
+            .axLeaf("TranscribeAgain.Button.OtherLanguage")
     }
 }
 

@@ -18,6 +18,11 @@ struct RetranscribeAsk: Equatable, Sendable {
     let substituteModelLabel: String?
 }
 
+struct TranscribeAgainLanguagePick: Equatable, Sendable {
+    let code: String
+    let label: String
+}
+
 extension AppModel {
 
     /// Imported subtitles and fetched captions carry no audio, so there is nothing to run again.
@@ -67,9 +72,26 @@ extension AppModel {
         return variants.contains { $0.id == current } ? current : selectedModel
     }
 
-    /// What that model can transcribe, so the language menus can shut the codes it would refuse.
+    /// What that model can transcribe, so the language menus can shut the codes it would refuse: the engine's own scope, as the intake picker reads it.
     func transcribeAgainLanguages(among variants: [ModelVariant]) -> ParolaCore.SupportedLanguages {
-        ModelCatalog.staticCapabilities(forID: transcribeAgainModel(among: variants))?.supportedLanguages ?? .all
+        let runs = transcribeAgainModel(among: variants)
+        return LanguageChoices.scope(
+            ModelCatalog.staticCapabilities(forID: runs)?.supportedLanguages ?? .all,
+            engine: LanguageChoices.engine(of: runs),
+            appleSpeech: appleSpeechLanguageCodes
+        )
+    }
+
+    /// A pick in the Other Language sheet waits for the sheet to close before the alert asks about it: SwiftUI drops an alert raised while a sheet is still closing.
+    func chooseTranscribeAgainLanguage(code: String, label: String) {
+        pickedTranscribeAgainLanguage = TranscribeAgainLanguagePick(code: code, label: label)
+        showingTranscribeAgainLanguages = false
+    }
+
+    func finishTranscribeAgainLanguageSheet() {
+        guard let pick = pickedTranscribeAgainLanguage else { return }
+        pickedTranscribeAgainLanguage = nil
+        askToTranscribeAgain(language: pick.code, label: pick.label)
     }
 
     /// The same model and language as before; the run still reads today's Settings, such as Detect speakers.

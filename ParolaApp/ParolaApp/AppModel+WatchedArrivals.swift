@@ -406,7 +406,7 @@ extension AppModel {
 
     var sheetIsUp: Bool {
         youtubeSheetOpen || duplicateImport != nil || promptOutput != nil || showingSpeakersSheet
-            || editingSegmentNote != nil || showingPeopleSheet || exportSheetOpen || burnSheetOpen
+            || showingTranscribeAgainLanguages || editingSegmentNote != nil || showingPeopleSheet || exportSheetOpen || burnSheetOpen
             || meetingDetectedApp != nil || pendingRecovery != nil || pendingLargeDrop != nil
     }
 

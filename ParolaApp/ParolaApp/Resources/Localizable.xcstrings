@@ -4061,6 +4061,17 @@
         }
       }
     },
+    "Choose a Language": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli una lingua"
+          }
+        }
+      }
+    },
     "Choose an Auto-Export folder first.": {
       "extractionState": "manual",
       "localizations": {
@@ -4391,6 +4402,17 @@
         }
       }
     },
+    "Languages %@ can transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingue che %@ sa trascrivere."
+          }
+        }
+      }
+    },
     "macOS can't read this kind of file.": {
       "extractionState": "manual",
       "localizations": {
@@ -4596,6 +4618,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opzioni…"
+          }
+        }
+      }
+    },
+    "Other Language…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altra lingua…"
           }
         }
       }

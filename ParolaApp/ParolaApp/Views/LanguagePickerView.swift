@@ -91,65 +91,24 @@ struct LanguagePickerPopover: View {
     static var autoLabel: String { String(localized: "Auto-detect") }
 
     var body: some View {
-        VStack(spacing: 0) {
-            SearchPill(text: $searchText, placeholder: "Search languages", leaf: "LanguagePicker.TextField.Search")
-                .padding(.horizontal, DS.Spacing.small)
-                .padding(.top, DS.Spacing.tight)
-                .padding(.bottom, DS.Spacing.snug)
-            PillPopoverRow(
+        LanguageSearchList(
+            current: model.selectedLanguage,
+            scope: LanguageChoices.scope(model: model),
+            leading: LanguageChoices.leading(model: model),
+            noLanguage: .init(
                 title: Self.autoLabel,
                 subtitle: String(localized: "Identified from the audio"),
-                isSelected: model.selectedLanguage == nil,
-                leading: .symbol("waveform.badge.magnifyingglass", tint: DS.Color.accent),
-                minHeight: PillPopoverRow.twoLineHeight,
-                action: { model.selectedLanguage = nil }
-            )
-            Divider()
-                .padding(.horizontal, DS.Spacing.small)
-                .padding(.vertical, DS.Spacing.tight)
-            PillPopoverList {
-                let sections = LanguageChoices.sections(
-                    scope: scope,
-                    leading: LanguageChoices.leading(model: model),
-                    query: searchText,
-                    name: SupportedLanguages.displayName(for:)
-                )
-                if sections.top.isEmpty, sections.rest.isEmpty {
-                    Text("No languages match")
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .padding(.horizontal, DS.Spacing.regular)
-                        .padding(.vertical, DS.Spacing.small)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                ForEach(sections.top, id: \.self) { code in row(code) }
-                if !sections.top.isEmpty, !sections.rest.isEmpty {
-                    Divider()
-                        .padding(.horizontal, DS.Spacing.small)
-                        .padding(.vertical, DS.Spacing.tight)
-                }
-                ForEach(sections.rest, id: \.self) { code in row(code) }
-            }
-        }
-        .padding(.horizontal, DS.Spacing.snug)
+                symbol: "waveform.badge.magnifyingglass"
+            ),
+            modelName: Self.modelName(for: model.selectedModel),
+            allowsUnsupported: true,
+            pick: { model.selectedLanguage = $0 },
+            searchText: $searchText
+        )
         .task(id: model.selectedModel) {
             guard LanguageChoices.engine(of: model.selectedModel) == .appleSpeech else { return }
             await model.loadAppleSpeechLanguages()
         }
-    }
-
-    private func row(_ code: String) -> some View {
-        let note = Self.supportNote(for: code, scope: scope, modelName: modelName)
-        return PillPopoverRow(
-            title: SupportedLanguages.displayName(for: code),
-            subtitle: note ?? SupportedLanguages.endonym(for: code),
-            subtitleTint: note == nil ? nil : DS.Color.warningText,
-            isSelected: code == model.selectedLanguage,
-            isDimmed: note != nil,
-            leading: .monogram(code.uppercased()),
-            minHeight: PillPopoverRow.twoLineHeight,
-            action: { model.selectedLanguage = code }
-        )
     }
 
     /// A pick the model can't honour still goes through (the intake popover warns), but the row says so first.
@@ -157,12 +116,8 @@ struct LanguagePickerPopover: View {
         scope.allows(code) ? nil : String(localized: "Not supported by \(modelName)")
     }
 
-    private var scope: ParolaCore.SupportedLanguages {
-        LanguageChoices.scope(model: model)
-    }
-
-    private var modelName: String {
-        guard let variant = ModelCatalog.variant(id: model.selectedModel) else { return model.selectedModel }
+    static func modelName(for modelID: String) -> String {
+        guard let variant = ModelCatalog.variant(id: modelID) else { return modelID }
         return ModelPickerView.shortLabel(for: variant.displayName)
     }
 }
@@ -219,8 +174,17 @@ enum LanguageChoices {
     /// The pick in use, the Mac's own languages, then the last few the library was transcribed in.
     @MainActor
     static func leading(model: AppModel) -> [String] {
+        leading(first: model.selectedLanguage, recent: model.recentLanguages)
+    }
+
+    static func leading(first: String?, recent: [String]) -> [String] {
         let system = Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
-        return [model.selectedLanguage].compactMap { $0 } + system + model.recentLanguages
+        return [first].compactMap { $0 } + system + recent
+    }
+
+    static func unique(_ codes: [String]) -> [String] {
+        var seen = Set<String>()
+        return codes.filter { seen.insert($0).inserted }
     }
 
     /// The last few languages the entries were transcribed in, newest first, from one pass over them.

@@ -27,6 +27,9 @@ struct ContentSheetsModifier: ViewModifier {
                     SpeakersSheet(transcript: transcript)
                 }
             }
+            .sheet(isPresented: $model.showingTranscribeAgainLanguages, onDismiss: { model.finishTranscribeAgainLanguageSheet() }) {
+                TranscribeAgainLanguageSheet()
+            }
             .sheet(item: $model.editingSegmentNote) { target in
                 SegmentNoteSheet(target: target)
             }

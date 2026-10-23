@@ -974,6 +974,8 @@ final class AppModel {
 
     @ObservationIgnored let peopleStore: PeopleStore
     var showingSpeakersSheet: Bool = false
+    var showingTranscribeAgainLanguages: Bool = false
+    @ObservationIgnored var pickedTranscribeAgainLanguage: TranscribeAgainLanguagePick?
     var showingPeopleSheet: Bool = false {
         didSet { if !showingPeopleSheet { peopleSheetRequest = nil } }
     }
