@@ -14,7 +14,7 @@ struct YouTubeURLSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetDescription(Text("Paste a link from YouTube, Vimeo, X, TikTok, SoundCloud, or any supported site. Parola downloads the audio locally."))
+        .sheetDescription(Text("Paste a link from YouTube or another site, or a link straight to an audio or video file. Parola downloads the audio to this Mac."))
         .footerHasCancel()
         .onAppear {
             model.youtubeURLError = nil
@@ -45,7 +45,7 @@ struct YouTubeURLSheet: View {
                         .axLeaf("YouTube.Text.URLError")
                 }
 
-                if !model.ytDlpAvailable {
+                if needsTools {
                     YtDlpBanner()
                 }
             }
@@ -55,7 +55,7 @@ struct YouTubeURLSheet: View {
 
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
-            if !model.ytDlpAvailable {
+            if needsTools {
                 Text("Install yt-dlp to transcribe a link.")
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
@@ -66,7 +66,7 @@ struct YouTubeURLSheet: View {
 
             Button("Use Captions") { submit(prefersExistingSubs: true) }
                 .sheetSecondaryAction()
-                .disabled(disabled || !model.ytDlpAvailable)
+                .disabled(disabled || !model.ytDlpAvailable || draftIsDirectMedia)
                 .axLeaf("YouTube.Button.UseCaptions")
 
             Button("Cancel") { dismiss() }
@@ -77,13 +77,22 @@ struct YouTubeURLSheet: View {
             Button("Transcribe") { submit(prefersExistingSubs: false) }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
-                .disabled(disabled || !model.ytDlpAvailable)
+                .disabled(disabled || needsTools)
                 .axLeaf("YouTube.Button.Transcribe")
         }
     }
 
     private var disabled: Bool {
         urlDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A link straight to an audio or video file downloads without yt-dlp, and has no captions to fetch.
+    private var draftIsDirectMedia: Bool {
+        URL(string: urlDraft.trimmingCharacters(in: .whitespacesAndNewlines))?.isDirectMediaLink == true
+    }
+
+    private var needsTools: Bool {
+        !model.ytDlpAvailable && !draftIsDirectMedia
     }
 
     private func submit(prefersExistingSubs: Bool) {

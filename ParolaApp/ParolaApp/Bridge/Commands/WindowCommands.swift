@@ -89,7 +89,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "openYouTubeSheet",
                 area: .window,
-                summary: "Opens the YouTube URL sheet.",
+                summary: "Opens the link sheet.",
                 kind: .mutating,
                 handler: { _, ctx in
                     try ctx.require(.youtube)
@@ -101,7 +101,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "closeYouTubeSheet",
                 area: .window,
-                summary: "Closes the YouTube URL sheet.",
+                summary: "Closes the link sheet.",
                 kind: .mutating,
                 handler: { _, ctx in
                     ctx.model.youtubeSheetOpen = false
@@ -112,10 +112,10 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "fetchYouTubeSubs",
                 area: .window,
-                summary: "Fetches subtitles for a YouTube URL without transcribing. Parks the link while a take or run is in flight.",
+                summary: "Fetches the captions of a link without transcribing. Parks the link while a take or run is in flight.",
                 kind: .mutating,
                 args: [
-                    .init(name: "url", kind: .string(), required: true, summary: "YouTube URL"),
+                    .init(name: "url", kind: .string(), required: true, summary: "Link to a page, or to an audio or video file"),
                 ],
                 handler: { args, ctx in
                     try ctx.require(.youtube)

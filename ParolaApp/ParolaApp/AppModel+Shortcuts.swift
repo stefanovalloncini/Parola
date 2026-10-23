@@ -67,7 +67,7 @@ extension AppModel {
         guard route == .transcript, searchLink != nil else { return }
         if !searchLinkMatches.isEmpty { return openSearchLinkMatch() }
         refreshYtDlpAvailability()
-        guard ytDlpAvailable else { return }
+        guard ytDlpAvailable || searchLink?.isDirectMediaLink == true else { return }
         transcribeSearchLink()
     }
 

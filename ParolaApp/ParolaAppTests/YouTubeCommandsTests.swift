@@ -166,11 +166,11 @@ extension TranscriberMockSuites {
             #expect(model.transcript?.segments.first?.text == "Fetched captions")
         }
 
-        @Test("a URL yt-dlp cannot take is neither started nor parked")
+        @Test("a link that isn't a web address is neither started nor parked")
         func fetchYouTubeSubsReportsRefusal() async throws {
             let (model, server, context, commands) = try makeRig()
             let command = try #require(commands["fetchYouTubeSubs"])
-            let args = try command.validate(AutomationArgs(["url": .string("https://example.com/clip")]))
+            let args = try command.validate(AutomationArgs(["url": .string("ftp://example.com/clip")]))
 
             let result = try await command.handler(args, context)
             withExtendedLifetime(server) {}

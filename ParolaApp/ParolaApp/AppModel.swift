@@ -2512,7 +2512,7 @@ final class AppModel {
         )
         self.readAloud = ReadAloudController(environment: ReadAloudEnvironment.make(for: bootstrap))
         self.filePicker = bootstrap.filePicker
-        self.linkFetcher = bootstrap.linkFetcher ?? YtDlpLinkFetcher(features: features)
+        self.linkFetcher = bootstrap.linkFetcher ?? WebLinkFetcher(features: features)
         self.mode = bootstrap.mode
         self.clock = bootstrap.clock
         self.find = TranscriptFinder(clock: bootstrap.clock)
@@ -3754,7 +3754,7 @@ final class AppModel {
     }
 
     private func makeYouTubeURL(_ urlString: String) -> URL? {
-        guard let url = URL(string: urlString), url.isYtDlpSupported else {
+        guard let url = URL(string: urlString), url.isWebLink else {
             // While the sheet is up, a phase failure would render behind the modal; show it inline.
             if youtubeSheetOpen {
                 youtubeURLError = Self.unsupportedURLMessage()
@@ -3822,7 +3822,7 @@ final class AppModel {
     }
 
     nonisolated static func unsupportedURLMessage(bundle: Bundle = .main) -> String {
-        String(localized: "That URL isn't on a host yt-dlp can fetch.", bundle: bundle)
+        String(localized: "That isn't a web address. Paste one that starts with https://.", bundle: bundle)
     }
 
     nonisolated static func exportFailureMessage(for error: Error, bundle: Bundle = .main) -> String {

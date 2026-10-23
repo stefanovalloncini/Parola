@@ -89,7 +89,7 @@ enum DroppedFiles {
         var seen = Set<String>()
         for url in urls {
             guard url.isFileURL else {
-                if url.isYtDlpSupported, seen.insert(url.absoluteString).inserted {
+                if url.isYtDlpSupported || url.isDirectMediaLink, seen.insert(url.absoluteString).inserted {
                     result.links.append(url)
                 }
                 continue

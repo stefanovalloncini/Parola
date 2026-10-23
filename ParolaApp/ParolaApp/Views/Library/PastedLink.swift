@@ -8,7 +8,8 @@ enum PastedLink {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace),
               let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", url.host() != nil, url.isYtDlpSupported else { return nil }
+              scheme == "https" || scheme == "http", url.host() != nil,
+              url.isYtDlpSupported || url.isDirectMediaLink else { return nil }
         return url
     }
 

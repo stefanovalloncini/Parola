@@ -136,7 +136,7 @@ struct LinkPasteResponderTests {
 
     @Test("a pasted word or a page Parola can't fetch opens nothing")
     func onlyLinksOpenTheSheet() {
-        for text in ["meeting notes", "https://example.com/talk.mp4"] {
+        for text in ["meeting notes", "https://example.com/talk"] {
             withPasteboard { pasteboard in
                 pasteboard.setString(text, forType: .string)
                 let model = makeModel(pasteboard: pasteboard)

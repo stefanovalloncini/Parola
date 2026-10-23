@@ -508,7 +508,7 @@ extension AppModel {
         switch checkpoint.kind {
         case .fileTranscription:
             guard let url = checkpoint.sourceURL else { return false }
-            guard url.isFileURL else { return url.isYtDlpSupported }
+            guard url.isFileURL else { return url.isWebLink }
             return FileManager.default.fileExists(atPath: url.path)
         case .recording:
             if !checkpoint.segments.isEmpty { return true }

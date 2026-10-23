@@ -12,10 +12,11 @@ struct YouTubeURLMessageTests {
         return try #require(Bundle(path: path))
     }
 
-    @Test("an unsupported media URL surfaces the Italian message")
+    @Test("text that isn't a web address surfaces the Italian message")
     func localizesUnsupportedURL() throws {
         let message = AppModel.unsupportedURLMessage(bundle: try italianBundle())
-        #expect(message == "Questo URL non proviene da una sorgente supportata da yt-dlp.")
+        #expect(message == "Non è un indirizzo web. Incollane uno che inizia con https://.")
+        #expect(AppModel.unsupportedURLMessage() == "That isn't a web address. Paste one that starts with https://.")
     }
 }
 

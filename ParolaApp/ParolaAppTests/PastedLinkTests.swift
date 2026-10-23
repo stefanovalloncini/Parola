@@ -21,9 +21,16 @@ struct PastedLinkTests {
         #expect(PastedLink.url(from: "  https://vimeo.com/76979871\n")?.path() == "/76979871")
     }
 
-    @Test("a web page on a site Parola can't fetch from opens nothing")
+    @Test("a link straight to an audio or video file opens the link flow")
+    func directMediaLink() {
+        #expect(PastedLink.url(from: "https://example.com/talk.mp4")?.path() == "/talk.mp4")
+        #expect(PastedLink.url(from: "http://127.0.0.1:8000/clip.m4a")?.path() == "/clip.m4a")
+    }
+
+    @Test("an ordinary web page on a site Parola doesn't know opens nothing")
     func unsupportedSite() {
-        #expect(PastedLink.url(from: "https://example.com/talk.mp4") == nil)
+        #expect(PastedLink.url(from: "https://example.com/talk") == nil)
+        #expect(PastedLink.url(from: "http://example.com/talk.mp4") == nil, "plain http is only for this Mac and its network")
         #expect(PastedLink.url(from: "https://www.youtube.com/") == nil, "a channel's front page is no video")
     }
 
@@ -59,7 +66,7 @@ struct PastedLinkTests {
     func notLinksOnThePasteboard() {
         #expect(withPasteboard { $0.setString("meeting notes", forType: .string) } == nil)
         #expect(withPasteboard { $0.writeObjects([URL(fileURLWithPath: "/tmp/a.m4a") as NSURL]) } == nil)
-        #expect(withPasteboard { $0.setString("https://example.com/talk.mp4", forType: .string) } == nil)
+        #expect(withPasteboard { $0.setString("https://example.com/talk", forType: .string) } == nil)
         #expect(withPasteboard { _ in } == nil)
     }
 
@@ -149,7 +156,7 @@ struct LinkSheetTests {
     }
 
     @Test("a word or a page Parola can't fetch leaves the field empty", arguments: [
-        "hello world", "https://example.com/talk.mp4",
+        "hello world", "https://example.com/talk",
     ])
     func clipboardWordLeavesItEmpty(clipboardText: String) {
         withClipboard(holding: clipboardText) { clipboard in

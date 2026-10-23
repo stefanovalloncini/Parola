@@ -9,6 +9,9 @@ struct LinkSearchPage: View {
 
     private var matches: [LibraryEntry] { model.searchLinkMatches }
 
+    /// A link straight to an audio or video file downloads without yt-dlp.
+    private var needsTools: Bool { !model.ytDlpAvailable && !link.isDirectMediaLink }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -63,7 +66,7 @@ struct LinkSearchPage: View {
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
             }
-            if !model.ytDlpAvailable {
+            if needsTools {
                 HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
                     Text("Install yt-dlp to transcribe a link.")
                         .font(DS.Font.secondary)
@@ -102,14 +105,14 @@ struct LinkSearchPage: View {
     private var captionsButton: some View {
         Button("Use Captions") { model.fetchSearchLinkCaptions() }
             .buttonStyle(DSPillButtonStyle(kind: .secondary))
-            .disabled(!model.ytDlpAvailable)
+            .disabled(!model.ytDlpAvailable || link.isDirectMediaLink)
             .axLeaf("UseCaptions")
     }
 
     private func transcribeButton(_ title: LocalizedStringKey, primary: Bool) -> some View {
         Button(title) { model.transcribeSearchLink() }
             .buttonStyle(DSPillButtonStyle(kind: primary ? .primary : .secondary))
-            .disabled(!model.ytDlpAvailable)
+            .disabled(needsTools)
             .axLeaf("Transcribe")
     }
 

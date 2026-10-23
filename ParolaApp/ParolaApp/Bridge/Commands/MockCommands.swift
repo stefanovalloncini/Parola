@@ -222,7 +222,7 @@ extension ParolaAutomationServer {
                         await MockAudioSourceRegistry.shared.clear()
                     }
                     if scope == "media" || scope == "all" {
-                        ctx.model.linkFetcher = YtDlpLinkFetcher(features: ctx.model.features)
+                        ctx.model.linkFetcher = WebLinkFetcher(features: ctx.model.features)
                     }
                     if scope == "translator" || scope == "all" {
                         MockTranslatorRegistry.shared.clear()

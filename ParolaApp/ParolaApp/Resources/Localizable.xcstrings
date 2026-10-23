@@ -13475,13 +13475,13 @@
         }
       }
     },
-    "Paste a link from YouTube, Vimeo, X, TikTok, SoundCloud, or any supported site. Parola downloads the audio locally.": {
+    "Paste a link from YouTube or another site, or a link straight to an audio or video file. Parola downloads the audio to this Mac.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incolla un link da YouTube, Vimeo, X, TikTok, SoundCloud o qualsiasi altro sito supportato. Parola scarica l'audio in locale."
+            "value": "Incolla un link da YouTube o da un altro sito, oppure un link diretto a un file audio o video. Parola scarica l'audio su questo Mac."
           }
         }
       }
@@ -18387,6 +18387,17 @@
         }
       }
     },
+    "That isn't a web address. Paste one that starts with https://.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è un indirizzo web. Incollane uno che inizia con https://."
+          }
+        }
+      }
+    },
     "The address couldn't be found.": {
       "extractionState": "manual",
       "localizations": {
@@ -18665,17 +18676,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colore del testo"
-          }
-        }
-      }
-    },
-    "That URL isn't on a host yt-dlp can fetch.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questo URL non proviene da una sorgente supportata da yt-dlp."
           }
         }
       }

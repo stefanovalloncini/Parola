@@ -31,10 +31,10 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "transcribeYouTube",
                 area: .transcript,
-                summary: "Downloads + transcribes the given YouTube URL. Parks the link while a take or run is in flight.",
+                summary: "Downloads and transcribes the given link: a page on YouTube or another site, or a link straight to an audio or video file. Parks the link while a take or run is in flight.",
                 kind: .mutating,
                 args: [
-                    .init(name: "url", kind: .string(), required: true, summary: "YouTube URL"),
+                    .init(name: "url", kind: .string(), required: true, summary: "Link to a page, or to an audio or video file"),
                 ],
                 followsWith: ["waitForPhase"],
                 handler: { args, ctx in
