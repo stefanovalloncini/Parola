@@ -1,44 +1,6 @@
 import AppKit
 import UserNotifications
 
-/// What a meeting's notification needs of the notification center; a test stands in for the system's.
-@MainActor
-protocol MeetingNotificationCenter: AnyObject {
-    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate)
-    func authorizationStatus() async -> UNAuthorizationStatus
-    func requestAuthorization() async -> Bool
-    func post(_ request: UNNotificationRequest)
-    func withdraw(_ identifier: String)
-}
-
-/// The system's notification center, which only a launch that watches for meetings for real reaches.
-@MainActor
-final class SystemMeetingNotificationCenter: MeetingNotificationCenter {
-    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate) {
-        let center = UNUserNotificationCenter.current()
-        center.setNotificationCategories(Set(categories))
-        center.delegate = delegate
-    }
-
-    nonisolated func authorizationStatus() async -> UNAuthorizationStatus {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-    }
-
-    nonisolated func requestAuthorization() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-    }
-
-    func post(_ request: UNNotificationRequest) {
-        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
-    }
-
-    func withdraw(_ identifier: String) {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])
-    }
-}
-
 /// The meeting prompt as a notification, for when Parola's window can't show it; its buttons answer as the prompt's do. It also tells about a take a call started without asking.
 @MainActor
 final class MeetingNotifier: NSObject {
@@ -60,7 +22,7 @@ final class MeetingNotifier: NSObject {
     nonisolated static let keepActionID = "app.parola.meeting.keep"
 
     private weak var model: AppModel?
-    private let center: any MeetingNotificationCenter
+    private let center: any NotificationCenterGateway
     private let promptInView: @MainActor () -> Bool
     private let stageInView: @MainActor () -> Bool
     private let bringForward: @MainActor (AppModel) -> Void
@@ -76,7 +38,7 @@ final class MeetingNotifier: NSObject {
     private(set) var postedEndedTake: Int?
 
     init(
-        center: any MeetingNotificationCenter,
+        center: any NotificationCenterGateway,
         promptInView: @escaping @MainActor () -> Bool,
         stageInView: @escaping @MainActor () -> Bool = { false },
         bringForward: @escaping @MainActor (AppModel) -> Void = { $0.bringMainWindowForward() }

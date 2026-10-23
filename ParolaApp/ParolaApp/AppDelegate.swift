@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let recordingPill = RecordingPill()
     private let takeAnnouncer = TakeAnnouncer()
     private let playbackKeys = PlaybackKeyMonitor()
+    private lazy var notificationCenter = SystemNotificationCenter()
 
     private var awaitingOwnReopen = false
 
@@ -70,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if Self.postsMeetingNotifications(model.activeSideEffects) {
             let notifier = MeetingNotifier(
-                center: SystemMeetingNotificationCenter(),
+                center: notificationCenter,
                 promptInView: { [weak model] in model?.mainWindowIsKey ?? false },
                 stageInView: { [weak model] in model.map { $0.mainWindowIsKey && $0.route == .recording } ?? false }
             )
@@ -103,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Only a launch that watches for meeting apps for real reaches the notification center, so no test host or sandbox asks for permission.
     nonisolated static func postsMeetingNotifications(_ sideEffects: Set<BootstrapSideEffect>) -> Bool {
-        sideEffects.contains(.meetingDetector)
+        sideEffects.contains(.meetingDetector) && sideEffects.contains(.notifications)
     }
 
     /// The test host shares the app's own defaults domain, so only a normal launch rewrites it.

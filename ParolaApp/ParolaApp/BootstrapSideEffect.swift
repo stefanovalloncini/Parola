@@ -12,6 +12,8 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case micHotkey
     case captionsHotkey
     case scratchpadHotkey
+    /// The system notification center, which a sandbox or a test host never reaches, so neither asks for permission.
+    case notifications
     case libraryPurgeOnLaunch
     case refreshYtDlp
     case liveCaptionsTranslateRestore
@@ -26,7 +28,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
-        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey,
+        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications,
         .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
         .capturePermissionChecks, .readAloudSystem

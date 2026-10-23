@@ -7,7 +7,7 @@ import ParolaTestSupport
 
 /// Stands in for the notification center: it records what Parola posts and withdraws, and answers the permission question as the test says.
 @MainActor
-private final class FakeNotificationCenter: MeetingNotificationCenter {
+private final class FakeNotificationCenter: NotificationCenterGateway {
     var status: UNAuthorizationStatus
     var grants: Bool
     var statusReads = 0
