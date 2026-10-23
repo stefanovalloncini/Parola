@@ -51,18 +51,34 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
-                name: "simulateFrontmostApp",
+                name: "simulateCall",
                 area: .test,
-                summary: "Fires MeetingDetector as if a meeting app activated. Test-mode only.",
+                summary: "Starts, ends or quits a call in a watched app past the settles, as if Core Audio had reported it. It never reads Core Audio or runs a script. Replies {bundleID, event, name}.",
                 kind: .mutating,
                 args: [
-                    .init(name: "bundleID", kind: .string(), required: true, summary: "Bundle identifier"),
+                    .init(name: "bundleID", kind: .string(), required: true, summary: "Bundle identifier of the app"),
+                    .init(name: "event", kind: .string(enum: ["start", "end", "quit"]), required: true, summary: "start adds the app to the apps using the microphone and starts its call; end removes it and ends the call; quit ends it as a quit"),
+                    .init(name: "host", kind: .string(), required: false, summary: "With start in a browser: the front tab's host, which names the call (meet.google.com is Google Meet)"),
+                    .init(name: "playing", kind: .boolean, required: false, summary: "With end: the app still plays sound, so the end is not quiet"),
                 ],
                 handler: { args, ctx in
                     let bundleID = try args.string("bundleID")
-                    let appName = MeetingDetector.knownMeetingApps[bundleID] ?? bundleID
-                    ctx.model.meetingDetector.fire(appName: appName)
-                    return .object(["bundleID": .string(bundleID), "appName": .string(appName)])
+                    let event = try args.string("event")
+                    let detector = ctx.model.meetingDetector
+                    let calledBefore = detector.name(forBundleID: bundleID)
+                    switch event {
+                    case "start":
+                        detector.simulateStart(bundleID: bundleID, host: try args.optionalString("host"))
+                    case "end":
+                        detector.simulateEnd(bundleID: bundleID, playing: try args.optionalBool("playing") ?? false)
+                    default:
+                        detector.simulateQuit(bundleID: bundleID)
+                    }
+                    return .object([
+                        "bundleID": .string(bundleID),
+                        "event": .string(event),
+                        "name": .string(event == "start" ? detector.name(forBundleID: bundleID) : calledBefore),
+                    ])
                 }
             ),
         ]

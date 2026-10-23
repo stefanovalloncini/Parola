@@ -18,7 +18,7 @@ struct FeaturesScene: View {
             items.append(FeatureRow.Item(
                 symbol: DS.categorySymbol(for: .meeting),
                 title: "Record meetings",
-                line: "Offers to record when a meeting app opens."
+                line: "Offers to record when a call starts."
             ))
         }
         if features.isEnabled(.dictation) {

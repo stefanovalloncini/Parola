@@ -90,3 +90,12 @@ struct AppVersionToken: LogSafe {
         return value.range(of: pattern, options: .regularExpression) != nil ? value : "unrecognized"
     }
 }
+
+/// A watched app's bundle ID, echoed only for the IDs Parola ships with; any other string reads as unrecognized.
+struct WatchedAppToken: LogSafe {
+    let bundleID: String
+
+    var logToken: String {
+        MeetingDetector.displayName(forWatched: bundleID) != nil ? bundleID : "unrecognized"
+    }
+}

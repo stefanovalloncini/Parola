@@ -395,7 +395,7 @@ struct MenuBarMeetingCueTests {
         model.meetingDetector.fire(appName: "Acme Conference")
         let shown = await waitUntil { controller.cuedMeetingApp == "Acme Conference" }
         #expect(controller.statusButtonAccessibilityLabel == "Parola")
-        #expect(controller.statusButtonAccessibilityValue == "Acme Conference is running. Record this meeting with Parola?")
+        #expect(controller.statusButtonAccessibilityValue == "Acme Conference call started. Record it with Parola?")
         model.dismissMeetingPrompt()
         let cleared = await waitUntil { controller.cuedMeetingApp == nil }
 

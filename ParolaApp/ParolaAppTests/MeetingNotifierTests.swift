@@ -199,8 +199,8 @@ struct MeetingNotifierTests {
         #expect(rig.center.posted.count == 1)
         let request = rig.center.posted.first
         #expect(request?.identifier == MeetingNotifier.requestID)
-        #expect(request?.content.title == "Acme Conference is running")
-        #expect(request?.content.body == "Record this meeting with Parola?")
+        #expect(request?.content.title == "Acme Conference call started")
+        #expect(request?.content.body == "Record it with Parola?")
         #expect(request?.content.categoryIdentifier == MeetingNotifier.categoryID)
         #expect(request?.content.userInfo[MeetingNotifier.appKey] as? String == "Acme Conference")
         #expect(rig.notifier.postedApp == "Acme Conference")
@@ -383,8 +383,9 @@ struct MeetingNotifierTests {
         let request = MeetingNotifier.request(for: "Zoom", bundle: bundle)
         let category = MeetingNotifier.category(bundle: bundle)
 
-        #expect(request.content.title == "Zoom è in esecuzione")
-        #expect(request.content.body == "Registrare questa riunione con Parola?")
+        #expect(request.content.title == "È iniziata una chiamata su Zoom")
+        #expect(request.content.body == "Registrarla con Parola?")
         #expect(category.actions.map(\.title) == ["Registra riunione", "Non ora"])
+        #expect(MeetingNotifier.request(for: "Chrome", bundle: bundle).content.title == "È iniziata una chiamata in Chrome")
     }
 }

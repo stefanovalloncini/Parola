@@ -87,6 +87,8 @@ final class AppModel {
         var captureRequested = false
         /// Its Record asked for a meeting, so a switch to Note before its capture comes up keeps your microphone's track, as one after does.
         var askedForMeeting = false
+        /// The watched app whose call the take records, so the end of that call can ask to finish it.
+        var callApp: String?
     }
 
     /// What a take's session holds for its entry: the name it showed, a title the user typed, and the moments they marked.
@@ -1641,7 +1643,7 @@ final class AppModel {
     }
     /// Tells about the prompt in a notification when the window can't show it; nil unless the launch watches for meetings for real.
     @ObservationIgnored var meetingNotifier: MeetingNotifier?
-    /// The meeting app the detector saw last, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises.
+    /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
     var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
     /// A meeting take records your microphone too, as a second track beside the Mac audio.
@@ -1652,27 +1654,28 @@ final class AppModel {
     @ObservationIgnored var pendingRecordingSource: EntrySource = .microphone
     @ObservationIgnored var pendingCaptureBundleIDs: Set<String>?
     @ObservationIgnored var pendingSourceAppBundleID: String?
+    /// The watched app whose call the next take is for.
+    @ObservationIgnored var pendingCallApp: String?
     @ObservationIgnored var installedBundleID: @MainActor (Set<String>) -> String? = { SourceAppIcon.installedBundleID(among: $0) }
-    /// Reading it starts it, and test mode leaves it off, so views read `detectedMeetingAppName` instead.
-    @ObservationIgnored lazy var meetingDetector: MeetingDetector = startMeetingDetector()
-    /// Test seam: whether anything has started the detector.
+    /// Creating it watches nothing; only a launch with the meeting detector's side effect starts it listening.
+    @ObservationIgnored lazy var meetingDetector: MeetingDetector = makeMeetingDetector()
+    /// Test seam: whether anything has created the detector.
     @ObservationIgnored private(set) var meetingDetectorStarted = false
 
-    private func startMeetingDetector() -> MeetingDetector {
+    /// Never over in-flight work: accepting would stomp a live recording. Only an idle window, a transcript, a failure or a model download is interrupted.
+    var meetingPromptMayShow: Bool {
+        guard !takeIsRunning, takeRun == nil else { return false }
+        return switch phase {
+        case .idle, .ready, .failed: true
+        case .downloadingModel: downloadTask != nil
+        default: false
+        }
+    }
+
+    private func makeMeetingDetector() -> MeetingDetector {
         meetingDetectorStarted = true
         return MeetingDetector { [weak self] appName in
-            guard let self else { return }
-            self.detectedMeetingAppName = appName
-            // Never prompt over in-flight work: accepting would stomp a live recording.
-            guard !self.takeIsRunning, self.takeRun == nil else { return }
-            let prompts = switch self.phase {
-            case .idle, .ready, .failed: true
-            case .downloadingModel: self.downloadTask != nil
-            default: false
-            }
-            // A presented alert's title never updates, so keep the first prompt — accept
-            // and decline must act on the app name the user is actually reading.
-            if prompts, self.meetingDetectedApp == nil { self.meetingDetectedApp = appName }
+            self?.meetingCallStarted(appName)
         } onQuit: { [weak self] appName in
             self?.meetingAppQuit(appName)
         } onDisabled: { [weak self] in
@@ -2576,7 +2579,7 @@ final class AppModel {
             _ = watchedFolders
         }
         if sideEffects.contains(.meetingDetector) {
-            _ = meetingDetector
+            meetingDetector.beginWatching()
         }
         if sideEffects.contains(.dictationHotkey), dictationEnabled {
             startDictation()
@@ -3915,7 +3918,8 @@ final class AppModel {
         let request = TakeRequest(
             category: requestedCategory(for: source),
             captureTargets: pendingCaptureBundleIDs ?? [],
-            sourceAppBundleID: sourceAppBundleID(for: source)
+            sourceAppBundleID: sourceAppBundleID(for: source),
+            callApp: source == .systemAudio ? pendingCallApp : nil
         )
         forgetTakeRequest()
         if countIn > 0, overlayVisible {
@@ -3933,6 +3937,7 @@ final class AppModel {
         let category: EntryCategory
         let captureTargets: Set<String>
         let sourceAppBundleID: String?
+        let callApp: String?
     }
 
     /// The app a system-audio take is from: the meeting's own, or the one app its capture is limited to.
@@ -3948,6 +3953,7 @@ final class AppModel {
         pendingRecordingCategory = nil
         pendingCaptureBundleIDs = nil
         pendingSourceAppBundleID = nil
+        pendingCallApp = nil
     }
 
     /// The category a take from `source` starts in: the one its Record asked for, or its source's own.
@@ -4049,10 +4055,11 @@ final class AppModel {
 
     #if DEBUG
     /// Test seam: a take already capturing since `startedAt`; with no source it is a live take whose events the test sends.
-    func installTestTake(source: RecordSource, liveSource: AudioSource? = nil, startedAt: Date = Date()) {
+    func installTestTake(source: RecordSource, liveSource: AudioSource? = nil, startedAt: Date = Date(), callApp: String? = nil) {
         takeCounter &+= 1
         var take = TakeContext(id: takeCounter, source: source, category: requestedCategory(for: source), captureTargets: [])
         take.captureRequested = true
+        take.callApp = callApp
         forgetTakeRequest()
         activeTake = take
         pendingRecordingSource = source.entrySource
@@ -4221,7 +4228,8 @@ final class AppModel {
             category: countIn?.category ?? request.category,
             captureTargets: request.captureTargets,
             sourceAppBundleID: request.sourceAppBundleID,
-            askedForMeeting: request.category == .meeting
+            askedForMeeting: request.category == .meeting,
+            callApp: request.callApp
         )
         activeTake = take
         // Words an earlier live take left behind would otherwise go into this take's checkpoint.

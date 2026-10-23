@@ -22,18 +22,34 @@ extension AppModel {
         startMeetingRecording(appName: app)
     }
 
+    /// A call in progress records the app that holds it; a browser call records the whole mix, because a browser's call audio plays from helpers the taps' bundle match misses. A name with no call behind it keeps its vendor's IDs.
     func startMeetingRecording(appName: String) {
-        let bundleIDs = MeetingDetector.bundleIDs(forAppName: appName)
+        let call = meetingDetector.call(named: appName)
+        let bundleIDs: Set<String>
+        if let call {
+            bundleIDs = call.isBrowser ? [] : [call.bundleID]
+        } else {
+            bundleIDs = MeetingDetector.bundleIDs(forAppName: appName)
+        }
         if meetingCaptureAppOnly { pendingCaptureBundleIDs = bundleIDs }
-        pendingSourceAppBundleID = installedBundleID(bundleIDs)
+        pendingSourceAppBundleID = installedBundleID(call.map { [$0.bundleID] } ?? bundleIDs)
+        pendingCallApp = call?.bundleID
         meetingDetectedApp = nil
         pendingRecordingCategory = .meeting
         startRecording(source: .systemAudio)
     }
 
-    /// A meeting app that quit no longer offers its meeting in the Record menu or the menu bar, and its prompt goes, unsnoozed.
+    /// A call began in `appName`; it is offered, unless that would stomp work in flight.
+    func meetingCallStarted(_ appName: String) {
+        detectedMeetingAppName = appName
+        // A presented alert's title never updates, so keep the first prompt — accept
+        // and decline must act on the app name the user is actually reading.
+        if meetingPromptMayShow, meetingDetectedApp == nil { meetingDetectedApp = appName }
+    }
+
+    /// A call that ended no longer offers its meeting in the Record menu or the menu bar, and its prompt goes, unsnoozed.
     func meetingAppQuit(_ appName: String) {
-        if detectedMeetingAppName == appName { detectedMeetingAppName = nil }
+        if detectedMeetingAppName == appName { detectedMeetingAppName = meetingDetector.calls.last?.name }
         if meetingDetectedApp == appName { meetingDetectedApp = nil }
     }
 
@@ -42,5 +58,16 @@ extension AppModel {
             meetingDetector.snooze(appName: app)
         }
         meetingDetectedApp = nil
+    }
+
+    /// What a call's alert, notification and menu-bar cue lead with; a browser with no service of its own is named as the place.
+    nonisolated static func callStartedTitle(for name: String, bundle: Bundle = .main) -> String {
+        MeetingDetector.isBrowserName(name)
+            ? String(localized: "Call started in \(name)", bundle: bundle)
+            : String(localized: "\(name) call started", bundle: bundle)
+    }
+
+    nonisolated static func callStartedQuestion(bundle: Bundle = .main) -> String {
+        String(localized: "Record it with Parola?", bundle: bundle)
     }
 }

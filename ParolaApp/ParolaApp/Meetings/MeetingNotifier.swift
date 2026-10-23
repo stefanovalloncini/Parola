@@ -145,8 +145,8 @@ final class MeetingNotifier: NSObject {
 
     nonisolated static func request(for app: String, bundle: Bundle = .main) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "\(app) is running", bundle: bundle)
-        content.body = String(localized: "Record this meeting with Parola?", bundle: bundle)
+        content.title = AppModel.callStartedTitle(for: app, bundle: bundle)
+        content.body = AppModel.callStartedQuestion(bundle: bundle)
         content.categoryIdentifier = categoryID
         content.userInfo = [appKey: app]
         content.sound = .default

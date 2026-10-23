@@ -37,6 +37,7 @@ extension AppModel {
         }
         pendingCaptureBundleIDs = [bundleID]
         pendingSourceAppBundleID = bundleID
+        pendingCallApp = MeetingDetector.knownMeetingApps[bundleID] == nil ? nil : bundleID
         pendingRecordingCategory = .meeting
         startRecording(source: .systemAudio)
     }

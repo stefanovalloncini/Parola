@@ -22,17 +22,48 @@ final class BrowserURLResolver {
 
     private let cacheLifetime: TimeInterval = 0.5
     private var cache: [String: CacheEntry] = [:]
+    private let automationPermitted: @Sendable (String) -> Bool
+    private let runScript: @Sendable (String) async -> String?
+    private let isRunning: @MainActor (String) -> Bool
+
+    init(
+        automationPermitted: @escaping @Sendable (String) -> Bool = { BrowserURLResolver.automationIsPermitted($0) },
+        runScript: @escaping @Sendable (String) async -> String? = { await BrowserURLResolver.runAppleScript($0) },
+        isRunning: @escaping @MainActor (String) -> Bool = { BrowserURLResolver.isRunning(bundleID: $0) }
+    ) {
+        self.automationPermitted = automationPermitted
+        self.runScript = runScript
+        self.isRunning = isRunning
+    }
+
+    /// The front tab only when macOS already lets Parola script that browser: asking never raises the Automation prompt, and no script runs without it.
+    func currentURLIfAllowed(for bundleID: String) async -> URL? {
+        guard Self.scriptSource(for: bundleID) != nil else { return nil }
+        let permitted = automationPermitted
+        let allowed = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: permitted(bundleID)) }
+        }
+        guard allowed else { return nil }
+        return await currentURL(for: bundleID)
+    }
+
+    /// Never asks: `askUserIfNeeded` is false, so a browser Parola hasn't been allowed to script answers no.
+    nonisolated static func automationIsPermitted(_ bundleID: String) -> Bool {
+        guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return false }
+        let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr
+    }
 
     func currentURL(for bundleID: String) async -> URL? {
         guard let script = Self.scriptSource(for: bundleID) else { return nil }
         if let cached = cache[bundleID], cached.expires > Date() {
             return cached.url
         }
-        guard Self.isRunning(bundleID: bundleID) else {
+        guard isRunning(bundleID) else {
             cache[bundleID] = CacheEntry(url: nil, expires: Date().addingTimeInterval(cacheLifetime))
             return nil
         }
-        let raw = await Self.runAppleScript(script)
+        let raw = await runScript(script)
         let url = raw.flatMap { URL(string: $0) }
         cache[bundleID] = CacheEntry(url: url, expires: Date().addingTimeInterval(cacheLifetime))
         return url
@@ -78,9 +109,9 @@ final class BrowserURLResolver {
 
     // Serial queue: NSAppleScript isn't thread-safe, but confining each script to one background
     // queue is fine and keeps the cross-process Apple Events round-trip off the main thread.
-    private static let scriptQueue = DispatchQueue(label: "com.parola.browser-url", qos: .userInitiated)
+    private nonisolated static let scriptQueue = DispatchQueue(label: "com.parola.browser-url", qos: .userInitiated)
 
-    private static func runAppleScript(_ source: String) async -> String? {
+    nonisolated private static func runAppleScript(_ source: String) async -> String? {
         await withCheckedContinuation { continuation in
             scriptQueue.async {
                 var errorInfo: NSDictionary?

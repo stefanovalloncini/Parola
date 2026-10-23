@@ -271,7 +271,7 @@ private struct MeetingVignette: View {
     let frame: MeetingFrame
 
     /// The alert's own key with the first known meeting app in it, so the sketch and the alert can never diverge.
-    private static let detected = String(localized: "\("Zoom") is running")
+    private static let detected = AppModel.callStartedTitle(for: "Zoom")
     private static let record = String(localized: "Record")
 
     var body: some View {

@@ -604,6 +604,7 @@ final class ParolaAutomationServer {
             "dropZones": .string(model.dropZonePlan.name),
             "pendingLargeDropCount": .int(model.pendingLargeDrop?.count ?? 0),
             "meetingDetectedApp": model.meetingDetectedApp.map { .string($0) } ?? .null,
+            "calls": Self.callsState(model),
             "introduction": Self.introductionState(model.introduction, currentModel: model.selectedModel),
             "favoriteSegments": .array(model.favoriteSegmentIDs.sorted().map { .int($0) }),
             "favoritesOnly": .bool(model.favoritesOnly),
@@ -630,6 +631,21 @@ final class ParolaAutomationServer {
             "playSoundWhenFinished": .bool(model.playSoundWhenFinished),
             "models": .object(["resident": .array(residentModels.map { .string($0) })]),
             "readAloud": Self.readAloudState(model),
+        ])
+    }
+
+    /// The calls in progress and the apps keeping the microphone on; reading them never creates the detector.
+    static func callsState(_ model: AppModel) -> AutomationValue {
+        guard model.meetingDetectorStarted else { return .object(["inProgress": .array([]), "usingMic": .array([])]) }
+        let detector = model.meetingDetector
+        return .object([
+            "inProgress": .array(detector.calls.map { .object(["bundleID": .string($0.bundleID), "name": .string($0.name)]) }),
+            "usingMic": .array(detector.micUsers.map {
+                .object([
+                    "bundleID": .string($0.bundleID), "name": .string($0.name),
+                    "watched": .bool($0.watched), "inCall": .bool($0.inCall),
+                ])
+            }),
         ])
     }
 
@@ -752,6 +768,7 @@ final class ParolaAutomationServer {
             "stage": run.stage.map { .string(Self.stageName($0)) } ?? .null,
             "hasPartialText": .bool(run.hasPartialText),
             "macAudioStopped": .bool(model.takeMacAudioStopped),
+            "callApp": model.activeTake.flatMap { $0.id == take.takeID ? $0.callApp : nil }.map { .string($0) } ?? .null,
             "failure": take.failureMessage.map { .string($0) } ?? .null,
             "failedWhile": take.failedWhile.map { .string(Self.failedWhileName($0)) } ?? .null,
         ])

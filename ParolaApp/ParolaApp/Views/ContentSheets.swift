@@ -37,15 +37,15 @@ struct ContentSheetsModifier: ViewModifier {
                 if let name { meetingAppSnapshot = name }
             }
             .alert(
-                "\(meetingPromptName) is running",
+                Text(verbatim: AppModel.callStartedTitle(for: meetingPromptName)),
                 isPresented: meetingPromptBinding
             ) {
-                Button("Record \(meetingPromptName) Meeting") { model.startMeetingRecording() }
+                Button("Record") { model.startMeetingRecording() }
                     .axLeaf("Meeting.Button.Record")
                 Button("Not Now", role: .cancel) { model.dismissMeetingPrompt() }
                     .axLeaf("Meeting.Button.NotNow")
             } message: {
-                Text("Start a system-audio recording? The result lands in your library as a Meeting.")
+                Text("Record it? It lands in your library as a Meeting.")
             }
             .alert(
                 recoveryTitle,

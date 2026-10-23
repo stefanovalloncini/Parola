@@ -297,9 +297,9 @@ final class MenuBarController: NSObject {
         cuedMeetingApp = app
     }
 
-    /// The alert's own title and body, said together — the dot's attachment carries no title of its own for VoiceOver to read.
+    /// The notification's own title and body, said together — the dot's attachment carries no title of its own for VoiceOver to read.
     static func meetingCueSpokenValue(for app: String) -> String {
-        "\(String(localized: "\(app) is running")). \(String(localized: "Record this meeting with Parola?"))"
+        "\(AppModel.callStartedTitle(for: app)). \(AppModel.callStartedQuestion())"
     }
 
     private static let cueDiameter: CGFloat = 6

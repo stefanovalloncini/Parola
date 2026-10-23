@@ -187,6 +187,120 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a call that ends takes its prompt and its Record item away, and the next call is offered again")
+        func endedCallTakesItsOfferAway() {
+            let model = makeModel()
+            model.meetingDetector.isEnabled = true
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            #expect(model.meetingDetectedApp == "Zoom")
+            #expect(model.detectedMeetingAppName == "Zoom")
+
+            model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+            #expect(model.meetingDetectedApp == nil)
+            #expect(model.detectedMeetingAppName == nil, "the Record menu and the menu bar follow the call")
+
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            #expect(model.meetingDetectedApp == "Zoom", "an end is no Not Now")
+        }
+
+        @Test("a Not Now holds one call back, and the Record items follow the newest call that is left")
+        func notNowLastsTheCall() {
+            let model = makeModel()
+            model.meetingDetector.isEnabled = true
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            model.dismissMeetingPrompt()
+            model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: "meet.google.com")
+            #expect(model.detectedMeetingAppName == "Google Meet")
+            #expect(model.meetingDetectedApp == "Google Meet")
+
+            model.meetingDetector.simulateEnd(bundleID: "com.google.Chrome", playing: true)
+            #expect(model.meetingDetectedApp == nil)
+            #expect(model.detectedMeetingAppName == "Zoom")
+
+            model.meetingDetector.fire(appName: "Zoom")
+            #expect(model.meetingDetectedApp == nil, "Zoom's call is still the one that was declined")
+            model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            #expect(model.meetingDetectedApp == "Zoom")
+        }
+
+        @Test("a call in a meeting app records that app alone with app-only on, and the take is bound to it")
+        func callRecordsItsApp() async throws {
+            let fixture = try? makeSilentMeetingWAV()
+            guard let fixture else { Issue.record("could not write fixture"); return }
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
+
+                let model = makeModel()
+                model.meetingDetector.isEnabled = true
+                model.meetingCaptureAppOnly = true
+                model.installedBundleID = { $0.sorted().first }
+                model.meetingDetector.simulateStart(bundleID: "com.microsoft.teams2", host: nil)
+
+                model.startMeetingRecording()
+
+                #expect(model.activeTake?.captureTargets == ["com.microsoft.teams2"])
+                #expect(model.activeTake?.callApp == "com.microsoft.teams2")
+                #expect(model.activeTake?.sourceAppBundleID == "com.microsoft.teams2")
+                #expect(model.pendingCallApp == nil, "the take carries it; the request slot is spent")
+                model.cancelCurrentWork()
+                await waitUntil { model.activeTake == nil }
+                #expect(model.pendingCallApp == nil)
+            }
+        }
+
+        @Test("a browser call records the whole mix even with app-only on, and wears the browser's icon")
+        func browserCallRecordsTheWholeMix() async throws {
+            let fixture = try? makeSilentMeetingWAV()
+            guard let fixture else { Issue.record("could not write fixture"); return }
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
+
+                let model = makeModel()
+                model.meetingDetector.isEnabled = true
+                model.meetingCaptureAppOnly = true
+                model.installedBundleID = { $0.sorted().first }
+                model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: "meet.google.com")
+                #expect(model.meetingDetectedApp == "Google Meet")
+
+                model.startMeetingRecording()
+
+                #expect(model.activeTake?.captureTargets.isEmpty == true)
+                #expect(model.activeTake?.callApp == "com.google.Chrome")
+                #expect(model.activeTake?.sourceAppBundleID == "com.google.Chrome")
+                model.cancelCurrentWork()
+            }
+        }
+
+        @Test("Record <app> binds the take to a meeting app and to no browser, and a plain system audio take to nothing")
+        func shortcutBindsOnlyMeetingApps() async throws {
+            let fixture = try? makeSilentMeetingWAV()
+            guard let fixture else { Issue.record("could not write fixture"); return }
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared(.audioSource) {
+                await MockAudioSourceRegistry.shared.install(kind: .system, fixtureURL: fixture)
+
+                let model = makeModel()
+                model.appIsRunning = { _ in true }
+                model.startAppRecording(bundleID: "us.zoom.xos", name: "Zoom")
+                #expect(model.activeTake?.callApp == "us.zoom.xos")
+                model.cancelCurrentWork()
+                await waitUntil { !model.recordingActive }
+
+                model.startAppRecording(bundleID: "com.google.Chrome", name: "Chrome")
+                #expect(model.activeTake != nil)
+                #expect(model.activeTake?.callApp == nil)
+                model.cancelCurrentWork()
+                await waitUntil { !model.recordingActive }
+
+                model.startRecording(source: .systemAudio)
+                #expect(model.activeTake?.callApp == nil)
+                model.cancelCurrentWork()
+            }
+        }
+
         @Test("vendor display names map back to every known bundle ID")
         func bundleIDsForAppName() {
             #expect(MeetingDetector.bundleIDs(forAppName: "Zoom") == ["us.zoom.xos"])

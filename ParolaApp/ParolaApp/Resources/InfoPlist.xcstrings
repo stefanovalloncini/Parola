@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Parola to handle file actions."
+            "value" : "Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consenti a Parola di gestire le azioni sui file."
+            "value" : "Parola legge l'indirizzo della scheda in primo piano del browser per applicare le tue regole di dettatura per quel sito e per dare un nome a una chiamata in quella scheda. Nulla esce dal Mac."
           }
         }
       }
