@@ -89,6 +89,7 @@ public enum ModelCatalog {
             category: .mostAccurate,
             speedTier: .balanced,
             qualityTier: .best,
+            minimumMemoryBytes: 16 << 30,
             badges: ["Multilingual"]
         ),
         ModelVariant(

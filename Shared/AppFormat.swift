@@ -12,6 +12,11 @@ enum AppFormat {
         byteSize(Int64(bytes), locale: locale)
     }
 
+    /// Memory in the binary sizes a Mac is sold in: 8 GiB reads "8 GB".
+    static func memorySize(_ bytes: Int64, locale: Locale = AppFormat.locale) -> String {
+        bytes.formatted(.byteCount(style: .memory).locale(locale))
+    }
+
     static func dateAndTime(_ date: Date, locale: Locale = AppFormat.locale) -> String {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))
     }

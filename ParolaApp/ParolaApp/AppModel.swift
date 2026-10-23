@@ -2526,6 +2526,7 @@ final class AppModel {
             clock: bootstrap.clock
         )
         self.fileReadDeadline = bootstrap.fileReadDeadline
+        if let memory = bootstrap.physicalMemory { self.physicalMemoryBytes = memory }
         self.library = LibraryStore(libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL)
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
         // Takes must outlive a failed transcription, a crash, and the OS temp purge.
@@ -2697,6 +2698,8 @@ final class AppModel {
     // MARK: - Model list
 
     var modelSizes: [String: Int64] = [:]
+    /// The Mac's memory, or what `--test-memory` says it is.
+    @ObservationIgnored var physicalMemoryBytes = ProcessInfo.processInfo.physicalMemory
     /// Room left where the models folder lives, read with each model scan; nil until it has been read.
     var modelsDiskSpace: DiskSpace?
     var supersededCopies: [SupersededCopy] = []

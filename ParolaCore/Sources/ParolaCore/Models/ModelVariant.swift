@@ -93,6 +93,8 @@ public struct ModelVariant: Sendable, Hashable, Identifiable, Codable {
     /// `config.json`. Set it where a repo folder could plausibly hold a different model than its
     /// name suggests; a directory that disagrees reads as needing a fresh download.
     public let expectedDecoderLayers: Int?
+    /// Memory the model is comfortable with; a Mac with less can still run it, only slowly.
+    public let minimumMemoryBytes: Int64?
     public let badges: [String]
 
     public init(
@@ -107,6 +109,7 @@ public struct ModelVariant: Sendable, Hashable, Identifiable, Codable {
         qualityTier: QualityTier,
         languageScope: SupportedLanguages? = nil,
         expectedDecoderLayers: Int? = nil,
+        minimumMemoryBytes: Int64? = nil,
         badges: [String] = []
     ) {
         self.id = id
@@ -120,6 +123,7 @@ public struct ModelVariant: Sendable, Hashable, Identifiable, Codable {
         self.qualityTier = qualityTier
         self.languageScope = languageScope
         self.expectedDecoderLayers = expectedDecoderLayers
+        self.minimumMemoryBytes = minimumMemoryBytes
         self.badges = badges
     }
 }

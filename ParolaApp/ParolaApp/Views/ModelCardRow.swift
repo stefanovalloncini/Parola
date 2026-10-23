@@ -2,6 +2,8 @@ import SwiftUI
 import ParolaCore
 
 struct ModelCardRow: View {
+    @Environment(AppModel.self) private var model
+
     enum Kind {
         case active
         case installed
@@ -27,6 +29,12 @@ struct ModelCardRow: View {
                 Text(meta)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
+                if let memoryNote {
+                    Label(memoryNote, systemImage: "exclamationmark.triangle")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.warningText)
+                        .axLeaf("Card.Text.MemoryNote")
+                }
                 if !chips.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(chips) { chip in
@@ -135,6 +143,12 @@ struct ModelCardRow: View {
 
     private var engineLabel: String {
         variant.engineID.displayName
+    }
+
+    private var memoryNote: String? {
+        guard let floor = variant.minimumMemoryBytes, model.physicalMemoryBytes < UInt64(floor) else { return nil }
+        let has = AppFormat.memorySize(Int64(model.physicalMemoryBytes))
+        return String(localized: "Needs \(AppFormat.memorySize(floor)) of memory. This Mac has \(has), so it may run slowly.")
     }
 
     private var chips: [ModelTagChip.Chip] {

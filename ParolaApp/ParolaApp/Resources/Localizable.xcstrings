@@ -4380,6 +4380,17 @@
         }
       }
     },
+    "Needs %@ of memory. This Mac has %@, so it may run slowly.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servono %@ di memoria. Questo Mac ne ha %@, quindi potrebbe essere lento."
+          }
+        }
+      }
+    },
     "New Files": {
       "extractionState": "manual",
       "localizations": {

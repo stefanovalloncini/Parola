@@ -31,6 +31,8 @@ struct AppBootstrap: @unchecked Sendable {
     let parolaOnlyLinkTools: Bool
     /// Test mode only: stands in for the free bytes on the models folder's disk.
     let freeSpace: Int64?
+    /// Test mode only: stands in for the Mac's memory.
+    let physicalMemory: UInt64?
 
     init(
         mode: Mode,
@@ -50,7 +52,8 @@ struct AppBootstrap: @unchecked Sendable {
         linkFetcher: (any LinkFetcher)? = nil,
         linkToolsFolder: LinkToolsFolder = .standard,
         parolaOnlyLinkTools: Bool = false,
-        freeSpace: Int64? = nil
+        freeSpace: Int64? = nil,
+        physicalMemory: UInt64? = nil
     ) {
         self.mode = mode
         self.library = library
@@ -70,6 +73,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.linkToolsFolder = linkToolsFolder
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
         self.freeSpace = freeSpace
+        self.physicalMemory = physicalMemory
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -101,7 +105,8 @@ struct AppBootstrap: @unchecked Sendable {
             showsIntroduction: args.contains("--show-introduction"),
             asksAutomationConsent: args.contains("--ask-automation-consent"),
             parolaOnlyLinkTools: map["--link-tools"] == "parola-only",
-            freeSpace: map["--test-free-space"].flatMap { Int64($0) }
+            freeSpace: map["--test-free-space"].flatMap { Int64($0) },
+            physicalMemory: map["--test-memory"].flatMap { UInt64($0) }
         )
         #else
         return nil
