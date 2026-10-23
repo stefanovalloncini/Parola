@@ -2923,7 +2923,7 @@ final class AppModel {
         Task { [weak self] in
             guard let self else { return }
             let urls = await self.filePicker.chooseInputFiles(
-                allowedTypes: [.audio, .movie] + Self.subtitleContentTypes,
+                allowedTypes: MediaFileKind.openPanelTypes + Self.subtitleContentTypes,
                 allowsMultiple: true
             )
             self.receive(urls) { [weak self] in self?.handleIncomingFiles($0) }

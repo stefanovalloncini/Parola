@@ -5,7 +5,7 @@ public actor FolderWatcher {
     public static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "wmv"]
 
     public static func isMediaFile(_ url: URL) -> Bool {
-        isMediaFile(name: url.lastPathComponent)
+        MediaFileKind(url: url).isMedia
     }
 
     public struct Options: Sendable {
@@ -132,10 +132,13 @@ public actor FolderWatcher {
         public var entries: [Entry]
         /// Whether the watcher that made this looked inside subfolders; nil for a baseline saved before that was recorded.
         public var recursive: Bool?
+        /// The `MediaFileKind.ruleRevision` it was made under; nil for a baseline saved when only the fixed lists counted.
+        public var mediaRule: Int?
 
-        public init(entries: [Entry] = [], recursive: Bool? = nil) {
+        public init(entries: [Entry] = [], recursive: Bool? = nil, mediaRule: Int? = nil) {
             self.entries = entries
             self.recursive = recursive
+            self.mediaRule = mediaRule
         }
     }
 
@@ -281,10 +284,13 @@ public actor FolderWatcher {
             var vanished = pathIndex(files.keys.filter { !listedKeys.contains($0) })
             let accountedFor = Set(files.keys)
             let countsSubfolderFilesAsSeen = options.recursive && baseline.recursive == false
+            let countsWiderKindsAsSeen = baseline.mediaRule == nil
             for item in listed {
                 resolve(item, vanished: &vanished, now: now)
-                if countsSubfolderFilesAsSeen, !accountedFor.contains(item.key), files[item.key]?.status == .pending,
-                   item.path.dropFirst(rootPath.count + 1).contains("/") {
+                guard !accountedFor.contains(item.key), files[item.key]?.status == .pending else { continue }
+                let inSubfolder = item.path.dropFirst(rootPath.count + 1).contains("/")
+                let beyondFixedList = !MediaFileKind.isOnFixedList(name: (item.path as NSString).lastPathComponent)
+                if (countsSubfolderFilesAsSeen && inSubfolder) || (countsWiderKindsAsSeen && beyondFixedList) {
                     setStatus(.existing, for: item.key, now: now)
                 }
             }
@@ -702,7 +708,9 @@ public actor FolderWatcher {
                 created: file.created
             )
         }
-        return Baseline(entries: entries.sorted { $0.path < $1.path }, recursive: options.recursive)
+        return Baseline(
+            entries: entries.sorted { $0.path < $1.path }, recursive: options.recursive, mediaRule: MediaFileKind.ruleRevision
+        )
     }
 
     private func publishBaselineChange() {

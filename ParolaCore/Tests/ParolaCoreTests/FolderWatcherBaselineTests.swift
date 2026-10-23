@@ -162,6 +162,43 @@ struct FolderWatcherBaselineTests {
         await after.stop()
     }
 
+    @Test("a baseline made before wider kinds were taken keeps an old .m4b out, and the next one lets a new .oga in")
+    func widerKindsAreDecidedFromTheBaseline() async throws {
+        let folder = try Fixture.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clock = FixedClock(start: Date())
+        let collected = CollectedURLs()
+        try Fixture.writeSettled(folder.appendingPathComponent("first.mp3"), clock: clock)
+        let before = makeWatcher(folder, clock: clock, scheduler: ManualScheduler(), collected: collected)
+        await before.start()
+        let saved = try #require(await before.baseline())
+        await before.stop()
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        #expect(object["mediaRule"] != nil)
+        object["mediaRule"] = nil
+        let old = try JSONDecoder().decode(FolderWatcher.Baseline.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.mediaRule == nil)
+        try Fixture.writeSettled(folder.appendingPathComponent("old.m4b"), clock: clock)
+        try Fixture.writeSettled(folder.appendingPathComponent("later.mp3"), clock: clock)
+
+        let scheduler = ManualScheduler()
+        let after = makeWatcher(folder, clock: clock, scheduler: scheduler, collected: collected)
+        await after.start(baseline: old)
+        #expect(Fixture.names(await after.pendingPaths) == ["later.mp3"])
+        try await scheduler.advance(ticks: 3)
+        let renewed = try #require(await after.baseline())
+        await after.stop()
+        #expect(collected.snapshot().map(\.lastPathComponent) == ["later.mp3"])
+        #expect(renewed.mediaRule == MediaFileKind.ruleRevision)
+        #expect(renewed.entries.map(\.path).contains("old.m4b"))
+
+        try Fixture.writeSettled(folder.appendingPathComponent("new.oga"), clock: clock)
+        let restarted = makeWatcher(folder, clock: clock, scheduler: ManualScheduler(), collected: collected)
+        await restarted.start(baseline: renewed)
+        #expect(Fixture.names(await restarted.pendingPaths) == ["new.oga"])
+        await restarted.stop()
+    }
+
     @Test("a baseline read back from JSON still matches after the folder was renamed")
     func baselineSurvivesCodingAndRootRename() async throws {
         let parent = try Fixture.makeTempDir()

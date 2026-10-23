@@ -131,9 +131,7 @@ extension FolderWatcher {
     }
 
     static func isMediaFile(name: String) -> Bool {
-        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
-        let ext = name[name.index(after: dot)...].lowercased()
-        return audioExtensions.contains(ext) || videoExtensions.contains(ext)
+        MediaFileKind(name: name).isMedia
     }
 
     /// A package (an app, a `.parola` document, a library) is one item to the user, never a folder to watch.

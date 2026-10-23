@@ -7,7 +7,7 @@ import Testing
 struct FolderWatcherTests {
     @Test("audio extensions are recognized")
     func audio() {
-        for ext in ["mp3", "wav", "m4a", "flac"] {
+        for ext in ["mp3", "wav", "m4a", "flac", "oga", "m4b", "amr", "awb", "mpa"] {
             let url = URL(fileURLWithPath: "/tmp/sample.\(ext)")
             #expect(FolderWatcher.isMediaFile(url))
         }
@@ -15,7 +15,7 @@ struct FolderWatcherTests {
 
     @Test("video extensions are recognized")
     func video() {
-        for ext in ["mp4", "mov", "m4v"] {
+        for ext in ["mp4", "mov", "m4v", "mkv", "webm", "wmv", "3gp", "mpg", "m2ts", "mts", "vob"] {
             let url = URL(fileURLWithPath: "/tmp/sample.\(ext)")
             #expect(FolderWatcher.isMediaFile(url))
         }
@@ -23,7 +23,7 @@ struct FolderWatcherTests {
 
     @Test("non-media extensions are rejected")
     func nonMedia() {
-        for ext in ["txt", "pdf", "jpg", "swift"] {
+        for ext in ["txt", "pdf", "jpg", "swift", "ts", "mid", "m3u", "wma", "vtt", "ttml"] {
             let url = URL(fileURLWithPath: "/tmp/sample.\(ext)")
             #expect(FolderWatcher.isMediaFile(url) == false)
         }
