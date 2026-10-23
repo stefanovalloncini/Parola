@@ -38,14 +38,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     public static func audioProcessObjects(matching targets: Set<String>) -> [AudioObjectID] {
         guard !targets.isEmpty else { return [] }
         return allAudioProcessObjects().filter { object in
-            guard let bundleID = bundleID(of: object) else { return false }
+            guard let bundleID = AudioProcessObjectList.bundleID(of: object) else { return false }
             return matchesTarget(bundleID: bundleID, targets: targets)
         }
     }
 
     /// The bundle IDs of every process currently registered with the audio system.
     public static func audioProcessBundleIDs() -> [String] {
-        allAudioProcessObjects().compactMap(bundleID(of:))
+        allAudioProcessObjects().compactMap(AudioProcessObjectList.bundleID(of:))
     }
 
     private static func allAudioProcessObjects() -> [AudioObjectID] {
@@ -61,22 +61,6 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     /// Whether the process has an output stream running; true through silence.
     public static func isRunningOutput(_ processObject: AudioObjectID) -> Bool {
         AudioProcessObjectList.isRunningOutput(processObject) ?? false
-    }
-
-    private static func bundleID(of processObject: AudioObjectID) -> String? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioProcessPropertyBundleID,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var value: CFString = "" as CFString
-        var dataSize = UInt32(MemoryLayout<CFString>.size)
-        let status = withUnsafeMutablePointer(to: &value) { ptr in
-            AudioObjectGetPropertyData(processObject, &address, 0, nil, &dataSize, ptr)
-        }
-        guard status == noErr else { return nil }
-        let string = value as String
-        return string.isEmpty ? nil : string
     }
 
     public init(processObjects: [AudioObjectID]) {
@@ -586,15 +570,45 @@ enum AudioProcessObjectList {
     }
 
     static func isRunningOutput(_ processObject: AudioObjectID) -> Bool? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioProcessPropertyIsRunningOutput,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
+        flag(kAudioProcessPropertyIsRunningOutput, of: processObject)
+    }
+
+    static func isRunningInput(_ processObject: AudioObjectID) -> Bool? {
+        flag(kAudioProcessPropertyIsRunningInput, of: processObject)
+    }
+
+    static func pid(of processObject: AudioObjectID) -> pid_t? {
+        var address = propertyAddress(kAudioProcessPropertyPID)
+        var value: pid_t = 0
+        var size = UInt32(MemoryLayout<pid_t>.size)
+        guard AudioObjectGetPropertyData(processObject, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
+    static func bundleID(of processObject: AudioObjectID) -> String? {
+        var address = propertyAddress(kAudioProcessPropertyBundleID)
+        var value: CFString = "" as CFString
+        var dataSize = UInt32(MemoryLayout<CFString>.size)
+        let status = withUnsafeMutablePointer(to: &value) { ptr in
+            AudioObjectGetPropertyData(processObject, &address, 0, nil, &dataSize, ptr)
+        }
+        guard status == noErr else { return nil }
+        let string = value as String
+        return string.isEmpty ? nil : string
+    }
+
+    private static func flag(_ selector: AudioObjectPropertySelector, of processObject: AudioObjectID) -> Bool? {
+        var address = propertyAddress(selector)
         var value: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         guard AudioObjectGetPropertyData(processObject, &address, 0, nil, &size, &value) == noErr else { return nil }
         return value != 0
+    }
+
+    private static func propertyAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(
+            mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain
+        )
     }
 }
 

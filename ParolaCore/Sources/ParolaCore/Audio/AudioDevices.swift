@@ -68,7 +68,7 @@ public enum AudioDevices {
         return result == noErr ? deviceID : nil
     }
 
-    private static func systemDeviceIDs() -> [AudioDeviceID] {
+    static func systemDeviceIDs() -> [AudioDeviceID] {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,
             mScope: kAudioObjectPropertyScopeGlobal,
