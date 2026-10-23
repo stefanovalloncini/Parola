@@ -12,7 +12,7 @@ import CoreAudio
 public actor MicAudioSource: LiveAudioSource {
     private static let tapChunksPerMinuteAt48kHz = 700
     private static let maxBufferedTapChunks = 3 * tapChunksPerMinuteAt48kHz
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let preferredDeviceUID: String?
     private let filePrefix: String
     private let fileURL: URL?
@@ -48,16 +48,6 @@ public actor MicAudioSource: LiveAudioSource {
     public func start() throws {
         guard session == nil else { return }
 
-        let inputNode = engine.inputNode
-        if let uid = preferredDeviceUID, !uid.isEmpty {
-            try Self.applyInputDevice(uid: uid, to: inputNode)
-        }
-        let tapFormat = inputNode.outputFormat(forBus: 0)
-        guard tapFormat.sampleRate > 0 else {
-            ParolaLog.error(.audioCapture, "microphone input format is invalid")
-            throw ParolaError.captureUnavailable(FixedFailureText.microphoneUnavailable)
-        }
-
         guard let outFormat = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
             sampleRate: 16_000,
@@ -66,10 +56,6 @@ public actor MicAudioSource: LiveAudioSource {
         ) else {
             ParolaLog.fault(.audioCapture, "could not build the capture format")
             throw ParolaError.captureUnavailable("could not create 16 kHz mono Float32 format")
-        }
-        guard let conv = AVAudioConverter(from: tapFormat, to: outFormat) else {
-            ParolaLog.fault(.audioCapture, "could not create the audio converter")
-            throw ParolaError.captureUnavailable("could not create audio converter \(tapFormat) → \(outFormat)")
         }
 
         let url = try fileURL.map { requested in
@@ -87,6 +73,14 @@ public actor MicAudioSource: LiveAudioSource {
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
         )
+        let converter: AVAudioConverter
+        do {
+            converter = try startEngine(writing: writer, into: cont, converting: outFormat)
+        } catch {
+            cont.finish()
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
         let consumer = Task { [weak self] in
             for await box in stream {
                 await self?.write(box: box)
@@ -94,33 +88,62 @@ public actor MicAudioSource: LiveAudioSource {
         }
         session = Session(
             outputURL: url,
-            converter: conv,
+            converter: converter,
             outputFormat: outFormat,
             writer: writer,
             bufferContinuation: cont,
             consumerTask: consumer
         )
+    }
+
+    /// Brings the engine back after the system stopped it, on whatever input is there now; the session's file, writer, stream and consumer stay.
+    public func restartCapture() async throws {
+        guard let current = session else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        let converter = try startEngine(writing: current.writer, into: current.bufferContinuation, converting: current.outputFormat)
+        session?.converter = converter
+    }
+
+    /// Builds an engine on the current input, taps it into `continuation` and starts it. A first start and a restart both come here, so the code that runs after a sleep is the code every Record runs.
+    private func startEngine(
+        writing writer: CaptureFileWriter,
+        into continuation: AsyncStream<BufferBox>.Continuation,
+        converting outFormat: AVAudioFormat
+    ) throws -> AVAudioConverter {
+        let fresh = AVAudioEngine()
+        let inputNode = fresh.inputNode
+        if let uid = preferredDeviceUID, !uid.isEmpty {
+            try Self.applyInputDevice(uid: uid, to: inputNode)
+        }
+        let tapFormat = inputNode.outputFormat(forBus: 0)
+        guard tapFormat.sampleRate > 0 else {
+            ParolaLog.error(.audioCapture, "microphone input format is invalid")
+            throw ParolaError.captureUnavailable(FixedFailureText.microphoneUnavailable)
+        }
+        guard let converter = AVAudioConverter(from: tapFormat, to: outFormat) else {
+            ParolaLog.fault(.audioCapture, "could not create the audio converter")
+            throw ParolaError.captureUnavailable("could not create audio converter \(tapFormat) → \(outFormat)")
+        }
 
         inputNode.installTap(onBus: 0, bufferSize: 4096, format: tapFormat) { buffer, time in
             guard !writer.isPaused, let copy = Self.copy(buffer) else { return }
             let capturedAt = time.isHostTimeValid ? Self.instant(ofHostTime: time.hostTime) : nil
-            if case .dropped = cont.yield(BufferBox(buffer: copy, capturedAt: capturedAt)) {
+            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt)) {
                 writer.noteDrop()
             }
         }
 
-        engine.prepare()
+        fresh.prepare()
         do {
-            try engine.start()
+            try fresh.start()
         } catch {
             ParolaLog.error(.audioCapture, "audio engine failed to start", [.error: .error(error)])
             inputNode.removeTap(onBus: 0)
-            cont.finish()
-            consumer.cancel()
-            session = nil
-            try? FileManager.default.removeItem(at: url)
             throw error
         }
+        engine = fresh
+        return converter
     }
 
     private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
@@ -148,6 +171,8 @@ public actor MicAudioSource: LiveAudioSource {
         levelMeter.record(AudioLevel.normalised(of: box.buffer), capturedAt: box.capturedAt)
 
         guard let current = session else { return }
+        // A buffer queued before a restart came from another input; a converter built for a different format isn't safe with it.
+        guard box.buffer.format == current.converter.inputFormat else { return }
         guard let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
             with: current.converter,

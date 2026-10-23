@@ -426,6 +426,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         loop?.setPaused(paused)
     }
 
+    /// Only a microphone take restarts: Mac audio carries on over a sleep and one that ended by itself is told as it is today.
+    public func restartCapture() async throws {
+        guard case .microphone = source else { return }
+        try await loop?.restartCapture()
+    }
+
     /// Stops the mic stream and returns; ``stop()`` then flushes the tail, so the next take can record meanwhile.
     public func stopCapturing() async {
         guard let loop else {

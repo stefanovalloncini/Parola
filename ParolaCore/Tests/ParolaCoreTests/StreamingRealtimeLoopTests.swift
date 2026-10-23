@@ -10,13 +10,17 @@ private final class FakeCapture: Sendable {
     // A named struct, not a tuple: a tuple element is lowered at the lock's opaque abstraction, so every `withLock` adds a reabstraction-thunk pair to the callback.
     private struct State {
         var callback: (@Sendable ([Float]) -> Bool)?
+        var starts = 0
         var stops = 0
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     func install(_ callback: @escaping @Sendable ([Float]) -> Bool) {
-        state.withLock { $0.callback = callback }
+        state.withLock {
+            $0.callback = callback
+            $0.starts += 1
+        }
     }
 
     func markStopped() {
@@ -26,6 +30,7 @@ private final class FakeCapture: Sendable {
     var installed: Bool { state.withLock { $0.callback != nil } }
     var stopped: Bool { state.withLock { $0.stops > 0 } }
     var stopCount: Int { state.withLock { $0.stops } }
+    var startCount: Int { state.withLock { $0.starts } }
 
     func push(_ samples: [Float]) {
         let callback = state.withLock { $0.callback }
@@ -290,6 +295,36 @@ struct StreamingRealtimeLoopTests {
 
         await loop.stop()
         _ = await runTask.outcome()
+    }
+
+    @Test("restarting the capture stops it and starts it again once, and the audio after it reaches the same window")
+    func restartBringsTheCaptureBackIntoTheSameRun() async throws {
+        let (loop, capture, script, _) = makeLoop(responses: [])
+        try await loop.restartCapture()
+        #expect(capture.startCount == 0 && capture.stopCount == 0, "a loop that has not started has nothing to restart")
+
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+        capture.push(seconds: 2, value: 0.5)
+        let firstDecode = await eventually { await script.callCount == 1 }
+        #expect(firstDecode)
+
+        try await loop.restartCapture()
+        #expect(capture.stopCount == 1)
+        #expect(capture.startCount == 2)
+
+        capture.push(seconds: 2, value: 0.5)
+        let secondDecode = await eventually { await script.callCount == 2 }
+        #expect(secondDecode)
+        let call = try #require(await script.calls.last)
+        #expect(call.sampleCount == 4 * sampleRate, "the window kept what came before the restart")
+
+        await loop.stop()
+        _ = await runTask.outcome()
+        let stops = capture.stopCount
+        try await loop.restartCapture()
+        #expect(capture.startCount == 2 && capture.stopCount == stops, "a stopped loop is not brought back")
     }
 
     @Test("polling the capture leaves its callback one frame deep")

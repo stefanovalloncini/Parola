@@ -23,6 +23,8 @@ public protocol StreamingTranscriber: Sendable {
     func recordingAudioURL() async -> URL?
     /// True once a stopped take's audio file had a write fail: the file ends early, the transcript doesn't.
     func audioWasCutShort() async -> Bool
+    /// Brings a capture the system stopped, as a sleep does, back up in place with the take's words and audio kept; one that has not started, or has stopped, does nothing.
+    func restartCapture() async throws
 }
 
 public extension StreamingTranscriber {
@@ -31,6 +33,7 @@ public extension StreamingTranscriber {
     var levelMeter: LevelMeter { LevelMeter() }
     func setPaused(_ paused: Bool) async {}
     func stopCapturing() async {}
+    func restartCapture() async throws {}
 }
 
 public enum StreamingTranscriberFactory {

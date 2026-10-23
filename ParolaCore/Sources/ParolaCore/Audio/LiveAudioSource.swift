@@ -20,6 +20,8 @@ public protocol LiveAudioSource: AudioSource {
     /// Calls `handler` once if the capture ends by itself, before anyone stops it; what it wrote stays in the file.
     /// A source that can't tell never calls it.
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async
+    /// Brings a capture the system stopped, as a sleep does, back up in place; the file and the meter stay. A source that doesn't run on the audio engine does nothing.
+    func restartCapture() async throws
 }
 
 public extension LiveAudioSource {
@@ -27,6 +29,7 @@ public extension LiveAudioSource {
     var levelMeter: LevelMeter { LevelMeter() }
     func setPaused(_ paused: Bool) async {}
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
+    func restartCapture() async throws {}
 }
 
 public enum LiveAudioSourceFactory {

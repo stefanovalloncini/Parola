@@ -473,6 +473,19 @@ actor StreamingRealtimeLoop {
         stop()
     }
 
+    /// Stops the capture and starts it again with the same ingest, keeping the decode state; a loop that has not started, or has been asked to stop, does nothing.
+    func restartCapture() async throws {
+        guard isRunning, !stopRequested, !startingCapture, !didStopCapture else { return }
+        startingCapture = true
+        deps.stopCapture()
+        defer {
+            startingCapture = false
+            // A stop that landed during the start only interrupted it, so whatever came up is stopped now.
+            if stopRequested { stopCapture() }
+        }
+        try await deps.startCapture { [weak self] buffer in self?.ingest(buffer) ?? false }
+    }
+
     private func stopCapture() {
         guard !didStopCapture else { return }
         didStopCapture = true
