@@ -171,6 +171,8 @@ struct RecordingPillFace: View {
             let warning = TakeRemote.warning(for: take, in: model)
             if let ending = TakeRemote.ending(of: take, stopReason: model.takeStopReason) {
                 chrome(stoppedFace(ending), warned: false)
+            } else if let prompt = TakeRemote.callEnd(for: take, in: model) {
+                chrome(callEndedFace(prompt), warned: true)
             } else {
                 chrome(face(take, warning: warning), warned: warning != nil)
             }
@@ -195,6 +197,35 @@ struct RecordingPillFace: View {
                 .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                 .axLeaf("Button.ShowParola")
         }
+    }
+
+    /// The take's call ended: what happened, a way to keep recording, and the Stop square to finish.
+    private func callEndedFace(_ prompt: CallEndPrompt) -> some View {
+        HStack(spacing: DS.Spacing.regular) {
+            HStack(spacing: DS.Spacing.small) {
+                Image(systemName: "phone.down.fill")
+                    .foregroundStyle(DS.Color.warningText)
+                CallEndedTitle(prompt: prompt)
+            }
+            .accessibilityElement(children: .combine)
+            .axLeaf("Label.CallEnded")
+            Button("Keep Recording") { TakeRemote.keepRecording(model) }
+                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .axLeaf("Button.KeepRecording")
+            Button { TakeRemote.finish(model) } label: { stopSquare("stop.fill") }
+                .buttonStyle(.plain)
+                .help("Finish recording")
+                .accessibilityLabel(Text("Finish Recording"))
+                .axLeaf("Button.Finish")
+        }
+    }
+
+    private func stopSquare(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: Self.stopSide, height: Self.stopSide)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(DS.Color.recordingFill))
     }
 
     /// A warning rings the pill in amber, so it reads from across the screen.
@@ -226,13 +257,7 @@ struct RecordingPillFace: View {
                 paused: take.isPaused
             )
             let cancels = take.isArming
-            Button { onStop(cancels) } label: {
-                Image(systemName: cancels ? "xmark" : "stop.fill")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: Self.stopSide, height: Self.stopSide)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(DS.Color.recordingFill))
-            }
+            Button { onStop(cancels) } label: { stopSquare(cancels ? "xmark" : "stop.fill") }
             .buttonStyle(.plain)
             .disabled(take.state == .finishing)
             .opacity(take.state == .finishing ? DS.Opacity.disabled : 1)
@@ -273,5 +298,29 @@ private struct PillClock: View {
         .accessibilityValue(Text(verbatim: warning?.message ?? ""))
         .accessibilityHint("Show Recording")
         .axLeaf("Button.ShowParola")
+    }
+}
+
+/// "Call ended", or "Call ended · 8" while auto-stop counts down; its own view, so only it turns over with the seconds.
+private struct CallEndedTitle: View {
+    let prompt: CallEndPrompt
+
+    var body: some View {
+        if let finish = prompt.finishes {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                title(TakeRemote.secondsLeft(until: finish, at: context.date))
+            }
+        } else {
+            Text("Call ended")
+                .font(DS.Font.bodyStrong)
+                .foregroundStyle(DS.Color.primaryText)
+        }
+    }
+
+    private func title(_ seconds: Int) -> some View {
+        Text("Call ended · \(seconds)")
+            .font(DS.Font.bodyStrong)
+            .foregroundStyle(DS.Color.primaryText)
+            .monospacedDigit()
     }
 }

@@ -14,6 +14,8 @@ final class RecordingStatusItem: NSObject {
     struct Face: Equatable {
         var clock: String
         var lamp: TakeRemote.Lamp
+        /// The take's call ended and the menu asks whether to finish.
+        var callEnded = false
         var spoken: String
         var controls: [Control]
         /// A first line in the menu that only informs, as a failure's reason.
@@ -63,6 +65,14 @@ final class RecordingStatusItem: NSObject {
         ]
     }
 
+    /// A call that ended puts Finish and Keep Recording ahead of the usual controls.
+    nonisolated static func callEndControls(bundle: Bundle = .main) -> [Control] {
+        [
+            Control(title: String(localized: "Finish Recording", bundle: bundle), isEnabled: true, action: #selector(finish)),
+            Control(title: String(localized: "Keep Recording", bundle: bundle), isEnabled: true, action: #selector(keepRecording)),
+        ]
+    }
+
     nonisolated static func showParolaControl(bundle: Bundle = .main) -> Control {
         Control(title: String(localized: "Show Recording", bundle: bundle), isEnabled: true, action: #selector(showParola))
     }
@@ -71,10 +81,19 @@ final class RecordingStatusItem: NSObject {
     private nonisolated(unsafe) static let clockFont = NSFont.monospacedDigitSystemFont(ofSize: menuBarFont.pointSize, weight: .regular)
 
     /// The dot in the take's colour, the clock in digits that hold their width as they turn over; a failed take shows a warning sign and the word for it.
-    nonisolated static func attributedTitle(clock: String, lamp: TakeRemote.Lamp) -> NSAttributedString {
-        let title = NSMutableAttributedString(attributedString: glyph(for: lamp, font: menuBarFont))
+    nonisolated static func attributedTitle(clock: String, lamp: TakeRemote.Lamp, callEnded: Bool = false) -> NSAttributedString {
+        let title = NSMutableAttributedString(attributedString: callEnded ? callEndedGlyph(font: menuBarFont) : glyph(for: lamp, font: menuBarFont))
         title.append(NSAttributedString(string: " " + clock, attributes: [.font: clockFont]))
         return title
+    }
+
+    /// The sign of a call that ended, in the warning colour, ahead of the clock.
+    nonisolated static func callEndedGlyph(font: NSFont) -> NSAttributedString {
+        let configuration = NSImage.SymbolConfiguration(pointSize: font.pointSize * 0.8, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [DS.theme.warningText.nsColor]))
+        let attachment = NSTextAttachment()
+        attachment.image = NSImage(systemSymbolName: "phone.down.fill", accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        return NSAttributedString(attachment: attachment)
     }
 
     /// A shape as well as a colour where the colour alone would carry the state.
@@ -116,7 +135,8 @@ final class RecordingStatusItem: NSObject {
 
     /// A warning the Stage would show is the menu's first line, and VoiceOver hears it after the take's status; a take that ended without a Stop says why there instead.
     nonisolated static func face(
-        for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil, bundle: Bundle = .main
+        for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
+        callEnd: CallEndPrompt? = nil, bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -128,6 +148,17 @@ final class RecordingStatusItem: NSObject {
             )
         }
         let status = TakeRemote.spokenStatus(for: take, at: now, bundle: bundle)
+        if let callEnd {
+            let line = TakeRemote.callEndLine(callEnd, at: now, bundle: bundle)
+            return Face(
+                clock: TakeRemote.clock(for: take, now: now),
+                lamp: TakeRemote.lamp(for: take),
+                callEnded: true,
+                spoken: status + ". " + line,
+                controls: callEndControls(bundle: bundle) + controls(for: take, bundle: bundle),
+                notice: line
+            )
+        }
         return Face(
             clock: TakeRemote.clock(for: take, now: now),
             lamp: TakeRemote.lamp(for: take),
@@ -144,14 +175,18 @@ final class RecordingStatusItem: NSObject {
             item = made
         }
         let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
-        let face = Self.face(for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason)
+        let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
+        let face = Self.face(for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd)
         guard face != self.face else { return }
-        if face.controls != self.face?.controls || face.notice != self.face?.notice {
+        if face.controls != self.face?.controls || face.notice == nil || self.face?.notice == nil {
             item?.menu = Self.menu(face.controls, notice: face.notice, target: self)
+        } else if face.notice != self.face?.notice, let line = item?.menu?.items.first {
+            line.title = Self.firstSentence(of: face.notice ?? "")
+            line.toolTip = face.notice
         }
         self.face = face
         guard let button = item?.button else { return }
-        button.attributedTitle = Self.attributedTitle(clock: face.clock, lamp: face.lamp)
+        button.attributedTitle = Self.attributedTitle(clock: face.clock, lamp: face.lamp, callEnded: face.callEnded)
         button.setAccessibilityLabel(face.spoken)
     }
 
@@ -191,6 +226,16 @@ final class RecordingStatusItem: NSObject {
     @objc private func stop() {
         guard let model else { return }
         TakeRemote.stop(model)
+    }
+
+    @objc private func finish() {
+        guard let model else { return }
+        TakeRemote.finish(model)
+    }
+
+    @objc private func keepRecording() {
+        guard let model else { return }
+        TakeRemote.keepRecording(model)
     }
 
     @objc private func cancel() {

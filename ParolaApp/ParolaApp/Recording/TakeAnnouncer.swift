@@ -31,6 +31,7 @@ final class TakeAnnouncer {
         var notice: ExportNotice?
         var arrival: ArrivalNotice?
         var delivery: DeliveryNotice?
+        var callEnd: CallEndPrompt?
     }
 
     struct Line: Equatable {
@@ -72,7 +73,8 @@ final class TakeAnnouncer {
             saved: model.takeSavedNotice,
             notice: model.exportNotice,
             arrival: model.arrivalNotice,
-            delivery: model.deliveryNotice
+            delivery: model.deliveryNotice,
+            callEnd: model.callEndPrompt
         )
     }
 
@@ -100,6 +102,10 @@ final class TakeAnnouncer {
             lines.append(Line(text: TakeRemote.failureStatus(message, failedWhile: failedWhile, bundle: bundle), priority: .high))
         default:
             break
+        }
+        if let prompt = new.callEnd, old.callEnd == nil {
+            let line = TakeRemote.callEndLine(prompt, at: Date(), bundle: bundle)
+            lines.append(Line(text: prompt.finishes == nil ? line : String(localized: "Call ended", bundle: bundle) + ". " + line))
         }
         if let saved = new.saved, saved.id != old.saved?.id {
             lines.append(Line(text: TakeSavedToast.message(title: saved.title, category: saved.category, bundle: bundle)))

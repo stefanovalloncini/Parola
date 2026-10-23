@@ -89,6 +89,31 @@ enum TakeRemote {
         )
     }
 
+    /// What the take's call ending asks, while the take still records; the Stage, the pill and the menu bar item all draw it.
+    static func callEnd(for take: RecordingSession, in model: AppModel) -> CallEndPrompt? {
+        guard let prompt = model.callEndPrompt, prompt.takeID == take.takeID, take.isCapturing else { return nil }
+        return prompt
+    }
+
+    /// Whole seconds left on a countdown, rounded up, never below zero.
+    nonisolated static func secondsLeft(until finish: Date, at now: Date) -> Int {
+        max(0, Int(finish.timeIntervalSince(now).rounded(.up)))
+    }
+
+    /// The question, or the countdown that has taken its place.
+    nonisolated static func callEndLine(_ prompt: CallEndPrompt, at now: Date, bundle: Bundle = .main) -> String {
+        guard let finish = prompt.finishes else { return String(localized: "Call ended. Finish recording?", bundle: bundle) }
+        return String(localized: "Finishing in \(secondsLeft(until: finish, at: now)) s", bundle: bundle)
+    }
+
+    static func finish(_ model: AppModel) {
+        model.finishRecordingAfterCall()
+    }
+
+    static func keepRecording(_ model: AppModel) {
+        model.keepRecordingAfterCall()
+    }
+
     /// From the count-in until Stop there is a take to stop or cancel; one finishing is already on its way to the library.
     nonisolated static func canEnd(_ take: RecordingSession?) -> Bool {
         guard let take else { return false }

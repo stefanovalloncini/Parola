@@ -1661,6 +1661,9 @@ final class AppModel {
     @ObservationIgnored var pendingCallApp: String?
     /// The call the next take starts for without asking.
     @ObservationIgnored var pendingAutoRecordCall: String?
+    /// What the call ending asks of the take that records it; see `AppModel+CallEnd.swift`.
+    var callEndPrompt: CallEndPrompt? { didSet { callEndPromptChanged(from: oldValue) } }
+    @ObservationIgnored var callEndCountdownTask: Task<Void, Never>?
     /// The take a call started without asking and the call's name: its capture coming up is told in a notification.
     @ObservationIgnored private(set) var autoRecordedTake: AutoRecordedTake?
 
@@ -1690,8 +1693,13 @@ final class AppModel {
             self?.meetingCallStarted(appName)
         } onQuit: { [weak self] appName in
             self?.meetingAppQuit(appName)
+        } onCallStarted: { [weak self] call in
+            self?.meetingCallBegan(call)
+        } onCallEnded: { [weak self] call, ending in
+            self?.meetingCallEnded(call, ending: ending)
         } onDisabled: { [weak self] in
             self?.meetingDetectedApp = nil
+            self?.callEndPrompt = nil
         }
     }
 

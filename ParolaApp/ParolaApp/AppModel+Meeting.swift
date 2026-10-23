@@ -59,6 +59,7 @@ extension AppModel {
 
     /// A take a call started without asking says so once its capture is up or it failed to begin, and takes the notice back when it ends.
     func callTakeChanged(from old: RecordingSession?) {
+        reviewCallEndPrompt()
         guard let auto = autoRecordedTake else { return }
         guard let session = recording, session.takeID == auto.takeID else {
             if old?.takeID == auto.takeID { meetingNotifier?.callRecordingEnded() }

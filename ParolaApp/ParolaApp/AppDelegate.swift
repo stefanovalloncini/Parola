@@ -71,7 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Self.postsMeetingNotifications(model.activeSideEffects) {
             let notifier = MeetingNotifier(
                 center: SystemMeetingNotificationCenter(),
-                promptInView: { [weak model] in model?.mainWindowIsKey ?? false }
+                promptInView: { [weak model] in model?.mainWindowIsKey ?? false },
+                stageInView: { [weak model] in model.map { $0.mainWindowIsKey && $0.route == .recording } ?? false }
             )
             notifier.bind(model)
         }

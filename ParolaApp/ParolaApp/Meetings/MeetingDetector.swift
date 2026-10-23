@@ -115,6 +115,7 @@ final class MeetingDetector {
 
     @ObservationIgnored private let onDetected: @MainActor (String) -> Void
     @ObservationIgnored private let onQuit: @MainActor (String) -> Void
+    @ObservationIgnored private let onCallStarted: @MainActor (Call) -> Void
     @ObservationIgnored private let onCallEnded: @MainActor (Call, Ending) -> Void
     @ObservationIgnored private let onDisabled: @MainActor () -> Void
     @ObservationIgnored private let runningApps: @MainActor () -> Set<String>
@@ -136,6 +137,7 @@ final class MeetingDetector {
     init(
         onDetected: @escaping @MainActor (String) -> Void,
         onQuit: @escaping @MainActor (String) -> Void = { _ in },
+        onCallStarted: @escaping @MainActor (Call) -> Void = { _ in },
         onCallEnded: @escaping @MainActor (Call, Ending) -> Void = { _, _ in },
         onDisabled: @escaping @MainActor () -> Void = {},
         runningApps: @escaping @MainActor () -> Set<String> = { MeetingDetector.runningMeetingApps() },
@@ -143,6 +145,7 @@ final class MeetingDetector {
     ) {
         self.onDetected = onDetected
         self.onQuit = onQuit
+        self.onCallStarted = onCallStarted
         self.onCallEnded = onCallEnded
         self.onDisabled = onDisabled
         self.runningApps = runningApps
@@ -231,6 +234,7 @@ final class MeetingDetector {
         calls.append(call)
         publishMicUsers()
         ParolaLog.notice(.audioCapture, "a call started in \(WatchedAppToken(bundleID: bundleID))")
+        onCallStarted(call)
         guard isBrowser else { return fire(appName: call.name) }
         switch host {
         case .given(let host):

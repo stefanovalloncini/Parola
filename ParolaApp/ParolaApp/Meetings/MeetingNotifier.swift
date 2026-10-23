@@ -54,25 +54,36 @@ final class MeetingNotifier: NSObject {
     nonisolated static let stopActionID = "app.parola.meeting.stop"
     nonisolated static let takeKey = "meetingTake"
 
+    nonisolated static let endedCategoryID = "app.parola.meeting.ended"
+    nonisolated static let endedRequestID = "app.parola.meeting.ended.prompt"
+    nonisolated static let finishActionID = "app.parola.meeting.finish"
+    nonisolated static let keepActionID = "app.parola.meeting.keep"
+
     private weak var model: AppModel?
     private let center: any MeetingNotificationCenter
     private let promptInView: @MainActor () -> Bool
+    private let stageInView: @MainActor () -> Bool
     private let bringForward: @MainActor (AppModel) -> Void
     private var askedForPermission = false
     private var posting: Task<Void, Never>?
     private var postingStarted: Task<Void, Never>?
+    private var postingEnded: Task<Void, Never>?
     /// The app whose notification is out.
     private(set) var postedApp: String?
     /// The take whose "recording started" notification is out.
     private(set) var postedStartedTake: Int?
+    /// The take whose "call ended" question is out.
+    private(set) var postedEndedTake: Int?
 
     init(
         center: any MeetingNotificationCenter,
         promptInView: @escaping @MainActor () -> Bool,
+        stageInView: @escaping @MainActor () -> Bool = { false },
         bringForward: @escaping @MainActor (AppModel) -> Void = { $0.bringMainWindowForward() }
     ) {
         self.center = center
         self.promptInView = promptInView
+        self.stageInView = stageInView
         self.bringForward = bringForward
     }
 
@@ -87,8 +98,12 @@ final class MeetingNotifier: NSObject {
 
     /// Catches a prompt the window never showed: called once at bind, and again whenever the window resigns active.
     func windowLostSight() {
-        guard !promptInView(), let app = model?.meetingDetectedApp, postedApp == nil, posting == nil else { return }
-        posting = Task { [weak self] in await self?.post(app) }
+        if !promptInView(), let app = model?.meetingDetectedApp, postedApp == nil, posting == nil {
+            posting = Task { [weak self] in await self?.post(app) }
+        }
+        if !stageInView(), let prompt = model?.callEndPrompt, postedEndedTake == nil, postingEnded == nil {
+            callEndRaised(prompt)
+        }
     }
 
     /// Takes every notification out of Notification Center, as a quit must: no prompt is left for its buttons to answer.
@@ -99,8 +114,12 @@ final class MeetingNotifier: NSObject {
         postingStarted?.cancel()
         postingStarted = nil
         postedStartedTake = nil
+        postingEnded?.cancel()
+        postingEnded = nil
+        postedEndedTake = nil
         center.withdraw(Self.requestID)
         center.withdraw(Self.startedRequestID)
+        center.withdraw(Self.endedRequestID)
     }
 
     func promptRaised(_ app: String) {
@@ -145,6 +164,25 @@ final class MeetingNotifier: NSObject {
             guard let self, await self.mayPost() else { return }
             self.center.post(Self.failedRequest(message: message))
         }
+    }
+
+    /// The call the take records ended; unless the Stage is showing the question, a notification asks it, with Finish and Keep Recording.
+    func callEndRaised(_ prompt: CallEndPrompt) {
+        guard !stageInView() else { return }
+        postingEnded?.cancel()
+        postingEnded = Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, self.model?.callEndPrompt == prompt else { return }
+            self.center.post(Self.endedRequest(for: prompt))
+            self.postedEndedTake = prompt.takeID
+        }
+    }
+
+    func callEndLowered() {
+        postingEnded?.cancel()
+        postingEnded = nil
+        guard postedEndedTake != nil else { return }
+        postedEndedTake = nil
+        center.withdraw(Self.endedRequestID)
     }
 
     func callRecordingEnded() {
@@ -197,6 +235,12 @@ final class MeetingNotifier: NSObject {
         case Self.stopActionID:
             guard model.activeTake?.id == take, model.takeIsRunning else { return }
             TakeRemote.stop(model)
+        case Self.finishActionID:
+            guard model.callEndPrompt?.takeID == take else { return }
+            TakeRemote.finish(model)
+        case Self.keepActionID:
+            guard model.callEndPrompt?.takeID == take else { return }
+            TakeRemote.keepRecording(model)
         case UNNotificationDefaultActionIdentifier:
             bringForward(model)
         default:
@@ -225,6 +269,18 @@ final class MeetingNotifier: NSObject {
         return UNNotificationRequest(identifier: startedRequestID, content: content, trigger: nil)
     }
 
+    nonisolated static func endedRequest(for prompt: CallEndPrompt, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Call ended", bundle: bundle)
+        content.body = prompt.finishes == nil
+            ? String(localized: "Finish recording “\(prompt.takeTitle)”?", bundle: bundle)
+            : String(localized: "Parola finishes recording “\(prompt.takeTitle)” in 10 seconds.", bundle: bundle)
+        content.categoryIdentifier = endedCategoryID
+        content.userInfo = [takeKey: prompt.takeID]
+        content.sound = .default
+        return UNNotificationRequest(identifier: endedRequestID, content: content, trigger: nil)
+    }
+
     nonisolated static func failedRequest(message: String, bundle: Bundle = .main) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Couldn't record the call", bundle: bundle)
@@ -247,9 +303,16 @@ final class MeetingNotifier: NSObject {
         return UNNotificationCategory(identifier: startedCategoryID, actions: [stop], intentIdentifiers: [], options: [])
     }
 
+    /// No `.foreground`: the answer is given in place, and Parola stays where it is.
+    nonisolated static func endedCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let finish = UNNotificationAction(identifier: finishActionID, title: String(localized: "Finish Recording", bundle: bundle), options: [])
+        let keep = UNNotificationAction(identifier: keepActionID, title: String(localized: "Keep Recording", bundle: bundle), options: [])
+        return UNNotificationCategory(identifier: endedCategoryID, actions: [finish, keep], intentIdentifiers: [], options: [])
+    }
+
     /// Every category in one list: the center replaces what it had with whatever it is given last.
     nonisolated static func categories(bundle: Bundle = .main) -> [UNNotificationCategory] {
-        [category(bundle: bundle), startedCategory(bundle: bundle)]
+        [category(bundle: bundle), startedCategory(bundle: bundle), endedCategory(bundle: bundle)]
     }
 }
 
@@ -261,7 +324,7 @@ extension MeetingNotifier: UNUserNotificationCenterDelegate {
         case Self.categoryID:
             guard request.identifier == Self.requestID, let app = info[Self.appKey] as? String else { return }
             await respond(to: response.actionIdentifier, app: app)
-        case Self.startedCategoryID:
+        case Self.startedCategoryID, Self.endedCategoryID:
             guard let take = info[Self.takeKey] as? Int else { return }
             await respond(to: response.actionIdentifier, take: take)
         default:

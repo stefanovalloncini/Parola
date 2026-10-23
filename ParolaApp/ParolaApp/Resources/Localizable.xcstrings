@@ -567,6 +567,39 @@
         }
       }
     },
+    "Call ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiamata terminata"
+          }
+        }
+      }
+    },
+    "Call ended · %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiamata terminata · %lld"
+          }
+        }
+      }
+    },
+    "Call ended. Finish recording?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiamata terminata. Chiudere la registrazione?"
+          }
+        }
+      }
+    },
     "Call started in %@": {
       "extractionState": "manual",
       "localizations": {
@@ -618,6 +651,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rileva le chiamate"
+          }
+        }
+      }
+    },
+    "Finish · %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina · %lld"
+          }
+        }
+      }
+    },
+    "Finish Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina registrazione"
+          }
+        }
+      }
+    },
+    "Finish recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina la registrazione"
+          }
+        }
+      }
+    },
+    "Finish recording “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudere la registrazione “%@”?"
+          }
+        }
+      }
+    },
+    "Finishing in %lld s": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiusura tra %lld s"
           }
         }
       }
@@ -684,6 +772,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Propone di registrare quando inizia una chiamata."
+          }
+        }
+      }
+    },
+    "Parola finishes recording “%@” in 10 seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola chiude la registrazione “%@” tra 10 secondi."
           }
         }
       }

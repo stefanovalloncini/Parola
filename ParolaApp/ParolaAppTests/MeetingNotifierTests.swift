@@ -74,25 +74,30 @@ struct MeetingNotifierTests {
         let center: FakeNotificationCenter
         let notifier: MeetingNotifier
         let inView: Flag
+        let stageInView: Flag
         let broughtForward: Calls
     }
 
-    private func rig(_ label: String, center: FakeNotificationCenter = FakeNotificationCenter(), inView: Bool = false) -> Rig {
+    private func rig(
+        _ label: String, center: FakeNotificationCenter = FakeNotificationCenter(), inView: Bool = false, stageInView: Bool = false
+    ) -> Rig {
         let model = makeRecordingModel("meeting-notifier-\(label)")
         model.useStreaming = false
         model.meetingRecordsMicrophone = false
         model.takeCaptureOverride = { _ in StubSource(url: URL(fileURLWithPath: "/dev/null")) }
         model.meetingDetector.isEnabled = true
         let flag = Flag(inView)
+        let stageFlag = Flag(stageInView)
         let calls = Calls()
         let notifier = MeetingNotifier(
             center: center,
             promptInView: { flag.value },
+            stageInView: { stageFlag.value },
             bringForward: { _ in calls.count += 1 }
         )
         notifier.bind(model)
         center.withdrawn.removeAll()
-        return Rig(model: model, center: center, notifier: notifier, inView: flag, broughtForward: calls)
+        return Rig(model: model, center: center, notifier: notifier, inView: flag, stageInView: stageFlag, broughtForward: calls)
     }
 
     private func italianBundle() throws -> Bundle {
@@ -110,13 +115,14 @@ struct MeetingNotifierTests {
 
         #expect(model.meetingNotifier === notifier)
         #expect(center.registerCalls == 1)
-        #expect(center.registered.map(\.identifier) == [MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID])
+        #expect(center.registered.map(\.identifier) == [MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID])
         #expect(center.registered.first?.actions.map(\.title) == ["Record Meeting", "Not Now"])
         #expect(center.registered.first?.actions.first?.options.contains(.foreground) == false)
         #expect(center.registered.first?.actions.last?.options.contains(.foreground) == false)
-        #expect(center.registered.last?.actions.map(\.title) == ["Stop Recording"])
-        #expect(center.registered.last?.actions.first?.options.contains(.foreground) == false)
-        #expect(center.withdrawn == [MeetingNotifier.requestID, MeetingNotifier.startedRequestID])
+        #expect(center.registered[1].actions.map(\.title) == ["Stop Recording"])
+        #expect(center.registered[2].actions.map(\.title) == ["Finish Recording", "Keep Recording"])
+        #expect(center.registered.dropFirst().flatMap(\.actions).allSatisfy { !$0.options.contains(.foreground) })
+        #expect(center.withdrawn == [MeetingNotifier.requestID, MeetingNotifier.startedRequestID, MeetingNotifier.endedRequestID])
     }
 
     @Test("a prompt raised while the main window is key posts nothing and asks nothing")
@@ -455,6 +461,80 @@ struct MeetingNotifierTests {
         #expect(!rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID })
     }
 
+    /// A Zoom call with a take recording it, on a notifier that has seen both.
+    private func callTake(_ rig: Rig) async throws -> Int {
+        try meteredCapture(rig.model)
+        rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        rig.model.startMeetingRecording()
+        await waitUntil { rig.model.recording?.state == .recording }
+        return try #require(rig.model.activeTake?.id)
+    }
+
+    @Test("a call that ended asks in a notification, which goes with the question and answers for its own take only")
+    func callEndedQuestionIsAnswered() async throws {
+        let rig = rig("call-ended")
+        let take = try await callTake(rig)
+
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
+        let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.endedRequestID } }
+
+        #expect(posted)
+        let request = try #require(rig.center.posted.first { $0.identifier == MeetingNotifier.endedRequestID })
+        #expect(request.content.title == "Call ended")
+        #expect(request.content.body == "Finish recording “\(rig.model.recording?.title ?? "")”?")
+        #expect(request.content.categoryIdentifier == MeetingNotifier.endedCategoryID)
+        #expect(request.content.userInfo[MeetingNotifier.takeKey] as? Int == take)
+        #expect(rig.notifier.postedEndedTake == take)
+
+        rig.notifier.respond(to: MeetingNotifier.keepActionID, take: take)
+        #expect(rig.model.callEndPrompt == nil)
+        #expect(rig.model.takeIsRunning, "Keep Recording keeps it")
+        #expect(rig.center.withdrawn.contains(MeetingNotifier.endedRequestID), "the notification goes with the question")
+        #expect(rig.notifier.postedEndedTake == nil)
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+    }
+
+    @Test("a Finish from a notification posted for an older take does nothing to the current one")
+    func olderTakesFinishDoesNothing() async throws {
+        let rig = rig("older-take")
+        let older = try await callTake(rig)
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
+        await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.endedRequestID } }
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+
+        let current = try await callTake(rig)
+        #expect(current != older)
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
+        #expect(rig.model.callEndPrompt?.takeID == current)
+
+        rig.notifier.respond(to: MeetingNotifier.finishActionID, take: older)
+        rig.notifier.respond(to: MeetingNotifier.keepActionID, take: older)
+
+        #expect(rig.model.takeIsRunning, "the older take's Finish never reached this one")
+        #expect(rig.model.callEndPrompt?.takeID == current, "nor did its Keep Recording")
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+    }
+
+    @Test("no notification asks while the Stage shows the question, and one does once the window stops showing it")
+    func stageInViewAsksNothing() async throws {
+        let rig = rig("stage-in-view", stageInView: true)
+        _ = try await callTake(rig)
+
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
+        await settle()
+        #expect(rig.center.posted.isEmpty)
+
+        rig.stageInView.value = false
+        rig.notifier.windowLostSight()
+        let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.endedRequestID } }
+        #expect(posted)
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+    }
+
     @Test("the notification and its buttons read in Italian")
     func italianCopy() throws {
         let bundle = try italianBundle()
@@ -465,6 +545,14 @@ struct MeetingNotifierTests {
         #expect(request.content.body == "Registrarla con Parola?")
         #expect(category.actions.map(\.title) == ["Registra riunione", "Non ora"])
         #expect(MeetingNotifier.request(for: "Chrome", bundle: bundle).content.title == "È iniziata una chiamata in Chrome")
+
+        let prompt = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: nil)
+        let ended = MeetingNotifier.endedRequest(for: prompt, bundle: bundle)
+        #expect(ended.content.title == "Chiamata terminata")
+        #expect(ended.content.body == "Chiudere la registrazione “Riunione”?")
+        #expect(MeetingNotifier.endedCategory(bundle: bundle).actions.map(\.title) == ["Termina registrazione", "Continua a registrare"])
+        let counting = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: Date())
+        #expect(MeetingNotifier.endedRequest(for: counting, bundle: bundle).content.body == "Parola chiude la registrazione “Riunione” tra 10 secondi.")
     }
 }
 
