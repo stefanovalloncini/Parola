@@ -18,6 +18,14 @@ extension AutomationValue {
         }
     }
 
+    func settingInt(oneOf choices: [Int]) throws -> Int {
+        let number = try settingInt()
+        guard choices.contains(number) else {
+            throw Self.refusal("must be one of: \(choices.map(String.init).joined(separator: ", "))")
+        }
+        return number
+    }
+
     func settingDouble() throws -> Double {
         switch self {
         case .int(let number):

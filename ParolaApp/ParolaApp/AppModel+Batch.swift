@@ -76,6 +76,7 @@ extension AppModel {
                 $0.transcript = processed
                 $0.segmentCount = processed.segments.count
             }
+            batchRunOutcomes[id] = true
             if let job = batchJobs.first(where: { $0.id == id }) {
                 land(.batchJob(job, transcript: processed))
             }
@@ -83,8 +84,10 @@ extension AppModel {
             guard !isCancelled(id) else { return }
             let message = error.map { FailureText.message(for: $0) } ?? FailureText.reason(reason)
             mutateBatchJob(id) { $0.status = .failed; $0.error = message }
+            batchRunOutcomes[id] = false
         case .cancelled(let id):
             mutateBatchJob(id) { $0.status = .cancelled }
+            batchRunOutcomes[id] = nil
         case .finished:
             postFailureBeforeBatchPhase()
             phase = .ready
@@ -95,7 +98,8 @@ extension AppModel {
             if pending.isEmpty {
                 batchTask = nil
                 // One sound for the run that just ended, whatever mix of done and failed it ended with.
-                if !batchRunCancelled { playCompletionSound() }
+                let ended = finishedBatchRun()
+                if !batchRunCancelled { runFinished(ended) }
             } else {
                 resumeBatch(pendingJobs: pending)
             }
@@ -398,6 +402,7 @@ extension AppModel {
 
     func clearBatch() {
         stopBatchRun()
+        batchRunOutcomes = [:]
         batchJobs = []
         batchSidecars = [:]
         selectedBatchJobID = nil
@@ -406,6 +411,7 @@ extension AppModel {
 
     func cancelAllInFlightBatchJobs() {
         batchRunCancelled = true
+        batchRunOutcomes = [:]
         cancelAndTrack(&batchTask)
         stopBatchRun()
         var jobs = batchJobs

@@ -85,6 +85,25 @@ struct GeneralPane: View {
                     Toggle("", isOn: $model.playSoundWhenFinished).labelsHidden()
                         .axLeaf("General.Toggle.PlaySoundWhenFinished")
                 }
+                SettingRow("Notify when a transcription finishes",
+                           description: "Only while Parola is in the background, for audio longer than the length you pick. A batch always notifies, once, when it ends.") {
+                    HStack(spacing: 8) {
+                        Toggle("", isOn: $model.notifyWhenFinished).labelsHidden()
+                            .axLeaf("General.Toggle.NotifyWhenFinished")
+                        Picker("", selection: $model.notifyWhenFinishedMinutes) {
+                            Text("Any length").tag(0)
+                            Text("Longer than 1 minute").tag(1)
+                            Text("Longer than 5 minutes").tag(5)
+                            Text("Longer than 15 minutes").tag(15)
+                            Text("Longer than 30 minutes").tag(30)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 180, alignment: .trailing)
+                        .disabled(!model.notifyWhenFinished)
+                        .axLeaf("General.Picker.NotifyWhenFinishedMinutes")
+                    }
+                }
             }
 
             SettingsSection("Library cards") {

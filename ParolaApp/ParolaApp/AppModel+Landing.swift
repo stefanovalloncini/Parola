@@ -331,7 +331,7 @@ extension AppModel {
 
     private func finishLanding(_ entry: LibraryEntry, _ landing: RunLanding, navigation: Int) async {
         let policy = landing.policy
-        if policy.sound { playCompletionSound() }
+        if policy.sound { runFinished(finishedEntryRun(entry, transcript: landing.transcript)) }
         if policy.announces {
             arrivalNotice = ArrivalNotice(landed: entry, origin: ArrivalNotice.Origin(landing.kind))
         }

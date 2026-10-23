@@ -69,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor [weak self] in self?.model?.reloadSettings() }
             }
         }
+        if Self.postsFinishedNotifications(model.activeSideEffects) {
+            FinishedNotifier(center: notificationCenter).bind(model)
+        }
         if Self.postsMeetingNotifications(model.activeSideEffects) {
             let notifier = MeetingNotifier(
                 center: notificationCenter,
@@ -105,6 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Only a launch that watches for meeting apps for real reaches the notification center, so no test host or sandbox asks for permission.
     nonisolated static func postsMeetingNotifications(_ sideEffects: Set<BootstrapSideEffect>) -> Bool {
         sideEffects.contains(.meetingDetector) && sideEffects.contains(.notifications)
+    }
+
+    nonisolated static func postsFinishedNotifications(_ sideEffects: Set<BootstrapSideEffect>) -> Bool {
+        sideEffects.contains(.notifications)
     }
 
     /// The test host shares the app's own defaults domain, so only a normal launch rewrites it.
@@ -228,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         ParolaLog.info(.appLifecycle, "app terminating in phase \(model?.phase)")
         model?.meetingNotifier?.withdraw()
+        model?.finishedNotifier?.withdraw()
         model?.readAloud.terminate()
         let diagnostics = DiagnosticsInstaller.current
         diagnostics?.stopPeriodicFlush()
@@ -273,6 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         recordingPill.appActiveChanged(true)
+        model?.finishedNotifier?.withdraw()
         recordingStatusItem.appBecameActive()
         dockBadge.appBecameActive()
         model?.refreshLibraryIfChangedElsewhere()

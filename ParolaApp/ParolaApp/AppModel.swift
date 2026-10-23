@@ -587,6 +587,9 @@ final class AppModel {
     @ObservationIgnored var isHeadless = CommandLine.arguments.contains("--headless")
 
     var playSoundWhenFinished: Bool = SettingKey.playSoundWhenFinished.defaultBool { didSet { defaults.set(playSoundWhenFinished, for: .playSoundWhenFinished) } }
+    var notifyWhenFinished: Bool = SettingKey.notifyWhenFinished.defaultBool { didSet { defaults.set(notifyWhenFinished, for: .notifyWhenFinished) } }
+    var notifyWhenFinishedMinutes: Int = SettingKey.notifyWhenFinishedMinutes.defaultInt { didSet { defaults.set(notifyWhenFinishedMinutes, for: .notifyWhenFinishedMinutes) } }
+    nonisolated static let notifyMinuteChoices = [0, 1, 5, 15, 30]
     var duplicateImportPolicyRaw: String = SettingKey.duplicateImportPolicy.defaultString {
         didSet { defaults.set(duplicateImportPolicyRaw, for: .duplicateImportPolicy) }
     }
@@ -1124,6 +1127,8 @@ final class AppModel {
     @ObservationIgnored var watchedLaneTask: Task<Void, Never>?
     @ObservationIgnored var backgroundArrivalID: WatchedArrival.ID?
     @ObservationIgnored var laneOwesRing = false
+    /// The files the lane has finished since it last ran dry, for the notification that tells about the stretch.
+    @ObservationIgnored var laneFinished: [LaneFile] = []
     /// Set when a failure that isn't the file's own stopped the lane: the number of foreground claims at that moment.
     @ObservationIgnored var watchedLanePausedAt: Int?
     @ObservationIgnored var foregroundClaims = 0
@@ -1369,6 +1374,8 @@ final class AppModel {
         self.appVisibilityModeRaw = visibility.rawValue
         applyAppVisibilityMode()
         self.playSoundWhenFinished = defaults.bool(.playSoundWhenFinished)
+        self.notifyWhenFinished = defaults.bool(.notifyWhenFinished)
+        self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
         self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
@@ -1655,6 +1662,9 @@ final class AppModel {
     }
     /// Tells about the prompt in a notification when the window can't show it; nil unless the launch watches for meetings for real.
     @ObservationIgnored var meetingNotifier: MeetingNotifier?
+    @ObservationIgnored var finishedNotifier: FinishedNotifier?
+    /// How each job of the batch run under way ended, true for done; the run's notification counts these and not what an earlier run left.
+    @ObservationIgnored var batchRunOutcomes: [BatchJob.ID: Bool] = [:]
     /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
     var meetingAutoRecord: Bool = SettingKey.meetingAutoRecord.defaultBool { didSet { defaults.set(meetingAutoRecord, for: .meetingAutoRecord) } }

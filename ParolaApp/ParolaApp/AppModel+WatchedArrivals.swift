@@ -496,7 +496,7 @@ extension AppModel {
     func visibleArrivalLanded(_ arrival: WatchedArrival, landing: RunLanding, saving: Task<LibraryEntry, any Error>) {
         guard visibleArrivalID == arrival.id else { return }
         visibleArrivalID = nil
-        holdUntilSaved(arrival, landing, Task { _ = try await saving.value }, ringsWhenDry: false, install: derivedArtifactsGeneration)
+        holdUntilSaved(arrival, landing, Task<LibraryEntry?, any Error> { try await saving.value }, ringsWhenDry: false, install: derivedArtifactsGeneration)
     }
 
     /// The window's run of an arrival finished after the user moved on: it lands like one out of sight.
@@ -545,12 +545,15 @@ extension AppModel {
     }
 
     /// A folder that keeps nothing in the library exports the transcript instead, and saves it anyway when no export lands.
-    private func landWatched(_ landing: RunLanding) -> Task<Void, any Error> {
+    private func landWatched(_ landing: RunLanding) -> Task<LibraryEntry?, any Error> {
         guard let options = landing.watchedOptions, !options.keepsTranscriptInLibrary else {
             let saving = land(landing)
-            return Task { _ = try await saving.value }
+            return Task { try await saving.value }
         }
-        return Task { [weak self] in try await self?.exportWithoutLibrary(landing, options) }
+        return Task { [weak self] in
+            try await self?.exportWithoutLibrary(landing, options)
+            return nil
+        }
     }
 
     private func exportWithoutLibrary(_ landing: RunLanding, _ options: WatchedFolderOptions) async throws {
@@ -576,20 +579,23 @@ extension AppModel {
 
     /// The file stays in the line until its entry is saved: a quit during the copy runs it again, a failed save hands it back.
     private func holdUntilSaved(
-        _ arrival: WatchedArrival, _ landing: RunLanding, _ saving: Task<Void, any Error>,
+        _ arrival: WatchedArrival, _ landing: RunLanding, _ saving: Task<LibraryEntry?, any Error>,
         ringsWhenDry: Bool, install: Int? = nil
     ) {
         guard let index = watchedArrivals.firstIndex(where: { $0.id == arrival.id }) else { return }
         watchedArrivals[index].isLanding = true
         Task { [weak self] in
             do {
-                _ = try await saving.value
+                let landed = try await saving.value
                 guard let self else { return }
                 watchedArrivals.removeAll { $0.id == arrival.id }
-                if ringsWhenDry { laneOwesRing = true }
+                if ringsWhenDry {
+                    laneOwesRing = true
+                    laneFinished.append(LaneFile(entry: landed, seconds: landed?.durationSeconds ?? landing.transcript.durationSeconds ?? 0))
+                }
                 if laneOwesRing, watchedArrivals.isEmpty {
                     laneOwesRing = false
-                    playCompletionSound()
+                    runFinished(finishedLaneRun())
                 }
                 pumpWatchedLane()
             } catch {

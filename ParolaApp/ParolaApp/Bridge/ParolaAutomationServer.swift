@@ -633,6 +633,8 @@ final class ParolaAutomationServer {
             "retranscribing": .bool(model.retranscribeRequest != nil),
             "appVisibilityMode": .string(model.appVisibilityMode.rawValue),
             "playSoundWhenFinished": .bool(model.playSoundWhenFinished),
+            "notifyWhenFinished": .bool(model.notifyWhenFinished),
+            "notifyWhenFinishedMinutes": .int(model.notifyWhenFinishedMinutes),
             "models": .object(["resident": .array(residentModels.map { .string($0) })]),
             "readAloud": Self.readAloudState(model),
         ])

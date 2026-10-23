@@ -14,6 +14,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case customSummaryPrompt
     case openEntriesInNewWindow
     case playSoundWhenFinished
+    case notifyWhenFinished
+    case notifyWhenFinishedMinutes
     case appVisibilityMode
     case duplicateImportPolicy
 
@@ -220,6 +222,9 @@ extension SettingKey {
         case .customSummaryPrompt: .string("", .pane(.general)) { $0.customSummaryPrompt = try $1.settingString() }
         case .openEntriesInNewWindow: .bool(false, .pane(.general)) { $0.openEntriesInNewWindow = try $1.settingBool() }
         case .playSoundWhenFinished: .bool(false, .pane(.general)) { $0.playSoundWhenFinished = try $1.settingBool() }
+        case .notifyWhenFinished: .bool(true, .pane(.general)) { $0.notifyWhenFinished = try $1.settingBool() }
+        case .notifyWhenFinishedMinutes:
+            .int(5, .pane(.general)) { $0.notifyWhenFinishedMinutes = try $1.settingInt(oneOf: AppModel.notifyMinuteChoices) }
         case .appVisibilityMode:
             .string(AppVisibilityMode.dockAndMenuBar.rawValue, .pane(.general)) { $0.appVisibilityMode = try $1.settingChoice(AppVisibilityMode.self) }
         case .duplicateImportPolicy:
