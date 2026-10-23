@@ -62,6 +62,13 @@ export const credits: Record<"en" | "it", Credit[]> = {
       href: "https://github.com/yt-dlp/yt-dlp",
     },
     {
+      before: "Runs the scripts",
+      mark: "YouTube pages",
+      after: " need, so yt-dlp can read their audio.",
+      name: "Deno",
+      href: "https://github.com/denoland/deno",
+    },
+    {
       before: "Translates a finished transcript",
       mark: "on device",
       after: ", into the languages your Mac offers.",
@@ -137,6 +144,13 @@ export const credits: Record<"en" | "it", Credit[]> = {
       after: " che incolli, da YouTube e da molti altri siti.",
       name: "yt-dlp",
       href: "https://github.com/yt-dlp/yt-dlp",
+    },
+    {
+      before: "Esegue gli script che servono alle",
+      mark: "pagine di YouTube",
+      after: ", così yt-dlp può leggerne l’audio.",
+      name: "Deno",
+      href: "https://github.com/denoland/deno",
     },
     {
       before: "Traduce una trascrizione finita",

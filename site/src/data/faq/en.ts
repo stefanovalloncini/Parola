@@ -69,7 +69,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Parola uses yt-dlp to download the audio, then transcribes it on your Mac. If yt-dlp isn’t installed, Parola offers to install it with Homebrew.",
+          "Parola downloads the audio and transcribes it on your Mac. A link straight to an audio or video file works right away. For YouTube and other sites, Parola asks once to download two free tools, yt-dlp and Deno, from their GitHub pages. If you already have yt-dlp from Homebrew, Parola uses that.",
         ],
       },
     ],

@@ -69,7 +69,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Parola usa yt-dlp per scaricare l’audio, poi lo trascrive sul tuo Mac. Se yt-dlp non è installato, Parola propone di installarlo con Homebrew.",
+          "Parola scarica l’audio e lo trascrive sul tuo Mac. Un link diretto a un file audio o video funziona subito. Per YouTube e gli altri siti, Parola chiede una volta di scaricare due strumenti gratuiti, yt-dlp e Deno, dalle loro pagine GitHub. Se hai già yt-dlp da Homebrew, Parola usa quello.",
         ],
       },
     ],
