@@ -632,7 +632,7 @@ extension AppModel {
     nonisolated static func stopsWatchedLane(_ error: any Error) -> Bool {
         if offlineMessage(for: error) != nil { return true }
         switch error as? ParolaError {
-        case .modelNotFound, .unknownModel, .policyRestricted, .featureDisabled, .modelDownloadFailed,
+        case .modelNotFound, .unknownModel, .policyRestricted, .featureDisabled, .modelDownloadFailed, .notEnoughDiskSpace,
              .modelChecksumMismatch, .engineLoadFailed, .engineNotRegistered, .unsupportedForEngine, .invalidLanguage:
             return true
         default:

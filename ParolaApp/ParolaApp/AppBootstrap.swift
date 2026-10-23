@@ -29,6 +29,8 @@ struct AppBootstrap: @unchecked Sendable {
     let linkToolsFolder: LinkToolsFolder
     /// A sandbox that acts like a Mac without Homebrew, and still checks for tool updates the way a launch does.
     let parolaOnlyLinkTools: Bool
+    /// Test mode only: stands in for the free bytes on the models folder's disk.
+    let freeSpace: Int64?
 
     init(
         mode: Mode,
@@ -47,7 +49,8 @@ struct AppBootstrap: @unchecked Sendable {
         deliverySecrets: (any SecretStore)? = nil,
         linkFetcher: (any LinkFetcher)? = nil,
         linkToolsFolder: LinkToolsFolder = .standard,
-        parolaOnlyLinkTools: Bool = false
+        parolaOnlyLinkTools: Bool = false,
+        freeSpace: Int64? = nil
     ) {
         self.mode = mode
         self.library = library
@@ -66,6 +69,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.linkFetcher = linkFetcher
         self.linkToolsFolder = linkToolsFolder
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
+        self.freeSpace = freeSpace
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -96,7 +100,8 @@ struct AppBootstrap: @unchecked Sendable {
             },
             showsIntroduction: args.contains("--show-introduction"),
             asksAutomationConsent: args.contains("--ask-automation-consent"),
-            parolaOnlyLinkTools: map["--link-tools"] == "parola-only"
+            parolaOnlyLinkTools: map["--link-tools"] == "parola-only",
+            freeSpace: map["--test-free-space"].flatMap { Int64($0) }
         )
         #else
         return nil

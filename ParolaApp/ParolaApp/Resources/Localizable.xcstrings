@@ -342,6 +342,17 @@
         }
       }
     },
+    "%@ needs %@ of disk space plus %@ to spare, and “%@” has %@ free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ richiede %@ di spazio su disco più %@ di margine, mentre “%@” ha %@ disponibili."
+          }
+        }
+      }
+    },
     "%@ of %@": {
       "extractionState": "manual",
       "localizations": {
@@ -349,6 +360,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ di %@"
+          }
+        }
+      }
+    },
+    "%@ on “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ su “%@”"
           }
         }
       }
@@ -4233,6 +4255,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profondità della cartella"
+          }
+        }
+      }
+    },
+    "Free space:": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio libero:"
+          }
+        }
+      }
+    },
+    "Free up some space or choose another models folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libera spazio o scegli un'altra cartella per i modelli."
           }
         }
       }

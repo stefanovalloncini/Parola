@@ -34,6 +34,17 @@
         }
       }
     },
+    "%@ needs %@ of disk space plus %@ to spare, and “%@” has %@ free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ richiede %@ di spazio su disco più %@ di margine, mentre “%@” ha %@ disponibili."
+          }
+        }
+      }
+    },
     "%@ request failed (HTTP %lld).": {
       "extractionState": "manual",
       "localizations": {
@@ -524,6 +535,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trova e sostituisci"
+          }
+        }
+      }
+    },
+    "Free up some space and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libera spazio e riprova."
           }
         }
       }

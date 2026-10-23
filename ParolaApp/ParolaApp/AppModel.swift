@@ -2697,6 +2697,8 @@ final class AppModel {
     // MARK: - Model list
 
     var modelSizes: [String: Int64] = [:]
+    /// Room left where the models folder lives, read with each model scan; nil until it has been read.
+    var modelsDiskSpace: DiskSpace?
     var supersededCopies: [SupersededCopy] = []
     @ObservationIgnored var supersededCopiesTask: Task<Void, Never>?
     var modelsBeingDeleted: Set<String> = []
@@ -2743,6 +2745,7 @@ final class AppModel {
             selectedModel = corrected
         }
         refreshModelSizes()
+        refreshModelsDiskSpace()
         refreshSupersededCopies()
     }
 
@@ -2772,6 +2775,14 @@ final class AppModel {
 
     nonisolated static func selectableModelNames(_ models: [ModelInfo]) -> [String] {
         selectableModels(models).map(\.name)
+    }
+
+    func refreshModelsDiskSpace() {
+        let store = self.store
+        Task { [weak self] in
+            guard let space = try? await AppModel.offMainIO(qos: .utility, { store.diskSpace() }) else { return }
+            self?.modelsDiskSpace = space
+        }
     }
 
     func refreshModelSizes() {
@@ -3842,8 +3853,12 @@ final class AppModel {
     }
 
     nonisolated static func downloadFailureMessage(for error: Error, bundle: Bundle = .main) -> String {
-        if case ParolaError.modelDownloadFailed = error { return FailureText.message(for: error, bundle: bundle) }
-        return String(localized: "Download failed: \(FailureText.message(for: error, bundle: bundle))", bundle: bundle)
+        switch error {
+        case ParolaError.modelDownloadFailed, ParolaError.notEnoughDiskSpace:
+            return FailureText.message(for: error, bundle: bundle)
+        default:
+            return String(localized: "Download failed: \(FailureText.message(for: error, bundle: bundle))", bundle: bundle)
+        }
     }
 
     nonisolated static func unsupportedURLMessage(bundle: Bundle = .main) -> String {

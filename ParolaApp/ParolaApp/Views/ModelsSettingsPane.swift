@@ -113,6 +113,7 @@ struct ModelsSettingsPane: View {
     private var usageCard: some View {
         Section {
             StorageRow()
+            freeSpaceRow
             modelsUsageRow
             voicesUsageRow
             libraryUsageRow
@@ -123,6 +124,19 @@ struct ModelsSettingsPane: View {
                 modelError(error)
             }
         }
+    }
+
+    @ViewBuilder
+    private var freeSpaceRow: some View {
+        if let space = model.modelsDiskSpace {
+            UsageRow(icon: "internaldrive", label: "Free space:", value: Self.freeSpaceText(space))
+        }
+    }
+
+    static func freeSpaceText(_ space: DiskSpace) -> String {
+        let size = AppFormat.byteSize(space.freeBytes)
+        guard !space.volumeName.isEmpty else { return size }
+        return String(localized: "\(size) on “\(space.volumeName)”")
     }
 
     @ViewBuilder

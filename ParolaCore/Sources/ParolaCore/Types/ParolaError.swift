@@ -6,6 +6,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
     case policyRestricted(String)
     case featureDisabled(ParolaFeature)
     case modelDownloadFailed(String, underlying: String)
+    /// `neededBytes` includes the spare room a download leaves; nothing was fetched or created.
+    case notEnoughDiskSpace(model: String, neededBytes: Int64, freeBytes: Int64, volume: String)
     case modelChecksumMismatch(file: String, expected: String, got: String)
     case audioLoadFailed(URL, underlying: String)
     /// Nothing at the path: deleted, moved, or on a volume that isn't mounted right now.
@@ -44,6 +46,11 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "\(feature.displayName) is disabled in this deployment."
         case .modelDownloadFailed(let name, let underlying):
             return "Failed to download model \(name): \(underlying)"
+        case .notEnoughDiskSpace(let model, let neededBytes, let freeBytes, let volume):
+            let spare = ModelStore.spareDiskBytes
+            return "\(model) needs \(Self.fileSize(neededBytes - spare)) of disk space plus \(Self.fileSize(spare)) to spare, "
+                + "and \u{201C}\(volume)\u{201D} has \(Self.fileSize(freeBytes)) free. "
+                + "Free up some space or choose another models folder."
         case .modelChecksumMismatch(let file, let expected, let got):
             return "Checksum mismatch for \(file): expected \(expected), got \(got)"
         case .audioLoadFailed(let url, let underlying):
@@ -75,6 +82,10 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
 
     public var errorDescription: String? { description }
 
+    private static func fileSize(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     /// Sanitized rendering for diagnostics. Drops every associated value that
     /// could carry a path, a file name, or a laundered `localizedDescription`;
     /// echoes only values that pass an allowlist check.
@@ -90,6 +101,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "ParolaError.featureDisabled(\(feature.rawValue))"
         case .modelDownloadFailed(let name, _):
             return "ParolaError.modelDownloadFailed(\(LogAllowlist.modelID(name)))"
+        case .notEnoughDiskSpace:
+            return "ParolaError.notEnoughDiskSpace"
         case .modelChecksumMismatch:
             return "ParolaError.modelChecksumMismatch"
         case .audioLoadFailed:

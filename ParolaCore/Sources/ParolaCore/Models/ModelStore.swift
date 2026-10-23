@@ -41,9 +41,19 @@ public final class ModelStore: Sendable {
     /// app writes it from `--models=` so a sandboxed launch never reads the real model store.
     public nonisolated(unsafe) static var sharedDirectoryOverride: URL?
 
-    public static let shared = ModelStore(modelsDirectory: sharedDirectoryOverride)
+    /// Set before the first `shared` access to replace the disk-space reading; the app writes it from `--test-free-space=`.
+    public nonisolated(unsafe) static var sharedFreeSpaceOverride: Int64?
+
+    public static let shared = ModelStore(
+        modelsDirectory: sharedDirectoryOverride,
+        diskSpace: sharedFreeSpaceOverride.map { DiskSpace.fixed($0) } ?? DiskSpace.reading
+    )
+
+    /// A download needs this much beyond the model's own size, so the next recording is not cut short.
+    public static let spareDiskBytes: Int64 = 1_000_000_000
 
     private let modelsDirectory: URL
+    private let readDiskSpace: @Sendable (URL) -> DiskSpace?
     private let managedConfiguration: ManagedConfiguration
     private let downloadGate = DownloadGate()
     private let cachedScanState = OSAllocatedUnfairLock<CachedScan?>(initialState: nil)
@@ -81,9 +91,11 @@ public final class ModelStore: Sendable {
         modelsDirectory: URL? = nil,
         defaults: UserDefaults = .standard,
         sharedOverrideFile: URL = ModelStore.sharedOverrideFileURL,
-        managedConfiguration: ManagedConfiguration = .shared
+        managedConfiguration: ManagedConfiguration = .shared,
+        diskSpace: @escaping @Sendable (URL) -> DiskSpace? = DiskSpace.reading
     ) {
         self.managedConfiguration = managedConfiguration
+        self.readDiskSpace = diskSpace
         self.modelsDirectory = modelsDirectory
             ?? Self.configuredDirectory(defaults: defaults, sharedOverrideFile: sharedOverrideFile)
         do {
@@ -149,6 +161,11 @@ public final class ModelStore: Sendable {
     }
 
     public var directory: URL { modelsDirectory }
+
+    /// Free room on the models folder's volume. It counts purgeable space, which takes tens of milliseconds, so keep it off the main thread.
+    public func diskSpace() -> DiskSpace? {
+        readDiskSpace(modelsDirectory)
+    }
 
     /// Returns the on-disk path for a model variant. Looks up the catalog to find the
     /// canonical repo + subpath; falls back to the legacy WhisperKit path for unknown variants.
@@ -502,6 +519,7 @@ public final class ModelStore: Sendable {
             ParolaLog.error(.models, "unknown model \(ModelToken(variant))")
             throw ParolaError.unknownModel(variant, suggestion: suggestion.id)
         }
+        try checkRoomForDownload(variant: variant)
         return try await downloadGate.serialized(variant) {
             ParolaLog.info(
                 .models,
@@ -515,6 +533,21 @@ public final class ModelStore: Sendable {
                 urlSession: urlSession
             )
         }
+    }
+
+    /// Refuses before anything is fetched or created: only the bytes the install folder doesn't hold yet count, plus the spare.
+    private func checkRoomForDownload(variant: String) throws {
+        guard let entry = ModelCatalog.variant(id: variant), entry.sizeBytes > 0 else { return }
+        let held = Int64(sizeOnDisk(at: installedURL(for: entry.downloadSource)) ?? 0)
+        let needed = max(0, entry.sizeBytes - held) + Self.spareDiskBytes
+        guard let space = diskSpace(), space.freeBytes < needed else { return }
+        ParolaLog.notice(
+            .models, "download refused for lack of room",
+            [.model: .safe(ModelToken(variant)), .bytes: .bytes(space.freeBytes)]
+        )
+        throw ParolaError.notEnoughDiskSpace(
+            model: entry.displayName, neededBytes: needed, freeBytes: space.freeBytes, volume: space.volumeName
+        )
     }
 
     private static func catalogSizeFields(_ variant: String) -> [LogField: LogValue] {

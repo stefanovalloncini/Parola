@@ -88,6 +88,17 @@ enum FailureText {
             return String(localized: "\(featureName(feature, bundle: bundle)) is disabled in this deployment.", bundle: bundle)
         case .modelDownloadFailed(let name, let underlying):
             return String(localized: "Failed to download model \(name): \(underlying)", bundle: bundle)
+        case .notEnoughDiskSpace(let model, let neededBytes, let freeBytes, let volume):
+            let spare = ModelStore.spareDiskBytes
+            let sizes = String(
+                localized: "\(model) needs \(AppFormat.byteSize(neededBytes - spare)) of disk space plus \(AppFormat.byteSize(spare)) to spare, and “\(volume)” has \(AppFormat.byteSize(freeBytes)) free.",
+                bundle: bundle
+            )
+            #if os(macOS)
+            return sizes + " " + String(localized: "Free up some space or choose another models folder.", bundle: bundle)
+            #else
+            return sizes + " " + String(localized: "Free up some space and try again.", bundle: bundle)
+            #endif
         case .modelChecksumMismatch:
             return String(localized: "A downloaded file failed its integrity check. Download the model again.", bundle: bundle)
         case .audioLoadFailed(let url, let underlying):
