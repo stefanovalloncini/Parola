@@ -23,7 +23,7 @@ extension AppModel {
     }
 
     /// A call in progress records the app that holds it; a browser call records the whole mix, because a browser's call audio plays from helpers the taps' bundle match misses. A name with no call behind it keeps its vendor's IDs.
-    func startMeetingRecording(appName: String) {
+    func startMeetingRecording(appName: String, automatically: Bool = false) {
         let call = meetingDetector.call(named: appName)
         let bundleIDs: Set<String>
         if let call {
@@ -34,17 +34,45 @@ extension AppModel {
         if meetingCaptureAppOnly { pendingCaptureBundleIDs = bundleIDs }
         pendingSourceAppBundleID = installedBundleID(call.map { [$0.bundleID] } ?? bundleIDs)
         pendingCallApp = call?.bundleID
+        pendingAutoRecordCall = automatically ? appName : nil
         meetingDetectedApp = nil
         pendingRecordingCategory = .meeting
         startRecording(source: .systemAudio)
     }
 
-    /// A call began in `appName`; it is offered, unless that would stomp work in flight.
+    /// A call began in `appName`: recorded at once when auto-record is on, else offered, unless that would stomp work in flight.
     func meetingCallStarted(_ appName: String) {
         detectedMeetingAppName = appName
+        if meetingAutoRecord {
+            if canRecordCallAutomatically { startMeetingRecording(appName: appName, automatically: true) }
+            return
+        }
         // A presented alert's title never updates, so keep the first prompt — accept
         // and decline must act on the app name the user is actually reading.
         if meetingPromptMayShow, meetingDetectedApp == nil { meetingDetectedApp = appName }
+    }
+
+    /// A file transcription in progress doesn't stop it, since Record stops that run and queues it again; a take, a take's run or a prompt does.
+    private var canRecordCallAutomatically: Bool {
+        !takeIsRunning && takeRun == nil && meetingDetectedApp == nil && !recordingActive && !quitPending
+    }
+
+    /// A take a call started without asking says so once its capture is up or it failed to begin, and takes the notice back when it ends.
+    func callTakeChanged(from old: RecordingSession?) {
+        guard let auto = autoRecordedTake else { return }
+        guard let session = recording, session.takeID == auto.takeID else {
+            if old?.takeID == auto.takeID { meetingNotifier?.callRecordingEnded() }
+            return
+        }
+        switch session.state {
+        case .recording where old?.isArming == true:
+            meetingNotifier?.callRecordingStarted(takeID: auto.takeID, callName: auto.callName)
+        case .failed(let message) where session.failedWhile == .starting && old?.failureMessage == nil:
+            meetingNotifier?.callRecordingFailed(message)
+        default:
+            break
+        }
+        if !session.isCapturing { meetingNotifier?.callRecordingEnded() }
     }
 
     /// A call that ended no longer offers its meeting in the Record menu or the menu bar, and its prompt goes, unsnoozed.

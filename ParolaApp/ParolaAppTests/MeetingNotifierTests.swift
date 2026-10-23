@@ -13,6 +13,7 @@ private final class FakeNotificationCenter: MeetingNotificationCenter {
     var statusReads = 0
     var asks = 0
     var registered: [UNNotificationCategory] = []
+    var registerCalls = 0
     var posted: [UNNotificationRequest] = []
     var withdrawn: [String] = []
     private var heldAnswer: CheckedContinuation<Void, Never>?
@@ -23,8 +24,9 @@ private final class FakeNotificationCenter: MeetingNotificationCenter {
         self.grants = grants
     }
 
-    func register(_ category: UNNotificationCategory, delegate: any UNUserNotificationCenterDelegate) {
-        registered.append(category)
+    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate) {
+        registerCalls += 1
+        registered.append(contentsOf: categories)
     }
 
     func authorizationStatus() async -> UNAuthorizationStatus {
@@ -98,8 +100,8 @@ struct MeetingNotifierTests {
         return try #require(Bundle(path: path))
     }
 
-    @Test("binding registers Record Meeting and Not Now, and clears a notification an earlier launch left")
-    func bindRegistersTheCategory() {
+    @Test("binding registers every category in one call, and clears a notification an earlier launch left")
+    func bindRegistersTheCategories() {
         let center = FakeNotificationCenter()
         let model = makeRecordingModel("meeting-notifier-bind")
         let notifier = MeetingNotifier(center: center, promptInView: { false })
@@ -107,11 +109,14 @@ struct MeetingNotifierTests {
         notifier.bind(model)
 
         #expect(model.meetingNotifier === notifier)
-        #expect(center.registered.map(\.identifier) == [MeetingNotifier.categoryID])
+        #expect(center.registerCalls == 1)
+        #expect(center.registered.map(\.identifier) == [MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID])
         #expect(center.registered.first?.actions.map(\.title) == ["Record Meeting", "Not Now"])
         #expect(center.registered.first?.actions.first?.options.contains(.foreground) == false)
         #expect(center.registered.first?.actions.last?.options.contains(.foreground) == false)
-        #expect(center.withdrawn == [MeetingNotifier.requestID])
+        #expect(center.registered.last?.actions.map(\.title) == ["Stop Recording"])
+        #expect(center.registered.last?.actions.first?.options.contains(.foreground) == false)
+        #expect(center.withdrawn == [MeetingNotifier.requestID, MeetingNotifier.startedRequestID])
     }
 
     @Test("a prompt raised while the main window is key posts nothing and asks nothing")
@@ -377,6 +382,79 @@ struct MeetingNotifierTests {
         #expect(makeRecordingModel("meeting-notifier-none").meetingNotifier == nil)
     }
 
+    /// A capture that meters as it starts, so a take on it records at once.
+    private func meteredCapture(_ model: AppModel) throws {
+        try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
+        let file = try makeTakeWAV("notifier", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
+        model.takeCaptureOverride = { _ in DeletingCapture(file: file) }
+    }
+
+    @Test("a take a call started tells so once its capture is up, and its Stop never acts on another take")
+    func autoStartedTakeIsAnnounced() async throws {
+        let rig = rig("auto-start")
+        try meteredCapture(rig.model)
+        rig.model.meetingAutoRecord = true
+
+        rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID } }
+
+        #expect(posted)
+        let request = try #require(rig.center.posted.first { $0.identifier == MeetingNotifier.startedRequestID })
+        let take = try #require(rig.model.activeTake?.id)
+        #expect(request.content.title == "Recording started")
+        #expect(request.content.body == "Parola is recording the Zoom call.")
+        #expect(request.content.categoryIdentifier == MeetingNotifier.startedCategoryID)
+        #expect(request.content.userInfo[MeetingNotifier.takeKey] as? Int == take)
+        #expect(rig.notifier.postedStartedTake == take)
+
+        rig.notifier.respond(to: MeetingNotifier.stopActionID, take: take + 1)
+        #expect(rig.model.takeIsRunning, "a Stop posted for another take leaves this one running")
+
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+        #expect(rig.center.withdrawn.contains(MeetingNotifier.startedRequestID), "the notice goes when its take does")
+        #expect(rig.notifier.postedStartedTake == nil)
+    }
+
+    @Test("a browser call is named as the place in the started notice, and no notice comes while the window is key")
+    func startedNoticeWordsAndWindow() async throws {
+        let rig = rig("auto-start-browser")
+        try meteredCapture(rig.model)
+        rig.model.meetingAutoRecord = true
+        rig.model.meetingDetector.simulateStart(bundleID: "com.google.Chrome", host: nil)
+        let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID } }
+        #expect(posted)
+        #expect(rig.center.posted.last?.content.body == "Parola is recording the call in Chrome.")
+        await rig.model.discardTake()
+        await waitUntil { !rig.model.recordingActive }
+
+        let seen = self.rig("auto-start-seen", inView: true)
+        try meteredCapture(seen.model)
+        seen.model.meetingAutoRecord = true
+        seen.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        await waitUntil { seen.model.recording?.state == .recording }
+        await settle()
+        #expect(seen.center.posted.isEmpty)
+        await seen.model.discardTake()
+        await waitUntil { !seen.model.recordingActive }
+    }
+
+    @Test("a take a call could not start says why in a notification of its own")
+    func failedStartIsAnnounced() async {
+        let rig = rig("auto-start-failed")
+        rig.model.takeCaptureOverride = { _ in FailingCapture() }
+        rig.model.meetingAutoRecord = true
+
+        rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        let posted = await waitUntil { rig.center.posted.contains { $0.identifier == MeetingNotifier.failedRequestID } }
+
+        #expect(posted)
+        let request = rig.center.posted.first { $0.identifier == MeetingNotifier.failedRequestID }
+        #expect(request?.content.title == "Couldn't record the call")
+        #expect(request?.content.body == rig.model.recording?.failureMessage)
+        #expect(!rig.center.posted.contains { $0.identifier == MeetingNotifier.startedRequestID })
+    }
+
     @Test("the notification and its buttons read in Italian")
     func italianCopy() throws {
         let bundle = try italianBundle()
@@ -388,4 +466,10 @@ struct MeetingNotifierTests {
         #expect(category.actions.map(\.title) == ["Registra riunione", "Non ora"])
         #expect(MeetingNotifier.request(for: "Chrome", bundle: bundle).content.title == "È iniziata una chiamata in Chrome")
     }
+}
+
+private struct FailingCapture: LiveAudioSource {
+    func start() async throws { throw SystemAudioDidNotStart() }
+    func prepare() async throws -> URL { throw SystemAudioDidNotStart() }
+    func cancel() async {}
 }

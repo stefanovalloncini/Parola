@@ -4,7 +4,7 @@ import UserNotifications
 /// What a meeting's notification needs of the notification center; a test stands in for the system's.
 @MainActor
 protocol MeetingNotificationCenter: AnyObject {
-    func register(_ category: UNNotificationCategory, delegate: any UNUserNotificationCenterDelegate)
+    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate)
     func authorizationStatus() async -> UNAuthorizationStatus
     func requestAuthorization() async -> Bool
     func post(_ request: UNNotificationRequest)
@@ -14,9 +14,9 @@ protocol MeetingNotificationCenter: AnyObject {
 /// The system's notification center, which only a launch that watches for meetings for real reaches.
 @MainActor
 final class SystemMeetingNotificationCenter: MeetingNotificationCenter {
-    func register(_ category: UNNotificationCategory, delegate: any UNUserNotificationCenterDelegate) {
+    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate) {
         let center = UNUserNotificationCenter.current()
-        center.setNotificationCategories([category])
+        center.setNotificationCategories(Set(categories))
         center.delegate = delegate
     }
 
@@ -39,7 +39,7 @@ final class SystemMeetingNotificationCenter: MeetingNotificationCenter {
     }
 }
 
-/// The meeting prompt as a notification, for when Parola's window can't show it; its buttons answer as the prompt's do.
+/// The meeting prompt as a notification, for when Parola's window can't show it; its buttons answer as the prompt's do. It also tells about a take a call started without asking.
 @MainActor
 final class MeetingNotifier: NSObject {
     nonisolated static let categoryID = "app.parola.meeting"
@@ -48,14 +48,23 @@ final class MeetingNotifier: NSObject {
     nonisolated static let notNowActionID = "app.parola.meeting.notNow"
     nonisolated static let appKey = "meetingApp"
 
+    nonisolated static let startedCategoryID = "app.parola.meeting.started"
+    nonisolated static let startedRequestID = "app.parola.meeting.started.notice"
+    nonisolated static let failedRequestID = "app.parola.meeting.started.failed"
+    nonisolated static let stopActionID = "app.parola.meeting.stop"
+    nonisolated static let takeKey = "meetingTake"
+
     private weak var model: AppModel?
     private let center: any MeetingNotificationCenter
     private let promptInView: @MainActor () -> Bool
     private let bringForward: @MainActor (AppModel) -> Void
     private var askedForPermission = false
     private var posting: Task<Void, Never>?
+    private var postingStarted: Task<Void, Never>?
     /// The app whose notification is out.
     private(set) var postedApp: String?
+    /// The take whose "recording started" notification is out.
+    private(set) var postedStartedTake: Int?
 
     init(
         center: any MeetingNotificationCenter,
@@ -71,7 +80,7 @@ final class MeetingNotifier: NSObject {
     func bind(_ model: AppModel) {
         self.model = model
         model.meetingNotifier = self
-        center.register(Self.category(), delegate: self)
+        center.register(Self.categories(), delegate: self)
         withdraw()
         windowLostSight()
     }
@@ -82,12 +91,16 @@ final class MeetingNotifier: NSObject {
         posting = Task { [weak self] in await self?.post(app) }
     }
 
-    /// Takes the notification out of Notification Center, as a quit must: no prompt is left for its buttons to answer.
+    /// Takes every notification out of Notification Center, as a quit must: no prompt is left for its buttons to answer.
     func withdraw() {
         posting?.cancel()
         posting = nil
         postedApp = nil
+        postingStarted?.cancel()
+        postingStarted = nil
+        postedStartedTake = nil
         center.withdraw(Self.requestID)
+        center.withdraw(Self.startedRequestID)
     }
 
     func promptRaised(_ app: String) {
@@ -98,7 +111,10 @@ final class MeetingNotifier: NSObject {
 
     func promptLowered() {
         if postedApp != nil {
-            withdraw()
+            posting?.cancel()
+            posting = nil
+            postedApp = nil
+            center.withdraw(Self.requestID)
         } else {
             posting?.cancel()
             posting = nil
@@ -110,6 +126,37 @@ final class MeetingNotifier: NSObject {
         guard await mayPost(), !Task.isCancelled, model?.meetingDetectedApp == app else { return }
         center.post(Self.request(for: app))
         postedApp = app
+    }
+
+    /// A call started a take without asking; unless the window is showing it, a notification says so, with a way to stop it.
+    func callRecordingStarted(takeID: Int, callName: String) {
+        guard !promptInView() else { return }
+        postingStarted?.cancel()
+        postingStarted = Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, self.model?.activeTake?.id == takeID else { return }
+            self.center.post(Self.startedRequest(callName: callName, takeID: takeID))
+            self.postedStartedTake = takeID
+        }
+    }
+
+    /// The take a call started could not begin; the reason is the take's own.
+    func callRecordingFailed(_ message: String) {
+        Task { [weak self] in
+            guard let self, await self.mayPost() else { return }
+            self.center.post(Self.failedRequest(message: message))
+        }
+    }
+
+    func callRecordingEnded() {
+        postingStarted?.cancel()
+        postingStarted = nil
+        withdrawStarted()
+    }
+
+    private func withdrawStarted() {
+        guard postedStartedTake != nil else { return }
+        postedStartedTake = nil
+        center.withdraw(Self.startedRequestID)
     }
 
     /// Asked once, the first time there is something to post; an answer still pending posts nothing.
@@ -143,6 +190,20 @@ final class MeetingNotifier: NSObject {
         }
     }
 
+    /// Stop acts on the take the notification was posted for and on no later one.
+    func respond(to action: String, take: Int) {
+        guard let model else { return }
+        switch action {
+        case Self.stopActionID:
+            guard model.activeTake?.id == take, model.takeIsRunning else { return }
+            TakeRemote.stop(model)
+        case UNNotificationDefaultActionIdentifier:
+            bringForward(model)
+        default:
+            break
+        }
+    }
+
     nonisolated static func request(for app: String, bundle: Bundle = .main) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = AppModel.callStartedTitle(for: app, bundle: bundle)
@@ -153,6 +214,25 @@ final class MeetingNotifier: NSObject {
         return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
     }
 
+    nonisolated static func startedRequest(callName: String, takeID: Int, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Recording started", bundle: bundle)
+        content.body = MeetingDetector.isBrowserName(callName)
+            ? String(localized: "Parola is recording the call in \(callName).", bundle: bundle)
+            : String(localized: "Parola is recording the \(callName) call.", bundle: bundle)
+        content.categoryIdentifier = startedCategoryID
+        content.userInfo = [takeKey: takeID]
+        return UNNotificationRequest(identifier: startedRequestID, content: content, trigger: nil)
+    }
+
+    nonisolated static func failedRequest(message: String, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Couldn't record the call", bundle: bundle)
+        content.body = message
+        content.sound = .default
+        return UNNotificationRequest(identifier: failedRequestID, content: content, trigger: nil)
+    }
+
     /// No `.foreground`: Record starts the take in place, as the menu bar's Record does, instead of activating Parola.
     nonisolated static func category(bundle: Bundle = .main) -> UNNotificationCategory {
         let record = UNNotificationAction(
@@ -161,16 +241,35 @@ final class MeetingNotifier: NSObject {
         let notNow = UNNotificationAction(identifier: notNowActionID, title: String(localized: "Not Now", bundle: bundle), options: [])
         return UNNotificationCategory(identifier: categoryID, actions: [record, notNow], intentIdentifiers: [], options: [])
     }
+
+    nonisolated static func startedCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let stop = UNNotificationAction(identifier: stopActionID, title: String(localized: "Stop Recording", bundle: bundle), options: [])
+        return UNNotificationCategory(identifier: startedCategoryID, actions: [stop], intentIdentifiers: [], options: [])
+    }
+
+    /// Every category in one list: the center replaces what it had with whatever it is given last.
+    nonisolated static func categories(bundle: Bundle = .main) -> [UNNotificationCategory] {
+        [category(bundle: bundle), startedCategory(bundle: bundle)]
+    }
 }
 
 extension MeetingNotifier: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let request = response.notification.request
-        guard request.identifier == Self.requestID, let app = request.content.userInfo[Self.appKey] as? String else { return }
-        await respond(to: response.actionIdentifier, app: app)
+        let info = request.content.userInfo
+        switch request.content.categoryIdentifier {
+        case Self.categoryID:
+            guard request.identifier == Self.requestID, let app = info[Self.appKey] as? String else { return }
+            await respond(to: response.actionIdentifier, app: app)
+        case Self.startedCategoryID:
+            guard let take = info[Self.takeKey] as? Int else { return }
+            await respond(to: response.actionIdentifier, take: take)
+        default:
+            return
+        }
     }
 
-    /// Posted only when the window can't show the prompt, so it shows even while Parola is the app in front.
+    /// Posted only when the window can't show it, so it shows even while Parola is the app in front.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {

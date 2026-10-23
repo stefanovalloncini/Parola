@@ -30,6 +30,7 @@ enum SettingKey: String, CaseIterable, Sendable {
 
     // MARK: - Record Meetings
     case meetingDetectorEnabled
+    case meetingAutoRecord
     case meetingCaptureAppOnly
     case meetingRecordsMicrophone
 
@@ -233,6 +234,7 @@ extension SettingKey {
             model.defaults.set(try value.settingBool(), for: .meetingDetectorEnabled)
             if model.activeSideEffects.contains(.meetingDetector) { model.meetingDetector.reloadFromDefaults() }
         }
+        case .meetingAutoRecord: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoRecord = try $1.settingBool() }
         case .meetingCaptureAppOnly: .bool(false, .pane(.recordMeetings))
         case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.meetingRecordsMicrophone = try $1.settingBool() }
 

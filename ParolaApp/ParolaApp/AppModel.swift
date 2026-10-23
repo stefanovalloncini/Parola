@@ -247,6 +247,7 @@ final class AppModel {
             if let coveredTake = coveredNotice?.takeID, coveredTake == oldValue?.takeID, coveredTake != recording?.takeID { coveredNotice = nil }
             // A notice goes with its take's session; one about a take already let go stays while the next take records.
             if let noticeTake = exportNotice?.takeID, noticeTake == oldValue?.takeID, noticeTake != recording?.takeID { exportNotice = nil }
+            callTakeChanged(from: oldValue)
         }
     }
     /// The main window's sidebar, which a take folds away and gives back as it was.
@@ -1315,6 +1316,7 @@ final class AppModel {
         self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
         self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
         self.autostartSummary = defaults.bool(.autostartSummary)
+        self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
         self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.subtitleFPS = defaults.double(.subtitleFPS)
@@ -1645,6 +1647,7 @@ final class AppModel {
     @ObservationIgnored var meetingNotifier: MeetingNotifier?
     /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
+    var meetingAutoRecord: Bool = SettingKey.meetingAutoRecord.defaultBool { didSet { defaults.set(meetingAutoRecord, for: .meetingAutoRecord) } }
     var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
     /// A meeting take records your microphone too, as a second track beside the Mac audio.
     var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
@@ -1656,6 +1659,15 @@ final class AppModel {
     @ObservationIgnored var pendingSourceAppBundleID: String?
     /// The watched app whose call the next take is for.
     @ObservationIgnored var pendingCallApp: String?
+    /// The call the next take starts for without asking.
+    @ObservationIgnored var pendingAutoRecordCall: String?
+    /// The take a call started without asking and the call's name: its capture coming up is told in a notification.
+    @ObservationIgnored private(set) var autoRecordedTake: AutoRecordedTake?
+
+    struct AutoRecordedTake: Equatable {
+        let takeID: Int
+        let callName: String
+    }
     @ObservationIgnored var installedBundleID: @MainActor (Set<String>) -> String? = { SourceAppIcon.installedBundleID(among: $0) }
     /// Creating it watches nothing; only a launch with the meeting detector's side effect starts it listening.
     @ObservationIgnored lazy var meetingDetector: MeetingDetector = makeMeetingDetector()
@@ -3919,7 +3931,8 @@ final class AppModel {
             category: requestedCategory(for: source),
             captureTargets: pendingCaptureBundleIDs ?? [],
             sourceAppBundleID: sourceAppBundleID(for: source),
-            callApp: source == .systemAudio ? pendingCallApp : nil
+            callApp: source == .systemAudio ? pendingCallApp : nil,
+            autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil
         )
         forgetTakeRequest()
         if countIn > 0, overlayVisible {
@@ -3938,6 +3951,7 @@ final class AppModel {
         let captureTargets: Set<String>
         let sourceAppBundleID: String?
         let callApp: String?
+        let autoStartedFor: String?
     }
 
     /// The app a system-audio take is from: the meeting's own, or the one app its capture is limited to.
@@ -3954,6 +3968,7 @@ final class AppModel {
         pendingCaptureBundleIDs = nil
         pendingSourceAppBundleID = nil
         pendingCallApp = nil
+        pendingAutoRecordCall = nil
     }
 
     /// The category a take from `source` starts in: the one its Record asked for, or its source's own.
@@ -4232,6 +4247,7 @@ final class AppModel {
             callApp: request.callApp
         )
         activeTake = take
+        if let callName = request.autoStartedFor { autoRecordedTake = AutoRecordedTake(takeID: take.id, callName: callName) }
         // Words an earlier live take left behind would otherwise go into this take's checkpoint.
         liveSegments = []
         livePartialText = ""

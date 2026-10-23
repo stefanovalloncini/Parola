@@ -61,6 +61,7 @@ extension ParolaAutomationServer {
                     .init(name: "host", kind: .string(), required: false, summary: "With start in a browser: the front tab's host, which names the call (meet.google.com is Google Meet)"),
                     .init(name: "playing", kind: .boolean, required: false, summary: "With end: the app still plays sound, so the end is not quiet"),
                 ],
+                asksFirst: { args, model in (try? args.string("event")) == "start" && model.meetingAutoRecord ? .audio : nil },
                 handler: { args, ctx in
                     let bundleID = try args.string("bundleID")
                     let event = try args.string("event")

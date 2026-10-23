@@ -556,6 +556,17 @@
         }
       }
     },
+    "Asks to record when a call starts in a meeting app like Zoom, Teams or Slack, or in a browser. Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiede di registrare quando inizia una chiamata in un'app per riunioni come Zoom, Teams o Slack, o nel browser. Parola capisce che è iniziata una chiamata quando un'app tiene acceso il microfono e riproduce audio. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
     "Call started in %@": {
       "extractionState": "manual",
       "localizations": {
@@ -567,6 +578,105 @@
         }
       }
     },
+    "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cattura l'audio di una sola app. Lo usa una chiamata in un'app per riunioni quando è attivo “Registra solo l'audio dell'app della riunione”."
+          }
+        }
+      }
+    },
+    "Captures the system-wide audio mix. Every system audio recording uses it, except a call in a meeting app when “Record only the meeting app's audio” is on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cattura tutto l'audio di sistema. Lo usa ogni registrazione dell'audio di sistema, tranne una chiamata in un'app per riunioni quando è attivo “Registra solo l'audio dell'app della riunione”."
+          }
+        }
+      }
+    },
+    "Couldn't record the call": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile registrare la chiamata"
+          }
+        }
+      }
+    },
+    "Detect calls": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rileva le chiamate"
+          }
+        }
+      }
+    },
+    "If you join a call with your microphone off, Parola can't tell. Start the recording yourself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se entri in una chiamata con il microfono spento, Parola non può accorgersene. Avvia tu la registrazione."
+          }
+        }
+      }
+    },
+    "In a call": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In chiamata"
+          }
+        }
+      }
+    },
+    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia fuori dalla registrazione i suoni delle notifiche e le altre app. Non attivarlo se l'app della riunione riproduce l'audio tramite un processo di supporto che la registrazione potrebbe perdere. Le chiamate nel browser registrano sempre tutto l'audio del Mac."
+          }
+        }
+      }
+    },
+    "No app is using the microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna app sta usando il microfono."
+          }
+        }
+      }
+    },
+    "Not a meeting app": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è un'app per riunioni"
+          }
+        }
+      }
+    },
     "Offers to record when a call starts.": {
       "extractionState": "manual",
       "localizations": {
@@ -574,6 +684,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Propone di registrare quando inizia una chiamata."
+          }
+        }
+      }
+    },
+    "Parola is recording the %@ call.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta registrando la chiamata su %@."
+          }
+        }
+      }
+    },
+    "Parola is recording the call in %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta registrando la chiamata in %@."
+          }
+        }
+      }
+    },
+    "Parola records without asking and tells you with a notification.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola registra senza chiedere e te lo dice con una notifica."
           }
         }
       }
@@ -1178,6 +1321,17 @@
         }
       }
     },
+    "Recording started": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione avviata"
+          }
+        }
+      }
+    },
     "(recovered)": {
       "extractionState": "manual",
       "localizations": {
@@ -1185,6 +1339,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "(recuperata)"
+          }
+        }
+      }
+    },
+    "Start recording automatically when a call starts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia la registrazione quando inizia una chiamata"
           }
         }
       }
@@ -3078,17 +3243,6 @@
         }
       }
     },
-    "Auto-detect meeting apps": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rileva automaticamente le app di riunione"
-          }
-        }
-      }
-    },
     "Auto-export can't reach its folder. Choose it again in Settings › Auto-Export.": {
       "extractionState": "manual",
       "localizations": {
@@ -4518,17 +4672,6 @@
         }
       }
     },
-    "Captures a single app's audio. Used for a detected meeting when “Record only the meeting app's audio” is on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cattura l'audio di una sola app. Lo usa una riunione rilevata quando è attivo “Registra solo l'audio dell'app della riunione”."
-          }
-        }
-      }
-    },
     "Captures the start and end time of each word. Required for karaoke highlight.": {
       "extractionState": "manual",
       "localizations": {
@@ -4536,17 +4679,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cattura inizio e fine di ogni parola. Richiesto per il karaoke."
-          }
-        }
-      }
-    },
-    "Captures the system-wide audio mix. Every system audio recording uses it, except a detected meeting when “Record only the meeting app's audio” is on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cattura tutto l'audio di sistema. Lo usa ogni registrazione dell'audio di sistema, tranne una riunione rilevata quando è attivo “Registra solo l'audio dell'app della riunione”."
           }
         }
       }
@@ -9887,17 +10019,6 @@
         }
       }
     },
-    "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lascia fuori dalla registrazione i suoni delle notifiche e le altre app. Non attivarlo se l'app della riunione riproduce l'audio tramite un processo di supporto che la registrazione potrebbe perdere."
-          }
-        }
-      }
-    },
     "Length": {
       "extractionState": "manual",
       "localizations": {
@@ -12249,17 +12370,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offre di registrare l'audio di sistema quando si avvia Zoom, Teams, Webex o Meet."
-          }
-        }
-      }
-    },
-    "Offers to record system audio when you open or switch to a meeting app like Zoom, Teams, or Webex. Meetings in a browser aren't detected. Parola only looks at which apps are running, and nothing leaves your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Propone di registrare l'audio di sistema quando apri o passi a un'app per riunioni come Zoom, Teams o Webex. Le riunioni nel browser non vengono rilevate. Parola guarda solo quali app sono aperte, e nulla esce dal Mac."
           }
         }
       }
@@ -20922,6 +21032,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utente"
+          }
+        }
+      }
+    },
+    "Using the microphone now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora usano il microfono"
           }
         }
       }
