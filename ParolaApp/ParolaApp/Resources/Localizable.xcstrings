@@ -4182,6 +4182,28 @@
         }
       }
     },
+    "Do Not Move": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non spostare"
+          }
+        }
+      }
+    },
+    "Don't ask again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non chiedere più"
+          }
+        }
+      }
+    },
     "Enter the webhook address.": {
       "extractionState": "manual",
       "localizations": {
@@ -4376,6 +4398,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS non riesce a leggere questo tipo di file."
+          }
+        }
+      }
+    },
+    "Move Parola to your Applications folder?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuoi spostare Parola nella cartella Applicazioni?"
+          }
+        }
+      }
+    },
+    "Move to Applications": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta in Applicazioni"
           }
         }
       }
@@ -4600,6 +4644,17 @@
         }
       }
     },
+    "Parola couldn't move itself to Applications": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a spostarsi in Applicazioni"
+          }
+        }
+      }
+    },
     "Parola couldn't reach %@. %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4607,6 +4662,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non raggiunge %@. %@"
+          }
+        }
+      }
+    },
+    "Parola is running from outside Applications. If you move it there, it keeps the permissions you give it and can install updates.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola è in esecuzione fuori da Applicazioni. Se la sposti lì, mantiene i permessi che le dai e può installare gli aggiornamenti."
+          }
+        }
+      }
+    },
+    "Parola keeps running from where it is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola resta in esecuzione dove si trova."
           }
         }
       }
@@ -18785,6 +18862,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "La connessione non è riuscita."
+          }
+        }
+      }
+    },
+    "The copy already in Applications goes to the Trash.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La copia già presente in Applicazioni va nel Cestino."
           }
         }
       }

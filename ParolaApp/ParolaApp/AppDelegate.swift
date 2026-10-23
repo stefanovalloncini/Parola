@@ -131,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             SparkleUpdater.shared.start()
         }
+        if let model { Task { @MainActor in MoveToApplications.offerIfWanted(model: model) } }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
