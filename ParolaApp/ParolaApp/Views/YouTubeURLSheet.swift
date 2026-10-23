@@ -45,6 +45,20 @@ struct YouTubeURLSheet: View {
                         .axLeaf("YouTube.Text.URLError")
                 }
 
+                if let newest = matches.first {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+                        Text("You transcribed this link on \(LinkSearchPage.dateText(newest.createdAt)).")
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .axLeaf("YouTube.Text.Duplicate")
+                        Spacer(minLength: 0)
+                        Button("Open") { model.openLinkSheetMatch(newest) }
+                            .controlSize(.small)
+                            .axLeaf("YouTube.Button.OpenDuplicate")
+                    }
+                }
+
                 if needsTools {
                     LinkToolsSetupCard()
                 }
@@ -67,11 +81,17 @@ struct YouTubeURLSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .axLeaf("YouTube.Button.Cancel")
 
-            Button("Transcribe") { submit(prefersExistingSubs: false) }
-                .sheetPrimaryAction()
-                .keyboardShortcut(.defaultAction)
-                .disabled(disabled || needsTools)
-                .axLeaf("YouTube.Button.Transcribe")
+            Button { submit(prefersExistingSubs: false) } label: {
+                if matches.isEmpty {
+                    Text("Transcribe")
+                } else {
+                    Text("Transcribe Again")
+                }
+            }
+            .sheetPrimaryAction()
+            .keyboardShortcut(.defaultAction)
+            .disabled(disabled || needsTools)
+            .axLeaf("YouTube.Button.Transcribe")
         }
     }
 
@@ -86,6 +106,12 @@ struct YouTubeURLSheet: View {
 
     private var needsTools: Bool {
         !model.ytDlpAvailable && !draftIsDirectMedia
+    }
+
+    /// What the library already made from the address in the field.
+    private var matches: [LibraryEntry] {
+        guard let link = URL(string: urlDraft.trimmingCharacters(in: .whitespacesAndNewlines)), link.isWebLink else { return [] }
+        return model.libraryEntries(madeFrom: link)
     }
 
     private func submit(prefersExistingSubs: Bool) {

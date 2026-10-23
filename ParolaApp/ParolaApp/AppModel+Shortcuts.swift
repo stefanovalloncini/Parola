@@ -71,6 +71,17 @@ extension AppModel {
         transcribeSearchLink()
     }
 
+    /// The library's entries made from this link, newest first.
+    func libraryEntries(madeFrom link: URL) -> [LibraryEntry] {
+        SourceLink.entries(matching: link, in: libraryEntries)
+    }
+
+    /// Open on the entry the link sheet says the link already made.
+    func openLinkSheetMatch(_ entry: LibraryEntry) {
+        youtubeSheetOpen = false
+        _ = loadEntry(entry.id)
+    }
+
     func fetchSearchLinkCaptions() {
         guard let link = searchLink else { return }
         _ = fetchYouTubeSubs(urlString: link.absoluteString)

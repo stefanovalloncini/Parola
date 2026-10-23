@@ -223,6 +223,46 @@ struct SearchLinkTests {
         model.search("https://youtu.be/other")
         #expect(model.searchLinkMatches.isEmpty)
     }
+
+    @Test("a dropped link the library already has follows the duplicate setting", arguments: DuplicateImportPolicy.allCases)
+    func droppedLinkAlreadyInLibrary(policy: DuplicateImportPolicy) async throws {
+        let fixture = try makeLinkFixtureWAV()
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        try await withMocksCleared([.transcriber]) {
+            await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "words")]
+            ))
+            let gate = FetchGate()
+            defer { Task { await gate.open() } }
+            let fetcher = ScriptedLinkFetcher(fixture: fixture, gate: gate)
+            let model = makeModel(fetcher: fetcher)
+            model.ytDlpLocator = { "/usr/bin/true" }
+            let known = try await model.library.add(
+                transcript: Transcript(
+                    segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "known")], language: "en", modelName: "tiny",
+                    sourceURL: URL(string: "https://youtu.be/abc123")
+                ),
+                audioSource: nil
+            )
+            await model.refreshLibraryAndWait()
+            model.duplicateImportPolicy = policy
+
+            model.takeLinks([URL(string: "https://www.youtube.com/watch?v=abc123")!], behindMedia: false)
+
+            switch policy {
+            case .openExisting:
+                await waitUntil { model.selectedEntryID == known.id }
+                #expect(fetcher.fetches == 0 && !model.youtubeSheetOpen)
+            case .alwaysAsk:
+                #expect(model.youtubeSheetOpen && fetcher.fetches == 0)
+                #expect(model.takeLinkSheetPrefill()?.absoluteString == "https://www.youtube.com/watch?v=abc123")
+            case .transcribeAgain:
+                await waitUntil { fetcher.fetches == 1 }
+                #expect(!model.youtubeSheetOpen)
+            }
+            await gate.open()
+        }
+    }
 }
 
 @MainActor

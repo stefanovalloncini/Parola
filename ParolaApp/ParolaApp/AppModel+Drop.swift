@@ -130,14 +130,34 @@ extension AppModel {
     }
 
     /// Every link a drop carries is taken: alone, the first starts and the rest queue; beside media, all wait for it.
+    /// Only the first is checked against the library, the way a file is: a link that waits is not.
     func takeLinks(_ links: [URL], behindMedia: Bool) {
         var waiting = links[...]
+        var answered = false
         if !behindMedia, let first = waiting.popFirst() {
-            guard transcribeYouTube(urlString: first.absoluteString) != .rejected else { return }
+            if features.isEnabled(.youtube), let existing = libraryEntries(madeFrom: first).first {
+                answered = answerKnownLink(first, existing: existing)
+            }
+            if !answered, transcribeYouTube(urlString: first.absoluteString) == .rejected { return }
         } else if !features.isEnabled(.youtube) {
             return
         }
         deferredLinks.append(contentsOf: waiting.map { .transcribe($0.absoluteString) })
+        if answered { foregroundLetGo() }
+    }
+
+    /// A link the library already has follows the setting for a file it already has; false means to run it again.
+    private func answerKnownLink(_ link: URL, existing: LibraryEntry) -> Bool {
+        switch duplicateImportPolicy {
+        case .transcribeAgain:
+            return false
+        case .openExisting:
+            _ = loadEntry(existing.id)
+            return true
+        case .alwaysAsk:
+            openLinkSheet(prefill: link)
+            return true
+        }
     }
 
     /// Finder hands Open With one URL per callback, so a three-file selection arrives as three
