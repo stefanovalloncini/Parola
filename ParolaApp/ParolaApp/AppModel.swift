@@ -3681,6 +3681,9 @@ final class AppModel {
         return .started
     }
 
+    /// The fetch pane says "Fetching captions…" while this holds: a captions fetch shows as a download, with nothing to report on its way.
+    var isFetchingCaptions: Bool { youtubeSubsTask != nil }
+
     /// A re-run replaces a link's download the way a newer file run replaces an older one.
     func cancelLinkFetch() {
         guard youtubeTranscribeTask != nil else { return }
@@ -3738,7 +3741,7 @@ final class AppModel {
             guard let self else { return }
             do {
                 try Task.checkCancellation()
-                phase = .transcribing(file: url)
+                phase = .fetchingLink(title: nil, progress: nil)
                 let result = try await fetcher.fetchCaptions(url: url, language: selectedLanguage)
                 try Task.checkCancellation()
                 let processed = await postProcessDetached(result.transcript)

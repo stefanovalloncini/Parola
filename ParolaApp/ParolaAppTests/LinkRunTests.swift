@@ -471,6 +471,24 @@ extension TranscriberMockSuites {
             #expect(model.nonFatalWarning == nil)
         }
 
+        @Test("a captions fetch shows as a download, and Stop ends it")
+        func captionsFetchShowsAsADownload() async throws {
+            let fixture = try makeLinkFixtureWAV()
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            let gate = FetchGate()
+            defer { Task { await gate.open() } }
+            let model = makeModel(fetcher: ScriptedLinkFetcher(fixture: fixture, gate: gate))
+
+            #expect(model.fetchYouTubeSubs(urlString: Self.link) == .started)
+            let fetching = await waitUntil { model.phase == .fetchingLink(title: nil, progress: nil) }
+            #expect(fetching, "a captions fetch never showed as a download")
+            #expect(model.isFetchingCaptions)
+
+            #expect(model.cancelCurrentWork())
+            #expect(model.phase == .idle)
+            #expect(!model.isFetchingCaptions)
+        }
+
         @Test("a link whose download ends after the user opened an entry leaves that entry up, its player and phase too, and lands with a toast")
         func linkDownloadedAfterAnOpenLandsOutOfSight() async throws {
             let fixture = try makeLinkFixtureWAV()

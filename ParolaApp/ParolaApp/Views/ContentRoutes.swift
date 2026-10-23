@@ -126,7 +126,10 @@ struct ContentRoutes: View {
         case .loadingModel(let name):
             ProgressPane(title: "Loading \(AppModel.modelLabel(name))…", progress: nil)
         case .fetchingLink(let title, let progress):
-            ProgressPane(title: Self.fetchingTitle(title), progress: progress)
+            ProgressPane(
+                title: model.isFetchingCaptions ? LocalizedStringKey("Fetching captions…") : Self.fetchingTitle(title),
+                progress: progress
+            )
         case .transcribing(let file):
             LiveTranscribingPane(file: file)
         case .ready:
