@@ -107,16 +107,12 @@ struct WorkflowRow: View {
     }
 
     private var languagePicker: some View {
-        Picker("Language", selection: languageBinding) {
-            Text("Default language").tag("")
-            ForEach(WorkflowLanguageOptions.options, id: \.code) { option in
-                Text(option.name).tag(option.code)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .frame(width: 130)
-        .axLeaf("Workflow.Picker.Language")
+        LanguageOverridePicker(
+            noLanguageLabel: String(localized: "Default language"),
+            current: model.dictationOverrideLanguage(for: app.bundleID),
+            leaf: "Workflow.Picker.Language",
+            searchLeaf: "Workflow.TextField.LanguageSearch"
+        ) { model.setDictationOverrideLanguage($0, for: app.bundleID) }
     }
 
     private var insertionPicker: some View {
@@ -137,21 +133,10 @@ struct WorkflowRow: View {
         )
     }
 
-    private var languageBinding: Binding<String> {
-        Binding(
-            get: { model.dictationOverrideLanguage(for: app.bundleID) },
-            set: { model.setDictationOverrideLanguage($0, for: app.bundleID) }
-        )
-    }
-
     private var insertionBinding: Binding<DictationInsertionMode> {
         Binding(
             get: { model.dictationOverrideInsertion(for: app.bundleID) },
             set: { model.setDictationOverrideInsertion($0, for: app.bundleID) }
         )
     }
-}
-
-enum WorkflowLanguageOptions {
-    static var options: [(code: String, name: String)] { SupportedLanguages.options }
 }

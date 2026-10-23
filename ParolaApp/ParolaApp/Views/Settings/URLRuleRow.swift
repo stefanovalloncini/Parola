@@ -39,16 +39,16 @@ struct URLRuleRow: View {
             .frame(width: 130)
             .axLeaf("URLRule.Picker.Prompt")
 
-            Picker("Language", selection: languageBinding) {
-                Text("Same as app").tag("")
-                ForEach(WorkflowLanguageOptions.options, id: \.code) { option in
-                    Text(option.name).tag(option.code)
+            LanguageOverridePicker(
+                noLanguageLabel: String(localized: "Same as app"),
+                current: rule.language ?? "",
+                leaf: "URLRule.Picker.Language",
+                searchLeaf: "URLRule.TextField.LanguageSearch"
+            ) { newValue in
+                model.updateDictationURLRule(for: app.bundleID, at: index) {
+                    $0.language = newValue.isEmpty ? nil : newValue
                 }
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(width: 130)
-            .axLeaf("URLRule.Picker.Language")
 
             Picker("Insert with", selection: insertionBinding) {
                 Text("Same as app").tag(DictationInsertionMode?.none)
@@ -89,17 +89,6 @@ struct URLRuleRow: View {
             set: { newValue in
                 model.updateDictationURLRule(for: app.bundleID, at: index) {
                     $0.promptID = newValue.isEmpty ? nil : newValue
-                }
-            }
-        )
-    }
-
-    private var languageBinding: Binding<String> {
-        Binding(
-            get: { rule.language ?? "" },
-            set: { newValue in
-                model.updateDictationURLRule(for: app.bundleID, at: index) {
-                    $0.language = newValue.isEmpty ? nil : newValue
                 }
             }
         )

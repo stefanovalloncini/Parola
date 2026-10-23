@@ -146,6 +146,17 @@ enum LanguageChoices {
         )
     }
 
+    /// The languages a dictation take can run in: the selected model's, or Whisper's when the selected Parakeet can hand a take to an installed Whisper.
+    @MainActor
+    static func dictationScope(model: AppModel) -> ParolaCore.SupportedLanguages {
+        let own = scope(model: model)
+        guard engine(of: model.selectedModel) == .parakeet else { return own }
+        let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
+        let whisper = ManagedConfiguration.shared.filterAllowed(ModelCatalog.all)
+            .contains { $0.engineID == .whisperKit && installed.contains($0.id) }
+        return whisper ? .all : own
+    }
+
     /// A Whisper model, which takes any language, is offered every one Whisper was trained on.
     static func supported(by scope: ParolaCore.SupportedLanguages) -> Set<String> {
         switch scope {

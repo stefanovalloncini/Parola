@@ -1,8 +1,7 @@
 import Foundation
 import ParolaCore
 
-/// The one language table shared by every picker (intake, Transcription Defaults,
-/// dictation workflows) so the offered languages can't drift between surfaces.
+/// The short list: what the summary language and the translation fallbacks offer, and what Apple Speech takes until its locales load.
 enum SupportedLanguages {
     static let codes: [String] = [
         "en", "it", "es", "fr", "de", "pt", "nl", "ja", "zh", "ko", "ar", "ru", "hi",
@@ -30,10 +29,6 @@ enum SupportedLanguages {
             return fallback
         }
         return localized.capitalized(with: Locale.current)
-    }
-
-    static var options: [(code: String, name: String)] {
-        codes.map { ($0, displayName(for: $0)) }
     }
 
     /// The language's name in itself, or nil when it would only repeat the localized one.
