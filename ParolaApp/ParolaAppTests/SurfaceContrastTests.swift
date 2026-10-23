@@ -246,7 +246,7 @@ struct SurfaceContrastTests {
         #expect(RecentlyDeletedCopy.ExpiryBucket.soon.countdownColor == DS.Color.dangerText)
         #expect(RecentlyDeletedCopy.ExpiryBucket.soon.barFill == DS.Color.dangerText)
         #expect(RecentlyDeletedCopy.ExpiryBucket.later.countdownColor == DS.Color.secondaryText)
-        #expect(RecentlyDeletedCopy.ExpiryBucket.later.barFill == DS.Color.accent)
+        #expect(RecentlyDeletedCopy.ExpiryBucket.later.barFill == DS.Color.accent.opacity(0.45))
     }
 
     /// Selection alone is a grey wash; only an emphasized row is filled with the accent, and only there does the hue give way.
@@ -258,7 +258,7 @@ struct SurfaceContrastTests {
 
         #expect(soon.countdownColor(isSelected: false, prominence: .standard) == DS.Color.dangerText)
         #expect(soon.barFill(isSelected: false, prominence: .standard) == DS.Color.dangerText)
-        #expect(later.barFill(isSelected: false, prominence: .increased) == DS.Color.accent)
+        #expect(later.barFill(isSelected: false, prominence: .increased) == DS.Color.accent.opacity(0.45))
 
         #expect(soon.countdownColor(isSelected: true, prominence: .standard) == DS.Color.dangerText)
         #expect(soon.barFill(isSelected: true, prominence: .standard) == DS.Color.dangerText)

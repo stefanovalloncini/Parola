@@ -49,6 +49,8 @@ struct LibraryFilterBar: View {
     let languageOptions: [String]
     let peopleOptions: [Person]
     var presentation: Presentation = .chips
+    /// A person's own page has no People chip: the person is the page, and the sidebar switches people.
+    var hidesPeople = false
 
     /// A category with no speakers (Dictations) must not make an active person filter disappear.
     static func showsPersonFilter(peopleOptions: [Person], personFilter: UUID?) -> Bool {
@@ -62,8 +64,21 @@ struct LibraryFilterBar: View {
         value.count <= valueCharacterCap ? value : String(value.prefix(valueCharacterCap - 1)) + "…"
     }
 
+    enum ChipWords: Equatable {
+        case dimension
+        case value(String)
+        case dimensionAndValue(String)
+    }
+
+    /// The dimension at rest; once it filters, the value on a chip and the dimension with its value in a submenu.
+    static func chipWords(value: String?, presentation: Presentation) -> ChipWords {
+        guard let value else { return .dimension }
+        let shown = capped(value)
+        return presentation == .chips ? .value(shown) : .dimensionAndValue(shown)
+    }
+
     var isFiltering: Bool {
-        labelFilter != nil || languageFilter != nil || dateRangeFilter != .all || personFilter != nil
+        labelFilter != nil || languageFilter != nil || dateRangeFilter != .all || (personFilter != nil && !hidesPeople)
     }
 
     /// A chip only while it filters; in More once the page holds two languages, or one is already picked.
@@ -90,7 +105,7 @@ struct LibraryFilterBar: View {
                 if !labelOptions.isEmpty || labelFilter != nil {
                     labelsMenu
                 }
-                if Self.showsPersonFilter(peopleOptions: peopleOptions, personFilter: personFilter) {
+                if !hidesPeople, Self.showsPersonFilter(peopleOptions: peopleOptions, personFilter: personFilter) {
                     peopleMenu
                 }
             }
@@ -105,7 +120,7 @@ struct LibraryFilterBar: View {
 
     private var labelsMenu: some View {
         Menu {
-            Button("All Labels") { labelFilter = nil }
+            Toggle("All Labels", isOn: clearing($labelFilter))
                 .axLeaf("MenuItem.AllLabels")
             Divider()
             ForEach(labelOptions, id: \.self) { label in
@@ -113,16 +128,16 @@ struct LibraryFilterBar: View {
                     .axLeaf("MenuItem.Label.\(label)")
             }
         } label: {
-            title(Text("Labels"), value: labelFilter) { Text("Labels: \($0)") }
+            menuLabel(title(Text("Labels"), value: labelFilter) { Text("Labels: \($0)") }, symbol: "tag")
         }
-        .libraryHeaderChip(isActive: labelFilter != nil)
+        .filterChip(isActive: labelFilter != nil)
         .modifier(FilterValue(name: Text("Labels"), value: labelFilter.map { Text("Labels: \($0)") }))
         .axLeaf("Menu.Labels")
     }
 
     private var peopleMenu: some View {
         Menu {
-            Button("All People") { personFilter = nil }
+            Toggle("All People", isOn: clearing($personFilter))
                 .axLeaf("MenuItem.AllPeople")
             if !peopleOptions.isEmpty {
                 Divider()
@@ -132,9 +147,9 @@ struct LibraryFilterBar: View {
                 }
             }
         } label: {
-            title(Text("People"), value: selectedName) { Text("People: \($0)") }
+            menuLabel(title(Text("People"), value: selectedName) { Text("People: \($0)") }, symbol: "person.2")
         }
-        .libraryHeaderChip(isActive: personFilter != nil)
+        .filterChip(isActive: personFilter != nil)
         .modifier(FilterValue(name: Text("People"), value: selectedName.map { Text("People: \($0)") }))
         .axLeaf("Menu.People")
     }
@@ -142,7 +157,7 @@ struct LibraryFilterBar: View {
     private var languageMenu: some View {
         let name = languageFilter.map(languageName)
         return Menu {
-            Button("All Languages") { languageFilter = nil }
+            Toggle("All Languages", isOn: clearing($languageFilter))
                 .axLeaf("MenuItem.AllLanguages")
             Divider()
             ForEach(languageOptions, id: \.self) { code in
@@ -150,9 +165,9 @@ struct LibraryFilterBar: View {
                     .axLeaf("MenuItem.Language.\(code)")
             }
         } label: {
-            title(Text("Language"), value: name) { Text("Language: \($0)") }
+            menuLabel(title(Text("Language"), value: name) { Text("Language: \($0)") }, symbol: "globe")
         }
-        .libraryHeaderChip(isActive: languageFilter != nil)
+        .filterChip(isActive: languageFilter != nil)
         .modifier(FilterValue(name: Text("Language"), value: name.map { Text("Language: \($0)") }))
         .axLeaf(presentation == .chips ? "Menu.ActiveLanguage" : "Menu.Language")
     }
@@ -166,20 +181,32 @@ struct LibraryFilterBar: View {
                 .axLeaf("MenuItem.Date.\(option.rawValue)")
             }
         } label: {
-            Text(dateRangeFilter.label)
+            menuLabel(Text(dateRangeFilter.label), symbol: "calendar")
         }
-        .libraryHeaderChip(isActive: dateRangeFilter != .all)
+        .filterChip(isActive: dateRangeFilter != .all)
         .axLeaf("Menu.Date")
     }
 
-    /// The dimension at rest; once it filters, the value on a chip and the dimension with its value in a submenu.
     private func title(_ name: Text, value: String?, prefixed: (String) -> Text) -> Text {
-        guard let value else { return name }
-        let shown = Self.capped(value)
-        switch presentation {
-        case .chips: return Text(verbatim: shown)
-        case .submenus, .language: return prefixed(shown)
+        switch Self.chipWords(value: value, presentation: presentation) {
+        case .dimension: return name
+        case .value(let shown): return Text(verbatim: shown)
+        case .dimensionAndValue(let shown): return prefixed(shown)
         }
+    }
+
+    /// A glyph in front of the name where the menu is a submenu of More, and the bare name on a chip, which has none.
+    @ViewBuilder
+    private func menuLabel(_ text: Text, symbol: String) -> some View {
+        switch presentation {
+        case .chips: text
+        case .submenus, .language: Label { text } icon: { Image(systemName: symbol) }
+        }
+    }
+
+    /// "All …" carries the checkmark while nothing is picked, as "Any Time" does; choosing it clears the filter.
+    private func clearing<Value>(_ filter: Binding<Value?>) -> Binding<Bool> {
+        Binding(get: { filter.wrappedValue == nil }, set: { if $0 { filter.wrappedValue = nil } })
     }
 
     /// A checkmark on the one value the list is narrowed to; picking it again clears the filter.
@@ -207,17 +234,5 @@ private struct FilterValue: ViewModifier {
         content
             .help(value ?? Text(verbatim: ""))
             .accessibilityLabel(value ?? name)
-    }
-}
-
-extension View {
-    /// A small bordered capsule, neutral until it narrows the list; inside More the same menus render as submenus and ignore it.
-    func libraryHeaderChip(isActive: Bool = false) -> some View {
-        menuStyle(.button)
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .tint(isActive ? DS.Color.accentInk : nil)
-            .fixedSize()
     }
 }

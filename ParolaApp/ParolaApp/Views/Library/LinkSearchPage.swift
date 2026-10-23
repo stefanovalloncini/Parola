@@ -21,19 +21,19 @@ struct LinkSearchPage: View {
                 ) {
                     IntakeSettingsButton(leaf: "LinkCard.Intake")
                 }
-                .padding(.top, DS.Spacing.small)
+                .padding(.top, DS.Layout.pageHeaderTop)
                 card
                     .padding(.horizontal, DS.Spacing.large)
-                    .padding(.top, DS.Spacing.small)
+                    .padding(.top, DS.Spacing.regular)
                 if !matches.isEmpty {
                     inLibrary
-                        .padding(.top, DS.Spacing.large)
                 }
             }
             .readingColumnMargins()
         }
+        .headerBandSource()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(DS.Color.surface.opacity(0.001))
+        .background(DS.Palette.page)
         .onAppear { announce() }
         .axBranch("LinkCard")
     }
@@ -73,9 +73,7 @@ struct LinkSearchPage: View {
         }
         .padding(DS.Spacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Color.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous).strokeBorder(DS.Color.separator, lineWidth: 1))
+        .wellBackground()
         .onAppear { model.refreshYtDlpAvailability() }
     }
 
@@ -111,53 +109,33 @@ struct LinkSearchPage: View {
     }
 
     private var inLibrary: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text("In Your Library")
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.secondaryText)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionCaption("In Your Library")
                 .padding(.horizontal, DS.Spacing.large)
-                .accessibilityAddTraits(.isHeader)
+                .padding(.top, DS.Spacing.large)
+                .padding(.bottom, DS.Spacing.small)
             ForEach(matches) { entry in
                 Button {
                     model.search("")
                     _ = model.loadEntry(entry.id)
                 } label: {
-                    LinkMatchRow(entry: entry)
+                    EntryRow(display: display(of: entry), detail: .excerpt(model.libraryExcerpts[entry.id]))
                 }
                 .buttonStyle(.plain)
                 .axLeaf("Match.\(entry.id)")
             }
+            .padding(.horizontal, DS.Spacing.medium)
         }
+    }
+
+    private func display(of entry: LibraryEntry) -> LibraryRowDisplay {
+        LibraryRowDisplay(
+            entry: entry, excerpt: model.libraryExcerpts[entry.id], usualLanguage: model.usualLanguage,
+            showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+        )
     }
 
     static func dateText(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppFormat.locale))
-    }
-}
-
-private struct LinkMatchRow: View {
-    let entry: LibraryEntry
-    @Environment(AppModel.self) private var model
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: DS.Spacing.regular) {
-            EntryTile(kind: EntrySourceKind(entry: entry), sourceAppBundleID: entry.sourceAppBundleID)
-            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                Text(verbatim: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles))
-                    .font(DS.Font.bodyStrong)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .lineLimit(1)
-                Text(verbatim: LinkSearchPage.dateText(entry.createdAt))
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, DS.Spacing.large)
-        .frame(height: EntryRowMetrics.height)
-        .background(hovering ? DS.Palette.surfaceHover : .clear)
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
     }
 }

@@ -16,9 +16,9 @@ extension View {
         preference(key: HeaderBandPageKey.self, value: true)
     }
 
-    /// Marks a vertical scroll view the header band follows; it reports one `Bool` as its content crosses the band.
-    func headerBandSource() -> some View {
-        modifier(HeaderBandSource())
+    /// Marks a vertical scroll view the header band follows, which reports one `Bool` as its content crosses; one mounted under another page passes `isActive: false`.
+    func headerBandSource(isActive: Bool = true) -> some View {
+        modifier(HeaderBandSource(isActive: isActive))
     }
 
     /// Mounted once over the detail column: an opaque band and hairline that show while a source has content under the toolbar.
@@ -28,6 +28,7 @@ extension View {
 }
 
 private struct HeaderBandSource: ViewModifier {
+    let isActive: Bool
     @State private var isUnder = false
 
     func body(content: Content) -> some View {
@@ -38,7 +39,7 @@ private struct HeaderBandSource: ViewModifier {
             } action: { _, under in
                 isUnder = under
             }
-            .preference(key: HeaderBandUnderKey.self, value: isUnder)
+            .preference(key: HeaderBandUnderKey.self, value: isActive && isUnder)
     }
 }
 

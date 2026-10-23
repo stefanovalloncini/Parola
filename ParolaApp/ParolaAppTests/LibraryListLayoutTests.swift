@@ -249,7 +249,7 @@ struct LibraryListLayoutTests {
         #expect(scrollView.convert(scrollView.bounds, to: hosted.host).width == hosted.host.bounds.width, "the scroll view spans the pane, margins included")
     }
 
-    @Test("a date title is a 51 pt section header the arrow keys pass over, and Select All leaves it out")
+    @Test("a date title is a 48 pt section header the arrow keys pass over, and Select All leaves it out")
     func titlesAreRowsTheKeyboardSkips() async throws {
         let hosted = await host(threeGroups())
         defer { close(hosted) }
@@ -261,7 +261,7 @@ struct LibraryListLayoutTests {
         let titles = [first, first + 2, first + 5]
         let takes = [first + 1, first + 3, first + 4, first + 6]
         for row in titles {
-            #expect(table.rect(ofRow: row).height == 51, "title row \(row): \(table.rect(ofRow: row))")
+            #expect(table.rect(ofRow: row).height == 48, "title row \(row): \(table.rect(ofRow: row))")
             let groupStyled = table.rowView(atRow: row, makeIfNecessary: true)?.isGroupRowStyle
             #expect(groupStyled == true, "title row \(row) is a group row, so the list pins it under the toolbar")
         }
@@ -415,7 +415,7 @@ struct LibraryListLayoutTests {
 
         table.selectRowIndexes([3, 4], byExtendingSelection: false)
         let bulk = await settled(hosted) {
-            HostedAccessibility.appKitElements(in: hosted.host).contains { $0.words.contains("Export (2)") }
+            HostedAccessibility.elements(in: hosted.host).contains { $0.identifier?.hasSuffix("Header.Menu.BulkExport") == true }
         }
         #expect(bulk, "two rows picked bring Export into the header")
     }

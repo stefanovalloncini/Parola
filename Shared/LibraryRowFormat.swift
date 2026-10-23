@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 /// The words a library row and its page header use for when a take was made and how long it runs.
 enum LibraryRowFormat {
@@ -88,15 +89,27 @@ enum LibraryRowFormat {
         return counts.min { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }?.key
     }
 
-    static func subtitle(count: Int, totalSeconds: Double, bundle: Bundle = .main) -> String {
-        let transcripts = String(localized: "\(count) transcripts", bundle: bundle)
-        guard let length = duration(totalSeconds, bundle: bundle) else { return transcripts }
-        return "\(transcripts) · \(length)"
+    /// What a page holds, in the noun of its kind: the Library says "transcripts", Meetings "meetings".
+    static func countLabel(_ count: Int, category: EntryCategory?, bundle: Bundle = .main) -> String {
+        switch category {
+        case nil: String(localized: "\(count) transcripts", bundle: bundle)
+        case .transcription?: String(localized: "\(count) transcriptions", bundle: bundle)
+        case .meeting?: String(localized: "\(count) meetings", bundle: bundle)
+        case .dictation?: String(localized: "\(count) dictations", bundle: bundle)
+        }
     }
 
-    static func spokenSubtitle(count: Int, totalSeconds: Double, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String {
-        let transcripts = String(localized: "\(count) transcripts", bundle: bundle)
-        guard let length = spokenDuration(totalSeconds, bundle: bundle, locale: locale) else { return transcripts }
-        return "\(transcripts), \(length)"
+    static func subtitle(count: Int, totalSeconds: Double, category: EntryCategory? = nil, bundle: Bundle = .main) -> String {
+        let things = countLabel(count, category: category, bundle: bundle)
+        guard let length = duration(totalSeconds, bundle: bundle) else { return things }
+        return "\(things) · \(length)"
+    }
+
+    static func spokenSubtitle(
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, bundle: Bundle = .main, locale: Locale = AppFormat.locale
+    ) -> String {
+        let things = countLabel(count, category: category, bundle: bundle)
+        guard let length = spokenDuration(totalSeconds, bundle: bundle, locale: locale) else { return things }
+        return "\(things), \(length)"
     }
 }

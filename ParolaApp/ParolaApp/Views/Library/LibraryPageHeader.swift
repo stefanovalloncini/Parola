@@ -28,24 +28,44 @@ struct LibraryPageHeader: View {
         rowWidth > 0 && unfoldedRowWidth > rowWidth
     }
 
-    /// The subtitle as VoiceOver reads it, with the length in words.
-    static func spokenSubtitle(
-        count: Int, totalSeconds: Double, bundle: Bundle = .main, locale: Locale = AppFormat.locale
-    ) -> String {
-        guard count > 0 else { return "" }
-        return LibraryRowFormat.spokenSubtitle(count: count, totalSeconds: totalSeconds, bundle: bundle, locale: locale)
+    /// What gives way as the header narrows, in order: the settings chip shrinks to its icon, then the filters go into More.
+    enum Fold {
+        case unfolded
+        case intake
+        case filters
     }
 
-    /// Counts the rows on screen; with none, the empty state, the hero or No Results under it says so instead.
-    static func subtitle(count: Int, totalSeconds: Double, bundle: Bundle = .main) -> String {
+    static func fold(unfoldedRowWidth: CGFloat, intakeFoldedRowWidth: CGFloat, rowWidth: CGFloat) -> Fold {
+        guard foldsFilters(unfoldedRowWidth: unfoldedRowWidth, rowWidth: rowWidth) else { return .unfolded }
+        return foldsFilters(unfoldedRowWidth: intakeFoldedRowWidth, rowWidth: rowWidth) ? .filters : .intake
+    }
+
+    /// The subtitle as VoiceOver reads it, with the length in words.
+    static func spokenSubtitle(
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false,
+        bundle: Bundle = .main, locale: Locale = AppFormat.locale
+    ) -> String {
         guard count > 0 else { return "" }
-        return LibraryRowFormat.subtitle(count: count, totalSeconds: totalSeconds, bundle: bundle)
+        let spoken = LibraryRowFormat.spokenSubtitle(
+            count: count, totalSeconds: totalSeconds, category: category, bundle: bundle, locale: locale
+        )
+        return isMe ? "\(spoken), \(String(localized: "This is you", bundle: bundle))" : spoken
+    }
+
+    /// Counts the rows on screen in the noun of the page's kind, and says "This is you" on one's own page; with none, the empty state under it speaks instead.
+    static func subtitle(
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, bundle: Bundle = .main
+    ) -> String {
+        guard count > 0 else { return "" }
+        let counted = LibraryRowFormat.subtitle(count: count, totalSeconds: totalSeconds, category: category, bundle: bundle)
+        return isMe ? "\(counted) · \(String(localized: "This is you", bundle: bundle))" : counted
     }
 
     let title: String
     let subtitle: String
     var spokenSubtitle: String?
     let subtitleHelp: String?
+    var personPage: Person?
     let filters: LibraryFilterBar
     /// An empty page has nothing to narrow or order; a filter already on stays so it can be cleared.
     let showsListControls: Bool
@@ -62,41 +82,66 @@ struct LibraryPageHeader: View {
     @Environment(\.libraryHeaderPasses) private var passes
     @State private var rowWidth: CGFloat = 0
     @State private var unfoldedRowWidth: CGFloat = 0
+    @State private var intakeFoldedRowWidth: CGFloat = 0
+
+    private var hasSubtitle: Bool { !subtitle.isEmpty }
 
     var body: some View {
         let _ = passes?.note()
-        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-            Text(verbatim: title)
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
-                .foregroundStyle(DS.Color.primaryText)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .accessibilityAddTraits(.isHeader)
-            row(folded: Self.foldsFilters(unfoldedRowWidth: unfoldedRowWidth, rowWidth: rowWidth))
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
-                // An unfolded copy nobody sees or reaches, measured so the header knows before it would overflow.
-                .background(alignment: .leading) {
-                    row(folded: false)
-                        .fixedSize()
-                        .hidden()
-                        .accessibilityHidden(true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unfoldedRowWidth = $0 }
+        HStack(spacing: DS.Spacing.regular) {
+            if let personPage {
+                PersonAvatar(name: personPage.name, colorIndex: personPage.colorIndex, side: DS.Library.avatarPage, form: .header)
+            }
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                if hasSubtitle {
+                    titleText
                 }
+                row(fold: Self.fold(unfoldedRowWidth: unfoldedRowWidth, intakeFoldedRowWidth: intakeFoldedRowWidth, rowWidth: rowWidth))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+                    // Copies nobody sees or reaches, measured so the header knows before it would overflow.
+                    .background(alignment: .leading) {
+                        ZStack(alignment: .leading) {
+                            measuredRow(.unfolded) { unfoldedRowWidth = $0 }
+                            measuredRow(.intake) { intakeFoldedRowWidth = $0 }
+                        }
+                    }
+            }
         }
     }
 
-    private func row(folded: Bool) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            Text(verbatim: subtitle)
-                .font(DS.Font.secondary)
-                .monospacedDigit()
-                .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
-                .modifier(OptionalHelp(help: subtitleHelp))
-                .accessibilityLabel(Text(verbatim: spokenSubtitle ?? subtitle))
+    private func measuredRow(_ fold: Fold, into width: @escaping (CGFloat) -> Void) -> some View {
+        row(fold: fold)
+            .fixedSize()
+            .hidden()
+            .accessibilityHidden(true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width($0) }
+    }
+
+    private var titleText: some View {
+        Text(verbatim: title)
+            .font(DS.Font.display)
+            .tracking(DS.Tracking.display)
+            .foregroundStyle(DS.Color.primaryText)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The controls ride the subtitle's line; a page with no subtitle puts them on the title's, so none is left alone on a row of its own.
+    private func row(fold: Fold) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.small) {
+            if hasSubtitle {
+                Text(verbatim: subtitle)
+                    .font(DS.Font.secondaryDigits)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .lineLimit(1)
+                    .modifier(OptionalHelp(help: subtitleHelp))
+                    .accessibilityLabel(Text(verbatim: spokenSubtitle ?? subtitle))
+            } else {
+                titleText
+            }
             Spacer(minLength: DS.Spacing.regular)
-            controls(folded: folded)
+            controls(fold: fold)
         }
         .frame(minHeight: 22)
     }
@@ -106,23 +151,24 @@ struct LibraryPageHeader: View {
     }
 
     @ViewBuilder
-    private func controls(folded: Bool) -> some View {
+    private func controls(fold: Fold) -> some View {
         if showsIntakeSettings {
-            IntakeSettingsButton(iconOnly: folded)
-                .padding(.trailing, DS.Spacing.small)
+            IntakeSettingsButton(iconOnly: fold != .unfolded)
+                .padding(.trailing, showsFilters || showsListControls ? DS.Spacing.small : 0)
         }
         LibraryBulkActions(selection: selection, pendingBulkDelete: $pendingBulkDelete)
-        if showsFilters, !folded {
+        if showsFilters, fold != .filters {
             filters
         }
         if showsListControls, let model {
             sortMenu(model)
         }
         if showsFilters {
-            moreMenu(folded: folded)
+            moreMenu(folded: fold == .filters)
         }
     }
 
+    /// Idle whatever the order, since ordering isn't filtering; an order other than Newest First is named on the chip.
     private func sortMenu(_ model: AppModel) -> some View {
         @Bindable var model = model
         return Menu {
@@ -137,15 +183,20 @@ struct LibraryPageHeader: View {
                 .disabled(!model.librarySortOrder.isChronological)
                 .axLeaf("MenuItem.GroupByDate")
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            Label(
+                model.librarySortOrder == .newest ? LocalizedStringKey("Sort") : LocalizedStringKey(model.librarySortOrder.label),
+                systemImage: "arrow.up.arrow.down"
+            )
         }
         .labelStyle(.titleAndIcon)
-        .libraryHeaderChip()
+        .filterChip()
         .help("Sort")
+        .accessibilityLabel("Sort")
+        .accessibilityValue(model.librarySortOrder == .newest ? Text(verbatim: "") : Text(LocalizedStringKey(model.librarySortOrder.label)))
         .axLeaf("Menu.Sort")
     }
 
-    /// Holds Language, and every filter once they fold; takes the chip's tint while filters wait inside it.
+    /// Holds Language, and every filter once they fold; a dot on the chip says folded filters are on.
     private func moreMenu(folded: Bool) -> some View {
         let filtersInside = folded && filters.isFiltering
         let inside = filters.presented(as: folded ? .submenus : .language)
@@ -157,10 +208,16 @@ struct LibraryPageHeader: View {
             if offersShortcuts {
                 ShowShortcutsMenuItem()
             }
-            Button { model?.openStatistics() } label: {
-                Label("Statistics", systemImage: "chart.bar")
+            if let personPage {
+                Button { model?.managePerson(.rename(personPage.id)) } label: {
+                    Label("Rename…", systemImage: "pencil")
+                }
+                .axLeaf("MenuItem.RenamePerson")
+                Button { model?.openSettings(route: .people) } label: {
+                    Label("Show in Settings", systemImage: "gearshape")
+                }
+                .axLeaf("MenuItem.ShowPersonInSettings")
             }
-            .axLeaf("MenuItem.Statistics")
             Button { model?.showingPeopleSheet = true } label: {
                 Label("Manage People…", systemImage: "person.2")
             }
@@ -170,8 +227,17 @@ struct LibraryPageHeader: View {
             Text(Image(systemName: "ellipsis"))
         }
         .labelStyle(.titleAndIcon)
-        .menuIndicator(.hidden)
-        .libraryHeaderChip(isActive: filtersInside)
+        .filterChip(showsChevron: false)
+        .overlay(alignment: .topTrailing) {
+            if filtersInside {
+                Circle()
+                    .fill(DS.Color.accent)
+                    .frame(width: 6, height: 6)
+                    .overlay(Circle().strokeBorder(DS.Palette.page, lineWidth: 1))
+                    .offset(y: -1)
+                    .accessibilityHidden(true)
+            }
+        }
         .help("More")
         .accessibilityLabel("More")
         .accessibilityValue(filtersInside ? Text("Filters on") : Text(verbatim: ""))

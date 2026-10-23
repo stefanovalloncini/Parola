@@ -22,6 +22,7 @@ struct LibrarySearchResults: View {
     @State private var shownCount = LibrarySearchResults.pageSize
     @State private var shownQuery = ""
     @State private var animatesRows = false
+    @State private var titleInToolbar = false
 
     /// True once a row within a lead's distance of the last realised one is on screen and more results wait.
     static func wantsNextPage(appearedAt index: Int, shown: Int, total: Int) -> Bool {
@@ -76,25 +77,24 @@ struct LibrarySearchResults: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                header
-                LibraryFailureBanner(insets: EdgeInsets(
-                    top: DS.Spacing.regular, leading: DS.Spacing.large, bottom: DS.Spacing.regular, trailing: DS.Spacing.large
-                ))
-            }
-            .readingColumnMargins()
+        Group {
             if rows.isEmpty {
-                emptyState
+                VStack(spacing: 0) {
+                    pageTop
+                        .readingColumnMargins()
+                        .padding(.top, DS.Layout.pageHeaderTop)
+                    emptyState
+                }
             } else {
                 ScrollViewReader { proxy in
-                    LibraryRowList<EmptyView>(
+                    LibraryRowList(
                         items: items,
                         selection: selectionBinding,
                         // Read over every result, not the realised rows, so the column doesn't jump as pages land.
-                        detail: .match(showsTimestamp: LibraryListContent.showsTimestampSlot(
-                            for: resultIDs, matches: model.searchMatches
-                        )),
+                        detail: .match(
+                            showsTimestamp: LibraryListContent.showsTimestampSlot(for: resultIDs, matches: model.searchMatches),
+                            query: model.searchQuery
+                        ),
                         animatesRows: animatesRows,
                         rename: { entry in
                             renameDraft = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
@@ -103,14 +103,25 @@ struct LibrarySearchResults: View {
                         pendingBulkDelete: $pendingBulkDelete,
                         focus: focus,
                         focusKey: .results,
-                        rowAppeared: rowAppeared
+                        rowAppeared: rowAppeared,
+                        titleScrolledAway: $titleInToolbar,
+                        top: pageTop
+                            .pageHeaderInListRow()
+                            .padding(.top, DS.Layout.pageHeaderTopInList)
                     )
-                    // Back to the first result before rows near the old scroll can ask for the next page.
+                    // Back to the page's top, title block and first result, before rows near the old scroll can ask for the next page.
                     .onChange(of: shownQuery) { _, _ in
-                        if let first = items.first?.id { proxy.scrollTo(first, anchor: .top) }
+                        proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top)
                     }
+                    .background { FailureScroll(proxy: proxy, titleScrolledAway: titleInToolbar) }
                 }
             }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                CompactPageTitle(title: compactTitle, count: resultIDs.count, isShown: $titleInToolbar, hidden: false)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -149,6 +160,19 @@ struct LibrarySearchResults: View {
         queryText.isEmpty ? "Search results" : "Results for “\(queryText)”"
     }
 
+    private var compactTitle: String {
+        queryText.isEmpty ? String(localized: "Search results") : String(localized: "Results for “\(queryText)”")
+    }
+
+    private var pageTop: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            LibraryFailureBanner(insets: EdgeInsets(
+                top: DS.Spacing.regular, leading: DS.Spacing.large, bottom: 0, trailing: DS.Spacing.large
+            ))
+        }
+    }
+
     private var header: some View {
         PageHeader(
             title: title,
@@ -160,7 +184,7 @@ struct LibrarySearchResults: View {
     }
 
     private var emptyState: some View {
-        NoResultsView(message: "Search looks in titles and transcript text")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        NoResultsView(message: "Search looks in titles and transcript text.")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

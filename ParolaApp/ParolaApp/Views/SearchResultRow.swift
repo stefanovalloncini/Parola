@@ -8,6 +8,10 @@ struct SearchResultRow: View {
     var isSelected: Bool = false
     /// Set for the whole list, so a row without a time still lines its snippet up with the rows that have one.
     var showsTimestamp: Bool = true
+    /// The list's own hover and "…" slot, as a browse row has, so date and duration sit on the same columns on both pages.
+    var hovered: Bool?
+    var titleAccessory: AnyView?
+    var titleQuery: String?
 
     var body: some View {
         EntryRow(
@@ -17,10 +21,13 @@ struct SearchResultRow: View {
                 timecode: Self.timestamp(for: match),
                 reservesTimecode: showsTimestamp
             ),
-            isSelected: isSelected
-        ) {
-            matchCount
-        }
+            isSelected: isSelected,
+            hovered: hovered,
+            titleAccessory: titleAccessory,
+            titleQuery: titleQuery,
+            accessory: { matchCount },
+            trailingActions: { EmptyView() }
+        )
     }
 
     /// nil for an entry matched on its title, summary or speakers, none of which are spoken at a time.
@@ -37,18 +44,7 @@ struct SearchResultRow: View {
     @ViewBuilder
     private var matchCount: some View {
         if let count = match?.matchCount, count > 0 {
-            Text(verbatim: LibraryListContent.matchesLabel(count))
-                .font(DS.Font.caption)
-                .foregroundStyle(isSelected ? DS.Color.onAccent : DS.Color.accentInk)
-                .lineLimit(1)
-                .fixedSize()
-                .chipChrome(
-                    isSelected: isSelected,
-                    size: .compact,
-                    style: .subtle,
-                    selectedFill: DS.Color.onAccentWash,
-                    border: isSelected ? DS.Color.onAccent.opacity(0.35) : DS.Color.accent.opacity(0.25)
-                )
+            LabelChip(title: LibraryListContent.matchesLabel(count), onAccent: isSelected)
         }
     }
 }

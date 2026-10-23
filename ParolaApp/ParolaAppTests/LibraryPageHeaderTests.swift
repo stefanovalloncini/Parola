@@ -24,6 +24,14 @@ struct LibraryPageHeaderTests {
         #expect(!LibraryPageHeader.foldsFilters(unfoldedRowWidth: 0, rowWidth: 0), "nothing measured yet")
     }
 
+    @Test("the settings chip shrinks to its icon before the filters go into More")
+    func foldsInOrder() {
+        #expect(LibraryPageHeader.fold(unfoldedRowWidth: 700, intakeFoldedRowWidth: 580, rowWidth: 772) == .unfolded)
+        #expect(LibraryPageHeader.fold(unfoldedRowWidth: 790, intakeFoldedRowWidth: 670, rowWidth: 772) == .intake)
+        #expect(LibraryPageHeader.fold(unfoldedRowWidth: 900, intakeFoldedRowWidth: 790, rowWidth: 772) == .filters)
+        #expect(LibraryPageHeader.fold(unfoldedRowWidth: 900, intakeFoldedRowWidth: 790, rowWidth: 0) == .unfolded, "nothing measured yet")
+    }
+
     @Test("Export and Delete wait for a selection of more than one row")
     func bulkActionsNeedSeveralRows() {
         #expect(!LibraryBulkActions.isShown(forSelectionCount: 0))
@@ -212,33 +220,27 @@ struct LibraryPageHeaderTests {
         return HostedHeader(host: host, window: window)
     }
 
-    /// The chips are drawn by SwiftUI, not AppKit; its accessibility nodes give each one's words and where they sit.
-    private func chipLabels(in hosted: HostedHeader) -> [(text: String, frame: CGRect)] {
-        func read(_ key: String, of node: NSObject) -> Any? {
-            node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
+    /// SwiftUI draws the chips, so an assistive app finds each by identifier and place; in process none carries its words.
+    private func chips(in hosted: HostedHeader) -> [(name: String, frame: CGRect)] {
+        var found: [(name: String, frame: CGRect)] = []
+        for element in HostedAccessibility.elements(in: hosted.host) {
+            guard let identifier = element.identifier, element.frame != .zero,
+                  identifier.contains("Menu.") || identifier.hasSuffix("Header.Button.BulkDelete") else { continue }
+            let name = identifier.split(separator: ".").last.map(String.init) ?? identifier
+            let frame = hosted.host.convert(hosted.window.convertFromScreen(element.frame), from: nil)
+            if !found.contains(where: { $0.name == name && $0.frame == frame }) { found.append((name, frame)) }
         }
-        var found: [(text: String, frame: CGRect)] = []
-        func walk(_ node: NSObject) {
-            for child in read("accessibilityChildren", of: node) as? [NSObject] ?? [] {
-                let words = (read("accessibilityValue", of: child) as? String) ?? (read("accessibilityLabel", of: child) as? String)
-                if let words, !words.isEmpty, let screen = (read("accessibilityFrame", of: child) as? NSValue)?.rectValue {
-                    found.append((words, hosted.host.convert(hosted.window.convertFromScreen(screen), from: nil)))
-                }
-                walk(child)
-            }
-        }
-        walk(hosted.host)
         return found.sorted { $0.frame.minX < $1.frame.minX }
     }
 
-    private func chipTitles(in hosted: HostedHeader) -> [String] {
-        chipLabels(in: hosted).map(\.text)
+    private func chipNames(in hosted: HostedHeader) -> [String] {
+        chips(in: hosted).map(\.name)
     }
 
     /// Every chip and every view AppKit keeps for one, against the page's right edge.
     private func spillsPastTheRight(_ hosted: HostedHeader) -> [String] {
         let edge = hosted.host.bounds.width + 0.5
-        let labels = chipLabels(in: hosted).filter { $0.frame.maxX > edge }.map { "\($0.text) ends at \($0.frame.maxX)" }
+        let labels = chips(in: hosted).filter { $0.frame.maxX > edge }.map { "\($0.name) ends at \($0.frame.maxX)" }
         let views = hosted.host.subviews
             .filter { String(describing: type(of: $0)) != "KeyViewProxy" && $0.frame.maxX > edge }
             .map { "\(type(of: $0)) ends at \($0.frame.maxX)" }
@@ -246,17 +248,25 @@ struct LibraryPageHeaderTests {
     }
 
     @Test("an idle chip names what it narrows; an active one shows only the value it keeps")
-    func menuTitles() {
+    func menuWords() {
+        #expect(LibraryFilterBar.chipWords(value: nil, presentation: .chips) == .dimension)
+        #expect(LibraryFilterBar.chipWords(value: "Quarterly planning", presentation: .chips) == .value("Quarterly planning"))
+        #expect(LibraryFilterBar.chipWords(value: "Quarterly planning", presentation: .submenus) == .dimensionAndValue("Quarterly planning"))
+        #expect(LibraryFilterBar.chipWords(value: "Italian", presentation: .language) == .dimensionAndValue("Italian"))
+        #expect(LibraryFilterBar.chipWords(value: String(repeating: "x", count: 60), presentation: .chips)
+            == .value(LibraryFilterBar.capped(String(repeating: "x", count: 60))))
+    }
+
+    @Test("an idle header holds a chip for each everyday filter; Language joins while it filters")
+    func menuChips() {
         let idle = hostedHeader(windowWidth: 1440, filtering: false)
         let active = hostedHeader(windowWidth: 1440)
         defer {
             idle.close()
             active.close()
         }
-        let italianName = LanguageDisplay.name(for: "it") ?? "IT"
-
-        #expect(chipTitles(in: idle) == ["Labels", "People", "Any Time", "Sort", "More"], "Language waits in More")
-        #expect(chipTitles(in: active) == ["Quarterly planning", "Giulia Rossi", italianName, "Last 30 Days", "Sort", "More"])
+        #expect(chipNames(in: idle) == ["Labels", "People", "Date", "Sort", "More"], "Language waits in More")
+        #expect(chipNames(in: active) == ["Labels", "People", "ActiveLanguage", "Date", "Sort", "More"])
     }
 
     @Test("Language is a chip only while it filters; More holds it once the page has two languages")
@@ -270,17 +280,15 @@ struct LibraryPageHeaderTests {
     }
 
     @Test("the chips read in Italian")
-    func italianMenuTitles() {
-        let idle = hostedHeader(windowWidth: 1440, filtering: false, locale: Self.italian)
-        let active = hostedHeader(windowWidth: 1440, locale: Self.italian)
-        defer {
-            idle.close()
-            active.close()
-        }
-        let italianName = LanguageDisplay.name(for: "it") ?? "IT"
-
-        #expect(chipTitles(in: idle) == ["Etichette", "Persone", "Sempre", "Ordina", "Altro"])
-        #expect(chipTitles(in: active) == ["Quarterly planning", "Giulia Rossi", italianName, "Ultimi 30 giorni", "Ordina", "Altro"])
+    func italianMenuWords() throws {
+        let italian = try italianBundle()
+        func word(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: italian) }
+        #expect(word("Labels") == "Etichette")
+        #expect(word("People") == "Persone")
+        #expect(word("Sort") == "Ordina")
+        #expect(word("More") == "Altro")
+        #expect(word("Any Time") == "Sempre")
+        #expect(word("Last 30 Days") == "Ultimi 30 giorni")
     }
 
     @Test("at 920 points the filters wait in More; at 1440 each has its own chip")
@@ -291,22 +299,22 @@ struct LibraryPageHeaderTests {
             narrow.close()
             wide.close()
         }
-        #expect(chipTitles(in: narrow) == ["Sort", "More"])
-        #expect(chipTitles(in: wide).count == 6)
+        #expect(chipNames(in: narrow) == ["Sort", "More"])
+        #expect(chipNames(in: wide).count == 6)
     }
 
     @Test("a narrow window with room for its chips keeps them beside the subtitle")
     func narrowWindowWithRoom() {
         let hosted = hostedHeader(windowWidth: MainWindowLayout.minimumWidth, filtering: false, dimensions: false)
         defer { hosted.close() }
-        #expect(chipTitles(in: hosted) == ["Any Time", "Sort", "More"])
+        #expect(chipNames(in: hosted) == ["Date", "Sort", "More"])
     }
 
     @Test("at 920 points every everyday chip and More sit beside the subtitle")
     func everydayChipsAtTheSmallestWindow() {
         let hosted = hostedHeader(windowWidth: MainWindowLayout.minimumWidth, filtering: false)
         defer { hosted.close() }
-        #expect(chipTitles(in: hosted) == ["Labels", "People", "Any Time", "Sort", "More"])
+        #expect(chipNames(in: hosted) == ["Labels", "People", "Date", "Sort", "More"])
     }
 
     @Test("an empty page with nothing filtered shows no chips, not even More")
@@ -317,17 +325,16 @@ struct LibraryPageHeaderTests {
             empty.close()
             filtered.close()
         }
-        #expect(chipTitles(in: empty).isEmpty)
-        let italianName = LanguageDisplay.name(for: "it") ?? "IT"
-        #expect(chipTitles(in: filtered) == ["Quarterly planning", "Giulia Rossi", italianName, "Last 30 Days", "More"], "a filter on stays so it can be cleared")
+        #expect(chipNames(in: empty).isEmpty)
+        #expect(chipNames(in: filtered) == ["Labels", "People", "ActiveLanguage", "Date", "More"], "a filter on stays so it can be cleared")
     }
 
     @Test("with every filter on, the header's controls stay inside the page", arguments: [920.0, 1000, 1040, 1180, 1440])
     func controlsStayInside(windowWidth: Double) {
         let hosted = hostedHeader(windowWidth: CGFloat(windowWidth))
         defer { hosted.close() }
-        let titles = chipTitles(in: hosted)
-        #expect(titles.last == "More", "the chips weren't read, so nothing was measured: \(titles)")
+        let names = chipNames(in: hosted)
+        #expect(names.last == "More", "the chips weren't found, so nothing was measured: \(names)")
         let spilled = spillsPastTheRight(hosted)
         #expect(spilled.isEmpty, "\(spilled)")
     }
@@ -336,8 +343,8 @@ struct LibraryPageHeaderTests {
     func selectionFits(windowWidth: Double) {
         let hosted = hostedHeader(windowWidth: CGFloat(windowWidth), selection: ["a", "b", "c"])
         defer { hosted.close() }
-        let titles = chipTitles(in: hosted)
-        #expect(titles.last == "More", "the chips weren't read, so nothing was measured: \(titles)")
+        let names = chipNames(in: hosted)
+        #expect(names.last == "More", "the chips weren't found, so nothing was measured: \(names)")
         let spilled = spillsPastTheRight(hosted)
         #expect(spilled.isEmpty, "\(spilled)")
     }
@@ -347,8 +354,8 @@ struct LibraryPageHeaderTests {
         let subtitle = LibraryPageHeader.subtitle(count: 14, totalSeconds: 7 * 3600 + 25 * 60, bundle: try italianBundle())
         let hosted = hostedHeader(windowWidth: CGFloat(windowWidth), locale: Self.italian, subtitle: subtitle)
         defer { hosted.close() }
-        let titles = chipTitles(in: hosted)
-        #expect(titles.last == "Altro", "the chips weren't read, so nothing was measured: \(titles)")
+        let names = chipNames(in: hosted)
+        #expect(names.last == "More", "the chips weren't found, so nothing was measured: \(names)")
         let spilled = spillsPastTheRight(hosted)
         #expect(spilled.isEmpty, "\(spilled)")
     }
@@ -357,8 +364,8 @@ struct LibraryPageHeaderTests {
     func bulkActionsAreChips() {
         let hosted = hostedHeader(windowWidth: 1440, selection: ["a", "b", "c"], filtering: false)
         defer { hosted.close() }
-        let titles = chipTitles(in: hosted)
-        #expect(titles.contains("Export (3)"), "\(titles)")
+        let names = chipNames(in: hosted)
+        #expect(names.contains("BulkExport") && names.contains("BulkDelete"), "\(names)")
 
         let elements = HostedAccessibility.elements(in: hosted.host)
         let delete = elements.first { $0.identifier?.hasSuffix("Header.Button.BulkDelete") == true }
@@ -373,8 +380,8 @@ struct LibraryPageHeaderTests {
     func selectionFoldsAtTheDefaultSize() {
         let hosted = hostedHeader(windowWidth: 1180, selection: ["a", "b", "c"])
         defer { hosted.close() }
-        let titles = chipTitles(in: hosted)
-        #expect(titles.suffix(2) == ["Sort", "More"], "\(titles)")
-        #expect(!titles.contains("Quarterly planning"), "\(titles)")
+        let names = chipNames(in: hosted)
+        #expect(names.suffix(2) == ["Sort", "More"], "\(names)")
+        #expect(!names.contains("Labels"), "\(names)")
     }
 }

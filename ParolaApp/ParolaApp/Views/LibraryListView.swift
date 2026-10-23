@@ -73,6 +73,14 @@ enum LibraryListContent {
         }
     }
 
+    static func emptyMessage(for category: EntryCategory) -> LocalizedStringKey {
+        switch category {
+        case .transcription: "Files you transcribe and takes you record land here."
+        case .meeting: "Calls you record from a meeting app or system audio land here."
+        case .dictation: "Dictations you make anywhere on this Mac land here."
+        }
+    }
+
     struct PageTotals: Equatable {
         var count = 0
         var seconds: Double = 0
@@ -288,7 +296,7 @@ struct LibraryListView: View {
     var body: some View {
         ZStack {
             if browseMounted {
-                LibraryBrowseList(category: category, focus: $focus)
+                LibraryBrowseList(category: category, focus: $focus, isCovered: searching)
                     .equatable()
                     .opacity(searching ? 0 : 1)
                     .allowsHitTesting(!searching)
@@ -301,6 +309,8 @@ struct LibraryListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DS.Palette.page)
+        .headerBandPage()
         .onAppear { syncBrowseMount() }
         .onChange(of: browses) { _, _ in syncBrowseMount() }
         .onChange(of: searching) { _, _ in
@@ -354,10 +364,12 @@ private struct LibraryBrowseList: View, Equatable {
     @Environment(\.showsRecentShelf) private var showsRecentShelf
     let category: EntryCategory?
     let focus: FocusState<LibraryListFocus?>.Binding
+    /// True while results or the link page stand over this list, which then keeps its place without raising the band or the toolbar title.
+    let isCovered: Bool
 
     /// The focus binding is left out: it never changes, and comparing it would re-run this body on every keystroke.
     nonisolated static func == (lhs: LibraryBrowseList, rhs: LibraryBrowseList) -> Bool {
-        lhs.category == rhs.category
+        lhs.category == rhs.category && lhs.isCovered == rhs.isCovered
     }
 
     @State private var selection: Set<LibraryEntry.ID> = []
@@ -472,30 +484,32 @@ private struct LibraryBrowseList: View, Equatable {
                         shelf: shelfRows,
                         titleScrolledAway: $titleInToolbar,
                         scrollToPageTop: { proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top) },
+                        drivesBand: !isCovered,
                         top: pageTop(showsIntake: true)
-                            .padding(.top, DS.Spacing.small)
-                            .padding(.bottom, DS.Spacing.tight)
+                            .padding(.top, DS.Layout.pageTopInList)
+                            .padding(.bottom, DS.Spacing.regular)
                     )
-                    .scrollEdgeEffectStyle(.hard, for: .top)
                     .toolbar {
-                        ToolbarItem(placement: .principal) {
-                            CompactPageTitle(
-                                title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
-                                count: shownTotals.count,
-                                isShown: $titleInToolbar,
-                                hidden: model.hasSearchResults
-                            )
+                        if !isCovered {
+                            ToolbarItem(placement: .principal) {
+                                CompactPageTitle(
+                                    title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
+                                    count: shownTotals.count,
+                                    isShown: $titleInToolbar,
+                                    hidden: false
+                                )
+                            }
+                            .sharedBackgroundVisibility(.hidden)
                         }
-                        .sharedBackgroundVisibility(.hidden)
                     }
-                    .background { FailureScroll(proxy: proxy) }
+                    .background { FailureScroll(proxy: proxy, titleScrolledAway: titleInToolbar) }
                 }
             } else {
                 VStack(spacing: 0) {
                     pageTop(showsIntake: !showsHero)
                         .padding(.horizontal, DS.Spacing.large)
                         .readingColumnMargins()
-                        .padding(.top, DS.Spacing.medium)
+                        .padding(.top, DS.Layout.pageTop)
                     emptyContent
                 }
             }
@@ -563,13 +577,19 @@ private struct LibraryBrowseList: View, Equatable {
     /// The hero on an empty library says what the header's settings chip would, so the chip stands aside for it.
     private func pageTop(showsIntake: Bool) -> some View {
         @Bindable var model = model
+        let personPage = category == nil ? selectedPerson : nil
         return VStack(alignment: .leading, spacing: 0) {
             LibraryPageHeader(
                 title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
-                subtitle: LibraryPageHeader.subtitle(count: shownTotals.count, totalSeconds: shownTotals.seconds),
-                spokenSubtitle: LibraryPageHeader.spokenSubtitle(count: shownTotals.count, totalSeconds: shownTotals.seconds),
+                subtitle: LibraryPageHeader.subtitle(
+                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category, isMe: personPage?.isMe == true
+                ),
+                spokenSubtitle: LibraryPageHeader.spokenSubtitle(
+                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category, isMe: personPage?.isMe == true
+                ),
                 subtitleHelp: shownTotals.bytes > 0
                     ? String(localized: "Total size: \(AppFormat.byteSize(shownTotals.bytes))") : nil,
+                personPage: personPage,
                 filters: LibraryFilterBar(
                     labelFilter: $model.labelFilter,
                     languageFilter: $model.languageFilter,
@@ -577,7 +597,8 @@ private struct LibraryBrowseList: View, Equatable {
                     personFilter: personFilterBinding,
                     labelOptions: model.knownLabels(in: category),
                     languageOptions: model.knownLanguages(in: category),
-                    peopleOptions: model.knownPeople(in: category)
+                    peopleOptions: model.knownPeople(in: category),
+                    hidesPeople: personPage != nil
                 ),
                 showsListControls: pageCount > 0,
                 showsIntakeSettings: showsIntake,
@@ -593,10 +614,8 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private var heroState: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: DS.Spacing.large)
+        OpticalCentre {
             EmptyLibraryHero()
-            Spacer(minLength: DS.Spacing.large)
         }
         .padding(.horizontal, DS.Spacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -605,7 +624,8 @@ private struct LibraryBrowseList: View, Equatable {
     private func emptyState(of category: EntryCategory) -> some View {
         EmptyStateView(
             systemImage: DS.categorySymbol(for: category),
-            title: LocalizedStringKey(LibraryListContent.emptyTitle(for: category))
+            title: LocalizedStringKey(LibraryListContent.emptyTitle(for: category)),
+            message: LibraryListContent.emptyMessage(for: category)
         ) {
             let actions = LibraryListContent.emptyActions(for: category, features: model.features)
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
@@ -625,13 +645,21 @@ private struct LibraryBrowseList: View, Equatable {
 
     /// The filters (a person's page counts) are what emptied it. Offering "Record" here would be a lie.
     private var noMatchesState: some View {
-        NoResultsView(systemImage: "line.3.horizontal.decrease.circle") {
-            LibraryListContent.clearFilters(
-                labelFilter: &model.labelFilter,
-                languageFilter: &model.languageFilter,
-                dateRangeFilter: &model.dateRangeFilter,
-                personFilter: &model.personFilter
-            )
+        EmptyStateView(
+            systemImage: "line.3.horizontal.decrease.circle",
+            title: LocalizedStringKey(NoResultsView.title),
+            message: "No transcripts match these filters."
+        ) {
+            Button("Clear Filters") {
+                LibraryListContent.clearFilters(
+                    labelFilter: &model.labelFilter,
+                    languageFilter: &model.languageFilter,
+                    dateRangeFilter: &model.dateRangeFilter,
+                    personFilter: &model.personFilter
+                )
+            }
+            .buttonStyle(DSPillButtonStyle(kind: .primary))
+            .axLeaf("Button.ClearFilters")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .axBranch("Empty")
@@ -658,23 +686,35 @@ struct LibraryFailureBanner: View {
     @Environment(AppModel.self) private var model: AppModel?
     var insets = EdgeInsets()
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var failureMessage: String? {
+        if case .failed(let message) = model?.phase { return message }
+        return nil
+    }
+
     var body: some View {
-        if case .failed(let message) = model?.phase {
-            ErrorBanner(message: message)
-                .padding(insets)
+        Group {
+            if let failureMessage {
+                ErrorBanner(message: failureMessage)
+                    .padding(insets)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
+        .animation(reduceMotion ? nil : DS.Motion.listRows, value: failureMessage)
     }
 }
 
-/// Brings a page's first row back on screen when a failure lands, so its banner is seen; once per failure, so it never fights a scroll.
-private struct FailureScroll: View {
+/// Brings a page's first row back on screen when a failure lands and the title has scrolled away, so its banner is seen; with the title in view the page stays put.
+struct FailureScroll: View {
     @Environment(AppModel.self) private var model
     let proxy: ScrollViewProxy
+    let titleScrolledAway: Bool
 
     var body: some View {
         Color.clear
             .onChange(of: failureMessage) { _, message in
-                guard message != nil else { return }
+                guard message != nil, titleScrolledAway else { return }
                 proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top)
             }
     }

@@ -87,10 +87,44 @@ enum LibraryEntryDisplay {
     }
 }
 
+/// What a take's title says about its audio; the row shows it as a chip and the stored title stays as it is.
+enum TakeTitleState: Equatable {
+    case notTranscribed
+    case transcriptionFailed
+    case interrupted
+
+    private static let notes: [(TakeTitleState, english: String)] = [
+        (.notTranscribed, "(not transcribed)"),
+        (.transcriptionFailed, "(transcription failed)"),
+        (.interrupted, "(interrupted)"),
+    ]
+
+    private func note(in bundle: Bundle) -> String {
+        switch self {
+        case .notTranscribed: String(localized: "(not transcribed)", bundle: bundle)
+        case .transcriptionFailed: String(localized: "(transcription failed)", bundle: bundle)
+        case .interrupted: String(localized: "(interrupted)", bundle: bundle)
+        }
+    }
+
+    /// The title without its trailing note and what the note said; a title with none comes back whole. Both the English and the localized note count.
+    static func split(_ title: String, bundle: Bundle = .main) -> (name: String, state: TakeTitleState?) {
+        for (state, english) in notes {
+            for note in [state.note(in: bundle), english] where title.hasSuffix(" " + note) {
+                let name = String(title.dropLast(note.count + 1))
+                if !name.isEmpty { return (name, state) }
+            }
+        }
+        return (title, nil)
+    }
+}
+
 /// The strings a library row draws, formatted once per entry snapshot and kept while they still read true.
 struct LibraryRowDisplay: Identifiable, Equatable {
     let entry: LibraryEntry
     let title: String
+    let displayTitle: String
+    let takeState: TakeTitleState?
     let when: String
     let duration: String?
     let spokenDuration: String?
@@ -144,6 +178,9 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle)
         self.entry = entry
         self.title = title
+        let split = TakeTitleState.split(title)
+        displayTitle = split.name
+        takeState = split.state
         self.when = when ?? LibraryRowFormat.when(entry.createdAt, under: nil)
         duration = LibraryRowFormat.duration(entry.durationSeconds)
         spokenDuration = LibraryRowFormat.spokenDuration(entry.durationSeconds)

@@ -15,23 +15,30 @@ struct MacRecentlyDeletedView: View {
     @State private var displayCache = LibraryRowDisplayCache()
     @State private var now = Date()
     @State private var groups: [BucketGroup] = []
+    @State private var titleInToolbar = false
+
+    /// The page title is gone once the list has moved about as far as the title is tall.
+    private static let titleScrollThreshold: CGFloat = 56
 
     private var selection: Set<LibraryEntry.ID> { model.recentlyDeletedSelection }
 
+    private var header: some View {
+        RecentlyDeletedHeader(
+            categoryFilter: $categoryFilter,
+            sortOption: $sortOption,
+            confirmingEmpty: $confirmingEmpty,
+            onRestoreSelection: { restore(Array(selection)) },
+            onDeleteSelection: { confirmingPurgeBulk = selection }
+        )
+    }
+
+    /// An empty page and a search with no hits keep the title block above their message; a list takes it as its first row.
     var body: some View {
-        VStack(spacing: 0) {
-            RecentlyDeletedHeader(
-                categoryFilter: $categoryFilter,
-                sortOption: $sortOption,
-                confirmingEmpty: $confirmingEmpty,
-                onRestoreSelection: { restore(Array(selection)) },
-                onDeleteSelection: { confirmingPurgeBulk = selection }
-            )
-            Divider()
+        Group {
             if model.deletedEntries.isEmpty {
-                empty
+                pageWithMessage { empty }
             } else if groups.isEmpty {
-                noMatches
+                pageWithMessage { noMatches }
             } else {
                 list
             }
@@ -56,7 +63,19 @@ struct MacRecentlyDeletedView: View {
         .onChange(of: sortOption) { recomputeGroups() }
         .task(id: searchText.isEmpty ? "" : categoryFilter.rawValue) { await loadPreviewsForSearch() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.Color.surface)
+        .background(DS.Palette.page)
+        .headerBandPage()
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                CompactPageTitle(
+                    title: String(localized: "Recently Deleted"),
+                    count: model.deletedEntries.count,
+                    isShown: $titleInToolbar,
+                    hidden: false
+                )
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .toolbarSearch(text: $searchText, for: .recentlyDeleted)
         .background(RecentlyDeletedListMenusPublisher(sort: $sortOption, kind: $categoryFilter))
         .confirmationDialog(
@@ -107,20 +126,40 @@ struct MacRecentlyDeletedView: View {
         .axBranch("RecentlyDeleted")
     }
 
+    private func pageWithMessage<Message: View>(@ViewBuilder _ message: () -> Message) -> some View {
+        VStack(spacing: 0) {
+            header
+                .readingColumnMargins()
+                .padding(.top, DS.Layout.pageHeaderTop)
+            message()
+        }
+    }
+
     private var list: some View {
         @Bindable var model = model
         return List(selection: $model.recentlyDeletedSelection) {
+            header
+                .pageHeaderInListRow()
+                .padding(.top, DS.Layout.pageHeaderTopInList)
+                .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
             ForEach(groups) { group in
-                Section {
-                    ForEach(group.rows) { row in
-                        self.row(row)
-                    }
-                } header: {
-                    sectionHeader(group)
+                groupTitle(group)
+                ForEach(group.rows) { row in
+                    self.row(row)
                 }
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .readingColumn()
+        .headerBandSource()
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > Self.titleScrollThreshold
+        } action: { _, scrolledAway in
+            titleInToolbar = scrolledAway
+        }
         .tint(DS.Color.accentFill)
         .onDeleteCommand(perform: confirmPurgeSelection)
         .animation(reduceMotion ? nil : DS.Motion.listRows, value: model.deletedEntries.map(\.id))
@@ -151,33 +190,25 @@ struct MacRecentlyDeletedView: View {
             bottom: DS.Spacing.tight,
             trailing: DS.Spacing.small
         ))
-        // The expiry bar is the rule between rows; the List's own would run three points under it.
+        // The expiry bar is the rule between rows; the List's own would run under it.
         .listRowSeparator(.hidden)
         // Per row, so opening the page decodes what is on screen instead of the whole trash.
         .task(id: display.id) { await loadPreview(for: entry) }
     }
 
+    /// A plain row, not a pinned header: it scrolls away with its group, and a page this short needs no band of its own.
     @ViewBuilder
-    private func sectionHeader(_ group: BucketGroup) -> some View {
+    private func groupTitle(_ group: BucketGroup) -> some View {
         if let bucket = group.bucket {
-            HStack(spacing: DS.Spacing.small) {
-                SectionCaption(
-                    LocalizedStringKey(bucket.caption),
-                    tint: bucket == .soon ? DS.Color.dangerText : nil
-                )
-                Text(verbatim: AppFormat.integer(group.rows.count))
-                    .font(DS.Font.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            .textCase(nil)
-            .listRowInsets(EdgeInsets(
-                top: DS.Spacing.regular,
-                leading: DS.Spacing.small,
-                bottom: DS.Spacing.tight,
-                trailing: DS.Spacing.small
-            ))
-            .accessibilityAddTraits(.isHeader)
+            SectionCaption(
+                Text(verbatim: "\(String(localized: String.LocalizationValue(bucket.caption))) · \(AppFormat.integer(group.rows.count))"),
+                tint: bucket == .soon ? DS.Color.dangerText : nil
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, DS.Spacing.large)
+            .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
         }
     }
 

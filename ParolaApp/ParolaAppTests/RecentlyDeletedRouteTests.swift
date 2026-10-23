@@ -86,6 +86,7 @@ struct RecentlyDeletedRouteTests {
     @Test("the kind filter is a header chip, as the Library page's filters are")
     func kindFilterIsAHeaderChip() {
         let model = makeModel()
+        model.deletedEntries = [entry("a")]
         let header = HostedWindow(RecentlyDeletedHeader(
             categoryFilter: .constant(.all),
             sortOption: .constant(.deletedEarliest),
@@ -94,8 +95,8 @@ struct RecentlyDeletedRouteTests {
             onDeleteSelection: {}
         ).environment(model), width: 900, height: 120)
         defer { header.close() }
-        let chips = HostedAccessibility.appKitElements(in: header.host).flatMap(\.words)
-        #expect(chips.contains("All Kinds"), "\(chips)")
+        let chips = HostedAccessibility.elements(in: header.host).compactMap(\.identifier)
+        #expect(chips.contains { $0.hasSuffix("Filter.Menu.Kind") }, "\(chips)")
     }
 
     private func makeRig() throws -> (AppModel, ParolaAutomationServer, AutomationContext, [String: AutomationCommand]) {

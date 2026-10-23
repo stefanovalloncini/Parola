@@ -19,8 +19,7 @@ struct PeopleSidebarSection: View {
                 Label {
                     Text(verbatim: person.name)
                 } icon: {
-                    Image(systemName: "person.crop.circle")
-                        .foregroundStyle(DS.speakerColor(for: person.name, colorIndex: person.colorIndex))
+                    SidebarPersonMark(person: person)
                 }
                 .badge(model.transcriptCount(of: person))
                 .tag(SidebarItem.person(person.id))
@@ -36,6 +35,21 @@ struct PeopleSidebarSection: View {
                 .axLeaf("Row.AllPeople")
             }
         }
+    }
+}
+
+/// A person's initials in the icon slot; on the row the list fills with the accent, it takes the light variant so its initials still read.
+private struct SidebarPersonMark: View {
+    let person: Person
+    @Environment(\.backgroundProminence) private var backgroundProminence
+
+    var body: some View {
+        PersonAvatar(
+            name: person.name,
+            colorIndex: person.colorIndex,
+            side: DS.Library.avatarSidebar,
+            form: backgroundProminence == .increased ? .header : .list
+        )
     }
 }
 

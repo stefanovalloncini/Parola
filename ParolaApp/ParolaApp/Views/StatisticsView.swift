@@ -7,6 +7,10 @@ struct StatisticsView: View {
     @State private var stats: LibraryStatistics?
     @State private var activityRange: ActivityRange = .days30
     @State private var recordValueWidth: CGFloat?
+    @State private var titleInToolbar = false
+
+    /// The page title is gone once the page has moved about as far as the title is tall.
+    private static let titleScrollThreshold: CGFloat = 56
 
     /// Seeded only by tests; in the app the `.task` fills it on the first pass.
     init(stats: LibraryStatistics? = nil) {
@@ -14,29 +18,44 @@ struct StatisticsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
+        Group {
             switch StatisticsPageState(libraryIsEmpty: model.libraryEntries.isEmpty, stats: stats) {
             case .empty:
-                EmptyStateView(
-                    systemImage: "chart.bar",
-                    title: "No Statistics Yet",
-                    message: "Transcripts you record or open appear here."
-                ) {
-                    Button("Open Files…") { model.presentOpenPanel() }
-                        .buttonStyle(DSPillButtonStyle(kind: .primary))
-                        .axLeaf("Empty.Button.OpenFiles")
+                VStack(spacing: 0) {
+                    header
+                        .readingColumnMargins()
+                        .padding(.top, DS.Layout.pageHeaderTop)
+                    EmptyStateView(
+                        systemImage: "chart.bar",
+                        title: "No Statistics Yet",
+                        message: "Transcripts you record or open appear here."
+                    ) {
+                        Button("Open Files…") { model.presentOpenPanel() }
+                            .buttonStyle(DSPillButtonStyle(kind: .primary))
+                            .axLeaf("Empty.Button.OpenFiles")
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .summary(let stats):
                 summary(stats)
             case .waiting:
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    header
+                        .readingColumnMargins()
+                        .padding(.top, DS.Layout.pageHeaderTop)
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.Color.surface)
+        .background(DS.Palette.page)
+        .headerBandPage()
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                CompactPageTitle(title: String(localized: "Statistics"), count: nil, isShown: $titleInToolbar, hidden: false)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .task(id: model.libraryVersion) {
             stats = LibraryStatistics.compute(entries: model.libraryEntries)
         }
@@ -51,28 +70,41 @@ struct StatisticsView: View {
 
     private func summary(_ stats: LibraryStatistics) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.large) {
-                tiles(stats)
-                // The caveat for the timed tiles and the table below, not a fact about the page.
-                if let coverage = StatisticsCopy.coverage(
-                    stats.timed, wordsCountedFor: stats.totals.wordsCountedFor, entries: stats.totals.entries
-                ) {
-                    Text(coverage)
-                        .font(DS.Font.secondary)
-                        .monospacedDigit()
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .axLeaf("Text.Coverage")
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.top, DS.Layout.pageHeaderTop)
+                VStack(alignment: .leading, spacing: DS.Spacing.xlarge) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                        tiles(stats)
+                        // The caveat for the timed tiles and the table below, not a fact about the page.
+                        if let coverage = StatisticsCopy.coverage(
+                            stats.timed, wordsCountedFor: stats.totals.wordsCountedFor, entries: stats.totals.entries
+                        ) {
+                            Text(coverage)
+                                .font(DS.Font.secondaryDigits)
+                                .foregroundStyle(DS.Color.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .axLeaf("Text.Coverage")
+                        }
+                    }
+                    activity(stats)
+                    if !stats.perModel.isEmpty {
+                        modelTable(stats)
+                    }
+                    records(stats)
+                    kinds(stats)
                 }
-                activity(stats)
-                if !stats.perModel.isEmpty {
-                    modelTable(stats)
-                }
-                records(stats)
-                kinds(stats)
+                .padding(.horizontal, DS.Spacing.large)
+                .padding(.top, DS.Spacing.regular)
+                .padding(.bottom, DS.Spacing.xlarge)
             }
-            .padding(DS.Spacing.large)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .readingColumnMargins()
+        }
+        .headerBandSource()
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > Self.titleScrollThreshold
+        } action: { _, scrolledAway in
+            titleInToolbar = scrolledAway
         }
     }
 
@@ -82,6 +114,7 @@ struct StatisticsView: View {
             HStack(spacing: TileGrid.spacing) {
                 tileViews(stats)
             }
+            .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: TileGrid.wrappedColumns, spacing: TileGrid.spacing) {
                 tileViews(stats)
             }
@@ -106,9 +139,10 @@ struct StatisticsView: View {
             axID: "Tile.Time"
         )
         StatTile(
-            label: "Average speed (× real time)",
+            label: "Average speed",
             value: stats.averageSpeed.map { TranscriptionSpeed.label($0, locale: AppFormat.locale) } ?? "—",
-            axID: "Tile.Speed"
+            axID: "Tile.Speed",
+            help: "Times real time"
         )
         StatTile(
             label: "Words",
@@ -120,20 +154,22 @@ struct StatisticsView: View {
     private func modelTable(_ stats: LibraryStatistics) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {
             SectionCaption("By Model")
-            Grid(alignment: .leading, horizontalSpacing: DS.Spacing.regular, verticalSpacing: DS.Spacing.snug) {
+            Grid(alignment: .leading, horizontalSpacing: DS.Spacing.regular, verticalSpacing: 0) {
                 GridRow {
                     Text("Model")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     columnHeading("Runs")
                     columnHeading("Audio")
                     columnHeading("Time")
                     columnHeading("Speed")
-                    Color.clear.frame(width: ModelRowMetrics.barWidth, height: 1)
+                    Color.clear.frame(width: DS.Library.modelBarWidth, height: 1)
                 }
                 .font(DS.Font.caption)
-                .textCase(.uppercase)
                 .foregroundStyle(DS.Color.secondaryText)
+                .frame(height: DS.Library.modelRowHeight)
                 let fastest = fastestSpeed(stats)
                 ForEach(stats.perModel) { row in
+                    HairlineRow()
                     ModelTableRow(row: row, fastest: fastest)
                 }
             }
@@ -144,7 +180,7 @@ struct StatisticsView: View {
     private func records(_ stats: LibraryStatistics) -> some View {
         let records = StatisticsRecord.records(from: stats, entry: model.libraryEntry(id:))
         if !records.isEmpty {
-            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 SectionCaption("Records")
                 VStack(spacing: 0) {
                     ForEach(records) { record in
@@ -211,9 +247,8 @@ struct StatisticsView: View {
             }
             ActivityChart(buckets: buckets, range: activityRange, caption: caption)
             Text(caption)
-                .font(DS.Font.body)
-                .monospacedDigit()
-                .foregroundStyle(DS.Color.primaryText)
+                .font(DS.Font.secondaryDigits)
+                .foregroundStyle(DS.Color.secondaryText)
                 .axLeaf(activityRange == .days30 ? "Text.Last30Days" : "Text.Last12Months")
         }
     }
@@ -265,13 +300,9 @@ enum StatisticsPageState: Equatable {
     }
 }
 
-private enum ModelRowMetrics {
-    static let barWidth: CGFloat = 72
-}
-
 enum TileGrid {
     static let count = 5
-    static let tileMinimum: CGFloat = 150
+    static let tileMinimum: CGFloat = DS.Library.statTileMinimum
     static let spacing = DS.Spacing.regular
     static let wrappedColumns = Array(
         repeating: GridItem(.flexible(minimum: tileMinimum), spacing: spacing),
@@ -293,14 +324,15 @@ private struct StatTile: View {
     let label: LocalizedStringKey
     let value: String
     let axID: String
+    var help: LocalizedStringKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text(label)
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(value)
                 .font(DS.Font.title)
                 .monospacedDigit()
@@ -309,18 +341,20 @@ private struct StatTile: View {
                 .minimumScaleFactor(0.6)
                 .axLeaf(axID)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DS.Spacing.regular)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(DS.Palette.surfaceElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(DS.Palette.divider, lineWidth: 1)
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(DS.Library.statTilePadding)
+        .wellBackground()
         // The ideal width is what `ViewThatFits` measures; the text inside scales down rather than widening the tile.
         .frame(minWidth: TileGrid.tileMinimum, idealWidth: TileGrid.tileMinimum, maxWidth: .infinity)
+        .modifier(OptionalHelpKey(help: help))
+    }
+}
+
+private struct OptionalHelpKey: ViewModifier {
+    let help: LocalizedStringKey?
+
+    func body(content: Content) -> some View {
+        if let help { content.help(help) } else { content }
     }
 }
 
@@ -335,18 +369,19 @@ private struct ModelTableRow: View {
                 .foregroundStyle(DS.Color.primaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
             number(AppFormat.integer(row.runs))
             number(AppFormat.duration(seconds: row.audioSeconds))
             number(AppFormat.duration(seconds: row.transcriptionSeconds))
             number(row.speed.map { TranscriptionSpeed.label($0, locale: AppFormat.locale) } ?? "")
             speedBar
         }
+        .frame(height: DS.Library.modelRowHeight)
     }
 
     private func number(_ text: String) -> some View {
         Text(text)
-            .font(DS.Font.body)
-            .monospacedDigit()
+            .font(DS.Font.bodyDigits)
             .foregroundStyle(DS.Color.secondaryText)
             .lineLimit(1)
             .fixedSize()
@@ -357,11 +392,19 @@ private struct ModelTableRow: View {
     private var speedBar: some View {
         if let speed = row.speed, let fastest, fastest > 0 {
             DSProgressBar(value: speed / fastest, fill: DS.Color.accent.opacity(0.55), height: 4)
-                .frame(width: ModelRowMetrics.barWidth)
+                .frame(width: DS.Library.modelBarWidth)
                 .accessibilityHidden(true)
         } else {
-            Color.clear.frame(width: ModelRowMetrics.barWidth, height: 4)
+            Color.clear.frame(width: DS.Library.modelBarWidth, height: 4)
         }
+    }
+}
+
+private struct HairlineRow: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        DS.Palette.divider.frame(height: 1 / displayScale)
     }
 }
 

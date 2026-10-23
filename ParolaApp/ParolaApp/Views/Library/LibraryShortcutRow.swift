@@ -8,7 +8,7 @@ struct LibraryShortcutRow: View {
     @State private var visibleCount = Int.max
 
     nonisolated static let spacing: CGFloat = 8
-    nonisolated static let height: CGFloat = 34
+    nonisolated static let height: CGFloat = DS.Library.shortcutCapsuleHeight
     nonisolated static let trailingButtonWidth: CGFloat = 34
 
     /// How many tiles fit before the rest fold into More; every tile shows when the row is wide enough for them all and the plus.
@@ -139,13 +139,13 @@ struct ShortcutButton: View {
         let help = shortcut.help(appName: name)
         Button { model.run(shortcut) } label: {
             HStack(spacing: DS.Spacing.snug) {
-                ShortcutGlyph(shortcut: shortcut, side: 18)
+                ShortcutGlyph(shortcut: shortcut, side: 16, symbolSize: 14)
                 Text(verbatim: title)
                     .font(DS.Font.bodyStrong)
                     .foregroundStyle(DS.Color.primaryText)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DS.Spacing.regular)
             .frame(height: LibraryShortcutRow.height)
         }
         .buttonStyle(ShortcutTileStyle())
@@ -167,18 +167,15 @@ struct ShortcutTileStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
+        private var fill: Color {
+            configuration.isPressed || (hovering && isEnabled) ? DS.Palette.pillFillHover : DS.Palette.subtleFill
+        }
+
         var body: some View {
             configuration.label
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(hovering && isEnabled ? DS.Palette.surfaceHover : .clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(DS.Color.separator, lineWidth: 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : DS.Opacity.disabled)
+                .background(Capsule(style: .continuous).fill(fill))
+                .contentShape(Capsule(style: .continuous))
+                .opacity(isEnabled ? 1 : DS.Opacity.disabled)
                 .onHover { hovering = $0 }
         }
     }

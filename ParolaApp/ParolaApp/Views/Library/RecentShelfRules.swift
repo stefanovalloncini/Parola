@@ -10,7 +10,10 @@ extension EnvironmentValues {
 /// When the Recent shelf shows, which entries it takes and how it moves between its tiles and the list.
 enum RecentShelfRules {
     static let maximumTiles = 3
-    static let minimumPageCount = 4
+    static let minimumPageCount = 8
+    /// Rows the list keeps under the shelf: a page the shelf would leave nearly empty shows no shelf.
+    static let minimumListRows = 4
+    static let maximumAge: TimeInterval = 14 * 86_400
     static let minimumTileWidth: CGFloat = 200
     static let tileSpacing = DS.Spacing.regular
 
@@ -20,17 +23,24 @@ enum RecentShelfRules {
         return threeFit ? maximumTiles : maximumTiles - 1
     }
 
-    /// The newest unpinned entries of a page read newest first with no filter, up to `tiles`; none on a short page or with a single tile to show.
+    /// The newest unpinned entries of a page read newest first with no filter, up to `tiles` and none older than two weeks; none on a short page, with a single tile to show, or when the list would be left with too few rows.
     static func entries(
         in rows: [LibraryEntry],
         pageCount: Int,
         sortOrder: LibrarySortOrder,
         filters: LibraryListContent.ActiveFilters,
-        tiles: Int
+        tiles: Int,
+        now: Date = Date()
     ) -> [LibraryEntry] {
         guard sortOrder == .newest, filters.isEmpty, pageCount >= minimumPageCount else { return [] }
-        let shelf = Array(rows.lazy.filter { !$0.pinned }.prefix(tiles))
-        return shelf.count >= 2 ? shelf : []
+        let oldest = now.addingTimeInterval(-maximumAge)
+        var shelf: [LibraryEntry] = []
+        for entry in rows where !entry.pinned {
+            guard shelf.count < tiles, entry.createdAt >= oldest else { break }
+            shelf.append(entry)
+        }
+        guard shelf.count >= 2, rows.count - shelf.count >= minimumListRows else { return [] }
+        return shelf
     }
 
     enum Key {

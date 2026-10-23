@@ -5,9 +5,11 @@ import ParolaCore
 
 @Suite("Recent shelf rules")
 struct RecentShelfTests {
-    private func entry(_ index: Int, pinned: Bool = false) -> LibraryEntry {
+    private static let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private func entry(_ index: Int, pinned: Bool = false, daysAgo: Double = 0) -> LibraryEntry {
         let manifest = ParolaDocument.Manifest(
-            createdAt: Date(timeIntervalSince1970: 1_700_000_000 - Double(index) * 3_600),
+            createdAt: Self.now.addingTimeInterval(-daysAgo * 86_400 - Double(index) * 3_600),
             originalAudioName: "take-\(index).m4a",
             title: "Take \(index)",
             modelName: "stub",
@@ -26,40 +28,58 @@ struct RecentShelfTests {
         tiles: Int = 3
     ) -> [String] {
         RecentShelfRules.entries(
-            in: rows, pageCount: pageCount ?? rows.count, sortOrder: sort, filters: filters, tiles: tiles
+            in: rows, pageCount: pageCount ?? rows.count, sortOrder: sort, filters: filters, tiles: tiles, now: Self.now
         ).map(\.id)
     }
 
-    @Test("three newest entries of a page of four or more")
+    @Test("three newest entries of a page of eight or more")
     func takesTheNewestThree() {
-        let rows = (0..<6).map { entry($0) }
+        let rows = (0..<12).map { entry($0) }
         #expect(shelf(rows) == ["e0", "e1", "e2"])
-        #expect(shelf(Array(rows.prefix(4))) == ["e0", "e1", "e2"])
+        #expect(shelf(Array(rows.prefix(8))) == ["e0", "e1", "e2"])
     }
 
-    @Test("a page of three or fewer has no shelf")
+    @Test("a page of seven or fewer has no shelf")
     func shortPageHasNone() {
-        #expect(shelf((0..<3).map { entry($0) }).isEmpty)
+        #expect(shelf((0..<7).map { entry($0) }).isEmpty)
         #expect(shelf([]).isEmpty)
     }
 
     @Test("pinned entries stay in the list and the shelf takes the next unpinned ones")
     func pinnedAreSkipped() {
-        let rows = [entry(0, pinned: true), entry(1, pinned: true), entry(2), entry(3), entry(4), entry(5)]
+        let rows = [entry(0, pinned: true), entry(1, pinned: true)] + (2..<8).map { entry($0) }
         #expect(shelf(rows) == ["e2", "e3", "e4"])
     }
 
     @Test("fewer than two unpinned entries leave no shelf")
     func needsTwoTiles() {
-        let rows = [entry(0, pinned: true), entry(1, pinned: true), entry(2, pinned: true), entry(3)]
+        let rows = (0..<7).map { entry($0, pinned: true) } + [entry(7)]
         #expect(shelf(rows).isEmpty)
-        let two = [entry(0, pinned: true), entry(1, pinned: true), entry(2), entry(3)]
-        #expect(shelf(two) == ["e2", "e3"])
+        let two = (0..<6).map { entry($0, pinned: true) } + [entry(6), entry(7)]
+        #expect(shelf(two) == ["e6", "e7"])
+    }
+
+    @Test("a tile has to be from the last 14 days, and fewer than two that are leave no shelf")
+    func tilesAreRecent() {
+        let stale = (2..<10).map { entry($0, daysAgo: 20) }
+        #expect(shelf([entry(0), entry(1)] + stale) == ["e0", "e1"])
+        #expect(shelf([entry(0)] + (1..<10).map { entry($0, daysAgo: 20) }).isEmpty)
+        #expect(shelf((0..<10).map { entry($0, daysAgo: 20) }).isEmpty)
+        let edge = [entry(0, daysAgo: 13.9), entry(1, daysAgo: 13.9), entry(2, daysAgo: 14.1)] + (3..<10).map { entry($0, daysAgo: 30) }
+        #expect(shelf(edge) == ["e0", "e1"])
+    }
+
+    @Test("the list keeps at least four rows under the shelf")
+    func listKeepsRows() {
+        let rows = (0..<8).map { entry($0) }
+        #expect(shelf(rows) == ["e0", "e1", "e2"], "five rows stay")
+        #expect(shelf(Array(rows.prefix(6)), pageCount: 8).isEmpty, "three would stay")
+        #expect(shelf(Array(rows.prefix(6)), pageCount: 8, tiles: 2).count == 2, "four stay with two tiles")
     }
 
     @Test("only Newest First shows it")
     func onlyNewestFirst() {
-        let rows = (0..<6).map { entry($0) }
+        let rows = (0..<8).map { entry($0) }
         for order in LibrarySortOrder.allCases where order != .newest {
             #expect(shelf(rows, sort: order).isEmpty, "\(order)")
         }
@@ -67,7 +87,7 @@ struct RecentShelfTests {
 
     @Test("any filter hides it, a person's page included")
     func filtersHideIt() {
-        let rows = (0..<6).map { entry($0) }
+        let rows = (0..<8).map { entry($0) }
         #expect(shelf(rows, filters: .init(label: "Work")).isEmpty)
         #expect(shelf(rows, filters: .init(language: "en")).isEmpty)
         #expect(shelf(rows, filters: .init(dateRange: .month)).isEmpty)
@@ -76,14 +96,14 @@ struct RecentShelfTests {
 
     @Test("the page's own count decides, not what a filter leaves")
     func pageCountDecides() {
-        let rows = (0..<3).map { entry($0) }
-        #expect(shelf(rows, pageCount: 9).count == 3)
-        #expect(shelf(rows, pageCount: 3).isEmpty)
+        let rows = (0..<12).map { entry($0) }
+        #expect(shelf(rows, pageCount: 12).count == 3)
+        #expect(shelf(rows, pageCount: 7).isEmpty)
     }
 
     @Test("two tiles take the two newest")
     func twoTiles() {
-        let rows = (0..<6).map { entry($0) }
+        let rows = (0..<8).map { entry($0) }
         #expect(shelf(rows, tiles: 2) == ["e0", "e1"])
     }
 

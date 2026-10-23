@@ -28,6 +28,8 @@ struct ShortcutGlyph: View {
     let shortcut: LibraryShortcut
     let side: CGFloat
     var chip = false
+    /// The symbol's point size where it should not follow `side`: an app icon fills the frame, a symbol sits smaller inside it.
+    var symbolSize: CGFloat?
 
     @Environment(\.sourceAppIcons) private var injectedIcons
     @Environment(\.colorScheme) private var scheme
@@ -46,12 +48,12 @@ struct ShortcutGlyph: View {
                 .font(.system(size: side * 0.58, weight: .semibold))
                 .foregroundStyle(DS.Color.onAccent)
                 .frame(width: side, height: side)
-                .background(RoundedRectangle(cornerRadius: side * 0.3, style: .continuous).fill(DS.Color.accentFill))
+                .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(DS.Color.accentFill))
                 .overlay(alignment: .topTrailing) { recordingDot }
                 .accessibilityHidden(true)
         } else {
             Image(systemName: shortcut.systemImage)
-                .font(.system(size: side * 0.72, weight: .medium))
+                .font(.system(size: symbolSize ?? side * 0.72, weight: .medium))
                 .foregroundStyle(DS.Color.accentInk)
                 .frame(width: side, height: side)
                 .overlay(alignment: .topTrailing) { recordingDot }

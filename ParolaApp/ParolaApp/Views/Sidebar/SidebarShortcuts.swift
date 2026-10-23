@@ -6,7 +6,7 @@ struct SidebarShortcuts: View {
     @Environment(AppModel.self) private var model
     let windowIsShort: Bool
 
-    nonisolated static let tileHeight: CGFloat = 66
+    nonisolated static let tileHeight: CGFloat = DS.Library.shortcutTileHeight
     nonisolated static let columns = 2
     nonisolated static let maxRows = 3
     /// Under this sidebar height the list above the tiles gets down to about three rows, so the section starts closed.
@@ -107,7 +107,7 @@ private struct SidebarShortcutTile: View {
         let help = shortcut.help(appName: name)
         Button { model.run(shortcut) } label: {
             SidebarTileLabel(title: title) {
-                ShortcutGlyph(shortcut: shortcut, side: 20, chip: true)
+                ShortcutGlyph(shortcut: shortcut, side: DS.Library.shortcutTileGlyph, chip: true)
             }
         }
         .buttonStyle(SidebarTileStyle())
@@ -132,8 +132,8 @@ private struct SidebarMoreTile: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(DS.Color.secondaryText)
-                    .frame(width: 20, height: 20)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.1)))
+                    .frame(width: DS.Library.shortcutTileGlyph, height: DS.Library.shortcutTileGlyph)
+                    .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(DS.Palette.pillFillHover))
             }
         }
         .menuIndicator(.hidden)
@@ -148,20 +148,24 @@ private struct SidebarMoreTile: View {
 private struct SidebarTileLabel<Glyph: View>: View {
     let title: String
     @ViewBuilder let glyph: Glyph
+    @Environment(\.controlActiveState) private var controlActiveState
 
+    private var isKey: Bool { controlActiveState == .key }
+
+    /// The label sits under the glyph, so two lines fit between them and the tile's foot (8 + 18 + 4 + 28 + 8 = 66) and first lines line up across a row in Italian.
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             glyph
-            Spacer(minLength: 0)
+                .opacity(isKey ? 1 : 0.55)
             Text(verbatim: title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(DS.Color.primaryText)
+                .font(DS.Font.secondary.weight(.medium))
+                .foregroundStyle(isKey ? DS.Color.primaryText : DS.Color.secondaryText)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 8)
+        .padding(DS.Spacing.small)
         .frame(maxWidth: .infinity, minHeight: SidebarShortcuts.tileHeight, maxHeight: SidebarShortcuts.tileHeight, alignment: .leading)
     }
 }
@@ -176,18 +180,18 @@ private struct SidebarTileStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
+        private var fill: Color {
+            if configuration.isPressed { return DS.Palette.pillFillHover }
+            return hovering && isEnabled ? DS.Palette.pillFill : DS.Palette.subtleFill
+        }
+
         var body: some View {
+            let shape = RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
             configuration.label
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.primary.opacity(hovering && isEnabled ? 0.1 : 0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : DS.Opacity.disabled)
+                .background(shape.fill(fill))
+                .overlay(shape.strokeBorder(DS.Palette.divider, lineWidth: 0.5))
+                .contentShape(shape)
+                .opacity(isEnabled ? 1 : DS.Opacity.disabled)
                 .onHover { hovering = $0 }
         }
     }

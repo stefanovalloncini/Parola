@@ -59,10 +59,9 @@ enum RecentlyDeletedCopy {
     }
 
     /// The line under the page title: how much is in the trash, and how long the trash keeps it.
-    /// An empty page leaves the window to the empty state, which is already stating it.
     static func subtitle(count: Int, retentionDays: Int, bundle: Bundle = .main) -> String? {
         switch count {
-        case 0: return nil
+        case 0: return String(localized: "Removed after \(retentionDays) days", bundle: bundle)
         case 1: return String(localized: "1 item · removed after \(retentionDays) days", bundle: bundle)
         default: return String(localized: "\(count) items · removed after \(retentionDays) days", bundle: bundle)
         }

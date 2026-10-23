@@ -136,11 +136,11 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     var hovered: Bool?
     /// A control for the title line's trailing edge; its slot is kept free so the date and duration don't move when it appears.
     var titleAccessory: AnyView?
+    var showsPin = true
+    var titleQuery: String?
     let accessory: Accessory
     let trailingActions: Actions
 
-    // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
-    @Environment(AppModel.self) private var model: AppModel?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.backgroundProminence) private var backgroundProminence
     @Environment(\.colorScheme) private var colorScheme
@@ -155,6 +155,8 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         drawsHover: Bool = true,
         hovered: Bool? = nil,
         titleAccessory: AnyView? = nil,
+        showsPin: Bool = true,
+        titleQuery: String? = nil,
         @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder trailingActions: () -> Actions
     ) {
@@ -165,6 +167,8 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         self.drawsHover = drawsHover
         self.hovered = hovered
         self.titleAccessory = titleAccessory
+        self.showsPin = showsPin
+        self.titleQuery = titleQuery
         self.accessory = accessory()
         self.trailingActions = trailingActions()
     }
@@ -172,11 +176,18 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     private var detailText: AttributedString? {
         switch detail {
         case .excerpt(let text):
-            guard let text, !text.isEmpty else { return nil }
+            guard let text, !text.isEmpty else {
+                return display.takeState?.hintsTranscribing == true ? AttributedString(String(localized: "Open it to transcribe.")) : nil
+            }
             return AttributedString(text)
         case .snippet(let snippet, _, _):
             return snippet
         }
+    }
+
+    private var detailIsHint: Bool {
+        guard case .excerpt(let text) = detail else { return false }
+        return (text ?? "").isEmpty && display.takeState?.hintsTranscribing == true
     }
 
     /// A search hit stays in the chrome's face, so its highlight reads as it always has.
@@ -199,6 +210,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     private var detailStyle: Color {
         if onAccent { return DS.Color.onAccentSecondary }
         if case .snippet = detail { return DS.Color.secondaryText }
+        if detailIsHint { return DS.Color.secondaryText }
         return DS.Color.primaryText.opacity(colorScheme == .dark ? 0.6 : 0.72)
     }
 
@@ -257,12 +269,15 @@ struct EntryRow<Accessory: View, Actions: View>: View {
 
     private var titleLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.snug) {
-            Text(display.title)
+            titleText
                 .font(DS.Font.heading)
                 .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.primaryText)
                 .lineLimit(1)
                 .help(rowHelp)
-            if display.pinned {
+            if let state = display.takeState {
+                TakeStateChip(state: state, onAccent: onAccent)
+            }
+            if display.pinned, showsPin {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 9))
                     .foregroundStyle(secondaryStyle)
@@ -301,12 +316,17 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         .overlay(alignment: .trailing) { titleAccessory }
     }
 
+    private var titleText: Text {
+        guard let titleQuery, !titleQuery.isEmpty else { return Text(verbatim: display.displayTitle) }
+        return Text(SearchSnippetText.attributedTitle(display.displayTitle, query: titleQuery))
+    }
+
     private var detailLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if case .snippet(_, let timecode, let reserves) = detail, reserves {
                 // Hidden rather than empty: an empty Text sits on a different baseline and shifts the row.
                 Text(timecode ?? "00:00")
-                    .font(model?.monospacedTimestamps == true ? DS.Font.mono : DS.Font.secondary)
+                    .font(DS.Font.secondaryDigits)
                     .foregroundStyle(secondaryStyle)
                     .lineLimit(1)
                     .opacity(timecode == nil ? 0 : 1)
@@ -326,17 +346,15 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     }
 
     private var noteChip: some View {
-        HStack(spacing: 2) {
-            Image(systemName: "note.text")
-                .font(DS.Font.caption)
-            Text(verbatim: AppFormat.integer(display.noteCount))
-                .font(DS.Font.caption)
-                .monospacedDigit()
+        chip {
+            HStack(spacing: 2) {
+                Image(systemName: "note.text")
+                    .font(.system(size: 10))
+                    .accessibilityHidden(true)
+                Text(verbatim: AppFormat.integer(display.noteCount))
+            }
         }
-        .foregroundStyle(DS.Color.accentInk)
-        .padding(.horizontal, DS.Spacing.tight)
-        .padding(.vertical, 1)
-        .background(Capsule().fill(DS.Color.accentWash))
+        .help(String(localized: "\(display.noteCount) notes"))
     }
 
     @ViewBuilder
@@ -346,10 +364,10 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         if !shown.isEmpty {
             HStack(spacing: DS.Spacing.snug) {
                 ForEach(shown, id: \.self) { label in
-                    chip { Text(verbatim: label) }
+                    LabelChip(title: label, onAccent: onAccent)
                 }
                 if hidden > 0 {
-                    chip { Text(verbatim: "+\(AppFormat.integer(hidden))") }
+                    LabelChip(title: "+\(AppFormat.integer(hidden))", onAccent: onAccent)
                 }
             }
             .help(display.labels.joined(separator: ", "))

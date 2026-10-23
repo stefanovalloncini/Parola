@@ -107,7 +107,7 @@ struct IntakeSettingsButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        let parts = model.map { IntakeSummary.parts(for: $0, spellsOutAuto: style == .quiet) } ?? []
+        let parts = model.map { IntakeSummary.parts(for: $0) } ?? []
         Button {
             isPresented = true
         } label: {
@@ -131,7 +131,7 @@ extension IntakeSettingsButton {
     fileprivate func label(_ parts: [String]) -> some View {
         switch style {
         case .chip where iconOnly:
-            Image(systemName: "slider.horizontal.3")
+            Image(systemName: "waveform")
         case .chip:
             HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: "waveform")
@@ -141,7 +141,7 @@ extension IntakeSettingsButton {
             }
         case .quiet:
             HStack(spacing: 3) {
-                Text(verbatim: parts.joined(separator: " · "))
+                Text(verbatim: (model.map(IntakeSummary.chipParts(for:)) ?? parts).joined(separator: " · "))
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .accessibilityHidden(true)
@@ -162,9 +162,7 @@ private struct IntakeButtonChrome: ViewModifier {
         switch style {
         case .chip:
             content
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
+                .buttonStyle(FilterChipStyle())
         case .quiet:
             content.buttonStyle(.plain)
         }

@@ -28,6 +28,20 @@ enum SearchSnippetText {
         return text
     }
 
+    /// A result's title with the query's terms in bold, as the snippet picks out its own hits; the index keeps no title ranges, so the terms are found here.
+    static func attributedTitle(_ title: String, query: String) -> AttributedString {
+        var text = AttributedString(title)
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        for term in query.split(whereSeparator: \.isWhitespace) {
+            var cursor = title.startIndex
+            while cursor < title.endIndex, let range = title.range(of: term, options: options, range: cursor..<title.endIndex) {
+                if let hit = Range(range, in: text) { text[hit].font = DS.Font.heading.weight(.bold) }
+                cursor = range.upperBound
+            }
+        }
+        return text
+    }
+
     /// The index counts in characters, so the ranges do too — clamped to what the snippet holds.
     static func markedRanges(_ match: LibrarySearchIndex.Match) -> [Range<Int>] {
         let count = match.snippet.count

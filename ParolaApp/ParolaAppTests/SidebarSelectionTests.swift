@@ -39,7 +39,6 @@ struct SidebarSelectionTests {
     func nothingHighlighted() {
         #expect(SidebarSelection.current(page(listShowing: false), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
         #expect(SidebarSelection.current(page(searching: true), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
-        #expect(SidebarSelection.current(page(route: .statistics), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
         #expect(SidebarSelection.current(page(route: .recording), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
     }
 
@@ -50,12 +49,13 @@ struct SidebarSelectionTests {
         #expect(SidebarSelection.place(of: stage) == .recording)
         #expect(SidebarSelection.current(page(), sidebarPeople: [], showsActivity: false, showsRecording: true) == .library)
         #expect(SidebarSelection.current(page(filter: .meeting), sidebarPeople: [], showsActivity: false, showsRecording: true) == .category(.meeting))
-        #expect(SidebarSelection.current(page(route: .statistics), sidebarPeople: [], showsActivity: false, showsRecording: true) == nil)
+        #expect(SidebarSelection.current(page(route: .statistics), sidebarPeople: [], showsActivity: false, showsRecording: true) == .statistics)
         #expect(LibraryOrigin.capture(from: stage) == nil, "the Stage is no list a transcript goes back to")
     }
 
-    @Test("Recently Deleted and Activity own their pages")
+    @Test("Recently Deleted, Statistics and Activity own their pages")
     func ownPages() {
+        #expect(SidebarSelection.current(page(route: .statistics), sidebarPeople: [], showsActivity: false, showsRecording: false) == .statistics)
         #expect(SidebarSelection.current(page(route: .recentlyDeleted), sidebarPeople: [], showsActivity: false, showsRecording: false) == .recentlyDeleted)
         #expect(SidebarSelection.current(page(route: .queue), sidebarPeople: [], showsActivity: true, showsRecording: false) == .activity)
         #expect(SidebarSelection.current(page(route: .batch), sidebarPeople: [], showsActivity: false, showsRecording: false) == nil)
@@ -74,7 +74,7 @@ struct SidebarSelectionTests {
         #expect(SidebarSelection.place(of: page(listShowing: false, filter: .meeting)) == .category(.meeting))
         #expect(SidebarSelection.place(of: page(searching: true, person: giulia)) == .person(giulia))
         #expect(SidebarSelection.place(of: page(listShowing: false)) == .library)
-        #expect(SidebarSelection.place(of: page(route: .statistics)) == nil)
+        #expect(SidebarSelection.place(of: page(route: .statistics)) == .statistics)
     }
 
     @Test("Activity counts the jobs still to run, then the ones that failed in the last day")

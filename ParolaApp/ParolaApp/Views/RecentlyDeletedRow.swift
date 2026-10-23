@@ -2,7 +2,7 @@ import SwiftUI
 import ParolaCore
 
 struct RecentlyDeletedRow: View {
-    static let expiryBarHeight: CGFloat = 3
+    static let expiryBarHeight: CGFloat = DS.Library.expiryBarHeight
 
     let display: LibraryRowDisplay
     let daysLeft: Int?
@@ -160,7 +160,7 @@ extension RecentlyDeletedCopy.ExpiryBucket {
     var barFill: Color {
         switch self {
         case .soon: return DS.Color.dangerText
-        case .later: return DS.Color.accent
+        case .later: return DS.Color.accent.opacity(0.45)
         }
     }
 

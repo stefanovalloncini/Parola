@@ -132,7 +132,7 @@ struct StatisticsViewTests {
 
             let restated = words.contains { $0.contains(" · ") && $0.hasSuffix(" transcribed") }
             #expect(!restated, "\(words)")
-            #expect(words.contains("Average speed (× real time)"), "\(words)")
+            #expect(words.contains("Average speed"), "\(words)")
         }
     }
 
@@ -181,12 +181,12 @@ struct StatisticsViewTests {
         }
     }
 
-    @Test("Statistics has no sidebar row, so its page lights none")
+    @Test("Statistics has a sidebar row, which its page lights whatever list was open before")
     func sidebarHighlightFollowsTheRoute() {
         let statistics = SidebarSelection.Page(
             route: .statistics, listShowing: false, searching: false, libraryFilter: .meeting, personFilter: nil
         )
-        #expect(SidebarSelection.current(statistics, sidebarPeople: [], showsActivity: true, showsRecording: false) == nil)
+        #expect(SidebarSelection.current(statistics, sidebarPeople: [], showsActivity: true, showsRecording: false) == .statistics)
     }
 
     @Test("opening the page drops the list the user was in")

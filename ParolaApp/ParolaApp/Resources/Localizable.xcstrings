@@ -600,6 +600,170 @@
         }
       }
     },
+    "%lld dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dictation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dictations"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dettatura"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dettature"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld meetings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld meeting"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld meetings"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld riunione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld riunioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld note"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld notes"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nota"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld note"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld transcriptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcription"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcriptions"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.": {
       "extractionState": "manual",
       "localizations": {
@@ -618,6 +782,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiede di registrare quando inizia una chiamata in un'app per riunioni come Zoom, Teams o Slack, o nel browser. Parola capisce che è iniziata una chiamata quando un'app tiene acceso il microfono e riproduce audio. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "Average speed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocità media"
           }
         }
       }
@@ -666,6 +841,17 @@
         }
       }
     },
+    "Calls you record from a meeting app or system audio land here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le chiamate che registri da un'app di riunioni o dall'audio di sistema compaiono qui."
+          }
+        }
+      }
+    },
     "Captures a single app's audio. Used for a call in a meeting app when “Record only the meeting app's audio” is on.": {
       "extractionState": "manual",
       "localizations": {
@@ -706,6 +892,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rileva le chiamate"
+          }
+        }
+      }
+    },
+    "Dictations you make anywhere on this Mac land here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dettature che fai ovunque su questo Mac compaiono qui."
+          }
+        }
+      }
+    },
+    "Files you transcribe and takes you record land here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file che trascrivi e le registrazioni che fai compaiono qui."
           }
         }
       }
@@ -787,6 +995,17 @@
         }
       }
     },
+    "Interrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrotta"
+          }
+        }
+      }
+    },
     "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.": {
       "extractionState": "manual",
       "localizations": {
@@ -809,6 +1028,17 @@
         }
       }
     },
+    "No transcripts match these filters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna trascrizione corrisponde a questi filtri."
+          }
+        }
+      }
+    },
     "Not a meeting app": {
       "extractionState": "manual",
       "localizations": {
@@ -827,6 +1057,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Propone di registrare quando inizia una chiamata."
+          }
+        }
+      }
+    },
+    "Open it to transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprila per trascriverla."
           }
         }
       }
@@ -1493,6 +1734,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "(recuperata)"
+          }
+        }
+      }
+    },
+    "Removed after %lld days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimossi dopo %lld giorni"
+          }
+        }
+      }
+    },
+    "Search looks in titles and transcript text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ricerca guarda nei titoli e nel testo delle trascrizioni."
+          }
+        }
+      }
+    },
+    "Show in Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nelle Impostazioni"
           }
         }
       }
@@ -3547,17 +3821,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disponibili"
-          }
-        }
-      }
-    },
-    "Average speed (× real time)": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Velocità media (× tempo reale)"
           }
         }
       }
@@ -16560,17 +16823,6 @@
         }
       }
     },
-    "Search looks in titles and transcript text": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La ricerca guarda nei titoli e nel testo delle trascrizioni"
-          }
-        }
-      }
-    },
     "Search models": {
       "extractionState": "manual",
       "localizations": {
@@ -19020,6 +19272,28 @@
         }
       }
     },
+    "This is you": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sei tu"
+          }
+        }
+      }
+    },
+    "Times real time": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volte il tempo reale"
+          }
+        }
+      }
+    },
     "Too slow on this Mac for reading aloud.": {
       "extractionState": "manual",
       "localizations": {
@@ -19038,6 +19312,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ trascritto ed esportato"
+          }
+        }
+      }
+    },
+    "Transcription Failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione non riuscita"
           }
         }
       }

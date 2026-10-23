@@ -51,7 +51,8 @@ enum RecentlyDeletedSort: String, CaseIterable, Identifiable {
 }
 
 struct RecentlyDeletedHeader: View {
-    @Environment(AppModel.self) private var model
+    // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
+    @Environment(AppModel.self) private var model: AppModel?
     @Binding var categoryFilter: RecentlyDeletedCategoryFilter
     @Binding var sortOption: RecentlyDeletedSort
     @Binding var confirmingEmpty: Bool
@@ -62,11 +63,12 @@ struct RecentlyDeletedHeader: View {
         PageHeader(
             title: "Recently Deleted",
             subtitle: RecentlyDeletedCopy.subtitle(
-                count: model.deletedEntries.count,
+                count: model?.deletedEntries.count ?? 0,
                 retentionDays: AppModel.trashRetentionDays
-            ),
-            leading: { kindMenu },
-            trailing: {
+            )
+        ) {
+            if !(model?.deletedEntries.isEmpty ?? true) {
+                kindMenu
                 sortMenu
                 if selection.isEmpty {
                     deleteAllButton
@@ -75,10 +77,10 @@ struct RecentlyDeletedHeader: View {
                     deleteSelectionButton
                 }
             }
-        )
+        }
     }
 
-    private var selection: Set<LibraryEntry.ID> { model.recentlyDeletedSelection }
+    private var selection: Set<LibraryEntry.ID> { model?.recentlyDeletedSelection ?? [] }
 
     private var restoreSelectionButton: some View {
         Button(RecentlyDeletedCopy.restoreSelection(selection.count)) { onRestoreSelection() }
@@ -94,7 +96,8 @@ struct RecentlyDeletedHeader: View {
             Text(verbatim: RecentlyDeletedCopy.deleteSelection(selection.count))
                 .foregroundStyle(DS.Color.dangerText)
         }
-        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
         .help("Delete the selected items for good")
         .axLeaf("Selection.Button.DeletePermanently")
     }
@@ -103,9 +106,9 @@ struct RecentlyDeletedHeader: View {
         Menu {
             RecentlyDeletedKindItems(selection: $categoryFilter)
         } label: {
-            FilterPillLabel(systemImage: "square.grid.2x2", label: Text(LocalizedStringKey(categoryFilter.title)))
+            Text(LocalizedStringKey(categoryFilter.title))
         }
-        .libraryHeaderChip(isActive: categoryFilter != .all)
+        .filterChip(isActive: categoryFilter != .all)
         .help("Filter by kind")
         .axLeaf("Filter.Menu.Kind")
     }
@@ -119,14 +122,11 @@ struct RecentlyDeletedHeader: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Image(systemName: "arrow.up.arrow.down")
+            Label("Sort", systemImage: "arrow.up.arrow.down")
         }
-        .menuStyle(.button)
-        .buttonStyle(DSIconChipButtonStyle(side: 26))
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .labelStyle(.titleAndIcon)
+        .filterChip()
         .help("Sort")
-        .accessibilityLabel("Sort")
         .axLeaf("Toolbar.Menu.Sort")
     }
 
@@ -137,21 +137,10 @@ struct RecentlyDeletedHeader: View {
             Text("Delete All…")
                 .foregroundStyle(DS.Color.dangerText)
         }
-        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-        .disabled(model.deletedEntries.isEmpty)
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
         .help("Delete every item in Recently Deleted")
         .axLeaf("Toolbar.Button.EmptyTrash")
-    }
-}
-
-/// The kind chip's label: a glyph and what the page is filtered to, both kept when the chip is drawn as a menu.
-private struct FilterPillLabel: View {
-    let systemImage: String
-    let label: Text
-
-    var body: some View {
-        Label { label } icon: { Image(systemName: systemImage) }
-            .labelStyle(.titleAndIcon)
     }
 }
 

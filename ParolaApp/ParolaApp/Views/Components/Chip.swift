@@ -191,14 +191,16 @@ private struct SelectedTrait: ViewModifier {
 /// A chip that opens a menu narrowing a list. Idle it is a quiet capsule; once it narrows, it shows its value on the accent wash.
 struct FilterChipStyle: ButtonStyle {
     var isActive = false
+    var showsChevron = true
 
     func makeBody(configuration: Configuration) -> some View {
-        Chrome(configuration: configuration, isActive: isActive)
+        Chrome(configuration: configuration, isActive: isActive, showsChevron: showsChevron)
     }
 
     private struct Chrome: View {
         let configuration: Configuration
         let isActive: Bool
+        let showsChevron: Bool
 
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.colorSchemeContrast) private var contrast
@@ -209,10 +211,12 @@ struct FilterChipStyle: ButtonStyle {
                 configuration.label
                     .font(DS.Font.secondary.weight(.medium))
                     .foregroundStyle(isActive ? DS.Color.accentInk : DS.Color.primaryText.opacity(0.85))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(isActive ? DS.Color.accentInk : DS.Color.secondaryText)
-                    .accessibilityHidden(true)
+                if showsChevron {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(isActive ? DS.Color.accentInk : DS.Color.secondaryText)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 10)
             .frame(height: 22)
@@ -250,10 +254,10 @@ private struct FilterChipState: Equatable {
 
 extension View {
     /// A menu drawn as a filter chip; the chip draws its own chevron, so the menu's is hidden.
-    func filterChip(isActive: Bool = false) -> some View {
+    func filterChip(isActive: Bool = false, showsChevron: Bool = true) -> some View {
         menuStyle(.button)
             .menuIndicator(.hidden)
-            .buttonStyle(FilterChipStyle(isActive: isActive))
+            .buttonStyle(FilterChipStyle(isActive: isActive, showsChevron: showsChevron))
             .fixedSize()
     }
 }

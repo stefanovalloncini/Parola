@@ -40,7 +40,7 @@ struct LibrarySidebar: View {
             if !people.isEmpty {
                 PeopleSidebarSection(people: people)
             }
-            if let activity = model.sidebarActivity {
+            if let activity = queueActivity {
                 Section("Activity") {
                     Label("Queue", systemImage: activity.systemImage)
                         .badge(activity.count)
@@ -54,6 +54,9 @@ struct LibrarySidebar: View {
                 UnavailableWatchedFolders(store: store)
             }
             Section {
+                Label("Statistics", systemImage: "chart.bar")
+                    .tag(SidebarItem.statistics)
+                    .axLeaf("Row.Statistics")
                 Label("Recently Deleted", systemImage: "trash")
                     .badge(model.deletedEntries.count)
                     .tag(SidebarItem.recentlyDeleted)
@@ -85,9 +88,14 @@ struct LibrarySidebar: View {
         SidebarSelection.current(
             model.sidebarPage,
             sidebarPeople: people,
-            showsActivity: model.sidebarShowsActivity,
+            showsActivity: queueActivity != nil,
             showsRecording: model.stageHoldsTake
         )
+    }
+
+    /// The Queue row stays while its page is open, even with nothing left to run; it leaves when the page does.
+    private var queueActivity: SidebarActivity? {
+        model.sidebarActivity ?? (model.route == .queue ? .inProgress(count: 0) : nil)
     }
 
     /// Checked once the transcript a pick closes is gone, so a page that does open never blinks its row.
@@ -103,6 +111,7 @@ struct LibrarySidebar: View {
         case .category(let category): model.browseCategory(category)
         case .person(let id): model.browsePerson(id)
         case .activity: model.openQueue()
+        case .statistics: model.openStatistics()
         case .recentlyDeleted: model.openRecentlyDeleted()
         }
     }

@@ -13,10 +13,8 @@ struct RecentShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            Text("Recent")
-                .font(DS.Font.heading)
-                .foregroundStyle(DS.Color.primaryText)
-                .padding(.top, DS.Spacing.regular)
+            SectionCaption("Recent")
+                .padding(.top, DS.Spacing.large)
                 .accessibilityHidden(true)
             HStack(alignment: .top, spacing: RecentShelfRules.tileSpacing) {
                 ForEach(rows) { row in
@@ -85,19 +83,20 @@ struct RecentTile: View {
 
     var body: some View {
         let lift: CGFloat = isHovering ? -2 : 0
+        let shadow = isHovering ? DS.Elevation.cardHover : DS.Elevation.card
         return content
             .padding(DS.Spacing.medium)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
-                RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous)
+                RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
                     .fill(fill)
-                    .shadow(color: .black.opacity(isHovering ? 0.12 : 0.04), radius: isHovering ? 8 : 3, y: isHovering ? 3 : 1)
+                    .shadow(color: shadow.color, radius: shadow.radius, y: shadow.y)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous)
+                RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
                     .strokeBorder(isHovering && look == .none ? DS.Color.primaryText.opacity(0.16) : DS.Palette.divider, lineWidth: 1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
             .visualEffect { content, _ in content.offset(y: lift) }
             .animation(reduceMotion ? nil : DS.Motion.rowState, value: isHovering)
             .onHover { isHovering = $0 }
@@ -137,22 +136,47 @@ struct RecentTile: View {
                         .background(Capsule().fill(onAccent ? DS.Color.onAccentWash : DS.Palette.subtleFill))
                 }
             }
-            Text(row.title)
+            ViewThatFits(in: .horizontal) {
+                text(titleLines: 1, excerptLines: 3)
+                text(titleLines: 2, excerptLines: 2)
+            }
+            .padding(.top, DS.Spacing.small)
+        }
+    }
+
+    /// A title that needs two lines gives the excerpt one fewer, so every card holds five lines of text and none leaves dead space.
+    private func text(titleLines: Int, excerptLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(row.displayTitle)
                 .font(DS.Font.heading)
                 .foregroundStyle(primaryInk)
-                .lineLimit(1)
-                .padding(.top, DS.Spacing.small)
-            Text(verbatim: row.when)
-                .font(DS.Font.body)
-                .foregroundStyle(secondaryInk)
-                .lineLimit(1)
-                .padding(.top, DS.Spacing.tight)
-            Text(verbatim: row.excerpt ?? " ")
+                .lineLimit(titleLines)
+                .fixedSize(horizontal: titleLines == 1, vertical: true)
+            HStack(spacing: DS.Spacing.snug) {
+                Text(verbatim: row.when)
+                    .font(DS.Font.body)
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+                if let state = row.takeState {
+                    TakeStateChip(state: state, onAccent: onAccent)
+                }
+            }
+            .padding(.top, DS.Spacing.tight)
+            // Its ideal width is 0, so only the title decides whether the first candidate fits.
+            Text(verbatim: excerpt)
                 .font(DS.Font.excerpt)
                 .lineSpacing(2)
-                .foregroundStyle(excerptInk)
-                .lineLimit(3, reservesSpace: true)
+                .foregroundStyle(hasExcerpt ? excerptInk : secondaryInk)
+                .lineLimit(excerptLines, reservesSpace: true)
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .padding(.top, DS.Spacing.small)
         }
+    }
+
+    private var hasExcerpt: Bool { !(row.excerpt ?? "").isEmpty }
+
+    private var excerpt: String {
+        if let excerpt = row.excerpt, !excerpt.isEmpty { return excerpt }
+        return row.takeState?.hintsTranscribing == true ? String(localized: "Open it to transcribe.") : " "
     }
 }

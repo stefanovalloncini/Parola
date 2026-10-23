@@ -84,9 +84,9 @@ struct RecentlyDeletedCopyTests {
         #expect(it.localizedString(forKey: RecentlyDeletedCopy.ExpiryBucket.later.caption, value: "MISSING", table: nil) == "In scadenza più avanti")
     }
 
-    @Test("an empty trash leaves the retention window to the empty state")
+    @Test("an empty trash still names the retention window")
     func subtitleEmpty() {
-        #expect(RecentlyDeletedCopy.subtitle(count: 0, retentionDays: 30) == nil, "the empty state already states the window")
+        #expect(RecentlyDeletedCopy.subtitle(count: 0, retentionDays: 30) == "Removed after 30 days")
     }
 
     @Test("the subtitle is localized to Italian on both sides of zero")
@@ -94,7 +94,7 @@ struct RecentlyDeletedCopyTests {
         let it = try italianBundle()
         #expect(RecentlyDeletedCopy.subtitle(count: 1, retentionDays: 30, bundle: it) == "1 elemento · rimosso dopo 30 giorni")
         #expect(RecentlyDeletedCopy.subtitle(count: 3, retentionDays: 30, bundle: it) == "3 elementi · rimossi dopo 30 giorni")
-        #expect(RecentlyDeletedCopy.subtitle(count: 0, retentionDays: 30, bundle: it) == nil)
+        #expect(RecentlyDeletedCopy.subtitle(count: 0, retentionDays: 30, bundle: it) == "Rimossi dopo 30 giorni")
     }
 
     @Test("an entry without a deletion date has no days left")

@@ -121,7 +121,7 @@ struct LibrarySearchListTests {
         defer { close(hosted) }
         let ids = hosted.model.libraryEntries.map(\.id)
         search(ids, in: hosted.model)
-        let firstPage = LibrarySearchResults.pageSize
+        let firstPage = LibrarySearchResults.pageSize + 1
         let lastTableShowsFirstPage = await settled(hosted) { tables(hosted).last?.numberOfRows == firstPage }
         #expect(lastTableShowsFirstPage)
         let results = try #require(tables(hosted).last)
@@ -146,10 +146,10 @@ struct LibrarySearchListTests {
         defer { close(hosted) }
         let ids = hosted.model.libraryEntries.map(\.id)
         search(ids, in: hosted.model)
-        #expect(await settled(hosted) { tables(hosted).last?.numberOfRows == LibrarySearchResults.pageSize })
+        #expect(await settled(hosted) { tables(hosted).last?.numberOfRows == LibrarySearchResults.pageSize + 1 })
         let results = try #require(tables(hosted).last)
         results.scrollRowToVisible(results.numberOfRows - 1)
-        #expect(await settled(hosted) { results.numberOfRows == 2 * LibrarySearchResults.pageSize })
+        #expect(await settled(hosted) { results.numberOfRows == 2 * LibrarySearchResults.pageSize + 1 })
         let deep = results.rows(in: results.visibleRect).location
         #expect(deep > 0)
 
@@ -160,27 +160,28 @@ struct LibrarySearchListTests {
             return table.rows(in: table.visibleRect).location == 0
         }
         #expect(atTop, "the new results open at row \(results.rows(in: results.visibleRect).location)")
-        #expect(results.numberOfRows == LibrarySearchResults.pageSize)
+        #expect(results.numberOfRows == LibrarySearchResults.pageSize + 1)
     }
 
-    @Test("a failure with results up puts its banner over them, and they give it room")
+    @Test("a failure with results up puts its banner at the top of them, and takes it away when it clears")
     func failureShowsOverTheResults() async throws {
         let hosted = await host(20)
         defer { close(hosted) }
         let ids = hosted.model.libraryEntries.map(\.id)
         search(Array(ids.prefix(5)), in: hosted.model)
         #expect(await settled(hosted) { tables(hosted).count == 2 })
-        func resultsHeight() -> CGFloat { tables(hosted).last?.enclosingScrollView?.frame.height ?? 0 }
-        let calm = resultsHeight()
-        #expect(calm > 100)
+        func bannerIsUp() -> Bool {
+            HostedAccessibility.words(in: hosted.host).contains { $0.contains("The file couldn't be decoded.") }
+        }
+        #expect(!bannerIsUp())
 
         hosted.model.phase = .failed(message: "The file couldn't be decoded.")
-        let made = await settled(hosted) { resultsHeight() < calm - 40 }
-        #expect(made, "the results stayed \(resultsHeight()) pt tall")
+        let made = await settled(hosted) { bannerIsUp() }
+        #expect(made, "the banner never showed over the results")
 
         hosted.model.phase = .idle
-        let back = await settled(hosted) { resultsHeight() == calm }
-        #expect(back, "the results stayed \(resultsHeight()) pt tall")
+        let gone = await settled(hosted) { !bannerIsUp() }
+        #expect(gone, "the banner stayed after the failure cleared")
     }
 
     @Test("midnight rebuilds the results' rows, as it does the browse list's")
@@ -199,7 +200,7 @@ struct LibrarySearchListTests {
         #expect(rebuilt, "asked again for \(hosted.model.searchSnippetIDs.count) of \(ids.count)")
     }
 
-    @Test("the results' header stays pinned with no rule under it, as the Library page has none")
+    @Test("the results page draws no rule above its list, as the Library page has none")
     func resultsHeaderHasNoRule() async throws {
         let hosted = await host(20)
         defer { close(hosted) }
@@ -267,7 +268,7 @@ struct LibrarySearchListTests {
 
         #expect(words.filter { $0.contains("“take”") }.count == 1, "\(words)")
         #expect(words.contains("No Results"), "\(words)")
-        #expect(words.contains("Search looks in titles and transcript text"), "\(words)")
+        #expect(words.contains("Search looks in titles and transcript text."), "\(words)")
     }
 
     @Test("a click on a results page with nothing in it never reaches the list under it")
@@ -304,7 +305,7 @@ struct LibrarySearchListTests {
         defer { close(hosted) }
         let ids = hosted.model.libraryEntries.map(\.id)
         search(ids, in: hosted.model)
-        let lastTableShowsFirstPage = await settled(hosted) { tables(hosted).last?.numberOfRows == LibrarySearchResults.pageSize }
+        let lastTableShowsFirstPage = await settled(hosted) { tables(hosted).last?.numberOfRows == LibrarySearchResults.pageSize + 1 }
         #expect(lastTableShowsFirstPage)
         let results = try #require(tables(hosted).last)
         hosted.window.makeFirstResponder(results)
@@ -317,7 +318,7 @@ struct LibrarySearchListTests {
             results.scrollRowToVisible(results.numberOfRows - 1)
             _ = await settled(hosted)
         }
-        #expect(results.numberOfRows == ids.count)
+        #expect(results.numberOfRows == ids.count + 1, "the results, after the page's own top row")
         #expect(results.selectedRowIndexes.contains(results.numberOfRows - 1))
     }
 

@@ -126,6 +126,8 @@ struct LibraryRowList<Top: View>: View {
     var titleScrolledAway: Binding<Bool>?
     /// Brings the shelf into view before the keyboard puts a selection on one of its tiles.
     var scrollToPageTop: (() -> Void)?
+    /// False for a list that stays mounted under another page, so what it scrolled to never raises the header band over the page above.
+    var drivesBand = true
     @State private var hover = RowHover()
     /// The tile the keyboard is on; the list keeps the responder, and the arrows are read here while this is set.
     @State private var shelfCursor: LibraryEntry.ID?
@@ -143,6 +145,7 @@ struct LibraryRowList<Top: View>: View {
         shelf: [LibraryRowDisplay] = [],
         titleScrolledAway: Binding<Bool>? = nil,
         scrollToPageTop: (() -> Void)? = nil,
+        drivesBand: Bool = true,
         top: Top? = nil
     ) {
         self.items = items
@@ -159,6 +162,7 @@ struct LibraryRowList<Top: View>: View {
         self.shelf = shelf
         self.titleScrolledAway = titleScrolledAway
         self.scrollToPageTop = scrollToPageTop
+        self.drivesBand = drivesBand
         self.top = top
     }
 
@@ -214,8 +218,10 @@ struct LibraryRowList<Top: View>: View {
                             delete: delete,
                             choose: chooseTile
                         )
+                        .transition(.opacity)
                     }
                 }
+                .animation(reduceMotion ? nil : DS.Motion.listRows, value: shelf.isEmpty)
                 .listRowInsets(Self.titleInsets)
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
@@ -227,7 +233,6 @@ struct LibraryRowList<Top: View>: View {
                         rows(of: section)
                     } header: {
                         LibraryGroupHeader(title: title)
-                            .padding(.leading, DS.Spacing.small)
                     }
                 } else {
                     rows(of: section)
@@ -235,6 +240,7 @@ struct LibraryRowList<Top: View>: View {
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
         .environment(hover)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top > Self.titleScrollThreshold
@@ -242,6 +248,7 @@ struct LibraryRowList<Top: View>: View {
             titleScrolledAway?.wrappedValue = scrolledAway
         }
         .readingColumn()
+        .headerBandSource(isActive: drivesBand)
         .tint(DS.Color.accentFill)
         .focused(focus, equals: focusKey)
         .focusedValue(\.libraryRows, LibraryRowsTarget(
@@ -362,14 +369,13 @@ struct LibraryRowList<Top: View>: View {
 struct LibraryGroupHeader: View {
     let title: String
 
+    /// 24 above and none below, so a title belongs to the rows under it; the page colour behind it, its 8 pt lead included, lets the next title push it away.
     var body: some View {
-        Text(verbatim: title)
-            .font(DS.Font.heading)
-            .foregroundStyle(DS.Color.primaryText)
+        SectionCaption(Text(verbatim: title))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, DS.Spacing.medium)
-            .padding(.bottom, DS.Spacing.small)
-            .accessibilityAddTraits(.isHeader)
+            .padding(.top, DS.Spacing.large)
+            .padding(.leading, DS.Spacing.small)
+            .background(DS.Palette.page)
     }
 }
 
@@ -377,7 +383,7 @@ struct LibraryGroupHeader: View {
 struct LibraryListRow: View, Equatable {
     enum Detail: Equatable {
         case excerpt
-        case match(showsTimestamp: Bool)
+        case match(showsTimestamp: Bool, query: String = "")
     }
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
@@ -432,19 +438,26 @@ struct LibraryListRow: View, Equatable {
             EntryRow(
                 display: row, detail: .excerpt(row.excerpt), isSelected: isSelected, hovered: isHovered,
                 titleAccessory: AnyView(menuSlot),
+                showsPin: false,
                 accessory: { EmptyView() },
                 trailingActions: { EmptyView() }
             )
             .onHover { inside in
                 if inside { hover?.enter(row.id) } else { hover?.leave(row.id) }
             }
-        case .match(let showsTimestamp):
+        case .match(let showsTimestamp, let query):
             SearchResultRow(
                 display: row,
                 match: model?.searchMatches[row.id],
                 isSelected: isSelected,
-                showsTimestamp: showsTimestamp
+                showsTimestamp: showsTimestamp,
+                hovered: isHovered,
+                titleAccessory: AnyView(menuSlot),
+                titleQuery: query
             )
+            .onHover { inside in
+                if inside { hover?.enter(row.id) } else { hover?.leave(row.id) }
+            }
         }
     }
 }
@@ -630,6 +643,7 @@ struct LibraryRowMenu: View {
 struct LibraryBulkActions: View {
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: Set<LibraryEntry.ID>
     @Binding var pendingBulkDelete: Bool
 
@@ -639,28 +653,35 @@ struct LibraryBulkActions: View {
     }
 
     var body: some View {
-        if Self.isShown(forSelectionCount: selection.count) {
-            Menu {
-                ForEach(ExportFormat.allCases) { format in
-                    Button("\(format.displayName) (.\(format.fileExtension))") {
-                        model?.bulkExportEntries(ids: selection, format: format)
+        Group {
+            if Self.isShown(forSelectionCount: selection.count) {
+                HStack(spacing: DS.Spacing.small) {
+                    Menu {
+                        ForEach(ExportFormat.allCases) { format in
+                            Button("\(format.displayName) (.\(format.fileExtension))") {
+                                model?.bulkExportEntries(ids: selection, format: format)
+                            }
+                            .axLeaf("Header.MenuItem.Export\(format.rawValue.capitalized)")
+                        }
+                    } label: {
+                        Text("Export (\(selection.count))")
                     }
-                    .axLeaf("Header.MenuItem.Export\(format.rawValue.capitalized)")
+                    .filterChip()
+                    .axLeaf("Header.Menu.BulkExport")
+                    Button {
+                        pendingBulkDelete = true
+                    } label: {
+                        Text(verbatim: RecentlyDeletedCopy.deleteSelection(selection.count))
+                            .foregroundStyle(DS.Color.dangerText)
+                    }
+                    .buttonStyle(FilterChipStyle(showsChevron: false))
+                    .fixedSize()
+                    .axLeaf("Header.Button.BulkDelete")
                 }
-            } label: {
-                Text("Export (\(selection.count))")
+                .transition(.opacity)
             }
-            .libraryHeaderChip()
-            .axLeaf("Header.Menu.BulkExport")
-            Button {
-                pendingBulkDelete = true
-            } label: {
-                Text(verbatim: RecentlyDeletedCopy.deleteSelection(selection.count))
-                    .foregroundStyle(DS.Color.dangerText)
-            }
-            .libraryHeaderChip()
-            .axLeaf("Header.Button.BulkDelete")
         }
+        .animation(reduceMotion ? nil : DS.Motion.rowState, value: Self.isShown(forSelectionCount: selection.count))
     }
 }
 

@@ -7,6 +7,7 @@ enum SidebarItem: Hashable {
     case category(EntryCategory)
     case person(UUID)
     case activity
+    case statistics
     case recentlyDeleted
 }
 
@@ -41,7 +42,8 @@ enum SidebarSelection {
         case .recentlyDeleted: return .recentlyDeleted
         case .queue: return .activity
         case .recording: return .recording
-        case .batch, .statistics: return nil
+        case .statistics: return .statistics
+        case .batch: return nil
         case .transcript:
             // A person picked in the header narrows the category; the person's own row means the whole library.
             if let category = page.libraryFilter { return .category(category) }
