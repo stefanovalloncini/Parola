@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let takeAnnouncer = TakeAnnouncer()
     private let playbackKeys = PlaybackKeyMonitor()
     private lazy var notificationCenter = SystemNotificationCenter()
+    private let sleepObserver = SystemSleepObserver()
 
     private var awaitingOwnReopen = false
 
@@ -69,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor [weak self] in self?.model?.reloadSettings() }
             }
         }
+        if model.activeSideEffects.contains(.systemSleep) { sleepObserver.bind(model) }
         if Self.postsFinishedNotifications(model.activeSideEffects) {
             FinishedNotifier(center: notificationCenter).bind(model)
         }

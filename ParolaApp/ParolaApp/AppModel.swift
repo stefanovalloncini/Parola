@@ -316,7 +316,7 @@ final class AppModel {
     @ObservationIgnored var micTrackStallTicks = 30
     /// How long Stop, a quit or a Discard waits on the mic before going on with what it wrote.
     @ObservationIgnored var micTrackFinishLimit: Duration = .seconds(5)
-    @ObservationIgnored private var micTrackPauseWrites: Task<Void, Never>?
+    @ObservationIgnored var micTrackPauseWrites: Task<Void, Never>?
     /// A meeting's mix files while a fold or a run still reads them.
     @ObservationIgnored var meetingScratchInUse: Set<URL> = []
     /// Mic tracks a fold couldn't add, by their take's file, until the take's entry can hold a record of them.
@@ -1620,7 +1620,11 @@ final class AppModel {
     @ObservationIgnored var recordingAutoStopTask: Task<Void, Never>?
     @ObservationIgnored private var recordingAutoStop: AutoStopBudget?
     /// The last pause or resume on its way to the capture; the next one waits for it.
-    @ObservationIgnored private var takePauseWrites: Task<Void, Never>?
+    @ObservationIgnored var takePauseWrites: Task<Void, Never>?
+    /// What the Mac's sleep did to the take and to Live Captions, until the wake undoes it.
+    @ObservationIgnored var sleepNote: SleepNote?
+    /// The notice a long sleep left over its paused take, which Resume takes away.
+    @ObservationIgnored var sleepNoticeID: UUID?
 
     /// What is left of a take's recording limit, and since when it has been running down; a pause stops it running.
     private struct AutoStopBudget {
@@ -4703,7 +4707,7 @@ final class AppModel {
     }
 
     /// Names the input a mic take listens on; listing devices asks CoreAudio, so it runs off the main thread.
-    private func nameTakeDevice(_ take: TakeContext) {
+    func nameTakeDevice(_ take: TakeContext) {
         let uid = preferredInputDeviceUID
         let lookup = takeInputNameLookup
         Task { [weak self] in
@@ -5705,7 +5709,7 @@ final class AppModel {
     // MARK: - Take controls
 
     /// The take from Record until Stop, which its controls act on; nil during a count-in and once Stop is pressed.
-    private var controlledTake: TakeContext? {
+    var controlledTake: TakeContext? {
         guard let take = activeTake, let session = recording, session.takeID == take.id,
               session.isArming || session.isCapturing else { return nil }
         return take
@@ -5713,10 +5717,10 @@ final class AppModel {
 
     /// Pauses a take that is capturing: its file stops growing, its clock and auto-stop hold, and its silence watch and sampler rest.
     @discardableResult
-    func pauseTake() -> Bool {
+    func pauseTake(at moment: Date = Date()) -> Bool {
         guard let take = controlledTake else { return false }
         var paused = false
-        updateSession(of: take.id) { paused = $0.pause(at: Date()) }
+        updateSession(of: take.id) { paused = $0.pause(at: moment) }
         guard paused else { return false }
         setCapturePaused(true)
         stopSilenceWatch()
@@ -5734,6 +5738,7 @@ final class AppModel {
         var resumed = false
         updateSession(of: take.id) { resumed = $0.resume(at: Date()) }
         guard resumed else { return false }
+        dropSleepNotice()
         readAloud.yieldNow(to: .take)
         setCapturePaused(false)
         startSilenceWatch()

@@ -77,6 +77,14 @@ final class LiveCaptionsController {
         await restart {}
     }
 
+    /// After a short sleep: the captions start again on their last options and source, with the lines they had.
+    func resumeAfterSleep() async {
+        guard !state.isActive, let options = lastOptions else { return }
+        let earlier = state
+        await start(options: options, source: source)
+        state.continuing(after: earlier)
+    }
+
     private func restart(changing change: () -> Void) async {
         await stop()
         // After the stop: it drains the lines still in flight into `state`, and start() resets it.

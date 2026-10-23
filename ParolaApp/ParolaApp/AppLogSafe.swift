@@ -50,6 +50,7 @@ extension BootstrapSideEffect: LogSafe {
         case .captionsHotkey: return "captionsHotkey"
         case .scratchpadHotkey: return "scratchpadHotkey"
         case .notifications: return "notifications"
+        case .systemSleep: return "systemSleep"
         case .libraryPurgeOnLaunch: return "libraryPurgeOnLaunch"
         case .refreshYtDlp: return "refreshYtDlp"
         case .liveCaptionsTranslateRestore: return "liveCaptionsTranslateRestore"

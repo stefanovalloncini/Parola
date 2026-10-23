@@ -25430,6 +25430,28 @@
           }
         }
       }
+    },
+    "Your Mac slept, so the recording paused. Resume when you're ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il Mac è andato in stop, quindi la registrazione è in pausa. Riprendi quando vuoi."
+          }
+        }
+      }
+    },
+    "The microphone didn't come back after your Mac slept, so Parola stopped the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono non è tornato dopo lo stop del Mac, quindi Parola ha fermato la registrazione."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

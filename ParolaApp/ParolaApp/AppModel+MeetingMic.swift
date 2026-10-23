@@ -201,24 +201,30 @@ extension AppModel {
                 track.quietTicks += 1
             }
             if !track.stalled, track.quietTicks >= micTrackStallTicks {
-                track.stalled = true
-                track.stoppedEarly = true
-                micTrack = track
-                noteMicTrackStart(track)
-                writeRecordingCheckpoint()
-                takeMicTrackState = micReading != nil ? .stopped : .unavailable
-                guard !takeMacAudioStopped else {
-                    // Stop takes the track away, so nothing here may write it back.
-                    stopTakeOnItsOwn(take.id, saying: Self.micTrackStoppedTooMessage())
-                    return peak
-                }
-                noteMicTrackMissing(take.id, stopped: micReading != nil)
+                // Stop takes the track away, so nothing here may write it back.
+                if micTrackStalled(&track, take: take.id, heard: micReading != nil) { return peak }
             }
             track.lastMicReading = micReading
             track.lastMacReading = macReading
         }
         micTrack = track
         return peak
+    }
+
+    /// The microphone track stopped before the take did: it keeps what it recorded and the You lane says so, and the Mac audio goes on. True when that ended the take, the Mac audio having stopped too.
+    func micTrackStalled(_ track: inout MicTrack, take takeID: Int, heard: Bool) -> Bool {
+        track.stalled = true
+        track.stoppedEarly = true
+        micTrack = track
+        noteMicTrackStart(track)
+        writeRecordingCheckpoint()
+        takeMicTrackState = heard ? .stopped : .unavailable
+        guard !takeMacAudioStopped else {
+            stopTakeOnItsOwn(takeID, saying: Self.micTrackStoppedTooMessage())
+            return true
+        }
+        noteMicTrackMissing(takeID, stopped: heard)
+        return false
     }
 
     /// Whether a take's silence counts your microphone as one of its sides: only while a meeting records it.

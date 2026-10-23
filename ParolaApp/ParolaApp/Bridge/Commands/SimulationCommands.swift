@@ -57,6 +57,29 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "simulateSystemSleep",
+                area: .test,
+                summary: "Runs what the Mac's sleep or wake does to the take and to Live Captions, with the slept length given instead of waited for. It never puts the Mac to sleep. Replies {phase, recording}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "phase", kind: .string(enum: ["sleep", "wake"]), required: true, summary: "sleep pauses the take and stops the captions; wake brings them back"),
+                    .init(name: "asleepSeconds", kind: .double, required: false, summary: "With wake: how long the Mac slept in seconds, 60 when left out; a sleep of 10 minutes or more leaves the take paused", defaultValue: .double(60)),
+                ],
+                handler: { args, ctx in
+                    let phase = try args.string("phase")
+                    if phase == "sleep" {
+                        ctx.model.systemWillSleep(at: Date())
+                    } else {
+                        await ctx.model.systemDidWake(asleepFor: try args.optionalDouble("asleepSeconds") ?? 60)
+                    }
+                    return .object([
+                        "phase": .string(phase),
+                        "recording": ParolaAutomationServer.recordingState(of: ctx.model, now: Date()),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "simulateCall",
                 area: .test,
                 summary: "Starts, ends or quits a call in a watched app past the settles, as if Core Audio had reported it. It never reads Core Audio or runs a script. Replies {bundleID, event, name}.",

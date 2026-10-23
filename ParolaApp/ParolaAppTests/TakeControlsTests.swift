@@ -5,23 +5,42 @@ import Testing
 import ParolaCore
 import ParolaTestSupport
 
-/// A capture the test drives: it comes up at once, meters only what the test records, and keeps every pause it is told.
+/// A capture the test drives: it comes up at once, meters only what the test records, and keeps every pause and restart it is told, in order.
 private actor ScriptedCapture: LiveAudioSource {
+    enum Call: Equatable {
+        case pause(Bool)
+        case restart
+    }
+
+    struct RestartRefused: Error {}
+
     nonisolated let levelMeter = LevelMeter()
     private let file: URL
     private var holdsInFlightRead: Bool
+    private let refusesRestart: Bool
     private var heldRead: CheckedContinuation<Void, Never>?
     private(set) var pauseCalls: [Bool] = []
+    private(set) var calls: [Call] = []
 
-    init(file: URL, holdsInFlightRead: Bool = false) {
+    init(file: URL, holdsInFlightRead: Bool = false, refusesRestart: Bool = false) {
         self.file = file
         self.holdsInFlightRead = holdsInFlightRead
+        self.refusesRestart = refusesRestart
     }
 
     func start() async throws {}
     func prepare() async throws -> URL { file }
     func cancel() async {}
-    func setPaused(_ paused: Bool) async { pauseCalls.append(paused) }
+
+    func setPaused(_ paused: Bool) async {
+        pauseCalls.append(paused)
+        calls.append(.pause(paused))
+    }
+
+    func restartCapture() async throws {
+        calls.append(.restart)
+        if refusesRestart { throw RestartRefused() }
+    }
 
     func inFlightURL() async -> URL? {
         if holdsInFlightRead { await withCheckedContinuation { heldRead = $0 } }
@@ -135,6 +154,83 @@ extension TranscriberMockSuites {
             let levelsMove = await waitUntil { (model.takeLevels?.sampleCount ?? 0) > levelsAtPause }
             #expect(levelsMove)
             await model.discardTake()
+        }
+
+        // MARK: - Sleep
+
+        @Test("a short sleep pauses the take, restarts its capture and resumes it, in that order, and the clock leaves the sleep out")
+        func shortSleep() async throws {
+            let audio = try makeTakeWAV("take-sleep-short", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            let model = makeRecordingModel("take-sleep-short")
+            let capture = ScriptedCapture(file: audio)
+            try await startScriptedTake(model, capture)
+
+            model.systemWillSleep(at: Date().addingTimeInterval(-30))
+            #expect(model.recording?.isPaused == true)
+            await model.systemDidWake(asleepFor: 30)
+
+            #expect(model.recording?.state == .recording)
+            let told = await waitUntil { await capture.calls.count == 3 }
+            #expect(told)
+            #expect(await capture.calls == [.pause(true), .restart, .pause(false)])
+            #expect((model.recording?.pausedTotal ?? 0) >= 29.9, "the pause runs from the moment the Mac slept")
+            #expect(model.exportNotice == nil)
+            await model.discardTake()
+        }
+
+        @Test("a long sleep leaves the take paused with a notice that Resume takes away; a take the user paused stays paused with none")
+        func longSleep() async throws {
+            let audio = try makeTakeWAV("take-sleep-long", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            let model = makeRecordingModel("take-sleep-long")
+            let capture = ScriptedCapture(file: audio)
+            try await startScriptedTake(model, capture)
+
+            model.systemWillSleep(at: Date())
+            await model.systemDidWake(asleepFor: AppModel.sleepResumeLimit + 60)
+
+            #expect(model.recording?.isPaused == true)
+            #expect(model.exportNotice?.message == AppModel.sleepPausedMessage())
+            #expect(model.exportNotice?.tone == .info)
+            let restarted = await waitUntil { await capture.calls == [.pause(true), .restart] }
+            #expect(restarted)
+
+            #expect(model.resumeTake())
+            #expect(model.exportNotice == nil)
+
+            #expect(model.pauseTake())
+            model.systemWillSleep(at: Date())
+            await model.systemDidWake(asleepFor: AppModel.sleepResumeLimit + 60)
+            #expect(model.recording?.isPaused == true)
+            #expect(model.exportNotice == nil)
+            let restartedAgain = await waitUntil { await capture.calls.filter { $0 == .restart }.count == 2 }
+            #expect(restartedAgain)
+            await model.discardTake()
+        }
+
+        @Test("a capture that will not restart ends the take on its own, and the take lands with what it recorded")
+        func captureThatWillNotRestart() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installMockTranscriber(segments: [(0, 1, "before the sleep")])
+                let audio = try makeTakeWAV("take-sleep-refused", seconds: 1)
+                defer { try? FileManager.default.removeItem(at: audio) }
+                let model = makeRecordingModel("take-sleep-refused")
+                let capture = ScriptedCapture(file: audio, refusesRestart: true)
+                try await startScriptedTake(model, capture)
+
+                model.systemWillSleep(at: Date())
+                await model.systemDidWake(asleepFor: 30)
+
+                #expect(model.takeStoppedOnItsOwn)
+                let notice = await waitForNotice(model)
+                #expect(notice?.message == AppModel.microphoneDidNotComeBackMessage())
+                let entry = await landedEntry(model)
+                let landed = try #require(entry)
+                let document = try await model.library.load(landed.id).document
+                #expect(document.transcript.segments.first?.text == "before the sleep")
+                #expect(document.audioURL != nil)
+            }
         }
 
         @Test("Pause and markers wait while a take arms; once it records they work")

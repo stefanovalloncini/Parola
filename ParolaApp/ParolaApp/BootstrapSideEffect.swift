@@ -14,6 +14,8 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case scratchpadHotkey
     /// The system notification center, which a sandbox or a test host never reaches, so neither asks for permission.
     case notifications
+    /// The Mac's sleep and wake, which a gate run on a Mac that sleeps must not turn into paused test takes.
+    case systemSleep
     case libraryPurgeOnLaunch
     case refreshYtDlp
     case liveCaptionsTranslateRestore
@@ -28,7 +30,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
-        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications,
+        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
         .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
         .capturePermissionChecks, .readAloudSystem
