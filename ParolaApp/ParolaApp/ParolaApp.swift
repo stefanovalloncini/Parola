@@ -58,7 +58,7 @@ struct ParolaApp: App {
     @State private var model: AppModel
     @State private var liveCaptions = LiveCaptionsController()
     @State private var scratchpad = ScratchpadController()
-    @State private var micHotkey = MicHotkeyController()
+    @State private var systemShortcuts = SystemShortcut.allCases.map { SystemShortcutController($0) }
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
@@ -101,7 +101,7 @@ struct ParolaApp: App {
                     model.liveCaptions = liveCaptions
                     appDelegate.bind(model: model)
                     applyAppAppearance(model.appTheme)
-                    micHotkey.bind(model)
+                    systemShortcuts.forEach { $0.bind(model) }
                 }
                 .onChange(of: model.appTheme) { _, newValue in
                     applyAppAppearance(newValue)

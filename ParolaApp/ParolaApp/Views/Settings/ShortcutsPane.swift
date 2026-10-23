@@ -7,10 +7,11 @@ struct ShortcutsPane: View {
     private var shortcutNeedsAccessibility: Bool {
         let health = CarbonHotkeyRegistry.shared.health
         let dictation = health.refusal(keyCode: model.dictationKeyCode, modifiers: model.dictationModifierFlags)
-        let mic = model.micHotkeyEnabled
-            ? health.refusal(keyCode: model.micHotkeyKeyCode, modifiers: model.micHotkeyModifierFlags)
-            : nil
-        return dictation?.needsAccessibility == true || mic?.needsAccessibility == true || model.dictationLoneKey != nil
+        let system = SystemShortcut.allCases.contains { shortcut in
+            let setting = shortcut.setting(in: model)
+            return setting.enabled && health.refusal(keyCode: setting.keyCode, modifiers: setting.modifiers)?.needsAccessibility == true
+        }
+        return dictation?.needsAccessibility == true || system || model.dictationLoneKey != nil
     }
 
     private var accessibilityDetail: String {

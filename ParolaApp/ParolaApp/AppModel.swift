@@ -533,7 +533,7 @@ final class AppModel {
     var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
     var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
     var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
-    var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥⌘
+    var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥
     var micHotkeyEnabled: Bool = SettingKey.micHotkeyEnabled.defaultBool { didSet { defaults.set(micHotkeyEnabled, for: .micHotkeyEnabled) } }
     var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
         didSet {
@@ -665,11 +665,6 @@ final class AppModel {
             // A take still transcribing gives way to the next one, whatever else holds the phase.
             if takeRun != nil { startRecording(source: .microphone) }
         }
-    }
-
-    var micHotkeyModifierFlags: NSEvent.ModifierFlags {
-        NSEvent.ModifierFlags(rawValue: UInt(micHotkeyModifiers))
-            .intersection(.deviceIndependentFlagsMask)
     }
 
     var pendingRecovery: RecoveryCheckpoint?

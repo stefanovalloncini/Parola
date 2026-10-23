@@ -3,7 +3,8 @@ import Foundation
 import ParolaDictation
 
 @MainActor
-final class MicHotkeyController {
+final class SystemShortcutController {
+    let shortcut: SystemShortcut
     private weak var model: AppModel?
     private(set) var monitor: (any HotkeyMonitor)?
     var monitorFactory: (Int, NSEvent.ModifierFlags) -> any HotkeyMonitor = {
@@ -13,8 +14,12 @@ final class MicHotkeyController {
     private var reapplyPending = false
     private var configureTask: Task<Void, Never>?
 
+    init(_ shortcut: SystemShortcut) {
+        self.shortcut = shortcut
+    }
+
     func bind(_ model: AppModel) {
-        guard model.activeSideEffects.contains(.micHotkey) else { return }
+        guard model.activeSideEffects.contains(shortcut.sideEffect) else { return }
         configureTask?.cancel()
         lastConfig = nil
         self.model = model
@@ -23,18 +28,12 @@ final class MicHotkeyController {
 
     private func observeAndApply() {
         guard let model else { return }
-        withObservationTracking {
-            _ = model.micHotkeyEnabled
-            _ = model.micHotkeyKeyCode
-            _ = model.micHotkeyModifiers
+        let setting = withObservationTracking {
+            shortcut.setting(in: model)
         } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleReapply() }
         }
-        applyConfiguration(
-            enabled: model.micHotkeyEnabled,
-            keyCode: model.micHotkeyKeyCode,
-            modifiers: model.micHotkeyModifierFlags
-        )
+        applyConfiguration(enabled: setting.enabled, keyCode: setting.keyCode, modifiers: setting.modifiers)
     }
 
     private func scheduleReapply() {
@@ -68,7 +67,10 @@ final class MicHotkeyController {
             self.monitor = monitor
             await monitor.start { [weak self] event in
                 guard case .press = event else { return }
-                Task { @MainActor in self?.model?.toggleMicRecording() }
+                Task { @MainActor in
+                    guard let self, let model = self.model else { return }
+                    self.shortcut.perform(on: model)
+                }
             }
             if Task.isCancelled {
                 await monitor.stop()

@@ -649,7 +649,7 @@ struct AppModelDictationTests {
     func micHotkeyStaysOffWithoutTheSideEffect() async {
         let model = makeModel()
         model.micHotkeyEnabled = true
-        let controller = MicHotkeyController()
+        let controller = SystemShortcutController(.recording)
         controller.monitorFactory = { _, _ in SilentHotkeyMonitor() }
 
         controller.bind(model)

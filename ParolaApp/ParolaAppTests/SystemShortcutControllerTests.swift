@@ -5,8 +5,8 @@ import Testing
 import ParolaDictation
 
 @MainActor
-@Suite("Mic hotkey controller")
-struct MicHotkeyControllerTests {
+@Suite("System shortcut controller")
+struct SystemShortcutControllerTests {
     private actor GatedMonitor: HotkeyMonitor {
         private(set) var started = 0
         private(set) var stopped = 0
@@ -50,7 +50,7 @@ struct MicHotkeyControllerTests {
         let fake1 = GatedMonitor()
         let fake3 = GatedMonitor()
         let queue = FakeQueue([fake1, fake3])
-        let controller = MicHotkeyController()
+        let controller = SystemShortcutController(.recording)
         controller.monitorFactory = { _, _ in queue.next() }
 
         controller.applyConfiguration(enabled: true, keyCode: 96, modifiers: [])
