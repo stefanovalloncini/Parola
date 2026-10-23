@@ -6,12 +6,12 @@ import ParolaCore
 @Suite("Bootstrap side-effect sets + launch flag parsing")
 struct BootstrapSideEffectTests {
 
-    @Test(".all contains all 18 cases")
-    func allHasEighteenCases() {
-        #expect(BootstrapSideEffect.all.count == 18)
+    @Test(".all contains all 20 cases")
+    func allHasTwentyCases() {
+        #expect(BootstrapSideEffect.all.count == 20)
         let expected: Set<BootstrapSideEffect> = [
             .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
-            .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey,
+            .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey,
             .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
             .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
             .capturePermissionChecks, .readAloudSystem,

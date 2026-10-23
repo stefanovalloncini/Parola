@@ -47,6 +47,8 @@ extension BootstrapSideEffect: LogSafe {
         case .watchedFolders: return "watchedFolders"
         case .dictationHotkey: return "dictationHotkey"
         case .micHotkey: return "micHotkey"
+        case .captionsHotkey: return "captionsHotkey"
+        case .scratchpadHotkey: return "scratchpadHotkey"
         case .libraryPurgeOnLaunch: return "libraryPurgeOnLaunch"
         case .refreshYtDlp: return "refreshYtDlp"
         case .liveCaptionsTranslateRestore: return "liveCaptionsTranslateRestore"

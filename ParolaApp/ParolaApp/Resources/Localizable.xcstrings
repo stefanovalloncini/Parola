@@ -7869,17 +7869,6 @@
         }
       }
     },
-    "Every menu shortcut is listed under Help ▸ Keyboard Shortcuts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tutte le scorciatoie dei menu sono elencate in Aiuto ▸ Scorciatoie da tastiera."
-          }
-        }
-      }
-    },
     "Every transcript": {
       "extractionState": "manual",
       "localizations": {
@@ -25009,6 +24998,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "parola-mcp si collega via loopback e permette ai client MCP di controllare Parola. Qualsiasi programma eseguito con il tuo utente macOS può leggere il token del bridge, quindi Parola ti chiede il permesso prima che il bridge registri l'audio o apra o salvi un file."
+          }
+        }
+      }
+    },
+    "Live Captions shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorciatoia per i sottotitoli in tempo reale"
+          }
+        }
+      }
+    },
+    "Starts or stops Live Captions from any app. Off by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia o ferma i sottotitoli in tempo reale da qualsiasi app. Disattivata per default."
+          }
+        }
+      }
+    },
+    "Scratchpad shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scorciatoia per lo scratchpad"
+          }
+        }
+      }
+    },
+    "Shows or hides the Scratchpad from any app. Off by default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra o nasconde lo scratchpad da qualsiasi app. Disattivata per default."
+          }
+        }
+      }
+    },
+    "Hotkey.Reject.TakenBy %@": {
+      "comment": "Shown under a system-wide shortcut recorder when the pressed combination already belongs to another shortcut; the argument is that shortcut's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already used by: %@. Press another combination."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già usata da: %@. Premi un'altra combinazione."
+          }
+        }
+      }
+    },
+    "Anywhere on Your Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ovunque sul Mac"
+          }
+        }
+      }
+    },
+    "Start or Stop Recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia o ferma la registrazione"
+          }
+        }
+      }
+    },
+    "Show or Hide Scratchpad": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra o nascondi scratchpad"
+          }
+        }
+      }
+    },
+    "Help ▸ Keyboard Shortcuts lists every menu shortcut, plus the ones above that are on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aiuto ▸ Scorciatoie da tastiera elenca tutte le scorciatoie dei menu, più quelle qui sopra che sono attive."
           }
         }
       }

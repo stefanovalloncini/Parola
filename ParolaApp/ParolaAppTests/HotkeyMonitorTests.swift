@@ -4,6 +4,7 @@ import os
 import Testing
 @testable import Parola
 import ParolaDictation
+import ParolaTestSupport
 
 @MainActor
 private final class FakeBackend: CarbonHotkeyBackend {
@@ -489,5 +490,36 @@ struct HotkeyMonitorTests {
         #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_D, modifiers: [.control, .option]) == nil)
         #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_R, modifiers: [.command, .option, .control]) == nil)
         #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_W, modifiers: [.command, .option]) == nil)
+    }
+
+    @MainActor
+    @Test("a recorder refuses a combination another system-wide shortcut stores, on or off, and accepts its own")
+    func recorderRefusesAStoredCombination() {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("hotkey-clash"))
+        let others = model.storedShortcuts(besides: .liveCaptions)
+        let controlOption: NSEvent.ModifierFlags = [.control, .option]
+
+        #expect(!model.micHotkeyEnabled)
+        #expect(
+            HotkeyRules.rejection(keyCode: kVK_ANSI_R, modifiers: controlOption, others: others)
+                == .takenBy(SystemShortcut.recording.title)
+        )
+        #expect(
+            HotkeyRules.rejection(keyCode: kVK_ANSI_S, modifiers: controlOption, others: others)
+                == .takenBy(SystemShortcut.scratchpad.title)
+        )
+        #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_L, modifiers: controlOption, others: others) == nil)
+
+        model.dictationKeyCode = kVK_F5
+        model.dictationKeyModifiers = 0
+        let besidesCaptions = model.storedShortcuts(besides: .liveCaptions)
+        #expect(
+            HotkeyRules.rejection(keyCode: kVK_F5, modifiers: [], others: besidesCaptions)
+                == .takenBy(String(localized: "Dictation shortcut"))
+        )
+        #expect(HotkeyRules.rejection(keyCode: kVK_F5, modifiers: [], others: model.storedShortcuts(besides: nil)) == nil)
+
+        model.dictationKeyCode = LoneModifierKey.rightCommand.rawValue
+        #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_L, modifiers: [.command, .option], others: model.storedShortcuts(besides: .scratchpad)) == nil)
     }
 }

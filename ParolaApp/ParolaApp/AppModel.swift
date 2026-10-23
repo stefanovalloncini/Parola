@@ -535,6 +535,12 @@ final class AppModel {
     var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
     var micHotkeyModifiers: Int = SettingKey.micHotkeyModifiers.defaultInt { didSet { defaults.set(micHotkeyModifiers, for: .micHotkeyModifiers) } } // ⌃⌥
     var micHotkeyEnabled: Bool = SettingKey.micHotkeyEnabled.defaultBool { didSet { defaults.set(micHotkeyEnabled, for: .micHotkeyEnabled) } }
+    var captionsHotkeyKeyCode: Int = SettingKey.captionsHotkeyKeyCode.defaultInt { didSet { defaults.set(captionsHotkeyKeyCode, for: .captionsHotkeyKeyCode) } }
+    var captionsHotkeyModifiers: Int = SettingKey.captionsHotkeyModifiers.defaultInt { didSet { defaults.set(captionsHotkeyModifiers, for: .captionsHotkeyModifiers) } }
+    var captionsHotkeyEnabled: Bool = SettingKey.captionsHotkeyEnabled.defaultBool { didSet { defaults.set(captionsHotkeyEnabled, for: .captionsHotkeyEnabled) } }
+    var scratchpadHotkeyKeyCode: Int = SettingKey.scratchpadHotkeyKeyCode.defaultInt { didSet { defaults.set(scratchpadHotkeyKeyCode, for: .scratchpadHotkeyKeyCode) } }
+    var scratchpadHotkeyModifiers: Int = SettingKey.scratchpadHotkeyModifiers.defaultInt { didSet { defaults.set(scratchpadHotkeyModifiers, for: .scratchpadHotkeyModifiers) } }
+    var scratchpadHotkeyEnabled: Bool = SettingKey.scratchpadHotkeyEnabled.defaultBool { didSet { defaults.set(scratchpadHotkeyEnabled, for: .scratchpadHotkeyEnabled) } }
     var dictationStripSelfCorrections: Bool = SettingKey.dictationStripSelfCorrections.defaultBool {
         didSet {
             defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
@@ -1344,6 +1350,12 @@ final class AppModel {
         self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
         self.micHotkeyModifiers = defaults.int(.micHotkeyModifiers)
         self.micHotkeyEnabled = defaults.bool(.micHotkeyEnabled)
+        self.captionsHotkeyKeyCode = defaults.int(.captionsHotkeyKeyCode)
+        self.captionsHotkeyModifiers = defaults.int(.captionsHotkeyModifiers)
+        self.captionsHotkeyEnabled = defaults.bool(.captionsHotkeyEnabled)
+        self.scratchpadHotkeyKeyCode = defaults.int(.scratchpadHotkeyKeyCode)
+        self.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
+        self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)

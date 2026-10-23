@@ -31,6 +31,8 @@ struct FeatureGatesTests {
         let excluded = lean.excludedSideEffects(mode: .normal)
         #expect(excluded.contains(.dictationHotkey))
         #expect(excluded.contains(.micHotkey))
+        #expect(excluded.contains(.captionsHotkey))
+        #expect(excluded.contains(.scratchpadHotkey))
         #expect(excluded.contains(.meetingDetector))
         #expect(excluded.contains(.watchedFolders))
         #expect(excluded.contains(.refreshYtDlp))

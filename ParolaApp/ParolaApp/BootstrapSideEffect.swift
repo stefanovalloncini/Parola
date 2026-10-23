@@ -10,6 +10,8 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case watchedFolders
     case dictationHotkey
     case micHotkey
+    case captionsHotkey
+    case scratchpadHotkey
     case libraryPurgeOnLaunch
     case refreshYtDlp
     case liveCaptionsTranslateRestore
@@ -24,7 +26,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
-        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey,
+        .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey,
         .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
         .capturePermissionChecks, .readAloudSystem

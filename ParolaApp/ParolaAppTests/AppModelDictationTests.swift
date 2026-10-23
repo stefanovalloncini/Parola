@@ -645,17 +645,22 @@ struct AppModelDictationTests {
         #expect(DictationController.hotkeyMonitor(for: configuration) is LoneModifierMonitor)
     }
 
-    @Test("without the mic hotkey side effect, binding installs no key monitor")
-    func micHotkeyStaysOffWithoutTheSideEffect() async {
+    @Test("without their side effect, no system-wide shortcut installs a key monitor")
+    func systemShortcutsStayOffWithoutTheSideEffect() async {
         let model = makeModel()
         model.micHotkeyEnabled = true
-        let controller = SystemShortcutController(.recording)
-        controller.monitorFactory = { _, _ in SilentHotkeyMonitor() }
+        model.captionsHotkeyEnabled = true
+        model.scratchpadHotkeyEnabled = true
+        let controllers = SystemShortcut.allCases.map { SystemShortcutController($0) }
+        for controller in controllers {
+            controller.monitorFactory = { _, _ in SilentHotkeyMonitor() }
+            controller.bind(model)
+        }
+        for _ in 0..<20 { await Task.yield() }
 
-        controller.bind(model)
-        await Task.yield()
-
-        #expect(controller.monitor == nil)
+        for controller in controllers {
+            #expect(controller.monitor == nil, "\(controller.shortcut) took a key combination")
+        }
     }
 
     @Test("stopping dictation resets the state the menu bar and the bridge read")

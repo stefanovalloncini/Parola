@@ -10,6 +10,7 @@ enum HotkeyRejection: Equatable {
     case needsCommandOrControl
     case reserved
     case loneModifier
+    case takenBy(String)
 
     var message: String {
         switch self {
@@ -17,8 +18,16 @@ enum HotkeyRejection: Equatable {
         case .needsCommandOrControl: String(localized: "Hotkey.Reject.NeedsModifier")
         case .reserved: String(localized: "Hotkey.Reject.Reserved")
         case .loneModifier: String(localized: "Hotkey.Reject.LoneModifier")
+        case .takenBy(let name): String(localized: "Hotkey.Reject.TakenBy \(name)")
         }
     }
+}
+
+/// A system-wide shortcut as it is stored, on or off, for a recorder that must not take its combination.
+struct StoredShortcut: Equatable {
+    let name: String
+    let keyCode: Int
+    let modifiers: NSEvent.ModifierFlags
 }
 
 enum HotkeyRules {
@@ -51,6 +60,17 @@ enum HotkeyRules {
         if !command, !control { return .needsCommandOrControl }
         if isReserved(keyCode: keyCode, command: command, control: control, option: option) { return .reserved }
         return nil
+    }
+
+    /// The registry fires every handler on a combination, so one key must not belong to two shortcuts. A lone modifier key never clashes with a combination.
+    static func rejection(keyCode: Int, modifiers: NSEvent.ModifierFlags, others: [StoredShortcut]) -> HotkeyRejection? {
+        if let rule = rejection(keyCode: keyCode, modifiers: modifiers) { return rule }
+        let combination = CarbonHotkeyKey(keyCode: keyCode, modifiers: modifiers)
+        let owner = others.first { other in
+            LoneModifierKey(keyCode: other.keyCode, modifiers: other.modifiers) == nil
+                && CarbonHotkeyKey(keyCode: other.keyCode, modifiers: other.modifiers) == combination
+        }
+        return owner.map { .takenBy($0.name) }
     }
 }
 

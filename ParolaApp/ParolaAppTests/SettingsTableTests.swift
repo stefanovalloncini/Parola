@@ -32,6 +32,8 @@ struct SettingsTableTests {
         "watchedFolders",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
+        "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
+        "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
         "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
         "dictationPasteDelayMs", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
@@ -84,7 +86,10 @@ struct SettingsTableTests {
         .watchedFolders: ["watchedFolders"],
         .recordMeetings: ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone"],
         .shortcuts: [
-            "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers", "dictationKeyCode", "dictationKeyModifiers",
+            "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
+            "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
+        "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
+            "dictationKeyCode", "dictationKeyModifiers",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         ],
         .microphone: [
@@ -188,8 +193,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 115)
-        #expect(expected.count == 109)
+        #expect(Self.tableKeys.count == 121)
+        #expect(expected.count == 115)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -227,6 +232,12 @@ struct SettingsTableTests {
             "micHotkeyEnabled": .bool(false),
             "micHotkeyKeyCode": .int(15),
             "micHotkeyModifiers": .int(786721),
+            "captionsHotkeyEnabled": .bool(false),
+            "captionsHotkeyKeyCode": .int(37),
+            "captionsHotkeyModifiers": .int(786432),
+            "scratchpadHotkeyEnabled": .bool(false),
+            "scratchpadHotkeyKeyCode": .int(1),
+            "scratchpadHotkeyModifiers": .int(786432),
             "dictationEnabled": .bool(false),
             "dictationModeRaw": .string("pushToTalk"),
             "dictationIndicatorStyleRaw": .string("nearField"),

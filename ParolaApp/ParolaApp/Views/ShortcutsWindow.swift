@@ -22,15 +22,19 @@ struct ShortcutCatalog {
         let entries: [Entry]
     }
 
+    /// `systemWide` are the shortcuts that work in every app and are switched on; with none, their section is left out.
     static func sections(
-        features: FeatureSet, exportPreset: ExportPreset? = ExportPreset.builtIns.first, bundle: Bundle = .main
+        features: FeatureSet, exportPreset: ExportPreset? = ExportPreset.builtIns.first,
+        systemWide: [Entry] = [], bundle: Bundle = .main
     ) -> [Section] {
-        allSections(exportPreset: exportPreset, bundle: bundle).compactMap { section in
+        let menus = allSections(exportPreset: exportPreset, bundle: bundle).compactMap { section in
             let entries = section.entries.filter { entry in
                 entry.requires.isEmpty || entry.requires.contains(where: features.isEnabled)
             }
             return entries.isEmpty ? nil : Section(title: section.title, entries: entries)
         }
+        guard !systemWide.isEmpty else { return menus }
+        return [Section(title: String(localized: "Anywhere on Your Mac", bundle: bundle), entries: systemWide)] + menus
     }
 
     /// A built-in preset's name is a catalog key; a name the user typed is shown as typed.
@@ -133,7 +137,9 @@ struct ShortcutsWindow: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                ForEach(ShortcutCatalog.sections(features: model.features, exportPreset: model.exportPresets.first)) { section in
+                ForEach(ShortcutCatalog.sections(
+                    features: model.features, exportPreset: model.exportPresets.first, systemWide: model.systemWideShortcutEntries()
+                )) { section in
                     sectionView(section)
                 }
             }

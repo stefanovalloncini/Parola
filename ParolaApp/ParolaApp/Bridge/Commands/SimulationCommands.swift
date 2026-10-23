@@ -18,6 +18,8 @@ extension ParolaAutomationServer {
                             "mic.start",
                             "mic.stop",
                             "mic.toggle",
+                            "captions.toggle",
+                            "scratchpad.toggle",
                         ]),
                         required: true,
                         summary: "Hotkey identifier"
@@ -43,6 +45,10 @@ extension ParolaAutomationServer {
                         ctx.model.toggleMicRecording()
                     case "mic.stop":
                         if micTakeRunning { ctx.model.toggleMicRecording() }
+                    case "captions.toggle":
+                        SystemShortcut.liveCaptions.perform(on: ctx.model)
+                    case "scratchpad.toggle":
+                        SystemShortcut.scratchpad.perform(on: ctx.model)
                     default:
                         throw AutomationError.invalidArgs(field: "name", reason: "unknown hotkey: \(name)")
                     }

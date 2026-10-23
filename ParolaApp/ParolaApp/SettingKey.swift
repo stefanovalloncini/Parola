@@ -39,6 +39,12 @@ enum SettingKey: String, CaseIterable, Sendable {
     case micHotkeyEnabled
     case micHotkeyKeyCode
     case micHotkeyModifiers
+    case captionsHotkeyEnabled
+    case captionsHotkeyKeyCode
+    case captionsHotkeyModifiers
+    case scratchpadHotkeyEnabled
+    case scratchpadHotkeyKeyCode
+    case scratchpadHotkeyModifiers
     case dictationEnabled
     case dictationModeRaw
     case dictationKeyCode
@@ -243,6 +249,12 @@ extension SettingKey {
         case .micHotkeyEnabled: .bool(false, .pane(.shortcuts))
         case .micHotkeyKeyCode: .int(15, .pane(.shortcuts))
         case .micHotkeyModifiers: .int(786721, .pane(.shortcuts))
+        case .captionsHotkeyEnabled: .bool(false, .pane(.shortcuts))
+        case .captionsHotkeyKeyCode: .int(37, .pane(.shortcuts))
+        case .captionsHotkeyModifiers: .int(786432, .pane(.shortcuts))
+        case .scratchpadHotkeyEnabled: .bool(false, .pane(.shortcuts))
+        case .scratchpadHotkeyKeyCode: .int(1, .pane(.shortcuts))
+        case .scratchpadHotkeyModifiers: .int(786432, .pane(.shortcuts))
         case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.dictationEnabled = try $1.settingBool() }
         case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
         case .dictationKeyCode: .int(54, .pane(.dictation, also: .shortcuts)) { model, value in

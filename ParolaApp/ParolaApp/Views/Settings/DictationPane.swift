@@ -84,6 +84,7 @@ struct DictationPane: View {
                     keyCode: $model.dictationKeyCode,
                     modifierRawValue: $model.dictationKeyModifiers,
                     allowsLoneModifier: true,
+                    otherShortcuts: model.storedShortcuts(besides: nil),
                     onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                 )
             }

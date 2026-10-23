@@ -25,26 +25,35 @@ struct ShortcutsPane: View {
         return SettingsForm {
             ShortcutButtonsSection()
             SettingsSection("Anywhere on your Mac") {
-                SettingRow("Dictation shortcut",
-                           description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
-                    HotkeyRecorder(
-                        keyCode: $model.dictationKeyCode,
-                        modifierRawValue: $model.dictationKeyModifiers,
-                        allowsLoneModifier: true,
-                        onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
-                    )
-                }
-                GlobeKeyNote(axID: "Shortcuts.Button.OpenKeyboardSettings")
-                SettingRow("Recording shortcut",
-                           description: "Starts or stops a microphone recording from any app. Off by default.") {
-                    HStack(spacing: 8) {
-                        Toggle("", isOn: $model.micHotkeyEnabled).labelsHidden()
-                            .axLeaf("Shortcuts.Toggle.MicHotkeyEnabled")
+                if model.features.isEnabled(.dictation) {
+                    SettingRow("Dictation shortcut",
+                               description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
                         HotkeyRecorder(
-                            keyCode: $model.micHotkeyKeyCode,
-                            modifierRawValue: $model.micHotkeyModifiers
+                            keyCode: $model.dictationKeyCode,
+                            modifierRawValue: $model.dictationKeyModifiers,
+                            allowsLoneModifier: true,
+                            otherShortcuts: model.storedShortcuts(besides: nil),
+                            onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
-                        .disabled(!model.micHotkeyEnabled)
+                    }
+                    GlobeKeyNote(axID: "Shortcuts.Button.OpenKeyboardSettings")
+                }
+                if model.features.isEnabled(.micRecording) {
+                    SettingRow("Recording shortcut",
+                               description: "Starts or stops a microphone recording from any app. Off by default.") {
+                        SystemShortcutControl(shortcut: .recording, switchLeaf: "Shortcuts.Toggle.MicHotkeyEnabled")
+                    }
+                }
+                if model.features.isEnabled(.liveCaptions) {
+                    SettingRow("Live Captions shortcut",
+                               description: "Starts or stops Live Captions from any app. Off by default.") {
+                        SystemShortcutControl(shortcut: .liveCaptions, switchLeaf: "Shortcuts.Toggle.CaptionsHotkeyEnabled")
+                    }
+                }
+                if model.features.isEnabled(.dictation) {
+                    SettingRow("Scratchpad shortcut",
+                               description: "Shows or hides the Scratchpad from any app. Off by default.") {
+                        SystemShortcutControl(shortcut: .scratchpad, switchLeaf: "Shortcuts.Toggle.ScratchpadHotkeyEnabled")
                     }
                 }
             }
@@ -58,10 +67,31 @@ struct ShortcutsPane: View {
                     actionLabel: String(localized: "Open System Settings…")
                 )
             }
-            SettingHelper(text: "Every menu shortcut is listed under Help ▸ Keyboard Shortcuts.")
+            SettingHelper(text: "Help ▸ Keyboard Shortcuts lists every menu shortcut, plus the ones above that are on.")
             ResetPaneButton(scope: .shortcuts)
         }
         .onAppear { model.dictationPermissions.refreshGlobeKey() }
+    }
+}
+
+/// The switch and the recorder of one system-wide shortcut; the recorder waits while the switch is off.
+private struct SystemShortcutControl: View {
+    let shortcut: SystemShortcut
+    let switchLeaf: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        return HStack(spacing: 8) {
+            Toggle("", isOn: $model[dynamicMember: shortcut.enabledPath]).labelsHidden()
+                .axLeaf(switchLeaf)
+            HotkeyRecorder(
+                keyCode: $model[dynamicMember: shortcut.keyCodePath],
+                modifierRawValue: $model[dynamicMember: shortcut.modifiersPath],
+                otherShortcuts: model.storedShortcuts(besides: shortcut)
+            )
+            .disabled(!model[keyPath: shortcut.enabledPath])
+        }
     }
 }
 

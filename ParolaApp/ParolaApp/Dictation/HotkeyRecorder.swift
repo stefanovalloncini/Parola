@@ -6,6 +6,7 @@ struct HotkeyRecorder: View {
     @Binding var keyCode: Int
     @Binding var modifierRawValue: Int
     var allowsLoneModifier = false
+    var otherShortcuts: [StoredShortcut] = []
     var onRecordingChanged: ((Bool) -> Void)? = nil
     @State private var recording = false
     @State private var monitor: Any?
@@ -101,7 +102,7 @@ struct HotkeyRecorder: View {
                 stop()
                 return nil
             }
-            if let reason = HotkeyRules.rejection(keyCode: code, modifiers: pressedFlags) {
+            if let reason = HotkeyRules.rejection(keyCode: code, modifiers: pressedFlags, others: otherShortcuts) {
                 rejection = reason
                 return nil
             }
