@@ -64,6 +64,7 @@ struct ParolaApp: App {
     init() {
         FileDescriptorLimit.raise()
         let bootstrap = AppBootstrap.test(from: CommandLine.arguments) ?? .normal
+        OneRunningCopy.handOverIfAnotherCopyRuns(bootstrap: bootstrap)
         // First, so everything AppModel.init reaches happens inside the sink's lifetime.
         DiagnosticsInstaller.installIfWanted(sideEffects: bootstrap.sideEffects)
         DefaultsStore.current = bootstrap.defaults
