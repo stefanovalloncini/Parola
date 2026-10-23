@@ -25,16 +25,14 @@ const steps = [
   <CallWindow />
   <div class="alert">
     <BrandIcon size={40} class="icon" />
-    <p class="title">{t({ en: "Zoom is running", it: "Zoom è in esecuzione" })}</p>
+    <p class="title">{t({ en: "Zoom call started", it: "È iniziata una chiamata su Zoom" })}</p>
     <p class="text">
       {t({
-        en: "Start a system-audio recording? The result lands in your library as a Meeting.",
-        it: "Avviare una registrazione dell'audio di sistema? Finirà in libreria, tra le Riunioni.",
+        en: "Record it? It lands in your library as a Meeting.",
+        it: "Registrarla? Finirà in libreria, tra le Riunioni.",
       })}
     </p>
-    <span class="button primary">
-      {t({ en: "Record This Meeting", it: "Registra questa riunione" })}
-    </span>
+    <span class="button primary">{t({ en: "Record", it: "Registra" })}</span>
     <span class="button">{t({ en: "Not Now", it: "Non ora" })}</span>
   </div>
   <div class="dock">

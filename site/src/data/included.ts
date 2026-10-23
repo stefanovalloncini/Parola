@@ -26,7 +26,7 @@ const english: IncludedGroup[] = [
     hue: "rose",
     items: [
       "The microphone or anything your Mac plays",
-      "A recording prompt when Zoom, Teams or Webex opens",
+      "A recording prompt when a call starts, in meeting apps and browsers",
       "A timer that ends a recording on its own",
       "Live captions in a panel that stays on top",
     ],
@@ -115,7 +115,7 @@ const italian: IncludedGroup[] = [
     hue: "rose",
     items: [
       "Il microfono o qualsiasi audio riprodotto dal Mac",
-      "Un invito a registrare quando apri Zoom, Teams o Webex",
+      "Un invito a registrare quando inizia una chiamata, nelle app per riunioni e nel browser",
       "Un timer che ferma la registrazione da solo",
       "Sottotitoli in tempo reale in un pannello sempre in primo piano",
     ],

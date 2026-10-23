@@ -19,7 +19,7 @@ Everything runs locally: audio never leaves your Mac unless you connect a cloud 
 ## What it does
 
 - Transcribe audio and video files, YouTube URLs, or a whole batch queue
-- Record the microphone or system audio (with meeting detection for Zoom, Teams, Webex, Meet)
+- Record the microphone or system audio, with a prompt when a call starts in a meeting app or a browser
 - Live streaming transcription with speaker labels, plus on-screen live captions
 - System-wide dictation with per-app rules, snippets, and voice commands
 - Word-level timestamps, diarization, translation, search across your library
