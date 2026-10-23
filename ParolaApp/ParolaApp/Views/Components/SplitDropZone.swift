@@ -24,7 +24,7 @@ struct SplitDropZone: ViewModifier {
                 .animation(transition, value: model.dropDragPayload)
                 .animation(transition, value: model.dropHighlight)
             }
-            .onDrop(of: [.fileURL, .url], delegate: SplitDropDelegate(model: model, height: height))
+            .onDrop(of: DragPasteboard.dropTypes, delegate: SplitDropDelegate(model: model, height: height))
     }
 
     private var transition: Animation? {
@@ -43,6 +43,8 @@ struct SplitDropDelegate: DropDelegate {
         }
         guard model.dropZonePlan != .none else {
             model.dropDragPayload = nil
+            let pasteboard = NSPasteboard(name: .drag)
+            if DragPasteboard.urls(on: pasteboard).isEmpty { DragPasteboard.logUnreadable(pasteboard) }
             return false
         }
         return true
@@ -67,9 +69,15 @@ struct SplitDropDelegate: DropDelegate {
         let target = half(at: info.location)
         model.dropDragPayload = nil
         model.dropHighlight = nil
-        let urls = Self.draggedURLs(on: NSPasteboard(name: .drag))
-        guard !urls.isEmpty else { return false }
-        model.drop(urls, on: target)
+        let pasteboard = NSPasteboard(name: .drag)
+        let urls = DragPasteboard.urls(on: pasteboard)
+        if !urls.isEmpty {
+            model.drop(urls, on: target)
+            return true
+        }
+        let promises = DragPasteboard.mediaPromises(on: pasteboard)
+        guard !promises.isEmpty else { return false }
+        DragPasteboard.receive(promises) { [model] file in model.drop([file], on: target) }
         return true
     }
 
@@ -84,19 +92,14 @@ struct SplitDropDelegate: DropDelegate {
         }
     }
 
-    static func payload(on pasteboard: NSPasteboard) -> DroppedFiles.Kind? {
-        guard !RowDrag.isFromThisApp(pasteboard) else { return nil }
-        return DroppedFiles.classify(draggedURLs(on: pasteboard), folders: .shallow).kind
-    }
-
     /// The drag pasteboard is readable straight through, which keeps the payload synchronous —
     /// item providers only hand a URL back asynchronously, long after the zones must be drawn.
-    private static func draggedURLs(on pasteboard: NSPasteboard) -> [URL] {
-        let objects = pasteboard.readObjects(
-            forClasses: [NSURL.self],
-            options: [.urlReadingFileURLsOnly: false]
-        )
-        return (objects as? [URL]) ?? []
+    static func payload(on pasteboard: NSPasteboard) -> DroppedFiles.Kind? {
+        guard !RowDrag.isFromThisApp(pasteboard) else { return nil }
+        let urls = DragPasteboard.urls(on: pasteboard)
+        guard urls.isEmpty else { return DroppedFiles.classify(urls, folders: .shallow).kind }
+        let promised = DragPasteboard.mediaPromises(on: pasteboard).count
+        return promised > 0 ? .media(count: promised) : .unsupported
     }
 }
 

@@ -2579,6 +2579,7 @@ final class AppModel {
         restoreWatchedArrivals()
         loadPendingRecovery()
         sweepInflightRecordings()
+        Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }
