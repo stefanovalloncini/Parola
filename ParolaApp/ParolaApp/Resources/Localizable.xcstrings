@@ -556,6 +556,17 @@
         }
       }
     },
+    "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando una chiamata finisce, Parola aspetta 10 secondi e poi chiude la registrazione, a meno che tu non la tenga attiva. Se l'app riproduce ancora audio, Parola te lo chiede."
+          }
+        }
+      }
+    },
     "Asks to record when a call starts in a meeting app like Zoom, Teams or Slack, or in a browser. Parola knows a call has started when an app keeps your microphone on and plays sound. Nothing leaves your Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -1449,6 +1460,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avvia la registrazione quando inizia una chiamata"
+          }
+        }
+      }
+    },
+    "Stop automatically when a call ends": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina la registrazione quando finisce la chiamata"
           }
         }
       }

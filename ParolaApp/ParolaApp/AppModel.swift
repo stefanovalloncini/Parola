@@ -1317,6 +1317,7 @@ final class AppModel {
         self.summaryOptions = readJSON(SummaryOptions.self, for: .summaryOptions) ?? .default
         self.autostartSummary = defaults.bool(.autostartSummary)
         self.meetingAutoRecord = defaults.bool(.meetingAutoRecord)
+        self.meetingAutoStop = defaults.bool(.meetingAutoStop)
         self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.subtitleFPS = defaults.double(.subtitleFPS)
@@ -1648,6 +1649,8 @@ final class AppModel {
     /// The newest call in progress, for the Record menu and the menu bar; it outlives the alert `meetingDetectedApp` raises, and goes with the call.
     var detectedMeetingAppName: String?
     var meetingAutoRecord: Bool = SettingKey.meetingAutoRecord.defaultBool { didSet { defaults.set(meetingAutoRecord, for: .meetingAutoRecord) } }
+    /// A call that ends quietly finishes its take after a countdown, unless the take is kept.
+    var meetingAutoStop: Bool = SettingKey.meetingAutoStop.defaultBool { didSet { defaults.set(meetingAutoStop, for: .meetingAutoStop) } }
     var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
     /// A meeting take records your microphone too, as a second track beside the Mac audio.
     var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }

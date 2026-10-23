@@ -56,6 +56,12 @@ struct RecordMeetingsPane: View {
                         .disabled(!detector.isEnabled)
                         .axLeaf("RecordMeetings.Toggle.AutoRecord")
                 }
+                SettingRow("Stop automatically when a call ends",
+                           description: "After a call ends, Parola waits 10 seconds and then finishes the recording, unless you keep it going. If the app still plays sound, Parola asks instead.") {
+                    Toggle("", isOn: $model.meetingAutoStop).labelsHidden()
+                        .disabled(!detector.isEnabled)
+                        .axLeaf("RecordMeetings.Toggle.AutoStop")
+                }
                 SettingRow("Record only the meeting app's audio",
                            description: "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
                     Toggle("", isOn: $model.meetingCaptureAppOnly).labelsHidden()

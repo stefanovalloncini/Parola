@@ -30,7 +30,7 @@ struct SettingsTableTests {
         "appVisibilityMode", "duplicateImportPolicy",
         "appTheme", "monospacedTimestamps", "serifTranscript", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
-        "meetingDetectorEnabled", "meetingAutoRecord", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
+        "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
@@ -82,7 +82,7 @@ struct SettingsTableTests {
         ],
         .customization: ["appTheme", "monospacedTimestamps", "serifTranscript", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON"],
         .watchedFolders: ["watchedFolders"],
-        .recordMeetings: ["meetingDetectorEnabled", "meetingAutoRecord", "meetingCaptureAppOnly", "meetingRecordsMicrophone"],
+        .recordMeetings: ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone"],
         .shortcuts: [
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers", "dictationKeyCode", "dictationKeyModifiers",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
@@ -155,7 +155,7 @@ struct SettingsTableTests {
         "diarize", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
-        "meetingDetectorEnabled", "meetingAutoRecord", "dictationModeRaw", "dictationKeyCode",
+        "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationKeyCode",
         "dictationIndicatorStyleRaw",
         "transcriptDisplayMode", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "appAccentColor",
@@ -180,7 +180,7 @@ struct SettingsTableTests {
         let meetingsOnly = FeatureSet(enabled: [.meetings])
         #expect(
             SettingsPaneScope.recordMeetings.defaultsKeys(features: meetingsOnly)
-                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "showRecordingStatusItem", "showRecordingPill"]
+                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "showRecordingStatusItem", "showRecordingPill"]
         )
         #expect(UnscopedSettingsKeys.all == Self.unscopedKeys)
         #expect(UnscopedSettingsKeys.dragSpots == Self.dragSpotKeys)
@@ -188,8 +188,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 114)
-        #expect(expected.count == 108)
+        #expect(Self.tableKeys.count == 115)
+        #expect(expected.count == 109)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -221,6 +221,7 @@ struct SettingsTableTests {
             "themeIsCustom": .bool(false),
             "themeCustomPaletteJSON": .string(""),
             "meetingAutoRecord": .bool(false),
+            "meetingAutoStop": .bool(false),
             "meetingCaptureAppOnly": .bool(false),
             "meetingRecordsMicrophone": .bool(true),
             "micHotkeyEnabled": .bool(false),

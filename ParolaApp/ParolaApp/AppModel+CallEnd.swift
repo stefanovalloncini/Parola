@@ -9,12 +9,28 @@ struct CallEndPrompt: Equatable, Sendable {
 }
 
 extension AppModel {
-    /// The take bound to a call asks to finish when that call ends.
+    nonisolated static let callEndCountdown: Duration = .seconds(10)
+
+    /// The take bound to a call asks to finish when that call ends, or counts down to finishing when the end was quiet and auto-stop is on.
     func meetingCallEnded(_ call: MeetingDetector.Call, ending: MeetingDetector.Ending) {
         guard let take = activeTake, take.callApp == call.bundleID,
               let session = recording, session.takeID == take.id, session.isCapturing else { return }
         if ending.quit, takeEndsWithItsApp(take) { return }
-        callEndPrompt = CallEndPrompt(takeID: take.id, callName: call.name, takeTitle: session.title, finishes: nil)
+        let countsDown = ending.quiet && meetingAutoStop
+        let prompt = CallEndPrompt(
+            takeID: take.id,
+            callName: call.name,
+            takeTitle: session.title,
+            finishes: countsDown ? Date().addingTimeInterval(10) : nil
+        )
+        callEndPrompt = prompt
+        guard countsDown else { return }
+        let clock = clock
+        callEndCountdownTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.callEndCountdown, clock: clock)
+            guard !Task.isCancelled, let self, self.callEndPrompt == prompt else { return }
+            self.finishRecordingAfterCall()
+        }
     }
 
     /// An app-only take with no microphone track stops by itself once its app quits, so a question would only flash.

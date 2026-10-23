@@ -13,11 +13,12 @@ struct CallEndTests {
     }
 
     /// A model on a clock of its own, with a Zoom call in progress and a take recording it.
-    private func makeRig(_ label: String) async throws -> Rig {
+    private func makeRig(_ label: String, autoStop: Bool = false) async throws -> Rig {
         let clock = TestClock()
         let model = makeRecordingModel("call-end-\(label)", clock: clock)
         model.useStreaming = false
         model.meetingRecordsMicrophone = false
+        model.meetingAutoStop = autoStop
         model.meetingDetector.isEnabled = true
         try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
         let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -148,6 +149,42 @@ struct CallEndTests {
         #expect(second.model.callEndPrompt == nil)
         await finish(second)
     }
+
+    @Test("auto-stop off never stops the take, whatever the end")
+    func autoStopOffNeverStops() async throws {
+        let rig = try await makeRig("off", autoStop: false)
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+
+        rig.clock.advance(by: .seconds(60))
+        await settle()
+
+        #expect(rig.model.recording?.state == .recording)
+        #expect(rig.model.callEndPrompt?.finishes == nil)
+        await finish(rig)
+    }
+
+    @Test("an end that isn't quiet gets the plain prompt even with auto-stop on, and Keep Recording cancels a countdown")
+    func noCountdownWhenTheAppStillPlays() async throws {
+        let rig = try await makeRig("loud", autoStop: true)
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
+        #expect(rig.model.callEndPrompt != nil)
+        #expect(rig.model.callEndPrompt?.finishes == nil)
+        rig.clock.advance(by: .seconds(60))
+        await settle()
+        #expect(rig.model.recording?.state == .recording)
+
+        TakeRemote.keepRecording(rig.model)
+        rig.model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        let sleepers = rig.clock.sleeperCount
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+        #expect(rig.model.callEndPrompt?.finishes != nil)
+        await waitUntil { rig.clock.sleeperCount > sleepers }
+        TakeRemote.keepRecording(rig.model)
+        rig.clock.advance(by: .seconds(30))
+        await settle()
+        #expect(rig.model.recording?.state == .recording, "kept, so the countdown never fires")
+        await finish(rig)
+    }
 }
 
 @MainActor
@@ -202,11 +239,12 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Call end stops the take", .serialized)
     struct CallEndStopTests {
-        private func makeRig(_ label: String) async throws -> (model: AppModel, clock: TestClock) {
+        private func makeRig(_ label: String, autoStop: Bool) async throws -> (model: AppModel, clock: TestClock) {
             let clock = TestClock()
             let model = makeRecordingModel("call-end-stop-\(label)", clock: clock)
             model.useStreaming = false
             model.meetingRecordsMicrophone = false
+            model.meetingAutoStop = autoStop
             model.meetingDetector.isEnabled = true
             try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
             let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
@@ -222,7 +260,7 @@ extension TranscriberMockSuites {
         func finishStops() async throws {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "Hello there.")])
-                let (model, _) = try await makeRig("finish")
+                let (model, _) = try await makeRig("finish", autoStop: false)
                 model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: true)
                 #expect(model.callEndPrompt != nil)
 
@@ -231,6 +269,30 @@ extension TranscriberMockSuites {
                 #expect(model.callEndPrompt == nil)
                 let stopped = await waitUntil { model.recording?.state != .recording }
                 #expect(stopped)
+                _ = await landedEntry(model)
+            }
+        }
+
+        @Test("auto-stop on a quiet end counts 10 s on the model's clock, then finishes the take")
+        func quietEndCountsDown() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installMockTranscriber(segments: [(0, 1, "Hello there.")])
+                let (model, clock) = try await makeRig("quiet", autoStop: true)
+                let sleepers = clock.sleeperCount
+                model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+                #expect(model.callEndPrompt?.finishes != nil)
+                let counting = await waitUntil { clock.sleeperCount > sleepers }
+                #expect(counting)
+
+                clock.advance(by: .seconds(9))
+                await settle()
+                #expect(model.recording?.state == .recording, "still recording at 9 s")
+                #expect(model.callEndPrompt != nil)
+
+                clock.advance(by: .seconds(1))
+                let finished = await waitUntil { model.recording?.state != .recording }
+                #expect(finished, "finishing at 10 s")
+                #expect(model.callEndPrompt == nil)
                 _ = await landedEntry(model)
             }
         }
