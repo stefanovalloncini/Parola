@@ -552,6 +552,13 @@ final class AppModel {
             defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
         }
     }
+    var dictationMatchesKeyboardLanguage: Bool = SettingKey.dictationMatchesKeyboardLanguage.defaultBool {
+        didSet {
+            defaults.set(dictationMatchesKeyboardLanguage, for: .dictationMatchesKeyboardLanguage)
+        }
+    }
+    /// The language of the keyboard layout, read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`, and a test stubs it.
+    @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
             defaults.set(dictationContextSelection, for: .dictationContextSelection)
@@ -1367,6 +1374,7 @@ final class AppModel {
         self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
+        self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)
         self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
         self.dictationContextScreen = defaults.bool(.dictationContextScreen)
@@ -2582,6 +2590,10 @@ final class AppModel {
             self.completionSoundPlayer = nil
             self.refusalBeep = nil
             self.appIsActive = { true }
+            let keyboardLanguage = bootstrap.keyboardLanguage.flatMap { KeyboardLanguage.code(from: [$0]) }
+            self.keyboardLanguageReader = { keyboardLanguage }
+        } else if bootstrap.sideEffects.contains(.dictationHotkey) {
+            self.keyboardLanguageReader = { KeyboardLanguage.current() }
         }
         Self.keepF5DictationKey(in: defaults)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)

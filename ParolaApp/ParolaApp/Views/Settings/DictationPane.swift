@@ -78,6 +78,11 @@ struct DictationPane: View {
                         .axLeaf("Dictation.Label.ModelWarning")
                 }
             }
+            SettingRow("Use the keyboard's language",
+                       description: "Dictation uses the language of the keyboard layout you're typing with. A language set for the app or website still wins.") {
+                Toggle("", isOn: $model.dictationMatchesKeyboardLanguage).labelsHidden()
+                    .axLeaf("Dictation.Toggle.MatchKeyboardLanguage")
+            }
             SettingRow("Activation key",
                        descriptionVerbatim: activationDescription) {
                 HotkeyRecorder(

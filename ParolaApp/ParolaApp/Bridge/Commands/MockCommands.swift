@@ -336,7 +336,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getDictationResolution",
                 area: .test,
-                summary: "The prompt, language and insertion the next dictation take would use for the app it is bound to, field by field. Test-mode only.",
+                summary: "The prompt, language and insertion the next dictation take would use for the app it is bound to, field by field, and the global language a take starts from when no rule sets one. Test-mode only.",
                 kind: .sync,
                 handler: { _, ctx in
                     let workflows = ctx.model.dictationWorkflows()
@@ -351,6 +351,7 @@ extension ParolaAutomationServer {
                         "url": target?.url.map { .string($0.absoluteString) } ?? .null,
                         "promptID": resolved.promptID.map { .string($0) } ?? .null,
                         "language": resolved.language.map { .string($0) } ?? .null,
+                        "globalLanguage": ctx.model.dictationBaseLanguage().map { .string($0) } ?? .null,
                         "insertion": .string((resolved.insertion ?? .paste).rawValue),
                     ])
                 }

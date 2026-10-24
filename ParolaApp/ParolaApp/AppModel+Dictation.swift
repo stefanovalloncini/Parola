@@ -473,9 +473,16 @@ extension AppModel {
     }
 
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {
-        let configuration = dictationPipelineConfiguration()
+        var configuration = dictationPipelineConfiguration()
+        configuration.language = dictationBaseLanguage()
         lastDictationModel = configuration.modelName
         return configuration
+    }
+
+    /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.
+    func dictationBaseLanguage() -> String? {
+        guard dictationMatchesKeyboardLanguage, let keyboard = keyboardLanguageReader() else { return selectedLanguage }
+        return keyboard
     }
 
     func refreshDictationTriggerPrompts() async {

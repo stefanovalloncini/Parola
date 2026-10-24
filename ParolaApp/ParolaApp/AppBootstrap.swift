@@ -33,6 +33,8 @@ struct AppBootstrap: @unchecked Sendable {
     let freeSpace: Int64?
     /// Test mode only: stands in for the Mac's memory.
     let physicalMemory: UInt64?
+    /// Test mode only: stands in for the language of the keyboard layout, which a sandbox or a test never reads from the real input source.
+    let keyboardLanguage: String?
 
     init(
         mode: Mode,
@@ -53,7 +55,8 @@ struct AppBootstrap: @unchecked Sendable {
         linkToolsFolder: LinkToolsFolder = .standard,
         parolaOnlyLinkTools: Bool = false,
         freeSpace: Int64? = nil,
-        physicalMemory: UInt64? = nil
+        physicalMemory: UInt64? = nil,
+        keyboardLanguage: String? = nil
     ) {
         self.mode = mode
         self.library = library
@@ -74,6 +77,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.parolaOnlyLinkTools = parolaOnlyLinkTools
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
+        self.keyboardLanguage = keyboardLanguage
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -106,7 +110,8 @@ struct AppBootstrap: @unchecked Sendable {
             asksAutomationConsent: args.contains("--ask-automation-consent"),
             parolaOnlyLinkTools: map["--link-tools"] == "parola-only",
             freeSpace: map["--test-free-space"].flatMap { Int64($0) },
-            physicalMemory: map["--test-memory"].flatMap { UInt64($0) }
+            physicalMemory: map["--test-memory"].flatMap { UInt64($0) },
+            keyboardLanguage: map["--test-keyboard-language"]
         )
         #else
         return nil

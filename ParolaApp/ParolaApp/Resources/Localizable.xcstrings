@@ -25825,6 +25825,28 @@
           }
         }
       }
+    },
+    "Use the keyboard's language": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la lingua della tastiera"
+          }
+        }
+      }
+    },
+    "Dictation uses the language of the keyboard layout you're typing with. A language set for the app or website still wins.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dettatura usa la lingua del layout di tastiera con cui scrivi. Una lingua scelta per l'app o per il sito ha comunque la precedenza."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
