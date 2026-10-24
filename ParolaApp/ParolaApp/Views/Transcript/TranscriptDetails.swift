@@ -73,9 +73,10 @@ struct TranscriptDetails: View {
                 InfoRow(icon: "text.quote", label: "AI summary", value: summary, wraps: true)
             }
             if model.features.isEnabled(.ai), model.transcript != nil {
-                Button("Regenerate title and summary") { model.regenerateCardMetadata() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("Info.Button.RegenerateCardMetadata")
+                regenerateButton
+                if let note = model.cardMetadataNoteOnScreen {
+                    cardMetadataNote(note)
+                }
             }
 
             Divider()
@@ -107,6 +108,36 @@ struct TranscriptDetails: View {
                 .disabled(!model.canTranscribeAgain)
                 .help(model.retranscribeUnavailableReason ?? String(localized: "Runs the same model and language again, with your current Settings"))
                 .axLeaf("Info.Button.TranscribeAgain")
+        }
+        .onChange(of: model.cardMetadataNoteOnScreen) { _, note in
+            if let note { AccessibilityNotification.Announcement(note.text).post() }
+        }
+    }
+
+    private var regenerateButton: some View {
+        let writing = model.isWritingCardMetadata
+        return Button { model.regenerateCardMetadata() } label: {
+            HStack(spacing: DS.Spacing.tight) {
+                if writing { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                Text("Regenerate title and summary")
+            }
+        }
+        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+        .disabled(writing)
+        .accessibilityValue(writing ? Text("In progress") : Text(verbatim: ""))
+        .axLeaf("Info.Button.RegenerateCardMetadata")
+    }
+
+    @ViewBuilder
+    private func cardMetadataNote(_ note: AppModel.CardMetadataNote) -> some View {
+        switch note.tone {
+        case .problem:
+            AIStatusNote(message: note.text, kind: .failure)
+        case .info:
+            Text(note.text)
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

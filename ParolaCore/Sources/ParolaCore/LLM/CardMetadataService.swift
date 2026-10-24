@@ -47,10 +47,12 @@ public enum CardMetadataService {
     public static let minimumCharacters = 40
     static let excerptCharacters = 3000
 
+    /// `freshWording` is for someone who asked again: the on-device model samples more freely than a plain run does.
     public static func generate(
         for transcript: Transcript,
         prompts: CardMetadataPrompts = .init(),
-        features: FeatureSet = .resolve()
+        features: FeatureSet = .resolve(),
+        freshWording: Bool = false
     ) async throws -> CardMetadata {
         guard features.isEnabled(.ai) else { throw Failure.featureDisabled }
         let text = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -59,7 +61,7 @@ public enum CardMetadataService {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *),
            !(await LanguageModelFactory.onDeviceIsMocked()) {
-            return try await generateStructured(excerpt: excerpt, prompts: prompts)
+            return try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording)
         }
         #endif
         let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts))
@@ -81,10 +83,12 @@ public enum CardMetadataService {
 
     #if canImport(FoundationModels)
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
-    private static func generateStructured(excerpt: String, prompts: CardMetadataPrompts) async throws -> CardMetadata {
+    private static func generateStructured(excerpt: String, prompts: CardMetadataPrompts, freshWording: Bool) async throws -> CardMetadata {
         try LanguageModelFactory.requireOnDevice()
         let session = LanguageModelSession(instructions: textInstructions(prompts))
-        let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self)
+        // Temperature 1 is the top of the range the SDK documents.
+        let options = freshWording ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1) : GenerationOptions()
+        let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self, options: options)
         return CardMetadata(
             title: CardMetadata.sanitizedTitle(response.content.title),
             summary: CardMetadata.sanitizedSummary(response.content.summary)

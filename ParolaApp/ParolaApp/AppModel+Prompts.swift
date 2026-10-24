@@ -160,6 +160,7 @@ extension AppModel {
         if !inspectorOutline.isEmpty { inspectorOutline = [] }
         if actionItemsError != nil { actionItemsError = nil }
         if chaptersError != nil { chaptersError = nil }
+        if cardMetadataNote != nil { cardMetadataNote = nil }
     }
 
     /// The one way a stored document takes over the pane: drop what the last transcript derived, then adopt what this one saved.
@@ -276,14 +277,86 @@ extension AppModel {
 
     /// An explicit user request from the inspector's Details: bypasses the generation toggle, still needs the AI feature.
     func regenerateCardMetadata() {
-        guard let id = selectedEntryID, let transcript else { return }
+        guard let id = selectedEntryID, let transcript, cardMetadataRuns[id] == nil else { return }
         Task { [weak self] in await self?.regenerateCardMetadata(for: id, transcript: transcript) }
     }
 
-    /// The same explicit request, aimed at a named entry: what the bridge's `force` routes to.
+    /// The same explicit request, aimed at a named entry: what the bridge's `force` routes to. One run per entry; a second does nothing.
     @discardableResult
     func regenerateCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) async -> CardMetadata? {
-        await writeCardMetadata(for: id, transcript: transcript).written
+        guard cardMetadataRuns[id] == nil else { return nil }
+        beginCardMetadataRun(for: id)
+        defer { endCardMetadataRun(for: id) }
+        cardMetadataNote = nil
+        let before = libraryEntry(id: id)
+        let clock = clock
+        // Nothing queues behind a press, so it waits twice as long as a card in the queue.
+        let run = await AsyncTimeout.run(cardMetadataTimeout * 2, clock: clock) { [weak self] in
+            await self?.runCardMetadata(for: id, transcript: transcript, freshWording: true) ?? CardMetadataRun(outcome: .skipped)
+        } ?? CardMetadataRun(outcome: .failed)
+        reportRegeneration(run, for: id, before: before)
+        return run.outcome.written
+    }
+
+    var isWritingCardMetadata: Bool {
+        selectedEntryID.map { cardMetadataRuns[$0] != nil } ?? false
+    }
+
+    var cardMetadataNoteOnScreen: CardMetadataNote? {
+        guard let note = cardMetadataNote, note.entryID == selectedEntryID else { return nil }
+        return note
+    }
+
+    /// Counted, so a card in the queue and a press on the same entry can overlap without one clearing the other's spinner.
+    func beginCardMetadataRun(for id: LibraryEntry.ID) {
+        cardMetadataRuns[id, default: 0] += 1
+    }
+
+    func endCardMetadataRun(for id: LibraryEntry.ID) {
+        guard let count = cardMetadataRuns[id] else { return }
+        cardMetadataRuns[id] = count > 1 ? count - 1 : nil
+    }
+
+    /// The line under Regenerate title and summary: what a press came to when the text on screen doesn't say.
+    struct CardMetadataNote: Equatable {
+        enum Tone: Equatable {
+            case problem
+            case info
+        }
+
+        let entryID: LibraryEntry.ID
+        let tone: Tone
+        let text: String
+    }
+
+    private struct CardMetadataRun: Sendable {
+        var outcome: CardMetadataOutcome
+        var error: (any Error)?
+    }
+
+    private func reportRegeneration(_ run: CardMetadataRun, for id: LibraryEntry.ID, before: LibraryEntry?) {
+        guard selectedEntryID == id else { return }
+        switch run.outcome {
+        case .written(let meta):
+            let repeated = before?.aiTitle == meta.title && before?.shortSummary == meta.summary
+            let text = repeated ? String(localized: "Same title and summary as before.") : String(localized: "Title and summary updated.")
+            cardMetadataNote = CardMetadataNote(entryID: id, tone: .info, text: text)
+        case .skipped, .failed:
+            guard !(run.error is CancellationError) else { return }
+            cardMetadataNote = Self.cardMetadataNote(for: id, after: run.error)
+        }
+    }
+
+    nonisolated static func cardMetadataNote(for id: LibraryEntry.ID, after error: (any Error)?, bundle: Bundle = .main) -> CardMetadataNote {
+        switch error {
+        case let failure as CardMetadataService.Failure where failure == .tooShort:
+            return CardMetadataNote(entryID: id, tone: .info, text: FailureText.message(for: failure, bundle: bundle))
+        case let failure as LanguageModelFactory.Failure:
+            return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
+        default:
+            let text = String(localized: "Couldn't write a title and summary. Try again.", bundle: bundle)
+            return CardMetadataNote(entryID: id, tone: .problem, text: text)
+        }
     }
 
     /// Blank custom prompts fall back to the built-in instructions instead of being sent as empty text.
@@ -304,29 +377,33 @@ extension AppModel {
     }
 
     func writeCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) async -> CardMetadataOutcome {
-        guard features.isEnabled(.ai) else { return .skipped }
+        await runCardMetadata(for: id, transcript: transcript, freshWording: false).outcome
+    }
+
+    private func runCardMetadata(for id: LibraryEntry.ID, transcript: Transcript, freshWording: Bool) async -> CardMetadataRun {
+        guard features.isEnabled(.ai) else { return CardMetadataRun(outcome: .skipped) }
         if let cardMetadataOperation {
-            guard let meta = await cardMetadataOperation(transcript) else { return .failed }
-            guard !Task.isCancelled else { return .failed }
+            guard let meta = await cardMetadataOperation(transcript), meta.isComplete else { return CardMetadataRun(outcome: .failed) }
+            guard !Task.isCancelled else { return CardMetadataRun(outcome: .failed) }
             if let entry = try? await library.setCardMetadata(aiTitle: meta.title, shortSummary: meta.summary, for: id) {
                 landCardMetadata(entry)
             }
-            return .written(meta)
+            return CardMetadataRun(outcome: .written(meta))
         }
         let prompts = CardMetadataPrompts(
             title: Self.resolvedPrompt(customTitlePrompt),
             summary: Self.resolvedPrompt(customSummaryPrompt)
         )
         do {
-            let meta = try await CardMetadataService.generate(for: transcript, prompts: prompts, features: features)
+            let meta = try await CardMetadataService.generate(for: transcript, prompts: prompts, features: features, freshWording: freshWording)
             // A run the timeout gave up on must not land on top of a manual regenerate.
-            guard !Task.isCancelled else { return .failed }
+            guard !Task.isCancelled, meta.isComplete else { return CardMetadataRun(outcome: .failed) }
             landCardMetadata(try await library.setCardMetadata(aiTitle: meta.title, shortSummary: meta.summary, for: id))
-            return .written(meta)
+            return CardMetadataRun(outcome: .written(meta))
         } catch {
             let outcome = Self.cardOutcome(after: error, modelOutOfReach: LanguageModelFactory.onDeviceIsOutOfReach())
             if case .failed = outcome { ParolaLog.notice(.ai, "card metadata skipped", [.error: .error(error)]) }
-            return outcome
+            return CardMetadataRun(outcome: outcome, error: error)
         }
     }
 
@@ -344,4 +421,9 @@ extension AppModel {
         landLibraryEntry(entry)
         Self.landingSignposter.endInterval("card", landing)
     }
+}
+
+private extension CardMetadata {
+    /// Writing half a card would wipe the half the entry already has.
+    var isComplete: Bool { !title.isEmpty && !summary.isEmpty }
 }

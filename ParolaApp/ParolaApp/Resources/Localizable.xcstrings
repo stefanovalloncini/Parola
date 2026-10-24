@@ -25737,6 +25737,39 @@
           }
         }
       }
+    },
+    "Couldn't write a title and summary. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile scrivere titolo e riassunto. Riprova."
+          }
+        }
+      }
+    },
+    "Same title and summary as before.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo e riassunto uguali a prima."
+          }
+        }
+      }
+    },
+    "Title and summary updated.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo e riassunto aggiornati."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

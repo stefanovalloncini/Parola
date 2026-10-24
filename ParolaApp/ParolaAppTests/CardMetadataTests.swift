@@ -1,8 +1,16 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
 import ParolaTestSupport
+
+private final class RunCounter: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: 0)
+
+    func bump() { state.withLock { $0 += 1 } }
+    var count: Int { state.withLock { $0 } }
+}
 
 @MainActor
 @Suite("Card metadata generation", .serialized)
@@ -103,6 +111,109 @@ struct CardMetadataTests {
             #expect(reloaded.aiTitle == "Piano vendite")
             #expect(reloaded.shortSummary == "Riepilogo delle quote per canale.")
         }
+    }
+
+    private func selectNewEntry(_ model: AppModel, transcript: Transcript) async throws -> LibraryEntry {
+        await model.libraryRefreshTask?.value
+        let entry = try await model.library.add(transcript: transcript, audioSource: nil, category: .transcription, source: .file)
+        model.landLibraryEntry(entry)
+        model.selectedEntryID = entry.id
+        model.transcript = transcript
+        return entry
+    }
+
+    @Test("a press while the title and summary are being written starts nothing, and the entry is free again afterwards")
+    func pressDuringARunStartsNothing() async throws {
+        let model = makeModel(temporaryDefaults())
+        let entry = try await selectNewEntry(model, transcript: longTranscript())
+        let started = RunCounter()
+        let (release, releaser) = AsyncStream<Void>.makeStream()
+        model.cardMetadataOperation = { _ in
+            started.bump()
+            for await _ in release { break }
+            return CardMetadata(title: "Piano vendite", summary: "Quote per canale.")
+        }
+
+        model.regenerateCardMetadata()
+        await waitUntil { started.count == 1 }
+        #expect(model.isWritingCardMetadata)
+        model.regenerateCardMetadata()
+        await settle()
+        #expect(started.count == 1)
+
+        releaser.yield()
+        releaser.finish()
+        await waitUntil { !model.isWritingCardMetadata }
+        #expect(started.count == 1)
+        #expect(model.libraryEntry(id: entry.id)?.aiTitle == "Piano vendite")
+    }
+
+    @Test("a press that fails says so under the button and keeps the old title and summary, and the next press replaces the line")
+    func failedPressKeepsTheOldCard() async throws {
+        let model = makeModel(temporaryDefaults())
+        let entry = try await selectNewEntry(model, transcript: longTranscript())
+        model.landLibraryEntry(try await model.library.setCardMetadata(aiTitle: "Old title", shortSummary: "Old summary.", for: entry.id))
+        model.cardMetadataOperation = { _ in nil }
+
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen != nil }
+        #expect(!model.isWritingCardMetadata)
+        #expect(model.cardMetadataNoteOnScreen?.tone == .problem)
+        let kept = try await model.library.load(entry.id).entry
+        #expect(kept.aiTitle == "Old title")
+        #expect(kept.shortSummary == "Old summary.")
+
+        model.cardMetadataOperation = { _ in CardMetadata(title: "New title", summary: "New summary.") }
+        model.regenerateCardMetadata()
+        await waitUntil { model.libraryEntry(id: entry.id)?.aiTitle == "New title" && !model.isWritingCardMetadata }
+        #expect(model.cardMetadataNoteOnScreen?.tone == .info)
+        #expect(model.libraryEntry(id: entry.id)?.shortSummary == "New summary.")
+    }
+
+    @Test("the line under the button goes when another transcript opens")
+    func noteGoesWhenAnotherTranscriptOpens() async throws {
+        let model = makeModel(temporaryDefaults())
+        _ = try await selectNewEntry(model, transcript: longTranscript())
+        model.cardMetadataOperation = { _ in nil }
+
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen != nil }
+        model.installStoredTranscript(longTranscript())
+
+        #expect(model.cardMetadataNote == nil)
+    }
+
+    @Test("a press that comes back with the same title and summary says so")
+    func repeatedCardSaysSo() async throws {
+        let model = makeModel(temporaryDefaults())
+        let entry = try await selectNewEntry(model, transcript: longTranscript())
+        model.cardMetadataOperation = { _ in CardMetadata(title: "Piano vendite", summary: "Quote per canale.") }
+
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen != nil && !model.isWritingCardMetadata }
+        let first = model.cardMetadataNoteOnScreen?.text
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen?.text != first && !model.isWritingCardMetadata }
+
+        #expect(model.cardMetadataNoteOnScreen?.text == String(localized: "Same title and summary as before."))
+        #expect(model.libraryEntry(id: entry.id)?.aiTitle == "Piano vendite")
+    }
+
+    @Test("a transcript too short for a title says so and writes nothing")
+    func shortTranscriptSaysSo() async throws {
+        let model = makeModel(temporaryDefaults())
+        let short = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Ciao.")],
+            language: "it", modelName: "m", sourceURL: URL(fileURLWithPath: "/tmp/a.wav")
+        )
+        let entry = try await selectNewEntry(model, transcript: short)
+
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen != nil }
+
+        #expect(model.cardMetadataNoteOnScreen?.tone == .info)
+        #expect(!model.isWritingCardMetadata)
+        #expect(try await model.library.load(entry.id).entry.aiTitle == nil)
     }
 
     @Test("toggling AI titles bumps the library version so rows redraw")

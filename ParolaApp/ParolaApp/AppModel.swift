@@ -1021,6 +1021,8 @@ final class AppModel {
     /// The open inspector's outline of the transcript on screen, cleared when another loads.
     var inspectorOutline: [TranscriptOutline.Entry] = []
     var chaptersError: String?
+    var cardMetadataRuns: [LibraryEntry.ID: Int] = [:]
+    var cardMetadataNote: CardMetadataNote?
     var entrySpeakerFilters: [String: String] = [:]
     var favoritesOnly: Bool = false
 

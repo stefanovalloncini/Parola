@@ -22,9 +22,11 @@ extension AppModel {
         let timeout = cardMetadataTimeout
         let clock = clock
         cardJobsPending += 1
+        beginCardMetadataRun(for: id)
         let job = Task { [weak self] in
             await previous?.value
             guard let self else { return }
+            defer { self.endCardMetadataRun(for: id) }
             var outcome: CardMetadataOutcome = .skipped
             // The toggle may have gone off while this card waited its turn.
             if self.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {

@@ -61,6 +61,9 @@ extension ParolaAutomationServer {
                     guard force || ctx.model.generatesCardMetadata else {
                         return .object(["generated": .bool(false), "reason": .string("card metadata generation is off")])
                     }
+                    guard !force || ctx.model.cardMetadataRuns[id] == nil else {
+                        return .object(["generated": .bool(false), "reason": .string("this entry's title and summary are already being written")])
+                    }
                     let loaded = try await ctx.model.library.load(id)
                     let written = force
                         ? await ctx.model.regenerateCardMetadata(for: id, transcript: loaded.document.transcript)
