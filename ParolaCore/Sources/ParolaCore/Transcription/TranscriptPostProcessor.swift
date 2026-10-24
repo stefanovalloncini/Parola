@@ -1,15 +1,21 @@
 import Foundation
 
 /// The user's transcript rules and the language fixes, in the one order every surface uses: user
-/// rules first, so a rule written against what the engine emitted ("perchè") still matches, and
-/// the orthography pass last.
+/// rules first, so a rule written against what the engine emitted ("perchè") still matches, then
+/// the hesitations when asked for, and the orthography pass last.
 public struct TranscriptPostProcessor: Sendable, Hashable {
     public var ignoredRules: [IgnoredSegmentRule]
     public var findReplaceRules: [FindReplaceRule]
+    public var removesHesitations: Bool
 
-    public init(ignoredRules: [IgnoredSegmentRule] = [], findReplaceRules: [FindReplaceRule] = []) {
+    public init(
+        ignoredRules: [IgnoredSegmentRule] = [],
+        findReplaceRules: [FindReplaceRule] = [],
+        removesHesitations: Bool = false
+    ) {
         self.ignoredRules = ignoredRules
         self.findReplaceRules = findReplaceRules
+        self.removesHesitations = removesHesitations
     }
 
     /// What a surface with no user rules of its own applies: the CLI and the MCP server.
@@ -19,6 +25,9 @@ public struct TranscriptPostProcessor: Sendable, Hashable {
         var out = transcript
         out.segments = IgnoredSegments.apply(rules: ignoredRules, to: out.segments)
         out.segments = GlobalFindReplace.apply(rules: findReplaceRules, to: out.segments)
+        if removesHesitations {
+            out.segments = HesitationFilter.apply(to: out.segments, language: out.language)
+        }
         out.segments = ItalianOrthography.apply(to: out.segments, language: out.language)
         return out
     }

@@ -109,7 +109,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .translation: return ["translate", "english", "side by side", "language"]
         case .readAloud: return ["voice", "speak", "speech", "text to speech", "tts", "listen", "read aloud", "premium", "enhanced", "voce", "leggi", "lettura ad alta voce", "sintesi vocale", "voices", "voci", "supertonic", "pocket", "personal voice", "voce personale", "download"]
         case .people: return ["people", "person", "speaker", "diarize", "identify speakers", "name", "colour", "color", "merge"]
-        case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "apple speech", "playback"]
+        case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "hesitations", "um", "uh", "filler", "apple speech", "playback"]
         case .ignoredSegments: return ["filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]
         case .findReplace: return ["regex", "replace", "term pack", "substitution", "rule"]
         case .exportFormats: return ["preset", "format", "export formats", "txt", "srt", "vtt", "csv", "tsv", "docx", "pdf", "markdown", "html", "json", "jsonl", "fcpxml", "final cut", "lrc", "lyrics", "subtitles", "line length", "qc", "timestamps", "html theme"]

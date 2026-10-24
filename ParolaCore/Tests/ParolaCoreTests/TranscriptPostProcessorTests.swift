@@ -42,4 +42,15 @@ struct TranscriptPostProcessorTests {
 
         #expect(detached == processor.apply(input))
     }
+
+    @Test("hesitations stay unless the switch is on, and the switch runs before the orthography pass")
+    func hesitationsFollowTheSwitch() {
+        let spoken = Self.transcript(["Um, so perchè no."], language: "en")
+        let italian = Self.transcript(["Eh, perchè no."])
+
+        #expect(TranscriptPostProcessor().apply(spoken).segments.map(\.text) == ["Um, so perchè no."])
+        #expect(TranscriptPostProcessor(removesHesitations: true).apply(spoken).segments.map(\.text) == ["So perchè no."])
+        #expect(TranscriptPostProcessor(removesHesitations: true).apply(italian).segments.map(\.text) == ["Perché no."])
+        #expect(TranscriptPostProcessor.orthographyOnly.apply(italian).segments.map(\.text) == ["Eh, perché no."])
+    }
 }

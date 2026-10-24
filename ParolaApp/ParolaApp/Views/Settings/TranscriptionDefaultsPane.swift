@@ -22,6 +22,11 @@ struct TranscriptionDefaultsPane: View {
                     Toggle("", isOn: $model.wordTimestamps).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.WordTimestamps")
                 }
+                SettingRow("Remove hesitations",
+                           description: "Drops “um” and “uh” (“eh” and “ehm” in Italian) from new transcripts, with their word timings. Words such as “like” and “so” stay.") {
+                    Toggle("", isOn: $model.removeHesitations).labelsHidden()
+                        .axLeaf("TranscriptionDefaults.Toggle.RemoveHesitations")
+                }
                 SettingRow("Detect speakers",
                            description: "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.") {
                     Toggle("", isOn: $model.diarize).labelsHidden()

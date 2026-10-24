@@ -458,6 +458,7 @@ final class AppModel {
     var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
     var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
     var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
+    var removeHesitations: Bool = SettingKey.removeHesitations.defaultBool { didSet { defaults.set(removeHesitations, for: .removeHesitations) } }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1318,6 +1319,7 @@ final class AppModel {
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
         self.initialPrompt = defaults.string(.initialPrompt)
         self.diarize = defaults.bool(.diarize)
+        self.removeHesitations = defaults.bool(.removeHesitations)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -3795,7 +3797,7 @@ final class AppModel {
                 phase = .fetchingLink(title: nil, progress: nil)
                 let result = try await fetcher.fetchCaptions(url: url, language: selectedLanguage)
                 try Task.checkCancellation()
-                let processed = await postProcessDetached(result.transcript)
+                let processed = await postProcessDetached(result.transcript, removingHesitations: false)
                 let landing = Self.landingSignposter.beginInterval("install")
                 defer { Self.landingSignposter.endInterval("install", landing) }
                 let outOfSight = userMovedOn(since: windowGeneration)

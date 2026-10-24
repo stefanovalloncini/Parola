@@ -95,6 +95,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case pausePlayerOnAppHidden
     case initialPrompt
     case wordTimestamps
+    case removeHesitations
     case diarize
 
     // MARK: - Ignored Segments and Find & Replace
@@ -329,6 +330,7 @@ extension SettingKey {
         case .pausePlayerOnAppHidden: .bool(false, .pane(.transcriptionDefaults))
         case .initialPrompt: .string("", .pane(.transcriptionDefaults)) { $0.initialPrompt = try $1.settingString() }
         case .wordTimestamps: .bool(false, .pane(.transcriptionDefaults)) { $0.wordTimestamps = try $1.settingBool() }
+        case .removeHesitations: .bool(false, .pane(.transcriptionDefaults)) { $0.removeHesitations = try $1.settingBool() }
         case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.diarize = try $1.settingBool() }
 
         case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))

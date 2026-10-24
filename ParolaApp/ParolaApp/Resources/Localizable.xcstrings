@@ -25803,6 +25803,28 @@
           }
         }
       }
+    },
+    "Remove hesitations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi le esitazioni"
+          }
+        }
+      }
+    },
+    "Drops “um” and “uh” (“eh” and “ehm” in Italian) from new transcripts, with their word timings. Words such as “like” and “so” stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie “ehm” e “uhm” (“um” e “uh” in inglese) dalle nuove trascrizioni, con i loro timing. Parole come “cioè” e “tipo” restano."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

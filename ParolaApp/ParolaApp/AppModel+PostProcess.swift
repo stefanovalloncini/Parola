@@ -35,10 +35,12 @@ extension AppModel {
         transcriptPostProcessor.apply(transcript)
     }
 
-    /// Completion paths await this so a long regex pass can't hitch the UI as results land.
-    func postProcessDetached(_ transcript: Transcript) async -> Transcript {
+    /// Completion paths await this so a long regex pass can't hitch the UI as results land. Captions and subtitles fetched from a link say no to hesitations; every other path takes the Transcription Defaults switch.
+    func postProcessDetached(_ transcript: Transcript, removingHesitations: Bool = true) async -> Transcript {
         if let postProcessOperation { return await postProcessOperation(transcript) }
-        return await transcriptPostProcessor.applyOffActor(transcript)
+        var processor = transcriptPostProcessor
+        processor.removesHesitations = removingHesitations && removeHesitations
+        return await processor.applyOffActor(transcript)
     }
 
     /// The Speakers sheet's bulk rename. One simultaneous pass, so a pair like
