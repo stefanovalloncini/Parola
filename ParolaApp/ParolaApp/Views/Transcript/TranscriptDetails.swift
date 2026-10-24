@@ -72,7 +72,7 @@ struct TranscriptDetails: View {
             if let summary = entry?.shortSummary {
                 InfoRow(icon: "text.quote", label: "AI summary", value: summary, wraps: true)
             }
-            if model.features.isEnabled(.ai), model.transcript != nil {
+            if model.features.isEnabled(.ai), model.transcript != nil, entry != nil {
                 regenerateButton
                 if let note = model.cardMetadataNoteOnScreen {
                     cardMetadataNote(note)
