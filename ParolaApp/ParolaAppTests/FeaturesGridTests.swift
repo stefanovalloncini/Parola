@@ -149,11 +149,8 @@ struct FeaturesGridTests {
         }
     }
 
-    @Test("every feature row has a vignette")
+    @Test("every feature row names its own vignette, whatever its symbol")
     func everyRowHasAVignette() {
-        for item in FeaturesScene.rows(features: .all) {
-            #expect(FeatureVignetteKind(symbol: item.symbol) != nil)
-        }
-        #expect(FeatureVignetteKind(symbol: "questionmark") == nil)
+        #expect(FeaturesScene.rows(features: .all).map(\.kind) == FeatureVignetteKind.allCases)
     }
 }

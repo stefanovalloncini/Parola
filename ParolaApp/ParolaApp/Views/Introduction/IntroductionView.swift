@@ -5,9 +5,11 @@ enum IntroductionLayout {
     static let columnWidth: CGFloat = 720
 
     /// The row every scene after Hello starts on, measured from the top of the stage: one shared
-    /// anchor, so a headline never jumps when the scene changes.
+    /// anchor, so a headline never jumps when the scene changes. Short stages ease down to the lower anchor, so a resize never jumps either.
     static func topInset(stageHeight: CGFloat) -> CGFloat {
-        max(DS.Spacing.xlarge, floor(stageHeight * 0.20))
+        let blend = min(max((stageHeight - DS.Intro.shortStage) / (DS.Intro.tallStage - DS.Intro.shortStage), 0), 1)
+        let fraction = DS.Intro.shortStageAnchorFraction + (DS.Intro.anchorFraction - DS.Intro.shortStageAnchorFraction) * blend
+        return max(DS.Spacing.xlarge, floor(stageHeight * fraction))
     }
 
     /// Hello is a centred lockup, but dead centre reads low with the bottom bar under it.

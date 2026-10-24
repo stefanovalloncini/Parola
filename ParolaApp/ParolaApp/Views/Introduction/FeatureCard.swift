@@ -6,19 +6,13 @@ struct FeatureCard: View {
     let hotkeyName: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Spacing.small) {
+        HStack(alignment: .top, spacing: DS.Spacing.regular) {
             FeatureRow(item: item)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let kind = FeatureVignetteKind(symbol: item.symbol) {
-                FeatureVignette(kind: kind, hotkeyName: hotkeyName)
-            }
+            FeatureVignette(kind: item.kind, hotkeyName: hotkeyName)
         }
         .padding(DS.Spacing.medium)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(DS.Color.surfaceElevated)
-        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .introCard()
     }
 }

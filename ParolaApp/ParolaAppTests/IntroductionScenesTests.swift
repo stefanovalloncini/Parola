@@ -13,7 +13,7 @@ struct FeaturesSceneRowsTests {
     @Test("every feature gets a row, transcription first")
     func everyRow() {
         let items = FeaturesScene.rows(features: .all)
-        #expect(items.map(\.symbol) == ["waveform", "person.2", "keyboard", "captions.bubble.fill"])
+        #expect(items.map(\.symbol) == ["waveform", "person.2", "keyboard", "captions.bubble"])
         #expect(items[0].title == "Transcribe files and links")
         #expect(items[0].line == "Drop audio or video, or paste a YouTube link.")
         #expect(items[1].title == "Record meetings")
@@ -33,7 +33,7 @@ struct FeaturesSceneRowsTests {
     func disabledUnitsHaveNoRow() {
         #expect(rows(.youtube).map(\.symbol) == ["waveform"])
         #expect(rows(.youtube, .meetings).map(\.symbol) == ["waveform", "person.2"])
-        #expect(rows(.youtube, .liveCaptions).map(\.symbol) == ["waveform", "captions.bubble.fill"])
+        #expect(rows(.youtube, .liveCaptions).map(\.symbol) == ["waveform", "captions.bubble"])
         #expect(rows(.dictation).map(\.symbol) == ["waveform", "keyboard"])
     }
 }

@@ -7,8 +7,11 @@ struct IntroductionLayoutTests {
     @Test("every scene after Hello starts on the same row")
     func topInset() {
         #expect(IntroductionLayout.topInset(stageHeight: 100) == 36)
-        #expect(IntroductionLayout.topInset(stageHeight: 600) == 120)
-        #expect(IntroductionLayout.topInset(stageHeight: 800) == 160)
+        #expect(IntroductionLayout.topInset(stageHeight: 500) == 100)
+        #expect(IntroductionLayout.topInset(stageHeight: 550) == 123)
+        #expect(IntroductionLayout.topInset(stageHeight: 599) == 149)
+        #expect(IntroductionLayout.topInset(stageHeight: 600) == 150)
+        #expect(IntroductionLayout.topInset(stageHeight: 800) == 200)
     }
 
     @Test("a short stage never insets past the page padding")

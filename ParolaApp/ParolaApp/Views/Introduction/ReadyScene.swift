@@ -26,7 +26,7 @@ struct ReadyScene: View {
     var body: some View {
         let rows = Self.permissionRows(features: model.features)
         return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            Text("You're ready.")
+            Text("You’re ready.")
                 .font(DS.Font.hero)
                 .tracking(DS.Tracking.hero)
                 .foregroundStyle(DS.Color.primaryText)
@@ -42,7 +42,6 @@ struct ReadyScene: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .rowStateAnimation(granted)
                 .padding(.top, DS.Spacing.small)
                 .sceneEntrance(order: 2)
             }
@@ -53,11 +52,6 @@ struct ReadyScene: View {
             model.capturePermissions.refresh()
             model.dictationPermissions.refresh()
         }
-    }
-
-    /// The cards re-equalise height when a grant flips, so the row animates on the set rather than on one card.
-    private var granted: Set<PermissionKind> {
-        Set(Self.permissionRows(features: model.features).filter(isGranted))
     }
 
     private func isGranted(_ kind: PermissionKind) -> Bool {
@@ -73,6 +67,7 @@ struct ReadyScene: View {
         switch kind {
         case .microphone:
             PermissionCard(
+                symbol: DS.Symbol.microphone,
                 title: String(localized: "Microphone"),
                 detail: String(localized: "Captures your voice for recordings and dictation."),
                 granted: isGranted(.microphone),
@@ -88,6 +83,7 @@ struct ReadyScene: View {
             )
         case .systemAudio:
             PermissionCard(
+                symbol: DS.Symbol.systemAudio,
                 title: String(localized: "System Audio Recording"),
                 detail: String(localized: "Records meetings and anything else your Mac plays."),
                 granted: isGranted(.systemAudio),
@@ -97,6 +93,7 @@ struct ReadyScene: View {
             )
         case .accessibility:
             PermissionCard(
+                symbol: "accessibility",
                 title: String(localized: "Accessibility"),
                 detail: String(localized: "Watches for the dictation hotkey and inserts text where you type."),
                 granted: isGranted(.accessibility),
@@ -119,7 +116,7 @@ struct ReadyScene: View {
                 HStack(spacing: DS.Spacing.small) {
                     DSProgressBar(value: progress)
                     Text(AppFormat.percent(progress))
-                        .font(DS.Font.mono)
+                        .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                 }
             }
@@ -141,7 +138,7 @@ struct ReadyScene: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(DS.Spacing.medium)
-        .cardBackground(radius: DS.Radius.regular, bordered: false)
+        .introCard()
         .padding(.top, DS.Spacing.small)
         .sceneEntrance(order: 3)
     }

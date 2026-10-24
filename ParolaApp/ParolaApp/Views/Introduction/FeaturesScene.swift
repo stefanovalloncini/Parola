@@ -7,6 +7,7 @@ struct FeaturesScene: View {
     static func rows(features: FeatureSet) -> [FeatureRow.Item] {
         var items = [
             FeatureRow.Item(
+                kind: .transcribe,
                 symbol: DS.categorySymbol(for: .transcription),
                 title: features.isEnabled(.youtube) ? "Transcribe files and links" : "Transcribe files",
                 line: features.isEnabled(.youtube)
@@ -16,6 +17,7 @@ struct FeaturesScene: View {
         ]
         if features.isEnabled(.meetings) {
             items.append(FeatureRow.Item(
+                kind: .meetings,
                 symbol: DS.categorySymbol(for: .meeting),
                 title: "Record meetings",
                 line: "Offers to record when a call starts."
@@ -23,6 +25,7 @@ struct FeaturesScene: View {
         }
         if features.isEnabled(.dictation) {
             items.append(FeatureRow.Item(
+                kind: .dictation,
                 symbol: DS.categorySymbol(for: .dictation),
                 title: "Dictate in any app",
                 line: "Hold a key and speak. The words land where you type."
@@ -30,7 +33,8 @@ struct FeaturesScene: View {
         }
         if features.isEnabled(.liveCaptions) {
             items.append(FeatureRow.Item(
-                symbol: "captions.bubble.fill",
+                kind: .captions,
+                symbol: "captions.bubble",
                 title: "Live captions",
                 line: "Your words as subtitles, in a panel that stays on top."
             ))
@@ -85,6 +89,7 @@ struct FeaturesScene: View {
 
 struct FeatureRow: View {
     struct Item: Identifiable, Equatable {
+        let kind: FeatureVignetteKind
         let symbol: String
         let title: LocalizedStringKey
         let line: LocalizedStringKey
@@ -93,26 +98,20 @@ struct FeatureRow: View {
 
     let item: Item
 
-    @ScaledMetric(relativeTo: .title) private var glyphSize: CGFloat = 26
-    // 36, not the glyph's 26: `person.2` draws 35 pt of ink at that point size and a narrower box lets it overhang the title.
-    @ScaledMetric(relativeTo: .title) private var glyphBox: CGFloat = 36
-
     var body: some View {
-        HStack(alignment: .top, spacing: DS.Spacing.small) {
-            Image(systemName: item.symbol)
-                .font(.system(size: glyphSize, weight: .regular))
-                .foregroundStyle(DS.Color.accent)
-                .frame(width: glyphBox, height: 30, alignment: .leading)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-                Text(item.title)
-                    .font(DS.Font.heading)
-                    .foregroundStyle(DS.Color.primaryText)
-                Text(item.line)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            TintedIconChip(symbol: item.symbol, tint: DS.Color.accent, side: DS.Intro.chipSide)
+            Text(item.title)
+                .font(DS.Font.heading)
+                .foregroundStyle(DS.Color.primaryText)
+                .lineLimit(2)
+                .padding(.top, DS.Spacing.small)
+            Text(item.line)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(3)
+                .padding(.top, DS.Spacing.tight)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -44,16 +44,6 @@ enum FeatureVignetteKind: CaseIterable {
     case dictation
     case captions
 
-    init?(symbol: String) {
-        switch symbol {
-        case DS.categorySymbol(for: .transcription): self = .transcribe
-        case DS.categorySymbol(for: .meeting): self = .meetings
-        case DS.categorySymbol(for: .dictation): self = .dictation
-        case "captions.bubble.fill": self = .captions
-        default: return nil
-        }
-    }
-
     /// Seconds into the loop each kind starts, so the four sketches never clear at the same moment.
     var phaseOffset: Double {
         switch self {
@@ -65,22 +55,36 @@ enum FeatureVignetteKind: CaseIterable {
     }
 }
 
-/// A looping sketch of one feature, sized to sit beside a feature card's text.
+/// A looping sketch of one feature in its well, sized to sit beside a feature card's text.
 struct FeatureVignette: View {
     let kind: FeatureVignetteKind
     let hotkeyName: String
 
-    static let size = CGSize(width: 132, height: 72)
+    static let size = DS.Intro.vignetteWell
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOnScreen = false
 
     var body: some View {
         loop
+            .padding(kind == .captions ? 0 : DS.Intro.vignetteInset)
             .frame(width: Self.size.width, height: Self.size.height)
+            .background(well)
             .accessibilityHidden(true)
             .onAppear { isOnScreen = true }
             .onDisappear { isOnScreen = false }
+    }
+
+    /// Drawn outside the timeline so a frame never repaints it.
+    private var well: some View {
+        let shape = RoundedRectangle(cornerRadius: DS.Radius.tile, style: .continuous)
+        return shape
+            .fill(kind == .captions ? Color.black.opacity(0.78) : DS.Palette.subtleFill)
+            .overlay {
+                if kind == .captions {
+                    shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                }
+            }
     }
 
     @ViewBuilder
@@ -240,9 +244,9 @@ struct CaptionsFrame: Equatable {
 private struct TranscribeVignette: View {
     let frame: TranscribeFrame
 
-    private static let lineWidths: [CGFloat] = [72, 54, 62]
+    private static let lineWidths: [CGFloat] = [60, 45, 52]
 
-    @ScaledMetric(relativeTo: .title) private var glyphSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .title) private var glyphSize: CGFloat = 16
 
     var body: some View {
         HStack(spacing: DS.Spacing.small) {
@@ -261,7 +265,7 @@ private struct TranscribeVignette: View {
                 }
             }
         }
-        .padding(.horizontal, DS.Spacing.regular)
+        .padding(.horizontal, DS.Spacing.small)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .cardBackground(radius: DS.Radius.small)
     }
@@ -272,18 +276,20 @@ private struct MeetingVignette: View {
 
     /// The alert's own key with the first known meeting app in it, so the sketch and the alert can never diverge.
     private static let detected = AppModel.callStartedTitle(for: "Zoom")
+    // A short title shrinks onto one line; a long translation wraps to two.
+    private static let detectedLines = detected.count > 24 ? 2 : 1
     private static let record = String(localized: "Record")
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
+        VStack(alignment: .leading, spacing: DS.Spacing.snug) {
             Text(verbatim: Self.detected)
                 .font(DS.Font.caption)
                 .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
+                .lineLimit(Self.detectedLines)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, DS.Spacing.snug)
                 .padding(.vertical, DS.Spacing.tight)
-                .background(Capsule(style: .continuous).fill(DS.Palette.pillFill))
+                .background(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous).fill(DS.Palette.pillFill))
             HStack(spacing: DS.Spacing.snug) {
                 Text(verbatim: Self.record)
                     .font(DS.Font.caption)
@@ -381,13 +387,5 @@ private struct CaptionsVignette: View {
         .padding(.horizontal, DS.Spacing.small)
         .padding(.vertical, DS.Spacing.snug)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .fill(Color.black.opacity(0.78))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
-        )
     }
 }

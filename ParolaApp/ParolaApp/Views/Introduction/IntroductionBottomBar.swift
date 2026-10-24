@@ -15,20 +15,23 @@ struct IntroductionBottomBar: View {
         let introduction = model.introduction
         return HStack(spacing: DS.Spacing.small) {
             IntroductionStepDots(index: introduction.stepIndex, total: introduction.steps.count)
-            Spacer(minLength: DS.Spacing.large)
-            if introduction.canGoBack {
-                Button("Back") { introduction.back() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .keyboardShortcut(Self.backShortcut)
-                    .axLeaf("Introduction.Button.Back")
-            }
+            Spacer(minLength: DS.Spacing.medium)
             if !introduction.isLastStep {
                 Button("Skip") { introduction.skip() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .buttonStyle(IntroductionSkipButtonStyle())
                     .axLeaf("Introduction.Button.Skip")
+                    .transition(.opacity)
+            }
+            if introduction.canGoBack {
+                Button("Back") { introduction.back() }
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .regular))
+                    .keyboardShortcut(Self.backShortcut)
+                    .axLeaf("Introduction.Button.Back")
+                    .transition(.opacity)
             }
             if let secondary = Self.secondaryAction(for: introduction.step) {
                 secondaryButton(secondary)
+                    .transition(.opacity)
             }
             Button(Self.primaryTitle(introduction.step)) {
                 if introduction.isLastStep { introduction.finish() } else { model.advanceIntroduction() }
@@ -69,6 +72,30 @@ struct IntroductionBottomBar: View {
         case .hello: "Begin"
         case .ready: "Finish"
         case .transcribe, .features, .engine: "Continue"
+        }
+    }
+}
+
+struct IntroductionSkipButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Chrome(configuration: configuration)
+    }
+
+    private struct Chrome: View {
+        let configuration: Configuration
+
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(DS.Font.bodyStrong)
+                .foregroundStyle(hovering ? DS.Color.primaryText : DS.Color.secondaryText)
+                .padding(.horizontal, DS.Spacing.small)
+                .frame(height: DS.Intro.barButtonHeight)
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .rowStateAnimation(hovering)
+                .onHover { hovering = $0 }
         }
     }
 }

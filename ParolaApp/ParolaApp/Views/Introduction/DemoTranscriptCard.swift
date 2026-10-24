@@ -29,7 +29,7 @@ struct DemoTranscriptCard: View {
         }
         .padding(DS.Spacing.large)
         .frame(maxWidth: .infinity, minHeight: DS.Size.demoTranscriptMinHeight, alignment: .topLeading)
-        .cardBackground(radius: DS.Radius.large)
+        .introCard()
         .task {
             guard demo.autoplays else { return }
             try? await Task.sleep(for: .milliseconds(400))
@@ -44,7 +44,7 @@ struct DemoTranscriptCard: View {
             BrandWaveform(side: Self.barsSide, mark: .waveform, drive: drive(at: time))
                 .brandBars(in: brand)
             Text(verbatim: clock(at: time))
-                .font(DS.Font.mono)
+                .font(DS.Font.secondaryDigits)
                 .foregroundStyle(DS.Color.secondaryText)
                 .contentTransition(reduceMotion ? .identity : .numericText())
             if demo.isSettled {

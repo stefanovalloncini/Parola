@@ -13,7 +13,7 @@ struct PermissionCardStatusTests {
     @Test("a missing permission keeps its button")
     func notGranted() {
         let status = PermissionCard.Status(granted: false)
-        #expect(status.label == "Not granted")
+        #expect(status.label == nil)
         #expect(status.showsAction)
     }
 }

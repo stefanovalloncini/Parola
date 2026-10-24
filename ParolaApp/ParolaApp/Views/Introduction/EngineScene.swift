@@ -71,6 +71,8 @@ private struct EngineCard: View {
     let downloadProgress: Double?
     let choose: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
@@ -82,24 +84,12 @@ private struct EngineCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(DS.Spacing.medium)
-            .overlay(
-                shape.strokeBorder(
-                    isSelected ? DS.Color.accent : DS.Color.separator,
-                    lineWidth: isSelected ? 2 : 0.5
-                )
-            )
             // No hover: the intro's cards are chosen, not browsed.
-            .rowChrome(
-                selected: isSelected,
-                hovered: false,
-                radius: DS.Radius.regular,
-                selection: .wash(fill: DS.Color.selectionWash)
-            )
-            // Outside the chrome, not inside it: an inner background would sit on top of the selection wash.
-            .background(shape.fill(DS.Color.surfaceElevated))
+            .introChoiceCard(selected: isSelected)
         }
         .buttonStyle(.plain)
         .focusable()
+        .contentShape(.focusEffect, shape)
         .onKeyPress(.space) {
             choose()
             return .handled
@@ -110,12 +100,21 @@ private struct EngineCard: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: DS.Spacing.small) {
-            ModelEngineIcon(engineID: variant.engineID)
+            TintedIconChip(
+                symbol: ModelEngineIcon.symbol(for: variant.engineID),
+                tint: ModelEngineIcon.tint(for: variant.engineID),
+                side: DS.Intro.chipSide
+            )
             Spacer(minLength: DS.Spacing.small)
+            if isSelected {
+                ChosenBadge()
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+            }
             if isRecommended {
                 Text("Recommended").accentPill(font: DS.Font.caption)
             }
         }
+        .animation(reduceMotion ? DS.Motion.rowState : .spring(response: 0.3, dampingFraction: 0.8), value: isSelected)
     }
 
     /// The catalog's "(system)" earns its place next to nine Whispers, not next to one.
@@ -133,7 +132,7 @@ private struct EngineCard: View {
             HStack(spacing: DS.Spacing.small) {
                 DSProgressBar(value: downloadProgress)
                 Text(AppFormat.percent(downloadProgress))
-                    .font(DS.Font.mono)
+                    .font(DS.Font.secondaryDigits)
                     .foregroundStyle(detailColor)
             }
         } else {
@@ -153,5 +152,19 @@ private struct EngineCard: View {
         if variant.engineID == .appleSpeech { return "Built into macOS. Ready now." }
         if isInstalled { return "More accurate. Installed." }
         return "More accurate. Downloads \(AppFormat.byteSize(variant.sizeBytes)) once."
+    }
+}
+
+private struct ChosenBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var landed = false
+
+    var body: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: DS.Intro.choiceBadgeSide, weight: .semibold))
+            .foregroundStyle(DS.Color.accentInk)
+            .symbolEffect(.bounce, options: .nonRepeating, value: landed && !reduceMotion)
+            .onAppear { landed = true }
+            .accessibilityHidden(true)
     }
 }
