@@ -2,19 +2,20 @@ import Foundation
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaTestSupport
 
 @Suite("Bootstrap side-effect sets + launch flag parsing")
 struct BootstrapSideEffectTests {
 
-    @Test(".all contains all 22 cases")
-    func allHasTwentyTwoCases() {
-        #expect(BootstrapSideEffect.all.count == 22)
+    @Test(".all contains all 23 cases")
+    func allHasTwentyThreeCases() {
+        #expect(BootstrapSideEffect.all.count == 23)
         let expected: Set<BootstrapSideEffect> = [
             .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
             .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
             .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
             .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-            .capturePermissionChecks, .readAloudSystem,
+            .capturePermissionChecks, .readAloudSystem, .spotlight,
         ]
         #expect(BootstrapSideEffect.all == expected)
     }
@@ -120,6 +121,34 @@ struct BootstrapSideEffectTests {
         let silent = try #require(AppBootstrap.test(from: ["Parola", "--test-mode"]))
         #expect(silent.showsIntroduction == false)
         #expect(AppBootstrap.normal.showsIntroduction == false)
+    }
+
+    @Test("only a normal launch that owns the side effect mirrors the library to Spotlight")
+    func spotlightMirrorFollowsTheBootstrap() throws {
+        let normal = AppBootstrap(mode: .normal, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+        let skipped = AppBootstrap(mode: .normal, sideEffects: [], filePicker: TestFilePicker())
+        let sandbox = try #require(AppBootstrap.test(from: ["Parola", "--test-mode"]))
+        let host = try #require(AppBootstrap.testHost(environment: ["XCTestConfigurationFilePath": ""]))
+        let testModeWithEverything = AppBootstrap(mode: .test, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+
+        #expect(AppModel.mirrorsToSpotlight(normal))
+        for bootstrap in [skipped, sandbox, host, testModeWithEverything] {
+            #expect(!AppModel.mirrorsToSpotlight(bootstrap))
+        }
+        #expect(!BootstrapSideEffect.testing.contains(.spotlight))
+    }
+
+    @MainActor
+    @Test("a test-mode model and a skipBootstrap model build their library without a Spotlight mirror")
+    func testModelsHaveNoSpotlightMirror() {
+        let testMode = AppModel(bootstrap: AppBootstrap(
+            mode: .test, library: makeTempLibraryURL("spotlight-test-mode"), defaultsOverride: temporaryDefaults(),
+            sideEffects: [], filePicker: TestFilePicker()
+        ))
+        let skipped = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("spotlight-skipped"))
+
+        #expect(!testMode.library.hasExtraIndexer)
+        #expect(!skipped.library.hasExtraIndexer)
     }
 
     @Test("AppBootstrap.test ignores unknown flags")

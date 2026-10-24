@@ -60,6 +60,7 @@ extension BootstrapSideEffect: LogSafe {
         case .staleWindowKeyPrune: return "staleWindowKeyPrune"
         case .capturePermissionChecks: return "capturePermissionChecks"
         case .readAloudSystem: return "readAloudSystem"
+        case .spotlight: return "spotlight"
         }
     }
 }

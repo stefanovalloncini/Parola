@@ -78,7 +78,10 @@ final class AppModel {
             )
         }
         refreshModelList()
-        Task { await store.warmSearchIndex() }
+        Task {
+            await store.warmSearchIndex()
+            await store.catchUpExtraIndexer()
+        }
         refreshLibrary()
         Task { [weak self] in
             let purge = await store.purgeDeletedOlderThan(days: AppModel.trashRetentionDays, now: Date())

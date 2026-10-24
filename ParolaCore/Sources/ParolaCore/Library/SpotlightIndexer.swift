@@ -4,18 +4,24 @@ import UniformTypeIdentifiers
 
 struct SpotlightIndexer: LibraryIndexer {
     static let domainID = "com.parola.library"
+    static let maxTextCharacters = 100_000
 
     init() {}
 
-    func index(id: String, title: String, text: String, createdAt: Date) async {
+    static func attributes(title: String, text: String, createdAt: Date) -> CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
         attributes.title = title
         attributes.contentDescription = String(text.prefix(200))
+        attributes.textContent = String(text.prefix(maxTextCharacters))
         attributes.contentCreationDate = createdAt
+        return attributes
+    }
+
+    func index(id: String, title: String, text: String, createdAt: Date) async {
         let item = CSSearchableItem(
             uniqueIdentifier: id,
             domainIdentifier: Self.domainID,
-            attributeSet: attributes
+            attributeSet: Self.attributes(title: title, text: text, createdAt: createdAt)
         )
         do {
             try await CSSearchableIndex.default().indexSearchableItems([item])

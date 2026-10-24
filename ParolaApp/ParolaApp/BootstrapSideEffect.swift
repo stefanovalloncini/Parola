@@ -27,13 +27,15 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case capturePermissionChecks
     /// The real audio output, Now Playing and media-key targets for Read Aloud; a sandbox or a test reads in silence without it.
     case readAloudSystem
+    /// The Mac's Spotlight index, which a sandbox or a test never writes to, so its entries stay out of the real app's results.
+    case spotlight
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
         .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-        .capturePermissionChecks, .readAloudSystem
+        .capturePermissionChecks, .readAloudSystem, .spotlight
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]

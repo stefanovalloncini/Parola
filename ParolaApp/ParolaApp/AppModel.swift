@@ -2508,6 +2508,11 @@ final class AppModel {
 
     // MARK: - Bootstrap
 
+    /// Only a normal launch that owns the Spotlight index writes to it: test mode, the test host and every `skipBootstrap` model stay out of the real app's results.
+    nonisolated static func mirrorsToSpotlight(_ bootstrap: AppBootstrap) -> Bool {
+        bootstrap.mode == .normal && bootstrap.sideEffects.contains(.spotlight)
+    }
+
     init(bootstrap: AppBootstrap) {
         let defaults = bootstrap.defaults
         self.defaults = defaults
@@ -2552,7 +2557,10 @@ final class AppModel {
         )
         self.fileReadDeadline = bootstrap.fileReadDeadline
         if let memory = bootstrap.physicalMemory { self.physicalMemoryBytes = memory }
-        self.library = LibraryStore(libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL)
+        self.library = LibraryStore(
+            libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL,
+            mirrorsToSpotlight: Self.mirrorsToSpotlight(bootstrap)
+        )
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
         // Takes must outlive a failed transcription, a crash, and the OS temp purge.
         RecordingScratch.setDirectory(library.libraryURL.appendingPathComponent("inflight", isDirectory: true))
@@ -2599,7 +2607,10 @@ final class AppModel {
         loadCorrectionRules()
         refreshModelList()
         Task { await refreshPeople() }
-        Task { [library] in await library.warmSearchIndex() }
+        Task { [library] in
+            await library.warmSearchIndex()
+            await library.catchUpExtraIndexer()
+        }
         refreshLibrary()
         restoreBatchQueue()
         restoreWatchedArrivals()

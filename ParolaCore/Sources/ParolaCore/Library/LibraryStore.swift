@@ -119,13 +119,15 @@ public actor LibraryStore {
     private var searchIndexNeedsCheck = false
     private var digestBackfillTask: Task<Void, Never>?
     private var linkBackfillTask: Task<Void, Never>?
+    private var extraIndexerPassStarted = false
     private nonisolated let extraIndexerJobs: AsyncStream<@Sendable () async -> Void>.Continuation?
     private nonisolated let didDecodeDocument: (@Sendable () -> Void)?
     private nonisolated let didWriteBundle: (@Sendable () -> Void)?
     private nonisolated let willCatchUpSearchIndex: (@Sendable () async -> Void)?
 
-    public init(libraryURL: URL = LibraryStore.defaultLibraryURL) {
-        self.init(libraryURL: libraryURL, extraIndexer: SpotlightIndexer())
+    /// `mirrorsToSpotlight` is how a sandbox or a test keeps its entries out of the user's Spotlight results.
+    public init(libraryURL: URL = LibraryStore.defaultLibraryURL, mirrorsToSpotlight: Bool = true) {
+        self.init(libraryURL: libraryURL, extraIndexer: mirrorsToSpotlight ? SpotlightIndexer() : nil)
     }
 
     /// Delegates through `storeAt:`, a label this init cannot itself spell, so dropping `seams:` here is a compile error, not a self-delegating recursion.
@@ -823,6 +825,33 @@ public actor LibraryStore {
         guard let extraIndexerJobs else { return }
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             extraIndexerJobs.yield { cont.resume() }
+        }
+    }
+
+    /// Whether the store mirrors its entries into another index, such as Spotlight.
+    public nonisolated var hasExtraIndexer: Bool { extraIndexerJobs != nil }
+
+    nonisolated static func extraIndexerPassMarkerURL(in libraryURL: URL) -> URL {
+        indexDirectory(in: libraryURL).appendingPathComponent("spotlight-full-text")
+    }
+
+    /// Entries Spotlight indexed before it held the whole text keep their short excerpt until this pass rewrites them. The owner runs it once per library folder, an entry at a time on the extra-indexer chain, and the marker goes in last, so a pass cut short by a quit runs again.
+    public func catchUpExtraIndexer() async {
+        guard role == .owner, let extraIndexer, !extraIndexerPassStarted else { return }
+        extraIndexerPassStarted = true
+        let marker = Self.extraIndexerPassMarkerURL(in: libraryURL)
+        guard !FileManager.default.fileExists(atPath: marker.path) else { return }
+        let entries = await list()
+        guard cachedActive != nil else { return }
+        for entry in entries {
+            let bundleURL = entry.bundleURL
+            enqueueExtraIndexerWork { [id = entry.id, title = entry.title, createdAt = entry.createdAt] in
+                guard let text = await offActorIO(qos: .utility, { try? ParolaDocument.readTranscriptText(at: bundleURL) }) else { return }
+                await extraIndexer.index(id: id, title: title, text: text, createdAt: createdAt)
+            }
+        }
+        enqueueExtraIndexerWork {
+            await offActorIO(qos: .utility) { try? Data().write(to: marker) }
         }
     }
 
