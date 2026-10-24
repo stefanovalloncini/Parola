@@ -58,6 +58,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case dictationStripSelfCorrections
     case dictationPasteDelayMs
     case dictationMatchesKeyboardLanguage
+    case dictationSounds
     case dictationContextSelection
     case dictationContextClipboard
     case dictationContextScreen
@@ -283,6 +284,7 @@ extension SettingKey {
         case .dictationPasteDelayMs: .int(0, .pane(.dictation))
         case .dictationMatchesKeyboardLanguage:
             .bool(false, .pane(.dictation)) { $0.dictationMatchesKeyboardLanguage = try $1.settingBool() }
+        case .dictationSounds: .bool(false, .pane(.dictation)) { $0.dictationSounds = try $1.settingBool() }
         case .dictationContextSelection: .bool(false, .pane(.dictation))
         case .dictationContextClipboard: .bool(false, .pane(.dictation))
         case .dictationContextScreen: .bool(false, .pane(.dictation))

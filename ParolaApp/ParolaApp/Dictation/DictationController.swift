@@ -54,6 +54,9 @@ final class DictationController {
 
     @ObservationIgnored var speak: @MainActor (String, NSAccessibilityPriorityLevel) -> Void = { announce($0, priority: $1) }
     @ObservationIgnored var transcriptionStopGrace: Duration = .seconds(3)
+    /// Silences what the microphone hands the engine while a dictation sound plays.
+    @ObservationIgnored let captureMute = CaptureMute()
+    private static let soundMuteCap: Duration = .milliseconds(300)
 
     @ObservationIgnored var anchorProvider: any FieldAnchorProviding = FocusedFieldLocator()
     @ObservationIgnored private let anchorQueue = DispatchQueue(label: "app.parola.dictation.anchor", qos: .userInitiated)
@@ -150,7 +153,8 @@ final class DictationController {
             },
             downloadProgress: { [weak self] fraction in
                 Task { @MainActor in self?.noteModelDownloadProgress(fraction) }
-            }
+            },
+            captureMute: captureMute
         )
         let override: (any TextInserter)?
         if let inserterFactory {
@@ -161,7 +165,12 @@ final class DictationController {
             override = nil
         }
         let gate = pasteGate
-        let baseInserter = override ?? ClipboardPasteInserter(preDelayMs: pipeline.pasteDelayMs)
+        let finished: @Sendable () async -> Void = { [weak self] in
+            await MainActor.run { self?.playSound(.finish) }
+        }
+        let baseInserter = SoundingTextInserter(
+            base: override ?? ClipboardPasteInserter(preDelayMs: pipeline.pasteDelayMs), inserted: finished
+        )
         let provider: (@Sendable () async -> DictationPipelineConfiguration)?
         if let source = configuration.pipelineProvider {
             provider = {
@@ -169,7 +178,9 @@ final class DictationController {
                 if let bind = next.bind {
                     next.bind = { target in
                         var binding = bind(target)
-                        binding.inserter = GatedTextInserter(base: override ?? binding.inserter, gate: gate)
+                        binding.inserter = GatedTextInserter(
+                            base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate
+                        )
                         return binding
                     }
                 }
@@ -378,7 +389,8 @@ final class DictationController {
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
         guard generation == coordinatorGeneration else { return }
-        if let line = Self.announcement(from: self.state, to: state) { speak(line.text, line.priority) }
+        let previous = self.state
+        if let line = Self.announcement(from: previous, to: state) { speak(line.text, line.priority) }
         self.state = state
         appModel?.dictationState = state
         modelDownloadProgress = nil
@@ -387,6 +399,7 @@ final class DictationController {
             stopWatchingEscape()
             hideHUD()
         case .listening:
+            if previous != .listening { playSound(.start) }
             watchEscape()
             showHUD()
             startLevelStream()
@@ -396,11 +409,20 @@ final class DictationController {
             showHUD()
             stopLevelStream()
         case .failed:
+            playSound(.failure)
             watchEscape()
             showHUD()
             stopLevelStream()
             stopPartialStream()
         }
+    }
+
+    /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
+    func playSound(_ sound: DictationSound) {
+        guard let model = appModel, model.dictationSounds, let play = model.dictationSoundPlayer else { return }
+        let started = ContinuousClock.now
+        let length = play(sound)
+        captureMute.mute(for: min(.seconds(length), Self.soundMuteCap), from: started)
     }
 
     private func startLevelStream() {
@@ -600,6 +622,17 @@ private final class PasteGate: Sendable {
     var isOpen: Bool { open.withLock { $0 } }
 
     func close() { open.withLock { $0 = false } }
+}
+
+/// Reports an insertion once the text is in, so the finish sound never plays for text that didn't land.
+private struct SoundingTextInserter: TextInserter {
+    let base: any TextInserter
+    let inserted: @Sendable () async -> Void
+
+    func insert(_ text: String) async throws {
+        try await base.insert(text)
+        await inserted()
+    }
 }
 
 private struct GatedTextInserter: TextInserter {

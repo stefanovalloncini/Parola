@@ -53,7 +53,8 @@ public enum StreamingTranscriberFactory {
         waitsForModelOnStop: Bool = false,
         purpose: StreamingPurpose = .take,
         model: String? = nil,
-        decodeSerializer: DecodeSerializer? = nil
+        decodeSerializer: DecodeSerializer? = nil,
+        captureMute: CaptureMute? = nil
     ) -> any StreamingTranscriber {
         let source = source ?? .microphone(deviceUID: deviceUID)
         if let response = MockStreamingTranscriberRegistry.shared.resolve() {
@@ -65,7 +66,7 @@ public enum StreamingTranscriberFactory {
         }
         return StreamingTranscriptionSession(
             modelStore: modelStore, persistAudio: persistAudio, source: source, waitsForModelOnStop: waitsForModelOnStop,
-            purpose: purpose, decodeSerializer: decodeSerializer
+            purpose: purpose, decodeSerializer: decodeSerializer, captureMute: captureMute
         )
     }
 

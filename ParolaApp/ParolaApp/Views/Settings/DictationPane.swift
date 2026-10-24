@@ -106,6 +106,11 @@ struct DictationPane: View {
                 .frame(width: 200, alignment: .trailing)
                 .axLeaf("Dictation.Picker.IndicatorStyle")
             }
+            SettingRow("Play sounds",
+                       description: "Plays a sound when dictation starts and when it inserts the text. A different one plays if something goes wrong.") {
+                Toggle("", isOn: $model.dictationSounds).labelsHidden()
+                    .axLeaf("Dictation.Toggle.Sounds")
+            }
             SettingRow("HUD opacity",
                        description: "Make the dictation HUD translucent.") {
                 HStack(spacing: 8) {

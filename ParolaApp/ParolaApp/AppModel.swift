@@ -557,7 +557,18 @@ final class AppModel {
             defaults.set(dictationMatchesKeyboardLanguage, for: .dictationMatchesKeyboardLanguage)
         }
     }
-    /// The language of the keyboard layout, read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`, and a test stubs it.
+    var dictationSounds: Bool = SettingKey.dictationSounds.defaultBool {
+        didSet {
+            defaults.set(dictationSounds, for: .dictationSounds)
+        }
+    }
+    /// Plays one of the dictation sounds and says how long it lasts. Test mode clears it; a test stubs it to count the plays.
+    @ObservationIgnored var dictationSoundPlayer: (@MainActor (DictationSound) -> TimeInterval)? = { sound in
+        guard let played = NSSound(named: sound.systemName) else { return 0 }
+        played.stop()
+        return played.play() ? played.duration : 0
+    }
+    /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
         didSet {
@@ -1375,6 +1386,7 @@ final class AppModel {
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
+        self.dictationSounds = defaults.bool(.dictationSounds)
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)
         self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
         self.dictationContextScreen = defaults.bool(.dictationContextScreen)
@@ -2588,6 +2600,7 @@ final class AppModel {
         )
         if bootstrap.mode == .test {
             self.completionSoundPlayer = nil
+            self.dictationSoundPlayer = nil
             self.refusalBeep = nil
             self.appIsActive = { true }
             let keyboardLanguage = bootstrap.keyboardLanguage.flatMap { KeyboardLanguage.code(from: [$0]) }

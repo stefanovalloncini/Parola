@@ -87,12 +87,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public init(
         modelStore: ModelStore = .shared, persistAudio: Bool = false, deviceUID: String? = nil,
         source: CaptionSource? = nil, waitsForModelOnStop: Bool = false, purpose: StreamingPurpose = .take,
-        decodeSerializer: DecodeSerializer? = nil
+        decodeSerializer: DecodeSerializer? = nil, captureMute: CaptureMute? = nil
     ) {
         self.init(
             modelStore: modelStore, persistAudio: persistAudio, source: source ?? .microphone(deviceUID: deviceUID),
             waitsForModelOnStop: waitsForModelOnStop, purpose: purpose, modelCache: .shared,
-            decodeSlot: decodeSerializer?.slot
+            decodeSlot: decodeSerializer?.slot, captureMute: captureMute
         )
     }
 
@@ -104,6 +104,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         purpose: StreamingPurpose = .take,
         modelCache: StreamingModelCache,
         decodeSlot: StreamingDecodeSlot? = nil,
+        captureMute: CaptureMute? = nil,
         capture: (@Sendable (CaptionSource) -> CaptionCapture)? = nil,
         makeDecoder: MakeDecoder? = nil,
         clock: any Clock<Duration> = ContinuousClock()
@@ -115,7 +116,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         self.waitsForModelOnStop = persistAudio || waitsForModelOnStop
         self.modelCache = modelCache
         self.decodeSlot = decodeSlot
-        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock) }
+        self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock, mute: captureMute) }
         self.makeDecoder = makeDecoder ?? { lease, options in try Self.decoder(over: lease, options: options, purpose: purpose) }
         self.clock = clock
     }

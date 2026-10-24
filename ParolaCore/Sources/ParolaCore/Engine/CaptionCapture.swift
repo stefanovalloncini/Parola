@@ -26,7 +26,7 @@ struct CaptionCapture: Sendable {
     var whenEnded: (@Sendable (_ handler: @escaping @Sendable (String) -> Void) -> Void)?
 
     /// The device is looked up from its UID at each start, since an `AudioDeviceID` can change across a sleep.
-    static func microphone(deviceUID: String?) -> CaptionCapture {
+    static func microphone(deviceUID: String?, mute: CaptureMute? = nil) -> CaptionCapture {
         // Capture must not share the cached kit's AudioProcessor: its AVAudioEngine and sample
         // buffer are per-recording state, and another session could be borrowing the same kit.
         nonisolated(unsafe) let processor = AudioProcessor()
@@ -36,7 +36,7 @@ struct CaptionCapture: Sendable {
             start: { onBuffer in
                 let deviceID = StreamingTranscriptionSession.resolveInputDeviceID(uid: deviceUID)
                 try processor.startRecordingLive(inputDeviceID: deviceID) { buffer in
-                    onBuffer(buffer)
+                    onBuffer(mute?.silenced(buffer) ?? buffer)
                     // Runs on the tap thread, serialized with processBuffer's appends, so this purge can't race them.
                     processor.purgeAudioSamples(keepingLast: 1)
                 }
@@ -46,16 +46,16 @@ struct CaptionCapture: Sendable {
         )
     }
 
-    static func live(_ source: CaptionSource, clock: any Clock<Duration>) -> CaptionCapture {
+    static func live(_ source: CaptionSource, clock: any Clock<Duration>, mute: CaptureMute? = nil) -> CaptionCapture {
         #if os(macOS)
         switch source {
         case .microphone(let uid):
-            return microphone(deviceUID: uid)
+            return microphone(deviceUID: uid, mute: mute)
         case .systemAudio, .app:
             return external(source, environment: .live(clock: clock))
         }
         #else
-        return microphone(deviceUID: nil)
+        return microphone(deviceUID: nil, mute: mute)
         #endif
     }
 }

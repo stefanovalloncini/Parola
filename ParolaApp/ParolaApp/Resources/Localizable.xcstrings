@@ -25847,6 +25847,28 @@
           }
         }
       }
+    },
+    "Play sounds": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci suoni"
+          }
+        }
+      }
+    },
+    "Plays a sound when dictation starts and when it inserts the text. A different one plays if something goes wrong.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce un suono quando la dettatura inizia e quando inserisce il testo. Se qualcosa va storto, ne riproduce uno diverso."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

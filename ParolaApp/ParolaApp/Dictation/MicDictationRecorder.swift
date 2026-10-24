@@ -24,6 +24,7 @@ actor MicDictationRecorder: DictationRecorder {
     private let warmFallbackModel: @Sendable (String) async -> Void
     private let chooseModel: @Sendable (_ picked: String, _ language: String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
+    private let captureMute: CaptureMute?
 
     private var capturing: (id: UUID, take: MicTake)?
     private var newestReleased: UUID?
@@ -43,7 +44,8 @@ actor MicDictationRecorder: DictationRecorder {
         makeStreamingSession: (@Sendable () -> any StreamingTranscriber)? = nil,
         makeSerializedSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)? = nil,
         warmFallbackModel: (@Sendable (String) async -> Void)? = nil,
-        chooseModel: (@Sendable (String, String?) -> DictationModelChoice)? = nil
+        chooseModel: (@Sendable (String, String?) -> DictationModelChoice)? = nil,
+        captureMute: CaptureMute? = nil
     ) {
         defaults = Settings(
             model: model, language: language, initialPrompt: initialPrompt, deviceUID: deviceUID,
@@ -57,6 +59,7 @@ actor MicDictationRecorder: DictationRecorder {
         self.workflowResolver = workflowResolver
         self.downloadProgress = downloadProgress
         self.clock = clock
+        self.captureMute = captureMute
         if let makeSerializedSession {
             self.makeStreamingSession = makeSerializedSession
         } else if let makeStreamingSession {
@@ -95,6 +98,7 @@ actor MicDictationRecorder: DictationRecorder {
             warmFallbackModel: warmFallbackModel,
             chooseModel: chooseModel,
             onRunEnded: onRunEnded,
+            captureMute: captureMute,
             onPartial: { [weak self] text in await self?.broadcastPartial(text, from: id) }
         )
         capturing = (id, take)
@@ -158,9 +162,11 @@ actor MicDictationRecorder: DictationRecorder {
     }
 
     static func makeDefaultSession(
-        clock: any Clock<Duration>, deviceUID: String?, serializer: DecodeSerializer
+        clock: any Clock<Duration>, deviceUID: String?, serializer: DecodeSerializer, captureMute: CaptureMute? = nil
     ) -> any StreamingTranscriber {
-        StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, purpose: .dictation, decodeSerializer: serializer)
+        StreamingTranscriberFactory.make(
+            clock: clock, deviceUID: deviceUID, purpose: .dictation, decodeSerializer: serializer, captureMute: captureMute
+        )
     }
 
     /// Dictation audio is scratch: it goes once read or given up on. Only a file named for dictation, never a test fixture.
@@ -192,6 +198,7 @@ private actor MicTake {
     private let warmFallbackModel: @Sendable (String) async -> Void
     private let chooseModel: @Sendable (String, String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
+    private let captureMute: CaptureMute?
     private let onPartial: @Sendable (String) async -> Void
 
     private var effectiveLanguage: String?
@@ -217,6 +224,7 @@ private actor MicTake {
         warmFallbackModel: @escaping @Sendable (String) async -> Void,
         chooseModel: @escaping @Sendable (String, String?) -> DictationModelChoice,
         onRunEnded: (@Sendable () -> Void)?,
+        captureMute: CaptureMute?,
         onPartial: @escaping @Sendable (String) async -> Void
     ) {
         self.settings = settings
@@ -231,6 +239,7 @@ private actor MicTake {
         self.decodeSerializer = decodeSerializer
         self.warmFallbackModel = warmFallbackModel
         self.onRunEnded = onRunEnded
+        self.captureMute = captureMute
         self.onPartial = onPartial
     }
 
@@ -342,7 +351,9 @@ private actor MicTake {
 
     private func startStreaming() async throws {
         let session = makeStreamingSession?(settings.deviceUID, decodeSerializer)
-            ?? MicDictationRecorder.makeDefaultSession(clock: clock, deviceUID: settings.deviceUID, serializer: decodeSerializer)
+            ?? MicDictationRecorder.makeDefaultSession(
+                clock: clock, deviceUID: settings.deviceUID, serializer: decodeSerializer, captureMute: captureMute
+            )
         streamingSegments = []
         streamingPartial = ""
         streamingFailure = nil
@@ -422,7 +433,7 @@ private actor MicTake {
             Task { await warm(model) }
         }
         let mic = await LiveAudioSourceFactory.makeMicrophone(
-            deviceUID: settings.deviceUID, clock: clock, filePrefix: RecordingScratch.dictationPrefix
+            deviceUID: settings.deviceUID, clock: clock, filePrefix: RecordingScratch.dictationPrefix, captureMute: captureMute
         )
         if discardRequested { throw CancellationError() }
         try await mic.start()

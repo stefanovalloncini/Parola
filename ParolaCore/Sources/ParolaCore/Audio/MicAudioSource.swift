@@ -16,6 +16,7 @@ public actor MicAudioSource: LiveAudioSource {
     private let preferredDeviceUID: String?
     private let filePrefix: String
     private let fileURL: URL?
+    private let captureMute: CaptureMute?
     private var session: Session?
     private var outputScratch: AVAudioPCMBuffer?
     public nonisolated let levelMeter = LevelMeter()
@@ -31,10 +32,12 @@ public actor MicAudioSource: LiveAudioSource {
 
     /// `filePrefix` names the file after its purpose, which is how a sweep tells a take from dictation scratch;
     /// `fileURL`, when given, is the file itself, as for a meeting's microphone track named after its take.
-    public init(deviceUID: String? = nil, filePrefix: String = "parola-mic", fileURL: URL? = nil) {
+    /// `captureMute`, when given, silences the audio it names before it reaches the file.
+    public init(deviceUID: String? = nil, filePrefix: String = "parola-mic", fileURL: URL? = nil, captureMute: CaptureMute? = nil) {
         self.preferredDeviceUID = deviceUID
         self.filePrefix = filePrefix
         self.fileURL = fileURL
+        self.captureMute = captureMute
     }
 
     public func inFlightURL() async -> URL? { session?.outputURL }
@@ -179,6 +182,14 @@ public actor MicAudioSource: LiveAudioSource {
             to: current.outputFormat,
             reusing: &outputScratch
         ) else { return }
+        if let captureMute, let channel = outBuffer.floatChannelData?[0] {
+            let samples = UnsafeMutableBufferPointer(start: channel, count: Int(outBuffer.frameLength))
+            if let first = box.capturedAt {
+                captureMute.silence(samples, startingAt: first)
+            } else {
+                captureMute.silence(samples, endingAt: .now)
+            }
+        }
         current.writer.write(outBuffer)
     }
 

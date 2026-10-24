@@ -36,12 +36,13 @@ public enum LiveAudioSourceFactory {
     public static func makeMicrophone(
         deviceUID: String? = nil,
         clock: any Clock<Duration> = ContinuousClock(),
-        filePrefix: String = "parola-mic"
+        filePrefix: String = "parola-mic",
+        captureMute: CaptureMute? = nil
     ) async -> any LiveAudioSource {
         if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .mic) {
             return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
         }
-        return MicAudioSource(deviceUID: deviceUID, filePrefix: filePrefix)
+        return MicAudioSource(deviceUID: deviceUID, filePrefix: filePrefix, captureMute: captureMute)
     }
 
     #if os(macOS)
