@@ -40,9 +40,19 @@ struct AIStatusNote: View {
 struct OpenAISettingsButton: View {
     @Environment(AppModel.self) private var model
     let leaf: String
+    /// A menu row draws an icon only from a Label.
+    var symbol: String?
 
     var body: some View {
-        Button("Open AI Settings…") { model.openSettings(route: .aiServices) }
-            .axLeaf(leaf)
+        Button {
+            model.openSettings(route: .aiServices)
+        } label: {
+            if let symbol {
+                Label("Open AI Settings…", systemImage: symbol)
+            } else {
+                Text("Open AI Settings…")
+            }
+        }
+        .axLeaf(leaf)
     }
 }

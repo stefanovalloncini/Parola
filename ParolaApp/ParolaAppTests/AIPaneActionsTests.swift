@@ -155,6 +155,11 @@ struct AIPaneActionsTests {
         HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix(leaf) == true }
     }
 
+    /// The built-ins Ask AI offers: every one a transcript can use, except Action items, which Find Action Items covers.
+    private var offeredBuiltIns: [Prompt] {
+        Prompt.builtIns.filter { !ChatPane.excludedBuiltInIDs.contains($0.id) && $0.name != "Action items" }
+    }
+
     /// Ask AI's items top to bottom, each once.
     private func askAIItems(in hosted: HostedWindow) -> [HostedAccessibility.Element] {
         var seen: Set<String> = []
@@ -181,7 +186,7 @@ struct AIPaneActionsTests {
         let idle = promptItems(in: hosted)
         let idleOn = idle.allSatisfy(\.isEnabled)
         #expect(item("MenuItem.StopPrompt", in: hosted) == nil)
-        #expect(idle.count == Prompt.builtIns.count - ChatPane.excludedBuiltInIDs.count + 2)
+        #expect(idle.count == offeredBuiltIns.count + 2)
         #expect(idleOn)
 
         blockedRun(.prompt, on: model)
@@ -218,7 +223,7 @@ struct AIPaneActionsTests {
         let stillOn = needModel.filter(\.isEnabled).compactMap(\.name)
         #expect(words.contains(reason))
         #expect(settings?.isEnabled == true, "no Open AI Settings… in \(names)")
-        #expect(needModel.count == Prompt.builtIns.count - ChatPane.excludedBuiltInIDs.count + 4, "\(names)")
+        #expect(needModel.count == offeredBuiltIns.count + 4, "\(names)")
         #expect(stillOn.isEmpty, "on with no model to run them: \(stillOn)")
     }
 
@@ -287,16 +292,23 @@ struct AIPaneActionsTests {
         return try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    @Test("Ask AI lists the prompts that read a transcript, then the user's own, and ends with Manage Prompts…")
+    @Test("Ask AI groups its rows under Find, Reshape, Rewrite and Translate, offers Action items once, and ends with Manage Prompts…")
     func askAIListsTranscriptPrompts() {
         let model = makeModel()
         model.aiUnavailableReason = nil
         let hosted = askAI(model)
         let names = askAIItems(in: hosted).compactMap(\.name)
         hosted.close()
-        let transcriptPrompts = Prompt.builtIns.filter { !ChatPane.excludedBuiltInIDs.contains($0.id) }.map(\.name)
-        let expected = ["Generate Chapters", "Find Action Items"] + transcriptPrompts + ["YouTube Chapters", "Shorter", "Manage Prompts…"]
+        let expected = [
+            "Generate Chapters", "Find Action Items", "Highlight key points", "Extract questions", "Extract statistics", "Identify emotions",
+            "Bullet points", "Split into paragraphs", "Generate FAQ", "Create a mind map", "YouTube Chapters",
+            "Cleanup", "Professional tone", "Concise", "Casual", "Paraphrase",
+            "Translate to English", "Translate to Italian",
+            "Shorter", "Manage Prompts…",
+        ]
         #expect(names == expected)
+        #expect(!names.contains("Action items"))
+        #expect(Set(names).isSuperset(of: offeredBuiltIns.map(\.name)), "a built-in prompt has no row in \(names)")
     }
 
     @Test("each AI action keeps one verb: the first run's, then Regenerate or Again, in the panes and Ask AI")

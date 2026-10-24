@@ -39,52 +39,77 @@ struct AskAIMenu: View {
     }
 }
 
-/// Ask AI's items: Stop Prompt while one runs, why AI is off, chapters and action items, then the prompts.
+/// Ask AI's items: Stop Prompt while one runs, why AI is off, then chapters, action items and the prompts, under a header for what they do.
 struct AskAIItems: View {
     @Environment(AppModel.self) private var model
     let userPrompts: [Prompt]
 
     var body: some View {
-        if model.isRunningPrompt {
-            Button("Stop Prompt") { model.stopAIRun(.prompt) }
-                .axLeaf("Toolbar.Transcript.MenuItem.StopPrompt")
-            Divider()
-        }
-        if !model.isAIAvailable(for: .prompts), let reason = model.aiUnavailableReason {
-            Text(verbatim: reason)
-            OpenAISettingsButton(leaf: "Toolbar.Transcript.MenuItem.OpenAISettings")
-            Divider()
-        }
-        Button(model.smartChapters.isEmpty ? String(localized: "Generate Chapters") : String(localized: "Regenerate Chapters")) {
-            runInInspector(.chapters, model.extractSmartChapters)
-        }
-        .disabled(!model.isAIAvailable(for: .summary))
-        .axLeaf("Toolbar.Transcript.MenuItem.Chapters")
-        Button("Find Action Items") { runInInspector(.actionItems, model.extractActionItems) }
-            .disabled(!model.isAIAvailable(for: .prompts))
-            .axLeaf("Toolbar.Transcript.MenuItem.ActionItems")
-        Divider()
         Group {
-            ForEach(Self.transcriptPrompts) { prompt in
-                Button(prompt.name) { model.runPrompt(prompt) }
-                    .axLeaf("Toolbar.Transcript.MenuItem.BuiltinPrompt.\(Self.identifierSlug(prompt.name))")
+            if model.isRunningPrompt {
+                Section {
+                    Button { model.stopAIRun(.prompt) } label: { Label("Stop Prompt", systemImage: "stop.circle") }
+                        .axLeaf("Toolbar.Transcript.MenuItem.StopPrompt")
+                }
             }
-            Divider()
-            Button("YouTube Chapters") { model.generateYouTubeChapters() }
-                .axLeaf("Toolbar.Transcript.MenuItem.YouTubeChapters")
-        }
-        .disabled(!model.isAIAvailable(for: .prompts) || model.isRunningPrompt)
-        if !userPrompts.isEmpty {
-            Divider()
-            ForEach(userPrompts) { prompt in
-                Button(prompt.name) { model.runPrompt(prompt) }
-                    .axLeaf("Toolbar.Transcript.MenuItem.UserPrompt.\(Self.identifierSlug(prompt.name))")
+            if !model.isAIAvailable(for: .prompts), let reason = model.aiUnavailableReason {
+                Section {
+                    Text(verbatim: reason)
+                    OpenAISettingsButton(leaf: "Toolbar.Transcript.MenuItem.OpenAISettings", symbol: "gearshape")
+                }
             }
-            .disabled(!model.isAIAvailable(for: .prompts) || model.isRunningPrompt)
+            Section("Find") {
+                Button { runInInspector(.chapters, model.extractSmartChapters) } label: { Label(chaptersTitle, systemImage: "list.bullet.rectangle") }
+                    .disabled(!model.isAIAvailable(for: .summary))
+                    .axLeaf("Toolbar.Transcript.MenuItem.Chapters")
+                Button { runInInspector(.actionItems, model.extractActionItems) } label: { Label("Find Action Items", systemImage: "checklist") }
+                    .disabled(!model.isAIAvailable(for: .prompts))
+                    .axLeaf("Toolbar.Transcript.MenuItem.ActionItems")
+                builtInButtons(Self.find)
+            }
+            Section("Reshape") {
+                builtInButtons(Self.reshape)
+                Button { model.generateYouTubeChapters() } label: { Label("YouTube Chapters", systemImage: "play.rectangle") }
+                    .disabled(promptsHeldBack)
+                    .axLeaf("Toolbar.Transcript.MenuItem.YouTubeChapters")
+            }
+            Section("Rewrite") {
+                builtInButtons(Self.rewrite)
+            }
+            Section("Translate") {
+                builtInButtons(Self.translate)
+            }
+            if !userPrompts.isEmpty {
+                Section("Your prompts") {
+                    ForEach(userPrompts) { prompt in
+                        Button { model.runPrompt(prompt) } label: { Label(prompt.name, systemImage: "text.bubble") }
+                            .axLeaf("Toolbar.Transcript.MenuItem.UserPrompt.\(Self.identifierSlug(prompt.name))")
+                    }
+                    .disabled(promptsHeldBack)
+                }
+            }
+            Section {
+                Button { model.openSettings(route: .prompts) } label: { Label("Manage Prompts…", systemImage: "slider.horizontal.3") }
+                    .axLeaf("Toolbar.Transcript.MenuItem.ManagePrompts")
+            }
         }
-        Divider()
-        Button("Manage Prompts…") { model.openSettings(route: .prompts) }
-            .axLeaf("Toolbar.Transcript.MenuItem.ManagePrompts")
+        .labelStyle(.titleAndIcon)
+    }
+
+    private var chaptersTitle: String {
+        model.smartChapters.isEmpty ? String(localized: "Generate Chapters") : String(localized: "Regenerate Chapters")
+    }
+
+    private var promptsHeldBack: Bool {
+        !model.isAIAvailable(for: .prompts) || model.isRunningPrompt
+    }
+
+    private func builtInButtons(_ rows: [BuiltInRow]) -> some View {
+        ForEach(rows) { row in
+            Button { model.runPrompt(row.prompt) } label: { Label(row.prompt.name, systemImage: row.symbol) }
+                .axLeaf("Toolbar.Transcript.MenuItem.BuiltinPrompt.\(Self.identifierSlug(row.prompt.name))")
+        }
+        .disabled(promptsHeldBack)
     }
 
     /// Chapters and action items land in the inspector, so a run started here opens it at its section.
@@ -93,8 +118,42 @@ struct AskAIItems: View {
         run()
     }
 
-    /// The built-ins that shape a dictation rather than read a transcript stay out, as in Chat.
-    private static let transcriptPrompts = Prompt.builtIns.filter { !ChatPane.excludedBuiltInIDs.contains($0.id) }
+    struct BuiltInRow: Identifiable {
+        let prompt: Prompt
+        let symbol: String
+        var id: UUID { prompt.id }
+    }
+
+    /// The built-ins that read a transcript, by what they do. Action items is Find Action Items' row, and the ones that shape a dictation stay out, as in Chat.
+    static let find = rows([
+        ("Highlight key points", "highlighter"),
+        ("Extract questions", "questionmark.bubble"),
+        ("Extract statistics", "chart.bar"),
+        ("Identify emotions", "theatermasks"),
+    ])
+    static let reshape = rows([
+        ("Bullet points", "list.bullet"),
+        ("Split into paragraphs", "paragraphsign"),
+        ("Generate FAQ", "questionmark.text.page"),
+        ("Create a mind map", "point.3.connected.trianglepath.dotted"),
+    ])
+    static let rewrite = rows([
+        ("Cleanup", "wand.and.stars"),
+        ("Professional tone", "briefcase"),
+        ("Concise", "rectangle.compress.vertical"),
+        ("Casual", "face.smiling"),
+        ("Paraphrase", "arrow.triangle.2.circlepath"),
+    ])
+    static let translate = rows([
+        ("Translate to English", "translate"),
+        ("Translate to Italian", "translate"),
+    ])
+
+    private static func rows(_ entries: [(name: String, symbol: String)]) -> [BuiltInRow] {
+        entries.compactMap { entry in
+            Prompt.builtIns.first { $0.name == entry.name }.map { BuiltInRow(prompt: $0, symbol: entry.symbol) }
+        }
+    }
 
     private static func identifierSlug(_ name: String) -> String {
         name
