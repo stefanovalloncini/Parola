@@ -69,11 +69,13 @@ struct OverviewActionItems: View {
                 ForEach(model.actionItems) { item in
                     ActionItemRow(assignee: item.assignee, task: item.task, due: item.dueDate)
                 }
+                failureNote
             } else if !summaryItems.isEmpty {
                 ForEach(Array(summaryItems.enumerated()), id: \.offset) { _, line in
                     let parts = Self.split(line)
                     ActionItemRow(assignee: parts.assignee, task: parts.task, due: nil)
                 }
+                failureNote
             } else {
                 emptyRows
             }
@@ -86,6 +88,13 @@ struct OverviewActionItems: View {
         count == 0 || model.isExtractingActionItems
             ? nil
             : SectionMenu(label: "Action Item Options", leaf: "Inspector.Menu.ActionItems")
+    }
+
+    @ViewBuilder
+    private var failureNote: some View {
+        if let error = model.actionItemsError {
+            AIStatusNote(message: error, kind: .failure)
+        }
     }
 
     @ViewBuilder

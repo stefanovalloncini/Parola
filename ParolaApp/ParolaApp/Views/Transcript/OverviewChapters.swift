@@ -31,6 +31,9 @@ struct OverviewChapters: View {
                         ChapterRow(start: chapter.start, title: chapter.title) { model.seekTo(chapter: chapter) }
                     }
                 }
+                if let error = model.chaptersError {
+                    AIStatusNote(message: error, kind: .failure)
+                }
             } else {
                 outlineRows
             }

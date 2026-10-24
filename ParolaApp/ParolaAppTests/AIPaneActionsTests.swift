@@ -147,6 +147,25 @@ struct AIPaneActionsTests {
         #expect(!model.isExtractingActionItems)
     }
 
+    @Test("a rerun that fails says so under the chapters and action items it leaves, not only when the list is empty")
+    func failedRerunsShowUnderTheirResults() {
+        let model = makeModel()
+        model.aiUnavailableReason = nil
+        model.smartChapters = [Chapter(title: "The budget", start: 0)]
+        model.actionItems = [ActionItem(task: "Send the budget")]
+        model.chaptersError = "Chapter generation failed: the model stopped answering."
+        model.actionItemsError = "Action item extraction failed: the model stopped answering."
+        let hosted = HostedWindow(VStack {
+            OverviewChapters()
+            OverviewActionItems()
+        }.environment(model), width: 320, height: 600)
+        defer { hosted.close() }
+
+        let words = HostedAccessibility.words(in: hosted.host)
+        #expect(words.contains("Chapter generation failed: the model stopped answering."))
+        #expect(words.contains("Action item extraction failed: the model stopped answering."))
+    }
+
     private func askAI(_ model: AppModel, userPrompts: [Prompt] = [Prompt(name: "Shorter", instructions: "Make it shorter.")]) -> HostedWindow {
         HostedWindow(VStack(alignment: .leading) { AskAIItems(userPrompts: userPrompts) }.environment(model), width: 420, height: 900)
     }
