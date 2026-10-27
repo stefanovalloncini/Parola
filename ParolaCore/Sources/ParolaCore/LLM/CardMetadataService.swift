@@ -47,24 +47,33 @@ public enum CardMetadataService {
     public static let minimumCharacters = 40
     static let excerptCharacters = 3000
 
-    /// `freshWording` is for someone who asked again: the on-device model samples more freely than a plain run does.
+    /// `freshWording` is for someone who asked again: the on-device model samples more freely than a plain run does,
+    /// and `previousTitle` is the one to steer away from. `makeModel` is the model picked for the task when it isn't
+    /// the on-device one; it gets the instructions and answers as two lines of text.
     public static func generate(
         for transcript: Transcript,
         prompts: CardMetadataPrompts = .init(),
         features: FeatureSet = .resolve(),
-        freshWording: Bool = false
+        freshWording: Bool = false,
+        previousTitle: String? = nil,
+        makeModel: (@Sendable (String?) async throws -> any LanguageModel)? = nil
     ) async throws -> CardMetadata {
         guard features.isEnabled(.ai) else { throw Failure.featureDisabled }
         let text = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= minimumCharacters else { throw Failure.tooShort }
         let excerpt = String(text.prefix(excerptCharacters))
+        let avoiding = freshWording ? previousTitle : nil
+        if let makeModel {
+            let model = try await makeModel(textInstructions(prompts, avoiding: avoiding))
+            return parse(try await model.respond(to: excerpt))
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *),
            !(await LanguageModelFactory.onDeviceIsMocked()) {
-            return try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording)
+            return try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding)
         }
         #endif
-        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts))
+        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
         return parse(try await model.respond(to: excerpt))
     }
 
@@ -75,17 +84,26 @@ public enum CardMetadataService {
         return CardMetadata(title: title, summary: summary)
     }
 
-    static func textInstructions(_ prompts: CardMetadataPrompts) -> String {
+    static func textInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
         let title = prompts.title ?? "a title of 3 to 6 words"
         let summary = prompts.summary ?? "one sentence of at most 140 characters saying what the recording is about"
-        return "Reply with exactly two lines in the language of the transcript. Line 1: \(title). Line 2: \(summary). No quotes, no labels, no preamble."
+        var instructions = "Reply with exactly two lines in the language of the transcript. Line 1: \(title). Line 2: \(summary). No quotes, no labels, no preamble."
+        if let previous = previousTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !previous.isEmpty {
+            instructions += " Don't reuse the title \"\(previous)\"; word it differently."
+        }
+        return instructions
     }
 
     #if canImport(FoundationModels)
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
-    private static func generateStructured(excerpt: String, prompts: CardMetadataPrompts, freshWording: Bool) async throws -> CardMetadata {
+    private static func generateStructured(
+        excerpt: String,
+        prompts: CardMetadataPrompts,
+        freshWording: Bool,
+        avoiding previousTitle: String?
+    ) async throws -> CardMetadata {
         try LanguageModelFactory.requireOnDevice()
-        let session = LanguageModelSession(instructions: textInstructions(prompts))
+        let session = LanguageModelSession(instructions: textInstructions(prompts, avoiding: previousTitle))
         // Temperature 1 is the top of the range the SDK documents.
         let options = freshWording ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1) : GenerationOptions()
         let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self, options: options)

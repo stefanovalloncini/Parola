@@ -19294,6 +19294,17 @@
         }
       }
     },
+    "Titles and card summaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titoli e riassunti delle schede"
+          }
+        }
+      }
+    },
     "Too slow on this Mac for reading aloud.": {
       "extractionState": "manual",
       "localizations": {

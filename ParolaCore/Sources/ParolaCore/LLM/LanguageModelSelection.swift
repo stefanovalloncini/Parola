@@ -3,6 +3,7 @@ import Foundation
 /// The jobs a language model can be picked for, one selection each.
 public enum LanguageModelTask: String, Codable, CaseIterable, Sendable {
     case summary
+    case cardMetadata
     case chat
     case prompts
     case dictationCleanup

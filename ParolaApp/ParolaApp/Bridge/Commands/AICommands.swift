@@ -43,7 +43,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "setLanguageModelSelection",
                 area: .settings,
-                summary: "Replaces the per-task model selection. Takes {choices: {summary|chat|prompts|dictationCleanup: {kind, …}}}; an unknown kind reads as on device. Replies {languageModelSelection}.",
+                summary: "Replaces the per-task model selection. Takes {choices: {summary|cardMetadata|chat|prompts|dictationCleanup: {kind, …}}}; an unknown kind reads as on device. Replies {languageModelSelection}.",
                 kind: .mutating,
                 args: [
                     .init(name: "selection", kind: .object, required: true, summary: "LanguageModelSelection JSON"),

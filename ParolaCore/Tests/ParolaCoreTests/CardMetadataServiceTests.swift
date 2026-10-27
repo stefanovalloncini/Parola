@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 
@@ -75,5 +76,50 @@ struct CardMetadataServiceTests {
         let defaultInstructions = CardMetadataService.textInstructions(CardMetadataPrompts())
         #expect(defaultInstructions.contains("3 to 6 words"))
         #expect(defaultInstructions.contains("140 characters"))
+    }
+
+    private struct StubModel: LanguageModel {
+        let reply: String
+        let seen: Seen
+
+        final class Seen: Sendable {
+            private let values = OSAllocatedUnfairLock(initialState: [String]())
+            func record(_ value: String) { values.withLock { $0.append(value) } }
+            var all: [String] { values.withLock { $0 } }
+        }
+
+        func respond(history: [ChatTurn]) async throws -> String {
+            seen.record(history.last?.text ?? "")
+            return reply
+        }
+    }
+
+    @Test("a model handed in writes the card from its two-line reply, and fresh wording steers away from the old title")
+    func writesFromTheTaskModel() async throws {
+        let seen = StubModel.Seen()
+        let instructions = StubModel.Seen()
+        let text = "Buongiorno, oggi parliamo della distinta base e degli ordini al magazzino per i sensori."
+        let meta = try await CardMetadataService.generate(
+            for: transcript(text),
+            freshWording: true,
+            previousTitle: "Riunione fornitori",
+            makeModel: { given in
+                instructions.record(given ?? "")
+                return StubModel(reply: "Ordini sensori\nDistinta base e ordini.\n", seen: seen)
+            }
+        )
+        #expect(meta == CardMetadata(title: "Ordini sensori", summary: "Distinta base e ordini."))
+        #expect(seen.all == [text])
+        #expect(instructions.all.first?.contains("Riunione fornitori") == true)
+
+        _ = try await CardMetadataService.generate(
+            for: transcript(text),
+            previousTitle: "Riunione fornitori",
+            makeModel: { given in
+                instructions.record(given ?? "")
+                return StubModel(reply: "A\nB", seen: seen)
+            }
+        )
+        #expect(instructions.all.last?.contains("Riunione fornitori") == false)
     }
 }

@@ -27,18 +27,27 @@ struct CardMetadataTests {
         #expect(model.showAISummaries)
     }
 
-    /// Takes the store's lease, installs the mock, runs the body and clears it whether the body
-    /// returns or throws. The store is process-global while swift-testing runs suites in parallel.
     private func withOnDeviceMock<T: Sendable>(
         _ text: String,
         _ body: @MainActor () async throws -> T
     ) async rethrows -> T {
+        try await withMocks([.foundation: text], body)
+    }
+
+    /// Takes the store's lease, installs the mocks, runs the body and clears them whether the body
+    /// returns or throws. The store is process-global while swift-testing runs suites in parallel.
+    private func withMocks<T: Sendable>(
+        _ responses: [MockLanguageModelStore.Provider: String],
+        _ body: @MainActor () async throws -> T
+    ) async rethrows -> T {
         try await MockLanguageModelStore.shared.withLease {
             await MockLanguageModelStore.shared.clear()
-            await MockLanguageModelStore.shared.install(
-                provider: .foundation,
-                response: MockLanguageModelResponse(text: text)
-            )
+            for (provider, text) in responses {
+                await MockLanguageModelStore.shared.install(
+                    provider: provider,
+                    response: MockLanguageModelResponse(text: text)
+                )
+            }
             do {
                 let value = try await body()
                 await MockLanguageModelStore.shared.clear()
@@ -59,6 +68,25 @@ struct CardMetadataTests {
             let reloaded = try #require(model.libraryEntry(id: entry.id))
             #expect(reloaded.aiTitle == "Piano vendite")
             #expect(reloaded.shortSummary == "Riepilogo delle quote per canale.")
+        }
+    }
+
+    @Test("a service picked for titles writes the card; until the notice is accepted the card stays on device")
+    func serviceWritesTheCard() async throws {
+        try await withMocks([.foundation: "Titolo locale\nRiepilogo locale.", .openAI: "Titolo remoto\nRiepilogo remoto."]) {
+            let model = makeModel(temporaryDefaults())
+            let service = AIServiceConfig(kind: .openAI, name: "OpenAI", model: "gpt-4o-mini")
+            model.setAIServices([service])
+            model.setLanguageModel(service.choice, for: .cardMetadata)
+            let entry = try await model.library.add(transcript: longTranscript(), audioSource: nil, category: .transcription, source: .file)
+
+            await model.generateCardMetadata(for: entry.id, transcript: longTranscript())
+            #expect(model.libraryEntry(id: entry.id)?.aiTitle == "Titolo locale")
+
+            model.acknowledgeRemoteAI()
+            await model.generateCardMetadata(for: entry.id, transcript: longTranscript())
+            #expect(model.libraryEntry(id: entry.id)?.aiTitle == "Titolo remoto")
+            #expect(model.libraryEntry(id: entry.id)?.shortSummary == "Riepilogo remoto.")
         }
     }
 

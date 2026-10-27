@@ -195,6 +195,7 @@ struct AIServicesPane: View {
     static func taskTitle(_ task: LanguageModelTask) -> LocalizedStringKey {
         switch task {
         case .summary: return "Summary"
+        case .cardMetadata: return "Titles and card summaries"
         case .chat: return "Chat"
         case .prompts: return "Transcript menu prompts"
         case .dictationCleanup: return "Dictation cleanup"

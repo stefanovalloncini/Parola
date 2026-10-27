@@ -292,7 +292,7 @@ extension AppModel {
         let clock = clock
         // Nothing queues behind a press, so it waits twice as long as a card in the queue.
         let run = await AsyncTimeout.run(cardMetadataTimeout * 2, clock: clock) { [weak self] in
-            await self?.runCardMetadata(for: id, transcript: transcript, freshWording: true) ?? CardMetadataRun(outcome: .skipped)
+            await self?.runCardMetadata(for: id, transcript: transcript, freshWording: true, previousTitle: before?.aiTitle) ?? CardMetadataRun(outcome: .skipped)
         } ?? CardMetadataRun(outcome: .failed)
         reportRegeneration(run, for: id, before: before)
         return run.outcome.written
@@ -380,7 +380,12 @@ extension AppModel {
         await runCardMetadata(for: id, transcript: transcript, freshWording: false).outcome
     }
 
-    private func runCardMetadata(for id: LibraryEntry.ID, transcript: Transcript, freshWording: Bool) async -> CardMetadataRun {
+    private func runCardMetadata(
+        for id: LibraryEntry.ID,
+        transcript: Transcript,
+        freshWording: Bool,
+        previousTitle: String? = nil
+    ) async -> CardMetadataRun {
         guard features.isEnabled(.ai) else { return CardMetadataRun(outcome: .skipped) }
         if let cardMetadataOperation {
             guard let meta = await cardMetadataOperation(transcript), meta.isComplete else { return CardMetadataRun(outcome: .failed) }
@@ -394,8 +399,16 @@ extension AppModel {
             title: Self.resolvedPrompt(customTitlePrompt),
             summary: Self.resolvedPrompt(customSummaryPrompt)
         )
+        let taskModel = summaryModelMaker(for: .cardMetadata)
         do {
-            let meta = try await CardMetadataService.generate(for: transcript, prompts: prompts, features: features, freshWording: freshWording)
+            let meta = try await CardMetadataService.generate(
+                for: transcript,
+                prompts: prompts,
+                features: features,
+                freshWording: freshWording,
+                previousTitle: previousTitle,
+                makeModel: taskModel
+            )
             // A run the timeout gave up on must not land on top of a manual regenerate.
             guard !Task.isCancelled, meta.isComplete else { return CardMetadataRun(outcome: .failed) }
             landCardMetadata(try await library.setCardMetadata(aiTitle: meta.title, shortSummary: meta.summary, for: id))
