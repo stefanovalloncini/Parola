@@ -26,7 +26,57 @@ enum TranscriptTextSize: String, CaseIterable, Sendable {
     }
 }
 
+/// How far View ▸ Bigger and Smaller have moved the reading size from today's 17 pt, along the reading ramp.
+struct TranscriptTextStep: Equatable, Sendable {
+    static let range = -2...3
+    static let regularPoints: CGFloat = 17
+    private static let points: [CGFloat] = [13, 15, 17, 19, 22, 26]
+    private static let leadings: [CGFloat] = [2, 3, 5, 6, 7, 8]
+
+    let value: Int
+
+    init(_ value: Int) {
+        self.value = Self.clamped(value)
+    }
+
+    static func clamped(_ value: Int) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    var points: CGFloat { Self.points[value - Self.range.lowerBound] }
+    var leading: CGFloat { Self.leadings[value - Self.range.lowerBound] }
+    var scale: CGFloat { points / Self.regularPoints }
+    var canGrow: Bool { value < Self.range.upperBound }
+    var canShrink: Bool { value > Self.range.lowerBound }
+
+    func scaled(_ points: CGFloat) -> CGFloat { points * scale }
+}
+
+extension DS.Font {
+    static func transcript(step: TranscriptTextStep, serif: Bool) -> SwiftUI.Font {
+        SwiftUI.Font.system(size: step.points, design: serif ? .serif : .default)
+    }
+
+    static func transcriptLabel(step: TranscriptTextStep) -> SwiftUI.Font {
+        SwiftUI.Font.system(size: step.scaled(13), weight: .medium)
+    }
+
+    static func transcriptTimestamp(step: TranscriptTextStep, monospaced: Bool) -> SwiftUI.Font {
+        monospaced
+            ? SwiftUI.Font.system(size: step.scaled(12), design: .monospaced).monospacedDigit()
+            : SwiftUI.Font.system(size: step.scaled(12))
+    }
+
+    static func transcriptBadge(step: TranscriptTextStep) -> SwiftUI.Font {
+        SwiftUI.Font.system(size: step.scaled(11), weight: .medium)
+    }
+}
+
 extension DS.Layout {
+    static func readingColumn(_ step: TranscriptTextStep) -> CGFloat {
+        (DS.Size.readingWidth * step.scale).rounded()
+    }
+
     static func readingMeasure(_ size: TranscriptTextSize) -> CGFloat {
         switch size {
         case .small: 530

@@ -145,6 +145,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case playbackRate
     case showSubtitleQC
     case transcriptCompact
+    case transcriptTextSizeStep
     case transcriptDisplayMode
     case mainWindowAlwaysOnTop
     case pinnedModel
@@ -383,6 +384,8 @@ extension SettingKey {
         case .playbackRate: .double(1, .noPane)
         case .showSubtitleQC: .bool(false, .noPane)
         case .transcriptCompact: .bool(false, .noPane)
+        case .transcriptTextSizeStep:
+            .int(0, .noPane) { $0.transcriptTextSizeStep = try $1.settingInt(oneOf: Array(TranscriptTextStep.range)) }
         case .transcriptDisplayMode:
             .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
         case .mainWindowAlwaysOnTop: .bool(false, .noPane)

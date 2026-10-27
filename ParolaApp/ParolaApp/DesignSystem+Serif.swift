@@ -16,3 +16,20 @@ extension View {
         environment(\.serifTranscript, serif)
     }
 }
+
+private struct TranscriptTextStepKey: EnvironmentKey {
+    static let defaultValue = TranscriptTextStep(0)
+}
+
+extension EnvironmentValues {
+    var transcriptTextStep: TranscriptTextStep {
+        get { self[TranscriptTextStepKey.self] }
+        set { self[TranscriptTextStepKey.self] = newValue }
+    }
+}
+
+extension View {
+    func transcriptTextStep(_ step: Int) -> some View {
+        environment(\.transcriptTextStep, TranscriptTextStep(step))
+    }
+}

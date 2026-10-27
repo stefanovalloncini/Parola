@@ -27,6 +27,7 @@ struct SegmentsScroll: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.transcriptTextStep) private var textStep
     @State private var hoveredSpeaker: String?
     @State private var derived = Derived()
     @State private var qcByID: [Int: [SubtitleQC.Issue]] = [:]
@@ -81,7 +82,7 @@ struct SegmentsScroll: View {
                         }
                     }
                 }
-                .frame(maxWidth: DS.Size.readingWidth, alignment: .leading)
+                .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
                 .padding(.horizontal, DS.Spacing.large)
                 .padding(.vertical, DS.Spacing.regular)
                 .frame(maxWidth: .infinity)

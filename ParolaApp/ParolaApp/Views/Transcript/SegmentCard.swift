@@ -3,6 +3,7 @@ import ParolaCore
 
 struct SegmentCard: View {
     @Environment(\.serifTranscript) private var serif
+    @Environment(\.transcriptTextStep) private var textStep
     let segment: TranscriptSegment
     let isCurrent: Bool
     var hoveredSpeaker: Binding<String?> = .constant(nil)
@@ -169,8 +170,8 @@ struct SegmentCard: View {
 
     private func translationText(_ text: String) -> some View {
         Text(translationAttributed(text))
-            .font(DS.Font.transcript(serif: serif))
-            .lineSpacing(DS.Spacing.transcriptLeading)
+            .font(DS.Font.transcript(step: textStep, serif: serif))
+            .lineSpacing(textStep.leading)
             .foregroundStyle(DS.Color.secondaryText)
             .textSelection(.enabled)
             .axLeaf("Card.Text.Translation")
@@ -198,14 +199,14 @@ struct SegmentCard: View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if isFavorite {
                 Image(systemName: "star.fill")
-                    .font(DS.Font.caption)
+                    .font(DS.Font.transcriptBadge(step: textStep))
                     .foregroundStyle(DS.Color.accent)
                     .accessibilityLabel("Favorite")
                     .axLeaf("Card.Badge.Favorite")
             }
             if let note = Self.confidenceNote(confidenceBucket) {
                 Image(systemName: "exclamationmark")
-                    .font(DS.Font.caption)
+                    .font(DS.Font.transcriptBadge(step: textStep))
                     .foregroundStyle(DS.confidenceColor(for: .low))
                     .help(note)
                     .accessibilityLabel(note)
@@ -222,7 +223,7 @@ struct SegmentCard: View {
             playback.play(from: segment)
         } label: {
             Text(Timecode.format(segment.start))
-                .font(monospacedTimestamps ? DS.Font.mono : DS.Font.secondary)
+                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: monospacedTimestamps))
                 .foregroundStyle(isCurrent ? DS.Color.highlight : DS.Color.secondaryText)
         }
         .buttonStyle(.plain)
@@ -239,7 +240,7 @@ struct SegmentCard: View {
     @ViewBuilder
     private func speakerChip(raw: String, label: String) -> some View {
         let name = Text(label)
-            .font(DS.Font.bodyStrong)
+            .font(DS.Font.transcriptLabel(step: textStep))
             .foregroundStyle(speakerColor ?? DS.Color.primaryText)
         if isEditable {
             Button {
@@ -327,7 +328,7 @@ struct SegmentCard: View {
         if isEditing {
             TextField("Segment text", text: $draftText, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(DS.Font.transcript(serif: serif))
+                .font(DS.Font.transcript(step: textStep, serif: serif))
                 .lineLimit(1...20)
                 .writingToolsBehavior(.complete)
                 .focused($editingFocus)
@@ -341,13 +342,13 @@ struct SegmentCard: View {
                 }
         } else if isHighlighting {
             highlightedText
-                .font(DS.Font.transcript(serif: serif))
-                .lineSpacing(DS.Spacing.transcriptLeading)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
                 .textSelection(.enabled)
         } else if showsWordKaraoke, let words = segment.words {
             WordKaraoke(words: words, playback: playback)
-                .font(DS.Font.transcript(serif: serif))
-                .lineSpacing(DS.Spacing.transcriptLeading)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
                 .textSelection(.enabled)
                 .tint(.primary)
                 .environment(\.openURL, OpenURLAction { url in
@@ -360,13 +361,13 @@ struct SegmentCard: View {
                 })
         } else if isCurrent, karaoke, hasPlayer {
             SyntheticKaraoke(segment: segment, playback: playback)
-                .font(DS.Font.transcript(serif: serif))
-                .lineSpacing(DS.Spacing.transcriptLeading)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
                 .textSelection(.enabled)
         } else {
             Text(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
-                .font(DS.Font.transcript(serif: serif))
-                .lineSpacing(DS.Spacing.transcriptLeading)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
                 .textSelection(.enabled)
         }
     }

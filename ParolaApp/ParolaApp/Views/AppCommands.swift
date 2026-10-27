@@ -259,6 +259,18 @@ struct ViewCommands: View {
         Toggle("Compact Text", isOn: $model.transcriptCompact)
             .disabled(!model.mainTranscriptCommandsEnabled || !model.compactTextApplies)
             .axLeaf("Menu.View.CompactText")
+        Button("Bigger") { model.changeTranscriptTextSize(by: 1) }
+            .keyboardShortcut("+", modifiers: [.command])
+            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.transcriptTextSizeStep).canGrow)
+            .axLeaf("Menu.View.Bigger")
+        Button("Smaller") { model.changeTranscriptTextSize(by: -1) }
+            .keyboardShortcut("-", modifiers: [.command])
+            .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.transcriptTextSizeStep).canShrink)
+            .axLeaf("Menu.View.Smaller")
+        Button("Actual Size") { model.resetTranscriptTextSize() }
+            .keyboardShortcut("0", modifiers: [.command])
+            .disabled(!model.transcriptTextSizeCommandsEnabled || model.transcriptTextSizeStep == 0)
+            .axLeaf("Menu.View.ActualSize")
         Toggle("Show Favorites Only", isOn: $model.favoritesOnly)
             .disabled(!model.mainTranscriptCommandsEnabled || (!model.favoritesOnly && !model.selectedEntryHasFavorites))
             .axLeaf("Menu.View.FavoritesOnly")

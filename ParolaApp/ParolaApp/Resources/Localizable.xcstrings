@@ -2643,6 +2643,17 @@
         }
       }
     },
+    "Actual Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensioni reali"
+          }
+        }
+      }
+    },
     "Add": {
       "extractionState": "manual",
       "localizations": {
@@ -4185,6 +4196,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inizia"
+          }
+        }
+      }
+    },
+    "Bigger": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più grande"
           }
         }
       }
@@ -18055,6 +18077,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piccola"
+          }
+        }
+      }
+    },
+    "Smaller": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più piccolo"
           }
         }
       }

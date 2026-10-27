@@ -149,7 +149,6 @@ struct FindBar: View {
 
             Button("Replace") { replace.replaceCurrent() }
                 .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .keyboardShortcut("=", modifiers: [.command])
                 .disabled(find.matches.isEmpty)
                 .accessibilityIdentifier("find.replace")
                 .axLeaf("FindBar.Button.Replace")

@@ -5,6 +5,7 @@ struct ContinuousTranscriptView: View {
     let host: TranscriptHost
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.transcriptTextStep) private var textStep
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
 
@@ -14,7 +15,7 @@ struct ContinuousTranscriptView: View {
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     ContinuousChunks(host: host, scrollProxy: proxy)
-                        .frame(maxWidth: DS.Size.readingWidth, alignment: .leading)
+                        .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
                         .padding(.horizontal, DS.Spacing.large)
                         .padding(.vertical, DS.Spacing.large)
                     Spacer(minLength: 0)
@@ -85,6 +86,7 @@ struct ContinuousChunks: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.transcriptTextStep) private var textStep
     @Environment(ReadingFollowMetrics.self) private var follow: ReadingFollowMetrics?
     @State private var paintedReading: [PaintedReading] = []
     @State private var readingChunkID: Chunk.ID?
@@ -125,6 +127,7 @@ struct ContinuousChunks: View {
         .onChange(of: host.speakerColorIndices) { _, _ in rebuildChunks() }
         // The chunks cache resolved colours, so a theme change has to rebuild them.
         .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
+        .onChange(of: textStep) { _, _ in rebuildChunks(force: true) }
         .onChange(of: contrast) { _, _ in applyReadingHighlight() }
         .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
         .background {
@@ -196,10 +199,14 @@ struct ContinuousChunks: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
+    private var paragraphStep: TranscriptTextStep {
+        TranscriptTextStep(textStep.value + (model.transcriptCompact ? -1 : 0))
+    }
+
     private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
         Text(text)
-            .font(model.transcriptCompact ? DS.Font.transcriptCompact(serif: serif) : DS.Font.transcript(serif: serif))
-            .lineSpacing(model.transcriptCompact ? DS.Spacing.transcriptLeadingCompact : DS.Spacing.transcriptLeading)
+            .font(DS.Font.transcript(step: paragraphStep, serif: serif))
+            .lineSpacing(paragraphStep.leading)
             .textSelection(.enabled)
             // Definite height; without it the inspector's constraint pass re-typesets the chunk Text in a loop (main-thread freeze on long audio).
             .fixedSize(horizontal: false, vertical: true)
@@ -262,13 +269,14 @@ struct ContinuousChunks: View {
         let primaryText = DS.Color.primaryText
         let accent = DS.Color.accent
         let secondaryText = DS.Color.secondaryText
+        let headingPoints = textStep.scaled(13)
         if segments.count <= Self.synchronousBuildCap {
             apply(
                 Self.build(
                     segments: segments, useSpeakerColor: useSpeakerColor,
                     speakerColorIndices: speakerColorIndices, primaryText: primaryText,
                     favoriteColor: accent, favorites: favorites, translations: translations,
-                    translationColor: secondaryText
+                    translationColor: secondaryText, headingPoints: headingPoints
                 ),
                 signature: signature
             )
@@ -283,6 +291,7 @@ struct ContinuousChunks: View {
                     favorites: favorites,
                     translations: translations,
                     translationColor: secondaryText,
+                    headingPoints: headingPoints,
                     signature: signature,
                     apply: apply
                 )
@@ -300,6 +309,7 @@ struct ContinuousChunks: View {
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
+        headingPoints: CGFloat = 13,
         signature: Int,
         apply: ([Chunk], Int) -> Void
     ) async {
@@ -308,7 +318,7 @@ struct ContinuousChunks: View {
                 segments: segments, useSpeakerColor: useSpeakerColor,
                 speakerColorIndices: speakerColorIndices, primaryText: primaryText,
                 favoriteColor: favoriteColor, favorites: favorites, translations: translations,
-                translationColor: translationColor
+                translationColor: translationColor, headingPoints: headingPoints
             )
         }.value
         guard !Task.isCancelled else { return }
@@ -468,6 +478,7 @@ struct ContinuousChunks: View {
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
+        headingPoints: CGFloat = 13,
         softCap: Int = ContinuousChunks.softSegmentCap,
         hardCap: Int = ContinuousChunks.hardSegmentCap,
         paragraphPause: TimeInterval = TranscriptDerive.paragraphPauseSeconds
@@ -523,7 +534,7 @@ struct ContinuousChunks: View {
                 closeChunk()
                 var heading = AttributedString(label + "\n")
                 heading.foregroundColor = speakerTint
-                heading.font = DS.Font.bodyStrong
+                heading.font = SwiftUI.Font.system(size: headingPoints, weight: .medium)
                 // A link, not a gesture: a selectable Text answers a right-click with the system
                 // editing menu, so the heading has to carry the assign affordance itself.
                 heading.link = URL(string: "parola-assign://\(chunks.count)")

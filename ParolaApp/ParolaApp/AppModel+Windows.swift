@@ -134,6 +134,17 @@ extension AppModel {
     /// Off while a viewer holds focus or another page covers the transcript, where these would act on something the user can't see.
     var mainTranscriptCommandsEnabled: Bool { transcriptIsOnScreen && !keyWindowIsViewer }
 
+    /// Bigger, Smaller and Actual Size act on a transcript in view: the main window's or a viewer's.
+    var transcriptTextSizeCommandsEnabled: Bool { keyWindowIsViewer || transcriptIsOnScreen }
+
+    func changeTranscriptTextSize(by delta: Int) {
+        transcriptTextSizeStep = TranscriptTextStep.clamped(transcriptTextSizeStep + delta)
+    }
+
+    func resetTranscriptTextSize() {
+        transcriptTextSizeStep = 0
+    }
+
     /// Back is the main window's: a viewer has no origin to return to.
     var backCommandEnabled: Bool { canReturnToOrigin && !keyWindowIsViewer }
 

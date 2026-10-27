@@ -75,6 +75,9 @@ struct ShortcutCatalog {
                 Entry(label: text("Favorite Segment"),           keys: "⌘ D"),
                 Entry(label: text("Auto-Detect Language"),       keys: "⌘ ⇧ D"),
                 Entry(label: text("Show or Hide Inspector"),     keys: "⌘ ⇧ I"),
+                Entry(label: text("Bigger"),                     keys: "⌘ +"),
+                Entry(label: text("Smaller"),                    keys: "⌘ −"),
+                Entry(label: text("Actual Size"),                keys: "⌘ 0"),
                 Entry(label: text("Focus Chat Composer"),        keys: "⌘ L", requires: .ai),
                 Entry(label: text("Open in New Window"),         keys: "⌘ ⇧ N"),
             ]),
@@ -82,7 +85,6 @@ struct ShortcutCatalog {
                 Entry(label: text("Find"),                       keys: "⌘ F"),
                 Entry(label: text("Find Next"),                  keys: "⌘ G"),
                 Entry(label: text("Find Previous"),              keys: "⌘ ⇧ G"),
-                Entry(label: text("Replace"),                    keys: "⌘ ="),
                 Entry(label: text("Replace All"),                keys: "⌘ ⌥ E"),
             ]),
             Section(title: text("Copy and Export"), entries: [
