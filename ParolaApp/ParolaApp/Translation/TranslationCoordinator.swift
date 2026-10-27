@@ -59,6 +59,7 @@ final class TranslationCoordinator {
     @ObservationIgnored var cancelGrace: Duration = .seconds(10)
 
     @ObservationIgnored private var pending: PendingRun?
+    @ObservationIgnored private var pendingPreparation: CheckedContinuation<Bool, Never>?
     @ObservationIgnored private(set) var cancelRequested = false
     @ObservationIgnored private var sessionWaitTask: Task<Void, Never>?
     @ObservationIgnored private var discardRequested = false
@@ -119,8 +120,63 @@ final class TranslationCoordinator {
         return targets
     }
 
+    /// The languages captions spoken in `source` can be translated into on this Mac, with whether each
+    /// pair is installed. A stand-in translator reports the app's own short list, all installed.
+    func captionPairs(from source: String) async -> [CaptionTranslateLanguage] {
+        if let systemLanguagesOverride {
+            return systemLanguagesOverride.map { CaptionTranslateLanguage(code: $0, installed: true) }
+        }
+        if stubTranslator() != nil {
+            return SupportedLanguages.codes.map { CaptionTranslateLanguage(code: $0, installed: true) }
+        }
+        return await Self.systemPairs(from: source)
+    }
+
+    /// A translator over an installed pair, or nil when the pair needs a download first or isn't offered.
+    func installedTranslator(source: String, target: String) async -> (any TranscriptTranslating)? {
+        if let stub = stubTranslator() { return stub }
+        return await Self.installedSystemTranslator(source: source, target: target)
+    }
+
+    /// Asks the system to download a pair, through the main window's host view. True once the pair is ready.
+    func prepare(source: String, target: String) async -> Bool {
+        if stubTranslator() != nil { return true }
+        guard !isRunning, pending == nil, pendingPreparation == nil else { return false }
+        return await withCheckedContinuation { continuation in
+            pendingPreparation = continuation
+            sessionConfiguration = TranslationSession.Configuration(
+                source: Locale.Language(identifier: source),
+                target: Locale.Language(identifier: target)
+            )
+            startSessionWait()
+        }
+    }
+
     // LanguageAvailability is not Sendable and its members run off the caller's actor, so it is
     // built and used entirely outside the main actor.
+    private nonisolated static func systemPairs(from source: String) async -> [CaptionTranslateLanguage] {
+        let availability = LanguageAvailability()
+        let sourceLanguage = Locale.Language(identifier: source)
+        let codes = Set(await availability.supportedLanguages.compactMap { $0.languageCode?.identifier })
+        var pairs: [CaptionTranslateLanguage] = []
+        for code in codes.sorted() {
+            switch await availability.status(from: sourceLanguage, to: Locale.Language(identifier: code)) {
+            case .installed: pairs.append(CaptionTranslateLanguage(code: code, installed: true))
+            case .supported: pairs.append(CaptionTranslateLanguage(code: code, installed: false))
+            case .unsupported: break
+            @unknown default: break
+            }
+        }
+        return pairs
+    }
+
+    private nonisolated static func installedSystemTranslator(source: String, target: String) async -> (any TranscriptTranslating)? {
+        let sourceLanguage = Locale.Language(identifier: source)
+        let targetLanguage = Locale.Language(identifier: target)
+        guard await LanguageAvailability().status(from: sourceLanguage, to: targetLanguage) == .installed else { return nil }
+        return AppleTranslator(session: TranslationSession(installedSource: sourceLanguage, target: targetLanguage))
+    }
+
     private nonisolated static func systemSupportedLanguages() async -> [String] {
         let codes = await LanguageAvailability().supportedLanguages.compactMap { $0.languageCode?.identifier }
         return Array(Set(codes)).sorted()
@@ -135,7 +191,7 @@ final class TranslationCoordinator {
     func translate(entryID: LibraryEntry.ID, transcript: Transcript, to target: String) async -> Outcome? {
         // One run at a time: a second `perform` loop would race the first for `state` and for the
         // outcome the caller writes to the entry.
-        guard !isRunning else { return nil }
+        guard !isRunning, pendingPreparation == nil else { return nil }
         cancelRequested = false
         discardRequested = false
         completedSegments = 0
@@ -183,6 +239,12 @@ final class TranslationCoordinator {
     }
 
     private func failSessionWait() {
+        if let preparation = pendingPreparation {
+            pendingPreparation = nil
+            sessionConfiguration = nil
+            preparation.resume(returning: false)
+            return
+        }
         guard let run = pending else { return }
         pending = nil
         sessionConfiguration = nil
@@ -194,6 +256,19 @@ final class TranslationCoordinator {
     func run(session: TranslationSession) async {
         sessionWaitTask?.cancel()
         sessionWaitTask = nil
+        if let preparation = pendingPreparation {
+            pendingPreparation = nil
+            let ready: Bool
+            do {
+                try await AppleTranslator(session: session).prepare()
+                ready = true
+            } catch {
+                ready = false
+            }
+            preparation.resume(returning: ready)
+            sessionConfiguration = nil
+            return
+        }
         guard let run = pending else { return }
         pending = nil
         let outcome = await perform(

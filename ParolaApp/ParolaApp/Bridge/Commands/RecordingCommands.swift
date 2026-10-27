@@ -136,7 +136,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getLiveCaptionsState",
                 area: .recording,
-                summary: "Returns the live-captions state (active, partial, confirmed lines).",
+                summary: "Returns the live-captions state (active, partial, confirmed lines as shown, translate target and note).",
                 kind: .sync,
                 asksFirst: { _, model in
                     guard let state = model.liveCaptions?.state,
@@ -154,6 +154,8 @@ extension ParolaAutomationServer {
                         "displayedText": .string(s.displayedText),
                         "error": s.error.map { .string($0) } ?? .null,
                         "source": .string(ctx.model.liveCaptionsSource.setting),
+                        "translateTarget": .string(ctx.model.liveCaptions?.translateTarget.setting ?? ""),
+                        "translationNote": ctx.model.liveCaptions?.translationNote.map { .string($0) } ?? .null,
                     ])
                 }
             ),

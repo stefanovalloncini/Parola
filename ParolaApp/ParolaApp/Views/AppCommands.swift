@@ -419,7 +419,10 @@ struct CaptionsCommands: View {
                 ForEach(choices) { Text(verbatim: $0.title).tag($0.setting) }
             }
             .axLeaf("Menu.Captions.ListenTo")
-            Toggle("Translate to English", isOn: translateBinding)
+            Picker("Translate To", selection: translateBinding) {
+                CaptionTranslateChoices(model: model)
+            }
+            .axLeaf("Menu.Captions.TranslateTo")
             Divider()
             Button(liveCaptions.isPresenterOpen ? "Exit Presenter" : "Enter Presenter Mode") {
                 liveCaptions.togglePresenter()
@@ -437,10 +440,10 @@ struct CaptionsCommands: View {
         )
     }
 
-    private var translateBinding: Binding<Bool> {
+    private var translateBinding: Binding<String> {
         Binding(
-            get: { model.liveCaptionsTranslate },
-            set: { model.liveCaptionsTranslate = $0 }
+            get: { model.shownLiveCaptionsTranslateTarget },
+            set: { raw in Task { await model.chooseLiveCaptionsTranslateTarget(raw) } }
         )
     }
 }

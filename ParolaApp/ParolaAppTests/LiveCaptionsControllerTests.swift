@@ -22,10 +22,34 @@ extension TranscriberMockSuites {
                 await waitUntil { !controller.state.partial.isEmpty }
                 #expect(controller.state.history.isEmpty, "the line should still be in flight when the flip starts")
 
-                await controller.setTranslate(true)
+                await controller.setTarget(.whisperEnglish)
 
                 #expect(controller.state.history.first == "the last line before the flip")
                 #expect(controller.state.isActive)
+                await controller.stop()
+            }
+        }
+
+        @Test("a target language translates each confirmed line on device; the saved history keeps both texts", .timeLimit(.minutes(1)))
+        func confirmedLinesAreTranslated() async throws {
+            try await withMocksCleared(.streaming) {
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    segments: [
+                        TranscriptSegmentSeed(start: 0, end: 1, text: "uno due tre"),
+                        TranscriptSegmentSeed(start: 1, end: 2, text: "quattro cinque"),
+                    ],
+                    delayMs: 50
+                ))
+                let controller = LiveCaptionsController(showsPanel: false)
+                controller.translatorProvider = { _, _ in MockTranslator(mode: .reverseWords) }
+                await controller.setTarget(.language("en"))
+                await controller.start(options: TranscriptionOptions(language: "it"))
+                await waitUntil { controller.state.translations.count == 2 }
+
+                #expect(controller.state.confirmedLines == ["tre due uno", "cinque quattro"])
+                #expect(controller.state.history == ["uno due tre", "quattro cinque"])
+                #expect(controller.state.historyText == "uno due tre\n  tre due uno\nquattro cinque\n  cinque quattro")
+                #expect(controller.translationNote == nil)
                 await controller.stop()
             }
         }
@@ -182,7 +206,7 @@ extension TranscriberMockSuites {
                 await waitUntil { !controller.state.partial.isEmpty }
                 MockStreamingTranscriberRegistry.shared.clear()
 
-                await controller.setTranslate(true)
+                await controller.setTarget(.whisperEnglish)
                 await waitUntil { controller.state.error != nil }
 
                 let expected = FailureText.message(
@@ -209,7 +233,7 @@ extension TranscriberMockSuites {
                 await flipped.start(options: apple)
                 await waitUntil { !flipped.state.partial.isEmpty }
                 MockStreamingTranscriberRegistry.shared.clear()
-                await flipped.setTranslate(true)
+                await flipped.setTarget(.whisperEnglish)
                 await waitUntil { flipped.state.error != nil }
                 #expect(flipped.state.error == expected)
                 #expect(!flipped.state.isActive)
@@ -231,12 +255,12 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.streaming) {
                 let controller = LiveCaptionsController(showsPanel: false)
                 controller.optionsProvider = { TranscriptionOptions(model: "nvidia_parakeet-tdt-0.6b-v3") }
-                await controller.setTranslate(true)
+                await controller.setTarget(.whisperEnglish)
                 await controller.toggle(options: TranscriptionOptions(model: "nvidia_parakeet-tdt-0.6b-v3"))
                 await waitUntil { controller.state.error != nil }
                 #expect(controller.lastOptions?.task == .translate)
 
-                await controller.setTranslate(false)
+                await controller.setTarget(.off)
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["again"], delayMs: 300))
                 await controller.tryAgain()
 
@@ -251,11 +275,11 @@ extension TranscriberMockSuites {
         func retryAfterPickingWhisper() async throws {
             try await withMocksCleared(.streaming) {
                 let controller = LiveCaptionsController(showsPanel: false)
-                await controller.setTranslate(true)
+                await controller.setTarget(.whisperEnglish)
                 await controller.toggle(options: TranscriptionOptions(model: "nvidia_parakeet-tdt-0.6b-v3"))
                 await waitUntil { controller.state.error != nil }
 
-                await controller.setTranslate(false)
+                await controller.setTarget(.off)
                 controller.optionsProvider = { TranscriptionOptions(model: "openai_whisper-tiny") }
                 MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["again"], delayMs: 300))
                 await controller.tryAgain()
@@ -316,16 +340,16 @@ extension TranscriberMockSuites {
             await model.awaitModelListRefresh()
 
             model.selectedModel = "nvidia_parakeet-tdt-0.6b-v3"
-            model.liveCaptionsTranslate = true
-            await waitUntil { controller.translateToEnglish }
-            #expect(controller.translateToEnglish)
+            model.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
+            await waitUntil { controller.translateTarget.isWhisperTranslate }
+            #expect(controller.translateTarget.isWhisperTranslate)
 
-            model.liveCaptionsTranslate = false
-            await waitUntil { !controller.translateToEnglish }
+            model.liveCaptionsTranslateTarget = ""
+            await waitUntil { !controller.translateTarget.isWhisperTranslate }
             model.selectedModel = "apple-speech-analyzer"
-            model.liveCaptionsTranslate = true
-            await waitUntil { controller.translateToEnglish }
-            #expect(controller.translateToEnglish)
+            model.liveCaptionsTranslateTarget = CaptionTranslateTarget.whisperEnglishSetting
+            await waitUntil { controller.translateTarget.isWhisperTranslate }
+            #expect(controller.translateTarget.isWhisperTranslate)
         }
 
         @Test("Stop leaves no partial behind, so Save Captions holds no duplicate of the last line", .timeLimit(.minutes(1)))

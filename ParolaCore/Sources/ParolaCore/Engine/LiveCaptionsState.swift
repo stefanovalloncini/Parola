@@ -5,6 +5,9 @@ public struct LiveCaptionsState: Sendable, Equatable {
     public var confirmedLines: [String]
     /// Every line the session confirmed, for saving; the display keeps only the last few.
     public private(set) var history: [String]
+    /// A translation of a line, by its place in `history`. `confirmedLines` shows it in the line's place;
+    /// `history` keeps the words as they were spoken.
+    public private(set) var translations: [Int: String] = [:]
     public var partial: String
     public var maxLines: Int
     public var isActive: Bool
@@ -45,16 +48,31 @@ public struct LiveCaptionsState: Sendable, Equatable {
     }
 
     /// The whole session one line per caption, the unconfirmed partial last: what Save Captions writes.
+    /// A translated line is followed by its translation, indented.
     public var historyText: String {
-        var lines = history
+        var lines: [String] = []
+        for (index, line) in history.enumerated() {
+            lines.append(line)
+            if let translation = translations[index] { lines.append("  " + translation) }
+        }
         if !partial.isEmpty { lines.append(partial) }
         return lines.joined(separator: "\n")
+    }
+
+    /// Puts a translation in the place of line `index` in the display, and keeps it with the history.
+    public mutating func applyTranslation(_ translation: String, toLine index: Int) {
+        let text = translation.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard index >= 0, index < history.count, !text.isEmpty else { return }
+        translations[index] = text
+        let shown = index - (history.count - confirmedLines.count)
+        if confirmedLines.indices.contains(shown) { confirmedLines[shown] = text }
     }
 
     /// The history by its length: comparing every line of a long session on each partial would cost O(lines).
     public static func == (lhs: LiveCaptionsState, rhs: LiveCaptionsState) -> Bool {
         lhs.confirmedLines == rhs.confirmedLines
             && lhs.history.count == rhs.history.count
+            && lhs.translations.count == rhs.translations.count
             && lhs.partial == rhs.partial
             && lhs.maxLines == rhs.maxLines
             && lhs.isActive == rhs.isActive
@@ -125,6 +143,10 @@ public struct LiveCaptionsState: Sendable, Equatable {
 
     /// Puts an earlier run's captions ahead of this one's, for a session restarted mid-way.
     public mutating func continuing(after earlier: LiveCaptionsState) {
+        let offset = earlier.history.count
+        translations = earlier.translations.merging(
+            translations.map { ($0.key + offset, $0.value) }, uniquingKeysWith: { _, new in new }
+        )
         history = earlier.history + history
         confirmedLines = Array((earlier.confirmedLines + confirmedLines).suffix(maxLines))
     }
@@ -132,6 +154,7 @@ public struct LiveCaptionsState: Sendable, Equatable {
     public mutating func reset() {
         confirmedLines = []
         history = []
+        translations = [:]
         partial = ""
         error = nil
         isLoading = false

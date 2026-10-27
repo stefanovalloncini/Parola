@@ -843,7 +843,11 @@ final class AppModel {
     private var selectedLanguageRaw: String = SettingKey.selectedLanguageRaw.defaultString {
         didSet {
             defaults.set(selectedLanguageRaw, for: .selectedLanguageRaw)
-            if !isReloadingSettings { applyDictationModelChange() }
+            if !isReloadingSettings {
+                applyDictationModelChange()
+                applyLiveCaptionsTranslateChange()
+                Task { await refreshCaptionTranslateLanguages() }
+            }
         }
     }
     var translate: Bool = SettingKey.translate.defaultBool { didSet { defaults.set(translate, for: .translate) } }
@@ -1182,6 +1186,9 @@ final class AppModel {
             }
             liveCaptions?.postProcessorProvider = { [weak self] in self?.transcriptPostProcessor ?? .orthographyOnly }
             liveCaptions?.unavailableReason = { [weak self] in self?.liveCaptionsUnavailableReason }
+            liveCaptions?.translatorProvider = { [weak self] source, target in
+                await self?.captionTranslator(source: source, target: target)
+            }
             readAloud.refocus()
         }
     }
@@ -1222,7 +1229,11 @@ final class AppModel {
             return
         }
         if !liveCaptions.isActive { readAloud.yieldNow(to: .captions) }
-        Task { await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage), source: liveCaptionsSource) }
+        let target = effectiveLiveCaptionsTranslation
+        Task {
+            await liveCaptions.setTarget(target)
+            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage), source: liveCaptionsSource)
+        }
     }
 
     // MARK: - Dictation
@@ -1419,7 +1430,7 @@ final class AppModel {
         self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
         self.sparkleChannelRaw = defaults.string(.sparkleChannel)
         self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
-        self.liveCaptionsTranslate = defaults.bool(.liveCaptionsTranslate)
+        self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
         self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
         self.remoteAIAcknowledged = defaults.bool(.remoteAIAcknowledged)
         self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
@@ -1464,6 +1475,7 @@ final class AppModel {
         }
         if activeSideEffects.contains(.liveCaptionsTranslateRestore) {
             applyLiveCaptionsTranslateChange()
+            Task { await refreshCaptionTranslateLanguages() }
         }
         if activeSideEffects.contains(.meetingDetector) {
             meetingDetector.reloadFromDefaults()
@@ -2454,15 +2466,86 @@ final class AppModel {
 
     // MARK: - Live captions translation
 
-    var liveCaptionsTranslate: Bool = SettingKey.liveCaptionsTranslate.defaultBool {
-        didSet { if !isReloadingSettings { applyLiveCaptionsTranslateChange() }; defaults.set(liveCaptionsTranslate, for: .liveCaptionsTranslate) }
+    var liveCaptionsTranslateTarget: String = SettingKey.liveCaptionsTranslateTarget.defaultString {
+        didSet {
+            defaults.set(liveCaptionsTranslateTarget, for: .liveCaptionsTranslateTarget)
+            if !isReloadingSettings { applyLiveCaptionsTranslateChange() }
+        }
+    }
+
+    var liveCaptionsTranslation: CaptionTranslateTarget { CaptionTranslateTarget(setting: liveCaptionsTranslateTarget) }
+
+    /// The language the captions are spoken in, when one is set; Auto-detect gives none and a session reports none.
+    var captionSourceLanguage: String? { SpokenLanguage.realCode(selectedLanguage)?.lowercased() }
+
+    /// What the controller is told: a target the model or the spoken language can't serve reads as off.
+    var effectiveLiveCaptionsTranslation: CaptionTranslateTarget {
+        switch liveCaptionsTranslation {
+        case .off:
+            return .off
+        case .whisperEnglish:
+            // These engines pass so the panel reports they can't translate, instead of the switch doing nothing.
+            let reportsRefusal = [.parakeet, .appleSpeech].contains(ModelCatalog.variant(id: selectedModel)?.engineID)
+            return selectedModelCapabilities.supportsTranslate || reportsRefusal ? .whisperEnglish : .off
+        case .language(let code):
+            guard let source = captionSourceLanguage, CaptionTranslateMenu.baseCode(code) != source else { return .off }
+            return .language(code)
+        }
+    }
+
+    /// What the menus show as picked: a language the captions' own language rules out reads as off.
+    var shownLiveCaptionsTranslateTarget: String {
+        if case .language = liveCaptionsTranslation { return effectiveLiveCaptionsTranslation.setting }
+        return liveCaptionsTranslateTarget
     }
 
     private func applyLiveCaptionsTranslateChange() {
-        // These engines pass so the panel reports they can't translate, instead of the switch doing nothing.
-        let reportsRefusal = [.parakeet, .appleSpeech].contains(ModelCatalog.variant(id: selectedModel)?.engineID)
-        let enabled = liveCaptionsTranslate && (selectedModelCapabilities.supportsTranslate || reportsRefusal)
-        Task { await liveCaptions?.setTranslate(enabled) }
+        let target = effectiveLiveCaptionsTranslation
+        Task { await liveCaptions?.setTarget(target) }
+    }
+
+    /// The languages the menus list, from the captions' own language: installed pairs first.
+    private(set) var captionTranslateLanguages: [CaptionTranslateLanguage] = []
+    var captionTranslateNote: String?
+    private(set) var captionTranslateDownload: String?
+
+    func refreshCaptionTranslateLanguages() async {
+        guard let source = captionSourceLanguage else {
+            captionTranslateLanguages = []
+            return
+        }
+        let offered = mode == .test
+            ? SupportedLanguages.codes.map { CaptionTranslateLanguage(code: $0, installed: true) }
+            : await translationCoordinator.captionPairs(from: source)
+        guard source == captionSourceLanguage else { return }
+        let listed = CaptionTranslateMenu.languages(from: source, offered: offered, name: SupportedLanguages.displayName(for:))
+        if listed != captionTranslateLanguages { captionTranslateLanguages = listed }
+    }
+
+    /// Picks the captions' translation. A language whose pack isn't installed is downloaded first, through
+    /// the system's own sheet; a download that doesn't finish leaves the earlier choice in place.
+    func chooseLiveCaptionsTranslateTarget(_ raw: String) async {
+        let target = CaptionTranslateTarget(setting: raw)
+        captionTranslateNote = nil
+        if let code = target.appleLanguage, let source = captionSourceLanguage,
+           captionTranslateLanguages.first(where: { $0.code == code })?.installed == false {
+            guard captionTranslateDownload == nil else { return }
+            captionTranslateDownload = code
+            let done = await translationCoordinator.prepare(source: source, target: code)
+            captionTranslateDownload = nil
+            guard done else {
+                captionTranslateNote = String(localized: "Couldn't download \(SupportedLanguages.displayName(for: code)).")
+                return
+            }
+            await refreshCaptionTranslateLanguages()
+        }
+        liveCaptionsTranslateTarget = raw
+    }
+
+    /// Test mode never reaches the Translation framework: it translates with the mock the bridge installed, if any.
+    func captionTranslator(source: String, target: String) async -> (any TranscriptTranslating)? {
+        if mode == .test { return MockTranslatorRegistry.shared.resolve() }
+        return await translationCoordinator.installedTranslator(source: source, target: target)
     }
 
     enum BridgeReloadAction: Equatable { case start, stop, keep }
@@ -2685,8 +2768,11 @@ final class AppModel {
             SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic
         }
         if sideEffects.contains(.liveCaptionsTranslateRestore) {
-            let initialTranslate = liveCaptionsTranslate
-            Task { [weak self] in await self?.liveCaptions?.setTranslate(initialTranslate) }
+            let initialTarget = effectiveLiveCaptionsTranslation
+            Task { [weak self] in
+                await self?.liveCaptions?.setTarget(initialTarget)
+                await self?.refreshCaptionTranslateLanguages()
+            }
         }
         if sideEffects.contains(.automationBridge), automationBridgeEnabled {
             startAutomationBridge()

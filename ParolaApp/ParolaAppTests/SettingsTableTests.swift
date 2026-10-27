@@ -40,7 +40,7 @@ struct SettingsTableTests {
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
-        "liveCaptionsTranslate", "liveCaptionsSource",
+        "liveCaptionsTranslateTarget", "liveCaptionsSource",
         "snippets", "correctionRules",
         "translate", "translationSideBySide",
         "readAloudVoices", "readAloudRate",
@@ -96,7 +96,7 @@ struct SettingsTableTests {
             "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
             "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         ],
-        .liveCaptions: ["liveCaptionsTranslate", "liveCaptionsSource"],
+        .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource"],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
@@ -169,7 +169,7 @@ struct SettingsTableTests {
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
         "duplicateImportPolicy", "libraryGroupsByDate",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "readAloudRate", "readAloudVoices",
-        "autoExportRecording", "autoExportSummary",
+        "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
     ]
 
     @Test("the settings lists stay as they were")
@@ -260,7 +260,7 @@ struct SettingsTableTests {
             "autoPauseMediaWhileRecording": .bool(false),
             "showRecordingStatusItem": .bool(true),
             "showRecordingPill": .bool(true),
-            "liveCaptionsTranslate": .bool(false),
+            "liveCaptionsTranslateTarget": .string(""),
             "liveCaptionsSource": .string("microphone"),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),

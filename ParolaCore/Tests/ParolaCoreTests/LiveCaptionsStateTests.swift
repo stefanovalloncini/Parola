@@ -207,4 +207,31 @@ struct LiveCaptionsStateTests {
         s.apply(.confirmed(TranscriptSegment(id: 0, start: 0, end: 1, text: "   ")))
         #expect(s.confirmedLines.isEmpty)
     }
+
+    @Test("a translation takes its line's place on the panel, keeps the original in the saved history, and survives a restart")
+    func translationsReplaceTheDisplayedLine() {
+        var s = LiveCaptionsState(maxLines: 2)
+        for (id, text) in ["uno", "due", "tre"].enumerated() {
+            s.apply(.confirmed(TranscriptSegment(id: id, start: Double(id), end: Double(id) + 1, text: text)))
+        }
+        s.apply(.partial(text: "quattro"))
+        s.applyTranslation("two", toLine: 1)
+        s.applyTranslation("gone", toLine: 0)
+        s.applyTranslation("three", toLine: 2)
+        s.applyTranslation("nowhere", toLine: 9)
+
+        #expect(s.confirmedLines == ["two", "three"])
+        #expect(s.history == ["uno", "due", "tre"])
+        #expect(s.partial == "quattro")
+        #expect(s.historyText == "uno\n  gone\ndue\n  two\ntre\n  three\nquattro")
+
+        var restarted = LiveCaptionsState(maxLines: 2)
+        restarted.apply(.confirmed(TranscriptSegment(id: 0, start: 0, end: 1, text: "quattro")))
+        restarted.applyTranslation("four", toLine: 0)
+        restarted.continuing(after: s)
+        #expect(restarted.history == ["uno", "due", "tre", "quattro"])
+        #expect(restarted.translations[3] == "four")
+        #expect(restarted.translations[1] == "two")
+        #expect(restarted.confirmedLines == ["three", "four"])
+    }
 }

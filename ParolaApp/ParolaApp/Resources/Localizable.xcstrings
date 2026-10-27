@@ -23,6 +23,17 @@
         }
       }
     },
+    "%@ (Download…)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Scarica…)"
+          }
+        }
+      }
+    },
     "%@ call started": {
       "extractionState": "manual",
       "localizations": {
@@ -272,6 +283,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola dimentica %@ e le trascrizioni smettono di puntarci. I nomi già scritti al loro interno restano, e questo non si può annullare."
+          }
+        }
+      }
+    },
+    "%@ isn't installed on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è installato su questo Mac."
           }
         }
       }
@@ -874,6 +896,17 @@
         }
       }
     },
+    "Couldn't download %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sono riuscito a scaricare %@."
+          }
+        }
+      }
+    },
     "Couldn't record the call": {
       "extractionState": "manual",
       "localizations": {
@@ -881,6 +914,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile registrare la chiamata"
+          }
+        }
+      }
+    },
+    "Couldn't translate a line.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sono riuscito a tradurre una riga."
           }
         }
       }
@@ -903,6 +947,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le dettature che fai ovunque su questo Mac compaiono qui."
+          }
+        }
+      }
+    },
+    "Each line is translated into this language as it's confirmed, on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni riga viene tradotta in questa lingua appena è confermata, sul tuo Mac."
           }
         }
       }
@@ -1778,6 +1833,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "La ricerca guarda nei titoli e nel testo delle trascrizioni."
+          }
+        }
+      }
+    },
+    "Set the spoken language, instead of Auto-detect, to translate into more than English.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imposta la lingua parlata, al posto del rilevamento automatico, per tradurre anche in altre lingue oltre all'inglese."
           }
         }
       }
@@ -19360,6 +19426,17 @@
         }
       }
     },
+    "Translate to": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci in"
+          }
+        }
+      }
+    },
     "TSV": {
       "extractionState": "manual",
       "localizations": {
@@ -21407,17 +21484,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traduci in"
-          }
-        }
-      }
-    },
-    "Translate the captions into English as they appear.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduce i sottotitoli in inglese mentre compaiono."
           }
         }
       }

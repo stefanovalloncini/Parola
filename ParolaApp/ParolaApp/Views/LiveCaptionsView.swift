@@ -14,6 +14,13 @@ struct LiveCaptionsView: View {
     var body: some View {
         VStack(spacing: DS.Spacing.small) {
             HStack {
+                if let note = controller.translationNote {
+                    Text(note)
+                        .font(DS.Font.caption)
+                        .foregroundStyle(Color.white.opacity(0.5))
+                        .lineLimit(1)
+                        .axLeaf("Label.TranslationNote")
+                }
                 Spacer(minLength: 0)
                 LiveCaptionsChip(controller: controller)
             }
@@ -179,13 +186,13 @@ struct LiveCaptionsChip: View {
     private static let inset: CGFloat = 9
 
     var body: some View {
-        let translating = controller.translateToEnglish
+        let translating = controller.translateTarget != .off
         HStack(spacing: 6) {
             Image(systemName: translating ? "character.bubble" : Self.symbol(for: controller.source))
                 .font(DS.Font.caption)
             Group {
-                if translating {
-                    Text("Translate")
+                if let name = targetName {
+                    Text(verbatim: name)
                 } else {
                     sourceName
                 }
@@ -201,6 +208,14 @@ struct LiveCaptionsChip: View {
         .padding(.horizontal, Self.inset)
         .frame(height: 20)
         .background(Capsule().fill(chipFill(translating: translating)))
+    }
+
+    private var targetName: String? {
+        switch controller.translateTarget {
+        case .off: nil
+        case .whisperEnglish: SupportedLanguages.displayName(for: "en")
+        case .language(let code): SupportedLanguages.displayName(for: code)
+        }
     }
 
     @ViewBuilder

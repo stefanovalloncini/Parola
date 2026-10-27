@@ -47,6 +47,11 @@ final class AppleTranslator: TranscriptTranslating {
     func cancel() {
         session.cancel()
     }
+
+    /// Asks the system to download the pair this session is for, showing its own sheet.
+    func prepare() async throws {
+        try await session.prepareTranslation()
+    }
 }
 
 /// Test-mode translator. Never touches the Translation framework, so a sandbox run and the test

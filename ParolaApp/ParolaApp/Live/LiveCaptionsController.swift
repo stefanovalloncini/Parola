@@ -20,7 +20,10 @@ final class LiveCaptionsController {
     private(set) var isActive: Bool = false
     private(set) var hasHistory: Bool = false
     private(set) var isPanelShown = false
-    var translateToEnglish: Bool = false
+    /// What the captions are translated into. Whisper's own translate restarts the session; any other language is applied to the lines as they confirm.
+    private(set) var translateTarget: CaptionTranslateTarget = .off
+    /// One quiet line for the panel when a line couldn't be translated; the next one that is clears it.
+    private(set) var translationNote: String?
     /// What the panel's chip names: the session's source, or the one picked since while captions are off.
     private(set) var source: CaptionSource = .microphone(deviceUID: nil)
     /// The privacy pane a failed session needs opened, when its reason is a missing permission.
@@ -42,6 +45,9 @@ final class LiveCaptionsController {
     @ObservationIgnored var postProcessorProvider: (@MainActor () -> TranscriptPostProcessor)?
     @ObservationIgnored private var tidier = LiveLineTidier(language: nil)
     @ObservationIgnored var unavailableReason: (@MainActor () -> String?)?
+    /// The translator for a source and target language, or nil when this Mac can't run that pair.
+    @ObservationIgnored var translatorProvider: (@Sendable (_ source: String, _ target: String) async -> (any TranscriptTranslating)?)?
+    @ObservationIgnored private var lineTranslator: CaptionLineTranslator?
 
     init(showsPanel: Bool = true) {
         self.showsPanel = showsPanel
@@ -70,11 +76,18 @@ final class LiveCaptionsController {
         await restart {}
     }
 
-    func setTranslate(_ enabled: Bool) async {
-        guard translateToEnglish != enabled else { return }
-        translateToEnglish = enabled
+    func setTarget(_ target: CaptionTranslateTarget) async {
+        guard translateTarget != target else { return }
+        let restartsSession = translateTarget.isWhisperTranslate != target.isWhisperTranslate
+        translateTarget = target
+        translationNote = nil
         guard state.isActive else { return }
-        await restart {}
+        if restartsSession {
+            await restart {}
+        } else {
+            await settleTranslation()
+            beginTranslating(options: lastOptions)
+        }
     }
 
     /// After a short sleep: the captions start again on their last options and source, with the lines they had.
@@ -98,7 +111,7 @@ final class LiveCaptionsController {
 
     private func optionsWithTranslate(_ options: TranscriptionOptions) -> TranscriptionOptions {
         var copy = options
-        copy.task = translateToEnglish ? .translate : .transcribe
+        copy.task = translateTarget.isWhisperTranslate ? .translate : .transcribe
         return copy
     }
 
@@ -108,9 +121,11 @@ final class LiveCaptionsController {
         self.source = source
         failurePermission = nil
         state.reset()
+        translationNote = nil
         tidier = LiveLineTidier(language: options.language, postProcessor: postProcessorProvider?() ?? .orthographyOnly)
         state.isActive = true
         state.isLoading = true
+        beginTranslating(options: options)
 
         let s = StreamingTranscriberFactory.make(source: source, purpose: .captions, model: options.model)
         session = s
@@ -148,6 +163,7 @@ final class LiveCaptionsController {
         consumer?.cancel()
         await consumer?.value
         consumer = nil
+        await settleTranslation()
         state.partial = ""
         hideWindow()
     }
@@ -157,7 +173,11 @@ final class LiveCaptionsController {
         case .partial(let text) where tidier.dropsWholeLine(text):
             state.apply(.partial(text: ""))
         case .confirmed(let segment):
+            let before = state.history.count
             state.confirm(segment, printing: tidier.tidy(segment))
+            if state.history.count > before, let line = state.history.last {
+                lineTranslator?.enqueue(index: state.history.count - 1, text: line)
+            }
         default:
             state.apply(event)
         }
@@ -169,6 +189,40 @@ final class LiveCaptionsController {
             consumer?.cancel()
             consumer = nil
         }
+    }
+
+    /// Lines are translated once each, in order, as they confirm; a session already running keeps the lines it has.
+    private func beginTranslating(options: TranscriptionOptions?) {
+        lineTranslator?.cancel()
+        lineTranslator = nil
+        guard let code = translateTarget.appleLanguage, let provider = translatorProvider,
+              let source = SpokenLanguage.realCode(options?.language)?.lowercased() else { return }
+        lineTranslator = CaptionLineTranslator(
+            source: source,
+            target: code,
+            makeTranslator: { await provider(source, code) },
+            report: { [weak self] outcome in self?.landTranslation(outcome, target: code) }
+        )
+    }
+
+    private func landTranslation(_ outcome: CaptionLineTranslator.Outcome, target: String) {
+        switch outcome {
+        case .translated(let line, let text):
+            state.applyTranslation(text, toLine: line.index)
+            translationNote = nil
+        case .failed:
+            translationNote = String(localized: "Couldn't translate a line.")
+        case .unavailable:
+            translationNote = String(localized: "\(SupportedLanguages.displayName(for: target)) isn't installed on this Mac.")
+        }
+    }
+
+    /// Gives the lines still being translated a moment to land, so a stop doesn't drop the last ones.
+    private func settleTranslation() async {
+        guard let translator = lineTranslator else { return }
+        lineTranslator = nil
+        let finished = await AsyncTimeout.run(.seconds(2)) { await translator.finish() }
+        if finished == nil { translator.cancel() }
     }
 
     private func handleError(_ message: String) {

@@ -596,6 +596,7 @@ final class ParolaAutomationServer {
             "isRunningPrompt": .bool(model.isRunningPrompt),
             "youtubeSheetOpen": .bool(model.youtubeSheetOpen),
             "liveCaptionsActive": .bool(model.liveCaptions?.isActive ?? false),
+            "liveCaptionsTranslateTarget": .string(model.liveCaptionsTranslateTarget),
             "batchJobCount": .int(model.batchJobs.count),
             "burn": Self.burnState(model.burnJob),
             "exportNotice": Self.exportNoticeState(model.exportNotice),

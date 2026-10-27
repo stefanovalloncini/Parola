@@ -34,14 +34,22 @@ struct LiveCaptionsPane: View {
                     .disabled(!liveCaptions.isActive && model.liveCaptionsUnavailableReason != nil)
                     .axLeaf("LiveCaptions.Button.StartStop")
                 }
-                SettingRow("Translate to English",
-                           description: "Translate the captions into English as they appear.") {
-                    Toggle("", isOn: $model.liveCaptionsTranslate)
-                        .labelsHidden()
-                        .axLeaf("LiveCaptions.Toggle.Translate")
+                SettingRow("Translate to", descriptionVerbatim: translateDescription) {
+                    Picker("", selection: translateBinding) {
+                        CaptionTranslateChoices(model: model)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(minWidth: 220, alignment: .trailing)
+                    .disabled(model.captionTranslateDownload != nil)
+                    .axLeaf("LiveCaptions.Picker.TranslateTo")
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                    if let note = model.captionTranslateNote {
+                        SettingsWarning(note)
+                            .axLeaf("LiveCaptions.Label.TranslateNote")
+                    }
                     if let warning = model.translateMismatchWarning {
                         SettingsWarning(warning)
                             .axLeaf("LiveCaptions.Label.TranslateWarning")
@@ -54,6 +62,24 @@ struct LiveCaptionsPane: View {
             ResetPaneButton(scope: .liveCaptions)
         }
         .onAppear { model.capturePermissions.refresh() }
+        .task { await model.refreshCaptionTranslateLanguages() }
+    }
+
+    private var translateBinding: Binding<String> {
+        Binding(
+            get: { model.shownLiveCaptionsTranslateTarget },
+            set: { raw in Task { await model.chooseLiveCaptionsTranslateTarget(raw) } }
+        )
+    }
+
+    private var translateDescription: String {
+        if let code = model.captionTranslateDownload {
+            return String(localized: "Downloading \(SupportedLanguages.displayName(for: code))…")
+        }
+        if model.captionSourceLanguage == nil {
+            return String(localized: "Set the spoken language, instead of Auto-detect, to translate into more than English.")
+        }
+        return String(localized: "Each line is translated into this language as it's confirmed, on your Mac.")
     }
 
     /// The one privacy permission a source needs; the microphone's lives in its own pane.
