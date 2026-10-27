@@ -82,7 +82,14 @@ struct LanguageModelSelectionTests {
         #expect(LanguageModelProviderChoice.ollama(endpoint: URL(string: "http://[::1]:11434")!, model: "m").isRemote == false)
         #expect(LanguageModelProviderChoice.ollama(endpoint: URL(string: "http://ai.example.com")!, model: "m").isRemote)
         #expect(LanguageModelProviderChoice.cloud(provider: .openAI, model: "gpt-4o-mini").isRemote)
-        #expect(LanguageModelProviderChoice.custom(baseURL: URL(string: "http://127.0.0.1:8080/v1")!, model: "m").isRemote)
+        #expect(LanguageModelProviderChoice.custom(baseURL: URL(string: "https://llm.example.com/v1")!, model: "m").isRemote)
+    }
+
+    @Test("a custom endpoint on this Mac is not remote, as Ollama's isn't")
+    func loopbackCustomIsLocal() {
+        for url in ["http://127.0.0.1:8080/v1", "http://localhost:1234/v1", "http://[::1]:1234/v1"] {
+            #expect(LanguageModelProviderChoice.custom(baseURL: URL(string: url)!, model: "m").isRemote == false)
+        }
     }
 
     // MARK: - Factory routing

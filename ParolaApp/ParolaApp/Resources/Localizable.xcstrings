@@ -1017,6 +1017,17 @@
         }
       }
     },
+    "Models on this server": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelli di questo server"
+          }
+        }
+      }
+    },
     "No app is using the microphone.": {
       "extractionState": "manual",
       "localizations": {
@@ -1068,6 +1079,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aprila per trascriverla."
+          }
+        }
+      }
+    },
+    "Optional for a server on this Mac. Stored in your keychain.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Facoltativa per un server su questo Mac. Finisce nel portachiavi."
           }
         }
       }

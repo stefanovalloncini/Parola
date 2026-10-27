@@ -58,6 +58,30 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
     }
 
     static let defaultOllamaEndpoint = URL(string: "http://127.0.0.1:11434")!
+
+    var preset: AIServicePreset? {
+        kind == .custom ? AIServicePreset.matching(endpoint) : nil
+    }
+
+    /// Where this row's key lives. A custom endpoint's is named for its host, so two services never
+    /// share one; Ollama on a machine you own asks for none.
+    var keySlot: CloudLLMProviderID? {
+        switch kind {
+        case .ollama: return nil
+        case .custom: return endpoint.flatMap { CloudLLMProviderID.customEndpoint(baseURL: $0) }
+        default: return kind.providerID
+        }
+    }
+
+    /// Whether a missing key is worth mentioning: a server on this Mac usually has none.
+    var wantsKey: Bool {
+        guard kind != .ollama else { return false }
+        guard kind == .custom, let endpoint else { return true }
+        return hasKey || !LanguageModelProviderChoice.isLoopback(endpoint)
+    }
+
+    /// The suffix of this row's accessibility identifiers: presets are told apart, since several rows share a kind.
+    var axSlug: String { preset?.rawValue ?? kind.rawValue }
 }
 
 extension AIServiceConfig.Kind {
@@ -70,11 +94,6 @@ extension AIServiceConfig.Kind {
         case .custom: return .custom
         case .ollama: return nil
         }
-    }
-
-    /// Where this kind's key lives. Ollama on a machine you own asks for none.
-    var keyProviderID: CloudLLMProviderID? {
-        self == .ollama ? nil : providerID
     }
 
     var info: CloudLLMProviderInfo? {
@@ -136,10 +155,18 @@ extension AppModel {
         let store = apiKeyStore
         let services = aiServices
         Task { [weak self] in
+            await Self.adoptSharedCustomKey(for: services, in: store)
             var found: [UUID: Bool] = [:]
             for service in services {
-                guard let provider = service.kind.keyProviderID else { continue }
-                let key = try? await store.get(for: provider)
+                guard service.keySlot != nil else { continue }
+                let key: String?
+                if service.kind == .custom, let endpoint = service.endpoint {
+                    key = try? await store.customEndpointKey(for: endpoint)
+                } else if let slot = service.keySlot {
+                    key = try? await store.get(for: slot)
+                } else {
+                    key = nil
+                }
                 found[service.id] = !(key ?? "").isEmpty
             }
             guard let self else { return }
@@ -151,6 +178,24 @@ extension AppModel {
             guard updated != self.aiServices else { return }
             self.setAIServices(updated)
         }
+    }
+
+    /// Before keys were kept per host, every custom endpoint read one shared key. Each existing custom
+    /// row takes its own copy and the shared slot goes, so a service added later on another host
+    /// can't be sent a key that was typed for this one.
+    static func adoptSharedCustomKey(for services: [AIServiceConfig], in store: any APIKeyStore) async {
+        guard let shared = try? await store.get(for: .custom), !shared.isEmpty else { return }
+        var adopted = true
+        for service in services where service.kind == .custom {
+            guard let endpoint = service.endpoint, let slot = CloudLLMProviderID.customEndpoint(baseURL: endpoint) else { continue }
+            if let own = try? await store.get(for: slot), !own.isEmpty { continue }
+            do {
+                try await store.set(shared, for: slot)
+            } catch {
+                adopted = false
+            }
+        }
+        if adopted { try? await store.set(nil, for: .custom) }
     }
 
     // MARK: - The service list
@@ -182,23 +227,30 @@ extension AppModel {
     }
 
     /// Removing a service leaves its selections stored; they resolve back to the on-device model.
-    /// The key goes with the last row of its kind: nothing else can reach it once the row is gone.
+    /// The key goes with the last row that can reach it: the last of its kind, or the last on its host.
     func removeAIService(id: UUID) {
         let removed = aiService(id: id)
         setAIServices(aiServices.filter { $0.id != id })
-        guard let removed, let provider = removed.kind.keyProviderID,
-              !aiServices.contains(where: { $0.kind == removed.kind }) else { return }
-        Task { [apiKeyStore] in try? await apiKeyStore.set(nil, for: provider) }
+        guard let removed, let slot = removed.keySlot,
+              !aiServices.contains(where: { $0.keySlot == slot }) else { return }
+        var slots = [slot]
+        if removed.kind == .custom, !aiServices.contains(where: { $0.kind == .custom }) {
+            slots.append(.custom)
+        }
+        Task { [apiKeyStore, slots] in
+            for slot in slots { try? await apiKeyStore.set(nil, for: slot) }
+        }
     }
 
-    /// Deletes every configured kind's stored key. The pane reset and the full reset call this
+    /// Deletes every configured service's stored key. The pane reset and the full reset call this
     /// before they clear the rows, which are the only thing naming the keys.
     func forgetAIServiceKeys() {
-        let providers = Set(aiServices.compactMap { $0.kind.keyProviderID })
-        guard !providers.isEmpty else { return }
-        Task { [apiKeyStore] in
-            for provider in providers {
-                try? await apiKeyStore.set(nil, for: provider)
+        var slots = Set(aiServices.compactMap(\.keySlot))
+        if aiServices.contains(where: { $0.kind == .custom }) { slots.insert(.custom) }
+        guard !slots.isEmpty else { return }
+        Task { [apiKeyStore, slots] in
+            for slot in slots {
+                try? await apiKeyStore.set(nil, for: slot)
             }
         }
     }
@@ -379,24 +431,30 @@ extension AppModel {
         allowsRemoteAIServices ? AIServiceConfig.Kind.allCases : [.ollama]
     }
 
+    var addableAIServicePresets: [AIServicePreset] {
+        allowsRemoteAIServices ? AIServicePreset.allCases : AIServicePreset.allCases.filter(\.isLocal)
+    }
+
     // MARK: - Saving a service
 
     /// The one way the editor saves: the key goes to the key store, the row to the list, and the
     /// row's key status is set from what was actually written.
     func saveAIService(_ service: AIServiceConfig, apiKey: String?) async {
         var saved = service
-        if let provider = service.kind.keyProviderID {
+        if let slot = service.keySlot {
             let trimmed = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let trimmed, !trimmed.isEmpty {
                 do {
-                    try await apiKeyStore.set(trimmed, for: provider)
+                    try await apiKeyStore.set(trimmed, for: slot)
                     saved.hasKey = true
                 } catch {
                     ParolaLog.error(.ai, "API key could not be saved", [.error: .error(error)])
                     saved.hasKey = false
                 }
+            } else if service.kind == .custom, let endpoint = service.endpoint {
+                saved.hasKey = (try? await apiKeyStore.customEndpointKey(for: endpoint)).map { !$0.isEmpty } ?? false
             } else {
-                saved.hasKey = (try? await apiKeyStore.get(for: provider)).map { !$0.isEmpty } ?? false
+                saved.hasKey = (try? await apiKeyStore.get(for: slot)).map { !$0.isEmpty } ?? false
             }
         }
         updateAIService(saved)
@@ -432,8 +490,8 @@ extension AppModel {
         }
         let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         let keyStore: (any APIKeyStore)? = {
-            guard let trimmedKey, !trimmedKey.isEmpty, let provider = service.kind.keyProviderID else { return nil }
-            return InMemoryAPIKeyStore(keys: [provider: trimmedKey])
+            guard let trimmedKey, !trimmedKey.isEmpty, let slot = service.keySlot else { return nil }
+            return InMemoryAPIKeyStore(keys: [slot: trimmedKey])
         }()
         let choice = service.choice
         var outcome: AITestOutcome?

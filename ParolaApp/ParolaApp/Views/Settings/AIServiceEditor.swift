@@ -8,6 +8,7 @@ struct AIServiceEditor: View {
     @State private var endpointText: String
     @State private var ollamaModels: [String] = []
     @State private var ollamaReachable = true
+    @State private var serverModels: [String] = []
     @State private var result: AIServiceTestResult?
     @State private var isTesting = false
     private let isNew: Bool
@@ -29,12 +30,12 @@ struct AIServiceEditor: View {
 
     var body: some View {
         SheetFrame(
-            titleVerbatim: service.kind.displayName,
+            titleVerbatim: service.preset?.name ?? service.kind.displayName,
             onClose: onCancel
         ) {
             Form {
                 detailsSection
-                if service.kind.keyProviderID != nil { keySection }
+                if service.kind != .ollama { keySection }
                 testSection
             }
             .formStyle(.grouped)
@@ -55,6 +56,7 @@ struct AIServiceEditor: View {
         .sheetSize(width: 560, minHeight: 380, maxHeight: 620)
         .footerHasCancel()
         .task(id: endpointText) { await reloadOllamaModels() }
+        .task(id: ServerModelsTrigger(endpoint: endpointText, key: apiKey)) { await reloadServerModels() }
     }
 
     // MARK: - Sections
@@ -96,12 +98,38 @@ struct AIServiceEditor: View {
             .frame(width: 240, alignment: .trailing)
             .axLeaf("AIServices.Picker.OllamaModel")
         } else {
-            TextField("", text: $service.model, prompt: Text(verbatim: service.kind.defaultModel))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 240)
-                .axLeaf("AIServices.TextField.Model")
+            HStack(spacing: 4) {
+                TextField("", text: $service.model, prompt: Text(verbatim: service.kind.defaultModel))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: serverModels.isEmpty ? 240 : 208)
+                    .axLeaf("AIServices.TextField.Model")
+                if !serverModels.isEmpty { serverModelsMenu }
+            }
         }
+    }
+
+    private var serverModelsMenu: some View {
+        Menu {
+            Picker("Models on this server", selection: $service.model) {
+                ForEach(serverModels, id: \.self) { name in
+                    Text(verbatim: name).tag(name)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: "chevron.up.chevron.down")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Models on this server")
+        .axLeaf("AIServices.Menu.Models")
+    }
+
+    private struct ServerModelsTrigger: Hashable {
+        let endpoint: String
+        let key: String
     }
 
     private var keySection: some View {
@@ -154,6 +182,10 @@ struct AIServiceEditor: View {
     }
 
     private var keyHelp: String {
+        if service.kind == .custom, !service.hasKey, let endpoint = parsedEndpoint,
+           LanguageModelProviderChoice.isLoopback(endpoint) {
+            return String(localized: "Optional for a server on this Mac. Stored in your keychain.")
+        }
         guard service.hasKey else { return String(localized: "Stored in your keychain, never in the settings file.") }
         return String(localized: "Key saved. Type a new one to replace it.")
     }
@@ -217,6 +249,31 @@ struct AIServiceEditor: View {
         }
     }
 
+    /// Hosted servers are only asked with the user's own key, typed here or already saved; a server
+    /// on this Mac needs none. Test mode never reaches out.
+    private func reloadServerModels(settle: Duration = .milliseconds(600)) async {
+        guard service.kind == .custom, model.mode != .test, let endpoint = parsedEndpoint else {
+            serverModels = []
+            return
+        }
+        if settle > .zero {
+            try? await Task.sleep(for: settle)
+            guard !Task.isCancelled else { return }
+        }
+        guard let key = await keyForListing(endpoint) else {
+            serverModels = []
+            return
+        }
+        serverModels = (try? await OpenAICompatibleCatalog.models(baseURL: endpoint, apiKey: key)) ?? []
+    }
+
+    private func keyForListing(_ endpoint: URL) async -> String? {
+        let typed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return typed }
+        if let saved = try? await model.apiKeyStore.customEndpointKey(for: endpoint), !saved.isEmpty { return saved }
+        return LanguageModelProviderChoice.isLoopback(endpoint) ? "" : nil
+    }
+
     private func runTest() {
         isTesting = true
         let candidate = saved()
@@ -224,6 +281,7 @@ struct AIServiceEditor: View {
         Task {
             result = await model.testAIService(candidate, apiKey: key)
             isTesting = false
+            await reloadServerModels(settle: .zero)
         }
     }
 }

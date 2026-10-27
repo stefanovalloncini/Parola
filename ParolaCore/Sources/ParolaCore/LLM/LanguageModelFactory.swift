@@ -95,7 +95,7 @@ public enum LanguageModelFactory {
     }
 
     /// An OpenAI-compatible server the user runs or pays for themselves. Its key, when it wants one,
-    /// lives under ``CloudLLMProviderID/custom``.
+    /// lives under its host's slot (see ``CloudLLMProviderID/customEndpoint(baseURL:)``).
     public static func makeCustomEndpoint(
         baseURL: URL,
         model: String,
@@ -107,10 +107,10 @@ public enum LanguageModelFactory {
         if let mock = await MockLanguageModelStore.shared.resolve(for: .custom) {
             return await MockLanguageModelStore.shared.model(for: .custom, response: mock, clock: clock)
         }
-        if managed.disableCloudLLM {
+        if managed.disableCloudLLM && LanguageModelProviderChoice.custom(baseURL: baseURL, model: model).isRemote {
             throw CloudLLMError.disabledByPolicy
         }
-        let key = try await keyStore.get(for: .custom)
+        let key = try await keyStore.customEndpointKey(for: baseURL)
         return CloudLanguageModel(
             openAICompatibleBaseURL: baseURL,
             model: model,

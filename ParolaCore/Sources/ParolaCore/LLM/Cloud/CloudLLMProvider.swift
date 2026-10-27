@@ -10,9 +10,16 @@ public struct CloudLLMProviderID: RawRepresentable, Hashable, Sendable, Codable,
     public static let anthropic = CloudLLMProviderID("anthropic")
     public static let groq = CloudLLMProviderID("groq")
     public static let cerebras = CloudLLMProviderID("cerebras")
-    /// The one user-supplied OpenAI-compatible endpoint per install; it has no built-in URL, so it
-    /// stays out of `allKnown` and only names the keychain slot its key lives in.
+    /// The shared key slot every user-supplied OpenAI-compatible endpoint used before keys were
+    /// kept per host. It has no built-in URL, so it stays out of `allKnown`.
     public static let custom = CloudLLMProviderID("custom")
+
+    /// The key slot for the OpenAI-compatible server at `baseURL`: one per host, so two services
+    /// never share a key. Nil when the URL has no host.
+    public static func customEndpoint(baseURL: URL) -> CloudLLMProviderID? {
+        guard let host = baseURL.host()?.lowercased(), !host.isEmpty else { return nil }
+        return CloudLLMProviderID("custom.\(host)")
+    }
 
     public static let allKnown: [CloudLLMProviderID] = [.openAI, .anthropic, .groq, .cerebras]
 }

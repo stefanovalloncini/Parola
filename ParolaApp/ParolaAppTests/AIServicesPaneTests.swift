@@ -263,4 +263,105 @@ struct AIServicesPaneTests {
         #expect(model.addableAIServiceKinds == [.ollama])
         #expect(model.resolvedLanguageModelChoice(for: .chat) == .onDevice)
     }
+
+    // MARK: - Keys per host
+
+    private func preset(_ preset: AIServicePreset, model name: String = "m") -> AIServiceConfig {
+        var service = preset.makeService()
+        service.model = name
+        return service
+    }
+
+    @Test("two custom services on different hosts keep two keys, and the settings hold neither")
+    func keysPerHost() async throws {
+        let defaults = temporaryDefaults()
+        let keyStore = InMemoryAPIKeyStore()
+        let model = makeModel(defaults: defaults, keyStore: keyStore)
+
+        await model.saveAIService(preset(.mistral), apiKey: "mistral-secret")
+        await model.saveAIService(preset(.deepSeek), apiKey: "deepseek-secret")
+
+        let mistral = try #require(AIServicePreset.mistral.makeService().keySlot)
+        let deepSeek = try #require(AIServicePreset.deepSeek.makeService().keySlot)
+        #expect(mistral != deepSeek)
+        #expect(try await keyStore.get(for: mistral) == "mistral-secret")
+        #expect(try await keyStore.get(for: deepSeek) == "deepseek-secret")
+        #expect(model.aiServices.allSatisfy { $0.hasKey })
+        let stored = String(decoding: try #require(defaults.data(forKey: "aiServices")), as: UTF8.self)
+        #expect(!stored.contains("mistral-secret") && !stored.contains("deepseek-secret"))
+    }
+
+    @Test("removing the last row on a host deletes that host's key and no other")
+    func removingTheLastRowOnAHostDeletesItsKey() async throws {
+        let keyStore = InMemoryAPIKeyStore()
+        let model = makeModel(defaults: temporaryDefaults(), keyStore: keyStore)
+        var second = preset(.mistral, model: "large")
+        second.id = UUID()
+
+        await model.saveAIService(preset(.mistral), apiKey: "mistral-secret")
+        await model.saveAIService(preset(.deepSeek), apiKey: "deepseek-secret")
+        model.setAIServices(model.aiServices + [second])
+        let mistralRows = model.aiServices.filter { $0.preset == .mistral }
+        let mistralSlot = try #require(mistralRows.first?.keySlot)
+        let deepSeekSlot = try #require(model.aiServices.first { $0.preset == .deepSeek }?.keySlot)
+
+        model.removeAIService(id: mistralRows[0].id)
+        await settle()
+        #expect(try await keyStore.get(for: mistralSlot) == "mistral-secret")
+
+        model.removeAIService(id: mistralRows[1].id)
+        let mistralKeyCleared = await waitUntil { (try? await keyStore.get(for: mistralSlot)) == .some(nil) }
+        #expect(mistralKeyCleared)
+        #expect(try await keyStore.get(for: deepSeekSlot) == "deepseek-secret")
+    }
+
+    @Test("resetting deletes the key of every host")
+    func resettingDeletesEveryHostKey() async throws {
+        let keyStore = InMemoryAPIKeyStore()
+        let model = makeModel(defaults: temporaryDefaults(), keyStore: keyStore)
+        await model.saveAIService(preset(.mistral), apiKey: "mistral-secret")
+        await model.saveAIService(preset(.xAI), apiKey: "xai-secret")
+        let slots = try model.aiServices.map { try #require($0.keySlot) }
+
+        model.forgetAIServiceKeys()
+
+        for slot in slots {
+            let cleared = await waitUntil { (try? await keyStore.get(for: slot)) == .some(nil) }
+            #expect(cleared)
+        }
+    }
+
+    @Test("a key stored before keys were per host moves to its own row's host, and no later service can read it")
+    func sharedKeyStaysWithItsRow() async throws {
+        let keyStore = InMemoryAPIKeyStore(keys: [.custom: "old-shared-key"])
+        let defaults = temporaryDefaults()
+        let legacy = AIServiceConfig(
+            kind: .custom, name: "Work gateway", endpoint: URL(string: "https://gateway.example.com/v1")!, model: "m"
+        )
+        let seeded = makeModel(defaults: defaults, keyStore: keyStore)
+        seeded.setAIServices([legacy])
+
+        let model = makeModel(defaults: defaults, keyStore: keyStore)
+        let legacyKeyAdopted = await waitUntil { (try? await keyStore.get(for: .custom)) == .some(nil) }
+        #expect(legacyKeyAdopted)
+
+        let gatewaySlot = try #require(legacy.keySlot)
+        #expect(try await keyStore.get(for: gatewaySlot) == "old-shared-key")
+        let mistral = preset(.mistral).endpoint!
+        #expect(try await keyStore.customEndpointKey(for: mistral) == nil)
+        #expect(model.aiServices.first?.hasKey == true)
+    }
+
+    @Test("a local custom endpoint is not remote and needs no notice; a hosted preset does")
+    func localPresetNeedsNoNotice() throws {
+        let model = makeModel(defaults: temporaryDefaults())
+        let local = preset(.lmStudio)
+        let hosted = preset(.mistral)
+
+        #expect(local.choice.isRemote == false)
+        #expect(model.needsRemoteAIAcknowledgement(for: local.choice) == false)
+        #expect(model.needsRemoteAIAcknowledgement(for: hosted.choice))
+        #expect(local.preset == .lmStudio)
+        #expect(hosted.preset == .mistral)
+    }
 }

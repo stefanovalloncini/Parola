@@ -21,8 +21,9 @@ public enum LanguageModelProviderChoice: Codable, Hashable, Sendable {
     public var isRemote: Bool {
         switch self {
         case .onDevice: return false
-        case .cloud, .custom: return true
+        case .cloud: return true
         case .ollama(let endpoint, _): return !Self.isLoopback(endpoint)
+        case .custom(let baseURL, _): return !Self.isLoopback(baseURL)
         }
     }
 

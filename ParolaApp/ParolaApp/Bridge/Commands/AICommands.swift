@@ -116,9 +116,9 @@ extension ParolaAutomationServer {
             guard case .object(let fields) = value,
                   case .string(let key)? = fields["apiKey"],
                   !key.isEmpty,
-                  let provider = service.kind.keyProviderID
+                  let slot = service.keySlot
             else { continue }
-            try? await model.apiKeyStore.set(key, for: provider)
+            try? await model.apiKeyStore.set(key, for: slot)
             written.insert(service.id)
         }
         guard !written.isEmpty else { return }

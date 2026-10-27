@@ -140,20 +140,58 @@ struct AIServicesPane: View {
     }
 
     private var addMenuItems: some View {
-        ForEach(model.addableAIServiceKinds, id: \.self) { kind in
-            Button { add(kind) } label: {
-                Label(kind.displayName, systemImage: configured(kind) == nil ? kind.symbol : "checkmark")
-                    .labelStyle(.titleAndIcon)
-            }
-            .axLeaf("AIServices.Add.\(kind.rawValue)")
+        Group {
+            ForEach(hostedKinds, id: \.self) { kind in kindButton(kind) }
+            ForEach(model.addableAIServicePresets.filter { !$0.isLocal }, id: \.self) { preset in presetButton(preset) }
+            Divider()
+            ForEach(localKinds, id: \.self) { kind in kindButton(kind) }
+            ForEach(model.addableAIServicePresets.filter(\.isLocal), id: \.self) { preset in presetButton(preset) }
+            ForEach(customKinds, id: \.self) { kind in kindButton(kind) }
         }
     }
 
-    private func configured(_ kind: AIServiceConfig.Kind) -> AIServiceConfig? {
-        model.listedAIServices.first { $0.kind == kind }
+    private var hostedKinds: [AIServiceConfig.Kind] {
+        model.addableAIServiceKinds.filter { [.openAI, .anthropic, .groq, .cerebras].contains($0) }
     }
 
-    /// One service per kind: a tile whose kind is already configured opens that row instead of
+    private var localKinds: [AIServiceConfig.Kind] {
+        model.addableAIServiceKinds.filter { $0 == .ollama }
+    }
+
+    private var customKinds: [AIServiceConfig.Kind] {
+        model.addableAIServiceKinds.filter { $0 == .custom }
+    }
+
+    private func kindButton(_ kind: AIServiceConfig.Kind) -> some View {
+        Button { add(kind) } label: {
+            Label(kind.displayName, systemImage: configured(kind) == nil ? kind.symbol : "checkmark")
+                .labelStyle(.titleAndIcon)
+        }
+        .axLeaf("AIServices.Add.\(kind.rawValue)")
+    }
+
+    private func presetButton(_ preset: AIServicePreset) -> some View {
+        Button { add(preset) } label: {
+            Label {
+                Text(verbatim: preset.name)
+            } icon: {
+                Image(systemName: configured(preset) == nil ? preset.symbol : "checkmark")
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        .axLeaf("AIServices.Add.\(preset.rawValue)")
+    }
+
+    /// A kind's own row. A custom endpoint's row is the one no preset claims.
+    private func configured(_ kind: AIServiceConfig.Kind) -> AIServiceConfig? {
+        model.listedAIServices.first { $0.kind == kind && $0.preset == nil }
+    }
+
+    private func configured(_ preset: AIServicePreset) -> AIServiceConfig? {
+        model.listedAIServices.first { $0.preset == preset }
+    }
+
+    /// One service per tile: a tile whose service is already configured opens that row instead of
     /// adding a second one.
     private func add(_ kind: AIServiceConfig.Kind) {
         if let existing = configured(kind) {
@@ -169,6 +207,14 @@ struct AIServicesPane: View {
             ),
             isNew: true
         )
+    }
+
+    private func add(_ preset: AIServicePreset) {
+        if let existing = configured(preset) {
+            editing = AIServiceDraft(service: existing, isNew: false)
+            return
+        }
+        editing = AIServiceDraft(service: preset.makeService(), isNew: true)
     }
 
     // MARK: - Use for
@@ -283,7 +329,7 @@ private struct AIServiceRow: View {
     }
 
     private func leaf(_ suffix: String) -> String {
-        "AIServices.Row.\(service.kind.rawValue).\(suffix)"
+        "AIServices.Row.\(service.axSlug).\(suffix)"
     }
 
     private var header: some View {
@@ -294,7 +340,7 @@ private struct AIServiceRow: View {
                 .opacity(isPaused ? 0.5 : 1)
                 // On the icon, not the row: an identifier on a container propagates to every
                 // control inside it, and each button here carries its own.
-                .axLeaf("AIServices.Row.\(service.kind.rawValue)")
+                .axLeaf("AIServices.Row.\(service.axSlug)")
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: service.name)
                     .font(DS.Font.bodyStrong)
@@ -326,7 +372,7 @@ private struct AIServiceRow: View {
         if service.kind.usesEndpoint, let endpoint = service.endpoint {
             parts.append(endpoint.absoluteString)
         }
-        if service.kind.keyProviderID != nil {
+        if service.wantsKey {
             parts.append(service.hasKey ? String(localized: "Key saved") : String(localized: "No key"))
         }
         return parts.joined(separator: " · ")
