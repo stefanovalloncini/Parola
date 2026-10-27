@@ -2,7 +2,7 @@ import SwiftUI
 import AVKit
 
 enum PlaybackSpeed {
-    static let all: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+    static let all: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 
     static func label(_ value: Double) -> String {
         value == value.rounded() ? "\(Int(value))×" : "\(value)×"

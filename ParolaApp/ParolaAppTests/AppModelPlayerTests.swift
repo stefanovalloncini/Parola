@@ -41,6 +41,15 @@ struct AppModelPlayerTests {
         #expect(player.defaultRate == 1.5)
     }
 
+    @Test("the speed list reaches 3x")
+    func speedListReachesThreeTimes() {
+        #expect(PlaybackSpeed.all.contains(2.5))
+        #expect(PlaybackSpeed.all.contains(3.0))
+        #expect(PlaybackSpeed.all == PlaybackSpeed.all.sorted())
+        #expect(PlaybackSpeed.label(2.5) == "2.5×")
+        #expect(PlaybackSpeed.label(3.0) == "3×")
+    }
+
     @Test("next and previous segment step from the playing one, and start over from the first")
     func segmentStepsFollowTheTranscript() {
         let model = makeModel()

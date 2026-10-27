@@ -44,6 +44,7 @@ final class TranscriptPlayback {
         tearDown()
         installedURL = url
         let player = AVPlayer(url: url)
+        player.currentItem?.audioTimePitchAlgorithm = .spectral
         player.defaultRate = Float(rate)
         self.player = player
         let interval = CMTime(seconds: 0.2, preferredTimescale: 600)
