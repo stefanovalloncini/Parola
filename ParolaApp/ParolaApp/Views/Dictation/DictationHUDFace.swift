@@ -8,6 +8,8 @@ enum DictationHUDPhase: Equatable {
     case downloading(Double)
     case failed(String)
     case copied(String)
+    case inserted
+    case nothingHeard
 }
 
 enum DictationHUDClock {
@@ -28,10 +30,12 @@ struct DictationHUDFace: View {
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onDismiss: (() -> Void)?
+    var onShowHistory: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var hoveringDot = false
+    @State private var checkDrawn = false
 
     private enum Layout {
         case nearField
@@ -49,7 +53,7 @@ struct DictationHUDFace: View {
     private var layout: Layout {
         switch style {
         case .overlay: .overlay
-        case .minimal: isOutcome ? .nearField : .dot
+        case .minimal: isOutcome || phase == .nothingHeard ? .nearField : .dot
         case .nearField, .notch: .nearField
         }
     }
@@ -93,7 +97,7 @@ struct DictationHUDFace: View {
 
     private var row: some View {
         HStack(spacing: 0) {
-            header(labelFont: DS.Font.bodyStrong, labelInk: .primary)
+            header(labelFont: DS.Font.bodyStrong, labelInk: phase == .nothingHeard ? .secondary : .primary)
         }
         .padding(.leading, isOverlay ? 18 : 14)
         .padding(.trailing, isOverlay ? 14 : DS.Spacing.snug)
@@ -192,6 +196,13 @@ struct DictationHUDFace: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+            if let onShowHistory {
+                Button("Show in History", action: onShowHistory)
+                    .buttonStyle(.plain)
+                    .font(DS.Font.caption.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .axLeaf("HUD.Button.ShowInHistory")
+            }
             control
         }
         .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
@@ -211,9 +222,19 @@ struct DictationHUDFace: View {
             ProgressView().controlSize(.small)
         case .downloading(let fraction):
             ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
-        case .failed, .copied:
+        case .inserted:
+            checkmark(size: 13)
+        case .failed, .copied, .nothingHeard:
             EmptyView()
         }
+    }
+
+    private func checkmark(size: CGFloat) -> some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(DS.Color.accentInk)
+            .symbolEffect(.drawOn, isActive: !checkDrawn && !reduceMotion)
+            .onAppear { checkDrawn = true }
     }
 
     private var meterView: some View {
@@ -238,6 +259,8 @@ struct DictationHUDFace: View {
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
         case .failed(let message), .copied(let message): message.isEmpty ? String(localized: "Failed") : message
+        case .inserted: String(localized: "Inserted")
+        case .nothingHeard: String(localized: "Nothing heard")
         }
     }
 
@@ -275,7 +298,7 @@ struct DictationHUDFace: View {
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel transcription", id: "HUD.Button.Cancel", action: onCancel) }
         case .failed, .copied:
             if let onDismiss { circle("xmark", size: 11, weight: .semibold, label: "Dismiss", id: "HUD.Button.Dismiss", action: onDismiss) }
-        case .ready, .downloading:
+        case .ready, .downloading, .inserted, .nothingHeard:
             EmptyView()
         }
     }
@@ -316,6 +339,8 @@ struct DictationHUDFace: View {
                 ProgressView().controlSize(.mini)
             case .downloading(let fraction):
                 ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.mini)
+            case .inserted:
+                checkmark(size: 13)
             default:
                 ring
                 Image(systemName: stops ? "stop.fill" : "mic.fill")

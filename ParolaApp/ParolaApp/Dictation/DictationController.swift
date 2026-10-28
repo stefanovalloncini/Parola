@@ -20,6 +20,14 @@ final class DictationController {
     }
     private(set) var recentDictation: String = ""
     private(set) var hudIsUp = false
+    private(set) var lastOutcome: DictationOutcome?
+    private(set) var lastRecordID: UUID?
+    private(set) var beat: DictationBeat?
+    @ObservationIgnored private var beatTask: Task<Void, Never>?
+
+    var failureIsOnClipboard: Bool {
+        if case .onClipboard? = lastOutcome { true } else { false }
+    }
 
     private(set) var modelDownloadProgress: Double? {
         didSet {
@@ -310,6 +318,7 @@ final class DictationController {
             dismissFailure()
             return
         case .idle:
+            endBeat()
             return
         }
         speak(String(localized: "Dictation cancelled"), .medium)
@@ -335,10 +344,13 @@ final class DictationController {
 
     /// A failed HUD is dismissed by Escape but never consumes it, so a sheet or field in Parola's own windows still gets it.
     func cancelByLocalEscape() -> Bool {
-        var isFailed = false
-        if case .failed = state { isFailed = true }
+        var passesThrough = false
+        switch state {
+        case .failed, .idle: passesThrough = true
+        default: break
+        }
         cancelDictation()
-        return !isFailed
+        return !passesThrough
     }
 
     static func isPlainEscape(_ event: NSEvent) -> Bool {
@@ -405,14 +417,20 @@ final class DictationController {
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
         guard generation == coordinatorGeneration else { return }
         let previous = self.state
-        if let line = Self.announcement(from: previous, to: state) { speak(line.text, line.priority) }
+        if case .idle = state {} else { dismissBeat() }
+        if let line = Self.announcement(from: previous, to: state) {
+            let onClipboard = failureIsOnClipboard && { if case .failed = state { true } else { false } }()
+            speak(line.text, onClipboard ? .medium : line.priority)
+        }
         self.state = state
         appModel?.dictationState = state
         modelDownloadProgress = nil
         switch state {
         case .idle:
             stopWatchingEscape()
-            hideHUD()
+            if previous != .idle, let next = DictationBeat(lastOutcome) { showBeat(next) } else { hideHUD() }
+            lastOutcome = nil
+            lastRecordID = nil
         case .listening:
             if previous != .listening { playSound(.start) }
             watchEscape()
@@ -424,17 +442,45 @@ final class DictationController {
             showHUD()
             stopLevelStream()
         case .failed(let message):
-            playSound(.failure)
+            let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message)
+            if !onClipboard { playSound(.failure) }
             watchEscape()
             showHUD()
             stopLevelStream()
             stopPartialStream()
-            if TextInsertionError.leavesTextOnClipboard(message) { dismissCopiedLater() }
+            if onClipboard { dismissCopiedLater() }
         }
     }
 
     func takeFinished(_ report: DictationTakeReport) {
-        appModel?.recordDictationTake(report)
+        lastOutcome = report.outcome
+        lastRecordID = appModel?.recordDictationTake(report)
+    }
+
+    private func showBeat(_ next: DictationBeat) {
+        beat = next
+        showHUD()
+        watchEscape()
+        if next == .nothingHeard { speak(String(localized: "Nothing heard"), .low) }
+        beatTask?.cancel()
+        beatTask = Task { [weak self] in
+            try? await Task.sleep(for: next.hold)
+            if !Task.isCancelled { self?.endBeat() }
+        }
+    }
+
+    private func dismissBeat() {
+        beatTask?.cancel()
+        beatTask = nil
+        beat = nil
+    }
+
+    private func endBeat() {
+        guard beat != nil else { return }
+        dismissBeat()
+        guard case .idle = state else { return }
+        stopWatchingEscape()
+        hideHUD()
     }
 
     /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
@@ -615,6 +661,9 @@ final class DictationController {
 
     private func hideHUD() {
         hudIsUp = false
+        beatTask?.cancel()
+        beatTask = nil
+        beat = nil
         hudRevealTask?.cancel()
         hudRevealTask = nil
         copiedDismissTask?.cancel()
@@ -673,5 +722,26 @@ private struct GatedTextInserter: TextInserter {
     func insert(_ text: String) async throws {
         guard gate.isOpen else { throw CancellationError() }
         try await base.insert(text)
+    }
+}
+
+/// What the HUD shows for a moment once a take has landed and nothing else is going on.
+enum DictationBeat: Equatable {
+    case inserted
+    case nothingHeard
+
+    init?(_ outcome: DictationOutcome?) {
+        switch outcome {
+        case .inserted?: self = .inserted
+        case .empty?: self = .nothingHeard
+        default: return nil
+        }
+    }
+
+    var hold: Duration {
+        switch self {
+        case .inserted: .milliseconds(500)
+        case .nothingHeard: .milliseconds(1_200)
+        }
     }
 }

@@ -124,6 +124,7 @@ final class MenuBarController: NSObject {
             _ = model.libraryVersion
             _ = model.dictationEnabled
             _ = model.dictationState
+            _ = model.dictationController.lastOutcome
             _ = model.dictationHistory.revision
             _ = model.dictationHistoryEnabled
             _ = model.libraryEntries
@@ -302,13 +303,13 @@ final class MenuBarController: NSObject {
         }
     }
 
-    static func symbolName(dictationEnabled: Bool, state: DictationCoordinator.State) -> String {
+    static func symbolName(dictationEnabled: Bool, state: DictationCoordinator.State, onClipboard: Bool = false) -> String {
         guard dictationEnabled else { return "waveform" }
         switch state {
         case .idle: return "mic"
         case .listening: return "mic.fill"
         case .transcribing: return "waveform"
-        case .failed: return "mic.slash"
+        case .failed: return onClipboard ? "mic" : "mic.slash"
         }
     }
 
@@ -333,7 +334,9 @@ final class MenuBarController: NSObject {
         }
         let dictationEnabled = model.dictationEnabled && model.features.isEnabled(.dictation)
         let icon = Icon(
-            symbol: Self.symbolName(dictationEnabled: dictationEnabled, state: model.dictationState),
+            symbol: Self.symbolName(
+                dictationEnabled: dictationEnabled, state: model.dictationState, onClipboard: model.dictationController.failureIsOnClipboard
+            ),
             cue: app,
             accent: app == nil ? nil : DS.theme.accentInk
         )

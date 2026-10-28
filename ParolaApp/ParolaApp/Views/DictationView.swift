@@ -25,7 +25,8 @@ struct DictationView: View {
             opacity: model.dictationHudOpacity,
             onStop: onStop,
             onCancel: cancelOffered ? onCancel : nil,
-            onDismiss: onDismiss
+            onDismiss: onDismiss,
+            onShowHistory: showInHistory
         )
         .padding(DS.Spacing.tight)
         .floatingFace(anchor: growthEdge)
@@ -39,12 +40,33 @@ struct DictationView: View {
     private var phase: DictationHUDPhase {
         if let progress = controller.modelDownloadProgress { return .downloading(progress) }
         switch state {
-        case .idle: return .ready
+        case .idle:
+            switch controller.beat {
+            case .inserted?: return .inserted
+            case .nothingHeard?: return .nothingHeard
+            case nil: return .ready
+            }
         case .listening: return .listening
         case .transcribing: return .transcribing
         case .failed(let message):
-            if TextInsertionError.leavesTextOnClipboard(message) { return .copied(message) }
+            if controller.failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) { return .copied(message) }
             return .failed(message.isEmpty ? String(localized: "Failed") : message)
+        }
+    }
+
+    /// Offered on the clipboard face, and on a failure whose take kept its audio.
+    private var showInHistory: (() -> Void)? {
+        guard model.dictationHistoryIsOn, let id = controller.lastRecordID else { return nil }
+        switch phase {
+        case .copied: break
+        case .failed:
+            let history = model.dictationHistory
+            guard history.audioPending.contains(id) || history.record(id: id)?.audioFileName != nil else { return nil }
+        default: return nil
+        }
+        return {
+            model.openDictationHistory(selecting: id)
+            model.bringMainWindowForward()
         }
     }
 
