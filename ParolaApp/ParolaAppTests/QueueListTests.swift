@@ -208,6 +208,62 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a move made while a job runs decides who goes next, and no file is lost or run twice", .timeLimit(.minutes(1)))
+        func moveDuringARunHolds() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                let log = MockTranscriberLog()
+                defer { Task { await gate.open() } }
+                await installMock(gate: gate, log: log)
+                let model = makeModel()
+                let files = try ["first", "second", "third", "fourth"].map(makeWAV)
+                defer { for file in files { try? FileManager.default.removeItem(at: file) } }
+
+                model.startBatch(urls: files)
+                let running = await waitUntil { model.batchJobs.first?.status == .transcribing }
+                #expect(running)
+                model.moveBatchJobsToTop([model.batchJobs[3].id])
+                model.deleteBatchJobs([model.batchJobs[2].id])
+                await gate.open()
+
+                let drained = await waitUntil { model.batchTask == nil && model.batchJobs.allSatisfy { $0.status == .done } }
+                let asked = await log.urls.map(\.lastPathComponent)
+                #expect(drained)
+                #expect(asked == [files[0], files[3], files[2]].map(\.lastPathComponent))
+                #expect(model.batchJobs.map(\.url) == [files[0], files[3], files[2]])
+                model.clearBatch()
+            }
+        }
+
+        @Test("Clear Finished leaves the running job running and the waiting one waiting", .timeLimit(.minutes(1)))
+        func clearFinishedLeavesTheRunGoing() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                let log = MockTranscriberLog()
+                defer { Task { await gate.open() } }
+                await installMock(gate: gate, log: log)
+                let model = makeModel()
+                let files = try ["first", "second"].map(makeWAV)
+                defer { for file in files { try? FileManager.default.removeItem(at: file) } }
+
+                model.startBatch(urls: files)
+                let running = await waitUntil { model.batchJobs.first?.status == .transcribing }
+                #expect(running)
+                model.batchJobs.append(BatchJob(url: URL(fileURLWithPath: "/tmp/QueueRunTests/old.wav"), status: .failed))
+
+                model.clearFinishedBatchJobs()
+
+                #expect(model.batchJobs.map(\.status) == [.transcribing, .pending])
+                #expect(model.batchTask != nil)
+                await gate.open()
+                let drained = await waitUntil { model.batchTask == nil && model.batchJobs.allSatisfy { $0.status == .done } }
+                let asked = await log.urls.map(\.lastPathComponent)
+                #expect(drained)
+                #expect(asked == files.map(\.lastPathComponent))
+                model.clearBatch()
+            }
+        }
+
         @Test("a job gone by the time its start arrives stops the run there, and the jobs still waiting go on", .timeLimit(.minutes(1)))
         func jobGoneAtItsStartLetsTheRestRun() async throws {
             try await withMocksCleared(.transcriber) {

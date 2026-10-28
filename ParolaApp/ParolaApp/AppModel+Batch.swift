@@ -193,6 +193,13 @@ extension AppModel {
         return job.status != .cancelled
     }
 
+    /// Asked as each job's turn comes: only the first waiting job in the list's order goes, so a move made while another job runs holds.
+    /// A waiting job turned down here stays pending, and the wave's closing `.finished` starts the next wave on it.
+    func batchJobIsNextToRun(_ id: BatchJob.ID) -> Bool {
+        guard batchJobIsStillQueued(id) else { return false }
+        return batchJobs.first { $0.status == .pending && !heldBatchJobIDs.contains($0.id) }?.id == id
+    }
+
     private func runBatchTask(jobs: [BatchJob]) {
         batchRunCancelled = false
         batchTask?.cancel()
@@ -200,7 +207,7 @@ extension AppModel {
         let opts = currentOptions
         batchTask = Task { @MainActor [weak self] in
             let events = await queue.process(jobs: jobs, options: opts) { [weak self] id in
-                await self?.batchJobIsStillQueued(id) ?? false
+                await self?.batchJobIsNextToRun(id) ?? false
             }
             for await event in events {
                 if Task.isCancelled { break }
@@ -510,6 +517,18 @@ extension AppModel {
             let job = batchJobs.remove(at: idx)
             batchJobs.insert(job, at: firstPending)
         }
+    }
+
+    /// The waiting ones among `ids` go first, in the order they already had; the running job and the finished ones stay where they are.
+    func moveBatchJobsToTop(_ ids: Set<BatchJob.ID>) {
+        let moving = batchJobs.filter { ids.contains($0.id) && $0.status == .pending }
+        guard let firstPending = batchJobs.firstIndex(where: { $0.status == .pending }), !moving.isEmpty else { return }
+        let movingIDs = Set(moving.map(\.id))
+        var jobs = batchJobs
+        jobs.removeAll { movingIDs.contains($0.id) }
+        jobs.insert(contentsOf: moving, at: firstPending)
+        guard jobs.map(\.id) != batchJobs.map(\.id) else { return }
+        batchJobs = jobs
     }
 
     func moveBatchJob(_ id: BatchJob.ID, before targetID: BatchJob.ID) {

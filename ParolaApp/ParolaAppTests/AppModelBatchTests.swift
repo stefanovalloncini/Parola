@@ -110,6 +110,25 @@ struct AppModelBatchTests {
         #expect(model.batchJobs.map(\.id) == [frozen.id, p1.id, p2.id])
     }
 
+    @Test("Move to Top sends the waiting rows first in their own order, and loses and repeats none")
+    func moveToTopKeepsEveryJob() {
+        let model = makeModel()
+        let done = Self.makeJob("done", status: .done)
+        let running = Self.makeJob("running", status: .transcribing)
+        let first = Self.makeJob("first")
+        let second = Self.makeJob("second")
+        let third = Self.makeJob("third")
+        model.batchJobs = [done, running, first, second, third]
+
+        model.moveBatchJobsToTop([third.id, second.id, done.id, running.id])
+
+        #expect(model.batchJobs.map(\.id) == [done.id, running.id, second.id, third.id, first.id])
+        #expect(model.batchJobs.map(\.status) == [.done, .transcribing, .pending, .pending, .pending])
+
+        model.moveBatchJobsToTop([second.id])
+        #expect(model.batchJobs.map(\.id) == [done.id, running.id, second.id, third.id, first.id])
+    }
+
     @Test("moveBatchJob(before:) places a pending job ahead of the target")
     func moveJobBefore() {
         let model = makeModel()
