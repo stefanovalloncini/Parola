@@ -135,9 +135,7 @@ struct PeopleDirectoryList: View {
 
     private func row(_ person: Person) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            Circle()
-                .fill(DS.speakerColor(for: person.name, colorIndex: person.colorIndex))
-                .frame(width: 8, height: 8)
+            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 22)
             Text(verbatim: person.name)
                 .font(DS.Font.body)
                 .lineLimit(1)

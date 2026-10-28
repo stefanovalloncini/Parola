@@ -118,7 +118,7 @@ struct ModelCardRow: View {
                     DSProgressBar(value: progress)
                         .frame(width: 80)
                     Text(progressPercent(progress))
-                        .font(DS.Font.mono)
+                        .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                     if let cancelAction {
                         Button(action: cancelAction) {

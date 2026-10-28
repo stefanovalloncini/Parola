@@ -135,7 +135,7 @@ struct WatchedFolderOptionsTests {
             "Next to the File", "Auto-Export Folder", "Choose an Auto-Export folder in Auto-Export settings.",
             "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved.",
             "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready.",
-            "Also Export the Recording", "Also Export the AI Summary", "Open Batch",
+            "Also Export the Recording", "Also Export the AI Summary", "Open Queue",
         ]
         for key in keys {
             let localized = bundle.localizedString(forKey: key, value: "\u{0}missing", table: nil)

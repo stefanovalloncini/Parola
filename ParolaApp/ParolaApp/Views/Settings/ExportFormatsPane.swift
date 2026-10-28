@@ -219,9 +219,9 @@ struct BatchExportSettingsPane: View {
             }
 
             SettingsSection {
-                SettingRow("Batch view",
-                           description: "Pick presets in the Batch view too. Parola writes them as each transcription finishes.") {
-                    Button("Open Batch") {
+                SettingRow("Queue",
+                           description: "Pick presets in the Queue too. Parola writes them as each transcription finishes.") {
+                    Button("Open Queue") {
                         model.openBatch()
                         model.bringMainWindowForward()
                     }

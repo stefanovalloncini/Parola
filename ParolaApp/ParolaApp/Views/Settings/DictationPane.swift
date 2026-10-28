@@ -112,13 +112,13 @@ struct DictationPane: View {
                     .axLeaf("Dictation.Toggle.Sounds")
             }
             SettingRow("HUD opacity",
-                       description: "Make the dictation HUD translucent.") {
+                       description: "Fades the HUD's background. The words and the level bars stay solid.") {
                 HStack(spacing: 8) {
                     Slider(value: $model.dictationHudOpacity, in: 0.4...1.0)
                         .frame(width: 160)
                         .axLeaf("Dictation.Slider.HudOpacity")
                     Text(AppFormat.percent(model.dictationHudOpacity))
-                        .font(DS.Font.mono)
+                        .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                         .frame(width: 40, alignment: .trailing)
                 }
@@ -139,7 +139,7 @@ struct DictationPane: View {
                         .frame(width: 160)
                         .axLeaf("Dictation.Slider.PasteDelay")
                     Text("\(model.dictationPasteDelayMs) ms")
-                        .font(DS.Font.mono)
+                        .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                         .frame(width: 56, alignment: .trailing)
                 }

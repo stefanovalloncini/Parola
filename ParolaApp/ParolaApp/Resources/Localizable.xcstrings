@@ -4632,17 +4632,6 @@
         }
       }
     },
-    "Batch view": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vista Batch"
-          }
-        }
-      }
-    },
     "Batch — %@ files": {
       "extractionState": "stale",
       "localizations": {
@@ -11757,17 +11746,6 @@
         }
       }
     },
-    "Make the dictation HUD translucent.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rende l'HUD della dettatura traslucido."
-          }
-        }
-      }
-    },
     "Manage Models": {
       "extractionState": "manual",
       "localizations": {
@@ -13780,17 +13758,6 @@
         }
       }
     },
-    "Open Batch": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Batch"
-          }
-        }
-      }
-    },
     "Open Existing": {
       "extractionState": "manual",
       "localizations": {
@@ -14945,17 +14912,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scegli un'app per darle un workflow di dettatura personalizzato."
-          }
-        }
-      }
-    },
-    "Pick presets in the Batch view too. Parola writes them as each transcription finishes.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puoi scegliere i preset anche nella vista Batch. Parola li scrive man mano che ogni trascrizione finisce."
           }
         }
       }
@@ -25968,6 +25924,28 @@
         }
       }
     },
+    "A short list of names or jargon helps Whisper get unusual words right. Other engines ignore it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una breve lista di nomi o termini tecnici aiuta Whisper a riconoscere parole insolite. Gli altri motori la ignorano."
+          }
+        }
+      }
+    },
+    "Auto detects the language from the audio with Whisper models. Pick one when the audio language is known.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con i modelli Whisper la lingua viene riconosciuta dall'audio. Sceglila tu quando la conosci."
+          }
+        }
+      }
+    },
     "Longer than 1 minute": {
       "extractionState": "manual",
       "localizations": {
@@ -26640,6 +26618,17 @@
         }
       }
     },
+    "Counts down in the main window before recording starts. Press Esc to cancel.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fa il conto alla rovescia nella finestra principale prima di registrare. Premi Esc per annullare."
+          }
+        }
+      }
+    },
     "Custom": {
       "extractionState": "manual",
       "localizations": {
@@ -26647,6 +26636,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personalizzato"
+          }
+        }
+      }
+    },
+    "Custom colors": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colori personalizzati"
+          }
+        }
+      }
+    },
+    "Fades the HUD's background. The words and the level bars stay solid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attenua lo sfondo dell'HUD. Le parole e le barre del livello restano piene."
+          }
+        }
+      }
+    },
+    "No models on disk yet. Switch the filter to All to download one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun modello sul disco. Passa il filtro su Tutti per scaricarne uno."
+          }
+        }
+      }
+    },
+    "Pick presets in the Queue too. Parola writes them as each transcription finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi scegliere i preset anche nella coda. Parola li scrive man mano che ogni trascrizione finisce."
+          }
+        }
+      }
+    },
+    "Pick your own palette instead of a preset.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli una tavolozza tua invece di un preset."
+          }
+        }
+      }
+    },
+    "Recolors the accent across the whole app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia il colore d'accento in tutta l'app."
+          }
+        }
+      }
+    },
+    "Saved microphone (disconnected)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfono salvato (scollegato)"
+          }
+        }
+      }
+    },
+    "Sends a pause command to whatever app is playing media when a mic recording starts, and resumes when it stops. System-audio recordings never pause media.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia un comando di pausa all'app che sta riproducendo contenuti quando inizia una registrazione dal microfono, e la fa ripartire quando finisce. Le registrazioni dell'audio di sistema non mettono mai in pausa i contenuti."
           }
         }
       }
@@ -26669,6 +26746,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimensione"
+          }
+        }
+      }
+    },
+    "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione compare mentre parli, solo con i modelli Whisper: gli altri motori registrano prima la ripresa. Se disattivato, registra sempre prima e poi trascrive."
           }
         }
       }
