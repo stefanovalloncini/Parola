@@ -23,6 +23,7 @@ struct TranscriptInspector: View {
                 .padding(.top, DS.Spacing.medium)
                 .padding(.bottom, DS.Spacing.large)
             }
+            .headerBandSource(isActive: model.transcriptPaneMode == .transcript)
             .task(id: model.inspectorReveal) { await reveal(with: proxy) }
         }
         .chromeSurface()

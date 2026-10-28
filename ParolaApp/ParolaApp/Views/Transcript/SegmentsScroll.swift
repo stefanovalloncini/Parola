@@ -116,6 +116,8 @@ struct SegmentsScroll: View {
                 .padding(.bottom, DS.Spacing.large)
                 .frame(maxWidth: .infinity)
             }
+            .headerBandPage()
+            .headerBandSource()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
             .onChange(of: textStep) { _, _ in keepPlace(proxy: proxy) }
             .safeAreaInset(edge: .bottom) {

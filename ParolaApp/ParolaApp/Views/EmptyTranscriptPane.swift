@@ -13,6 +13,8 @@ struct EmptyTranscriptPane: View {
             state
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(DS.Palette.page)
+        .headerBandPage()
     }
 
     @ViewBuilder

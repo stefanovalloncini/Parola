@@ -27,6 +27,8 @@ struct ContinuousTranscriptView: View {
                     .padding(.bottom, DS.Spacing.large)
                     .frame(maxWidth: .infinity)
             }
+            .headerBandPage()
+            .headerBandSource()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
             .scrollPosition($scrollPosition)
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in

@@ -225,12 +225,12 @@ struct ViewCommands: View {
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
     private var inspectorForcedAtNarrowWidth = false
 
-    private var inspectorShows: Bool {
-        InspectorVisibility.isVisible(
-            preference: inspectorPreference,
-            forcedAtNarrowWidth: inspectorForcedAtNarrowWidth,
-            isNarrow: model.transcriptPaneIsNarrow
-        )
+    @AppStorage(QueueInspectorVisibility.preferenceKey, store: DefaultsStore.current) private var queueInspectorShown = false
+
+    /// Read through the stored values so the menu title follows a toggle made anywhere.
+    private var routeInspector: RouteInspector? {
+        _ = (inspectorPreference, inspectorForcedAtNarrowWidth, queueInspectorShown)
+        return model.routeInspector
     }
 
     var body: some View {
@@ -275,11 +275,11 @@ struct ViewCommands: View {
             .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptDisplayMode != .segments)
             .axLeaf("Menu.View.SubtitleWarnings")
         Divider()
-        Button(InspectorVisibility.commandTitle(showing: inspectorShows)) {
-            InspectorVisibility.toggle(in: DefaultsStore.current, isNarrow: model.transcriptPaneIsNarrow)
+        Button(InspectorVisibility.commandTitle(showing: routeInspector?.isShown ?? false)) {
+            routeInspector?.toggle()
         }
         .keyboardShortcut("i", modifiers: [.command, .shift])
-        .disabled(!model.mainTranscriptCommandsEnabled)
+        .disabled(model.keyWindowIsViewer || routeInspector == nil)
         .axLeaf("Menu.View.Inspector")
         Toggle("Always on Top", isOn: $model.mainWindowAlwaysOnTop)
         MiniPlayerCommand()

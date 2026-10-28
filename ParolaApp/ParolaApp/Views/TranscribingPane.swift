@@ -69,6 +69,8 @@ struct TranscribingPane: View {
         }
         .padding(DS.Spacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DS.Palette.page)
+        .headerBandPage()
         .onChange(of: progress) { _, newValue in
             updateETA(for: newValue)
             if isFinishing { withAnimation(.easeOut(duration: 0.25)) { isFinishing = false } }
