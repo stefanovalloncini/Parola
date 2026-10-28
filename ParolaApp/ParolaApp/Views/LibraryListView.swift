@@ -290,19 +290,28 @@ struct LibraryListView: View {
     /// Built the first time it would show, then kept up behind any results, so a query never re-diffs its rows.
     @State private var browseMounted = false
     @FocusState private var focus: LibraryListFocus?
+    @Environment(AppModel.self) private var model
 
-    private var searching: Bool { searchRanking != nil || link != nil }
+    private var showsHistory: Bool {
+        browses && category == .dictation && model.dictationHistoryAllowed && model.dictationsPage == .history
+    }
+
+    /// While History shows, results and the link page never cover it.
+    private var searching: Bool { !showsHistory && (searchRanking != nil || link != nil) }
+    private var browseCovered: Bool { searching || showsHistory }
 
     var body: some View {
         ZStack {
             if browseMounted {
-                LibraryBrowseList(category: category, focus: $focus, isCovered: searching)
+                LibraryBrowseList(category: category, focus: $focus, isCovered: browseCovered)
                     .equatable()
-                    .opacity(searching ? 0 : 1)
-                    .allowsHitTesting(!searching)
-                    .accessibilityHidden(searching)
+                    .opacity(browseCovered ? 0 : 1)
+                    .allowsHitTesting(!browseCovered)
+                    .accessibilityHidden(browseCovered)
             }
-            if let link {
+            if showsHistory {
+                DictationHistoryPage()
+            } else if let link {
                 LinkSearchPage(link: link)
             } else if let searchRanking {
                 LibrarySearchResults(ranking: searchRanking, focus: $focus)
@@ -601,6 +610,7 @@ private struct LibraryBrowseList: View, Equatable {
                     hidesPeople: personPage != nil
                 ),
                 showsListControls: pageCount > 0,
+                showsDictationsPicker: category == .dictation && model.dictationHistoryAllowed,
                 showsIntakeSettings: showsIntake,
                 offersShortcuts: category == nil && model.personFilter == nil,
                 selection: $selection,
@@ -622,12 +632,15 @@ private struct LibraryBrowseList: View, Equatable {
     }
 
     private func emptyState(of category: EntryCategory) -> some View {
-        EmptyStateView(
+        let saved = category == .dictation && model.dictationHistoryAllowed
+        return EmptyStateView(
             systemImage: DS.categorySymbol(for: category),
-            title: LocalizedStringKey(LibraryListContent.emptyTitle(for: category)),
-            message: LibraryListContent.emptyMessage(for: category)
+            title: saved ? LocalizedStringKey("No Saved Dictations") : LocalizedStringKey(LibraryListContent.emptyTitle(for: category)),
+            message: saved
+                ? LocalizedStringKey("Choose Save to Library on a dictation to keep it with your transcripts.")
+                : LibraryListContent.emptyMessage(for: category)
         ) {
-            let actions = LibraryListContent.emptyActions(for: category, features: model.features)
+            let actions = saved ? [] : LibraryListContent.emptyActions(for: category, features: model.features)
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                 Button {
                     perform(action)

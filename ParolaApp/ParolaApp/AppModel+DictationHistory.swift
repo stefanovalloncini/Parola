@@ -19,6 +19,15 @@ extension AppModel {
         set { dictationHistoryRetentionRaw = newValue.rawValue }
     }
 
+    /// The Dictations page is showing its History part.
+    var showsDictationHistory: Bool {
+        isBrowsingLibrary && libraryFilter == .dictation && dictationHistoryAllowed && dictationsPage == .history
+    }
+
+    var searchMenuTitle: String? {
+        showsDictationHistory ? String(localized: "Search Dictations") : route.searchTitle()
+    }
+
     var dictationHistoryKeepsAudioNow: Bool { dictationHistoryIsOn && dictationHistoryKeepsAudio }
 
     /// Where the history lives: next to a named library, else in Application Support. A model with neither keeps it in memory only.

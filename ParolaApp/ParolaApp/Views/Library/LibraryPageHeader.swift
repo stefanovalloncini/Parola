@@ -69,6 +69,8 @@ struct LibraryPageHeader: View {
     let filters: LibraryFilterBar
     /// An empty page has nothing to narrow or order; a filter already on stays so it can be cleared.
     let showsListControls: Bool
+    /// The Dictations page's History | Saved picker leads the controls.
+    var showsDictationsPicker = false
     /// Whether the next run's settings chip sits in the control row.
     var showsIntakeSettings = false
     /// Whether this is the Library page itself, where a hidden shortcut row can be brought back.
@@ -152,6 +154,10 @@ struct LibraryPageHeader: View {
 
     @ViewBuilder
     private func controls(fold: Fold) -> some View {
+        if showsDictationsPicker {
+            DictationsPagePicker()
+                .padding(.trailing, DS.Spacing.small)
+        }
         if showsIntakeSettings {
             IntakeSettingsButton(iconOnly: fold != .unfolded)
                 .padding(.trailing, showsFilters || showsListControls ? DS.Spacing.small : 0)
@@ -163,7 +169,7 @@ struct LibraryPageHeader: View {
         if showsListControls, let model {
             sortMenu(model)
         }
-        if showsFilters {
+        if showsFilters || showsDictationsPicker {
             moreMenu(folded: fold == .filters)
         }
     }
@@ -218,10 +224,17 @@ struct LibraryPageHeader: View {
                 }
                 .axLeaf("MenuItem.ShowPersonInSettings")
             }
-            Button { model?.showingPeopleSheet = true } label: {
-                Label("Manage People…", systemImage: "person.2")
+            if showsDictationsPicker {
+                Button { model?.openSettings(route: .dictation) } label: {
+                    Label("Dictation Settings…", systemImage: "gearshape")
+                }
+                .axLeaf("MenuItem.DictationSettings")
+            } else {
+                Button { model?.showingPeopleSheet = true } label: {
+                    Label("Manage People…", systemImage: "person.2")
+                }
+                .axLeaf("MenuItem.ManagePeople")
             }
-            .axLeaf("MenuItem.ManagePeople")
         } label: {
             // Set in a line of text, so the chip is as tall as the others.
             Text(Image(systemName: "ellipsis"))

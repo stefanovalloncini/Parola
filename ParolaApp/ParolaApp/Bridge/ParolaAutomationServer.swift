@@ -80,6 +80,7 @@ final class ParolaAutomationServer {
             server.batchCommands(),
             server.recordingCommands(),
             server.dictationCommands(),
+            server.dictationHistoryCommands(),
             server.promptCommands(),
             server.settingsCommands(),
             server.windowCommands(),

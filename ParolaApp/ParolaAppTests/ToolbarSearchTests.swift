@@ -66,7 +66,7 @@ struct ToolbarSearchTests {
     @Test("Edit ▸ Search takes the current page's name, and stands down where there is none")
     func editMenuFollowsThePage() throws {
         let commands = try source("Views/AppCommands").split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(commands.contains("let searchTitle = model.route.searchTitle()"))
+        #expect(commands.contains("let searchTitle = model.searchMenuTitle"))
         #expect(commands.contains(#"Button(searchTitle ?? String(localized: "Search Library")) { model.focusLibrarySearch() }"#))
         #expect(commands.contains(".disabled(model.introduction.isPresented || searchTitle == nil)"))
     }

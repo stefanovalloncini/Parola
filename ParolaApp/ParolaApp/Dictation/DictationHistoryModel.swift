@@ -87,6 +87,14 @@ final class DictationHistoryModel {
         }
     }
 
+    func seed(_ added: [DictationRecord]) {
+        for record in added { insert(record) }
+        revision += 1
+        enqueue { [store] in
+            for record in added { await store?.update(record) }
+        }
+    }
+
     func change(_ id: UUID, _ edit: (inout DictationRecord) -> Void) {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         edit(&records[index])

@@ -310,7 +310,7 @@ struct EditCommands: View {
             .keyboardShortcut("e", modifiers: [.command, .option])
             .disabled(!model.transcriptFindBarShows || !model.hasMatches || model.keyWindowIsViewer)
         Divider()
-        let searchTitle = model.route.searchTitle()
+        let searchTitle = model.searchMenuTitle
         Button(searchTitle ?? String(localized: "Search Library")) { model.focusLibrarySearch() }
             .keyboardShortcut("f", modifiers: [.command, .option])
             .disabled(model.introduction.isPresented || searchTitle == nil)

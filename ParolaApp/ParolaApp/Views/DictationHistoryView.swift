@@ -1,0 +1,369 @@
+import AppKit
+import ParolaCore
+import ParolaDictation
+import SwiftUI
+
+struct DictationHistoryGroup: Identifiable, Equatable, Sendable {
+    let id: Date
+    let title: String
+    let records: [DictationRecord]
+}
+
+enum DictationHistoryRows {
+    nonisolated static func matches(_ record: DictationRecord, query: String) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return [record.finalText, record.rawText, record.appName ?? "", record.host ?? ""].contains {
+            $0.range(of: needle, options: options) != nil
+        }
+    }
+
+    nonisolated static func groups(
+        of records: [DictationRecord], matching query: String, now: Date, calendar: Calendar, locale: Locale
+    ) -> [DictationHistoryGroup] {
+        let edges = LibraryDateGroups.Edges(now: now, calendar: calendar)
+        var groups: [DictationHistoryGroup] = []
+        var day: Date?
+        var rows: [DictationRecord] = []
+        func flush() {
+            guard let day, !rows.isEmpty else { return }
+            groups.append(DictationHistoryGroup(
+                id: day, title: dayTitle(day, edges: edges, calendar: calendar, locale: locale), records: rows
+            ))
+        }
+        for record in records where matches(record, query: query) {
+            let start = calendar.startOfDay(for: record.date)
+            if start != day {
+                flush()
+                day = start
+                rows = []
+            }
+            rows.append(record)
+        }
+        flush()
+        return groups
+    }
+
+    private nonisolated static func dayTitle(_ day: Date, edges: LibraryDateGroups.Edges, calendar: Calendar, locale: Locale) -> String {
+        switch edges.bucket(for: day) {
+        case .today: return LibraryDateGroups.title(for: .today, now: edges.now, calendar: calendar, locale: locale)
+        case .yesterday: return LibraryDateGroups.title(for: .yesterday, now: edges.now, calendar: calendar, locale: locale)
+        default:
+            let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: edges.now)
+            let style: Date.FormatStyle = sameYear
+                ? .dateTime.weekday(.wide).day().month(.wide)
+                : .dateTime.weekday(.wide).day().month(.wide).year()
+            return day.formatted(LibraryRowFormat.style(style, calendar: calendar, locale: locale))
+        }
+    }
+}
+
+extension DictationHistoryRetention {
+    var span: String? {
+        switch self {
+        case .oneDay: String(localized: "1 day")
+        case .sevenDays: String(localized: "7 days")
+        case .thirtyDays: String(localized: "30 days")
+        case .forever: nil
+        }
+    }
+
+    var pickerTitle: String {
+        switch self {
+        case .oneDay: String(localized: "1 Day")
+        case .sevenDays: String(localized: "7 Days")
+        case .thirtyDays: String(localized: "30 Days")
+        case .forever: String(localized: "Forever")
+        }
+    }
+}
+
+extension DictationOutcome {
+    var chipTitle: String? {
+        switch self {
+        case .onClipboard: String(localized: "On Clipboard")
+        case .notInserted: String(localized: "Not Inserted")
+        case .inserted, .empty: nil
+        }
+    }
+
+    var chipTokens: (fill: Color, text: Color)? {
+        switch self {
+        case .onClipboard: DS.Color.neutralChip
+        case .notInserted: DS.Color.warningChip
+        case .inserted, .empty: nil
+        }
+    }
+}
+
+struct DictationsPagePicker: View {
+    @Environment(AppModel.self) private var model: AppModel?
+
+    var body: some View {
+        if let model {
+            picker(model)
+        }
+    }
+
+    private func picker(_ model: AppModel) -> some View {
+        @Bindable var model = model
+        return Picker("Dictations", selection: $model.dictationsPage) {
+            Text("History").tag(DictationsPage.history)
+            Text("Saved").tag(DictationsPage.saved)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
+        .accessibilityLabel("Dictations")
+        .axLeaf("Picker.DictationsPage")
+    }
+}
+
+/// The Dictations section's History page: every dictation kept on this Mac, newest first, grouped by day.
+struct DictationHistoryPage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var groups: [DictationHistoryGroup] = []
+    @State private var keptCount = 0
+    @State private var titleInToolbar = false
+    @State private var confirmingClear = false
+    @State private var now = Date()
+
+    private static let titleScrollThreshold: CGFloat = 56
+
+    private var history: DictationHistoryModel { model.dictationHistory }
+    private var query: String { model.dictationHistoryQuery }
+
+    private struct RefreshKey: Equatable {
+        var revision: Int
+        var query: String
+        var now: Date
+        var on: Bool
+    }
+
+    private var refreshKey: RefreshKey {
+        RefreshKey(revision: history.revision, query: query, now: now, on: model.dictationHistoryIsOn)
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DS.Palette.page)
+            .task(id: refreshKey) { await refresh() }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    CompactPageTitle(
+                        title: String(localized: "Dictations"), count: keptCount, isShown: $titleInToolbar, hidden: false
+                    )
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+            .confirmationDialog("Clear dictation history?", isPresented: $confirmingClear) {
+                Button("Clear History", role: .destructive) { model.clearDictationHistory() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The \(keptCount) dictations on this Mac and their recordings are deleted. This can't be undone.")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = Date() }
+            .axBranch("DictationHistory")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !model.dictationHistoryIsOn {
+            pageWithMessage { offState }
+        } else if keptCount == 0 {
+            pageWithMessage { emptyState }
+        } else if groups.isEmpty {
+            pageWithMessage {
+                NoResultsView(systemImage: "magnifyingglass") { model.dictationHistoryQuery = "" }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            list
+        }
+    }
+
+    private var subtitle: String? {
+        guard model.dictationHistoryIsOn, keptCount > 0 else { return nil }
+        guard let span = model.dictationHistoryRetention.span else {
+            return String(localized: "Kept on this Mac · \(keptCount) dictations")
+        }
+        return String(localized: "Kept on this Mac for \(span) · \(keptCount) dictations")
+    }
+
+    private var header: some View {
+        PageHeader(title: "Dictations", subtitle: subtitle) {
+            DictationsPagePicker()
+            DictationsMoreMenu(clear: model.dictationHistoryIsOn && keptCount > 0 ? { confirmingClear = true } : nil)
+        }
+    }
+
+    private func pageWithMessage<Message: View>(@ViewBuilder _ message: () -> Message) -> some View {
+        VStack(spacing: 0) {
+            header
+                .readingColumnMargins()
+                .padding(.top, DS.Layout.pageHeaderTop)
+            message()
+        }
+    }
+
+    private var offState: some View {
+        EmptyStateView(
+            systemImage: "clock.arrow.circlepath",
+            title: "Dictation History Is Off",
+            message: "Turn on “Keep dictation history” in Dictation settings to find a dictation again."
+        ) {
+            Button { model.openSettings(route: .dictation) } label: {
+                Label("Dictation Settings", systemImage: "gearshape")
+            }
+            .buttonStyle(DSPillButtonStyle(kind: .primary))
+            .axLeaf("Button.DictationSettings")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyState: some View {
+        let actions = LibraryListContent.emptyActions(for: .dictation, features: model.features)
+        return EmptyStateView(
+            systemImage: "keyboard",
+            title: "No Dictations Yet",
+            message: model.dictationHistoryRetention == .forever
+                ? "Dictations you make anywhere on this Mac appear here."
+                : "Dictations you make anywhere on this Mac appear here for \(model.dictationHistoryRetention.span ?? "")."
+        ) {
+            ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
+                Button {
+                    switch action {
+                    case .startDictation: model.startDictationFromIntent()
+                    default: model.openSettings(route: .dictation)
+                    }
+                } label: {
+                    Label(action.title, systemImage: action.systemImage)
+                }
+                .buttonStyle(DSPillButtonStyle(kind: index == 0 ? .primary : .secondary))
+                .axLeaf(action.axLeaf)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var list: some View {
+        @Bindable var model = model
+        let selection = model.dictationHistorySelection
+        return ScrollViewReader { proxy in
+            List(selection: $model.dictationHistorySelection) {
+                header
+                    .pageHeaderInListRow()
+                    .padding(.top, DS.Layout.pageHeaderTopInList)
+                    .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                ForEach(groups) { group in
+                    SectionCaption(Text(verbatim: group.title))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, DS.Spacing.large)
+                        .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                    ForEach(group.records) { record in
+                        row(record, selection: selection)
+                            .id(record.id)
+                    }
+                }
+            }
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .readingColumn()
+            .headerBandSource()
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > Self.titleScrollThreshold
+            } action: { _, scrolledAway in
+                titleInToolbar = scrolledAway
+            }
+            .tint(DS.Color.accentFill)
+            .onDeleteCommand { model.deleteDictations(model.dictationHistorySelection) }
+            .onCommand(#selector(NSText.copy(_:))) { model.copyDictations(visibleOrder(of: model.dictationHistorySelection)) }
+            .animation(reduceMotion ? nil : DS.Motion.listRows, value: groups.flatMap(\.records).map(\.id))
+            .onAppear { reveal(selection.first, with: proxy) }
+            .onChange(of: model.dictationHistorySelection) { _, new in reveal(new.first, with: proxy) }
+        }
+    }
+
+    private func reveal(_ id: UUID?, with proxy: ScrollViewProxy) {
+        guard let id else { return }
+        proxy.scrollTo(id)
+    }
+
+    private func visibleOrder(of ids: Set<UUID>) -> [UUID] {
+        groups.flatMap(\.records).map(\.id).filter(ids.contains)
+    }
+
+    private func row(_ record: DictationRecord, selection: Set<UUID>) -> some View {
+        DictationHistoryRow(
+            record: record,
+            isSelected: selection.contains(record.id),
+            isExpanded: selection == [record.id],
+            hasAudio: history.hasAudio(record),
+            isTranscribing: history.transcribing.contains(record.id),
+            canInsert: model.canInsertAgain(record),
+            now: now,
+            actions: DictationHistoryRowActions(
+                copy: { model.copyDictations([record.id]) },
+                copyOriginal: { model.copyDictations([record.id], original: true) },
+                insertAgain: { Task { await model.insertDictationAgain(record.id) } },
+                transcribeAgain: { Task { await model.transcribeDictationAgain(record.id) } },
+                saveToLibrary: { Task { await model.saveDictationToLibrary(record.id) } },
+                showInLibrary: { model.showDictationInLibrary(record) },
+                delete: { model.deleteDictations(selection.contains(record.id) ? selection : [record.id]) }
+            )
+        )
+        .listRowInsets(EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small))
+        .listRowSeparator(.hidden)
+    }
+
+    private func refresh() async {
+        guard model.dictationHistoryIsOn else {
+            groups = []
+            keptCount = 0
+            return
+        }
+        let kept = history.visibleRecords(now: now)
+        let query = query
+        let day = now
+        let calendar = Calendar.current
+        let locale = AppFormat.locale
+        keptCount = kept.count
+        groups = await Task.detached(priority: .userInitiated) {
+            DictationHistoryRows.groups(of: kept, matching: query, now: day, calendar: calendar, locale: locale)
+        }.value
+    }
+}
+
+/// More on the Dictations header, shared by the History and Saved pages.
+struct DictationsMoreMenu: View {
+    @Environment(AppModel.self) private var model: AppModel?
+    var clear: (() -> Void)?
+
+    var body: some View {
+        Menu {
+            if let clear {
+                Button("Clear History…", action: clear)
+                    .axLeaf("MenuItem.ClearDictationHistory")
+            }
+            Button { model?.openSettings(route: .dictation) } label: {
+                Label("Dictation Settings…", systemImage: "gearshape")
+            }
+            .axLeaf("MenuItem.DictationSettings")
+        } label: {
+            Text(Image(systemName: "ellipsis"))
+        }
+        .labelStyle(.titleAndIcon)
+        .filterChip(showsChevron: false)
+        .help("More")
+        .accessibilityLabel("More")
+        .axLeaf("Menu.More")
+    }
+}

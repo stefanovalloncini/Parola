@@ -62,6 +62,10 @@ extension ParolaAutomationServer {
                     model.clearLoadedEntry()
                     model.phase = .idle
                     model.libraryEntries = []
+                    model.dictationHistory.clear()
+                    await model.dictationHistory.settle()
+                    model.dictationHistorySelection = []
+                    model.dictationHistoryQuery = ""
                     let libraryURL = model.library.libraryURL
                     try? FileManager.default.removeItem(at: libraryURL)
                     await model.library.dropCaches()

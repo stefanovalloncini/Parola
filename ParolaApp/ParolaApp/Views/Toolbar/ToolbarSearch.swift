@@ -28,13 +28,20 @@ struct ToolbarSearch: ViewModifier {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
 
+    private var dictationHistory: Bool { route == .transcript && model.showsDictationHistory }
+
+    private var prompt: String {
+        if dictationHistory { return String(localized: "Search Dictations") }
+        return route.searchPrompt(acceptsLinks: model.features.isEnabled(.youtube)) ?? ""
+    }
+
     func body(content: Content) -> some View {
         content
             .searchable(
                 text: $text, placement: .toolbar,
-                prompt: Text(verbatim: route.searchPrompt(acceptsLinks: model.features.isEnabled(.youtube)) ?? "")
+                prompt: Text(verbatim: prompt)
             )
-            .onSubmit(of: .search) { model.submitSearchLink(on: route) }
+            .onSubmit(of: .search) { if !dictationHistory { model.submitSearchLink(on: route) } }
             .searchFocused($focused)
             .background(SearchFieldWidthCap())
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }

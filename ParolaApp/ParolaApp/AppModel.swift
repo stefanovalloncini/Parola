@@ -612,6 +612,7 @@ final class AppModel {
     @ObservationIgnored var dictationHistoryDayTask: Task<Void, Never>?
     var dictationsPage: DictationsPage = .history
     var dictationHistorySelection: Set<UUID> = []
+    var dictationHistoryQuery = ""
     var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
     /// Derived from `appVisibilityMode` and never persisted: the stored key is the mode.
     var showMenuBarExtra: Bool = false

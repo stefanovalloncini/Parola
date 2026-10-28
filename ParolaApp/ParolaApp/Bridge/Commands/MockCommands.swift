@@ -468,6 +468,7 @@ private func buildTranscriberResponse(args: AutomationArgs) throws -> MockTransc
     let durationSeconds = decodeDouble(obj["durationSeconds"]) ?? 0
     let modelName = decodeString(obj["modelName"]) ?? "mock"
     let delayMs = decodeInt(obj["delayMs"]) ?? 0
+    let recordedAudio = decodeString(obj["recordedAudio"]).map { URL(fileURLWithPath: $0) }
     return MockTranscriberResponse(
         segments: segments,
         partials: partials,
@@ -477,7 +478,8 @@ private func buildTranscriberResponse(args: AutomationArgs) throws -> MockTransc
         durationSeconds: durationSeconds,
         modelName: modelName,
         delayMs: delayMs,
-        failure: failure
+        failure: failure,
+        recordedAudio: recordedAudio
     )
 }
 

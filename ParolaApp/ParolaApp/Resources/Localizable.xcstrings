@@ -27134,6 +27134,731 @@
           }
         }
       }
+    },
+    "1 day": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 giorno"
+          }
+        }
+      }
+    },
+    "1 Day": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 giorno"
+          }
+        }
+      }
+    },
+    "30 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 giorni"
+          }
+        }
+      }
+    },
+    "7 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 giorni"
+          }
+        }
+      }
+    },
+    "7 Days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 giorni"
+          }
+        }
+      }
+    },
+    "Brings %@ forward and inserts the text again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porta %@ in primo piano e inserisce di nuovo il testo."
+          }
+        }
+      }
+    },
+    "Choose Save to Library on a dictation to keep it with your transcripts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli Salva nella libreria su una dettatura per tenerla con le tue trascrizioni."
+          }
+        }
+      }
+    },
+    "Clear dictation history?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellare la cronologia delle dettature?"
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella cronologia"
+          }
+        }
+      }
+    },
+    "Clear History…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella cronologia…"
+          }
+        }
+      }
+    },
+    "Copy Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia originale"
+          }
+        }
+      }
+    },
+    "Couldn't insert it. The text is on the clipboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile inserirlo. Il testo è negli appunti."
+          }
+        }
+      }
+    },
+    "Couldn't save the dictation to the library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare la dettatura nella libreria."
+          }
+        }
+      }
+    },
+    "Couldn't transcribe it again. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile trascriverla di nuovo. %@"
+          }
+        }
+      }
+    },
+    "Delete Dictation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina dettatura"
+          }
+        }
+      }
+    },
+    "Delete Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina dettature"
+          }
+        }
+      }
+    },
+    "Dictation History Is Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cronologia delle dettature è disattivata"
+          }
+        }
+      }
+    },
+    "Dictation Settings…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni dettatura…"
+          }
+        }
+      }
+    },
+    "Dictations you make anywhere on this Mac appear here for %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dettature fatte in qualsiasi app di questo Mac compaiono qui per %@."
+          }
+        }
+      }
+    },
+    "Dictations you make anywhere on this Mac appear here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dettature fatte in qualsiasi app di questo Mac compaiono qui."
+          }
+        }
+      }
+    },
+    "Forever": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per sempre"
+          }
+        }
+      }
+    },
+    "History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronologia"
+          }
+        }
+      }
+    },
+    "In Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nella libreria"
+          }
+        }
+      }
+    },
+    "Insert Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci di nuovo"
+          }
+        }
+      }
+    },
+    "Insert into %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci in %@"
+          }
+        }
+      }
+    },
+    "Inserted": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserito"
+          }
+        }
+      }
+    },
+    "Keep audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva l'audio"
+          }
+        }
+      }
+    },
+    "Keep dictation history": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva la cronologia delle dettature"
+          }
+        }
+      }
+    },
+    "Keep for": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva per"
+          }
+        }
+      }
+    },
+    "Keeps each dictation on this Mac so you can find it again in Dictations. Dictations into password fields are never kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva ogni dettatura su questo Mac per ritrovarla in Dettature. Le dettature nei campi password non vengono mai conservate."
+          }
+        }
+      }
+    },
+    "Keeps each recording for 7 days so you can transcribe it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva ogni registrazione per 7 giorni, così puoi trascriverla di nuovo."
+          }
+        }
+      }
+    },
+    "Kept on this Mac for %@ · %lld dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Kept on this Mac for %@ · %lld dictation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Kept on this Mac for %@ · %lld dictations"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Conservate su questo Mac per %@ · %lld dettatura"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Conservate su questo Mac per %@ · %lld dettature"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Kept on this Mac · %lld dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Kept on this Mac · %lld dictation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Kept on this Mac · %lld dictations"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Conservate su questo Mac · %lld dettatura"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Conservate su questo Mac · %lld dettature"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "No dictations yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuna dettatura"
+          }
+        }
+      }
+    },
+    "No Saved Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura salvata"
+          }
+        }
+      }
+    },
+    "Not Inserted": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non inserita"
+          }
+        }
+      }
+    },
+    "Nothing heard": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna voce rilevata"
+          }
+        }
+      }
+    },
+    "Older dictations are deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dettature più vecchie vengono eliminate."
+          }
+        }
+      }
+    },
+    "On Clipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negli appunti"
+          }
+        }
+      }
+    },
+    "Open %@ to insert the text again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri %@ per inserire di nuovo il testo."
+          }
+        }
+      }
+    },
+    "Recent Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettature recenti"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvate"
+          }
+        }
+      }
+    },
+    "Saved to Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvata nelle dettature"
+          }
+        }
+      }
+    },
+    "Search Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nelle dettature"
+          }
+        }
+      }
+    },
+    "Show All Dictations…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra tutte le dettature…"
+          }
+        }
+      }
+    },
+    "Show Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra dettature"
+          }
+        }
+      }
+    },
+    "Show in History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nella cronologia"
+          }
+        }
+      }
+    },
+    "Show in Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nella libreria"
+          }
+        }
+      }
+    },
+    "The %lld dictations on this Mac and their recordings are deleted. This can't be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld dictation on this Mac and its recording are deleted. This can't be undone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld dictations on this Mac and their recordings are deleted. This can't be undone."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "La dettatura su questo Mac e la sua registrazione vengono eliminate. L'azione non si può annullare."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Le %lld dettature su questo Mac e le loro registrazioni vengono eliminate. L'azione non si può annullare."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The %lld dictations on this Mac are deleted, and new ones aren't kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld dictation on this Mac is deleted, and new ones aren't kept."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld dictations on this Mac are deleted, and new ones aren't kept."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "La dettatura su questo Mac viene eliminata e le nuove non vengono conservate."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Le %lld dettature su questo Mac vengono eliminate e le nuove non vengono conservate."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "the app": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "l'app"
+          }
+        }
+      }
+    },
+    "Turn Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva"
+          }
+        }
+      }
+    },
+    "Turn off dictation history?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivare la cronologia delle dettature?"
+          }
+        }
+      }
+    },
+    "Turn on “Keep dictation history” in Dictation settings to find a dictation again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva “Conserva la cronologia delle dettature” nelle impostazioni di dettatura per ritrovare una dettatura."
+          }
+        }
+      }
+    },
+    "Your organization turned off dictation history.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua organizzazione ha disattivato la cronologia delle dettature."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
