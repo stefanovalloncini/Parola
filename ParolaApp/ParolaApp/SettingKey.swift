@@ -388,8 +388,8 @@ extension SettingKey {
             .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
         case .mainWindowAlwaysOnTop: .bool(false, .noPane)
         case .pinnedModel: .string("", .noPane)
-        case .liveCaptionsFontSize: .double(22, .noPane)
-        case .liveCaptionsOpacity: .double(1, .noPane)
+        case .liveCaptionsFontSize: .double(22, .pane(.liveCaptions))
+        case .liveCaptionsOpacity: .double(1, .pane(.liveCaptions))
         case .presenterFontSize: .double(96, .noPane)
         case .introductionComplete: .bool(false, .noPane) { model, value in
             model.defaults.set(try value.settingBool(), for: .introductionComplete)

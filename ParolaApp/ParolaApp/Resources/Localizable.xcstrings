@@ -26640,6 +26640,17 @@
         }
       }
     },
+    "Custom": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizzato"
+          }
+        }
+      }
+    },
     "Sits under the camera notch, or under the menu bar on a screen without one.": {
       "extractionState": "manual",
       "localizations": {
@@ -26647,6 +26658,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sotto il notch della fotocamera, o sotto la barra dei menu su uno schermo che non ce l'ha."
+          }
+        }
+      }
+    },
+    "Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione"
           }
         }
       }

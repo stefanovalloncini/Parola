@@ -96,7 +96,7 @@ struct SettingsTableTests {
             "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
             "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         ],
-        .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource"],
+        .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveCaptions.fontSize", "liveCaptions.opacity"],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
@@ -148,7 +148,7 @@ struct SettingsTableTests {
     private static let unscopedKeys = [
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
-        "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
+        "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
         "shortcutsSidebarCollapsed",
     ]

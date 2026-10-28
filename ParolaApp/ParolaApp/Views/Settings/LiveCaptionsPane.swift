@@ -4,6 +4,8 @@ import ParolaCore
 struct LiveCaptionsPane: View {
     @Environment(AppModel.self) private var model
     @Environment(LiveCaptionsController.self) private var liveCaptions
+    @AppStorage(SettingKey.liveCaptionsOpacity.rawValue, store: DefaultsStore.current) private var opacity: Double = SettingKey.liveCaptionsOpacity.defaultDouble
+    @AppStorage(SettingKey.liveCaptionsFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.liveCaptionsFontSize.defaultDouble
 
     var body: some View {
         @Bindable var model = model
@@ -59,10 +61,61 @@ struct LiveCaptionsPane: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
+            SettingsSection("Appearance") {
+                SettingRow("Style", description: "Sets the size and the opacity together.") {
+                    Picker("", selection: styleBinding) {
+                        ForEach(Self.styles, id: \.self) { Text($0.title).tag(Optional($0)) }
+                        if matchingStyle == nil { Text("Custom").tag(Optional<LiveCaptionStylePreset>.none) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(minWidth: 140, alignment: .trailing)
+                    .axLeaf("LiveCaptions.Picker.Style")
+                }
+                SettingRow("Size") {
+                    HStack(spacing: DS.Spacing.small) {
+                        Slider(value: $fontSize, in: 16...40, step: 2)
+                            .frame(width: 160)
+                            .axLeaf("LiveCaptions.Slider.Size")
+                        Text(verbatim: "\(Int(fontSize)) pt")
+                            .font(DS.Font.secondaryDigits)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+                SettingRow("Opacity") {
+                    HStack(spacing: DS.Spacing.small) {
+                        Slider(value: $opacity, in: 0.5...1, step: 0.05)
+                            .frame(width: 160)
+                            .axLeaf("LiveCaptions.Slider.Opacity")
+                        Text(AppFormat.percent(opacity))
+                            .font(DS.Font.secondaryDigits)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            }
             ResetPaneButton(scope: .liveCaptions)
         }
         .onAppear { model.capturePermissions.refresh() }
         .task { await model.refreshCaptionTranslateLanguages() }
+    }
+
+    private static let styles: [LiveCaptionStylePreset] = [.cinema, .compact, .subtle]
+
+    private var matchingStyle: LiveCaptionStylePreset? {
+        Self.styles.first { abs($0.opacity - opacity) < 0.001 && abs($0.fontSize - fontSize) < 0.001 }
+    }
+
+    private var styleBinding: Binding<LiveCaptionStylePreset?> {
+        Binding(
+            get: { matchingStyle },
+            set: { preset in
+                guard let preset else { return }
+                opacity = preset.opacity
+                fontSize = preset.fontSize
+            }
+        )
     }
 
     private var translateBinding: Binding<String> {
@@ -112,6 +165,16 @@ struct LiveCaptionsPane: View {
                 action: { model.capturePermissions.requestScreenRecording() },
                 actionLabel: String(localized: "Allow…")
             )
+        }
+    }
+}
+
+private extension LiveCaptionStylePreset {
+    var title: LocalizedStringKey {
+        switch self {
+        case .cinema: "Cinema"
+        case .compact: "Compact"
+        case .subtle: "Subtle"
         }
     }
 }
