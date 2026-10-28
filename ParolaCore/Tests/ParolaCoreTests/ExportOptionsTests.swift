@@ -152,4 +152,43 @@ struct ExportOptionsTests {
         #expect(!plain.contains("Ada: "))
         #expect(plain.contains("Hello world."))
     }
+
+    @Test("a favorites-only export keeps the favorites in order, each with its own times")
+    func favoritesOnlyKeepsTheFavoritesAndTheirTimes() throws {
+        let transcript = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 2, text: "First."),
+                TranscriptSegment(id: 1, start: 5, end: 7, text: "Second."),
+                TranscriptSegment(id: 2, start: 11, end: 13, text: "Third."),
+            ],
+            language: "en", modelName: "m"
+        )
+        var spec = ExportSpec.standard(for: .srt)
+        spec.options.favoritesOnly = true
+
+        let data = try Exporters.exporter(for: spec).render(spec.covering(transcript, favorites: [2, 1]))
+        let srt = String(decoding: data, as: UTF8.self)
+        #expect(srt.contains("00:00:05,000 --> 00:00:07,000"))
+        #expect(srt.contains("00:00:11,000 --> 00:00:13,000"))
+        #expect(srt.range(of: "Second.")!.lowerBound < srt.range(of: "Third.")!.lowerBound)
+        #expect(!srt.contains("First."))
+        #expect(!srt.contains("00:00:00,000"))
+
+        spec.options.favoritesOnly = false
+        #expect(spec.covering(transcript, favorites: [2]) == transcript)
+    }
+
+    @Test("an older preset decodes with favorites only off, and the option survives a save and load")
+    func favoritesOnlyDecodesOffFromOlderPresets() throws {
+        let old = try JSONDecoder().decode(ExportOptions.self, from: Data(#"{"timestamps":true}"#.utf8))
+        #expect(!old.favoritesOnly)
+
+        let kept = ExportOptions(favoritesOnly: true)
+        let decoded = try JSONDecoder().decode(ExportOptions.self, from: JSONEncoder().encode(kept))
+        #expect(decoded.favoritesOnly)
+        #expect(ExportSpec.standard(for: .md).changing(format: .txt).options.favoritesOnly == false)
+        var spec = ExportSpec.standard(for: .md)
+        spec.options.favoritesOnly = true
+        #expect(spec.changing(format: .html).options.favoritesOnly)
+    }
 }

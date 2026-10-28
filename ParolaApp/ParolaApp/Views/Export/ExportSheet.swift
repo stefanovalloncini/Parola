@@ -61,7 +61,7 @@ struct ExportSheet: View {
             Divider()
 
             Group {
-                if let transcript = model.transcript {
+                if let transcript = model.exportSource(for: spec) {
                     ExportPreview(spec: previewSpec, transcript: transcript)
                 } else {
                     InlineEmptyText("No transcript loaded")
@@ -110,9 +110,18 @@ struct ExportSheet: View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {
             sectionTitle("Options")
             if model.hasTranslation { contentRow }
+            if model.selectedEntryHasFavorites || spec.options.favoritesOnly { favoritesRow }
             ForEach(spec.format.optionFields) { field in
                 optionRow(field)
             }
+        }
+    }
+
+    private var favoritesRow: some View {
+        toggleRow("Favorites only", detail: "Write only the segments you marked as favorites.", leaf: "FavoritesOnly") {
+            spec.options.favoritesOnly
+        } set: { options, isOn in
+            options.favoritesOnly = isOn
         }
     }
 

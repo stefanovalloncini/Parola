@@ -55,7 +55,7 @@ extension AppModel {
     /// The task answers whether the text reached the pasteboard, so the sheet can say Copied.
     @discardableResult
     func copyExportToPasteboard(pasteboard: NSPasteboard) -> Task<Bool, Never>? {
-        guard let transcript else { return nil }
+        guard let transcript = exportSource(for: exportSheetSpec) else { return nil }
         // docx and pdf have no text to paste; the clipboard gets what the preview shows.
         var titled = exportSheetSpec.textRendering
         titled.options.documentTitle = currentTranscriptTitle
@@ -74,9 +74,14 @@ extension AppModel {
         }
     }
 
+    /// The loaded transcript as the spec covers it: all of it, or the favorite segments.
+    func exportSource(for spec: ExportSpec) -> Transcript? {
+        transcript.map { spec.covering($0, favorites: favoriteSegmentIDs) }
+    }
+
     /// Writes the transcript to `url` as the spec describes it. The bridge and the save panel share this.
     func exportTranscript(spec: ExportSpec, to url: URL) async throws {
-        guard let transcript else { throw ParolaError.ioError("No transcript to export.") }
+        guard let transcript = exportSource(for: spec) else { throw ParolaError.ioError("No transcript to export.") }
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
         let titled = spec

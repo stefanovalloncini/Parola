@@ -197,11 +197,12 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     public var htmlTheme: HtmlExportTheme
     public var grouping: ExportGrouping
     public var content: ExportContent
+    public var favoritesOnly: Bool
     /// The heading of a Markdown, HTML, PDF or Final Cut export; without one it comes from the transcript's source. Never saved.
     public var documentTitle: String?
 
     private enum CodingKeys: String, CodingKey {
-        case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content
+        case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content, favoritesOnly
     }
 
     public init(
@@ -212,7 +213,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         captionLength: CaptionLength = .none,
         htmlTheme: HtmlExportTheme = .light,
         grouping: ExportGrouping = .none,
-        content: ExportContent = .original
+        content: ExportContent = .original,
+        favoritesOnly: Bool = false
     ) {
         self.timestamps = timestamps
         self.endTimestamps = endTimestamps
@@ -222,6 +224,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         self.htmlTheme = htmlTheme
         self.grouping = grouping
         self.content = content
+        self.favoritesOnly = favoritesOnly
     }
 
     public init(from decoder: any Decoder) throws {
@@ -234,6 +237,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         htmlTheme = try c.decodeIfPresent(HtmlExportTheme.self, forKey: .htmlTheme) ?? .light
         grouping = try c.decodeIfPresent(ExportGrouping.self, forKey: .grouping) ?? .none
         content = try c.decodeIfPresent(ExportContent.self, forKey: .content) ?? .original
+        favoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .favoritesOnly) ?? false
     }
 
     /// The same options with everything this format ignores reset to that format's standard, so a
@@ -241,6 +245,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     func masked(to format: ExportFormat) -> ExportOptions {
         var out = ExportSpec.standard(for: format).options
         out.content = content
+        out.favoritesOnly = favoritesOnly
         out.documentTitle = documentTitle
         for field in format.optionFields {
             switch field {
@@ -313,6 +318,18 @@ public struct ExportSpec: Sendable, Codable, Hashable {
             return changing(format: format)
         }
         return changing(format: first)
+    }
+
+    /// The transcript this export covers: all of it, or only the favorite segments with their own times.
+    public func covering(_ transcript: Transcript, favorites: Set<Int>) -> Transcript {
+        guard options.favoritesOnly else { return transcript }
+        var out = transcript
+        out.segments = transcript.segments.filter { favorites.contains($0.id) }
+        if var translation = out.translation {
+            translation.segments = translation.segments.filter { favorites.contains($0.key) }
+            out.translation = translation
+        }
+        return out
     }
 
     /// The transcript as this spec's format sees it: segments grouped, and the text swapped for the

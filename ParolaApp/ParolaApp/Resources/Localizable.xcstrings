@@ -8633,6 +8633,17 @@
         }
       }
     },
+    "Favorites only": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo i preferiti"
+          }
+        }
+      }
+    },
     "Fetching captions…": {
       "extractionState": "manual",
       "localizations": {
@@ -23454,6 +23465,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "scrivi"
+          }
+        }
+      }
+    },
+    "Write only the segments you marked as favorites.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrive solo i segmenti segnati come preferiti."
           }
         }
       }
