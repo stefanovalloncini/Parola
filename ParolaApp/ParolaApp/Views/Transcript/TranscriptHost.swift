@@ -75,7 +75,7 @@ enum TranscriptHost {
     func speakerColor(for label: String) -> Color {
         switch self {
         case .main(let model): model.speakerColor(for: label)
-        case .viewer(let session): DS.speakerColor(for: label, colorIndex: session.colorIndex(forSpeaker: label))
+        case .viewer(let session): DS.speakerColor(for: label, colorIndex: session.speakerColorIndices[label])
         }
     }
 

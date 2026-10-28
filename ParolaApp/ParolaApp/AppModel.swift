@@ -494,7 +494,6 @@ final class AppModel {
     @ObservationIgnored var postProcessOperation: (@Sendable (Transcript) async -> Transcript)?
     var subtitleFPS: Double = SettingKey.subtitleFPS.defaultDouble { didSet { defaults.set(subtitleFPS, for: .subtitleFPS) } }
     var subtitleCaptionLengthRaw: String = SettingKey.subtitleCaptionLength.defaultString { didSet { defaults.set(subtitleCaptionLengthRaw, for: .subtitleCaptionLength) } }
-    var transcriptCompact: Bool = SettingKey.transcriptCompact.defaultBool { didSet { defaults.set(transcriptCompact, for: .transcriptCompact) } }
     var transcriptTextSizeStep: Int = SettingKey.transcriptTextSizeStep.defaultInt { didSet { defaults.set(transcriptTextSizeStep, for: .transcriptTextSizeStep) } }
     var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
     var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
@@ -1372,8 +1371,7 @@ final class AppModel {
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.subtitleFPS = defaults.double(.subtitleFPS)
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
-        self.transcriptCompact = defaults.bool(.transcriptCompact)
-        self.transcriptTextSizeStep = TranscriptTextStep.clamped(defaults.int(.transcriptTextSizeStep))
+        self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
         self.showSubtitleQC = defaults.bool(.showSubtitleQC)
         self.translationSideBySide = defaults.bool(.translationSideBySide)
         self.skipSilences = defaults.bool(.skipSilences)

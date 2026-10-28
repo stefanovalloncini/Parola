@@ -1,15 +1,15 @@
 import SwiftUI
 import ParolaCore
 
-/// How a search match is painted wherever a transcript shows: every match marked, the current one in accent.
+/// How a search match is painted wherever a transcript shows: every match in the find wash, the current one solid yellow with dark ink.
 @MainActor
 enum TranscriptSearchHighlight {
     static func background(isCurrent: Bool) -> Color {
-        isCurrent ? DS.Color.accentFill : Color.yellow
+        isCurrent ? DS.Color.findCurrent : DS.Color.findMatch
     }
 
     static func foreground(isCurrent: Bool) -> Color {
-        isCurrent ? DS.Color.onAccent : .black
+        isCurrent ? DS.Color.findCurrentInk : DS.Color.primaryText
     }
 
     /// A segment's text with its matches painted, trimmed as an unmatched segment renders it so nothing shifts while typing.

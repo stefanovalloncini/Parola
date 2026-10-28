@@ -200,7 +200,7 @@ struct SegmentCard: View {
             if isFavorite {
                 Image(systemName: "star.fill")
                     .font(DS.Font.transcriptBadge(step: textStep))
-                    .foregroundStyle(DS.Color.accent)
+                    .foregroundStyle(DS.Color.accentInk)
                     .accessibilityLabel("Favorite")
                     .axLeaf("Card.Badge.Favorite")
             }
@@ -224,7 +224,7 @@ struct SegmentCard: View {
         } label: {
             Text(Timecode.format(segment.start))
                 .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: monospacedTimestamps))
-                .foregroundStyle(isCurrent ? DS.Color.highlight : DS.Color.secondaryText)
+                .foregroundStyle(isCurrent ? DS.Color.highlightInk : DS.Color.secondaryText)
         }
         .buttonStyle(.plain)
         .help("Play from here")
@@ -420,7 +420,7 @@ struct SegmentCard: View {
                 cardButton(
                     systemName: isFavorite ? "star.fill" : "star",
                     help: isFavorite ? "Remove from favorites" : "Add to favorites",
-                    tint: isFavorite ? DS.Color.accent : DS.Color.secondaryText,
+                    tint: isFavorite ? DS.Color.accentInk : DS.Color.secondaryText,
                     unavailableReason: libraryOnlyReason
                 ) {
                     model.toggleSegmentFavorite(segment.id)
@@ -665,8 +665,8 @@ struct SegmentCard: View {
         for (index, token) in tokens.enumerated() {
             var piece = AttributedString(token + (index == tokens.count - 1 ? "" : " "))
             if index == spokenIndex {
-                piece.foregroundColor = DS.Color.highlight
-                piece.backgroundColor = DS.Color.highlight.opacity(0.18)
+                piece.foregroundColor = DS.Color.primaryText
+                piece.backgroundColor = DS.Color.nowWordWash
             }
             attr.append(piece)
         }
@@ -695,8 +695,7 @@ struct SegmentCard: View {
             piece.underlineStyle = nil
             piece.foregroundColor = DS.Color.primaryText
             if word.id == activeWordID {
-                piece.foregroundColor = DS.Color.highlight
-                piece.backgroundColor = DS.Color.highlight.opacity(0.18)
+                piece.backgroundColor = DS.Color.nowWordWash
             }
             attr.append(piece)
         }

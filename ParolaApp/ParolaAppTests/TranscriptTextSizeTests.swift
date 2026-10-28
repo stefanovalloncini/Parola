@@ -44,4 +44,19 @@ struct TranscriptTextSizeTests {
         let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("text-size-stored"))
         #expect(model.transcriptTextSizeStep == 3)
     }
+
+    @Test("Compact Text becomes Small once, and a size chosen since wins")
+    func compactTextMigratesToSmall() {
+        let migrating = temporaryDefaults()
+        migrating.set(true, forKey: "transcriptCompact")
+        let model = AppModel(skipBootstrap: true, defaults: migrating, libraryURL: makeTempLibraryURL("text-size-migrating"))
+        #expect(model.transcriptTextSizeStep == TranscriptTextSize.small.step)
+        #expect(migrating.object(forKey: "transcriptCompact") == nil)
+
+        let chosen = temporaryDefaults()
+        chosen.set(true, forKey: "transcriptCompact")
+        chosen.set(1, for: .transcriptTextSizeStep)
+        let kept = AppModel(skipBootstrap: true, defaults: chosen, libraryURL: makeTempLibraryURL("text-size-chosen"))
+        #expect(kept.transcriptTextSizeStep == 1)
+    }
 }

@@ -256,9 +256,6 @@ struct ViewCommands: View {
         Toggle("Show Translations Side by Side", isOn: $model.translationSideBySide)
             .disabled(!model.hasTranslation)
             .axLeaf("Menu.View.TranslationSideBySide")
-        Toggle("Compact Text", isOn: $model.transcriptCompact)
-            .disabled(!model.mainTranscriptCommandsEnabled || !model.compactTextApplies)
-            .axLeaf("Menu.View.CompactText")
         Button("Bigger") { model.changeTranscriptTextSize(by: 1) }
             .keyboardShortcut("+", modifiers: [.command])
             .disabled(!model.transcriptTextSizeCommandsEnabled || !TranscriptTextStep(model.transcriptTextSizeStep).canGrow)

@@ -1,28 +1,26 @@
 import SwiftUI
 
-/// The four reading sizes of a transcript; the default is `regular`.
-enum TranscriptTextSize: String, CaseIterable, Sendable {
+/// The four sizes the Text Size menu names, each one a step of `TranscriptTextStep`; Bigger and Smaller reach the two steps beyond them.
+enum TranscriptTextSize: CaseIterable, Sendable {
     case small
     case regular
     case large
     case extraLarge
 
-    var points: CGFloat {
+    var step: Int {
         switch self {
-        case .small: 15
-        case .regular: 17
-        case .large: 19
-        case .extraLarge: 22
+        case .small: -1
+        case .regular: 0
+        case .large: 1
+        case .extraLarge: 2
         }
     }
 
-    var leading: CGFloat {
-        switch self {
-        case .small: DS.Spacing.transcriptLeadingCompact
-        case .regular: DS.Spacing.transcriptLeading
-        case .large: DS.Spacing.transcriptLeadingLarge
-        case .extraLarge: DS.Spacing.transcriptLeadingExtraLarge
-        }
+    var points: CGFloat { TranscriptTextStep(step).points }
+    var leading: CGFloat { TranscriptTextStep(step).leading }
+
+    static func named(for step: Int) -> TranscriptTextSize? {
+        allCases.first { $0.step == step }
     }
 }
 
@@ -32,6 +30,7 @@ struct TranscriptTextStep: Equatable, Sendable {
     static let regularPoints: CGFloat = 17
     private static let points: [CGFloat] = [13, 15, 17, 19, 22, 26]
     private static let leadings: [CGFloat] = [2, 3, 5, 6, 7, 8]
+    private static let measures: [CGFloat] = [460, 530, 600, 670, 776, 918]
 
     let value: Int
 
@@ -46,6 +45,10 @@ struct TranscriptTextStep: Equatable, Sendable {
     var points: CGFloat { Self.points[value - Self.range.lowerBound] }
     var leading: CGFloat { Self.leadings[value - Self.range.lowerBound] }
     var scale: CGFloat { points / Self.regularPoints }
+    /// How wide a line of text runs at this size: about 35 characters of its own width per em, so every step reads at one density.
+    var measure: CGFloat { Self.measures[value - Self.range.lowerBound] }
+    /// One column of a translation shown beside its original.
+    var pairColumn: CGFloat { (measure * 11 / 15).rounded() }
     var canGrow: Bool { value < Self.range.upperBound }
     var canShrink: Bool { value > Self.range.lowerBound }
 
@@ -73,26 +76,27 @@ extension DS.Font {
 }
 
 extension DS.Layout {
-    static func readingColumn(_ step: TranscriptTextStep) -> CGFloat {
-        (DS.Size.readingWidth * step.scale).rounded()
-    }
+    static func readingColumn(_ step: TranscriptTextStep) -> CGFloat { step.measure }
 
-    static func readingMeasure(_ size: TranscriptTextSize) -> CGFloat {
-        switch size {
-        case .small: 530
-        case .regular: 600
-        case .large: 670
-        case .extraLarge: 776
-        }
-    }
+    /// From the header hairline to the title, on every page of a transcript.
+    static let transcriptTop: CGFloat = 28
+    /// From the meta line to the first content; Segments' filter chips sit closer.
+    static let transcriptTitleGap: CGFloat = 24
+    static let transcriptChipsGap: CGFloat = 20
 
-    /// One column of a side-by-side translation; the pair stacks when a column would be narrower than `readingPairStackBelow`.
-    static func readingPairColumn(_ size: TranscriptTextSize) -> CGFloat {
-        (readingMeasure(size) * 0.73).rounded()
-    }
+    /// Between one speaker's turn and the next in Paragraphs.
+    static let turnGap: CGFloat = 20
+    /// How far the now-bar sits left of the text it marks.
+    static let nowBarGap: CGFloat = 14
 
     static let readingPairGutter: CGFloat = 40
     static let readingPairStackBelow: CGFloat = 340
+
+    /// The width of each column when a translation sits beside its original in `available` points, or nil when a column would fall under `readingPairStackBelow` and the pair stacks.
+    static func readingPairColumn(_ step: TranscriptTextStep, available: CGFloat) -> CGFloat? {
+        let column = min(step.pairColumn, ((available - readingPairGutter) / 2).rounded(.down))
+        return column >= readingPairStackBelow ? column : nil
+    }
 }
 
 extension DS.Color {
@@ -105,4 +109,20 @@ extension DS.Color {
     /// The match the caret is on: solid, with near-black ink.
     static let findCurrent = ThemePalette.sharedNeutrals.findCurrent.color
     static let findCurrentInk = SwiftUI.Color(red: BrandPalette.findInk.r, green: BrandPalette.findInk.g, blue: BrandPalette.findInk.b)
+}
+
+/// How wide the reading column runs: one measure, or two columns with a gutter when a translation sits beside its original and both fit.
+struct ReadingLayout: Equatable {
+    let measure: CGFloat
+    let pairColumn: CGFloat?
+
+    /// `available` is the room the column may use; infinite while the view's width is still unknown.
+    init(step: TranscriptTextStep, sideBySide: Bool, available: CGFloat) {
+        measure = step.measure
+        pairColumn = sideBySide ? DS.Layout.readingPairColumn(step, available: available) : nil
+    }
+
+    var width: CGFloat {
+        pairColumn.map { 2 * $0 + DS.Layout.readingPairGutter } ?? measure
+    }
 }

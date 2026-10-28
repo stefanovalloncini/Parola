@@ -155,6 +155,17 @@
         }
       }
     },
+    "Extra Large": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto grande"
+          }
+        }
+      }
+    },
     "Files you add or drop on the window are transcribed one at a time.": {
       "extractionState": "manual",
       "localizations": {
@@ -759,6 +770,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "Regular": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normale"
           }
         }
       }
@@ -19392,6 +19414,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Test di velocità in corso…"
+          }
+        }
+      }
+    },
+    "Text Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione del testo"
           }
         }
       }

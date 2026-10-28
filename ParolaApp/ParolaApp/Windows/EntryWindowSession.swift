@@ -77,7 +77,10 @@ final class EntryWindowSession {
     }
 
     var speakerColorIndices: [String: Int] {
-        speakerAssignments.compactMapValues { model.person(id: $0)?.colorIndex }
+        SpeakerColorSlots.indices(
+            labels: speakers,
+            assigned: speakerAssignments.compactMapValues { model.person(id: $0)?.colorIndex }
+        )
     }
 
     func requestEditHint() {

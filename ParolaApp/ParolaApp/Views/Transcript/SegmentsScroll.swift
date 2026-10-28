@@ -84,7 +84,8 @@ struct SegmentsScroll: View {
                 }
                 .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
                 .padding(.horizontal, DS.Spacing.large)
-                .padding(.vertical, DS.Spacing.regular)
+                .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.regular)
+                .padding(.bottom, DS.Spacing.regular)
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition($scrollPosition)

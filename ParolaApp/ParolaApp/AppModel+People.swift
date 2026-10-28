@@ -131,17 +131,17 @@ extension AppModel {
 
     /// The one lookup every speaker-colour surface shares — the filter chip, the card, the heading, the inspector.
     func speakerColor(for label: String) -> Color {
-        DS.speakerColor(for: label, colorIndex: person(forSpeaker: label)?.colorIndex)
+        DS.speakerColor(for: label, colorIndex: speakerColorIndices[label])
     }
 
-    /// The colour each speaker label wears: the person's when it has one, its own hash otherwise.
+    /// The colour each speaker label wears: the person's when it has one, else the first free slot in contrast order.
     var speakerColorIndices: [String: Int] {
-        var indices: [String: Int] = [:]
+        var assigned: [String: Int] = [:]
         for (label, id) in speakerAssignments {
             guard let person = person(id: id) else { continue }
-            indices[label] = person.colorIndex
+            assigned[label] = person.colorIndex
         }
-        return indices
+        return SpeakerColorSlots.indices(labels: transcriptSpeakers, assigned: assigned)
     }
 
     /// How many segments carry each speaker label, in the order the labels first appear.

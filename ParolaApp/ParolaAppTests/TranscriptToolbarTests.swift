@@ -230,7 +230,7 @@ struct TranscriptToolbarTests {
         }
     }
 
-    @Test("Aa's Compact Text is off in Segments, which it doesn't change, and Subtitle Warnings works only there")
+    @Test("Aa's Subtitle Warnings works only in Segments")
     func formatItemsFollowTheLayout() async {
         await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
@@ -239,13 +239,11 @@ struct TranscriptToolbarTests {
             @MainActor func enabled(_ leaf: String) -> Bool? {
                 HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix(leaf) == true }?.isEnabled
             }
-            #expect(enabled("MenuItem.CompactText") == true)
             #expect(enabled("MenuItem.SubtitleWarnings") == false)
             #expect(enabled("MenuItem.TranslationSideBySide") == false, "no translation to show beside it")
             model.transcriptDisplayMode = .segments
-            let flipped = await waitUntil { enabled("MenuItem.CompactText") == false }
+            let flipped = await waitUntil { enabled("MenuItem.SubtitleWarnings") == true }
             #expect(flipped)
-            #expect(enabled("MenuItem.SubtitleWarnings") == true)
         }
     }
 

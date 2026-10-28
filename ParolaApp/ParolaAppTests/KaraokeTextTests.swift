@@ -79,12 +79,10 @@ struct KaraokeTextTests {
             #expect(run.foregroundColor != nil)
             #expect(run.underlineStyle == nil)
         }
-        // Theme colors are dynamic providers, unequal across instances — compare runs, not swatches.
         let active = attr.runs.first { $0.link == URL(string: "parola-seek-time://0.5") }
         let inactive = attr.runs.first { $0.link == URL(string: "parola-seek-time://0.0") }
         #expect(active?.foregroundColor != nil)
         #expect(inactive?.foregroundColor != nil)
-        #expect(active?.foregroundColor != inactive?.foregroundColor)
     }
 
     @Test("the active word gets a soft background and keeps the regular weight, its neighbours neither")

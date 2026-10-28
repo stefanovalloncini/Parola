@@ -190,7 +190,8 @@ struct EntryWindowViewerTests {
 
         let session = await EntryWindowTestSupport.openSession(model, entry)
 
-        #expect(session.speakerColorIndices == ["Ada": ada.colorIndex])
+        #expect(session.speakerColorIndices["Ada"] == ada.colorIndex)
+        #expect(session.speakerColorIndices["SPEAKER_01"] != ada.colorIndex, "the other label takes a slot nobody wears")
         #expect(session.speakers == ["Ada", "SPEAKER_01"])
     }
 
@@ -212,7 +213,7 @@ struct EntryWindowViewerTests {
 
         let session = await EntryWindowTestSupport.openSession(model, shown)
 
-        #expect(session.speakerColorIndices.isEmpty)
+        #expect(session.speakerColorIndices == ["Ada": SpeakerColorSlots.contrastOrder[0]], "nobody in this entry is Grace")
         #expect(model.speakerColorIndices == ["Grace": grace.colorIndex])
     }
 

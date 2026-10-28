@@ -57,7 +57,7 @@ struct SettingsTableTests {
         "automationBridgeEnabled",
         "sparkleChannel", "sparkleAutomatic",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
-        "transcriptCompact", "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
         "shortcutsSidebarCollapsed",
@@ -147,7 +147,7 @@ struct SettingsTableTests {
 
     private static let unscopedKeys = [
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
-        "transcriptCompact", "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
         "shortcutsSidebarCollapsed",
@@ -193,8 +193,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 127)
-        #expect(expected.count == 121)
+        #expect(Self.tableKeys.count == 126)
+        #expect(expected.count == 120)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -288,7 +288,6 @@ struct SettingsTableTests {
             "subtitleFPS": .double(30),
             "skipSilences": .bool(false),
             "showSubtitleQC": .bool(false),
-            "transcriptCompact": .bool(false),
             "transcriptTextSizeStep": .int(0),
             "transcriptDisplayMode": .string("transcript"),
             "mainWindowAlwaysOnTop": .bool(false),

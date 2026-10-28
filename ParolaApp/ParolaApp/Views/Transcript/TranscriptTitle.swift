@@ -31,34 +31,124 @@ enum TranscriptMeta {
     }
 }
 
-/// The transcript's name at the top of its text, scrolling away with it, as a note's title does in Notes.
-struct TranscriptTitleHeading: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let meta = TranscriptMeta.line(model)
-        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text(verbatim: model.transcriptHeaderTitle)
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
-                .foregroundStyle(DS.Color.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            if !meta.isEmpty {
-                Text(verbatim: meta)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
+/// A take's title without the note a take that never got words carries, and that note as a word for the meta line.
+enum TranscriptTitleBlock {
+    static func parts(of title: String) -> (name: String, state: String?) {
+        for suffix in [AppModel.TakeTitleSuffix.notTranscribed, .transcriptionFailed, .interrupted] {
+            let notes = [AppModel.takeTitle("", suffix: suffix).trimmingCharacters(in: .whitespaces), suffix.rawValue]
+            for note in notes where title.hasSuffix(" " + note) {
+                let word = String(note.dropFirst().dropLast())
+                return (String(title.dropLast(note.count + 1)), word.prefix(1).uppercased() + word.dropFirst())
             }
         }
+        return (title, nil)
+    }
+
+    /// The host of a web entry's link, without a leading "www.", and the link itself.
+    static func source(_ link: String?) -> (host: String, url: URL)? {
+        guard let link, let url = URL(string: link), let host = url.host(percentEncoded: false) else { return nil }
+        return (host.lowercased().hasPrefix("www.") ? String(host.dropFirst(4)) : host, url)
+    }
+}
+
+/// The transcript's name at the top of its text, scrolling away with it, as a note's title does in Notes.
+struct TranscriptTitleHeading: View {
+    var gapBelow: CGFloat = DS.Layout.transcriptTitleGap
+
+    @Environment(AppModel.self) private var model
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let parts = TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle)
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            title(parts.name)
+            metaLine(state: parts.state)
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, DS.Spacing.medium)
+        .padding(.top, DS.Layout.transcriptTop)
+        .padding(.bottom, gapBelow)
         .contextMenu {
             Button("Rename…") { model.renameRequests &+= 1 }
                 .disabled(!model.canRenameOpenTranscript)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: editing ? .contain : .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityAction(named: "Rename…") { model.renameRequests &+= 1 }
         .axLeaf("Transcript.Heading.Title")
+    }
+
+    @ViewBuilder
+    private func title(_ name: String) -> some View {
+        if editing {
+            TextField("Title", text: $draft)
+                .textFieldStyle(.plain)
+                .font(DS.Font.display)
+                .tracking(DS.Tracking.display)
+                .focused($focused)
+                .onSubmit { endRename(commit: true) }
+                .onKeyPress(.escape) {
+                    endRename(commit: false)
+                    return .handled
+                }
+                .onChange(of: focused) { _, isFocused in
+                    if !isFocused { endRename(commit: true) }
+                }
+                .axLeaf("Transcript.TextField.Title")
+        } else {
+            Text(verbatim: name)
+                .font(DS.Font.display)
+                .tracking(DS.Tracking.display)
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, DS.Spacing.tight)
+                .padding(.horizontal, DS.Spacing.snug)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                        .fill(hovering && model.canRenameOpenTranscript ? DS.Palette.surfaceHover : .clear)
+                )
+                .padding(.vertical, -DS.Spacing.tight)
+                .padding(.horizontal, -DS.Spacing.snug)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .onTapGesture { beginRename(name) }
+                .animation(DS.Motion.rowState, value: hovering)
+        }
+    }
+
+    private func metaLine(state: String?) -> some View {
+        let line = TranscriptMeta.line(model)
+        let source = TranscriptTitleBlock.source(model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }?.sourceLink)
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(verbatim: [line, state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            if let source {
+                Text(verbatim: line.isEmpty && state == nil ? "" : " · ")
+                Link(source.host, destination: source.url)
+                    .foregroundStyle(DS.Color.accentInk)
+                    .help(source.url.absoluteString)
+            }
+        }
+        .font(DS.Font.secondary)
+        .monospacedDigit()
+        .foregroundStyle(DS.Color.secondaryText)
+        .lineLimit(1)
+    }
+
+    private func beginRename(_ name: String) {
+        guard model.canRenameOpenTranscript else { return }
+        draft = name
+        editing = true
+        Task { @MainActor in focused = true }
+    }
+
+    private func endRename(commit: Bool) {
+        guard editing else { return }
+        editing = false
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard commit, !trimmed.isEmpty, trimmed != TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name else { return }
+        model.renameOpenTranscript(to: trimmed)
     }
 }
 

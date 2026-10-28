@@ -144,7 +144,6 @@ enum SettingKey: String, CaseIterable, Sendable {
     case skipSilences
     case playbackRate
     case showSubtitleQC
-    case transcriptCompact
     case transcriptTextSizeStep
     case transcriptDisplayMode
     case mainWindowAlwaysOnTop
@@ -383,7 +382,6 @@ extension SettingKey {
         case .skipSilences: .bool(false, .noPane)
         case .playbackRate: .double(1, .noPane)
         case .showSubtitleQC: .bool(false, .noPane)
-        case .transcriptCompact: .bool(false, .noPane)
         case .transcriptTextSizeStep:
             .int(0, .noPane) { $0.transcriptTextSizeStep = try $1.settingInt(oneOf: Array(TranscriptTextStep.range)) }
         case .transcriptDisplayMode:

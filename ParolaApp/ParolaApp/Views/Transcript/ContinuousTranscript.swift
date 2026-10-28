@@ -17,7 +17,8 @@ struct ContinuousTranscriptView: View {
                     ContinuousChunks(host: host, scrollProxy: proxy)
                         .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
                         .padding(.horizontal, DS.Spacing.large)
-                        .padding(.vertical, DS.Spacing.large)
+                        .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.large)
+                        .padding(.bottom, DS.Spacing.large)
                     Spacer(minLength: 0)
                 }
             }
@@ -199,14 +200,10 @@ struct ContinuousChunks: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
-    private var paragraphStep: TranscriptTextStep {
-        TranscriptTextStep(textStep.value + (model.transcriptCompact ? -1 : 0))
-    }
-
     private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
         Text(text)
-            .font(DS.Font.transcript(step: paragraphStep, serif: serif))
-            .lineSpacing(paragraphStep.leading)
+            .font(DS.Font.transcript(step: textStep, serif: serif))
+            .lineSpacing(textStep.leading)
             .textSelection(.enabled)
             // Definite height; without it the inspector's constraint pass re-typesets the chunk Text in a loop (main-thread freeze on long audio).
             .fixedSize(horizontal: false, vertical: true)
@@ -267,7 +264,7 @@ struct ContinuousChunks: View {
         buildTask?.cancel()
         // DS's resolved palette is main-actor storage; read it here so the detached build never touches it.
         let primaryText = DS.Color.primaryText
-        let accent = DS.Color.accent
+        let accent = DS.Color.accentInk
         let secondaryText = DS.Color.secondaryText
         let headingPoints = textStep.scaled(13)
         if segments.count <= Self.synchronousBuildCap {
@@ -453,7 +450,7 @@ struct ContinuousChunks: View {
             chunkIndexBySegment: chunkIndexBySegment,
             from: highlightedSegmentID,
             to: nextID,
-            highlightColor: DS.Color.highlight
+            highlightColor: DS.Color.highlightInk
         )
         highlightedSegmentID = nextID
     }

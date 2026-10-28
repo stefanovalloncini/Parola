@@ -189,9 +189,14 @@ struct TranscriptFormatItems: View {
             Toggle(isOn: $model.translationSideBySide) { Label("Show Translations Side by Side", systemImage: "rectangle.split.2x1") }
                 .disabled(!model.hasTranslation)
                 .axLeaf("Toolbar.Transcript.MenuItem.TranslationSideBySide")
-            Toggle(isOn: $model.transcriptCompact) { Label("Compact Text", systemImage: "arrow.down.right.and.arrow.up.left") }
-                .disabled(!model.compactTextApplies)
-                .axLeaf("Toolbar.Transcript.MenuItem.CompactText")
+            Picker("Text Size", selection: $model.transcriptTextSizeStep) {
+                Text("Small").tag(TranscriptTextSize.small.step)
+                Text("Regular").tag(TranscriptTextSize.regular.step)
+                Text("Large").tag(TranscriptTextSize.large.step)
+                Text("Extra Large").tag(TranscriptTextSize.extraLarge.step)
+            }
+            .pickerStyle(.inline)
+            .axLeaf("Toolbar.Transcript.Picker.TextSize")
             Toggle(isOn: $model.favoritesOnly) { Label("Show Favorites Only", systemImage: "star") }
                 .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)
                 .axLeaf("Toolbar.Transcript.MenuItem.FavoritesOnly")
