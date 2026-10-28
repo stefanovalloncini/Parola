@@ -38,8 +38,7 @@ struct LinkToolsSetupCard: View {
         }
         .padding(DS.Spacing.regular)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DS.Color.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular))
+        .wellBackground()
         .environment(\.accessibilityIdentifierPath, [])
     }
 

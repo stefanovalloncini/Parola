@@ -57,6 +57,8 @@ struct YouTubeURLSheet: View {
                             .controlSize(.small)
                             .axLeaf("YouTube.Button.OpenDuplicate")
                     }
+                    .padding(DS.Spacing.small)
+                    .wellBackground(radius: DS.Radius.tile)
                 }
 
                 if needsTools {

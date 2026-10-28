@@ -35,7 +35,7 @@ struct RemoteAIAcknowledgementSheet: View {
                     .axLeaf("AIServices.Button.Acknowledge")
             }
         }
-        .sheetSize(width: 460, minHeight: 200, maxHeight: 300)
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 300)
         .footerHasCancel()
     }
 

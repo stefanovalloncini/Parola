@@ -39,7 +39,7 @@ struct SegmentNoteSheet: View {
             footer
         }
         .sheetDescription(Text(verbatim: "\(Timecode.format(target.segment.start))  \(SegmentCard.displayText(target.segment.text))"))
-        .sheetSize(width: 440)
+        .sheetSize(width: 480)
         .footerHasCancel()
         .onAppear { fieldFocused = true }
         .axBranch("SegmentNote")

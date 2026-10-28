@@ -36,11 +36,7 @@ private struct VoiceCardFrame<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(DS.Spacing.medium)
-        .background(DS.Color.surfaceElevated, in: RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(DS.Color.separator, lineWidth: 0.5)
-        )
+        .wellBackground()
     }
 }
 
@@ -295,7 +291,7 @@ private struct NeuralVoiceCard: View {
             HStack(spacing: DS.Spacing.small) {
                 DSProgressBar(value: board.progress)
                 Text(AppFormat.percent(board.progress))
-                    .font(DS.Font.mono)
+                    .font(DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.secondaryText)
                 Button {
                     model.cancelVoiceDownload()

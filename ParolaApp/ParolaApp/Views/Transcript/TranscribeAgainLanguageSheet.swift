@@ -36,7 +36,7 @@ struct TranscribeAgainLanguageSheet: View {
             }
         }
         .sheetDescription(Text("Languages \(name) can transcribe."))
-        .sheetSize(width: 380, minHeight: 360, maxHeight: 600)
+        .sheetSize(width: 420, minHeight: 360, maxHeight: 600)
         .footerHasCancel()
         .task(id: runs) {
             guard LanguageChoices.engine(of: runs) == .appleSpeech else { return }

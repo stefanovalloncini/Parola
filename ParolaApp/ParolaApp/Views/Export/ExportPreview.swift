@@ -28,10 +28,7 @@ struct ExportPreview: View {
                     .padding(DS.Spacing.small)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                    .fill(DS.Color.surfaceElevated)
-            )
+            .wellBackground()
             .axLeaf("Export.Text.Preview")
 
             if spec.textRendering != spec {

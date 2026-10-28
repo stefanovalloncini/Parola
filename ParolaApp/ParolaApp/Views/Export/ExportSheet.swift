@@ -247,9 +247,7 @@ struct ExportSheet: View {
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(DS.Font.bodyStrong)
-            .foregroundStyle(DS.Color.secondaryText)
+        SectionCaption(title)
     }
 
     private func toggleRow(

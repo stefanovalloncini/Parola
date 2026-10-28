@@ -24,7 +24,7 @@ struct ManagePeopleSheet: View {
                 }
             }
         )
-        .sheetSize(width: 460, minHeight: 300)
+        .sheetSize(width: 480, minHeight: 300)
     }
 }
 

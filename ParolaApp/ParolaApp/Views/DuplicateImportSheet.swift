@@ -17,7 +17,7 @@ struct DuplicateImportSheet: View {
             Text("\(pending.fileURL.lastPathComponent) matches a transcript you already have."),
             leaf: "Duplicate.Text.Summary"
         )
-        .sheetSize(width: 500, minHeight: 200, maxHeight: 360)
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 360)
         .footerHasCancel()
         .axBranch("Duplicate")
     }
@@ -40,8 +40,7 @@ struct DuplicateImportSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(DS.Spacing.regular)
-            .background(DS.Palette.subtleFill)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+            .wellBackground()
 
             Toggle("Remember this choice", isOn: $remember)
                 .toggleStyle(.checkbox)
