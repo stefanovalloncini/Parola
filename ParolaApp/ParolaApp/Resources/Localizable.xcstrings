@@ -9514,7 +9514,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le cartelle sorvegliate da Parola: quello che ci finisce dentro viene trascritto da solo."
+            "value": "Le cartelle monitorate da Parola: quello che ci finisce dentro viene trascritto da solo."
           }
         }
       }
@@ -13265,11 +13265,12 @@
       }
     },
     "No watched folders yet": {
+      "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ancora nessuna cartella sorvegliata"
+            "value": "Ancora nessuna cartella monitorata"
           }
         }
       }
@@ -15673,17 +15674,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grezzo (nessuna pulizia)"
-          }
-        }
-      }
-    },
-    "Re-Add": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riaggiungi"
           }
         }
       }
@@ -26657,6 +26647,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sotto il notch della fotocamera, o sotto la barra dei menu su uno schermo che non ce l'ha."
+          }
+        }
+      }
+    },
+    "Unavailable. Click to locate it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non disponibile. Fai clic per individuarla."
+          }
+        }
+      }
+    },
+    "Watched Folders Settings…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni cartelle monitorate…"
           }
         }
       }

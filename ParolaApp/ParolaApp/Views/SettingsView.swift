@@ -211,7 +211,7 @@ private struct SettingsSidebar: View {
 }
 
 /// System Settings' sidebar tile: a filled glyph in white on a rounded square of one system colour.
-private struct SettingsIconTile: View {
+struct SettingsIconTile: View {
     let symbol: String
     let color: Color
     var side: CGFloat = 20

@@ -21,29 +21,27 @@ struct UnavailableWatchedFolders: View {
 }
 
 private struct UnavailableWatchedFolderRow: View {
+    @Environment(AppModel.self) private var model
     let folder: WatchedFolder
     let locate: () -> Void
 
     var body: some View {
-        HStack(spacing: DS.Spacing.small) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(DS.Palette.warning)
-            VStack(alignment: .leading, spacing: 0) {
+        Button(action: locate) {
+            Label {
                 Text(verbatim: folder.displayName)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.primaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Unavailable")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.warningText)
+            } icon: {
+                Image(systemName: "folder.badge.questionmark")
+                    .foregroundStyle(DS.Palette.warning)
             }
-            Spacer(minLength: 0)
-            Button("Locate…", action: locate)
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .axLeaf("Button.Locate")
         }
-        .padding(.vertical, DS.Spacing.hair)
-        .help(folder.displayPath)
+        .buttonStyle(.plain)
+        .help("Unavailable. Click to locate it.")
+        .contextMenu {
+            Button("Locate…", action: locate)
+            Button("Watched Folders Settings…") { model.openSettings(route: .watchedFolders) }
+        }
+        .axLeaf("Button.Locate")
     }
 }

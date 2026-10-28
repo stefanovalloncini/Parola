@@ -87,33 +87,62 @@ private struct WatchedFolderRow: View {
     let folder: WatchedFolder
 
     var body: some View {
-        let unavailable = store.isUnavailable(folder.id)
-        SettingRow(titleVerbatim: folder.displayName, descriptionVerbatim: description) {
-            HStack(spacing: 6) {
-                if unavailable {
-                    Label("Unavailable", systemImage: "exclamationmark.triangle.fill")
+        HStack(spacing: DS.Spacing.regular) {
+            SettingsIconTile(symbol: "folder", color: DS.settingsGroupTint(for: "sources"), side: 24)
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                Text(verbatim: folder.displayName)
+                Text(verbatim: path)
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let summary {
+                    Text(verbatim: summary)
                         .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.warningText)
-                    Button("Re-Add") {
-                        store.reattach(folder.id)
-                    }
-                    .controlSize(.small)
-                    .axLeaf("WatchedFolders.Button.Readd")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
-                Button("Options…") {
-                    store.optionsSheetFolderID = folder.id
+            }
+            Spacer(minLength: DS.Spacing.regular)
+            if store.isUnavailable(folder.id) {
+                UnavailableChip()
+                Button("Locate…") {
+                    store.reattach(folder.id)
                 }
                 .controlSize(.small)
-                .axLeaf("WatchedFolders.Button.Options")
+                .axLeaf("WatchedFolders.Button.Readd")
             }
+            Button("Options…") {
+                store.optionsSheetFolderID = folder.id
+            }
+            .controlSize(.small)
+            .axLeaf("WatchedFolders.Button.Options")
         }
     }
 
-    private var description: String {
-        let path = (folder.displayPath as NSString).abbreviatingWithTildeInPath
-        guard let summary = folder.options.summary(
-            presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch)
-        ) else { return path }
-        return path + "\n" + summary
+    private var path: String {
+        (folder.displayPath as NSString).abbreviatingWithTildeInPath
+    }
+
+    private var summary: String? {
+        folder.options.summary(presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch))
+    }
+}
+
+private struct UnavailableChip: View {
+    var body: some View {
+        Label {
+            Text("Unavailable")
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 9))
+        }
+        .font(DS.Font.caption)
+        .foregroundStyle(DS.Color.warningChip.text)
+        .padding(.horizontal, DS.Spacing.small)
+        .padding(.vertical, DS.Spacing.hair)
+        .background(Capsule(style: .continuous).fill(DS.Color.warningChip.fill))
+        .fixedSize()
     }
 }
