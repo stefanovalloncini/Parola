@@ -193,7 +193,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
         let capture = captureFor(source)
         deniedText = capture.deniedText
-        let persister = persistAudio ? StreamingAudioPersister(sampleRate: Double(WhisperKit.sampleRate)) : nil
+        let persister = persistAudio
+            ? StreamingAudioPersister(sampleRate: Double(WhisperKit.sampleRate), filePrefix: Self.persistedAudioPrefix(for: purpose))
+            : nil
         self.loadedModel = modelName
         self.loadedEngine = engine
         let stream = launch(
@@ -601,6 +603,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     /// text reads as, else "auto" — so a mic take reads like the same audio transcribed from a file.
     static func finalLanguage(for segments: [TranscriptSegment], options: TranscriptionOptions?) -> String {
         options?.language ?? TextLanguageGuess.dominantLanguage(of: segments) ?? "auto"
+    }
+
+    /// A dictation's audio is scratch no sweep may bring back into the Library as a recovered take.
+    static func persistedAudioPrefix(for purpose: StreamingPurpose) -> String {
+        purpose == .dictation ? RecordingScratch.dictationPrefix : "parola-recording"
     }
 
     public func currentModel() -> String? { loadedModel }

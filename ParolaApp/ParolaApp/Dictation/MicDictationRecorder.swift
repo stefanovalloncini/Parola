@@ -10,6 +10,7 @@ actor MicDictationRecorder: DictationRecorder {
         var deviceUID: String?
         var streamingEnabled: Bool
         var workflows: [String: [DictationWorkflow]]
+        var keepsAudio = false
     }
 
     private let defaults: Settings
@@ -77,7 +78,8 @@ actor MicDictationRecorder: DictationRecorder {
         try await start(settings: Settings(
             model: configuration.modelName, language: configuration.language,
             initialPrompt: configuration.initialPrompt, deviceUID: configuration.deviceUID,
-            streamingEnabled: configuration.streamingEnabled, workflows: configuration.workflows
+            streamingEnabled: configuration.streamingEnabled, workflows: configuration.workflows,
+            keepsAudio: configuration.keepsAudio
         ))
     }
 
@@ -125,7 +127,8 @@ actor MicDictationRecorder: DictationRecorder {
             let finalize = try await take.stopCapture()
             return DictationTake(
                 finalize: { do { return try await finalize() } catch { throw await self.presented(error) } },
-                discard: { await take.discard() }
+                discard: { await take.discard() },
+                details: { await take.details() }
             )
         } catch {
             throw presented(error)
@@ -162,10 +165,12 @@ actor MicDictationRecorder: DictationRecorder {
     }
 
     static func makeDefaultSession(
-        clock: any Clock<Duration>, deviceUID: String?, serializer: DecodeSerializer, captureMute: CaptureMute? = nil
+        clock: any Clock<Duration>, deviceUID: String?, serializer: DecodeSerializer, captureMute: CaptureMute? = nil,
+        persistAudio: Bool = false
     ) -> any StreamingTranscriber {
         StreamingTranscriberFactory.make(
-            clock: clock, deviceUID: deviceUID, purpose: .dictation, decodeSerializer: serializer, captureMute: captureMute
+            clock: clock, deviceUID: deviceUID, persistAudio: persistAudio, purpose: .dictation, decodeSerializer: serializer,
+            captureMute: captureMute
         )
     }
 
@@ -210,6 +215,9 @@ private actor MicTake {
     private var streamingSegments: [TranscriptSegment] = []
     private var streamingPartial = ""
     private var streamingFailure: String?
+    private var finishedTranscript: Transcript?
+    private var keptAudio: URL?
+    private var isDiscarded = false
     private var isStarting = false
     private var discardRequested = false
 
@@ -302,7 +310,30 @@ private actor MicTake {
         streamingSession?.levelMeter ?? fallbackSource?.levelMeter
     }
 
+    func details() -> DictationTakeDetails {
+        let audio = keptAudio
+        keptAudio = nil
+        let model = finishedTranscript?.modelName
+        return DictationTakeDetails(
+            audioURL: audio, model: model.flatMap { $0.isEmpty ? nil : $0 } ?? effectiveModel, language: effectiveLanguage
+        )
+    }
+
+    private func keepAudio(_ url: URL?) {
+        guard settings.keepsAudio, let url else { return }
+        if isDiscarded {
+            MicDictationRecorder.discardScratch(url)
+        } else {
+            keptAudio = url
+        }
+    }
+
     func discard() async {
+        isDiscarded = true
+        if let kept = keptAudio {
+            keptAudio = nil
+            MicDictationRecorder.discardScratch(kept)
+        }
         // Before any session or file exists, the start under way sees this and never opens the mic.
         if isStarting, streamingSession == nil, fallbackSource == nil { discardRequested = true }
         if let session = streamingSession {
@@ -352,7 +383,8 @@ private actor MicTake {
     private func startStreaming() async throws {
         let session = makeStreamingSession?(settings.deviceUID, decodeSerializer)
             ?? MicDictationRecorder.makeDefaultSession(
-                clock: clock, deviceUID: settings.deviceUID, serializer: decodeSerializer, captureMute: captureMute
+                clock: clock, deviceUID: settings.deviceUID, serializer: decodeSerializer, captureMute: captureMute,
+                persistAudio: settings.keepsAudio
             )
         streamingSegments = []
         streamingPartial = ""
@@ -385,6 +417,10 @@ private actor MicTake {
         streamingSession = nil
         let failure = streamingFailure
         streamingFailure = nil
+        if settings.keepsAudio {
+            keepAudio(finishedTranscript?.sourceURL)
+            if keptAudio == nil, failure != nil { keepAudio(await session.recordingAudioURL()) }
+        }
         let text = combinedText().trimmingCharacters(in: .whitespacesAndNewlines)
         // Keep whatever was confirmed before a mid-stream failure; throw only when it ate everything.
         if let failure, text.isEmpty {
@@ -404,7 +440,9 @@ private actor MicTake {
             await onPartial(combinedText())
         case .failed(let message):
             streamingFailure = message
-        case .voiceActivity, .warning, .finished:
+        case .finished(let transcript):
+            finishedTranscript = transcript
+        case .voiceActivity, .warning:
             break
         }
     }
@@ -447,7 +485,7 @@ private actor MicTake {
     private func transcribeFallback(_ url: URL) async throws -> String {
         stoppedFallbackURL = nil
         defer {
-            MicDictationRecorder.discardScratch(url)
+            if settings.keepsAudio { keepAudio(url) } else { MicDictationRecorder.discardScratch(url) }
             onRunEnded?()
         }
         let transcript = try await fallbackSession.transcribe(
@@ -455,6 +493,7 @@ private actor MicTake {
             options: options(),
             downloadProgress: downloadProgress
         )
+        finishedTranscript = transcript
         return transcript.text
     }
 }

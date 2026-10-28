@@ -75,4 +75,14 @@ struct StreamingAudioPersisterTests {
         await persister.discard()
         #expect(!FileManager.default.fileExists(atPath: persister.url.path))
     }
+
+    @Test("a dictation session's kept audio is scratch, never a take a sweep would bring back")
+    func dictationAudioIsScratch() async throws {
+        let prefix = StreamingTranscriptionSession.persistedAudioPrefix(for: .dictation)
+        let persister = try #require(StreamingAudioPersister(sampleRate: 16_000, filePrefix: prefix))
+        #expect(persister.url.lastPathComponent.hasPrefix(RecordingScratch.dictationPrefix + "-"))
+        #expect(!RecordingScratch.isTake(persister.url))
+        #expect(StreamingTranscriptionSession.persistedAudioPrefix(for: .take) == "parola-recording")
+        await persister.discard()
+    }
 }

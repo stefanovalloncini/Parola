@@ -15,14 +15,14 @@ final class StreamingAudioPersister: Sendable {
     private let failed: OSAllocatedUnfairLock<Bool>
 
     /// `failingAfter` is a test seam: writes past that many fail, the way a full disk would.
-    init?(sampleRate: Double, failingAfter writeLimit: Int? = nil) {
+    init?(sampleRate: Double, filePrefix: String = "parola-recording", failingAfter writeLimit: Int? = nil) {
         guard let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
             sampleRate: sampleRate,
             channels: 1,
             interleaved: false
         ) else { return nil }
-        let url = RecordingScratch.fileURL(prefix: "parola-recording")
+        let url = RecordingScratch.fileURL(prefix: filePrefix)
         guard let file = try? AVAudioFile(
             forWriting: url,
             settings: format.settings,
