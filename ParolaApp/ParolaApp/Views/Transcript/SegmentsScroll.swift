@@ -36,6 +36,7 @@ struct SegmentsScroll: View {
     @State private var qcEntryID: LibraryEntry.ID?
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
+    @State private var playhead = ReadingFollowMetrics()
     @State private var viewWidth: CGFloat = 0
     @State private var visible = VisibleTargets()
     @State private var selection = SegmentSelection()
@@ -129,7 +130,7 @@ struct SegmentsScroll: View {
             .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
             .background {
-                PlaybackFollower(host: host, proxy: proxy, speakerFilter: speakerFilterBinding) { id in
+                PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding) { id in
                     derived.visible.contains { $0.id == id }
                 }
                 if host.readingKey != nil {
@@ -139,6 +140,11 @@ struct SegmentsScroll: View {
                 }
             }
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .center)
+                }
+            }
+            .playheadFollow(metrics: playhead, position: $scrollPosition, host: host) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .center)
                 }
@@ -396,6 +402,7 @@ struct SegmentCardSlot: View {
         .equatable()
         .background {
             if reading?.isPrimary == true { ReadingAnchorProbe(key: segment.id) }
+            if playback.currentSegmentID == segment.id { PlayheadAnchorProbe(key: segment.id) }
         }
     }
 }
@@ -427,10 +434,11 @@ private struct SegmentReadingTarget: View {
     }
 }
 
-/// Scrolls to the playing segment and to a search hit; a zero-size view so these reads leave the scroll's body alone.
+/// Tells the playhead's follow which segment is playing and scrolls to a search hit; a zero-size view so these reads leave the scroll's body alone.
 private struct PlaybackFollower: View {
     let host: TranscriptHost
     let proxy: ScrollViewProxy
+    let playhead: ReadingFollowMetrics
     let speakerFilter: Binding<String?>
     let isShown: (TranscriptSegment.ID) -> Bool
 
@@ -440,18 +448,30 @@ private struct PlaybackFollower: View {
         let playback = host.playback
         Color.clear
             .frame(width: 0, height: 0)
-            .onChange(of: playback.currentSegmentID) { _, id in
-                guard let id, playback.followsSelection(id, findIsOpen: host.find.isOpen) else { return }
-                host.readingScrolledByUser()
-                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
-                    proxy.scrollTo(id, anchor: .center)
-                }
-            }
+            .onChange(of: playback.currentSegmentID) { _, id in segmentMoved(to: id) }
             .onChange(of: host.find.isOpen) { _, isOpen in
                 if isOpen { speakerFilter.wrappedValue = nil }
             }
             .task(id: playback.pendingRevealSegmentID) { await revealPendingSegment() }
-            .task { await landOnCurrentSegment() }
+            .task {
+                playhead.expect(playback.currentSegmentID.map { ReadingFollowMetrics.Target(key: $0, span: 0...1) })
+                await landOnCurrentSegment()
+            }
+    }
+
+    private func segmentMoved(to id: TranscriptSegment.ID?) {
+        guard let id else {
+            playhead.expect(nil)
+            return
+        }
+        let scroll = host.playback.selectionScroll(for: id, findIsOpen: host.find.isOpen)
+        playhead.followNext = scroll == .follow
+        playhead.expect(ReadingFollowMetrics.Target(key: id, span: 0...1))
+        guard scroll == .reveal else { return }
+        host.readingScrolledByUser()
+        withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+            proxy.scrollTo(id, anchor: .center)
+        }
     }
 
     /// A layout switch brings you to the segment under the playhead, as the other layout had it.

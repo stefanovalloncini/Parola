@@ -249,6 +249,7 @@ struct PlaybackProgressView: View {
             style: style,
             onScrub: { scrubbingTo = $0 },
             onCommit: { target in
+                playback.resumeFollowing()
                 playback.seek(to: target, precise: false)
                 scrubbingTo = nil
             }

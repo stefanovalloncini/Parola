@@ -21,6 +21,8 @@ final class TranscriptPlayback {
     var currentWordID: WordTiming.ID?
     var pendingRevealSegmentID: TranscriptSegment.ID?
     private(set) var hasCurrentSegment = false
+    /// Whether the transcript scrolls after the playhead: a reader's own scroll ends it, and a click, a seek or a Play starts it again.
+    private(set) var following = true
     private(set) var rate: Double = 1
     var durationSeconds: Double = 0
 
@@ -96,6 +98,7 @@ final class TranscriptPlayback {
             return
         }
         if Self.playbackIsAtEnd(current: currentTime, duration: durationSeconds) { seek(to: 0, precise: false) }
+        resumeFollowing()
         play()
     }
 
@@ -128,11 +131,13 @@ final class TranscriptPlayback {
 
     func seekAndPlay(seconds: Double) {
         guard player != nil, seconds.isFinite else { return }
+        resumeFollowing()
         seek(to: seconds)
         play()
     }
 
     func skip(by seconds: Double) {
+        resumeFollowing()
         var current = currentTime
         if let player {
             let playerTime = CMTimeGetSeconds(player.currentTime())
@@ -155,6 +160,7 @@ final class TranscriptPlayback {
             return
         }
         noteClick(on: segment.id)
+        resumeFollowing()
         currentSegmentID = segment.id
         seek(to: segment.start)
     }
@@ -176,6 +182,7 @@ final class TranscriptPlayback {
     }
 
     private func jump(to segment: TranscriptSegment) {
+        resumeFollowing()
         seek(to: segment.start)
         play()
     }
@@ -257,10 +264,27 @@ final class TranscriptPlayback {
         return id != clickedSegmentID
     }
 
-    /// Whether a move of the selection scrolls the transcript: while the audio plays or Find is open, and never onto the row the user just clicked.
-    func followsSelection(_ id: TranscriptSegment.ID, findIsOpen: Bool) -> Bool {
-        let notClicked = shouldScrollToCurrentSegment(id)
-        return notClicked && (player?.timeControlStatus == .playing || findIsOpen)
+    enum SelectionScroll {
+        case none
+        /// A search result or a Find step: the row comes to the middle at once.
+        case reveal
+        /// The audio moved on: the follow decides whether the view needs to move.
+        case follow
+    }
+
+    /// What a move of the selection asks of the scroll, never anything for the row the user just clicked.
+    func selectionScroll(for id: TranscriptSegment.ID, findIsOpen: Bool) -> SelectionScroll {
+        guard shouldScrollToCurrentSegment(id) else { return .none }
+        if findIsOpen { return .reveal }
+        return player?.timeControlStatus == .playing ? .follow : .none
+    }
+
+    func suspendFollowing() {
+        if following { following = false }
+    }
+
+    func resumeFollowing() {
+        if !following { following = true }
     }
 
     private func noteClick(on id: TranscriptSegment.ID) {

@@ -67,6 +67,9 @@ final class ReadingFollowMetrics {
     @ObservationIgnored private var contentMaxY: CGFloat?
     @ObservationIgnored var topInset: CGFloat = 0
     @ObservationIgnored var settle: Settle?
+    @ObservationIgnored var userScrolling = false
+    /// Set by the layout when the next target is a move the follow should place, not a click's or a search's.
+    @ObservationIgnored var followNext = false
 
     var sentence: CGRect? {
         guard let anchor, let target, anchor.key == target.key else { return nil }
@@ -125,7 +128,7 @@ struct ReadingAnchorProbe: View {
     }
 }
 
-private struct ScrollSample: Equatable {
+struct ScrollSample: Equatable {
     var viewport: CGSize
     var visibleTop: CGFloat
     var topInset: CGFloat
@@ -291,18 +294,74 @@ private struct ReadingPill: View {
             viewport: metrics.viewport,
             topInset: metrics.topInset
         )
-        if shows {
-            Button {
-                model.followReading()
-            } label: {
-                Label("Back to reading", systemImage: metrics.pointsUp ? "arrow.up" : "arrow.down")
+        FollowPillSlot(shows: shows) {
+            FollowPill(kind: .reading, pointsUp: metrics.pointsUp) { model.followReading() }
+        }
+    }
+}
+
+enum FollowKind {
+    case playback
+    case reading
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .playback: "Back to playback"
+        case .reading: "Back to reading"
+        }
+    }
+
+    var leaf: String {
+        switch self {
+        case .playback: "Playback.Button.BackToPlayback"
+        case .reading: "Reading.Button.BackToReading"
+        }
+    }
+}
+
+/// The way back to the playhead or the reading, 12 pt above the band under the text.
+struct FollowPill: View {
+    let kind: FollowKind
+    let pointsUp: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: pointsUp ? "arrow.up" : "arrow.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                Text(kind.title)
                     .font(DS.Font.bodyStrong)
             }
-            .buttonStyle(GlassCapsuleButtonStyle(height: 32, horizontalPadding: DS.Spacing.medium))
-            .padding(.bottom, DS.Spacing.regular)
-            .transition(.opacity)
-            .accessibilityLabel("Back to reading")
-            .axLeaf("Reading.Button.BackToReading")
         }
+        .buttonStyle(GlassCapsuleButtonStyle(height: 32, horizontalPadding: DS.Spacing.medium))
+        .padding(.bottom, DS.Spacing.regular)
+        .accessibilityLabel(Text(kind.title))
+        .axLeaf(kind.leaf)
+    }
+}
+
+/// Holds the pill's place in the overlay and moves it in with opacity, a small scale and a lift, out with opacity alone.
+struct FollowPillSlot<Pill: View>: View {
+    let shows: Bool
+    @ViewBuilder var pill: Pill
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if shows {
+                pill.transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.96)).combined(with: .offset(y: 8)),
+                            removal: .opacity
+                        )
+                )
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: shows)
     }
 }

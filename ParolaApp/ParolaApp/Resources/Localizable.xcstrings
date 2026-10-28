@@ -111,6 +111,17 @@
         }
       }
     },
+    "Back to playback": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla riproduzione"
+          }
+        }
+      }
+    },
     "Clear the selection": {
       "extractionState": "manual",
       "localizations": {

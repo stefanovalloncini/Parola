@@ -9,6 +9,7 @@ struct ContinuousTranscriptView: View {
     @Environment(\.transcriptTextStep) private var textStep
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
+    @State private var playhead = ReadingFollowMetrics()
     @State private var viewWidth: CGFloat = 0
     @State private var visible = VisibleTargets()
 
@@ -34,6 +35,11 @@ struct ContinuousTranscriptView: View {
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .top)
+                }
+            }
+            .playheadFollow(metrics: playhead, position: $scrollPosition, host: host) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .center)
                 }
             }
         }
@@ -107,6 +113,7 @@ struct ContinuousChunks: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.transcriptTextStep) private var textStep
     @Environment(ReadingFollowMetrics.self) private var follow: ReadingFollowMetrics?
+    @Environment(\.playheadMetrics) private var playhead
     @State private var paintedReading: [PaintedReading] = []
     @State private var readingChunkID: Chunk.ID?
     @State private var readingInTranslation = false
@@ -144,7 +151,10 @@ struct ContinuousChunks: View {
         })
         .onAppear { rebuildChunks() }
         .onChange(of: host.version) { _, _ in rebuildChunks() }
-        .onChange(of: chunkIndexBySegment) { _, _ in scrollToPendingReveal() }
+        .onChange(of: chunkIndexBySegment) { _, _ in
+            scrollToPendingReveal()
+            playhead?.expect(host.playback.currentSegmentID.flatMap(playheadTarget))
+        }
         .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
         .onChange(of: host.favorites) { _, _ in rebuildChunks() }
         // The chunks cache resolved colours, so a theme change has to rebuild them.
@@ -157,7 +167,7 @@ struct ContinuousChunks: View {
                 host: host,
                 moveHighlight: {
                     applyHighlight()
-                    followCurrentSegment()
+                    playheadMoved()
                 },
                 moveReading: { applyReadingHighlight() },
                 reveal: { await revealPendingSegment() }
@@ -234,6 +244,9 @@ struct ContinuousChunks: View {
         }
         .padding(.top, chunk.id == 0 ? 0 : (chunk.heading == nil ? DS.Spacing.regular : DS.Layout.turnGap))
         .anchorPreference(key: NowBarKey.self, value: .bounds) { chunk.id == nowChunkID ? $0 : nil }
+        .background {
+            if chunk.id == nowChunkID { PlayheadAnchorProbe(key: chunk.id) }
+        }
         .onScrollVisibilityChange(threshold: 0.5) { shown in
             if shown { visible.ids.insert(chunk.id) } else { visible.ids.remove(chunk.id) }
         }
@@ -511,11 +524,27 @@ struct ContinuousChunks: View {
         highlightedSegmentID = nextID
     }
 
-    private func followCurrentSegment() {
+    /// Where the playing segment sits in its chunk, as a share of the chunk's text, for the follow to place.
+    private func playheadTarget(for id: TranscriptSegment.ID) -> ReadingFollowMetrics.Target? {
+        guard let index = chunkIndexBySegment[id], chunks.indices.contains(index) else { return nil }
+        let chunk = chunks[index]
+        let length = Double(chunk.text.characters.count)
+        guard length > 0, let run = chunk.runs[id] else { return ReadingFollowMetrics.Target(key: chunk.id, span: 0...1) }
+        let low = min(Double(run.offsets.lowerBound) / length, 1)
+        let high = min(Double(run.offsets.upperBound) / length, 1)
+        return ReadingFollowMetrics.Target(key: chunk.id, span: low...max(high, low))
+    }
+
+    private func playheadMoved() {
         let playback = host.playback
-        guard let id = playback.currentSegmentID,
-              playback.followsSelection(id, findIsOpen: host.find.isOpen),
-              let chunkID = chunkIndexBySegment[id] else { return }
+        guard let id = playback.currentSegmentID else {
+            playhead?.expect(nil)
+            return
+        }
+        let scroll = playback.selectionScroll(for: id, findIsOpen: host.find.isOpen)
+        playhead?.followNext = scroll == .follow
+        playhead?.expect(playheadTarget(for: id))
+        guard scroll == .reveal, let chunkID = chunkIndexBySegment[id] else { return }
         host.readingScrolledByUser()
         withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
             scrollProxy.scrollTo(chunkID, anchor: .center)
