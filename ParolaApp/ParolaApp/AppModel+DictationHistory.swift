@@ -84,12 +84,13 @@ extension AppModel {
         }
     }
 
-    func recordDictationTake(_ report: DictationTakeReport) {
+    @discardableResult
+    func recordDictationTake(_ report: DictationTakeReport) -> UUID? {
         guard dictationHistoryIsOn else {
             if let audio = report.details.audioURL { DictationHistoryStore.deleteScratch(audio) }
-            return
+            return nil
         }
-        dictationHistory.took(report)
+        return dictationHistory.took(report)
     }
 
     // MARK: - Actions
@@ -167,17 +168,35 @@ extension AppModel {
         guard let app = insertAgainTarget(for: record) else { return false }
         _ = await AppActivationWaiter().bringForward(app, timeout: .milliseconds(1_500))
         try? await Task.sleep(for: .milliseconds(max(150, dictationPasteDelayMs)))
-        let url = record.host.flatMap { URL(string: "https://\($0)") }
-        let typed = (DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: record.bundleID, url: url).insertion ?? .paste) == .keystroke
-        let base: any TextInserter = typed ? KeystrokeTextInserter() : ClipboardPasteInserter()
-        let target = DictationTarget(processID: app.processIdentifier, bundleID: record.bundleID, appName: record.appName, url: url)
         do {
-            try await TargetedTextInserter(base: base, target: target).insert(record.finalText)
+            try await insertDictationText(record.finalText, into: app, url: record.host.flatMap { URL(string: "https://\($0)") })
             dictationHistory.change(id) { $0.outcome = .inserted }
             return true
         } catch {
             nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
             return false
+        }
+    }
+
+    private func insertDictationText(_ text: String, into app: NSRunningApplication, url: URL?) async throws {
+        let workflow = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: app.bundleIdentifier, url: url)
+        let base: any TextInserter = (workflow.insertion ?? .paste) == .keystroke ? KeystrokeTextInserter() : ClipboardPasteInserter()
+        let target = DictationTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier, appName: app.localizedName, url: url)
+        try await TargetedTextInserter(base: base, target: target).insert(text)
+    }
+
+    /// The menu's ⌥ item: the text goes to whatever app is in front, at its cursor.
+    func insertDictationIntoFrontmostApp(_ id: UUID) async {
+        guard let record = dictationHistory.record(id: id), record.hasText else { return }
+        if mode == .test {
+            await CapturingTextInserter().insert(record.finalText)
+            return
+        }
+        guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+        do {
+            try await insertDictationText(record.finalText, into: app, url: nil)
+        } catch {
+            nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
         }
     }
 

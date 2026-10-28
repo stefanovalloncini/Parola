@@ -60,10 +60,13 @@ final class DictationHistoryModel {
     }
 
     /// Shows the take at once and keeps it behind the ordered queue. A take the policy refuses still goes through the store so its scratch audio is deleted.
-    func took(_ report: DictationTakeReport) {
+    @discardableResult
+    func took(_ report: DictationTakeReport) -> UUID? {
         let id = UUID()
+        var shown: UUID?
         if let record = DictationHistoryPolicy.record(for: report, id: id) {
             insert(record)
+            shown = id
             if store != nil {
                 persisting.insert(id)
                 if report.details.audioURL != nil { audioPending.insert(id) }
@@ -71,7 +74,7 @@ final class DictationHistoryModel {
         }
         guard let store else {
             if let audio = report.details.audioURL { DictationHistoryStore.deleteScratch(audio) }
-            return
+            return shown
         }
         enqueue { [self] in
             let stored = await store.keep(report, id: id)
@@ -85,6 +88,7 @@ final class DictationHistoryModel {
             }
             revision += 1
         }
+        return shown
     }
 
     func seed(_ added: [DictationRecord]) {

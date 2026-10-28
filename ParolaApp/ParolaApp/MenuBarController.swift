@@ -44,6 +44,8 @@ final class MenuBarController: NSObject {
         var selectedInputDeviceUID: String = ""
         var showsUpdateCheck: Bool = false
         var showsMicrophonePicker: Bool = false
+        var showsRecentDictations = false
+        var recentDictations: [RecentDictation] = []
         var pinned: [Item] = []
         var recents: [Item] = []
         /// Off while a take runs, as File ▸ New Recording is: a second Record would only be refused.
@@ -52,6 +54,13 @@ final class MenuBarController: NSObject {
         /// A take is on: the menu leads with it and leaves out the New Recording items a second take would be refused.
         var takeRunning: Bool = false
         var reading: Reading? = nil
+    }
+
+    struct RecentDictation: Equatable {
+        let id: UUID
+        let title: String
+        let subtitle: String
+        let bundleID: String?
     }
 
     struct Reading: Equatable {
@@ -72,6 +81,7 @@ final class MenuBarController: NSObject {
 
     private weak var model: AppModel?
     private weak var openMenu: NSMenu?
+    private let recentDictationsDelegate = RecentDictationsMenuDelegate()
     private var statusItem: NSStatusItem?
     private var shownIcon: Icon?
     private(set) var lastSnapshot: MenuSnapshot?
@@ -114,6 +124,8 @@ final class MenuBarController: NSObject {
             _ = model.libraryVersion
             _ = model.dictationEnabled
             _ = model.dictationState
+            _ = model.dictationHistory.revision
+            _ = model.dictationHistoryEnabled
             _ = model.libraryEntries
             _ = model.inputDeviceUID
             _ = model.readAloud.state
@@ -144,6 +156,10 @@ final class MenuBarController: NSObject {
             showsSystemAudio: model.features.isEnabled(.meetings)
         )
         snapshot.reading = reading(of: model)
+        snapshot.showsRecentDictations = snapshot.showsDictation && model.dictationHistoryIsOn
+        if snapshot.showsRecentDictations {
+            snapshot.recentDictations = model.dictationHistory.visibleRecords().lazy.filter(\.hasText).prefix(10).map(Self.recentItem)
+        }
         guard mode == .full else { return snapshot }
         if model.features.isEnabled(.meetings) {
             snapshot.detectedMeetingApp = model.detectedMeetingAppName
@@ -238,6 +254,12 @@ final class MenuBarController: NSObject {
                 continue
             }
         }
+    }
+
+    private static func recentItem(_ record: DictationRecord) -> RecentDictation {
+        let time = record.date.formatted(.dateTime.hour().minute().locale(AppFormat.locale))
+        let lead = record.outcome.chipTitle ?? record.appName ?? String(localized: "Dictation")
+        return RecentDictation(id: record.id, title: record.headline, subtitle: "\(lead) · \(time)", bundleID: record.bundleID)
     }
 
     private static func item(_ entry: LibraryEntry, showsAITitle: Bool) -> MenuSnapshot.Item {
@@ -363,6 +385,7 @@ final class MenuBarController: NSObject {
         guard let statusItem else { return }
         let menu = Self.menu(for: snapshot, target: self, leading: takeItems.compactMap { $0.copy() as? NSMenuItem })
         menu.delegate = self
+        menu.items.first { $0.identifier == Self.recentDictationsIdentifier }?.submenu?.delegate = recentDictationsDelegate
         statusItem.menu = menu
     }
 
@@ -386,7 +409,9 @@ final class MenuBarController: NSObject {
         case .hidden:
             return []
         case .dictationOnly:
-            var items = [menuItem(title: snapshot.dictateTitle, action: #selector(toggleDictation), target: target), NSMenuItem.separator()]
+            var items = [menuItem(title: snapshot.dictateTitle, action: #selector(toggleDictation), target: target)]
+            if snapshot.showsRecentDictations { items.append(recentDictationsItem(snapshot, target: target)) }
+            items.append(.separator())
             if let reading = snapshot.reading {
                 items.append(contentsOf: readingItems(reading, target: target))
                 items.append(.separator())
@@ -420,6 +445,7 @@ final class MenuBarController: NSObject {
         }
         if snapshot.showsDictation {
             items.append(menuItem(title: snapshot.dictateTitle, action: #selector(toggleDictation), target: target, symbol: DS.categorySymbol(for: .dictation)))
+            if snapshot.showsRecentDictations { items.append(recentDictationsItem(snapshot, target: target)) }
         }
         items.append(menuItem(title: String(localized: "Open Files…"), action: #selector(openFile), target: target, symbol: DS.Symbol.openFiles))
         items.append(.separator())
@@ -529,6 +555,50 @@ final class MenuBarController: NSObject {
             item.toolTip = reason
         }
         return item
+    }
+
+    private static let recentDictationsIdentifier = NSUserInterfaceItemIdentifier("MenuBar.RecentDictations")
+
+    static func recentDictationsItem(_ snapshot: MenuSnapshot, target: AnyObject?) -> NSMenuItem {
+        let item = NSMenuItem(title: String(localized: "Recent Dictations"), action: nil, keyEquivalent: "")
+        item.identifier = recentDictationsIdentifier
+        item.image = symbolImage("clock.arrow.circlepath")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        if snapshot.recentDictations.isEmpty {
+            let none = NSMenuItem(title: String(localized: "No dictations yet"), action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            submenu.addItem(none)
+        }
+        for entry in snapshot.recentDictations {
+            let icon = recentIcon(for: entry.bundleID)
+            let copy = NSMenuItem(title: entry.title, action: #selector(copyRecentDictation(_:)), keyEquivalent: "")
+            copy.target = target
+            copy.representedObject = entry.id
+            copy.subtitle = entry.subtitle
+            copy.image = icon
+            let insert = NSMenuItem(title: entry.title, action: #selector(insertRecentDictation(_:)), keyEquivalent: "")
+            insert.target = target
+            insert.representedObject = entry.id
+            insert.isAlternate = true
+            insert.keyEquivalentModifierMask = .option
+            insert.image = icon
+            submenu.addItem(copy)
+            submenu.addItem(insert)
+        }
+        if !snapshot.recentDictations.isEmpty { submenu.addItem(.separator()) }
+        submenu.addItem(menuItem(title: String(localized: "Show All Dictations…"), action: #selector(showAllDictations), target: target))
+        item.submenu = submenu
+        return item
+    }
+
+    private static func recentIcon(for bundleID: String?) -> NSImage? {
+        guard let bundleID,
+              let icon = SourceAppIconCache.shared.icon(for: bundleID) ?? SourceAppIcon.workspaceIcon(forBundleID: bundleID)
+        else { return symbolImage("keyboard") }
+        let copy = icon.copy() as? NSImage ?? icon
+        copy.size = NSSize(width: 16, height: 16)
+        return copy
     }
 
     private static func microphoneItem(for snapshot: MenuSnapshot, target: AnyObject?) -> NSMenuItem {
@@ -673,6 +743,21 @@ final class MenuBarController: NSObject {
         model?.loadEntry(id)
     }
 
+    @objc private func copyRecentDictation(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        model?.copyDictations([id])
+    }
+
+    @objc private func insertRecentDictation(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID, let model else { return }
+        Task { await model.insertDictationIntoFrontmostApp(id) }
+    }
+
+    @objc private func showAllDictations() {
+        model?.bringMainWindowForward()
+        model?.openDictationHistory()
+    }
+
     @objc private func quitApp() {
         NSApp.terminate(nil)
     }
@@ -731,6 +816,18 @@ extension MenuBarController: NSMenuDelegate {
     private func installMicrophoneSubmenu(devices: [AudioInputDevice], into menu: NSMenu, selectedUID: String) {
         for item in menu.items where item.identifier == Self.microphoneItemIdentifier {
             item.submenu = Self.microphoneSubmenu(devices: devices, selectedUID: selectedUID, target: self)
+        }
+    }
+}
+
+/// Sets the ⌥ item of Recent Dictations to name the app in front, and drops it while Parola is the one in front.
+private final class RecentDictationsMenuDelegate: NSObject, NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        let front = NSWorkspace.shared.frontmostApplication
+        let name = front?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : front?.localizedName
+        for item in menu.items where item.isAlternate {
+            item.isHidden = name == nil
+            if let name { item.subtitle = String(localized: "Insert into \(name)") }
         }
     }
 }
