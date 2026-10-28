@@ -1,40 +1,105 @@
 import SwiftUI
 import AVKit
-import AppKit
 import ParolaCore
 
+/// A small glass player: the open transcript's title, the segment being said, a scrubber and the media band's transport.
 struct MiniPlayerWindow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scrubbingTo: Double?
+    @State private var hovering = false
+
+    static let width: CGFloat = 360
+    static let radius: CGFloat = 22
 
     var body: some View {
-        VStack(spacing: 8) {
-            currentSegmentText
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+        VStack(spacing: DS.Spacing.small) {
+            titleRow
+            currentSegment
+            PlaybackProgressView(playback: model.playback, scrubbingTo: $scrubbingTo, style: .compact)
             controls
         }
         .id(model.themeRevision)
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .frame(minWidth: 320, idealWidth: 360, maxWidth: 520)
-        .background(MiniPlayerWindowConfigurator())
+        .padding(14)
+        .frame(width: Self.width)
+        .glassEffect(.regular, in: shape)
+        .overlay {
+            if contrast == .increased {
+                shape.strokeBorder(DS.Color.separator, lineWidth: 1)
+            }
+        }
+        .onHover { hovering = $0 }
+        .animation(reduceMotion ? nil : DS.Motion.rowState, value: hovering)
         .axBranch("MiniPlayer")
     }
 
-    private var currentSegmentText: some View {
-        let text: String = {
-            guard let transcript = model.transcript,
-                  let id = model.currentSegmentID,
-                  let seg = Self.segment(withID: id, in: transcript.segments, hint: model.currentSegmentIndex)
-            else {
-                return model.transcript == nil ? "No transcript loaded" : "—"
+    private var transcript: Transcript? { model.transcript }
+
+    private var titleRow: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Text(verbatim: transcript == nil ? "" : TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name)
+                .font(DS.Font.caption)
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { dismissWindow(id: "mini-player") } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
             }
-            return seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        }()
-        return Text(text)
-            .font(DS.Font.body)
-            .foregroundStyle(.primary)
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(GlyphButtonStyle(side: 20, form: .circle))
+            .keyboardShortcut("w", modifiers: .command)
+            .opacity(hovering ? 1 : 0)
+            .help("Close")
+            .accessibilityLabel("Close")
+            .axLeaf("MiniPlayer.Button.Close")
+        }
+        .frame(height: 20)
+    }
+
+    @ViewBuilder
+    private var currentSegment: some View {
+        Group {
+            if let transcript {
+                let segment = model.currentSegmentID.flatMap {
+                    Self.segment(withID: $0, in: transcript.segments, hint: model.currentSegmentIndex)
+                }
+                if let segment {
+                    segmentText(segment, primary: true)
+                        .id(segment.id)
+                        .transition(.opacity)
+                } else if let first = transcript.segments.first {
+                    segmentText(first, primary: false)
+                }
+            } else {
+                Text("Open a transcript to play it here")
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(minHeight: 52, alignment: .topLeading)
+        .animation(reduceMotion ? nil : DS.Motion.route, value: model.currentSegmentID)
+    }
+
+    private func segmentText(_ segment: TranscriptSegment, primary: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if primary, let speaker = segment.speaker, let name = SegmentCard.speakerLabel(for: speaker) {
+                Text(verbatim: name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(model.speakerColor(for: speaker))
+                    .lineLimit(1)
+            }
+            Text(verbatim: segment.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(DS.Font.body)
+                .foregroundStyle(primary ? DS.Color.primaryText : DS.Color.secondaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func segment(withID id: TranscriptSegment.ID, in segments: [TranscriptSegment], hint: Int?) -> TranscriptSegment? {
@@ -45,68 +110,36 @@ struct MiniPlayerWindow: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.small) {
             Button { model.stepSegment(forward: false) } label: {
                 Image(systemName: SegmentStep.previous.symbol)
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.primaryText)
             }
-            .buttonStyle(.borderless)
-            .disabled(model.transcript == nil)
+            .buttonStyle(GlyphButtonStyle(side: 28, form: .circle))
+            .disabled(transcript == nil)
             .help("Previous segment")
             .accessibilityLabel("Previous segment")
             .axLeaf("MiniPlayer.Button.Previous")
 
-            Button { model.togglePlayPause() } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .font(DS.Font.heading)
-                    .foregroundStyle(DS.Color.onAccent)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(DS.Color.accentFill))
-            }
-            .buttonStyle(.plain)
-            .disabled(model.player == nil)
-            .help(model.isPlaying ? "Pause" : "Play")
-            .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
-            .axLeaf("MiniPlayer.Button.PlayPause")
+            PlayPauseButton(isPlaying: model.isPlaying, side: 32, glyph: DS.Font.bodyStrong) { model.togglePlayPause() }
+                .disabled(model.player == nil)
+                .axLeaf("MiniPlayer.Button.PlayPause")
 
             Button { model.stepSegment(forward: true) } label: {
                 Image(systemName: SegmentStep.next.symbol)
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.primaryText)
             }
-            .buttonStyle(.borderless)
-            .disabled(model.transcript == nil)
+            .buttonStyle(GlyphButtonStyle(side: 28, form: .circle))
+            .disabled(transcript == nil)
             .help("Next segment")
             .accessibilityLabel("Next segment")
             .axLeaf("MiniPlayer.Button.Next")
-
-            Spacer()
-
-            MiniPlayerTimeLabel()
+        }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            PlaybackTimeLabel(playback: model.playback, scrubbingTo: scrubbingTo)
         }
     }
-}
-
-private struct MiniPlayerTimeLabel: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Text(PlaybackProgressView.timeLabel(
-            current: model.currentTimeSeconds,
-            total: model.transcript?.durationSeconds ?? 0
-        ))
-        .font(DS.Font.mono)
-        .foregroundStyle(DS.Color.secondaryText)
-    }
-}
-
-private struct MiniPlayerWindowConfigurator: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        Task { @MainActor in
-            guard let window = view.window else { return }
-            window.level = .floating
-            window.title = "Parola Mini Player"
-            window.collectionBehavior.insert(.canJoinAllSpaces)
-        }
-        return view
-    }
-    func updateNSView(_ nsView: NSView, context: Context) {}
 }

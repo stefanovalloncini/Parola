@@ -223,8 +223,19 @@ struct ParolaApp: App {
                 .environment(model)
                 .bindsMainWindowOpening(to: model)
         }
+        .windowStyle(.plain)
+        .windowLevel(.floating)
+        .windowBackgroundDragBehavior(.enabled)
         .windowResizability(.contentSize)
-        .defaultSize(width: 360, height: 90)
+        .defaultWindowPlacement { content, context in
+            let size = content.sizeThatFits(.unspecified)
+            let visible = context.defaultDisplay.visibleRect
+            let inset = DS.Spacing.large
+            return WindowPlacement(
+                CGPoint(x: visible.maxX - size.width - inset, y: visible.maxY - size.height - inset),
+                size: size
+            )
+        }
     }
 }
 

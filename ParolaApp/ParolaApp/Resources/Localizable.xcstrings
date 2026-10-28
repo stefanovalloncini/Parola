@@ -735,6 +735,17 @@
         }
       }
     },
+    "Open a transcript to play it here": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri una trascrizione per riprodurla qui"
+          }
+        }
+      }
+    },
     "Open Queue": {
       "extractionState": "manual",
       "localizations": {
