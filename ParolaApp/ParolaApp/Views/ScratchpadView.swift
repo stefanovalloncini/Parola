@@ -5,46 +5,60 @@ struct ScratchpadView: View {
     @FocusState private var editorFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "note.text")
-                    .foregroundStyle(DS.Color.accent)
-                Text("Focus the text below, then trigger dictation to capture here.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.top, DS.Spacing.small)
-
-            TextEditor(text: $controller.text)
-                .font(DS.Font.body)
-                .writingToolsBehavior(.complete)
-                .padding(.horizontal, DS.Spacing.small)
-                .padding(.vertical, DS.Spacing.snug)
-                .background(
-                    RoundedRectangle(cornerRadius: DS.Radius.small)
-                        .fill(Color.primary.opacity(0.04))
-                )
-                .padding(.horizontal, DS.Spacing.regular)
-                .focused($editorFocused)
-                .onAppear { editorFocused = true }
-
-            HStack {
-                Button("Copy") { controller.copyToPasteboard() }
-                    .disabled(controller.text.isEmpty)
-                    .axLeaf("Scratchpad.Button.Copy")
-                Spacer()
-                Button(role: .destructive) { controller.clear() } label: {
-                    Text("Clear")
+        TextEditor(text: $controller.text)
+            .font(DS.Font.transcriptCompact)
+            .lineSpacing(DS.Spacing.transcriptLeadingCompact)
+            .foregroundStyle(.primary)
+            .writingToolsBehavior(.complete)
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, DS.Spacing.medium - 5)
+            .padding(.top, DS.Spacing.regular)
+            .background(DS.Palette.surface.ignoresSafeArea())
+            .overlay(alignment: .topLeading) {
+                if controller.text.isEmpty {
+                    Text("Type or dictate here")
+                        .font(DS.Font.transcriptCompact)
+                        .foregroundStyle(.tertiary)
+                        .padding(.leading, DS.Spacing.medium)
+                        .padding(.top, DS.Spacing.regular)
+                        .allowsHitTesting(false)
                 }
-                .disabled(controller.text.isEmpty)
-                .axLeaf("Scratchpad.Button.Clear")
             }
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.bottom, DS.Spacing.small)
+            .opacity(controller.isFading ? 0 : 1)
+            .animation(.easeOut(duration: 0.15), value: controller.isFading)
+            .focused($editorFocused)
+            .onAppear { editorFocused = true }
+            .frame(minWidth: 300, minHeight: 200)
+            .axBranch("Scratchpad")
+    }
+}
+
+/// Clear and Copy All, in the Scratchpad's title bar.
+struct ScratchpadTitleControls: View {
+    @Bindable var controller: ScratchpadController
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Button { controller.clear() } label: {
+                Image(systemName: "trash").font(.system(size: 12))
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .help("Clear")
+            .accessibilityLabel("Clear")
+            .axLeaf("Scratchpad.Button.Clear")
+            Button { controller.copyToPasteboard() } label: {
+                Image(systemName: controller.justCopied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 12))
+                    .foregroundStyle(controller.justCopied ? DS.Color.accentInk : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .help("Copy All")
+            .accessibilityLabel("Copy All")
+            .axLeaf("Scratchpad.Button.Copy")
         }
-        .frame(minWidth: 320, minHeight: 220)
-        .axBranch("Scratchpad")
+        .disabled(controller.text.isEmpty)
+        .opacity(controller.text.isEmpty ? DS.Opacity.disabled : 1)
+        .padding(.trailing, DS.Spacing.regular)
     }
 }

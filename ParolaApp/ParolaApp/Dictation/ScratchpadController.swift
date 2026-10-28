@@ -5,8 +5,12 @@ import SwiftUI
 @Observable
 final class ScratchpadController {
     var text: String = ""
+    private(set) var isFading = false
+    private(set) var justCopied = false
 
-    @ObservationIgnored private var panel: NSPanel?
+    @ObservationIgnored private var panel: FloatingPanel?
+    @ObservationIgnored private var clearTask: Task<Void, Never>?
+    @ObservationIgnored private var copiedTask: Task<Void, Never>?
 
     var isOpen: Bool { panel != nil }
 
@@ -18,35 +22,54 @@ final class ScratchpadController {
         }
     }
 
+    /// The text fades out, and ⌘Z in the panel brings it back.
     func clear() {
-        text = ""
+        let previous = text
+        guard !previous.isEmpty else { return }
+        clearTask?.cancel()
+        clearTask = Task { [weak self] in
+            guard let self else { return }
+            isFading = true
+            if !FloatingPanel.reducesMotion { try? await Task.sleep(for: .milliseconds(150)) }
+            text = ""
+            isFading = false
+            panel?.undoManager?.registerUndo(withTarget: self) { target in
+                MainActor.assumeIsolated { target.text = previous }
+            }
+        }
     }
 
     func copyToPasteboard() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        justCopied = true
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled { self?.justCopied = false }
+        }
     }
 
     private func open() {
-        let p = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 280),
-            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .utilityWindow],
-            backing: .buffered,
-            defer: false
+        let p = FloatingPanel(
+            kind: .utility,
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
+            title: String(localized: "Scratchpad"),
+            autosaveName: "Scratchpad"
         )
-        p.title = "Scratchpad"
-        // NSPanel defaults isReleasedWhenClosed to true; with the strong `panel` var
-        // a user-clicked close would over-release it.
-        p.isReleasedWhenClosed = false
-        p.isFloatingPanel = true
-        p.becomesKeyOnlyIfNeeded = true
-        p.collectionBehavior = [.canJoinAllSpaces, .stationary]
-        p.center()
-        p.contentView = NSHostingView(rootView: ScratchpadView(controller: self))
+        p.minSize = NSSize(width: 300, height: 200)
+        p.titleVisibility = .visible
+        p.host(ScratchpadView(controller: self))
+        let controls = NSHostingView(rootView: ScratchpadTitleControls(controller: self))
+        controls.frame.size = controls.fittingSize
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .trailing
+        accessory.view = controls
+        p.addTitlebarAccessoryViewController(accessory)
         p.delegate = ScratchpadController.WindowCloseProxy.shared
         ScratchpadController.WindowCloseProxy.shared.onClose = { [weak self] in self?.panel = nil }
         panel = p
-        p.makeKeyAndOrderFront(nil)
+        p.show()
     }
 
     private func close() {

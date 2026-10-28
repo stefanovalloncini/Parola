@@ -5,7 +5,6 @@ struct PresenterCaptionsView: View {
     let onClose: () -> Void
 
     @AppStorage(SettingKey.presenterFontSize.rawValue, store: DefaultsStore.current) private var fontSize: Double = SettingKey.presenterFontSize.defaultDouble
-    private static let closeGlyphSize: CGFloat = 28
     @State private var hovering = false
 
     private var caption: String {
@@ -28,7 +27,7 @@ struct PresenterCaptionsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if hovering {
                 closeButton
-                    .padding(28)
+                    .padding(DS.Spacing.large)
                     .transition(.opacity)
             }
         }
@@ -57,7 +56,7 @@ struct PresenterCaptionsView: View {
             }
         } else {
             Text(caption)
-                .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+                .font(.system(size: fontSize, weight: .semibold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -69,13 +68,13 @@ struct PresenterCaptionsView: View {
 
     private var closeButton: some View {
         Button(action: onClose) {
-            Image(systemName: "xmark.circle.fill")
-                .font(.system(size: Self.closeGlyphSize))
-                .foregroundStyle(.white.opacity(0.8))
-                .padding(8)
-                .background(Circle().fill(.black.opacity(0.4)))
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 36, height: 36)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .environment(\.colorScheme, .dark)
         .help("Exit Presenter (Esc)")
     }
 }

@@ -1185,6 +1185,7 @@ final class AppModel {
 
     @ObservationIgnored weak var liveCaptions: LiveCaptionsController? {
         didSet {
+            liveCaptions?.model = self
             liveCaptions?.openPermission = { [capturePermissions] permission in
                 Self.openCaptionPermission(permission, using: capturePermissions)
             }

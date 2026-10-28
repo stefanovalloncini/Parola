@@ -26320,6 +26320,17 @@
         }
       }
     },
+    "Type or dictate here": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi o detta qui"
+          }
+        }
+      }
+    },
     "Type here…": {
       "extractionState": "manual",
       "localizations": {
@@ -26327,6 +26338,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrivi qui…"
+          }
+        }
+      }
+    },
+    "Copy All": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia tutto"
           }
         }
       }

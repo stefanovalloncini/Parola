@@ -32,7 +32,9 @@ final class LiveCaptionsController {
     @ObservationIgnored var openPermission: @MainActor (RecordingSession.Permission) -> Void = { $0.openSettings() }
     @ObservationIgnored var appName: (String) -> String = { CaptionAppList.installedName(forBundleID: $0) ?? $0 }
 
-    private(set) var panel: NSPanel?
+    private(set) var panel: FloatingPanel?
+    /// What the panel's Listen To and Translate menus read and set; the app wires it, so a test controller has none and the panel omits them.
+    @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private var panelCloseObserver: (any NSObjectProtocol)?
     /// Off in tests, which drive a session without putting a floating panel on screen.
     private let showsPanel: Bool
@@ -256,10 +258,10 @@ final class LiveCaptionsController {
         isPanelShown = true
         let panel = panel ?? makePanel()
         guard showsPanel else { return }
-        panel.orderFrontRegardless()
+        panel.show()
     }
 
-    private func makePanel() -> NSPanel {
+    private func makePanel() -> FloatingPanel {
         let made = LiveCaptionsWindow.make { [weak self] in
             if let self {
                 LiveCaptionsView(controller: self)
@@ -286,7 +288,7 @@ final class LiveCaptionsController {
 
     private func hideWindow() {
         isPanelShown = false
-        panel?.orderOut(nil)
+        panel?.hide()
     }
 
     func togglePresenter() {
