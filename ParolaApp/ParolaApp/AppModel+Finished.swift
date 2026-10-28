@@ -24,8 +24,18 @@ extension AppModel {
         .entry(
             id: entry.id,
             title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
-            seconds: runSeconds(of: entry, transcript: transcript)
+            seconds: runSeconds(of: entry, transcript: transcript),
+            speakers: Set(transcript.segments.compactMap(\.speaker)).count
         )
+    }
+
+    /// A take failed while Parola was in the background: once its audio is saved, a notification says so, with Retry.
+    func takeFailedOutOfSight(_ failure: RecordingSession.Failure) {
+        guard notifyWhenFinished, !appIsActive() else { return }
+        Task { [weak self] in
+            guard let entry = try? await failure.save?.value, let self, !self.appIsActive() else { return }
+            self.finishedNotifier?.post(.failed(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: self.showAITitles)))
+        }
     }
 
     /// The batch run that just ended, counted from the jobs that finished in it and not from what an earlier run left in the list.

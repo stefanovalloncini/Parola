@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import UserNotifications
@@ -31,12 +32,12 @@ struct FinishedNotificationTests {
         let notifier: FinishedNotifier
     }
 
-    private func rig(_ label: String) -> Rig {
+    private func rig(_ label: String, pasteboard: NSPasteboard = NSPasteboard.withUniqueName()) -> Rig {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
         model.batchExportPresetIDs = []
         model.appIsActive = { false }
         let gateway = RecordingGateway()
-        let notifier = FinishedNotifier(center: gateway, bringForward: { _ in })
+        let notifier = FinishedNotifier(center: gateway, bringForward: { _ in }, pasteboard: { pasteboard })
         notifier.bind(model)
         return Rig(model: model, gateway: gateway, notifier: notifier)
     }
@@ -108,7 +109,7 @@ struct FinishedNotificationTests {
         #expect(rig.gateway.posted.count == (scenario.posts ? 1 : 0))
         guard scenario.posts, let request = rig.gateway.posted.first else { return }
         let content = request.content
-        #expect(content.categoryIdentifier == FinishedNotifier.categoryID)
+        #expect(content.categoryIdentifier == (scenario == .batchUnderTheMinimum ? FinishedNotifier.categoryID : FinishedNotifier.entryCategoryID))
         #expect(content.threadIdentifier == FinishedNotifier.threadID)
         #expect(content.sound == nil)
         if scenario == .batchUnderTheMinimum {
@@ -117,7 +118,7 @@ struct FinishedNotificationTests {
             #expect(content.userInfo[FinishedNotifier.targetKey] as? String == FinishedRun.Target.queue.rawValue)
         } else {
             #expect(content.title == "Interview")
-            #expect(content.body == "Transcription finished.")
+            #expect(content.body == LibraryRowFormat.duration(scenario == .atTheMinimum ? 300 : 3_600), "the length, and no words of the transcript")
         }
     }
 
@@ -137,5 +138,42 @@ struct FinishedNotificationTests {
 
         await waitUntil { rig.model.selectedEntryID == first.id }
         #expect(rig.model.selectedEntryID == first.id)
+    }
+
+    @Test("Copy takes the text of the entry the run made, and Retry opens that entry, whichever is selected when they are pressed")
+    func copyAndRetryActOnTheRunsOwnEntry() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let rig = rig("finished-copy-retry", pasteboard: board)
+        rig.model.land(RunLanding(kind: .file, transcript: transcript(seconds: 600), title: "First run"))
+        await rig.model.awaitLandingSteps()
+        rig.model.land(RunLanding(kind: .file, transcript: transcript(seconds: 600), title: "Second run"))
+        await rig.model.awaitLandingSteps()
+        let first = try #require(rig.model.libraryEntries.first { $0.manifest.title == "First run" })
+        let second = try #require(rig.model.libraryEntries.first { $0.manifest.title == "Second run" })
+        _ = try await rig.model.openEntry(second.id)
+        let target = FinishedRun.Target.entry(first.id).rawValue
+
+        rig.notifier.respond(to: FinishedNotifier.copyActionID, target: target)
+        let copied = await waitUntil { board.string(forType: .string) == "done" }
+        #expect(copied)
+        #expect(rig.model.selectedEntryID == second.id, "Copy leaves the page alone")
+
+        rig.notifier.respond(to: FinishedNotifier.retryActionID, target: target)
+        let opened = await waitUntil { rig.model.selectedEntryID == first.id }
+        #expect(opened)
+        #expect(FinishedRun.failed(id: first.id, title: "First run").target == .entry(first.id))
+    }
+
+    @Test("a recording that failed says its audio is saved, with a sound, and a long one says its length and speakers")
+    func requestsSayWhatLanded() {
+        let failed = FinishedNotifier.request(for: .failed(id: "E", title: "Weekly sync")).content
+        #expect(failed.title == "Couldn't transcribe “Weekly sync”")
+        #expect(failed.body == "The audio is saved.")
+        #expect(failed.sound != nil)
+        #expect(failed.categoryIdentifier == FinishedNotifier.failedCategoryID)
+        #expect(FinishedNotifier.entryBody(seconds: 2_280, speakers: 3) == "\(LibraryRowFormat.duration(2_280) ?? "") · 3 speakers")
+        #expect(FinishedNotifier.entryBody(seconds: 2_280, speakers: 1) == LibraryRowFormat.duration(2_280))
+        #expect(FinishedNotifier.entryBody(seconds: 0, speakers: 0) == "Transcription finished.")
     }
 }

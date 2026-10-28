@@ -87,6 +87,19 @@ private func menuBarTitle(_ take: RecordingSession, at now: Date) -> String {
     RecordingStatusItem.attributedTitle(clock: TakeRemote.clock(for: take, now: now), lamp: TakeRemote.lamp(for: take)).string
 }
 
+/// The colour an image draws at its middle, in sRGB.
+private func centreColour(of image: NSImage) -> NSColor? {
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+    ), let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    image.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.colorAt(x: 16, y: 16)?.usingColorSpace(.sRGB)
+}
+
 @Suite("Recording status item and pill")
 struct RecordingStatusItemTests {
     @Test("the status item's menu offers the take's controls")
@@ -127,11 +140,11 @@ struct RecordingStatusItemTests {
     func title() {
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
         var take = capturingTake()
-        #expect(menuBarTitle(take, at: start) == "● …")
+        #expect(menuBarTitle(take, at: start) == "\u{FFFC} …")
         #expect(TakeRemote.lamp(for: take) == .waiting)
 
         _ = take.markCapturing(at: start)
-        #expect(menuBarTitle(take, at: start.addingTimeInterval(754)) == "● 12:34")
+        #expect(menuBarTitle(take, at: start.addingTimeInterval(754)) == "\u{FFFC} 12:34")
         #expect(TakeRemote.lamp(for: take) == .recording)
 
         _ = take.pause(at: start.addingTimeInterval(754))
@@ -139,7 +152,7 @@ struct RecordingStatusItemTests {
         #expect(TakeRemote.lamp(for: take) == .paused)
 
         _ = take.resume(at: start.addingTimeInterval(800))
-        #expect(menuBarTitle(take, at: start.addingTimeInterval(3_700)) == "● 1:00:54")
+        #expect(menuBarTitle(take, at: start.addingTimeInterval(3_700)) == "\u{FFFC} 1:00:54")
         _ = take.finish(at: start.addingTimeInterval(3_700))
         #expect(TakeRemote.lamp(for: take) == .waiting)
     }
@@ -147,9 +160,9 @@ struct RecordingStatusItemTests {
     @Test("in the menu bar the dot is red and the digits keep their width, in the bar's own colour")
     func attributedTitle() throws {
         let title = RecordingStatusItem.attributedTitle(clock: "12:34", lamp: .recording)
-        #expect(title.string == "● 12:34")
-        let dot = try #require(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
-        let red = try #require(dot.usingColorSpace(.sRGB))
+        #expect(title.string == "\u{FFFC} 12:34")
+        let dot = try #require((title.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)?.image)
+        let red = try #require(centreColour(of: dot))
         #expect(red.redComponent > 0.7)
         #expect(red.greenComponent < 0.3)
         #expect(title.attribute(.foregroundColor, at: 2, effectiveRange: nil) == nil)
@@ -251,9 +264,8 @@ struct TakeStateWithoutColourTests {
         let title = RecordingStatusItem.attributedTitle(clock: "12:34", lamp: .paused)
         let attachment = try #require(title.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)
         #expect(attachment.image != nil)
-        #expect(!title.string.contains("●"))
         let recording = RecordingStatusItem.attributedTitle(clock: "12:34", lamp: .recording)
-        #expect(recording.string == "● 12:34")
+        #expect(recording.string == "\u{FFFC} 12:34", "the dot is a symbol too, so the item keeps its width as the state changes")
     }
 }
 
@@ -289,6 +301,32 @@ struct RecordingSurfaceTests {
         model.showRecordingStatusItem = true
         let back = await waitUntil { item.face != nil }
         #expect(back)
+
+        model.endTestTake()
+        let gone = await waitUntil { item.face == nil }
+        #expect(gone)
+    }
+
+    @Test("with the menu bar extra shown the take goes to the extra and leads its menu; with it hidden the item keeps the take")
+    func takeLivesInTheExtraWhenItIsShown() async throws {
+        let audio = try tempWAV("status-extra")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("status-extra")
+        let extra = FakeTakeHost()
+        let item = RecordingStatusItem(statusBar: nil)
+        item.extra = extra
+        item.bind(model)
+
+        model.showMenuBarExtra = true
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+        let handed = await waitUntil { extra.faces.last?.lamp == .recording }
+        #expect(handed)
+        #expect(extra.items.last?.map(\.title) == ["Stop Recording", "Pause", "Add Marker", "Discard…", "", "Show Recording"])
+
+        model.showMenuBarExtra = false
+        let taken = await waitUntil { extra.clears > 0 }
+        #expect(taken, "the extra lets go of the take once it is hidden")
+        #expect(item.face?.lamp == .recording)
 
         model.endTestTake()
         let gone = await waitUntil { item.face == nil }
@@ -594,5 +632,25 @@ struct RecordingControlsMeetingsOnlyTests {
         let full = await identifiers(Set(ParolaFeature.allCases))
         #expect(!full.contains { $0.hasSuffix("RecordMeetings.Toggle.ShowRecordingPill") })
         #expect(full.contains { $0.hasSuffix("RecordMeetings.Toggle.AppOnly") }, "the pane itself drew")
+    }
+}
+
+
+@MainActor
+private final class FakeTakeHost: TakeMenuHost {
+    private(set) var faces: [RecordingStatusItem.Face] = []
+    private(set) var items: [[NSMenuItem]] = []
+    private(set) var clears = 0
+    var hasTake: Bool { !faces.isEmpty && clears == 0 }
+
+    func showTake(face: RecordingStatusItem.Face, items: [NSMenuItem]) {
+        faces.append(face)
+        self.items.append(items)
+        clears = 0
+    }
+
+    func clearTake() {
+        guard hasTake else { return }
+        clears += 1
     }
 }

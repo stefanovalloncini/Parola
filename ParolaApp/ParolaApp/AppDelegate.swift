@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         provider.model = model
         menuBar.bind(model)
         dockBadge.bind(model)
+        recordingStatusItem.extra = menuBar
         recordingStatusItem.bind(model)
         recordingPill.bind(model, appActive: NSApp.isActive)
         takeAnnouncer.bind(model)

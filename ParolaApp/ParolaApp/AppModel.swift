@@ -4393,6 +4393,7 @@ final class AppModel {
             session.missingPermission = permission
             failed = true
         }
+        if failed, let retry { takeFailedOutOfSight(retry) }
         guard failed, !stageShows(takeID) else { return }
         var actions = [ExportNotice.Action(title: String(localized: "Show"), handler: .showTake(takeID))]
         if retry != nil {

@@ -24,6 +24,9 @@ final class MenuBarController: NSObject {
         struct Item: Equatable {
             let id: LibraryEntry.ID
             let title: String
+            /// The kind's symbol, and under the title "Today 10:02 · 38 min".
+            var symbol: String = ""
+            var subtitle: String = ""
         }
 
         var mode: Mode
@@ -46,6 +49,8 @@ final class MenuBarController: NSObject {
         /// Off while a take runs, as File ▸ New Recording is: a second Record would only be refused.
         var canRecordMicrophone: Bool = true
         var canRecordSystemAudio: Bool = true
+        /// A take is on: the menu leads with it and leaves out the New Recording items a second take would be refused.
+        var takeRunning: Bool = false
         var reading: Reading? = nil
     }
 
@@ -72,6 +77,9 @@ final class MenuBarController: NSObject {
     private(set) var lastSnapshot: MenuSnapshot?
     private var lastInputDevices: [AudioInputDevice] = []
     private var takeBlocksRecord: Bool?
+    /// The take the extra shows in place of its glyph, and the menu items that lead its menu.
+    private var takeFace: RecordingStatusItem.Face?
+    private var takeItems: [NSMenuItem] = []
     /// The meeting the icon's dot stands for; nil while the icon is plain.
     private(set) var cuedMeetingApp: String?
 
@@ -149,6 +157,7 @@ final class MenuBarController: NSObject {
         snapshot.selectedInputDeviceUID = model.inputDeviceUID
         snapshot.canRecordMicrophone = model.canStartTake(.microphone)
         snapshot.canRecordSystemAudio = model.canStartTake(.systemAudio)
+        snapshot.takeRunning = model.recordingActive
         snapshot.showsUpdateCheck = SparkleUpdater.feedURLConfigured
         snapshot.showsMicrophonePicker = SettingsRoute.microphone.isVisible(features: model.features)
         let entries = model.libraryEntries
@@ -184,12 +193,12 @@ final class MenuBarController: NSObject {
         }
         let toggle = menuItem(
             title: reading.toggleTitle, action: reading.isPaused ? #selector(resumeReading) : #selector(pauseReading),
-            target: target, identifier: readingIdentifiers[0]
+            target: target, identifier: readingIdentifiers[0], symbol: reading.isPaused ? "play.fill" : "pause.fill"
         )
         toggle.isEnabled = reading.canToggle
-        let skip = menuItem(title: String(localized: "Skip Sentence"), action: #selector(skipSentence), target: target, identifier: readingIdentifiers[1])
+        let skip = menuItem(title: String(localized: "Skip Sentence"), action: #selector(skipSentence), target: target, identifier: readingIdentifiers[1], symbol: "forward")
         skip.isEnabled = reading.canSkip
-        let stop = menuItem(title: String(localized: "Stop Reading"), action: #selector(stopReading), target: target, identifier: readingIdentifiers[2])
+        let stop = menuItem(title: String(localized: "Stop Reading"), action: #selector(stopReading), target: target, identifier: readingIdentifiers[2], symbol: "stop.fill")
         return items + [toggle, skip, stop]
     }
 
@@ -219,6 +228,7 @@ final class MenuBarController: NSObject {
             switch item.identifier?.rawValue {
             case readingIdentifiers[0]:
                 item.title = reading.toggleTitle
+                item.image = symbolImage(reading.isPaused ? "play.fill" : "pause.fill")
                 item.action = reading.isPaused ? #selector(resumeReading) : #selector(pauseReading)
                 item.target = target
                 item.isEnabled = reading.canToggle
@@ -231,7 +241,13 @@ final class MenuBarController: NSObject {
     }
 
     private static func item(_ entry: LibraryEntry, showsAITitle: Bool) -> MenuSnapshot.Item {
-        MenuSnapshot.Item(id: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle))
+        MenuSnapshot.Item(
+            id: entry.id,
+            title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle),
+            symbol: DS.categorySymbol(for: entry.category),
+            subtitle: [LibraryRowFormat.when(entry.createdAt, under: nil), LibraryRowFormat.duration(entry.durationSeconds)]
+                .compactMap { $0 }.joined(separator: " · ")
+        )
     }
 
     private func refresh() {
@@ -274,19 +290,36 @@ final class MenuBarController: NSObject {
         }
     }
 
+    /// The brand's bars stand for Parola while nothing is happening; dictation listening, failing or transcribing keeps its own symbol.
+    static func usesBrandGlyph(dictationEnabled: Bool, state: DictationCoordinator.State) -> Bool {
+        guard dictationEnabled else { return true }
+        if case .idle = state { return true }
+        return false
+    }
+
     private func applyIcon(meetingCue app: String?) {
         guard let model, let button = statusItem?.button else { return }
+        if let takeFace {
+            shownIcon = nil
+            cuedMeetingApp = nil
+            button.image = nil
+            button.imagePosition = .noImage
+            button.attributedTitle = RecordingStatusItem.attributedTitle(clock: takeFace.clock, lamp: takeFace.lamp, callEnded: takeFace.callEnded)
+            button.setAccessibilityLabel(takeFace.spoken)
+            button.setAccessibilityValue(nil)
+            return
+        }
+        let dictationEnabled = model.dictationEnabled && model.features.isEnabled(.dictation)
         let icon = Icon(
-            symbol: Self.symbolName(
-                dictationEnabled: model.dictationEnabled && model.features.isEnabled(.dictation),
-                state: model.dictationState
-            ),
+            symbol: Self.symbolName(dictationEnabled: dictationEnabled, state: model.dictationState),
             cue: app,
             accent: app == nil ? nil : DS.theme.accentInk
         )
-        guard icon != shownIcon else { return }
-        shownIcon = icon
-        let image = NSImage(systemSymbolName: icon.symbol, accessibilityDescription: "Parola")
+        let brand = Self.usesBrandGlyph(dictationEnabled: dictationEnabled, state: model.dictationState)
+        let shown = Icon(symbol: brand ? "parola.glyph" : icon.symbol, cue: icon.cue, accent: icon.accent)
+        guard shown != shownIcon else { return }
+        shownIcon = shown
+        let image = brand ? AppIconArtwork.menuBarGlyph() : NSImage(systemSymbolName: icon.symbol, accessibilityDescription: "Parola")
         image?.isTemplate = true
         button.image = image
         button.imagePosition = app == nil ? .imageOnly : .imageLeading
@@ -328,7 +361,7 @@ final class MenuBarController: NSObject {
 
     private func rebuildMenu(_ snapshot: MenuSnapshot) {
         guard let statusItem else { return }
-        let menu = Self.menu(for: snapshot, target: self)
+        let menu = Self.menu(for: snapshot, target: self, leading: takeItems.compactMap { $0.copy() as? NSMenuItem })
         menu.delegate = self
         statusItem.menu = menu
     }
@@ -338,10 +371,10 @@ final class MenuBarController: NSObject {
     private static let microphoneItemIdentifier = NSUserInterfaceItemIdentifier("MenuBar.Microphone")
 
     /// An autoenabling `NSMenu` would silently re-enable a disabled item (e.g. Live Captions) on display.
-    static func menu(for snapshot: MenuSnapshot, target: AnyObject?) -> NSMenu {
+    static func menu(for snapshot: MenuSnapshot, target: AnyObject?, leading: [NSMenuItem] = []) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for item in items(for: snapshot, target: target) {
+        for item in leading + (leading.isEmpty ? [] : [.separator()]) + items(for: snapshot, target: target) {
             menu.addItem(item)
         }
         return menu
@@ -386,9 +419,9 @@ final class MenuBarController: NSObject {
             items.append(liveCaptionsItem(for: snapshot, target: target))
         }
         if snapshot.showsDictation {
-            items.append(menuItem(title: snapshot.dictateTitle, action: #selector(toggleDictation), target: target))
+            items.append(menuItem(title: snapshot.dictateTitle, action: #selector(toggleDictation), target: target, symbol: DS.categorySymbol(for: .dictation)))
         }
-        items.append(menuItem(title: String(localized: "Open Files…"), action: #selector(openFile), target: target))
+        items.append(menuItem(title: String(localized: "Open Files…"), action: #selector(openFile), target: target, symbol: DS.Symbol.openFiles))
         items.append(.separator())
 
         if snapshot.showsMicrophonePicker {
@@ -401,9 +434,7 @@ final class MenuBarController: NSObject {
         items.append(.separator())
 
         if !snapshot.pinned.isEmpty {
-            let header = NSMenuItem(title: String(localized: "Pinned"), action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            items.append(header)
+            items.append(NSMenuItem.sectionHeader(title: String(localized: "Pinned")))
             items.append(contentsOf: snapshot.pinned.map { entryItem($0, target: target) })
             items.append(.separator())
         }
@@ -413,9 +444,7 @@ final class MenuBarController: NSObject {
             noneItem.isEnabled = false
             items.append(noneItem)
         } else {
-            let header = NSMenuItem(title: String(localized: "Recent"), action: nil, keyEquivalent: "")
-            header.isEnabled = false
-            items.append(header)
+            items.append(NSMenuItem.sectionHeader(title: String(localized: "Recent")))
             items.append(contentsOf: snapshot.recents.map { entryItem($0, target: target) })
         }
         items.append(.separator())
@@ -426,13 +455,14 @@ final class MenuBarController: NSObject {
     /// The File menu's names, with the detected meeting after them as in the toolbar's Record menu, unless the menu already offers it above.
     static func recordItems(for snapshot: MenuSnapshot, target: AnyObject?, offeredAbove: String? = nil) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
+        guard !snapshot.takeRunning else { return items }
         if snapshot.showsMicRecording {
-            let mic = menuItem(title: String(localized: "New Recording"), action: #selector(recordMic), target: target)
+            let mic = menuItem(title: String(localized: "New Recording"), action: #selector(recordMic), target: target, symbol: DS.Symbol.microphone)
             mic.isEnabled = snapshot.canRecordMicrophone
             items.append(mic)
         }
         guard snapshot.showsSystemAudio else { return items }
-        let system = menuItem(title: String(localized: "New System Audio Recording"), action: #selector(recordSystem), target: target)
+        let system = menuItem(title: String(localized: "New System Audio Recording"), action: #selector(recordSystem), target: target, symbol: DS.Symbol.systemAudio)
         system.isEnabled = snapshot.canRecordSystemAudio
         items.append(system)
         if let app = snapshot.detectedMeetingApp, app != offeredAbove {
@@ -443,6 +473,11 @@ final class MenuBarController: NSObject {
 
     private static func detectedMeetingItem(_ app: String, enabled: Bool, target: AnyObject?) -> NSMenuItem {
         let item = menuItem(title: String(localized: "Record \(app) Meeting"), action: #selector(recordDetectedMeeting(_:)), target: target)
+        item.image = MeetingPromptBanner.appIcon(named: app).map { icon in
+            let copy = icon.copy() as? NSImage ?? icon
+            copy.size = NSSize(width: 16, height: 16)
+            return copy
+        } ?? symbolImage("person.2")
         item.representedObject = app
         item.isEnabled = enabled
         return item
@@ -488,7 +523,7 @@ final class MenuBarController: NSObject {
         let title = snapshot.captionsActive
             ? String(localized: "Stop Live Captions")
             : String(localized: "Start Live Captions")
-        let item = menuItem(title: title, action: #selector(toggleLiveCaptions), target: target)
+        let item = menuItem(title: title, action: #selector(toggleLiveCaptions), target: target, symbol: "captions.bubble")
         if let reason = snapshot.captionsUnavailableReason {
             item.isEnabled = false
             item.toolTip = reason
@@ -523,16 +558,25 @@ final class MenuBarController: NSObject {
         let item = NSMenuItem(title: entry.title, action: #selector(loadEntryAction(_:)), keyEquivalent: "")
         item.target = target
         item.representedObject = entry.id
+        if !entry.symbol.isEmpty { item.image = symbolImage(entry.symbol) }
+        if !entry.subtitle.isEmpty { item.subtitle = entry.subtitle }
         return item
     }
 
     private static func menuItem(
-        title: String, action: Selector, target: AnyObject?, key: String = "", identifier: String? = nil
+        title: String, action: Selector, target: AnyObject?, key: String = "", identifier: String? = nil, symbol: String? = nil
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = target
         item.identifier = identifier.map { NSUserInterfaceItemIdentifier($0) }
+        if let symbol { item.image = symbolImage(symbol) }
         return item
+    }
+
+    /// A 13 pt regular template symbol, the size menu items draw their icons at.
+    static func symbolImage(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
     }
 
     @objc private func pauseReading() {
@@ -631,6 +675,32 @@ final class MenuBarController: NSObject {
 
     @objc private func quitApp() {
         NSApp.terminate(nil)
+    }
+}
+
+extension MenuBarController: TakeMenuHost {
+    var hasTake: Bool { takeFace != nil }
+
+    /// The item's title follows the take every time; its menu is rebuilt only when what the menu says has changed.
+    func showTake(face: RecordingStatusItem.Face, items: [NSMenuItem]) {
+        let menuChanged = face.controls != takeFace?.controls || face.notice != takeFace?.notice
+        let wasShowing = takeFace != nil
+        takeFace = face
+        takeItems = items
+        guard let model, statusItem != nil else { return }
+        applyIcon(meetingCue: nil)
+        if menuChanged || !wasShowing { rebuildMenu(lastSnapshot ?? Self.snapshot(for: model)) }
+    }
+
+    func clearTake() {
+        guard takeFace != nil else { return }
+        takeFace = nil
+        takeItems = []
+        shownIcon = nil
+        guard let model, statusItem != nil else { return }
+        let snapshot = lastSnapshot ?? Self.snapshot(for: model)
+        applyIcon(meetingCue: snapshot.pendingMeetingApp)
+        rebuildMenu(snapshot)
     }
 }
 

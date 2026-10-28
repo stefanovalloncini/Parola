@@ -31,13 +31,20 @@ struct LiveLevelBars: View {
         let idle: CGFloat
         let height: CGFloat
         let alignment: Alignment
+        /// A hairline along the middle that silence reads as, under the bars.
+        var restLine = false
 
         var width: CGFloat { CGFloat(barCount) * (barWidth + gap) - gap }
 
-        /// The toolbar capsule's last two seconds, standing on the box's middle.
-        static let capsule = Style(barCount: 20, barWidth: 2, gap: 1, cornerRadius: 1, idle: 2, height: 16, alignment: .center)
-        /// The recording pill's last three levels, standing on the box's foot.
-        static let pill = Style(barCount: 3, barWidth: 3, gap: 2, cornerRadius: 1.5, idle: 3, height: 16, alignment: .bottom)
+        /// The toolbar capsule's last two seconds, standing on the box's middle over a rest line.
+        static let capsule = Style(barCount: 20, barWidth: 2, gap: 1, cornerRadius: 1, idle: 1, height: 16, alignment: .center, restLine: true)
+        /// The recording pill's last fourteen levels, the floating family's meter: 2 pt bars, 1.5 pt apart, over a rest line.
+        static let pill = Style(barCount: 14, barWidth: 2, gap: 1.5, cornerRadius: 1, idle: 1, height: 16, alignment: .center, restLine: true)
+
+        /// The rest line's rectangle, across the whole width at the bars' middle.
+        var restRect: CGRect {
+            CGRect(x: 0, y: (height - 1) / 2, width: width, height: 1)
+        }
 
         @MainActor
         func levels(of model: AppModel) -> [Float] {
@@ -82,6 +89,7 @@ struct LiveLevelBars: View {
     /// The bars on a shape layer that follows a live take on its own.
     final class BarsView: NSView {
         let bars = CAShapeLayer()
+        let rest = CAShapeLayer()
         private let content = CALayer()
         private(set) var levels: [Float] = []
         private(set) var style: Style
@@ -96,6 +104,7 @@ struct LiveLevelBars: View {
             wantsLayer = true
             // Top down, the way the style's paths run.
             content.isGeometryFlipped = true
+            content.addSublayer(rest)
             content.addSublayer(bars)
             layer?.addSublayer(content)
         }
@@ -173,6 +182,10 @@ struct LiveLevelBars: View {
             bars.contentsScale = window?.backingScaleFactor ?? 2
             bars.fillColor = ink
             bars.path = style.path(levels).cgPath
+            rest.frame = content.bounds
+            rest.contentsScale = bars.contentsScale
+            rest.fillColor = ink.flatMap { $0.copy(alpha: $0.alpha * 0.4) }
+            rest.path = style.restLine ? CGPath(rect: style.restRect, transform: nil) : nil
         }
     }
 }

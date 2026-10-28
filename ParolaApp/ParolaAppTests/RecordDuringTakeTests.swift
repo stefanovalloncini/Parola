@@ -14,7 +14,7 @@ struct RecordDuringTakeTests {
         return Dictionary(uniqueKeysWithValues: items.map { ($0.title, $0.isEnabled) })
     }
 
-    @Test("the menu bar's Record items are off while a take runs and back once it ends")
+    @Test("the menu bar's Record items leave while a take runs and are back once it ends")
     func menuBarRecordItems() throws {
         let wav = try tempWAV("record-during-take-menu")
         defer { try? FileManager.default.removeItem(at: wav) }
@@ -28,7 +28,7 @@ struct RecordDuringTakeTests {
         let during = MenuBarController.snapshot(for: model)
 
         #expect(before != during, "the menu bar's Record items look the same while a take runs")
-        #expect(recordItems(during) == ["Record Zoom Meeting": false, "New System Audio Recording": false, "New Recording": false])
+        #expect(recordItems(during).isEmpty, "the menu leads with the take, so a second Record is not offered")
         model.endTestTake()
         #expect(MenuBarController.snapshot(for: model) == before)
     }

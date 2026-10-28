@@ -257,3 +257,24 @@ enum AppIconArtwork {
         return context.makeImage()
     }
 }
+
+extension AppIconArtwork {
+    /// The brand's waveform for the menu bar: the middle seven bars at 1.5 pt, 18 × 14 pt, drawn in black for a template image.
+    static func menuBarGlyph(size: CGSize = CGSize(width: 18, height: 14)) -> NSImage {
+        let fractions = Array(barFractions[1..<(barFractions.count - 1)])
+        let count = CGFloat(fractions.count)
+        let barWidth: CGFloat = 1.5
+        let spacing = (size.width - barWidth * count) / (count - 1)
+        let image = NSImage(size: size, flipped: false) { _ in
+            NSColor.black.setFill()
+            for (index, fraction) in fractions.enumerated() {
+                let height = max(barWidth, size.height * fraction)
+                let rect = CGRect(x: CGFloat(index) * (barWidth + spacing), y: (size.height - height) / 2, width: barWidth, height: height)
+                NSBezierPath(roundedRect: rect, xRadius: barWidth / 2, yRadius: barWidth / 2).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}

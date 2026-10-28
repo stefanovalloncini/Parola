@@ -9,7 +9,7 @@ final class RecordingPill {
     private weak var model: AppModel?
     private let makesPanel: Bool
     private let appIsActive: @MainActor () -> Bool
-    private var panel: NSPanel?
+    private var panel: FloatingPanel?
     private var moveObserver: (any NSObjectProtocol)?
     private var placing = false
     private var failure = OutOfSightFailure()
@@ -76,25 +76,27 @@ final class RecordingPill {
         let panel = self.panel ?? makePanel(model)
         self.panel = panel
         place(panel)
-        panel.orderFrontRegardless()
+        panel.show()
     }
 
     private func hide() {
         guard isShown else { return }
         isShown = false
-        panel?.orderOut(nil)
+        panel?.hide()
     }
 
-    private func makePanel(_ model: AppModel) -> NSPanel {
-        let panel = DictationHUD.make { [weak self] in
+    private func makePanel(_ model: AppModel) -> FloatingPanel {
+        let panel = FloatingPanel(kind: .hud, contentRect: NSRect(x: 0, y: 0, width: 200, height: DS.Floating.capsuleHeight))
+        panel.host(
             RecordingPillView(
                 model: model,
-                onShowParola: { self?.showParola() },
+                onShowParola: { [weak self] in self?.showParola() },
                 onStop: { TakeRemote.stopOrCancel(model, cancels: $0) },
-                onSize: { self?.fit($0) }
+                onSize: { [weak self] in self?.fit($0) }
             )
-        }
-        if let size = panel.contentView?.intrinsicContentSize, size.width > 0, size.height > 0 {
+            .floatingFace(anchor: .leading)
+        )
+        if let size = panel.contentView?.fittingSize, size.width > 0, size.height > 0 {
             panel.setContentSize(size)
         }
         moveObserver = NotificationCenter.default.addObserver(
@@ -105,7 +107,7 @@ final class RecordingPill {
         return panel
     }
 
-    private func place(_ panel: NSPanel) {
+    private func place(_ panel: FloatingPanel) {
         let frame = Self.frame(
             size: panel.frame.size,
             remembered: rememberedOrigin,
@@ -154,7 +156,7 @@ struct RecordingPillView: View {
     }
 }
 
-/// The pill's face: the take's light and clock, which a click answers with Parola, three bars of level, and a solid red Stop.
+/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; Pause slides in beside it while the pointer is over the pill.
 struct RecordingPillFace: View {
     let model: AppModel
     /// Off while the panel is hidden, so the clock, the light and the meter stop drawing.
@@ -163,8 +165,10 @@ struct RecordingPillFace: View {
     /// Told whether the button read Cancel when it was clicked.
     let onStop: (_ cancels: Bool) -> Void
     let onSize: (CGSize) -> Void
-
-    nonisolated static let stopSide: CGFloat = 26
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var revealsPause = false
+    @State private var hiding: Task<Void, Never>?
 
     var body: some View {
         if let take = model.recording {
@@ -175,6 +179,7 @@ struct RecordingPillFace: View {
                 chrome(callEndedFace(prompt), warned: true)
             } else {
                 chrome(face(take, warning: warning), warned: warning != nil)
+                    .onHover { hoverChanged($0, take: take) }
             }
         }
     }
@@ -194,12 +199,12 @@ struct RecordingPillFace: View {
             .accessibilityLabel(Text(verbatim: ending.spoken))
             .axLeaf("Label.Stopped")
             Button("Show Recording", action: onShowParola)
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
                 .axLeaf("Button.ShowParola")
         }
     }
 
-    /// The take's call ended: what happened, a way to keep recording, and the Stop square to finish.
+    /// The take's call ended: what happened, a way to keep recording, and the Stop circle to finish.
     private func callEndedFace(_ prompt: CallEndPrompt) -> some View {
         HStack(spacing: DS.Spacing.regular) {
             HStack(spacing: DS.Spacing.small) {
@@ -210,9 +215,9 @@ struct RecordingPillFace: View {
             .accessibilityElement(children: .combine)
             .axLeaf("Label.CallEnded")
             Button("Keep Recording") { TakeRemote.keepRecording(model) }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
                 .axLeaf("Button.KeepRecording")
-            Button { TakeRemote.finish(model) } label: { stopSquare("stop.fill") }
+            Button { TakeRemote.finish(model) } label: { DS.Floating.takeStop }
                 .buttonStyle(.plain)
                 .help("Finish recording")
                 .accessibilityLabel(Text("Finish Recording"))
@@ -220,24 +225,18 @@ struct RecordingPillFace: View {
         }
     }
 
-    private func stopSquare(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: Self.stopSide, height: Self.stopSide)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(DS.Color.recordingFill))
-    }
-
-    /// A warning rings the pill in amber, so it reads from across the screen.
+    /// A warning rings the pill in amber, so it reads from across the screen; Increase Contrast outlines it.
     private func chrome(_ content: some View, warned: Bool) -> some View {
         content
-            .padding(.leading, DS.Spacing.medium)
-            .padding(.trailing, DS.Spacing.small)
-            .padding(.vertical, DS.Spacing.small)
+            .padding(.leading, DS.Spacing.regular)
+            .padding(.trailing, Self.controlInset)
+            .frame(height: DS.Floating.capsuleHeight)
             .glassEffect(.regular, in: Capsule())
             .overlay {
                 if warned {
                     Capsule().strokeBorder(DS.Color.warningText, lineWidth: 1.5)
+                } else if contrast == .increased {
+                    Capsule().strokeBorder(.primary.opacity(0.5), lineWidth: 1)
                 }
             }
             .fixedSize()
@@ -245,26 +244,102 @@ struct RecordingPillFace: View {
             .axBranch("RecordingPill")
     }
 
+    /// The circle controls sit this far from the capsule's edge, which makes them concentric with it.
+    nonisolated static let controlInset: CGFloat = (DS.Floating.capsuleHeight - DS.Floating.control) / 2
+
     private func face(_ take: RecordingSession, warning: TakeRemote.Warning?) -> some View {
-        HStack(spacing: DS.Spacing.regular) {
+        HStack(spacing: 0) {
             PillClock(model: model, take: take, warning: warning, ticks: isOnScreen && take.state == .recording, onShowParola: onShowParola)
             LiveLevelBars(
                 model: model,
                 style: .pill,
-                ink: DS.Color.primaryText.opacity(0.55),
+                ink: DS.Color.primaryText.opacity(0.7),
                 follows: isOnScreen && !take.isPaused,
                 identifier: "Meter.Level",
                 paused: take.isPaused
             )
-            let cancels = take.isArming
-            Button { onStop(cancels) } label: { stopSquare(cancels ? "xmark" : "stop.fill") }
-            .buttonStyle(.plain)
-            .disabled(take.state == .finishing)
-            .opacity(take.state == .finishing ? DS.Opacity.disabled : 1)
-            .help(cancels ? "Cancel the recording before it starts." : "Stop recording and transcribe.")
-            .accessibilityLabel(Text(verbatim: TakeRemote.endTitle(for: take)))
-            .axLeaf("Button.Stop")
+            .padding(.leading, DS.Spacing.regular - 2)
+            HStack(spacing: DS.Spacing.tight) {
+                if revealsPause, take.isCapturing {
+                    pauseCircle(take)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                stopCircle(take)
+            }
+            .padding(.leading, DS.Spacing.regular - 2)
         }
+    }
+
+    private func pauseCircle(_ take: RecordingSession) -> some View {
+        Button { TakeRemote.togglePause(model) } label: {
+            Group {
+                if take.isPaused {
+                    Image(systemName: "circle.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DS.Color.recordingFill)
+                } else {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DS.Color.primaryText)
+                }
+            }
+            .frame(width: DS.Floating.control, height: DS.Floating.control)
+        }
+        .buttonStyle(PillCircleStyle())
+        .help(StageControls.help(for: take.isPaused ? .resume : .pause))
+        .accessibilityLabel(take.isPaused ? "Resume Recording" : "Pause Recording")
+        .axLeaf("Button.Pause")
+    }
+
+    private func stopCircle(_ take: RecordingSession) -> some View {
+        let cancels = take.isArming
+        return Button { onStop(cancels) } label: {
+            if cancels {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DS.Color.primaryText)
+                    .frame(width: DS.Floating.control, height: DS.Floating.control)
+                    .background(Circle().fill(DS.Palette.pillFill))
+            } else {
+                DS.Floating.takeStop
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(take.state == .finishing)
+        .opacity(take.state == .finishing ? DS.Opacity.disabled : 1)
+        .help(cancels ? "Cancel the recording before it starts." : "Stop recording and transcribe.")
+        .accessibilityLabel(Text(verbatim: TakeRemote.endTitle(for: take)))
+        .axLeaf("Button.Stop")
+    }
+
+    /// Pause shows while the pointer is over the pill and goes `DS.Floating.hoverHide` seconds after it leaves.
+    private func hoverChanged(_ inside: Bool, take: RecordingSession) {
+        hiding?.cancel()
+        if inside {
+            reveal(true)
+        } else {
+            hiding = Task {
+                try? await Task.sleep(for: .seconds(DS.Floating.hoverHide))
+                guard !Task.isCancelled else { return }
+                reveal(false)
+            }
+        }
+    }
+
+    private func reveal(_ shown: Bool) {
+        withAnimation(reduceMotion ? nil : DS.Motion.floatResize) { revealsPause = shown }
+    }
+}
+
+/// A plain 24 pt circle for the pill's Pause: no glass on the pill's own glass.
+private struct PillCircleStyle: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Circle().fill(hovering || configuration.isPressed ? DS.Palette.pillFillHover : DS.Palette.pillFill))
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
     }
 }
 
@@ -280,7 +355,7 @@ private struct PillClock: View {
     var body: some View {
         let now = model.takeClockNow(following: ticks)
         Button(action: onShowParola) {
-            HStack(spacing: DS.Spacing.small) {
+            HStack(spacing: DS.Spacing.snug) {
                 TakeLight(take: take, pulsesFrom: ticks ? take.clockOrigin : nil)
                 Text(verbatim: TakeRemote.clock(for: take, now: now))
                     .font(DS.Font.takeTimerCompact)

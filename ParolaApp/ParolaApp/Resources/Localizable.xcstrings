@@ -26292,6 +26292,28 @@
           }
         }
       }
+    },
+    "Couldn't transcribe “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione di “%@” non riuscita"
+          }
+        }
+      }
+    },
+    "The audio is saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio è salvato."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

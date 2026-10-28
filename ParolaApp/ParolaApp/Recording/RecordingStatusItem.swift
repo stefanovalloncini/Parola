@@ -1,7 +1,15 @@
 import AppKit
 import ParolaCore
 
-/// The take in the menu bar while it runs, "● 12:34" with its controls in a menu; an item of its own, so the app's keeps its place.
+/// Where the take shows when the menu bar extra is up: its button and the head of its menu.
+@MainActor
+protocol TakeMenuHost: AnyObject {
+    var hasTake: Bool { get }
+    func showTake(face: RecordingStatusItem.Face, items: [NSMenuItem])
+    func clearTake()
+}
+
+/// The take in the menu bar while it runs, "● 12:34" with its controls in a menu; in the app's own item when the extra is shown, else an item of its own.
 @MainActor
 final class RecordingStatusItem: NSObject {
     struct Control: Equatable {
@@ -23,6 +31,8 @@ final class RecordingStatusItem: NSObject {
     }
 
     private weak var model: AppModel?
+    /// The menu bar extra, when it is shown, takes the take in place of an item of its own.
+    weak var extra: (any TakeMenuHost)?
     private let statusBar: NSStatusBar?
     private let appIsActive: @MainActor () -> Bool
     private var item: NSStatusItem?
@@ -96,16 +106,16 @@ final class RecordingStatusItem: NSObject {
         return NSAttributedString(attachment: attachment)
     }
 
-    /// A shape as well as a colour where the colour alone would carry the state.
+    /// A shape as well as a colour where the colour alone would carry the state; the dot is a symbol too, so the item keeps its width and baseline as the state changes.
     nonisolated static func glyph(for lamp: TakeRemote.Lamp, font: NSFont) -> NSAttributedString {
         let symbol: String
         switch lamp {
-        case .recording, .waiting:
-            return NSAttributedString(string: "●", attributes: [.font: font, .foregroundColor: lamp.tint.nsColor])
+        case .recording, .waiting: symbol = "circle.fill"
         case .paused: symbol = TakeLight.pauseSymbol
         case .stopped: symbol = "exclamationmark.triangle.fill"
         }
-        let configuration = NSImage.SymbolConfiguration(pointSize: font.pointSize * 0.8, weight: .semibold)
+        let size = lamp == .recording || lamp == .waiting ? font.pointSize * 0.6 : font.pointSize * 0.8
+        let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [lamp.tint.nsColor]))
         let attachment = NSTextAttachment()
         attachment.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
@@ -126,8 +136,9 @@ final class RecordingStatusItem: NSObject {
         let enabled = model.showRecordingStatusItem
         let take = model.recording
         let held = failure.holds(take, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
+        let inExtra = extra != nil && model.showMenuBarExtra
         if enabled, let take, take.isRunning || held {
-            show(take, now: model.takeClockNow(following: take.state == .recording))
+            show(take, now: model.takeClockNow(following: take.state == .recording), inExtra: inExtra)
         } else {
             hide()
         }
@@ -168,15 +179,26 @@ final class RecordingStatusItem: NSObject {
         )
     }
 
-    private func show(_ take: RecordingSession, now: Date) {
+    private func show(_ take: RecordingSession, now: Date, inExtra: Bool) {
+        let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
+        let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
+        let face = Self.face(for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd)
+        if inExtra {
+            if dropOwnItem() { self.face = nil }
+            guard face != self.face else { return }
+            self.face = face
+            extra?.showTake(face: face, items: Self.items(face.controls, notice: face.notice, target: self))
+            return
+        }
+        if extra?.hasTake == true {
+            extra?.clearTake()
+            self.face = nil
+        }
         if item == nil, let statusBar {
             let made = statusBar.statusItem(withLength: NSStatusItem.variableLength)
             made.button?.setAccessibilityIdentifier("MenuBar.Button.Recording")
             item = made
         }
-        let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
-        let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
-        let face = Self.face(for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd)
         guard face != self.face else { return }
         if face.controls != self.face?.controls || face.notice == nil || self.face?.notice == nil {
             item?.menu = Self.menu(face.controls, notice: face.notice, target: self)
@@ -192,29 +214,44 @@ final class RecordingStatusItem: NSObject {
 
     private func hide() {
         face = nil
-        guard let item else { return }
+        extra?.clearTake()
+        dropOwnItem()
+    }
+
+    @discardableResult
+    private func dropOwnItem() -> Bool {
+        guard let item else { return false }
         statusBar?.removeStatusItem(item)
         self.item = nil
+        return true
     }
 
     /// What the menu has to say first, then the take's controls, then Show Parola on its own.
     static func menu(_ controls: [Control], notice: String? = nil, target: AnyObject?) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        for item in items(controls, notice: notice, target: target) {
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    static func items(_ controls: [Control], notice: String? = nil, target: AnyObject?) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
         if let notice {
             let line = NSMenuItem(title: firstSentence(of: notice), action: nil, keyEquivalent: "")
             line.isEnabled = false
             line.toolTip = notice
-            menu.addItem(line)
+            items.append(line)
         }
         for control in controls {
-            if control.action == #selector(showParola), !menu.items.isEmpty { menu.addItem(.separator()) }
+            if control.action == #selector(showParola), !items.isEmpty { items.append(.separator()) }
             let item = NSMenuItem(title: control.title, action: control.action, keyEquivalent: "")
             item.target = target
             item.isEnabled = control.isEnabled
-            menu.addItem(item)
+            items.append(item)
         }
-        return menu
+        return items
     }
 
     /// A menu line doesn't wrap, so a long reason shows its first sentence and keeps the rest for the tooltip.

@@ -152,12 +152,14 @@ struct SessionCapsuleTests {
         }
     }
 
-    @Test("the meter's twenty bars stand on its middle, quiet ones two points tall")
+    @Test("the meter's twenty bars stand on its middle, quiet ones a point tall over a rest line")
     func meterBarsStandOnTheMiddle() {
         let style = LiveLevelBars.Style.capsule
         #expect(style.width == 59)
         let quiet = style.path(Array(repeating: 0, count: style.barCount))
-        #expect(quiet.boundingRect == CGRect(x: 0, y: 7, width: style.width, height: 2))
+        #expect(quiet.boundingRect == CGRect(x: 0, y: 7.5, width: style.width, height: 1))
+        #expect(style.restLine)
+        #expect(style.restRect == CGRect(x: 0, y: 7.5, width: style.width, height: 1))
         let loud = style.path([1])
         #expect(loud.boundingRect == CGRect(x: 0, y: 0, width: style.barWidth, height: style.height))
     }
@@ -165,16 +167,15 @@ struct SessionCapsuleTests {
 
 @Suite("Recording pill meter")
 struct RecordingPillMeterTests {
-    @Test("the pill's three bars stand on its foot, quiet ones three points tall, 3 pt wide with 2 pt between")
-    func pillBarsStandOnTheFoot() {
+    @Test("the pill's fourteen bars stand on its middle, 2 pt wide with 1.5 pt between, quiet ones a point tall over a rest line")
+    func pillBarsStandOnTheMiddle() {
         let style = LiveLevelBars.Style.pill
-        #expect(style.width == 13)
+        #expect(style.width == 47.5)
+        #expect(style.restLine)
         let quiet = style.path(Array(repeating: 0, count: style.barCount))
-        #expect(quiet.boundingRect == CGRect(x: 0, y: 13, width: 13, height: 3))
-        let loud = style.path([0, 0, 1])
-        #expect(loud.boundingRect == CGRect(x: 0, y: 0, width: 13, height: 16))
-        let newest = style.path([1])
-        #expect(newest.boundingRect == CGRect(x: 0, y: 0, width: 3, height: 16))
+        #expect(quiet.boundingRect == CGRect(x: 0, y: 7.5, width: 47.5, height: 1))
+        let loud = style.path([1])
+        #expect(loud.boundingRect == CGRect(x: 0, y: 0, width: 2, height: 16))
     }
 
     @MainActor
@@ -201,20 +202,20 @@ struct RecordingPillMeterTests {
     }
 
     @MainActor
-    @Test("drawn on its layer, a quiet pill meter's bars sit along the foot of its box, not the top")
-    func quietBarsDrawAtTheFoot() throws {
+    @Test("drawn on its layer, a quiet pill meter is a flat line through the middle of its box")
+    func quietBarsDrawAsALine() throws {
         let model = makeRecordingModel("pill-bars-drawn")
         let bars = LiveLevelBars(model: model, style: .pill, ink: .black, follows: false, identifier: "Meter.Level")
-        let hosted = HostedWindow(bars.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading), width: 40, height: 40)
+        let hosted = HostedWindow(bars.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading), width: 60, height: 40)
         defer { hosted.close() }
         func views(in view: NSView) -> [LiveLevelBars.BarsView] {
             ((view as? LiveLevelBars.BarsView).map { [$0] } ?? []) + view.subviews.flatMap(views(in:))
         }
         let view = try #require(views(in: hosted.host).first)
-        #expect(view.bounds.size == CGSize(width: 13, height: 16))
+        #expect(view.bounds.size == CGSize(width: 47.5, height: 16))
         let layer = try #require(view.layer)
         let context = try #require(CGContext(
-            data: nil, width: 13, height: 16, bitsPerComponent: 8, bytesPerRow: 13 * 4,
+            data: nil, width: 48, height: 16, bitsPerComponent: 8, bytesPerRow: 48 * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         layer.render(in: context)
@@ -222,10 +223,11 @@ struct RecordingPillMeterTests {
         let pixels = try #require(image.dataProvider?.data as Data?)
         // A bitmap's first row is its top.
         func inked(row: Int) -> Bool {
-            (0..<13).contains { pixels[(row * 13 + $0) * 4 + 3] > 128 }
+            (0..<48).contains { pixels[(row * 48 + $0) * 4 + 3] > 20 }
         }
-        #expect((13..<16).allSatisfy(inked), "the quiet bars stand three points tall on the foot")
-        #expect(!(0..<12).contains(where: inked), "nothing above them")
+        #expect((7...8).contains(where: inked), "the line runs through the middle")
+        #expect(!(0..<6).contains(where: inked), "nothing above it")
+        #expect(!(10..<16).contains(where: inked), "nothing below it")
     }
 }
 
