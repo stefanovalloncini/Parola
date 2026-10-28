@@ -104,7 +104,8 @@ struct TranscriptDetails: View {
                 translationRow(translation)
             }
             Button("Transcribe Again") { model.askToTranscribeAgain() }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .sheetButton()
+                .controlSize(.small)
                 .disabled(!model.canTranscribeAgain)
                 .help(model.retranscribeUnavailableReason ?? String(localized: "Runs the same model and language again, with your current Settings"))
                 .axLeaf("Info.Button.TranscribeAgain")
@@ -119,10 +120,11 @@ struct TranscriptDetails: View {
         return Button { model.regenerateCardMetadata() } label: {
             HStack(spacing: DS.Spacing.tight) {
                 if writing { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                Text("Regenerate title and summary")
+                Text("Regenerate Title and Summary")
             }
         }
-        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+        .sheetButton()
+        .controlSize(.small)
         .disabled(writing)
         .accessibilityValue(writing ? Text("In progress") : Text(verbatim: ""))
         .axLeaf("Info.Button.RegenerateCardMetadata")
@@ -271,7 +273,7 @@ struct InfoRow: View {
     let icon: String
     let label: LocalizedStringKey
     let value: String?
-    /// Counts, timecodes and sizes take the mono tier so the column of values lines up; names do not.
+    /// Counts, timecodes and sizes take tabular digits so the column of values lines up; names do not.
     var numeric: Bool = false
     /// For the one value that carries two facts: the inspector column is too narrow to truncate it honestly.
     var wraps: Bool = false
@@ -289,7 +291,7 @@ struct InfoRow: View {
                     .foregroundStyle(DS.Color.secondaryText)
                 Spacer()
                 Text(value)
-                    .font(numeric ? DS.Font.mono : DS.Font.body)
+                    .font(numeric ? DS.Font.bodyDigits : DS.Font.body)
                     .foregroundStyle(DS.Color.primaryText)
                     .lineLimit(wraps ? 2 : 1)
                     .multilineTextAlignment(.trailing)

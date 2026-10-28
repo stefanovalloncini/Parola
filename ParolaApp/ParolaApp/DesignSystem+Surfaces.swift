@@ -70,12 +70,13 @@ private struct WellBackground: ViewModifier {
 
 private struct RaisedCard: ViewModifier {
     let radius: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let shadow = DS.Elevation.raised
         content
-            .background(shape.fill(DS.Palette.raisedCard).shadow(color: shadow.color, radius: shadow.radius, y: shadow.y))
+            .background(shape.fill(DS.Palette.raisedCard).shadow(color: contrast == .increased ? .clear : shadow.color, radius: shadow.radius, y: shadow.y))
             .overlay(shape.strokeBorder(DS.Palette.divider, lineWidth: 1))
     }
 }

@@ -25,7 +25,8 @@ struct OverviewSummary: View {
             } else if let error = model.summaryError {
                 AIStatusNote(message: error, kind: .failure)
                 Button("Retry") { model.summariseTranscript() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .sheetButton()
+                    .controlSize(.small)
                     .axLeaf("Overview.Button.RetrySummary")
             } else if !model.isAIAvailable(for: .summary), let reason = model.aiUnavailableReason {
                 AIStatusNote(message: reason)
@@ -35,7 +36,8 @@ struct OverviewSummary: View {
                     .foregroundStyle(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Summarize") { model.summariseTranscript() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .sheetButton()
+                    .controlSize(.small)
                     .axLeaf("Overview.Button.Summarize")
             }
         }

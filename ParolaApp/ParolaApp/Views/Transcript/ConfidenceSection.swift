@@ -14,7 +14,7 @@ struct ConfidenceSection: View {
 
     var body: some View {
         if let overall {
-            InspectorSection(title: "Confidence") {
+            InspectorSection(title: "Confidence", level: .nested) {
                 summaryRow(overall: overall)
                 if !lows.isEmpty {
                     DisclosureGroup(isExpanded: $expanded) {
@@ -67,7 +67,7 @@ struct ConfidenceSection: View {
         } label: {
             HStack(spacing: DS.Spacing.tight) {
                 Text(Timecode.format(seg.start))
-                    .font(DS.Font.mono)
+                    .font(model.monospacedTimestamps ? DS.Font.mono : DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.accentInk)
                     .frame(width: 50, alignment: .leading)
                 Text(seg.text)
@@ -78,7 +78,7 @@ struct ConfidenceSection: View {
                 Spacer(minLength: 0)
                 if let value = averages[seg.id] {
                     Text(percentLabel(value))
-                        .font(DS.Font.mono)
+                        .font(DS.Font.secondaryDigits)
                         .foregroundStyle(DS.Color.secondaryText)
                 }
             }

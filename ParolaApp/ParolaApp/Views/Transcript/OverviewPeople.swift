@@ -27,9 +27,9 @@ struct PeopleActions: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Rename Speakers…") { model.showingSpeakersSheet = true }
+        Button { model.showingSpeakersSheet = true } label: { Label("Rename Speakers…", systemImage: "pencil") }
             .axLeaf("Inspector.Button.RenameSpeakers")
-        Button("Manage People…") { model.showingPeopleSheet = true }
+        Button { model.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: "person.2") }
             .axLeaf("Inspector.Button.ManagePeople")
     }
 }

@@ -70,6 +70,9 @@ struct PageHeader<Icon: View, Leading: View, Trailing: View>: View {
     }
 
     /// The controls sit at this line's trailing edge; when Italian leaves them no room they take their own row.
+    /// The height controls give the subtitle line, kept when there are none so the subtitle never sits higher.
+    private static var controlLineHeight: CGFloat { 22 }
+
     private func subtitleLine(_ subtitle: String) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.regular) {
@@ -77,6 +80,7 @@ struct PageHeader<Icon: View, Leading: View, Trailing: View>: View {
                 Spacer(minLength: DS.Spacing.regular)
                 HStack(spacing: DS.Spacing.small) { trailing }
             }
+            .frame(minHeight: Self.controlLineHeight)
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 subtitleText(subtitle)
                 HStack(spacing: DS.Spacing.small) { trailing }

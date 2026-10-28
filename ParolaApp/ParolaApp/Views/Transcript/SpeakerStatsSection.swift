@@ -6,9 +6,11 @@ struct SpeakerStatsSection: View {
 
     var body: some View {
         if !stats.isEmpty {
-            InspectorSection(title: "Speakers · \(stats.count)") {
-                ForEach(stats) { row in
-                    StatRow(stats: row)
+            InspectorSection(title: "Speaking time", level: .nested) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(stats) { row in
+                        StatRow(stats: row)
+                    }
                 }
             }
         }
@@ -21,31 +23,52 @@ private struct StatRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
+        let color = model.speakerColor(for: stats.speaker)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: DS.Spacing.small) {
                 Circle()
-                    .fill(model.speakerColor(for: stats.speaker))
+                    .fill(color)
                     .frame(width: 8, height: 8)
-                Text(stats.speaker)
-                    .font(DS.Font.body.weight(.medium))
-                Spacer()
+                    .accessibilityHidden(true)
+                Text(verbatim: stats.speaker)
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineLimit(1)
+                Spacer(minLength: DS.Spacing.small)
                 Text(AppFormat.percent(stats.share))
-                    .font(DS.Font.mono)
+                    .font(DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.secondaryText)
             }
-            HStack(spacing: 12) {
-                Label("\(stats.wordCount)", systemImage: "text.word.spacing")
-                Label("\(stats.characterCount)", systemImage: "character")
-                Label(durationLabel, systemImage: "clock")
-            }
-            .font(DS.Font.mono)
-            .foregroundStyle(DS.Color.secondaryText)
-            .labelStyle(.titleAndIcon)
+            ShareBar(share: stats.share, color: color)
+                .padding(.top, DS.Spacing.tight)
+            Text("\(durationLabel) · \(stats.wordCount) words")
+                .font(DS.Font.secondaryDigits)
+                .foregroundStyle(DS.Color.secondaryText)
+                .padding(.top, DS.Spacing.hair)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private var durationLabel: String {
         Timecode.format(stats.durationSeconds.rounded())
+    }
+}
+
+private struct ShareBar: View {
+    let share: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(DS.Palette.pillFill)
+                Capsule()
+                    .fill(color)
+                    .frame(width: max(4, proxy.size.width * min(max(share, 0), 1)))
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }

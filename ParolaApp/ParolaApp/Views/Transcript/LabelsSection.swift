@@ -36,26 +36,7 @@ struct LabelsSection: View {
     }
 
     private func chip(_ label: String) -> some View {
-        HStack(spacing: 0) {
-            Text(label)
-                .font(DS.Font.bodyStrong)
-                .padding(.vertical, DS.Spacing.hair)
-            // No trailing padding: the ✕'s 20 pt target fills the chip's end, top to bottom.
-            Button { remove(label) } label: {
-                Image(systemName: "xmark")
-                    .font(DS.Font.caption)
-            }
-            .buttonStyle(GlyphButtonStyle(side: 20))
-            .accessibilityLabel("Remove label \(label)")
-            .axLeaf("Labels.Button.RemoveChip")
-        }
-        .foregroundStyle(DS.Color.accentInk)
-        .padding(.leading, DS.Spacing.small)
-        // The measured fill: a 12% accent over the inspector's material is a pair nothing measures.
-        .background(
-            Capsule().fill(DS.Color.accentWash)
-        )
-        .clipShape(Capsule())
+        LabelChip(title: label) { remove(label) }
     }
 
     private var composer: some View {
@@ -63,7 +44,7 @@ struct LabelsSection: View {
             TextField("Add label", text: $draftLabel)
                 .textFieldStyle(.plain)
                 .focused($composerFocused)
-                .fieldChrome(focused: composerFocused)
+                .compactFieldChrome(focused: composerFocused)
                 .onSubmit(addDraft)
                 .axLeaf("Labels.TextField.AddLabel")
             if !model.allKnownLabels.isEmpty {
@@ -77,7 +58,7 @@ struct LabelsSection: View {
                     Image(systemName: "tag")
                 }
                 .menuStyle(.button)
-                .buttonStyle(DSIconChipButtonStyle(side: 22))
+                .buttonStyle(DSIconChipButtonStyle(side: 24))
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("Add label")
@@ -138,5 +119,16 @@ private struct FlowLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+private extension View {
+    /// `fieldChrome` at the inspector's 24 pt control height.
+    func compactFieldChrome(focused: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+        return padding(.horizontal, DS.Spacing.small)
+            .frame(height: 24)
+            .background(shape.fill(DS.Palette.fieldFill))
+            .overlay(shape.strokeBorder(focused ? DS.Color.accent : DS.Palette.divider, lineWidth: focused ? 2 : 1))
     }
 }

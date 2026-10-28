@@ -19,7 +19,9 @@ struct TranscriptInspector: View {
                         referenceRows
                     }
                 }
-                .padding(DS.Spacing.regular)
+                .padding(.horizontal, DS.Spacing.medium)
+                .padding(.top, DS.Spacing.medium)
+                .padding(.bottom, DS.Spacing.large)
             }
             .task(id: model.inspectorReveal) { await reveal(with: proxy) }
         }
@@ -29,23 +31,22 @@ struct TranscriptInspector: View {
     }
 
     private var referenceRows: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
             DisclosureGroup(isExpanded: $detailsExpanded) {
                 TranscriptDetails(facts: facts)
                     .padding(.top, DS.Spacing.small)
             } label: {
-                // On the label: an identifier on the group would replace every one inside it.
                 SectionCaption("Details")
-                    .axLeaf("Inspector.Disclosure.Details")
             }
+            .disclosureGroupStyle(InspectorDisclosureStyle(leaf: "Inspector.Disclosure.Details"))
             if facts.hasInsights {
                 DisclosureGroup(isExpanded: $insightsExpanded) {
                     TranscriptInsights(facts: facts)
                         .padding(.top, DS.Spacing.small)
                 } label: {
                     SectionCaption("Insights")
-                        .axLeaf("Inspector.Disclosure.Insights")
                 }
+                .disclosureGroupStyle(InspectorDisclosureStyle(leaf: "Inspector.Disclosure.Insights"))
             }
         }
     }
@@ -96,6 +97,7 @@ struct TranscriptInspector: View {
 /// The gist, where things are, what to do, who spoke and how it's filed, in that order.
 struct OverviewSections: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Show Chapters keeps the section up for this transcript after its request clears, even with nothing to list.
     @State private var chaptersAsked = false
 
@@ -107,16 +109,20 @@ struct OverviewSections: View {
             if showsChapters {
                 OverviewChapters()
                     .id(InspectorAnchor.chapters)
+                    .transition(.opacity)
             }
             if OverviewActionItems.shows(model) {
                 OverviewActionItems()
                     .id(InspectorAnchor.actionItems)
+                    .transition(.opacity)
             }
             if !model.transcriptSpeakers.isEmpty {
                 OverviewPeople()
             }
             LabelsSection()
         }
+        .animation(reduceMotion ? nil : DS.Motion.listRows, value: showsChapters)
+        .animation(reduceMotion ? nil : DS.Motion.listRows, value: OverviewActionItems.shows(model))
         .onChange(of: model.inspectorReveal, initial: true) { _, reveal in
             if reveal == .chapters { chaptersAsked = true }
         }
@@ -162,12 +168,13 @@ struct OverviewSection<Content: View, Actions: View>: View {
                 if let menu {
                     Menu {
                         actions
+                            .menuIcons()
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .font(DS.Font.secondary)
                     }
                     .menuStyle(.button)
-                    .buttonStyle(GlyphButtonStyle(side: 20))
+                    .buttonStyle(GlyphButtonStyle(side: 24))
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .help(Text(menu.label))
@@ -189,16 +196,18 @@ extension OverviewSection where Actions == EmptyView {
 
 struct InspectorSection<Content: View>: View {
     private let titleText: Text
+    private let level: SectionCaption.Level
     private let content: Content
 
-    init(title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+    init(title: LocalizedStringKey, level: SectionCaption.Level = .section, @ViewBuilder content: () -> Content) {
         self.titleText = Text(title)
+        self.level = level
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            SectionCaption(titleText)
+            SectionCaption(titleText, level: level)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -221,6 +230,63 @@ struct OverviewProgressRow: View {
             Button("Stop", action: stop)
                 .controlSize(.small)
                 .axLeaf(leaf)
+        }
+    }
+}
+
+/// A reference row's header: the whole row opens it, lights under the pointer, and carries a quiet chevron.
+struct InspectorDisclosureStyle: DisclosureGroupStyle {
+    let leaf: String
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DisclosureRow(configuration: configuration, leaf: leaf)
+            if configuration.isExpanded {
+                configuration.content
+            }
+        }
+    }
+
+    private struct DisclosureRow: View {
+        let configuration: DisclosureGroupStyleConfiguration
+        let leaf: String
+
+        @State private var hovering = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            ZStack(alignment: .leading) {
+                Button {
+                    configuration.isExpanded.toggle()
+                } label: {
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(configuration.isExpanded ? Text("Collapse") : Text("Expand"))
+                .accessibilityValue(configuration.isExpanded ? Text("Expanded") : Text("Collapsed"))
+                .axLeaf(leaf)
+                HStack(spacing: DS.Spacing.snug) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                        .frame(width: 10)
+                        .accessibilityHidden(true)
+                    configuration.label
+                    Spacer(minLength: 0)
+                }
+                .allowsHitTesting(false)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                    .fill(hovering ? DS.Palette.surfaceHover : .clear)
+                    .padding(.horizontal, -DS.Spacing.snug)
+            )
+            .onHover { hovering = $0 }
+            .rowStateAnimation(hovering)
+            .animation(reduceMotion ? nil : DS.Motion.rowState, value: configuration.isExpanded)
         }
     }
 }

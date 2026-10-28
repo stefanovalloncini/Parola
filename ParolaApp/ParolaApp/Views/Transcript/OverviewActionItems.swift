@@ -101,7 +101,8 @@ struct OverviewActionItems: View {
     private var emptyRows: some View {
         if model.features.isEnabled(.ai) {
             Button("Find Action Items") { model.extractActionItems() }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .sheetButton()
+                .controlSize(.small)
                 .disabled(!model.isAIAvailable(for: .prompts))
                 .axLeaf("ActionItems.Button.Find")
         }
@@ -119,17 +120,21 @@ struct ActionItemActions: View {
 
     var body: some View {
         if model.features.isEnabled(.ai) {
-            Button(model.actionItems.isEmpty ? "Find Action Items" : "Find Again") { model.extractActionItems() }
-                .disabled(!model.isAIAvailable(for: .prompts))
+            Button { model.extractActionItems() } label: {
+                Label(model.actionItems.isEmpty ? "Find Action Items" : "Find Again", systemImage: "arrow.clockwise")
+            }
+            .disabled(!model.isAIAvailable(for: .prompts))
                 .axLeaf("ActionItems.Button.Reextract")
         }
-        Button("Copy") {
+        Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(OverviewActionItems.copyText(model), forType: .string)
+        } label: {
+            Label("Copy", systemImage: "doc.on.doc")
         }
         .axLeaf("ActionItems.Button.Copy")
         if !model.actionItems.isEmpty {
-            Button("Clear") { model.clearActionItems() }
+            Button { model.clearActionItems() } label: { Label("Clear", systemImage: "xmark.circle") }
                 .axLeaf("ActionItems.Button.Clear")
         }
     }

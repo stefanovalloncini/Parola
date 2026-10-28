@@ -42,14 +42,14 @@ struct InfoRowTests {
         #expect(height(wraps: true) > height(wraps: false))
     }
 
-    @Test("a numeric value takes the mono tier and a name does not")
-    func numericValuesAreMono() {
+    @Test("a numeric value takes tabular digits, which set wider than a name's, and a name does not")
+    func numericValuesAreTabular() {
         let numeric = NSHostingView(
-            rootView: InfoRow(icon: "character", label: "Characters", value: "834", numeric: true)
+            rootView: InfoRow(icon: "character", label: "Characters", value: "1111", numeric: true)
         )
         let text = NSHostingView(
-            rootView: InfoRow(icon: "character", label: "Characters", value: "834", numeric: false)
+            rootView: InfoRow(icon: "character", label: "Characters", value: "1111", numeric: false)
         )
-        #expect(numeric.fittingSize.width != text.fittingSize.width)
+        #expect(numeric.fittingSize.width > text.fittingSize.width)
     }
 }

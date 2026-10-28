@@ -161,7 +161,8 @@ struct TranscriptMenuTests {
         let commands = try transcriptMenu()
         #expect(commands.contains(#"Button("Rename Speakers…") { model.showingSpeakersSheet = true }"#))
         let inspector = try source("Views/Transcript/OverviewPeople")
-        #expect(inspector.contains(#"Button("Rename Speakers…") { model.showingSpeakersSheet = true }"#))
+        #expect(inspector.contains("model.showingSpeakersSheet = true"))
+        #expect(inspector.contains(#"Label("Rename Speakers…", systemImage: "pencil")"#))
         let chat = try source("Views/Chat/ChatPane")
         #expect(chat.contains(#"Button("Manage Prompts…") { model.openSettings(route: .prompts) }"#))
     }

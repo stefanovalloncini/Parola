@@ -10,7 +10,7 @@ struct WordFrequencySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !entries.isEmpty {
-                InspectorSection(title: "Top words") {
+                InspectorSection(title: "Top words", level: .nested) {
                     let maxCount = entries.first?.count ?? 1
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(entries) { entry in
@@ -48,15 +48,15 @@ private struct WordFrequencyBar: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(DS.Color.accent.opacity(0.10))
+                            .fill(DS.Palette.pillFill)
                         Capsule()
-                            .fill(DS.Color.accent.opacity(hovering ? 0.75 : 0.55))
+                            .fill(DS.Color.accent.opacity(hovering ? 0.65 : 0.45))
                             .frame(width: max(2, proxy.size.width * fraction))
                     }
                 }
-                .frame(height: 8)
+                .frame(height: 6)
                 Text("\(count)")
-                    .font(DS.Font.mono)
+                    .font(DS.Font.secondaryDigits)
                     .foregroundStyle(DS.Color.secondaryText)
                     .frame(width: 24, alignment: .trailing)
             }
@@ -65,6 +65,7 @@ private struct WordFrequencyBar: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .rowStateAnimation(hovering)
         .help("Find “\(word)” in transcript")
         .axLeaf("WordFrequency.Button.FindWord")
     }

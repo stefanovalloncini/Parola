@@ -34,6 +34,28 @@
         }
       }
     },
+    "Collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprimi"
+          }
+        }
+      }
+    },
+    "Current chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capitolo attuale"
+          }
+        }
+      }
+    },
     "%@ (Download…)": {
       "extractionState": "manual",
       "localizations": {
@@ -85,6 +107,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ (predefinito)"
+          }
+        }
+      }
+    },
+    "Expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espandi"
+          }
+        }
+      }
+    },
+    "%@ · %lld words": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld word"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld words"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld parola"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld parole"
+                }
+              }
+            }
           }
         }
       }
@@ -485,6 +559,17 @@
         }
       }
     },
+    "Regenerate Title and Summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rigenera titolo e riassunto"
+          }
+        }
+      }
+    },
     "%@ request failed (HTTP %lld).": {
       "extractionState": "manual",
       "localizations": {
@@ -503,6 +588,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "Speaking time": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo di parola"
           }
         }
       }
@@ -15855,17 +15951,6 @@
         }
       }
     },
-    "Regenerate title and summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rigenera titolo e riassunto"
-          }
-        }
-      }
-    },
     "Regex": {
       "extractionState": "manual",
       "localizations": {
@@ -18435,17 +18520,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Persone"
-          }
-        }
-      }
-    },
-    "Speakers · %lld": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Persone · %lld"
           }
         }
       }

@@ -429,10 +429,10 @@ struct TranscriptInspectorTests {
             #expect(defaults.bool(forKey: "inspectorDetailsExpanded"))
             #expect(inspector(hosted).flatMap(\.words).contains("Transcription Details") == false, "one list, no second caption")
 
-            let statsBefore = headings(hosted).contains { $0.hasPrefix("speakers ·") }
+            let statsBefore = headings(hosted).contains("speaking time")
             #expect(!statsBefore)
             #expect(HostedAccessibility.press(endingWith: "Inspector.Disclosure.Insights", in: hosted.host))
-            let insights = await waitUntil { headings(hosted).contains { $0.hasPrefix("speakers ·") } }
+            let insights = await waitUntil { headings(hosted).contains("speaking time") }
             #expect(insights, "\(dump(hosted))")
             #expect(defaults.bool(forKey: "inspectorInsightsExpanded"))
         }
