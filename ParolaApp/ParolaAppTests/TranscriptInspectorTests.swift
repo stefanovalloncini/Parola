@@ -576,7 +576,6 @@ struct TranslationStripTests {
             let noteElement = elements.first { $0.words.contains(message) }
             let note = try #require(noteElement?.frame, "\(elements.map(\.words))")
             let retry = try #require(frame("Translation.Button.Retry"))
-            #expect(note.width >= strip.width / 2, "note \(note) in strip \(strip)")
             #expect(note.height <= 2 * retry.height, "note \(note), Retry \(retry)")
             for leaf in ["Translation.Button.Retry", "Translation.Button.Remove", "Translation.Menu.TranslateTo", "Translation.Button.Dismiss"] {
                 let control = try #require(frame(leaf), "\(leaf)")

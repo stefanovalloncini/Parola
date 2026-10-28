@@ -39,22 +39,61 @@ struct VideoPanel: View {
 
 struct AssumedLanguageNote: View {
     let text: String
+    var hasTranslation = false
 
     var body: some View {
-        Label {
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-        } icon: {
-            Image(systemName: "globe.badge.chevron.backward")
+        TranscriptBand(height: nil, minHeight: DS.Layout.transcriptBand, hasTranslation: hasTranslation) {
+            Label {
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+            } icon: {
+                Image(systemName: "globe.badge.chevron.backward")
+                    .font(.system(size: 13))
+            }
+            .font(DS.Font.secondary)
+            .foregroundStyle(DS.Color.secondaryText)
+            .padding(.vertical, DS.Spacing.small)
+            .axLeaf("Transcript.Label.AssumedLanguage")
         }
-        .font(DS.Font.secondary)
-        .foregroundStyle(DS.Color.secondaryText)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .axLeaf("Transcript.Label.AssumedLanguage")
     }
+}
+
+/// Favorites Only is on: the one strip that says why the list is short, and the way out of it.
+struct FavoritesBand: View {
+    var hasTranslation = false
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let count = model.selectedEntryFavorites.count
+        let message = count == 1 ? String(localized: "Showing 1 favorite") : String(localized: "Showing \(count) favorites")
+        TranscriptBand(hasTranslation: hasTranslation) {
+            HStack(spacing: DS.Spacing.small) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .accessibilityHidden(true)
+                Text(verbatim: message)
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                Spacer(minLength: DS.Spacing.small)
+                Button("Show All") { model.favoritesOnly = false }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .axLeaf("Favorites.Button.ShowAll")
+            }
+        }
+        .onAppear { AccessibilityNotification.Announcement(message).post() }
+        .axLeaf("Strip.Favorites")
+    }
+}
+
+private struct BandKinds: Equatable {
+    var find: Bool
+    var favorites: Bool
+    var translation: Bool
+    var language: Bool
 }
 
 enum TranscriptDisplayMode: String, CaseIterable, Identifiable {
@@ -80,13 +119,6 @@ struct TranscriptPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.transcriptFindBarShows {
-                FindBar(
-                    find: model.find,
-                    replace: FindReplaceActions(replaceCurrent: model.replaceCurrentMatch, replaceAll: model.replaceAllMatches)
-                )
-            }
-
             // Not an HSplitView: it lays its panes out at their combined minimum and overflows a narrow window.
             HStack(spacing: 0) {
                 transcriptColumn
@@ -114,18 +146,9 @@ struct TranscriptPane: View {
 
     private var transcriptColumn: some View {
         VStack(spacing: 0) {
-            if let notice = model.assumedLanguageNotice {
-                AssumedLanguageNote(text: notice)
-                Divider()
-            }
-
-            if TranslationStrip.shows(model.translationState) {
-                TranslationStrip()
-                Divider()
-            }
-
             transcriptBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) { bands }
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
             if model.hasVideo, let player = model.player {
@@ -144,6 +167,39 @@ struct TranscriptPane: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
         .modifier(TranscriptMenuPopovers())
+    }
+
+    private var bands: some View {
+        let hasTranslation = model.transcript?.translation != nil
+        let kinds = BandKinds(
+            find: model.transcriptFindBarShows,
+            favorites: model.favoritesOnly && model.transcriptPaneMode == .transcript,
+            translation: TranslationStrip.shows(model.translationState),
+            language: model.assumedLanguageNotice != nil
+        )
+        return VStack(spacing: 0) {
+            if kinds.find {
+                FindBar(
+                    find: model.find,
+                    replace: FindReplaceActions(replaceCurrent: model.replaceCurrentMatch, replaceAll: model.replaceAllMatches),
+                    hasTranslation: hasTranslation
+                )
+                .bandTransition(reduceMotion: reduceMotion)
+            }
+            if kinds.favorites {
+                FavoritesBand(hasTranslation: hasTranslation)
+                    .bandTransition(reduceMotion: reduceMotion)
+            }
+            if kinds.translation {
+                TranslationStrip(hasTranslation: hasTranslation)
+                    .bandTransition(reduceMotion: reduceMotion)
+            }
+            if let notice = model.assumedLanguageNotice {
+                AssumedLanguageNote(text: notice, hasTranslation: hasTranslation)
+                    .bandTransition(reduceMotion: reduceMotion)
+            }
+        }
+        .animation(reduceMotion ? nil : DS.Motion.route, value: kinds)
     }
 
     @ViewBuilder

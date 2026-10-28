@@ -36,12 +36,14 @@ private struct ReadingColumnAlignment: ViewModifier {
 /// One strip under the header band: an opaque `band` fill and a hairline, its content on the reading column.
 struct TranscriptBand<Content: View>: View {
     var height: CGFloat? = DS.Layout.transcriptBand
+    var minHeight: CGFloat?
     var hasTranslation = false
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: minHeight)
             .frame(height: height)
             .onReadingColumn(hasTranslation: hasTranslation)
             .background(DS.Palette.band)

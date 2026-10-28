@@ -669,6 +669,17 @@
         }
       }
     },
+    "Find or replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trova o sostituisci"
+          }
+        }
+      }
+    },
     "Join the selected segments into one": {
       "extractionState": "manual",
       "localizations": {
@@ -713,6 +724,17 @@
         }
       }
     },
+    "Next match (⌘G)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrispondenza successiva (⌘G)"
+          }
+        }
+      }
+    },
     "Open Queue": {
       "extractionState": "manual",
       "localizations": {
@@ -731,6 +753,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apre la coda."
+          }
+        }
+      }
+    },
+    "Previous match (⇧⌘G)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrispondenza precedente (⇧⌘G)"
           }
         }
       }
@@ -979,6 +1012,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostra il tempo rimanente"
+          }
+        }
+      }
+    },
+    "Showing %lld favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo i %lld preferiti"
+          }
+        }
+      }
+    },
+    "Showing 1 favorite": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo 1 preferito"
           }
         }
       }
@@ -19855,6 +19910,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traduci in"
+          }
+        }
+      }
+    },
+    "Translating into %@ · %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduzione in %@ · %lld di %lld"
           }
         }
       }
