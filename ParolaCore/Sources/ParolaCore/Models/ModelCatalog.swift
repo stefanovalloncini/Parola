@@ -12,7 +12,7 @@ public enum ModelCatalog {
             ModelVariant(
                 id: AppleSpeechTranscriber.syntheticModelID,
                 displayName: "Apple Speech (system)",
-                tagline: "Built into macOS · no download · 50+ locales",
+                tagline: "Built in · no download · 50+ languages",
                 engineID: .appleSpeech,
                 sizeBytes: 0,
                 downloadSource: ModelDownloadSource(
