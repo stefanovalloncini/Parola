@@ -12,6 +12,7 @@ struct EntryWindowView: View {
     @State private var session: EntryWindowSession?
     @State private var showsEditHint = false
     @State private var hintTask: Task<Void, Never>?
+    @State private var pageDrawsItsTop = false
 
     var body: some View {
         Group {
@@ -25,8 +26,7 @@ struct EntryWindowView: View {
                 .id(model.themeRevision)
             }
         }
-        .frame(minWidth: 520, minHeight: 380)
-        .background(DS.Palette.canvas)
+        .frame(minWidth: 560, minHeight: 420)
         // onAppear, not task: it is synchronous, so it always pairs with the onDisappear that
         // releases the session. A window opened and closed in the same tick left one registered.
         .onAppear { adoptSession() }
@@ -47,38 +47,9 @@ struct EntryWindowView: View {
     /// The chrome is rebuilt for a theme change; the transcript column repaints in place so it keeps its scroll.
     private func loaded(entryID: LibraryEntry.ID, session: EntryWindowSession) -> some View {
         VStack(spacing: 0) {
-            EntryViewerHeader(session: session)
-                .id(model.themeRevision)
-            Divider()
-            if session.find.isOpen {
-                FindBar(find: session.find, replace: nil)
-                    .id(model.themeRevision)
-            }
-            HStack(spacing: 0) {
-                transcriptColumn(session)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if session.showsInfo {
-                    Divider()
-                    EntryViewerInfo(session: session)
-                        .frame(width: MainWindowLayout.inspectorWidth)
-                }
-            }
-            if showsEditHint {
-                Divider()
-                HStack(spacing: DS.Spacing.small) {
-                    Text("Edit in the main window.")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .axLeaf("Label.EditHint")
-                    Button("Open in Main Window") { model.openInMainWindow(entryID) }
-                        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                        .axLeaf("Button.EditHintOpenInMainWindow")
-                }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.vertical, DS.Spacing.small)
-                .onHover { inside in if inside { hintTask?.cancel() } else { flashEditHint() } }
-                .transition(.opacity)
-            }
+            transcriptColumn(session)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) { bands(entryID: entryID, session: session) }
             if session.playback.player != nil {
                 MediaBar(
                     playback: session.playback,
@@ -88,9 +59,20 @@ struct EntryWindowView: View {
                 .id(model.themeRevision)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsEditHint)
+        .headerBand()
+        .onPreferenceChange(HeaderBandPageKey.self) { pageDrawsItsTop = $0 }
+        .toolbarBackgroundVisibility(pageDrawsItsTop ? .hidden : .automatic, for: .windowToolbar)
+        .inspector(isPresented: Binding(get: { session.showsInfo }, set: { session.showsInfo = $0 })) {
+            EntryViewerInfo(session: session)
+                .inspectorColumnWidth(
+                    min: DS.Layout.inspectorMinWidth, ideal: DS.Layout.inspectorWidth, max: DS.Layout.inspectorMaxWidth
+                )
+        }
+        .animation(reduceMotion ? nil : DS.Motion.route, value: showsEditHint)
         .onChange(of: session.editHintRequests) { _, _ in flashEditHint() }
         .navigationTitle(session.title)
+        .navigationSubtitle(subtitle(session))
+        .toolbar { toolbar(entryID: entryID, session: session) }
         .background(WindowCloseReporter { model.releaseEntryWindow(session) })
         .sheet(item: Binding(
             get: { model.readAloud.voicePrompt.flatMap { $0.origin == .entryWindow(entryID) ? $0 : nil } },
@@ -99,6 +81,75 @@ struct EntryWindowView: View {
             ReadAloudVoiceSheet(prompt: prompt)
         }
         .axBranch("EntryWindow.\(entryID)")
+    }
+
+    private func bands(entryID: LibraryEntry.ID, session: EntryWindowSession) -> some View {
+        VStack(spacing: 0) {
+            if session.find.isOpen {
+                FindBar(find: session.find, replace: nil, hasTranslation: session.transcript?.translation != nil)
+                    .id(model.themeRevision)
+                    .bandTransition(reduceMotion: reduceMotion)
+            }
+            if showsEditHint {
+                TranscriptBand(hasTranslation: session.transcript?.translation != nil) {
+                    HStack(spacing: DS.Spacing.small) {
+                        Text("Edit in the main window.")
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .axLeaf("Label.EditHint")
+                        Spacer(minLength: DS.Spacing.small)
+                        Button("Open in Main Window") { model.openInMainWindow(entryID) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .axLeaf("Button.EditHintOpenInMainWindow")
+                    }
+                }
+                .onHover { inside in if inside { hintTask?.cancel() } else { flashEditHint() } }
+                .bandTransition(reduceMotion: reduceMotion)
+            }
+        }
+        .animation(reduceMotion ? nil : DS.Motion.route, value: session.find.isOpen)
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(entryID: LibraryEntry.ID, session: EntryWindowSession) -> some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button { session.find.toggle() } label: {
+                Label("Find in this transcript", systemImage: "magnifyingglass")
+            }
+            .help("Find in this transcript (⌘F)")
+            .axLeaf("Button.Search")
+
+            Button { Task { await session.copyTranscript() } } label: {
+                Label("Copy Transcript", systemImage: "doc.on.doc")
+            }
+            .disabled(session.transcript == nil)
+            .help("Copy Transcript")
+            .axLeaf("Button.CopyTranscript")
+
+            Button { model.openInMainWindow(entryID) } label: {
+                Label("Open in Main Window", systemImage: "macwindow")
+            }
+            .help("Open in Main Window")
+            .axLeaf("Button.OpenInMainWindow")
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            Button { session.showsInfo.toggle() } label: {
+                Label("Info", systemImage: "sidebar.trailing")
+            }
+            .help(session.showsInfo ? "Hide info" : "Show info")
+            .axLeaf("Toggle.Info")
+        }
+    }
+
+    private func subtitle(_ session: EntryWindowSession) -> String {
+        TranscriptMeta.line(
+            createdAt: session.entry?.createdAt,
+            seconds: session.durationSeconds,
+            speakers: session.speakers.count,
+            language: session.transcript?.language
+        )
     }
 
     @ViewBuilder

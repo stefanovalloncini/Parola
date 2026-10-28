@@ -309,7 +309,7 @@ struct EntryWindowViewerTests {
         #expect(session.title == "Kickoff call")
     }
 
-    @Test("the viewer leads to the main window to edit: its hint, its Info panel and the Transcript menu")
+    @Test("the viewer leads to the main window to edit: its hint, its toolbar and the Transcript menu")
     func viewerOpensTheEntryInTheMainWindow() async throws {
         let model = EntryWindowTestSupport.makeModel("viewer-edit")
         let entry = try await EntryWindowTestSupport.seed(model, texts: ["alpha"], speakers: [nil], audio: nil)
@@ -325,8 +325,6 @@ struct EntryWindowViewerTests {
         }
         let window = try source("Windows/EntryWindowView")
         #expect(window.contains(#"Button("Open in Main Window") { model.openInMainWindow(entryID) }"#))
-        let info = try source("Windows/EntryViewerInfo")
-        #expect(info.contains(#"Button("Open in Main Window") { model.openInMainWindow(session.entryID) }"#))
         let commands = try source("Views/AppCommands")
         #expect(commands.contains(#"Button("Open in Main Window") { model.openKeyViewerInMainWindow() } .disabled(!model.keyWindowIsViewer)"#))
     }
@@ -393,17 +391,6 @@ struct EntryWindowViewerTests {
         #expect(model.playback.currentTime == 0)
     }
 
-    @Test("the viewer shows the language as a pill")
-    func windowsShowTheLanguage() throws {
-        func source(_ name: String) throws -> String {
-            let path = #filePath.replacingOccurrences(of: "ParolaAppTests/EntryWindowViewerTests.swift", with: "ParolaApp/\(name).swift")
-            return try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        }
-        let viewerHeader = try source("Windows/EntryViewerHeader")
-        #expect(viewerHeader.contains("LanguagePill(language: session.transcript?.language)"))
-        #expect(!viewerHeader.contains("Text(verbatim: language)"))
-    }
-
     @Test("a media bar in a viewer drives that window's own playback and leaves the main window's alone")
     func viewerMediaBarActsOnItsSession() async throws {
         let model = EntryWindowTestSupport.makeModel("viewer-bar")
@@ -422,15 +409,5 @@ struct EntryWindowViewerTests {
         #expect(pressed)
         #expect(session.playback.currentTime > 0)
         #expect(model.playback.currentTime == 0)
-    }
-
-    @Test("the viewer cuts a long title at its end and reads it whole on hover")
-    func longTitlesCutAtTheEnd() throws {
-        func source(_ name: String) throws -> String {
-            let path = #filePath.replacingOccurrences(of: "ParolaAppTests/EntryWindowViewerTests.swift", with: "ParolaApp/\(name).swift")
-            return try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        }
-        let viewer = try source("Windows/EntryViewerHeader")
-        #expect(viewer.contains("Text(verbatim: session.title) .font(DS.Font.heading) .lineLimit(1) .truncationMode(.tail) .help(Text(verbatim: session.title))"))
     }
 }
