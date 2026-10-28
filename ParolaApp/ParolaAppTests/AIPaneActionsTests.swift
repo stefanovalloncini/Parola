@@ -335,7 +335,7 @@ struct AIPaneActionsTests {
         let empty = try source("Views/Summary/SummaryEmpty")
         #expect(!empty.contains("onGenerate"))
         #expect(empty.contains("Choose Summarize"))
-        let column = try source("Views/Summary/SummaryOptionsColumn")
+        let column = try source("Views/Summary/SummaryOptionsPopover")
         #expect(column.contains(#"String(localized: "Summarize") : String(localized: "Regenerate")"#))
         let model = makeModel()
         model.aiUnavailableReason = nil
@@ -396,12 +396,12 @@ struct AIPaneActionsTests {
         let hosted = HostedWindow(SummaryPane().environment(model))
         let words = HostedAccessibility.words(in: hosted.host)
         hosted.close()
-        let counted = words.contains("6 words")
+        let counted = words.contains { $0.hasSuffix("6 words") }
         let abbreviated = words.contains { $0.contains("chars") || $0.contains("characters") }
         #expect(counted)
         #expect(!abbreviated)
-        let pane = try source("Views/Summary/SummaryPane")
-        #expect(!pane.contains("DS.Font.mono"))
-        #expect(pane.contains("DS.Font.secondary.monospacedDigit()"))
+        let row = try source("Views/Summary/SummaryRow")
+        #expect(!row.contains("DS.Font.mono"))
+        #expect(row.contains("DS.Font.secondaryDigits"))
     }
 }

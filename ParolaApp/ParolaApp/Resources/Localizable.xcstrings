@@ -26782,6 +26782,61 @@
           }
         }
       }
+    },
+    "Copy Summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia riassunto"
+          }
+        }
+      }
+    },
+    "Write the summary again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi di nuovo il riassunto"
+          }
+        }
+      }
+    },
+    "Writing the summary…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrittura del riassunto…"
+          }
+        }
+      }
+    },
+    "No Summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun riassunto"
+          }
+        }
+      }
+    },
+    "The model didn't return a summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello non ha restituito un riassunto."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

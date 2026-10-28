@@ -3,40 +3,26 @@ import ParolaCore
 
 struct SummaryBody: View {
     let summary: Summary
+    @Environment(AppModel.self) private var model
+    @Environment(\.transcriptTextStep) private var textStep
+    @Environment(\.serifTranscript) private var serif
 
     var body: some View {
-        if Self.isEmpty(summary) {
-            ContentUnavailableView(
-                "No Summary",
-                systemImage: "text.alignleft",
-                description: Text("The model didn't return a summary.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.xlarge) {
-                    if !summaryText.isEmpty {
-                        Text(summaryText)
-                            .font(DS.Font.body)
-                            .foregroundStyle(DS.Color.primaryText)
-                            .lineSpacing(4)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                    }
-
-                    if !summary.chapters.isEmpty {
-                        chaptersSection
-                    }
-
-                    if !summary.actionItems.isEmpty {
-                        actionItemsSection
-                    }
-                }
-                .frame(maxWidth: DS.Size.readingWidth, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, DS.Spacing.large)
-                .padding(.vertical, DS.Spacing.large)
+        VStack(alignment: .leading, spacing: 0) {
+            if !summaryText.isEmpty {
+                Text(summaryText)
+                    .font(DS.Font.transcript(step: textStep, serif: serif))
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineSpacing(textStep.leading)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            if !summary.chapters.isEmpty {
+                chaptersSection
+            }
+            if !summary.actionItems.isEmpty {
+                actionItemsSection
             }
         }
     }
@@ -49,43 +35,65 @@ struct SummaryBody: View {
         summary.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && summary.chapters.isEmpty
     }
 
-    private var chaptersSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            SectionCaption("Chapters")
+    private func sectionHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(DS.Font.heading)
+            .foregroundStyle(DS.Color.primaryText)
+            .padding(.top, DS.Spacing.xlarge - DS.Spacing.tight)
+            .padding(.bottom, DS.Spacing.small)
+            .accessibilityAddTraits(.isHeader)
+    }
 
-            VStack(spacing: 0) {
-                ForEach(Array(summary.chapters.enumerated()), id: \.element.id) { idx, chapter in
-                    SummaryChapterRow(chapter: chapter)
-                    if idx < summary.chapters.count - 1 {
-                        Divider().opacity(0.4)
-                    }
-                }
+    private var chaptersSection: some View {
+        let playing = playingChapterIndex
+        return VStack(alignment: .leading, spacing: 0) {
+            sectionHeading("Chapters")
+            ForEach(Array(summary.chapters.enumerated()), id: \.element.id) { index, chapter in
+                SummaryChapterRow(
+                    chapter: chapter,
+                    isCurrent: index == playing,
+                    showsHairline: index < summary.chapters.count - 1
+                )
             }
-            .background(DS.Color.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
         }
     }
 
-    private var actionItemsSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            SectionCaption("Action Items")
+    /// The chapter the playhead is in, read from the playing segment so it changes a few times a minute, not on every tick.
+    private var playingChapterIndex: Int? {
+        let playback = model.playback
+        guard let id = playback.currentSegmentID,
+              let start = playback.segments.first(where: { $0.id == id })?.start else { return nil }
+        return summary.chapters.lastIndex { $0.start <= start + 0.5 }
+    }
 
+    private var actionItemsSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionHeading("Action Items")
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 ForEach(Array(summary.actionItems.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
                         Text(verbatim: "•")
                             .foregroundStyle(DS.Color.secondaryText)
-                        Text(item)
-                            .font(DS.Font.body)
-                            .foregroundStyle(DS.Color.primaryText)
+                            .frame(width: 14, alignment: .leading)
+                        itemText(item)
                     }
                 }
             }
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.vertical, DS.Spacing.small)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(DS.Color.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
         }
+    }
+
+    private func itemText(_ line: String) -> some View {
+        let parts = OverviewActionItems.split(line)
+        var text = AttributedString(parts.task)
+        if let name = parts.assignee {
+            var lead = AttributedString(name + ": ")
+            lead.font = .system(size: 15, weight: .semibold)
+            text = lead + text
+        }
+        return Text(text)
+            .font(.system(size: 15))
+            .foregroundStyle(DS.Color.primaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
     }
 }

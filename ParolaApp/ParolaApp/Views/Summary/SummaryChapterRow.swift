@@ -3,32 +3,67 @@ import ParolaCore
 
 struct SummaryChapterRow: View {
     let chapter: Chapter
+    var isCurrent = false
+    var showsHairline = true
     @Environment(AppModel.self) private var model
+    @Environment(\.displayScale) private var displayScale
     @State private var hovering = false
+
+    private static let timeColumn: CGFloat = 56
 
     var body: some View {
         Button {
             model.seekTo(chapter: chapter)
         } label: {
-            HStack(spacing: DS.Spacing.regular) {
+            HStack(spacing: 0) {
                 Text(Timecode.format(chapter.start))
-                    .font(DS.Font.mono)
+                    .font(DS.Font.bodyDigits)
                     .foregroundStyle(DS.Color.secondaryText)
-                    .frame(width: 64, alignment: .leading)
+                    .frame(width: Self.timeColumn, alignment: .leading)
                 Text(chapter.title)
-                    .font(DS.Font.body)
+                    .font(.system(size: 15))
                     .foregroundStyle(DS.Color.primaryText)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "play.fill")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.accent)
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.accentInk)
                     .opacity(hovering ? 1 : 0)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, DS.Spacing.regular)
             .padding(.vertical, DS.Spacing.small)
-            .rowChrome(selected: false, hovered: hovering, selection: .native)
+            .frame(minHeight: 36)
+            .padding(.horizontal, DS.Spacing.small)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(wash)
+            )
+            .overlay(alignment: .leading) {
+                if isCurrent {
+                    Capsule()
+                        .fill(DS.Color.highlightInk)
+                        .frame(width: 3)
+                        .padding(.vertical, DS.Spacing.small)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, -DS.Spacing.small)
+        .overlay(alignment: .bottom) {
+            if showsHairline {
+                Rectangle()
+                    .fill(DS.Palette.divider)
+                    .frame(height: 1 / displayScale)
+                    .padding(.leading, Self.timeColumn)
+            }
+        }
         .onHover { hovering = $0 }
+        .rowStateAnimation(hovering)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    private var wash: Color {
+        if isCurrent { return DS.Color.nowWash }
+        return hovering ? DS.Palette.surfaceHover : .clear
     }
 }
