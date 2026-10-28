@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MicRippleView: View {
     var isActive: Bool = true
-    @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -16,18 +15,17 @@ struct MicRippleView: View {
                 }
 
                 Circle()
-                    .fill(Color.accentColor.opacity(0.18))
+                    .fill(DS.Color.brand.opacity(0.18))
                     .frame(width: 110, height: 110)
 
                 Image(systemName: "mic.fill")
                     .font(.system(size: 56, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-                    .symbolEffect(.pulse, options: .repeating, value: pulse)
+                    .foregroundStyle(DS.Color.brand)
+                    .symbolEffect(.breathe, isActive: !reduceMotion)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityHidden(true)
-        .onAppear { if !reduceMotion { pulse = true } }
     }
 
     private func drawRipples(canvas: GraphicsContext, size: CGSize, time: TimeInterval) {
@@ -49,7 +47,7 @@ struct MicRippleView: View {
             let path = Path(ellipseIn: rect)
             canvas.stroke(
                 path,
-                with: .color(Color.accentColor.opacity(alpha)),
+                with: .color(DS.Color.brand.opacity(alpha)),
                 lineWidth: 2
             )
         }

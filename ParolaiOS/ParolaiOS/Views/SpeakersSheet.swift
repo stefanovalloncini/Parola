@@ -10,6 +10,7 @@ struct SpeakersSheet: View {
     @State private var renames: [String: String] = [:]
     @State private var suggestions: [Person] = []
     @State private var isApplying: Bool = false
+    @FocusState private var focused: String?
 
     static let noSpeakersHint = String(localized: "This transcript has no speakers.")
 
@@ -19,7 +20,7 @@ struct SpeakersSheet: View {
                 Section {
                     if transcript.uniqueSpeakers.isEmpty {
                         Text(Self.noSpeakersHint)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(transcript.uniqueSpeakers, id: \.self) { speaker in
@@ -29,27 +30,30 @@ struct SpeakersSheet: View {
                 } header: {
                     Text("Speakers in this transcript")
                 }
-                if !suggestions.isEmpty {
+                if !suggestions.isEmpty, focused != nil {
                     Section {
-                        FlowChips(items: suggestions.map(\.name)) { name in
-                            applySuggestion(name)
+                        FlowLayout(spacing: DS.Spacing.small) {
+                            ForEach(suggestions.map(\.name), id: \.self) { name in
+                                FilterChip(title: name, isSelected: false) { applySuggestion(name) }
+                            }
                         }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     } header: {
                         Text("Recent")
                     }
                 }
             }
+            .tint(DS.Color.accentFill)
             .navigationTitle("Speakers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Apply") {
-                        apply()
-                    }
-                    .disabled(isApplying || renames.isEmpty)
+                    Button("Apply", role: .confirm) { apply() }
+                        .disabled(isApplying || renames.isEmpty)
                 }
             }
         }
@@ -58,30 +62,45 @@ struct SpeakersSheet: View {
         }
     }
 
-    @ViewBuilder
     private func speakerRow(_ speaker: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(speaker)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField("Rename", text: Binding(
-                get: { renames[speaker] ?? speaker },
-                set: { renames[speaker] = $0 }
-            ))
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.words)
+        let name = renames[speaker] ?? speaker
+        return HStack(spacing: DS.Spacing.regular) {
+            Circle()
+                .fill(DS.speakerColor(for: speaker).opacity(0.18))
+                .frame(width: 28, height: 28)
+                .overlay {
+                    Text(Self.initials(of: name))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(DS.speakerColor(for: speaker))
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                TextField("Name", text: Binding(
+                    get: { renames[speaker] ?? speaker },
+                    set: { renames[speaker] = $0 }
+                ))
+                .font(.body)
+                .focused($focused, equals: speaker)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.words)
+                if name != speaker {
+                    Text(speaker)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
+        .listRowBackground(focused == speaker ? DS.Color.selectionWash : Color.clear)
     }
 
-    private var firstActiveKey: String? {
-        renames.keys.first(where: { (renames[$0] ?? $0) != $0 })
+    static func initials(of name: String) -> String {
+        let letters = name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first)
+        return String(letters).uppercased()
     }
 
     private func applySuggestion(_ name: String) {
-        let target = firstActiveKey ?? transcript.uniqueSpeakers.first
-        guard let target else { return }
-        renames[target] = name
+        guard let focused else { return }
+        renames[focused] = name
     }
 
     private func apply() {
@@ -90,25 +109,6 @@ struct SpeakersSheet: View {
             let updated = await model.applySpeakerRenames(renames, on: transcript, entryID: entryID)
             onApply(updated)
             dismiss()
-        }
-    }
-}
-
-private struct FlowChips: View {
-    let items: [String]
-    let onTap: (String) -> Void
-
-    var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 70), spacing: 4)],
-            alignment: .leading,
-            spacing: 4
-        ) {
-            ForEach(items, id: \.self) { item in
-                Button(item) { onTap(item) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-            }
         }
     }
 }

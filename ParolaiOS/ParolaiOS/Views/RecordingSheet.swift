@@ -1,0 +1,300 @@
+import AVFoundation
+import SwiftUI
+import ParolaCore
+
+struct RecordingDiscardGate {
+    private(set) var isConfirming = false
+
+    mutating func requestDiscard() { isConfirming = true }
+
+    mutating func keep() { isConfirming = false }
+
+    mutating func confirm(discard: () -> Void) {
+        guard isConfirming else { return }
+        isConfirming = false
+        discard()
+    }
+}
+
+struct RecordingSheet: View {
+    var onChooseModel: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var gate = RecordingDiscardGate()
+    @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 56
+
+    private var coordinator: TranscriptionCoordinator { model.coordinator }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch coordinator.phase {
+                case .failed(let message):
+                    failure(message)
+                default:
+                    recording
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { requestDiscard() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel(Text("Discard recording"))
+                }
+            }
+            .confirmationDialog(
+                "Discard this recording?",
+                isPresented: Binding(get: { gate.isConfirming }, set: { if !$0 { gate.keep() } }),
+                titleVisibility: .visible
+            ) {
+                Button("Discard Recording", role: .destructive) { gate.confirm(discard: discard) }
+                Button("Keep Recording", role: .cancel) { gate.keep() }
+            }
+            .onChange(of: coordinator.phase) { _, phase in
+                if phase == .idle { dismiss() }
+            }
+        }
+        .interactiveDismissDisabled(isTakeInFlight)
+    }
+
+    private var isTakeInFlight: Bool {
+        switch coordinator.phase {
+        case .idle, .failed: false
+        default: true
+        }
+    }
+
+    private func requestDiscard() {
+        if isTakeInFlight { gate.requestDiscard() } else { discard() }
+    }
+
+    private func discard() {
+        coordinator.cancel()
+        coordinator.reset()
+        dismiss()
+    }
+
+    private var isFinishing: Bool { coordinator.phase == .finishing }
+
+    private var isPreparing: Bool {
+        switch coordinator.phase {
+        case .downloadingModel, .loadingModel: true
+        case .recording: coordinator.levelMeter?.firstReadingAt == nil && coordinator.liveSegments.isEmpty && coordinator.livePartialText.isEmpty
+        default: false
+        }
+    }
+
+    private var recording: some View {
+        VStack(spacing: 0) {
+            timer
+                .padding(.top, DS.Spacing.large)
+            statusLine
+                .padding(.top, DS.Spacing.snug)
+            waveform
+                .padding(.top, DS.Spacing.large)
+            liveText
+                .padding(.top, DS.Spacing.large)
+            controls
+                .padding(.vertical, DS.Spacing.large)
+        }
+        .sensoryFeedback(.start, trigger: coordinator.phase == .recording)
+        .sensoryFeedback(.stop, trigger: isFinishing)
+    }
+
+    @ViewBuilder
+    private var timer: some View {
+        if isPreparing {
+            VStack(spacing: DS.Spacing.regular) {
+                Text("Getting ready…")
+                    .font(.system(size: 28, weight: .light, design: .rounded))
+                    .foregroundStyle(.secondary)
+                if case .downloadingModel(let name, let progress) = coordinator.phase {
+                    ProgressView(value: progress)
+                        .tint(DS.Color.accentFill)
+                        .frame(width: 220)
+                    Text("Downloading \(AppModel.modelLabel(name)) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(ClockTime.string(coordinator.elapsedSeconds() ?? 0))
+                    .font(.system(size: timerSize, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(coordinator.isPaused ? Color.secondary : Color.primary)
+                    .accessibilityLabel(Text("Recording time"))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        if !isPreparing {
+            HStack(spacing: DS.Spacing.small) {
+                StatusDot(isPulsing: !coordinator.isPaused && !isFinishing && !reduceMotion)
+                    .opacity(coordinator.isPaused ? 0 : 1)
+                if isFinishing {
+                    Text("Finishing…").foregroundStyle(.secondary)
+                } else if coordinator.isPaused {
+                    Text("PAUSED").fontWeight(.bold).foregroundStyle(.secondary)
+                } else {
+                    Text("REC").fontWeight(.bold).foregroundStyle(DS.Color.recordingFill)
+                    Text("· \(Self.inputName)").foregroundStyle(.secondary)
+                }
+            }
+            .font(.footnote)
+        }
+    }
+
+    private static var inputName: String {
+        AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? String(localized: "Microphone")
+    }
+
+    private var waveform: some View {
+        GeometryReader { proxy in
+            let barWidth: CGFloat = 3
+            let spacing: CGFloat = 2
+            let capacity = max(8, Int((proxy.size.width + spacing) / (barWidth + spacing)))
+            ZStack(alignment: .trailing) {
+                if coordinator.isPaused || isPreparing {
+                    WaveformHistory(
+                        samples: Array(repeating: 0, count: capacity),
+                        barWidth: barWidth, spacing: spacing, maxHeight: 64, idleHeight: 3, fill: .secondary
+                    )
+                } else {
+                    WaveformHistory(
+                        meter: coordinator.levelMeter,
+                        capacity: capacity,
+                        barWidth: barWidth, spacing: spacing, maxHeight: 64, idleHeight: 3, fill: .secondary
+                    )
+                }
+                Capsule().fill(DS.Color.recordingFill).frame(width: 2, height: 64)
+                    .opacity(coordinator.isPaused ? 0 : 1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(height: 64)
+        .padding(.horizontal, DS.Spacing.large)
+        .accessibilityHidden(true)
+    }
+
+    private var liveText: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                if coordinator.liveSegments.isEmpty, coordinator.livePartialText.isEmpty {
+                    Text("Listening…")
+                        .foregroundStyle(DS.Color.liveTail)
+                }
+                ForEach(coordinator.liveSegments) { segment in
+                    Text(segment.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                }
+                if !coordinator.livePartialText.isEmpty {
+                    Text(coordinator.livePartialText)
+                        .foregroundStyle(DS.Color.liveTail)
+                }
+            }
+            .font(.title3)
+            .lineSpacing(4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, DS.Spacing.large)
+            .animation(reduceMotion ? DS.Motion.crossfade : .easeOut(duration: 0.3), value: coordinator.liveSegments.count)
+        }
+        .defaultScrollAnchor(.bottom)
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 32)
+                Rectangle()
+            }
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 40) {
+            Button { coordinator.setPaused(!coordinator.isPaused) } label: {
+                Image(systemName: coordinator.isPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 22))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 60, height: 60)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(coordinator.isPaused ? Text("Resume recording") : Text("Pause recording"))
+
+            Button { coordinator.stopRecording() } label: {
+                ZStack {
+                    if isFinishing {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "stop.fill").font(.system(size: 26)).foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 76, height: 76)
+                .background(Circle().fill(DS.Color.recordingFill))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Stop and transcribe"))
+        }
+        .disabled(isFinishing || isPreparing)
+        .opacity(isFinishing ? DS.Opacity.disabled : 1)
+    }
+
+    private func failure(_ message: String) -> some View {
+        VStack(spacing: 0) {
+            Spacer()
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text("Recording couldn’t start")
+                .font(.title3.weight(.semibold))
+                .padding(.top, DS.Spacing.regular)
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, DS.Spacing.snug)
+                .padding(.horizontal, DS.Spacing.large)
+            VStack(spacing: DS.Spacing.regular) {
+                Button {
+                    coordinator.reset()
+                    coordinator.startRecording()
+                } label: {
+                    Text("Try Again").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                Button {
+                    coordinator.reset()
+                    onChooseModel()
+                } label: {
+                    Text("Choose Another Model").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .padding(.top, DS.Spacing.large)
+            .padding(.horizontal, DS.Spacing.xlarge)
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct StatusDot: View {
+    let isPulsing: Bool
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(DS.Color.recordingFill)
+            .frame(width: 8, height: 8)
+            .opacity(isPulsing && dim ? 0.35 : 1)
+            .animation(isPulsing ? .easeInOut(duration: 1.2).repeatForever(autoreverses: true) : .default, value: dim)
+            .onAppear { dim = true }
+    }
+}

@@ -33,6 +33,67 @@ extension AppModel {
         }
     }
 
+    static let searchSnippetLimit = 25
+
+    func setPinned(_ pinned: Bool, for id: LibraryEntry.ID) {
+        Task {
+            do {
+                try await library.setPinned(pinned, for: id)
+            } catch {
+                lastError = FailureText.message(for: error)
+            }
+            refreshLibrary()
+        }
+    }
+
+    func setCategory(_ category: EntryCategory, for id: LibraryEntry.ID) {
+        Task {
+            do {
+                try await library.setCategory(category, for: id)
+            } catch {
+                lastError = FailureText.message(for: error)
+            }
+            refreshLibrary()
+        }
+    }
+
+    func renameEntry(_ id: LibraryEntry.ID, to name: String) {
+        Task {
+            do {
+                try await library.renameEntry(id, to: name)
+            } catch {
+                lastError = FailureText.message(for: error)
+            }
+            refreshLibrary()
+        }
+    }
+
+    func transcriptText(for id: LibraryEntry.ID) async -> String? {
+        guard let loaded = try? await library.load(id) else { return nil }
+        let transcript = loaded.document.transcript
+        return await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+    }
+
+    func restoreAllDeleted() {
+        let ids = deletedEntries.map(\.id)
+        Task {
+            for id in ids {
+                do { try await library.restore(id) } catch { lastError = FailureText.message(for: error) }
+            }
+            refreshLibrary()
+        }
+    }
+
+    func purgeAllDeleted() {
+        let ids = deletedEntries.map(\.id)
+        Task {
+            for id in ids {
+                do { try await library.purge(id) } catch { lastError = FailureText.message(for: error) }
+            }
+            refreshLibrary()
+        }
+    }
+
     func deleteEntry(_ id: LibraryEntry.ID) {
         Task {
             do {
@@ -69,16 +130,22 @@ extension AppModel {
     func search(_ query: String) {
         searchTask?.cancel()
         let q = query.trimmingCharacters(in: .whitespaces)
+        currentQuery = q
         if q.isEmpty {
             searchScores = nil
+            searchSnippets = [:]
             return
         }
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled, let self else { return }
-            let matches = await library.search(q, snippetLimit: 0)
+            let matches = await library.search(q, snippetLimit: Self.searchSnippetLimit)
             guard !Task.isCancelled else { return }
             searchScores = Dictionary(uniqueKeysWithValues: matches.map { ($0.entryID, $0.score) })
+            searchSnippets = Dictionary(
+                matches.filter { !$0.snippet.isEmpty }.map { ($0.entryID, $0.snippet) },
+                uniquingKeysWith: { first, _ in first }
+            )
             let listed = Set(libraryEntries.map(\.id))
             // A hit the list hasn't caught up with yet shows once the refresh lands.
             if matches.contains(where: { !listed.contains($0.entryID) }) { refreshLibrary() }

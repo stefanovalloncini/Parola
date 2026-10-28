@@ -12,9 +12,13 @@ final class AppModel {
 
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []
+    var modelDownloads: [String: Double] = [:]
+    @ObservationIgnored var modelDownloadTasks: [String: Task<Void, Never>] = [:]
     var libraryEntries: [LibraryEntry] = []
     var deletedEntries: [LibraryEntry] = []
     var searchScores: [LibraryEntry.ID: Int]?
+    var searchSnippets: [LibraryEntry.ID: String] = [:]
+    var currentQuery = ""
     var searchResults: [LibraryEntry]? {
         searchScores.map { scores in
             libraryEntries

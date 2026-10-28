@@ -31,25 +31,40 @@ enum StatusBannerCopy {
 
 struct StatusBanner: View {
     let phase: TranscriptionCoordinator.Phase
+    var dismiss: (() -> Void)?
 
     var body: some View {
         if let text = StatusBannerCopy.text(for: phase) {
-            HStack(spacing: 12) {
-                if StatusBannerCopy.isError(for: phase) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                } else {
-                    ProgressView().controlSize(.small)
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                HStack(spacing: DS.Spacing.regular) {
+                    if StatusBannerCopy.isError(for: phase) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    } else if progress == nil {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(text).font(.subheadline)
+                    Spacer(minLength: 0)
+                    if StatusBannerCopy.isError(for: phase), let dismiss {
+                        Button("Dismiss", action: dismiss)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(DS.Color.accentInk)
+                    }
                 }
-                Text(text).font(.subheadline)
-                Spacer()
+                if let progress {
+                    ProgressView(value: progress).tint(DS.Color.accentFill)
+                }
             }
             .accessibilityElement(children: .combine)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.thinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, DS.Spacing.medium)
+            .padding(.vertical, DS.Spacing.regular)
+            .glassEffect(.regular, in: .rect(cornerRadius: DS.Radius.card))
+            .padding(.horizontal, DS.Layout.screenMargin)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
+    }
+
+    private var progress: Double? {
+        if case .downloadingModel(_, let fraction) = phase { fraction }
+        else { nil }
     }
 }

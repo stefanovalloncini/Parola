@@ -27,9 +27,9 @@ private struct DoneHero: View {
             }
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 120, weight: .regular))
-                .foregroundStyle(.white, Color.accentColor)
+                .foregroundStyle(DS.Color.onAccent, DS.Color.accentFill)
                 .symbolEffect(.bounce, value: bounced)
-                .shadow(color: Color.accentColor.opacity(0.3), radius: 24, x: 0, y: 8)
+                .shadow(color: DS.Color.brand.opacity(0.3), radius: 24, x: 0, y: 8)
         }
         .accessibilityHidden(true)
         .onChange(of: isActive) { _, active in

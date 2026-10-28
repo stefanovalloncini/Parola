@@ -56,7 +56,7 @@ struct OnboardingStepTests {
             (OnboardingStep.welcome, false),
             (.model, true),
             (.language, true),
-            (.microphone, true),
+            (.microphone, false),
             (.done, false),
         ]
     )

@@ -2,25 +2,6 @@ import SwiftUI
 import ParolaCore
 
 struct ChatSheet: View {
-    enum SenderFilter: String, CaseIterable, Identifiable {
-        case all, you, assistant
-        var id: Self { self }
-        var label: String {
-            switch self {
-            case .all: return "All"
-            case .you: return "You"
-            case .assistant: return "Assistant"
-            }
-        }
-        func includes(_ role: ChatMessage.Role) -> Bool {
-            switch self {
-            case .all: return true
-            case .you: return role == .user
-            case .assistant: return role == .assistant
-            }
-        }
-    }
-
     let entry: LibraryEntry
     let transcript: Transcript
     var onSave: ((Transcript) -> Void)? = nil
@@ -32,17 +13,7 @@ struct ChatSheet: View {
     @State private var input: String = ""
     @State private var isSending: Bool = false
     @State private var displayedHistory: [ChatMessage] = []
-    @State private var query: String = ""
-    @State private var senderFilter: SenderFilter = .all
-
-    private var filteredHistory: [ChatMessage] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return displayedHistory.filter { msg in
-            guard senderFilter.includes(msg.role) else { return false }
-            guard !trimmed.isEmpty else { return true }
-            return msg.text.localizedCaseInsensitiveContains(trimmed)
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -56,99 +27,112 @@ struct ChatSheet: View {
                 } else if session == nil {
                     ProgressView()
                 } else {
-                    VStack(spacing: 0) {
-                        senderFilterBar
-                        messages
-                        Divider()
-                        composer
-                    }
+                    messages
+                        .safeAreaBar(edge: .bottom) { composer }
                 }
             }
             .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Search messages")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(role: .close) { dismiss() }
                 }
             }
         }
         .task { await rebuildSession() }
     }
 
-    private var senderFilterBar: some View {
-        Picker("Sender", selection: $senderFilter) {
-            ForEach(SenderFilter.allCases) { option in
-                Text(option.label).tag(option)
-            }
-        }
-        .pickerStyle(.segmented)
-        .padding(.horizontal)
-        .padding(.top, 8)
-    }
+    private static let suggestions: [(title: LocalizedStringResource, prompt: String)] = [
+        ("Summary", "Summarize this transcript."),
+        ("Action Items", "List the action items from this transcript."),
+        ("Key Decisions", "List the key decisions made in this transcript."),
+    ]
 
     @ViewBuilder
     private var messages: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if displayedHistory.isEmpty {
-                        Text("Ask anything about the transcript.")
-                            .font(.caption)
+        if displayedHistory.isEmpty, !isSending {
+            emptyState
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                        ForEach(displayedHistory) { msg in
+                            ChatBubble(message: msg)
+                                .id(msg.id)
+                                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        }
+                        if isSending {
+                            ChatBubble.thinking
+                        } else if let turnError {
+                            Label {
+                                Text(verbatim: turnError)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            }
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.top, 24)
-                    } else if filteredHistory.isEmpty {
-                        ContentUnavailableView.search(text: query)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 24)
-                    }
-                    ForEach(filteredHistory) { msg in
-                        ChatBubble(message: msg).id(msg.id)
-                    }
-                    if isSending {
-                        HStack {
-                            ProgressView().controlSize(.small)
-                            Text("Thinking…").foregroundStyle(.secondary)
+                            .padding(.horizontal, DS.Spacing.regular)
                         }
-                        .padding(.horizontal, 12)
-                    } else if let turnError {
-                        Label {
-                            Text(verbatim: turnError)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
                     }
+                    .padding(DS.Layout.screenMargin)
+                    .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: displayedHistory.count)
                 }
-                .padding()
-            }
-            .onChange(of: displayedHistory.count) { _, _ in
-                if let last = displayedHistory.last {
-                    withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                .onChange(of: displayedHistory.count) { _, _ in
+                    if let last = displayedHistory.last {
+                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                    }
                 }
             }
         }
     }
 
+    private var emptyState: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            Image(systemName: "bubble.left.and.text.bubble.right")
+                .font(.system(size: 44))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("Ask anything about this transcript.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, DS.Spacing.regular)
+            HStack(spacing: DS.Spacing.small) {
+                ForEach(Self.suggestions.indices, id: \.self) { index in
+                    FilterChip(title: String(localized: Self.suggestions[index].title), isSelected: false) {
+                        send(Self.suggestions[index].prompt)
+                    }
+                }
+            }
+            .padding(.top, DS.Spacing.large)
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: DS.Spacing.small) {
             TextField("Ask about this transcript…", text: $input, axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
+                .lineLimit(1...5)
                 .submitLabel(.send)
-                .onSubmit(send)
-            Button(action: send) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
+                .onSubmit { send() }
+            Button { send() } label: {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(isSendDisabled ? Color.secondary : DS.Color.onAccent)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(isSendDisabled ? Color(.tertiarySystemFill) : DS.Color.accentFill))
             }
             .accessibilityLabel(Text("Send"))
             .disabled(isSendDisabled)
         }
-        .padding()
+        .padding(.leading, 14)
+        .padding(.trailing, DS.Spacing.snug)
+        .padding(.vertical, DS.Spacing.snug)
+        .background(Capsule(style: .continuous).fill(Color(.secondarySystemFill)))
+        .padding(.horizontal, DS.Layout.screenMargin)
+        .padding(.vertical, DS.Spacing.small)
     }
 
     private var isSendDisabled: Bool {
@@ -205,10 +189,10 @@ struct ChatSheet: View {
         return saved
     }
 
-    private func send() {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func send(_ prompt: String? = nil) {
+        let text = (prompt ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let session, !isSending else { return }
-        input = ""
+        if prompt == nil { input = "" }
         isSending = true
         turnError = nil
         Task {
@@ -240,16 +224,27 @@ struct ChatBubble: View {
 
     var body: some View {
         HStack {
-            if message.role == .user { Spacer(minLength: 40) }
+            if message.role == .user { Spacer(minLength: 80) }
             bubble
-            if message.role == .assistant { Spacer(minLength: 40) }
+            if message.role == .assistant { Spacer(minLength: 80) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.role == .user ? "You" : "Assistant"): \(Self.displayText(message.text).isEmpty ? "No response" : message.text)")
     }
 
+    static var thinking: some View {
+        Image(systemName: "ellipsis")
+            .symbolEffect(.variableColor.iterative)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, DS.Spacing.regular)
+            .padding(.vertical, 9)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
+            .accessibilityLabel(Text("Thinking…"))
+    }
+
     private var bubble: some View {
         let shown = Self.displayText(message.text)
+        let isUser = message.role == .user
         return Group {
             if shown.isEmpty {
                 Text("No response")
@@ -257,13 +252,13 @@ struct ChatBubble: View {
                     .foregroundStyle(.secondary)
             } else {
                 Text(shown)
-                    .textSelection(.enabled)
+                    .foregroundStyle(isUser ? DS.Color.onAccent : Color.primary)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(message.role == .user ? Color.accentColor.opacity(0.18) : Color(uiColor: .secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, DS.Spacing.regular)
+        .padding(.vertical, 9)
+        .background(isUser ? DS.Color.accentFill : Color(uiColor: .secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
     }
 
     static func displayText(_ text: String) -> String {

@@ -12,6 +12,7 @@ final class PlaybackController {
     private(set) var index: TranscriptIndex?
     private(set) var currentSegmentID: TranscriptSegment.ID?
     private(set) var currentWordID: WordTiming.ID?
+    private(set) var rate: Float = 1
 
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var timeObserver: Any?
@@ -48,6 +49,7 @@ final class PlaybackController {
 
         let item = AVPlayerItem(url: audioURL)
         let player = AVPlayer(playerItem: item)
+        player.defaultRate = rate
         self.player = player
 
         durationTask?.cancel()
@@ -94,6 +96,17 @@ final class PlaybackController {
     func toggle() {
         guard player != nil else { return }
         isPlaying ? pause() : play()
+    }
+
+    func setRate(_ value: Float) {
+        rate = value
+        player?.defaultRate = value
+        if isPlaying { player?.rate = value }
+    }
+
+    func skip(by seconds: TimeInterval) {
+        let target = currentTime + seconds
+        seek(to: duration > 0 ? min(max(target, 0), duration) : max(target, 0))
     }
 
     func seek(to time: TimeInterval) {

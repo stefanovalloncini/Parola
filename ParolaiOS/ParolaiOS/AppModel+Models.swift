@@ -19,6 +19,28 @@ extension AppModel {
         }
     }
 
+    func downloadModel(_ name: String) {
+        guard modelDownloadTasks[name] == nil, !ModelStore.shared.isInstalled(name) else { return }
+        modelDownloads[name] = 0
+        modelDownloadTasks[name] = Task { [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await ModelStore.shared.download(variant: name, progress: { fraction in
+                    Task { @MainActor in self.modelDownloads[name] = fraction }
+                })
+            } catch {
+                if !Task.isCancelled { self.lastError = FailureText.message(for: error) }
+            }
+            self.modelDownloads[name] = nil
+            self.modelDownloadTasks[name] = nil
+            self.refreshModelList()
+        }
+    }
+
+    func cancelModelDownload(_ name: String) {
+        modelDownloadTasks[name]?.cancel()
+    }
+
     @discardableResult
     func deleteModel(_ name: String, in store: ModelStore = .shared) -> Task<Void, Never>? {
         guard modelsBeingDeleted.insert(name).inserted else { return nil }

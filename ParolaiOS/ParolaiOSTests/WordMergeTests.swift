@@ -11,7 +11,7 @@ struct WordMergeTests {
 
     @Test("a straight-apostrophe tail folds onto the previous word")
     func mergesStraightApostrophe() {
-        let merged = WordsView.mergeElidedWords([
+        let merged = KaraokeText.mergeElidedWords([
             word("0:0", "l", start: 1.0),
             word("0:1", "'altro", start: 1.4),
         ])
@@ -23,7 +23,7 @@ struct WordMergeTests {
 
     @Test("a curly-apostrophe tail folds onto the previous word")
     func mergesCurlyApostrophe() {
-        let merged = WordsView.mergeElidedWords([
+        let merged = KaraokeText.mergeElidedWords([
             word("0:0", "c"),
             word("0:1", "\u{2019}è"),
         ])
@@ -33,7 +33,7 @@ struct WordMergeTests {
 
     @Test("distinct words stay as separate chips")
     func keepsDistinctWordsSeparate() {
-        let merged = WordsView.mergeElidedWords([
+        let merged = KaraokeText.mergeElidedWords([
             word("0:0", "ciao"),
             word("0:1", "mondo"),
         ])
@@ -43,14 +43,14 @@ struct WordMergeTests {
 
     @Test("a leading-apostrophe first token starts its own chip")
     func leadingApostropheFirstTokenStandsAlone() {
-        let merged = WordsView.mergeElidedWords([word("0:0", "'altro")])
+        let merged = KaraokeText.mergeElidedWords([word("0:0", "'altro")])
         #expect(merged.count == 1)
         #expect(merged.first?.text == "'altro")
     }
 
     @Test("the merged chip carries every constituent word id for highlighting")
     func mergedChipTracksAllConstituents() {
-        let merged = WordsView.mergeElidedWords([
+        let merged = KaraokeText.mergeElidedWords([
             word("0:0", "dell"),
             word("0:1", "'anno"),
         ])

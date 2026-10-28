@@ -5,22 +5,14 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State private var confirmingReset = false
-    @State private var query = ""
 
     var body: some View {
         NavigationStack {
-            Group {
-                if visibleSections.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                } else {
-                    formBody
-                }
-            }
+            formBody
             .navigationTitle("settings.title")
-            .searchable(text: $query, prompt: Text("Search settings"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(role: .close) { dismiss() }
                 }
             }
             .confirmationDialog(
@@ -34,35 +26,24 @@ struct SettingsSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("They'll appear the next time you open Parola.")
+                Text("They’ll appear the next time you open Parola.")
             }
         }
     }
 
     private var formBody: some View {
         Form {
-            if visibleSections.contains(.activeModel) {
-                activeModelSection
-            }
-            if visibleSections.contains(.appearance) {
-                appearanceSection
-            }
-            if visibleSections.contains(.vocabulary), supportsInitialPrompt {
+            activeModelSection
+            appearanceSection
+            if supportsInitialPrompt {
                 vocabularySection
             }
-            if visibleSections.contains(.modelsOnDevice) {
-                modelsOnDeviceSection
-            }
-            if visibleSections.contains(.workflows) {
-                workflowsSection
-            }
-            if visibleSections.contains(.welcome) {
-                welcomeSection
-            }
-            if visibleSections.contains(.about) {
-                aboutSection
-            }
+            modelsOnDeviceSection
+            workflowsSection
+            welcomeSection
+            aboutSection
         }
+        .tint(DS.Color.accentFill)
     }
 
     private var activeModelSection: some View {
@@ -83,8 +64,8 @@ struct SettingsSheet: View {
                     Spacer()
                     Text("English").foregroundStyle(.secondary)
                     Image(systemName: "lock.fill")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             } else {
                 NavigationLink {
@@ -147,15 +128,17 @@ struct SettingsSheet: View {
                 ModelManagerView()
                     .environment(model)
             } label: {
-                HStack {
-                    Image(systemName: "internaldrive")
-                    Text("settings.modelsOnDevice")
-                    Spacer()
-                    Text("\(installedCount)/\(model.availableModels.count)")
-                        .foregroundStyle(.secondary)
+                LabeledContent {
+                    Text("\(installedCount) of \(model.availableModels.count)")
+                } label: {
+                    SettingsRowLabel(title: "settings.modelsOnDevice", symbol: "cpu", tint: DS.KindTile.foot(of: .audio))
                 }
             }
         }
+    }
+
+    private func rulesValue(_ count: Int) -> Text {
+        count == 0 ? Text("Off") : Text("\(count) on")
     }
 
     private var workflowsSection: some View {
@@ -166,12 +149,10 @@ struct SettingsSheet: View {
                     .navigationTitle("Auto-Export")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                HStack {
-                    Image(systemName: "square.and.arrow.up")
-                    Text("Auto-Export")
-                    Spacer()
-                    Text("\(model.autoExportRules.filter(\.enabled).count) active")
-                        .foregroundStyle(.secondary)
+                LabeledContent {
+                    rulesValue(model.autoExportRules.filter(\.enabled).count)
+                } label: {
+                    SettingsRowLabel(title: "Auto-Export", symbol: "arrow.up.doc", tint: DS.Color.accentFill)
                 }
             }
             NavigationLink {
@@ -180,12 +161,13 @@ struct SettingsSheet: View {
                     .navigationTitle("Ignored Segments")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                HStack {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                    Text("Ignored Segments")
-                    Spacer()
-                    Text("\(model.ignoredSegmentRules.filter(\.enabled).count) active")
-                        .foregroundStyle(.secondary)
+                LabeledContent {
+                    rulesValue(model.ignoredSegmentRules.filter(\.enabled).count)
+                } label: {
+                    SettingsRowLabel(
+                        title: "Ignored Segments", symbol: "line.3.horizontal.decrease.circle",
+                        tint: DS.KindTile.foot(of: .audio)
+                    )
                 }
             }
             NavigationLink {
@@ -194,12 +176,13 @@ struct SettingsSheet: View {
                     .navigationTitle("Find & Replace")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                HStack {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                    Text("Find & Replace")
-                    Spacer()
-                    Text("\(model.findReplaceRules.filter(\.enabled).count) active")
-                        .foregroundStyle(.secondary)
+                LabeledContent {
+                    rulesValue(model.findReplaceRules.filter(\.enabled).count)
+                } label: {
+                    SettingsRowLabel(
+                        title: "Find & Replace", symbol: "arrow.triangle.2.circlepath",
+                        tint: DS.KindTile.foot(of: .audio)
+                    )
                 }
             }
         }
@@ -210,10 +193,7 @@ struct SettingsSheet: View {
             Button {
                 confirmingReset = true
             } label: {
-                HStack {
-                    Image(systemName: "sparkles")
-                    Text("settings.showWelcomeAgain")
-                }
+                SettingsRowLabel(title: "settings.showWelcomeAgain", symbol: "sparkles", tint: Color(.systemGray))
             }
         }
     }
@@ -223,7 +203,7 @@ struct SettingsSheet: View {
             HStack(spacing: 14) {
                 Image(systemName: "waveform.circle.fill")
                     .font(.system(size: 44))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(DS.Color.brand)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Parola")
@@ -258,7 +238,7 @@ struct SettingsSheet: View {
     private var modelsSummary: String {
         let installed = model.availableModels.filter(\.isInstalled)
         let bytes = installed.reduce(0) { $0 + ($1.approximateSizeBytes ?? 0) }
-        let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        let size = AppFormat.byteSize(Int64(bytes))
         return "\(installed.count) · \(size)"
     }
 
@@ -277,43 +257,23 @@ struct SettingsSheet: View {
     private var installedCount: Int {
         model.availableModels.filter(\.isInstalled).count
     }
-
-    private var visibleSections: Set<SettingsSection> {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return Set(SettingsSection.allCases) }
-        return Set(SettingsSection.allCases.filter { $0.matches(trimmed) })
-    }
 }
 
-private enum SettingsSection: CaseIterable {
-    case activeModel
-    case appearance
-    case vocabulary
-    case modelsOnDevice
-    case workflows
-    case welcome
-    case about
+private struct SettingsRowLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let tint: Color
 
-    var keywords: [String] {
-        switch self {
-        case .activeModel:
-            return ["active model", "model", "language", "translate", "word timestamps"]
-        case .appearance:
-            return ["appearance", "theme", "dark", "light", "color", "automatic"]
-        case .vocabulary:
-            return ["vocabulary", "prompt"]
-        case .modelsOnDevice:
-            return ["models on device", "model", "download", "storage"]
-        case .workflows:
-            return ["auto-export", "export", "ignored segments", "filters", "find", "replace"]
-        case .welcome:
-            return ["welcome", "onboarding", "tutorial"]
-        case .about:
-            return ["about", "version", "credits"]
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(RoundedRectangle(cornerRadius: DS.Radius.settingsTile, style: .continuous).fill(tint))
         }
-    }
-
-    func matches(_ query: String) -> Bool {
-        keywords.contains { $0.localizedCaseInsensitiveContains(query) }
+        .foregroundStyle(.primary)
     }
 }

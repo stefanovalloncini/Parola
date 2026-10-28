@@ -12,52 +12,91 @@ struct LiveCaptionsSheet: View {
     @State private var consumer: Task<Void, Never>?
     @State private var translate: Bool = false
 
+    @ScaledMetric(relativeTo: .title2) private var captionSize: CGFloat = 24
+
+    private var captionLines: [String] {
+        var lines = state.confirmedLines
+        let partial = state.partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty { lines.append(partial) }
+        return lines
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Spacer()
+            Group {
                 if let error = state.error {
                     LiveCaptionsErrorCard(rawMessage: error) {
                         state.error = nil
                         Task { await start() }
                     }
-                } else if state.displayedText.isEmpty {
-                    Image(systemName: state.isLoading ? "arrow.down.circle" : "waveform")
-                        .font(.system(size: 48))
-                        .foregroundStyle(.tint)
-                        .symbolEffect(.variableColor.iterative, options: .repeating)
-                        .accessibilityHidden(true)
-                    Text(state.isLoading ? "Loading model…" : "Listening…")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(state.displayedText)
-                        .font(.title3)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                Toggle("Translate to English", isOn: $translate)
-                    .padding()
-                    .background(.thinMaterial)
-                    .onChange(of: translate) { _, _ in
-                        restartIfNeeded()
+                } else if captionLines.isEmpty {
+                    VStack(spacing: DS.Spacing.regular) {
+                        Image(systemName: state.isLoading ? "arrow.down.circle" : "waveform")
+                            .font(.system(size: 48))
+                            .foregroundStyle(DS.Color.brand)
+                            .symbolEffect(.variableColor.iterative, options: .repeating)
+                            .accessibilityHidden(true)
+                        Text(state.isLoading ? "Loading model…" : "Listening…")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    captions
+                }
             }
+            .overlay(alignment: .topTrailing) { sourceChip }
             .navigationTitle("Live Captions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Toggle(isOn: $translate) {
+                        Label("Translate to English", systemImage: "translate")
+                    }
+                    .toggleStyle(.button)
+                    .onChange(of: translate) { _, _ in restartIfNeeded() }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(role: .close) { dismiss() }
                 }
             }
         }
         .presentationDetents([.medium, .large])
         .task { await start() }
         .onDisappear { stop() }
+    }
+
+    private var sourceChip: some View {
+        Label("Microphone", systemImage: "mic")
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, DS.Spacing.regular)
+            .padding(.vertical, DS.Spacing.snug)
+            .background(Capsule(style: .continuous).fill(Color(.secondarySystemFill)))
+            .padding(DS.Layout.screenMargin)
+    }
+
+    private var captions: some View {
+        let lines = captionLines
+        return VStack(spacing: DS.Spacing.regular) {
+            Spacer(minLength: 0)
+            ForEach(Array(lines.suffix(3).enumerated()), id: \.offset) { index, line in
+                let isNewest = index == min(lines.count, 3) - 1
+                Text(line)
+                    .font(isNewest ? .system(size: captionSize, weight: .semibold) : .title3)
+                    .foregroundStyle(isNewest ? Color.primary : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, DS.Spacing.large)
+        .padding(.bottom, DS.Spacing.large)
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                Rectangle()
+            }
+        }
+        .animation(DS.Motion.crossfade, value: lines.count)
     }
 
     private func restartIfNeeded() {
@@ -133,63 +172,32 @@ private struct LiveCaptionsErrorCard: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(Color.orange.opacity(0.12))
-                    .frame(width: 72, height: 72)
-                Image(systemName: humanError.symbol)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.orange)
-            }
-            VStack(spacing: 6) {
-                Text(humanError.title)
-                    .font(.headline)
-                Text(humanError.subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 24)
-            }
-            HStack(spacing: 10) {
-                Button(action: onRetry) {
-                    Text("Try again")
-                        .font(.body.weight(.medium))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule().fill(Color.orange.opacity(0.18))
-                        )
-                        .foregroundStyle(.orange)
-                }
-                .buttonStyle(.plain)
-                if humanError.symbol == "mic.slash" {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        Text("Open Settings")
-                            .font(.body.weight(.medium))
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(Color.orange))
-                            .foregroundStyle(.white)
+        ContentUnavailableView {
+            Image(systemName: humanError.symbol)
+                .font(.system(size: 40))
+                .foregroundStyle(.orange)
+            Text(humanError.title)
+        } description: {
+            Text(humanError.subtitle)
+        } actions: {
+            if humanError.symbol == "mic.slash" {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.borderedProminent)
             }
-            .padding(.top, 4)
+            Button("Try Again", action: onRetry)
+                .buttonStyle(.bordered)
         }
-        .padding(.vertical, 8)
     }
 
-    private var humanError: (title: String, subtitle: String, symbol: String) {
+    private var humanError: (title: LocalizedStringResource, subtitle: LocalizedStringResource, symbol: String) {
         let lower = rawMessage.lowercased()
         if lower.contains("compile") || lower.contains("mlmodelc") || lower.contains("unable to load model") {
             return ("Speech model not ready",
-                    "The model is still downloading or hasn't finished compiling. Try again in a moment, or pick a smaller model in Settings.",
+                    "The model is still downloading or hasn’t finished compiling. Try again in a moment, or pick a smaller model in Settings.",
                     "arrow.down.circle")
         }
         if lower.contains("permission") || lower.contains("denied") || lower.contains("microphone") {
@@ -204,7 +212,7 @@ private struct LiveCaptionsErrorCard: View {
         }
         if lower.contains("network") || lower.contains("offline") {
             return ("No connection",
-                    "Some translation paths need a network connection. Try again once you're back online.",
+                    "Some translation paths need a network connection. Try again once you’re back online.",
                     "wifi.slash")
         }
         return ("Captions unavailable",

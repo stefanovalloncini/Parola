@@ -6,20 +6,11 @@ struct AutoExportSettings: View {
     @State private var query = ""
     @State private var filter: RuleFilter = .all
 
+    private var showsControls: Bool { model.autoExportRules.count >= RuleList.controlsThreshold }
+
     var body: some View {
         @Bindable var model = model
-        return Form {
-            Section {
-                Picker("Filter", selection: $filter) {
-                    ForEach(RuleFilter.allCases) { option in
-                        Text(option.label).tag(option)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
-            }
-
+        return List {
             Section {
                 if filteredRuleIDs.isEmpty, !model.autoExportRules.isEmpty {
                     ContentUnavailableView.search(text: query)
@@ -27,10 +18,24 @@ struct AutoExportSettings: View {
                 } else {
                     ForEach($model.autoExportRules) { $rule in
                         if filteredRuleIDs.contains(rule.id) {
-                            AutoExportRuleEditor(rule: $rule) {
-                                model.autoExportRules.removeAll { $0.id == rule.id }
+                            NavigationLink {
+                                AutoExportRuleEditor(rule: $rule) {
+                                    model.autoExportRules.removeAll { $0.id == rule.id }
+                                }
+                            } label: {
+                                HStack(spacing: DS.Spacing.regular) {
+                                    Text(Self.summary(for: rule))
+                                        .font(.body)
+                                        .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
+                                    Spacer(minLength: 0)
+                                    Toggle("Use this rule", isOn: $rule.enabled).labelsHidden()
+                                }
                             }
                         }
+                    }
+                    .onDelete { offsets in
+                        let ids = offsets.map { model.autoExportRules[$0].id }
+                        model.autoExportRules.removeAll { ids.contains($0.id) }
                     }
                 }
                 Button {
@@ -41,15 +46,30 @@ struct AutoExportSettings: View {
                         )
                     )
                 } label: {
-                    Label("Add rule", systemImage: "plus.circle")
+                    Label("Add Rule", systemImage: "plus.circle.fill")
+                        .foregroundStyle(DS.Color.accentInk)
                 }
             } header: {
                 Text("Rules")
             } footer: {
-                Text("Auto-export writes additional files to your library's Exports folder whenever a transcription completes.")
+                Text("Auto-export writes additional files to your library’s Exports folder whenever a transcription completes.")
             }
         }
-        .searchable(text: $query, prompt: "Search extensions or formats")
+        .tint(DS.Color.accentFill)
+        .searchable(when: showsControls, text: $query, prompt: "Search extensions or formats")
+        .toolbar {
+            if showsControls {
+                ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter) }
+            }
+        }
+    }
+
+    static func summary(for rule: AutoExportRule) -> String {
+        let exts = rule.sourceExtensions.sorted().joined(separator: ", ")
+        let names = presetNames(for: rule)
+        let left = exts.isEmpty ? String(localized: "any") : exts
+        let right = names.isEmpty ? String(localized: "nothing") : names.joined(separator: ", ")
+        return "\(left) → \(right)"
     }
 
     static func presetNames(for rule: AutoExportRule) -> [String] {
@@ -60,7 +80,7 @@ struct AutoExportSettings: View {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return Set(
             model.autoExportRules
-                .filter { filter.matches($0.enabled) }
+                .filter { filter.matches(enabled: $0.enabled) }
                 .filter { rule in
                     guard !trimmed.isEmpty else { return true }
                     if rule.sourceExtensions.contains(where: { $0.lowercased().contains(trimmed) }) {
@@ -78,23 +98,16 @@ struct AutoExportSettings: View {
 private struct AutoExportRuleEditor: View {
     @Binding var rule: AutoExportRule
     let onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var extensionsText: String = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Toggle("Use this rule", isOn: $rule.enabled).labelsHidden()
-                Text(summary).font(.body.weight(.medium))
-                Spacer()
-                Button(role: .destructive, action: onDelete) {
-                    Image(systemName: "trash")
-                }
-                .accessibilityLabel(Text("Delete rule"))
+        Form {
+            Section {
+                Toggle("Use this rule", isOn: $rule.enabled)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("When source is").font(.caption).foregroundStyle(.secondary)
+            Section {
                 TextField("mp4, mov", text: $extensionsText)
-                    .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onChange(of: extensionsText) { _, new in
@@ -104,72 +117,39 @@ private struct AutoExportRuleEditor: View {
                                 .filter { !$0.isEmpty }
                         )
                     }
+            } header: {
+                Text("When source is")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Also write").font(.caption).foregroundStyle(.secondary)
-                FlowGrid {
+            Section {
+                FlowLayout(spacing: DS.Spacing.small) {
                     ForEach(ExportPreset.formatPresets) { preset in
                         let isOn = rule.presetIDs.contains(preset.id)
-                        Button(preset.name) {
+                        FilterChip(title: preset.name, isSelected: isOn) {
                             if isOn {
                                 rule.presetIDs.removeAll { $0 == preset.id }
                             } else {
                                 rule.presetIDs.append(preset.id)
                             }
                         }
-                        .buttonStyle(.bordered)
-                        .tint(isOn ? .accentColor : .secondary)
-                        .controlSize(.small)
                     }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } header: {
+                Text("Also write")
+            }
+            Section {
+                Button("Delete Rule", role: .destructive) {
+                    onDelete()
+                    dismiss()
                 }
             }
         }
-        .padding(.vertical, 6)
+        .tint(DS.Color.accentFill)
+        .navigationTitle("Auto-Export")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             extensionsText = rule.sourceExtensions.sorted().joined(separator: ", ")
-        }
-    }
-
-    private var summary: String {
-        let exts = rule.sourceExtensions.sorted().joined(separator: ", ")
-        let names = AutoExportSettings.presetNames(for: rule)
-        let left = exts.isEmpty ? String(localized: "any") : exts
-        let right = names.isEmpty ? String(localized: "nothing") : names.joined(separator: ", ")
-        return "\(left) → \(right)"
-    }
-}
-
-private struct FlowGrid<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 50), spacing: 4)],
-            alignment: .leading,
-            spacing: 4
-        ) {
-            content()
-        }
-    }
-}
-
-enum RuleFilter: String, CaseIterable, Identifiable {
-    case all, enabled, disabled
-
-    var id: String { rawValue }
-
-    var label: LocalizedStringResource {
-        switch self {
-        case .all: "All"
-        case .enabled: "Enabled"
-        case .disabled: "Disabled"
-        }
-    }
-
-    func matches(_ enabled: Bool) -> Bool {
-        switch self {
-        case .all: true
-        case .enabled: enabled
-        case .disabled: !enabled
         }
     }
 }

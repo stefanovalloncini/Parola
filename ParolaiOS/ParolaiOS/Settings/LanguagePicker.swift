@@ -99,7 +99,7 @@ struct LanguagePicker: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
@@ -150,7 +150,7 @@ struct LanguagePicker: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("language.search.prompt"))
+        .searchable(text: $query, prompt: Text("language.search.prompt"))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
     }
@@ -167,7 +167,7 @@ struct LanguagePicker: View {
                 if option.code == selection {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(DS.Color.accentInk)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -175,7 +175,7 @@ struct LanguagePicker: View {
             .padding(.horizontal, 14)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(option.code == selection ? Color.accentColor.opacity(0.08) : Color(.secondarySystemBackground))
+                    .fill(option.code == selection ? DS.Color.selectionWash : Color(.secondarySystemBackground))
             )
         }
         .buttonStyle(.plain)
@@ -191,7 +191,7 @@ struct LanguagePicker: View {
                 Spacer()
                 if option.code == selection {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(DS.Color.accentInk)
                 }
             }
         }

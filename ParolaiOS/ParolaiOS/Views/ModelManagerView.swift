@@ -5,41 +5,66 @@ struct ModelManagerView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var filter: ModelFilter = .all
+    @State private var confirmingDelete: ModelInfo?
+
+    private var showsControls: Bool { model.availableModels.count >= 8 }
 
     var body: some View {
         let matches = filtered
+        let onDevice = matches.filter(\.isInstalled)
+        let available = matches.filter { !$0.isInstalled }
 
         List {
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(ModelFilter.allCases) { option in
-                            chip(option)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                .listRowBackground(Color.clear)
-            }
-
             if matches.isEmpty {
-                Section {
-                    ContentUnavailableView
-                        .search(text: query)
-                        .listRowBackground(Color.clear)
+                ContentUnavailableView.search(text: query)
+                    .listRowBackground(Color.clear)
+            }
+            if !onDevice.isEmpty {
+                Section("On This iPhone") {
+                    ForEach(onDevice) { entry in row(entry) }
                 }
-            } else {
-                Section {
-                    ForEach(matches) { entry in
-                        row(entry)
-                    }
+            }
+            if !available.isEmpty {
+                Section("Available to Download") {
+                    ForEach(available) { entry in row(entry) }
                 }
             }
         }
-        .searchable(text: $query, prompt: "Search models")
+        .searchable(when: showsControls, text: $query, prompt: "Search models")
         .navigationTitle(Text("settings.modelsOnDevice"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if showsControls {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Show", selection: $filter) {
+                            ForEach(ModelFilter.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Image(systemName: filter == .all
+                              ? "line.3.horizontal.decrease.circle"
+                              : "line.3.horizontal.decrease.circle.fill")
+                    }
+                    .accessibilityLabel(Text("Filter"))
+                }
+            }
+        }
+        .confirmationDialog(
+            Text("Delete \(confirmingDelete?.label ?? "")?"),
+            isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Model", role: .destructive) {
+                if let confirmingDelete { model.deleteModel(confirmingDelete.name) }
+                confirmingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { confirmingDelete = nil }
+        } message: {
+            Text("You can download it again later.")
+        }
     }
 
     private var filtered: [ModelInfo] {
@@ -53,82 +78,99 @@ struct ModelManagerView: View {
         }
     }
 
-    @ViewBuilder
-    private func chip(_ option: ModelFilter) -> some View {
-        let selected = filter == option
-        Button {
-            filter = option
-        } label: {
-            Text(option.title)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule().fill(selected ? Color.accentColor : Color.secondary.opacity(0.15))
-                )
-                .foregroundStyle(selected ? Color.white : Color.primary)
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
     private func row(_ entry: ModelInfo) -> some View {
-        HStack {
-            Image(systemName: entry.isInstalled ? "checkmark.circle.fill" : "arrow.down.circle")
-                .foregroundStyle(entry.isInstalled ? Color.accentColor : Color.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.label)
-                if let size = entry.approximateSizeBytes {
-                    Text(Self.humanBytes(size))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+        HStack(spacing: DS.Spacing.regular) {
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                Text(entry.label).font(.body)
+                Text(meta(entry))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            Spacer()
-            if entry.isInstalled {
-                Button(role: .destructive) {
-                    model.deleteModel(entry.name)
-                } label: {
-                    Image(systemName: "trash")
+            Spacer(minLength: 0)
+            trailing(entry)
+        }
+        .accessibilityElement(children: .combine)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if entry.isInstalled, entry.name != model.settings.modelName {
+                Button(role: .destructive) { confirmingDelete = entry } label: {
+                    Label("Delete", systemImage: "trash")
                 }
                 .disabled(model.modelsBeingDeleted.contains(entry.name))
-                .accessibilityLabel(Text("Delete model"))
             }
         }
     }
 
-    private static func humanBytes(_ bytes: Int) -> String {
-        Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes)
-            .formatted(.byteCount(style: .file))
+    @ViewBuilder
+    private func trailing(_ entry: ModelInfo) -> some View {
+        if entry.name == model.settings.modelName, entry.isInstalled {
+            Text("In Use")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(DS.Color.accentInk)
+                .padding(.horizontal, DS.Spacing.regular)
+                .padding(.vertical, DS.Spacing.snug)
+                .background(Capsule(style: .continuous).fill(DS.Color.selectionWash))
+        } else if let progress = model.modelDownloads[entry.name] {
+            Button { model.cancelModelDownload(entry.name) } label: {
+                ZStack {
+                    Circle().stroke(Color(.tertiarySystemFill), lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(DS.Color.accentFill, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    RoundedRectangle(cornerRadius: 1.5).fill(DS.Color.accentFill).frame(width: 7, height: 7)
+                }
+                .frame(width: 24, height: 24)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Cancel download"))
+            .accessibilityValue(Text(progress.formatted(.percent.precision(.fractionLength(0)))))
+        } else if !entry.isInstalled {
+            Button { model.downloadModel(entry.name) } label: {
+                Image(systemName: "arrow.down.circle")
+                    .font(.title2)
+                    .foregroundStyle(DS.Color.accentInk)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Download \(entry.label)"))
+        }
+    }
+
+    private func meta(_ entry: ModelInfo) -> String {
+        let size: String
+        if let bytes = entry.approximateSizeBytes, bytes > 0 {
+            size = AppFormat.byteSize(Int64(bytes))
+        } else {
+            size = String(localized: "Built in")
+        }
+        let language = entry.isMultilingual ? String(localized: "Multilingual") : String(localized: "English-only")
+        return "\(size) · \(language)"
     }
 }
 
 enum ModelFilter: String, CaseIterable, Identifiable, Hashable {
     case all
-    case installed
-    case available
     case englishOnly
     case multilingual
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
-        case .all: return "All"
-        case .installed: return "Installed"
-        case .available: return "Available"
-        case .englishOnly: return "English-only"
-        case .multilingual: return "Multilingual"
+        case .all: "All"
+        case .englishOnly: "English-only"
+        case .multilingual: "Multilingual"
         }
     }
 
     func matches(_ info: ModelInfo) -> Bool {
         switch self {
-        case .all: return true
-        case .installed: return info.isInstalled
-        case .available: return !info.isInstalled
-        case .englishOnly: return !info.isMultilingual
-        case .multilingual: return info.isMultilingual
+        case .all: true
+        case .englishOnly: !info.isMultilingual
+        case .multilingual: info.isMultilingual
         }
     }
 }

@@ -47,6 +47,11 @@ final class TranscriptFindState {
         apply(TranscriptFind.matchingIDs(in: segments, query: appliedQuery))
     }
 
+    func retreat() {
+        guard !matchIDs.isEmpty else { return }
+        currentMatchIndex = (currentMatchIndex - 1 + matchIDs.count) % matchIDs.count
+    }
+
     func advance() {
         guard !matchIDs.isEmpty else { return }
         currentMatchIndex = (currentMatchIndex + 1) % matchIDs.count

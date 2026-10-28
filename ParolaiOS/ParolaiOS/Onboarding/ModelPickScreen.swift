@@ -22,7 +22,7 @@ struct ModelPickScreen: View {
             footer: {
                 Text("onboarding.model.footer")
                     .font(.footnote)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         )
     }
@@ -32,8 +32,8 @@ struct ModelPickScreen: View {
             VStack(spacing: 18) {
                 ForEach(groups, id: \.0) { category, variants in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(category.displayName.uppercased())
-                            .font(.caption.weight(.semibold))
+                        Text(category.displayName)
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
                         VStack(spacing: 8) {
@@ -51,6 +51,14 @@ struct ModelPickScreen: View {
                 }
             }
             .padding(.vertical, 4)
+        }
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .scrollIndicatorsFlash(onAppear: true)
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -82,64 +90,36 @@ struct ModelVariantRow: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(variant.displayName).font(.body.weight(.semibold))
-                        Spacer()
-                        Text(humanSize).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text(variant.tagline).font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 4) {
-                        if isEnglishOnly {
-                            Tag("English only")
-                        } else {
-                            Tag("Multilingual")
-                        }
-                        Tag(variant.engineID == .parakeet ? "Parakeet" : "Whisper")
-                    }
+            HStack(spacing: DS.Spacing.regular) {
+                VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                    Text(variant.displayName).font(.body.weight(.semibold))
+                    Text(meta)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? DS.Color.accentFill : Color.secondary)
             }
-            .padding(10)
+            .padding(14)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.05))
+                RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
+                    .fill(isSelected ? DS.Color.accentFill.opacity(0.08) : Color.secondary.opacity(0.05))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.15),
+                RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
+                    .strokeBorder(isSelected ? DS.Color.accentFill : Color.secondary.opacity(0.15),
                                   lineWidth: isSelected ? 1.5 : 1)
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var isEnglishOnly: Bool {
-        if case .some(.only(let codes)) = variant.languageScope, codes == ["en"] { return true }
-        return false
-    }
-
-    private var humanSize: String {
-        let mb = Double(variant.sizeBytes) / 1_000_000
-        if mb >= 1000 {
-            return String(format: "%.1f GB", mb / 1000)
-        }
-        return String(format: "%.0f MB", mb)
-    }
-}
-
-private struct Tag: View {
-    let label: String
-    init(_ label: String) { self.label = label }
-    var body: some View {
-        Text(label)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(
-                Capsule().fill(Color.secondary.opacity(0.12))
-            )
-            .foregroundStyle(.secondary)
+    private var meta: String {
+        let size = variant.sizeBytes > 0 ? AppFormat.byteSize(Int64(variant.sizeBytes)) : String(localized: "Built in")
+        return "\(variant.tagline) · \(size)"
     }
 }

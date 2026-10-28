@@ -28,8 +28,8 @@ struct AnimatedWaveformView: View {
         let midY = height / 2
         let maxAmplitude = height * 0.42
 
-        let accent = Color.accentColor
-        let secondary = Color.accentColor.opacity(0.5)
+        let accent = DS.Color.brand
+        let secondary = DS.Color.brand.opacity(0.5)
 
         for index in 0..<barCount {
             let phase = time * 1.6 + seeds[index] * .pi * 2

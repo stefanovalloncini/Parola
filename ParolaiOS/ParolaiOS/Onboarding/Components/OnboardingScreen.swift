@@ -69,7 +69,7 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
 
                 ctaStack
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity)
         }
@@ -79,11 +79,11 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
         VStack(spacing: 12) {
             Button(action: primaryAction) {
                 Text(primaryTitle)
-                    .font(.body.weight(.semibold))
+                    .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .controlSize(.large)
             .frame(maxWidth: 540)
 
@@ -91,9 +91,10 @@ struct OnboardingScreen<Hero: View, Footer: View>: View {
                 Button(action: secondaryAction) {
                     Text(secondaryTitle)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(height: 32)
+                        .foregroundStyle(DS.Color.accentInk)
+                        .frame(minHeight: 44)
                 }
+                .buttonStyle(.borderless)
             }
         }
         .frame(maxWidth: .infinity)

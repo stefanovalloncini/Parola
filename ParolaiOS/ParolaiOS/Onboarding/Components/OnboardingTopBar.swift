@@ -40,8 +40,8 @@ struct OnboardingTopBar: View {
                 step = .done
             } label: {
                 Text("Skip")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(DS.Color.accentInk)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -58,7 +58,7 @@ struct OnboardingTopBar: View {
         return HStack(spacing: 8) {
             ForEach(steps, id: \.self) { dot in
                 Capsule()
-                    .fill(dot == step ? Color.accentColor : Color.secondary.opacity(0.25))
+                    .fill(dot == step ? DS.Color.brand : Color.secondary.opacity(0.25))
                     .frame(width: dot == step ? 22 : 6, height: 6)
                     .animation(.spring(response: 0.4, dampingFraction: 0.85), value: step)
             }

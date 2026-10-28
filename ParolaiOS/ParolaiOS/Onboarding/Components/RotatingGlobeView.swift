@@ -30,9 +30,9 @@ struct RotatingGlobeView: View {
 
             Image(systemName: "globe")
                 .font(.system(size: 110, weight: .light))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(DS.Color.brand)
                 .symbolEffect(.variableColor.iterative.reversing, options: .repeating, value: animateColor)
-                .shadow(color: Color.accentColor.opacity(0.2), radius: 18, x: 0, y: 6)
+                .shadow(color: DS.Color.brand.opacity(0.2), radius: 18, x: 0, y: 6)
         }
     }
 
@@ -47,7 +47,7 @@ struct RotatingGlobeView: View {
                 Capsule().fill(Color(.tertiarySystemBackground))
             )
             .overlay(
-                Capsule().stroke(Color.accentColor.opacity(0.18), lineWidth: 0.5)
+                Capsule().stroke(DS.Color.brand.opacity(0.18), lineWidth: 0.5)
             )
             .offset(x: greeting.offsetX, y: greeting.offsetY + floatY)
     }

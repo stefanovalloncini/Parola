@@ -19,7 +19,7 @@ enum OnboardingStep: Int, CaseIterable, Hashable, Identifiable {
 
     var showsDots: Bool { self != .welcome && self != .done }
     var showsBack: Bool { previous != nil && self != .done }
-    var showsSkip: Bool { showsDots }
+    var showsSkip: Bool { showsDots && self != .microphone }
 
     static var initialStep: OnboardingStep {
         #if DEBUG

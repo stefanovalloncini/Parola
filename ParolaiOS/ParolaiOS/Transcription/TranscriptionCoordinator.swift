@@ -19,6 +19,9 @@ final class TranscriptionCoordinator {
     private(set) var phase: Phase = .idle
     private(set) var liveSegments: [TranscriptSegment] = []
     private(set) var livePartialText: String = ""
+    private(set) var isPaused = false
+    @ObservationIgnored private var pausedTotal: Duration = .zero
+    @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
     @ObservationIgnored var onComplete: (@MainActor (LibraryEntry) -> Void)?
@@ -61,6 +64,37 @@ final class TranscriptionCoordinator {
         phase = .idle
         liveSegments = []
         livePartialText = ""
+        resetPause()
+    }
+
+    var levelMeter: LevelMeter? { (streamingSession ?? finishingSession)?.levelMeter }
+
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused, let session = streamingSession else { return }
+        isPaused = paused
+        let now = ContinuousClock.now
+        if paused {
+            pausedSince = now
+        } else if let since = pausedSince {
+            pausedTotal += now - since
+            pausedSince = nil
+        }
+        Task { await session.setPaused(paused) }
+    }
+
+    /// Seconds of a take that were not paused, from the first sound the meter heard; nil before capture is up.
+    func elapsedSeconds(at now: ContinuousClock.Instant = .now) -> Double? {
+        guard let first = levelMeter?.firstReadingAt else { return nil }
+        var paused = pausedTotal
+        if let since = pausedSince { paused += now - since }
+        let elapsed = now - first - paused
+        return max(0, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+    }
+
+    private func resetPause() {
+        isPaused = false
+        pausedTotal = .zero
+        pausedSince = nil
     }
 
     func startFileTranscription(at sourceURL: URL) {
@@ -153,6 +187,7 @@ final class TranscriptionCoordinator {
 
     func startRecording() {
         guard streamingSession == nil, finishingSession == nil else { return }
+        resetPause()
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
         livePartialText = ""
@@ -205,12 +240,18 @@ final class TranscriptionCoordinator {
         guard let session = streamingSession else { return }
         streamingSession = nil
         finishingSession = session
+        let wasPaused = isPaused
+        resetPause()
         phase = .finishing
-        Task { await session.stop() }
+        Task {
+            if wasPaused { await session.setPaused(false) }
+            await session.stop()
+        }
     }
 
     func cancelRecording() {
         cancelledGeneration = recordingGeneration
+        resetPause()
         guard let session = streamingSession ?? finishingSession else { return }
         streamingSession = nil
         finishingSession = nil

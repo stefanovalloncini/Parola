@@ -22,14 +22,14 @@ struct LanguagePickScreen: View {
                     HStack(spacing: 12) {
                         Image(systemName: "globe")
                             .font(.body.weight(.medium))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(DS.Color.accentInk)
                         Text(LanguageCatalog.label(for: settings.language))
                             .font(.body.weight(.semibold))
                             .foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 14)
                     .padding(.horizontal, 16)
@@ -39,7 +39,7 @@ struct LanguagePickScreen: View {
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Color.accentColor.opacity(0.18), lineWidth: 1)
+                            .stroke(DS.Color.brand.opacity(0.18), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)

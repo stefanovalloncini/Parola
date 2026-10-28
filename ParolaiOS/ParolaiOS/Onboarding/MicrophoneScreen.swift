@@ -24,7 +24,7 @@ struct MicrophoneScreen: View {
                 if let responseMessage {
                     Text(responseMessage)
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .transition(.opacity)
                 }
             }
