@@ -3,7 +3,6 @@ import ParolaCore
 
 struct ContentSheetsModifier: ViewModifier {
     @Environment(AppModel.self) private var model
-    @State private var meetingAppSnapshot: String = ""
     @State private var confirmingRecoveryDiscard = false
 
     func body(content: Content) -> some View {
@@ -37,20 +36,6 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(isPresented: $model.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
             .sheet(isPresented: $model.burnSheetOpen) { BurnStyleSheet() }
-            .onChange(of: model.meetingDetectedApp, initial: true) { _, name in
-                if let name { meetingAppSnapshot = name }
-            }
-            .alert(
-                Text(verbatim: AppModel.callStartedTitle(for: meetingPromptName)),
-                isPresented: meetingPromptBinding
-            ) {
-                Button("Record") { model.startMeetingRecording() }
-                    .axLeaf("Meeting.Button.Record")
-                Button("Not Now", role: .cancel) { model.dismissMeetingPrompt() }
-                    .axLeaf("Meeting.Button.NotNow")
-            } message: {
-                Text("Record it? It lands in your library as a Meeting.")
-            }
             .alert(
                 recoveryTitle,
                 isPresented: recoveryBinding,
@@ -92,21 +77,6 @@ struct ContentSheetsModifier: ViewModifier {
             } message: {
                 Text("It won't be saved to your library, and this can't be undone.")
             }
-    }
-
-    private var meetingPromptBinding: Binding<Bool> {
-        Binding(
-            get: { model.meetingDetectedApp != nil },
-            set: { if !$0 { model.dismissMeetingPrompt() } }
-        )
-    }
-
-    private var meetingPromptName: String {
-        Self.meetingPromptName(detected: model.meetingDetectedApp, snapshot: meetingAppSnapshot)
-    }
-
-    static func meetingPromptName(detected: String?, snapshot: String) -> String {
-        detected ?? snapshot
     }
 
     private var recoveryTitle: String {

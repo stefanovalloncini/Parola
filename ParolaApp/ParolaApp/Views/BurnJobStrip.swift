@@ -1,37 +1,19 @@
 import AppKit
 import SwiftUI
 
-/// The burn running in the background, or how the last one ended, along the bottom of whatever the window shows.
+/// The burn running in the background, or how the last one ended, as the page's one toast.
 struct BurnJobStrip: View {
     @Environment(AppModel.self) private var model
     let job: BurnJob
 
     var body: some View {
-        HStack(spacing: DS.Spacing.regular) {
-            Image(systemName: symbol)
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(tint)
-            message
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.primaryText)
-                .lineLimit(2)
-                .truncationMode(.middle)
-            if let progress = job.progress {
-                DSProgressBar(value: progress)
-                    .frame(width: 140)
-                Text(AppFormat.percent(progress))
-                    .font(DS.Font.secondary)
-                    .monospacedDigit()
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .contentTransition(.numericText())
-            }
-            Spacer(minLength: DS.Spacing.small)
-            actions
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .background(DS.Color.surfaceElevated)
-        .overlay(alignment: .top) { Divider() }
+        ToastCard(
+            status: status,
+            message: message,
+            actions: actions,
+            axPrefix: "BurnStrip",
+            dismiss: job.isRunning ? nil : { model.dismissBurnJob() }
+        )
         .axBranch("BurnStrip")
     }
 
@@ -44,49 +26,22 @@ struct BurnJobStrip: View {
         }
     }
 
-    @ViewBuilder
-    private var actions: some View {
+    private var actions: [ToastAction] {
         switch job.state {
         case .running:
-            Button("Cancel") { model.cancelBurn() }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .axLeaf("BurnStrip.Button.Cancel")
+            [ToastAction(id: "Cancel", title: "Cancel") { model.cancelBurn() }]
         case .finished:
-            Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([job.output]) }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .axLeaf("BurnStrip.Button.Reveal")
-            dismissButton
+            [ToastAction(id: "Reveal", title: "Reveal") { NSWorkspace.shared.activateFileViewerSelecting([job.output]) }]
         case .failed:
-            dismissButton
+            []
         }
     }
 
-    private var dismissButton: some View {
-        Button {
-            model.dismissBurnJob()
-        } label: {
-            Image(systemName: "xmark")
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.secondaryText)
-        }
-        .buttonStyle(GlyphButtonStyle(side: 20))
-        .help("Dismiss")
-        .axLeaf("BurnStrip.Button.Dismiss")
-    }
-
-    private var symbol: String {
+    private var status: ToastStatus {
         switch job.state {
-        case .running: return "film"
-        case .finished: return "checkmark.circle.fill"
-        case .failed: return "exclamationmark.triangle.fill"
-        }
-    }
-
-    private var tint: Color {
-        switch job.state {
-        case .running: return DS.Color.accentInk
-        case .finished: return DS.Palette.success
-        case .failed: return DS.Color.danger
+        case .running(let progress): .running(progress)
+        case .finished: .success
+        case .failed: .failure
         }
     }
 }

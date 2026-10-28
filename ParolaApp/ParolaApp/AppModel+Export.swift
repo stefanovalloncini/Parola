@@ -168,6 +168,10 @@ extension AppModel {
             NSWorkspace.shared.activateFileViewerSelecting([file])
         case .retryRun(let retry):
             retryRun(retry)
+        case .exportAs(let spec):
+            guard transcript != nil else { return }
+            setExportSpec(spec)
+            exportSheetOpen = true
         }
     }
 
@@ -383,7 +387,7 @@ extension AppModel {
                 try await self.exportTranscript(spec: spec, to: url)
             } catch {
                 ParolaLog.error(.export, "export failed as \(spec.format)", [.error: .error(error)])
-                self.exportNotice = .failed(error)
+                self.exportNotice = .failed(error, exporting: spec)
             }
         }
     }

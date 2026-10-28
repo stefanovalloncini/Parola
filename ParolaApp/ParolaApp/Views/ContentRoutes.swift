@@ -30,9 +30,20 @@ struct ContentRoutes: View {
         .onChange(of: routeID, initial: true) { _, shown in shownRouteID = shown }
         .environment(\.stageLanding, landingNamespace)
         .environment(\.arrivesFromStage, shownRouteID == .stage && routeID != .stage)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            PageNotices()
+        .overlayPreferenceValue(ToastAnchorKey.self) { anchor in
+            if !toastsKeepStrip { ToastLayer(anchor: anchor) }
         }
+        .overlay { MeetingPromptBanner() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if toastsKeepStrip { ToastHost(floats: false) }
+        }
+    }
+
+    private var toastsKeepStrip: Bool { Self.toastsKeepStrip(model) }
+
+    /// The transcript with its player keeps toasts in a strip under it, until the player publishes where it stands.
+    static func toastsKeepStrip(_ model: AppModel) -> Bool {
+        routeID(for: model) == .phase && model.transcriptRoutePhase == .ready && model.transcript != nil
     }
 
     @ViewBuilder
@@ -220,30 +231,16 @@ private struct StageRoute<Library: View, PhasePage: View>: View {
     }
 }
 
-/// The notices and toasts under the page. The Stage has no room for them, so while it holds a take they wait and its layout never moves for one.
-private struct PageNotices: View {
-    @Environment(AppModel.self) private var model
+/// The toast host over the page, centred on the column the page names, or on the detail column when it names none.
+private struct ToastLayer: View {
+    let anchor: Anchor<CGRect>?
 
     var body: some View {
-        if !model.noticesWaitForStage {
-            VStack(spacing: 0) {
-                if let notice = model.exportNotice {
-                    ExportNoticeStrip(notice: notice)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                if let job = model.burnJob {
-                    BurnJobStrip(job: job)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                if let notice = model.arrivalNotice ?? model.runningArrivalNotice {
-                    ArrivalToast(notice: notice)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                if let saved = model.takeSavedNotice, model.takeSavedToastIsOnItsTake {
-                    TakeSavedToast(notice: saved)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
+        GeometryReader { proxy in
+            let column = anchor.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
+            ToastHost(floats: true)
+                .frame(width: column.width, height: proxy.size.height, alignment: .bottom)
+                .offset(x: column.minX)
         }
     }
 }

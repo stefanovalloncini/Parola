@@ -29,11 +29,20 @@ struct ExportNotice: Equatable, Identifiable {
             case revealFile(URL)
             /// Runs again a file or link run that failed after the user moved on.
             case retryRun(AppModel.RunRetry)
+            /// Reopens the export sheet in the format a failed export used, to pick another place.
+            case exportAs(ExportSpec)
 
             var takeID: Int? {
                 switch self {
                 case .retryTake(let id), .showTake(let id): id
-                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun: nil
+                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs: nil
+                }
+            }
+
+            var isRetry: Bool {
+                switch self {
+                case .retryTake, .retrySavedTake, .retryRun: true
+                default: false
                 }
             }
         }
@@ -64,6 +73,30 @@ struct ExportNotice: Equatable, Identifiable {
 
     static func failed(_ error: Error) -> ExportNotice {
         ExportNotice(message: AppModel.exportFailureMessage(for: error), failures: [], folder: nil, tone: .failure)
+    }
+
+    /// A failure to write the file: a folder that isn't there or won't take it, so Export As… is the way on.
+    static func failed(_ error: Error, exporting spec: ExportSpec) -> ExportNotice {
+        var notice = failed(error)
+        if isWriteFailure(error) {
+            notice.actions = [Action(title: String(localized: "Export As…"), handler: .exportAs(spec))]
+        }
+        return notice
+    }
+
+    static func isWriteFailure(_ error: Error) -> Bool {
+        let error = error as NSError
+        switch error.domain {
+        case NSCocoaErrorDomain:
+            return [
+                CocoaError.fileWriteNoPermission, .fileWriteVolumeReadOnly, .fileNoSuchFile, .fileWriteOutOfSpace,
+                .fileWriteInvalidFileName, .fileWriteFileExists, .fileWriteUnknown,
+            ].contains { $0.rawValue == error.code }
+        case NSPOSIXErrorDomain:
+            return [EACCES, EPERM, EROFS, ENOENT, ENOSPC, EDQUOT].contains(Int32(error.code))
+        default:
+            return false
+        }
     }
 
     static var autoExportFolderMissing: ExportNotice {

@@ -19,54 +19,28 @@ struct TakeSavedToast: View {
     let notice: TakeSavedNotice
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Spacing.regular) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Palette.success)
-                .accessibilityHidden(true)
-            Text(verbatim: Self.message(title: notice.title, category: notice.category))
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.primaryText)
-                .lineLimit(1)
-            Spacer(minLength: DS.Spacing.small)
-            if Self.offersSummary(model) {
-                Button("Summarize") { model.summarizeSavedTake(notice.entryID) }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("TakeSaved.Button.Summarize")
-            }
-            Button("Copy") {
-                Task { await model.copySavedTake(notice.entryID) }
-            }
-            .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-            .help("Copy Transcript")
-            .axLeaf("TakeSaved.Button.Copy")
-            Button {
-                model.dismissTakeSaved()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            .buttonStyle(GlyphButtonStyle(side: 20))
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss")
-            .axLeaf("TakeSaved.Button.Dismiss")
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(DS.Color.surfaceElevated)
+        ToastCard(
+            status: .success,
+            message: Text(verbatim: Self.message(title: notice.title, category: notice.category)),
+            actions: actions,
+            axPrefix: "TakeSaved",
+            dismiss: { model.dismissTakeSaved() }
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(DS.Palette.success.opacity(0.35), lineWidth: 1)
-        )
-        .padding(DS.Spacing.regular)
         .background(WindowShownReader { if $0 { model.takeSavedCameOnScreen() } }.id(notice.id))
         .onHover { model.holdTakeSaved($0) }
         .onDisappear { model.holdTakeSaved(false) }
         .axBranch("TakeSavedToast")
+    }
+
+    private var actions: [ToastAction] {
+        var actions: [ToastAction] = []
+        if Self.offersSummary(model) {
+            actions.append(ToastAction(id: "Summarize", title: "Summarize") { model.summarizeSavedTake(notice.entryID) })
+        }
+        actions.append(ToastAction(id: "Copy", title: "Copy", help: "Copy Transcript") {
+            Task { await model.copySavedTake(notice.entryID) }
+        })
+        return actions
     }
 
     /// The take, and the library page it went to, named as the sidebar names it.

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import ParolaCore
 
-/// The strip that appears under the transcript after a send. It never blocks the window and it
+/// The card that appears under the transcript after a send. It never blocks the window and it
 /// takes itself away after a few seconds.
 struct DeliveryToast: View {
     @Environment(AppModel.self) private var model
@@ -11,37 +11,12 @@ struct DeliveryToast: View {
     static let dismissAfter: Duration = .seconds(6)
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Spacing.regular) {
-            Image(systemName: symbol)
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(tint)
-            messageText
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: DS.Spacing.small)
-            actions
-            Button {
-                model.dismissDeliveryNotice()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            .buttonStyle(GlyphButtonStyle(side: 20))
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss")
-            .axLeaf("Delivery.Button.Dismiss")
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(DS.Color.surfaceElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(tint.opacity(0.35), lineWidth: 1)
+        ToastCard(
+            status: status,
+            message: messageText,
+            actions: actions,
+            axPrefix: "Delivery",
+            dismiss: { model.dismissDeliveryNotice() }
         )
         .padding(DS.Spacing.regular)
         .task(id: notice) {
@@ -52,39 +27,21 @@ struct DeliveryToast: View {
         .axBranch("DeliveryToast")
     }
 
-    @ViewBuilder
-    private var actions: some View {
+    private var actions: [ToastAction] {
         switch notice.state {
         case .sent(let location):
-            if let location, !location.isFileURL {
-                if location.scheme?.lowercased() == "https" {
-                    Button("Open") {
-                        NSWorkspace.shared.open(location)
-                    }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("Delivery.Button.Open")
-                }
-            } else if let location {
-                Button("Reveal") {
-                    NSWorkspace.shared.activateFileViewerSelecting([location])
-                }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .axLeaf("Delivery.Button.Reveal")
-                if Self.obsidianIsInstalled,
-                   let url = ObsidianVaultFolderDestination.openInObsidianURL(for: location) {
-                    Button("Open in Obsidian") {
-                        NSWorkspace.shared.open(url)
-                    }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("Delivery.Button.OpenInObsidian")
-                }
+            guard let location else { return [] }
+            if !location.isFileURL {
+                guard location.scheme?.lowercased() == "https" else { return [] }
+                return [ToastAction(id: "Open", title: "Open") { NSWorkspace.shared.open(location) }]
             }
+            var actions = [ToastAction(id: "Reveal", title: "Reveal") { NSWorkspace.shared.activateFileViewerSelecting([location]) }]
+            if Self.obsidianIsInstalled, let url = ObsidianVaultFolderDestination.openInObsidianURL(for: location) {
+                actions.append(ToastAction(id: "OpenInObsidian", title: "Open in Obsidian") { NSWorkspace.shared.open(url) })
+            }
+            return actions
         case .queued, .failed:
-            Button("Retry") {
-                Task { await model.retryDelivery() }
-            }
-            .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
-            .axLeaf("Delivery.Button.Retry")
+            return [ToastAction(id: "Retry", title: "Retry", kind: .primary) { Task { await model.retryDelivery() } }]
         }
     }
 
@@ -104,19 +61,11 @@ struct DeliveryToast: View {
         }
     }
 
-    private var symbol: String {
+    private var status: ToastStatus {
         switch notice.state {
-        case .sent: return "checkmark.circle.fill"
-        case .queued: return "clock.arrow.circlepath"
-        case .failed: return "exclamationmark.triangle.fill"
-        }
-    }
-
-    private var tint: Color {
-        switch notice.state {
-        case .sent: return DS.Palette.success
-        case .queued: return DS.Palette.warning
-        case .failed: return DS.Color.danger
+        case .sent: .success
+        case .queued: .warning
+        case .failed: .failure
         }
     }
 

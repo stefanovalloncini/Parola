@@ -10,64 +10,14 @@ struct ExportNoticeStrip: View {
     static let listedFailures = 3
 
     var body: some View {
-        HStack(alignment: .top, spacing: DS.Spacing.regular) {
-            Image(systemName: Self.iconName(for: notice.tone))
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(iconColor)
-                .accessibilityLabel("Error")
-                .accessibilityHidden(!Self.iconIsSpoken(notice.tone))
-            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                Text(verbatim: notice.message)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.primaryText)
-                ForEach(Array(notice.failures.prefix(Self.listedFailures).enumerated()), id: \.offset) { _, failure in
-                    Text(verbatim: "\(failure.name): \(failure.reason)")
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                if notice.failures.count > Self.listedFailures {
-                    Text("and \(notice.failures.count - Self.listedFailures) more")
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
-            }
-            Spacer(minLength: DS.Spacing.small)
-            if notice.offersFolderChoice {
-                Button("Choose Folder…") {
-                    model.dismissExportNotice()
-                    model.chooseAutoExportFolder()
-                }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .axLeaf("ExportNotice.Button.ChooseFolder")
-            }
-            if let folder = notice.folder {
-                Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("ExportNotice.Button.Reveal")
-            }
-            ForEach(notice.actions) { action in
-                Button(action.title) { model.performNoticeAction(action) }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("ExportNotice.Button.\(axName(for: action.handler))")
-            }
-            Button {
-                model.dismissExportNotice()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-            .buttonStyle(GlyphButtonStyle(side: 20))
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss")
-            .axLeaf("ExportNotice.Button.Dismiss")
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .background(DS.Color.surfaceElevated)
-        .overlay(alignment: .top) { Divider() }
+        ToastCard(
+            status: status,
+            message: Text(verbatim: notice.message),
+            detail: detail,
+            actions: actions,
+            axPrefix: "ExportNotice",
+            dismiss: { model.dismissExportNotice() }
+        )
         .task(id: notice.id) {
             guard notice.autoDismisses else { return }
             try? await Task.sleep(for: Self.dismissAfter)
@@ -75,6 +25,43 @@ struct ExportNoticeStrip: View {
             model.dismissExportNotice()
         }
         .axBranch("ExportNotice")
+    }
+
+    private var status: ToastStatus {
+        switch notice.tone {
+        case .success: .success
+        case .info: .info
+        case .failure: .failure
+        }
+    }
+
+    /// What a bulk export left undone: the first failure, and how many more there are.
+    private var detail: String? {
+        guard let first = notice.failures.first else { return nil }
+        var lines = ["\(first.name): \(first.reason)"]
+        if notice.failures.count > 1 {
+            lines.append(String(localized: "and \(notice.failures.count - 1) more"))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The notice's own buttons first, then the folder's; a card holds two.
+    private var actions: [ToastAction] {
+        var actions = notice.actions.map { action in
+            ToastAction(id: axName(for: action.handler), verbatim: action.title, kind: action.handler.isRetry ? .primary : .quiet) {
+                model.performNoticeAction(action)
+            }
+        }
+        if notice.offersFolderChoice {
+            actions.append(ToastAction(id: "ChooseFolder", title: "Choose Folder…") {
+                model.dismissExportNotice()
+                model.chooseAutoExportFolder()
+            })
+        }
+        if let folder = notice.folder {
+            actions.append(ToastAction(id: "Reveal", title: "Reveal") { NSWorkspace.shared.activateFileViewerSelecting([folder]) })
+        }
+        return actions
     }
 
     /// Only a failure's sign adds to its message; the system reads the others as Info and Selected, which say nothing or mislead.
@@ -106,6 +93,7 @@ struct ExportNoticeStrip: View {
         case .showTake, .showSavedTake: "Show"
         case .openRecentlyDeleted: "RecentlyDeleted"
         case .revealFile: "RevealInFinder"
+        case .exportAs: "ExportAs"
         }
     }
 }

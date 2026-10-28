@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A card the route keeps behind: a failed run shouldn't cost the user the library.
+/// A well the route keeps behind: a failed run shouldn't cost the user the library.
 struct ErrorBanner: View {
     let message: String
     /// A failed take on its Stage: Retry, Reveal in Finder and Dismiss act on the take, and nothing a file or link run left behind shows.
@@ -22,16 +22,14 @@ struct ErrorBanner: View {
         let offer = take == nil ? model?.ytDlpUpdateOffer ?? .none : .none
         let updateLeads = offer == .update || offer == .updating
         HStack(alignment: .top, spacing: DS.Spacing.regular) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(DS.Font.heading)
-                .foregroundStyle(DS.Color.danger)
+            chip
             VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 title
                     .font(DS.Font.heading)
                     .foregroundStyle(DS.Color.primaryText)
                     .lineLimit(2)
                 Text(AppModel.errorDetail(from: message))
-                    .font(DS.Font.secondary)
+                    .font(DS.Font.body)
                     .foregroundStyle(DS.Color.secondaryText)
                     .lineLimit(8)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,21 +61,25 @@ struct ErrorBanner: View {
                         .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                         .axLeaf("Error.Button.Dismiss")
                 }
-                .padding(.top, DS.Spacing.small)
+                .padding(.top, DS.Spacing.regular - DS.Spacing.tight)
             }
             Spacer(minLength: 0)
         }
-        .padding(DS.Spacing.regular)
+        .padding(DS.Spacing.medium)
         // Without a width floor the message wraps per character when asked for its ideal size, and the route's height explodes.
         .frame(minWidth: MainWindowLayout.narrowestPaneWidth, maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(DS.Color.surfaceElevated)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(DS.Color.danger.opacity(0.4), lineWidth: 1)
-        )
+        .wellBackground()
+    }
+
+    /// Amber when the recording is safe and only its words failed; red when something was lost.
+    private var chip: some View {
+        let tint = take?.failedWhile == .transcribing ? DS.Palette.warning : DS.Color.danger
+        return Image(systemName: "exclamationmark.triangle.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(tint.opacity(0.12)))
+            .accessibilityHidden(true)
     }
 
     private var failedForMissingTools: Bool {
