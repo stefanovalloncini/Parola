@@ -12,6 +12,17 @@
         }
       }
     },
+    "All apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutte le app"
+          }
+        }
+      }
+    },
     " Another app that uses this folder may still need it.": {
       "extractionState": "manual",
       "localizations": {

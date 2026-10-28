@@ -43,7 +43,7 @@ private struct ChromeInSight: View {
         Group {
             switch surface {
             case .capsule:
-                SessionCapsuleFace(take: take, showsMeter: true, isOnScreen: sight.shown, showStage: {}, stop: { _ in })
+                SessionCapsuleFace(take: take, showsMeter: true, isOnScreen: sight.shown, showStage: {}, resume: {}, stop: { _ in })
             case .pill:
                 RecordingPillFace(model: model, isOnScreen: sight.shown, onShowParola: {}, onStop: { _ in }, onSize: { _ in })
             }

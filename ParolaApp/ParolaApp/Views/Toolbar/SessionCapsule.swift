@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The running take on every page but the Stage: "● 12:34 | Stop". The time goes back to the Stage; a narrow window drops the meter, never Stop.
+/// The running take on every page but the Stage: "● 12:34 | Stop", and Resume between them while it pauses. The time goes back to the Stage; a narrow window drops the meter, never Stop.
 struct SessionCapsule: View {
     let take: RecordingSession
     @Environment(AppModel.self) private var model
     @State private var isOnScreen = true
 
-    nonisolated static let height: CGFloat = 36
+    nonisolated static let height = ToolbarCapsuleChrome.height
 
     /// What VoiceOver reads for the time: what the take is doing, then its length in words.
     nonisolated static func label(
@@ -27,22 +27,22 @@ struct SessionCapsule: View {
             showsMeter: model.toolbarFit.tier.showsMeter,
             isOnScreen: isOnScreen,
             showStage: { model.showStage() },
+            resume: { TakeRemote.togglePause(model) },
             stop: { TakeRemote.stopOrCancel(model, cancels: $0) }
         )
         .background(WindowShownReader { isOnScreen = $0 })
     }
 }
 
-/// The capsule as drawn: the Record button's plain glass, with only the dot in red.
+/// The capsule as drawn: Record's plain glass, one lamp for the take's state, and only a recording lamp in red.
 struct SessionCapsuleFace: View {
     let take: RecordingSession
     let showsMeter: Bool
     let isOnScreen: Bool
     let showStage: () -> Void
+    let resume: () -> Void
     /// Told whether the button read Cancel when it was clicked.
     let stop: (_ cancels: Bool) -> Void
-
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         if isOnScreen, take.state == .recording, let origin = take.clockOrigin {
@@ -58,20 +58,17 @@ struct SessionCapsuleFace: View {
         HStack(spacing: 0) {
             Button(action: showStage) {
                 HStack(spacing: DS.Spacing.snug) {
-                    dot
+                    TakeLight(take: take, pulsesFrom: isOnScreen && take.state == .recording ? take.clockOrigin : nil)
                     Text(verbatim: TakeRemote.clock(for: take, now: now))
                         .font(DS.Font.takeTimerCompact)
-                    if take.isPaused {
-                        Text("Paused")
-                            .foregroundStyle(.secondary)
-                    }
+                        .foregroundStyle(take.isPaused ? .secondary : .primary)
                 }
                 .padding(.leading, 14)
                 .padding(.trailing, showsLevel ? DS.Spacing.small : 10)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(SessionCapsuleButtonStyle())
+            .buttonStyle(CapsuleSegmentStyle())
             .help("Show Recording")
             .accessibilityLabel(Text(verbatim: SessionCapsule.label(for: take, now: now)))
             .accessibilityHint("Show Recording")
@@ -81,23 +78,26 @@ struct SessionCapsuleFace: View {
                 SessionMeter(isOnScreen: isOnScreen)
                     .padding(.trailing, 10)
             }
-            Capsule()
-                .fill(.primary.opacity(contrast == .increased ? 0.5 : 0.25))
-                .frame(width: 1, height: 14)
-                .accessibilityHidden(true)
+            if take.isPaused {
+                CapsuleDivider()
+                resumeButton
+            }
+            CapsuleDivider()
             stopButton
         }
-        .foregroundStyle(.primary)
-        .frame(height: SessionCapsule.height)
-        .glassEffect(.regular, in: .capsule)
-        .overlay {
-            if contrast == .increased {
-                Capsule()
-                    .strokeBorder(.primary.opacity(0.5), lineWidth: 1)
-                    .accessibilityHidden(true)
-            }
+        .toolbarCapsule()
+    }
+
+    private var resumeButton: some View {
+        Button(action: resume) {
+            Text("Resume")
+                .padding(.horizontal, 10)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
-        .fixedSize()
+        .buttonStyle(CapsuleSegmentStyle())
+        .help("Resume Recording")
+        .axLeaf("Toolbar.Button.SessionResume")
     }
 
     @ViewBuilder
@@ -110,38 +110,16 @@ struct SessionCapsuleFace: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(SessionCapsuleButtonStyle())
+        .buttonStyle(CapsuleSegmentStyle())
         .disabled(take.state == .finishing)
         .help(starting ? "Cancel the recording before it starts." : "Stop recording and transcribe.")
         .accessibilityLabel(Text(verbatim: TakeRemote.endTitle(for: take)))
         .axLeaf("Toolbar.Button.SessionStop")
     }
 
-    /// The meter shows a capture that can still move; a paused take says so in words instead.
+    /// The meter shows a capture that can still move; a paused take says so with its lamp and its Resume.
     private var showsLevel: Bool {
         showsMeter && (take.state == .recording || take.isArming)
-    }
-
-    @ViewBuilder
-    private var dot: some View {
-        switch take.state {
-        case .recording:
-            RecDot(color: RecordButtonLabel.dotColor, pulsesFrom: isOnScreen ? take.clockOrigin : nil)
-        case .paused:
-            RecDot(color: DS.Palette.warning)
-        default:
-            RecDot(color: .secondary)
-        }
-    }
-}
-
-/// The glass holds still; the labels dim while pressed or disabled.
-private struct SessionCapsuleButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : DS.Opacity.disabled)
     }
 }
 

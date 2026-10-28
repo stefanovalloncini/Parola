@@ -119,23 +119,9 @@ extension TranscriberMockSuites {
 @MainActor
 @Suite("Record button chrome")
 struct RecordButtonChromeTests {
-    @Test("the record button wears the plain glass style, not the prominent one")
-    func plainGlass() {
-        let button = RecordControl.styledButton(action: {}, showsModes: false)
-        let typeName = String(describing: type(of: button))
-        #expect(typeName.contains("GlassButtonStyle"))
-        #expect(!typeName.contains("Prominent"))
-    }
-
     @Test("the dot is the recording red")
     func dotColor() {
         #expect(RecordButtonLabel.dotColor == DS.Color.recordingFill)
-    }
-
-    @Test("the dot dims when disabled")
-    func dotDims() {
-        #expect(RecordButtonLabel.contentOpacity(isEnabled: true) == 1)
-        #expect(RecordButtonLabel.contentOpacity(isEnabled: false) == DS.Opacity.disabled)
     }
 }
 

@@ -201,7 +201,7 @@ struct RecordingLightSurfaceTests {
     }
 
     private func capsule(_ take: RecordingSession, onScreen: Bool) -> HostedWindow {
-        let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: onScreen, showStage: {}, stop: { _ in })
+        let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: onScreen, showStage: {}, resume: {}, stop: { _ in })
         return HostedWindow(face, width: 400, height: 80)
     }
 
@@ -251,7 +251,7 @@ struct RecordingLightSurfaceTests {
         let take = try #require(model.recording)
         let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
 
-        let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: {}, stop: { _ in })
+        let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: {}, resume: {}, stop: { _ in })
         let moving = HostedWindow(face.environment(\.colorScheme, .light), width: 400, height: 80)
         defer { moving.close() }
         let light = try #require(lights(in: moving).first)
@@ -274,7 +274,7 @@ struct RecordingLightSurfaceTests {
         let take = try #require(model.recording)
         var stageShown = 0
         var parolaShown = 0
-        let capsuleFace = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: { stageShown += 1 }, stop: { _ in })
+        let capsuleFace = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: { stageShown += 1 }, resume: {}, stop: { _ in })
         let capsule = HostedWindow(capsuleFace, width: 400, height: 80)
         defer { capsule.close() }
         let pillFace = RecordingPillFace(model: model, isOnScreen: true, onShowParola: { parolaShown += 1 }, onStop: { _ in }, onSize: { _ in })

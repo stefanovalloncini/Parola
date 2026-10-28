@@ -21,7 +21,7 @@ private func capturingTake(at start: Date) -> RecordingSession {
 private func renderedCapsule(
     _ take: RecordingSession, scheme: ColorScheme = .light, contrast: ColorSchemeContrast = .standard
 ) throws -> NSBitmapImageRep {
-    let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: false, showStage: {}, stop: { _ in })
+    let face = SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: false, showStage: {}, resume: {}, stop: { _ in })
         .environment(\.colorScheme, scheme)
         .environment(\._colorSchemeContrast, contrast)
     let renderer = ImageRenderer(content: face)
@@ -45,6 +45,9 @@ private enum CapsulePoint {
     /// Clear of the dot and the digits.
     static let fill: CGFloat = 6
     static let dot: CGFloat = 18
+    /// The lamp's span: a pause sign's two bars leave the middle of it clear.
+    static let lampStart: CGFloat = 14
+    static let lampEnd: CGFloat = 23
 }
 
 private func matches(_ color: NSColor, _ rgba: RGBA) -> Bool {
@@ -118,21 +121,19 @@ struct SessionCapsuleTests {
         #expect(matches(dot, scheme == .dark ? dark : light), "dot \(dot)")
     }
 
-    @Test("a paused take's dot turns amber on the glass")
+    @Test("a paused take's lamp is the pause sign in the warning ink, and nothing on it is red")
     @MainActor
-    func pausedDotIsAmber() throws {
-        guard case .dynamic(let amber, _) = ThemePreset.defaultPreset.palette.warning else {
-            Issue.record("the warning amber is not a fixed pair")
-            return
-        }
+    func pausedLampIsAmber() throws {
+        let warning = DS.theme.warningText.appearanceVariants.light
         let start = Date(timeIntervalSinceNow: -754)
         var take = capturingTake(at: start)
         _ = take.pause(at: start.addingTimeInterval(754))
         let capsule = try renderedCapsule(take)
         let fill = try capsulePixel(capsule, at: CapsulePoint.fill)
-        let dot = try capsulePixel(capsule, at: CapsulePoint.dot)
         #expect(!isRed(fill), "fill \(fill)")
-        #expect(matches(dot, amber), "dot \(dot)")
+        let lamp = try stride(from: CapsulePoint.lampStart, through: CapsulePoint.lampEnd, by: 0.5).map { try capsulePixel(capsule, at: $0) }
+        #expect(lamp.contains { matches($0, warning) }, "lamp \(lamp)")
+        #expect(!lamp.contains(where: isRed), "lamp \(lamp)")
     }
 
     @Test("under Increase Contrast a ring outlines the capsule's glass, in either appearance", arguments: [ColorScheme.light, .dark])
@@ -317,7 +318,7 @@ struct SessionCapsuleHostedTests {
             takeID: takeID, source: .microphone, category: .transcription, title: "R", isStreaming: false, arming: .startingCapture
         )
         let face = SessionCapsuleFace(
-            take: drawn, showsMeter: false, isOnScreen: false, showStage: {},
+            take: drawn, showsMeter: false, isOnScreen: false, showStage: {}, resume: {},
             stop: { TakeRemote.stopOrCancel(model, cancels: $0) }
         )
         let hosted = HostedWindow(face.frame(maxWidth: .infinity, maxHeight: .infinity), width: 400, height: 120)

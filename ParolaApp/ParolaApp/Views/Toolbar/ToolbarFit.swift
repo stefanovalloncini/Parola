@@ -127,7 +127,7 @@ enum ToolbarItemWidth {
     static let readingFailed: CGFloat = 40
     static let capsuleMetered: CGFloat = 195
     static let capsulePlain: CGFloat = 130
-    static let capsulePaused: CGFloat = 182
+    static let capsulePaused: CGFloat = 191
     static let leadingChrome: CGFloat = 132
     static let searchSpare: CGFloat = 125
 }

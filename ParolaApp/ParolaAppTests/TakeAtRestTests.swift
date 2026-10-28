@@ -117,7 +117,7 @@ private struct RunningClocks: View {
     var body: some View {
         if let take = model.recording {
             VStack {
-                SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: {}, stop: { _ in })
+                SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: true, showStage: {}, resume: {}, stop: { _ in })
                 SidebarRecordingRowFace(take: take, isSelected: false, ticks: take.state == .recording, open: {})
                     .frame(width: 240)
                 StageClock(take: take, font: DS.Font.takeTimerStage, rolls: true)

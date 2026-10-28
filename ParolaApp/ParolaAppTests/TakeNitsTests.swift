@@ -42,7 +42,7 @@ struct CancelRecordingActionTests {
         #expect(counting)
         let take = try #require(model.recording)
         let capsule = HostedWindow(
-            SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: false, showStage: {}, stop: { _ in })
+            SessionCapsuleFace(take: take, showsMeter: false, isOnScreen: false, showStage: {}, resume: {}, stop: { _ in })
                 .frame(maxWidth: .infinity, maxHeight: .infinity),
             width: 400, height: 120
         )
