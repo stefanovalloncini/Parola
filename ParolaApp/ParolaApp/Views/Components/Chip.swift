@@ -114,9 +114,10 @@ struct ChipButtonStyle: ButtonStyle {
     var isSelected: Bool
     var size: Chip.Size = .compact
     var weight: Font.Weight = .medium
+    var style: Chip.Style = .elevated
 
     func makeBody(configuration: Configuration) -> some View {
-        Chrome(configuration: configuration, isSelected: isSelected, size: size, weight: weight)
+        Chrome(configuration: configuration, isSelected: isSelected, size: size, weight: weight, style: style)
     }
 
     private struct Chrome: View {
@@ -124,15 +125,17 @@ struct ChipButtonStyle: ButtonStyle {
         let isSelected: Bool
         let size: Chip.Size
         let weight: Font.Weight
+        let style: Chip.Style
         @State private var hovering = false
 
         var body: some View {
             configuration.label
                 .font(size.font(weight: weight))
-                .foregroundStyle(isSelected ? DS.Color.onAccent : Color.primary.opacity(0.85))
+                .foregroundStyle(isSelected ? DS.Color.onAccent : Color.primary.opacity(style == .subtle ? 1 : 0.85))
                 .chipChrome(
                     isSelected: isSelected,
                     size: size,
+                    style: style,
                     hovering: hovering,
                     pressed: configuration.isPressed
                 )

@@ -103,11 +103,11 @@ struct LiveReplyTests {
         #expect(pane.contains("giveBack(question) turnError = FailureText.message(for: error)"))
     }
 
-    @Test("the live bubble follows the search and sender filters like any other")
-    func liveBubbleObeysFilters() {
+    @Test("the live reply follows the search like any other")
+    func liveReplyObeysSearch() {
         let reply = ChatMessage(role: .assistant, text: "We ship on Friday")
-        #expect(ChatMessageList.matches(reply, searchQuery: "friday", senderFilter: .all))
-        #expect(!ChatMessageList.matches(reply, searchQuery: "monday", senderFilter: .all))
-        #expect(!ChatMessageList.matches(reply, searchQuery: "", senderFilter: .user))
+        #expect(ChatSearch.matches(reply, query: "friday"))
+        #expect(!ChatSearch.matches(reply, query: "monday"))
+        #expect(ChatSearch.matches(reply, query: ""))
     }
 }

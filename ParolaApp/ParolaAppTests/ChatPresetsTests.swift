@@ -60,4 +60,21 @@ struct ChatPresetsTests {
         #expect(history.first?.text == preset.instructions)
         #expect(history.last?.text == "Hello, welcome to the meeting.")
     }
+
+    @Test("showing the built-ins in Italian renames only the built-ins: your prompts keep their names and all stay in the list")
+    func italianNamesLeaveUserPromptsAlone() throws {
+        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+        let italian = try #require(Bundle(path: path))
+        let sameName = Prompt(name: "Cleanup", instructions: "mine")
+        let userPrompts = [sameName, Prompt(name: "Mine", instructions: "do a thing")]
+        let rows = ChatPreset.rows(for: userPrompts, bundle: italian)
+
+        let cleanup = try #require(rows.first { $0.id == Prompt.builtIns[0].id })
+        #expect(cleanup.title == "Pulizia")
+        #expect(cleanup.prompt.name == "Cleanup")
+        #expect(rows.suffix(2).map(\.title) == ["Cleanup", "Mine"])
+        #expect(rows.suffix(2).map(\.prompt) == userPrompts)
+        #expect(rows.count == ChatPane.presets(userPrompts: userPrompts).count)
+        #expect(rows.map(\.prompt.instructions) == ChatPane.presets(userPrompts: userPrompts).map(\.instructions))
+    }
 }

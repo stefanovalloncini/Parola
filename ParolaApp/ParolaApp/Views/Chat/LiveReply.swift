@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The reply still streaming in. Only the last bubble reads `shown`, which trails `said` by at most one flush interval.
+/// The reply still streaming in. Only the last reply reads `display`, which trails `said` by at most one flush interval.
 @MainActor
 @Observable
 final class LiveReply {
@@ -9,6 +9,7 @@ final class LiveReply {
 
     private(set) var replyID: UUID?
     private(set) var shown = ""
+    private(set) var display = AttributedString()
     @ObservationIgnored private(set) var said = ""
     @ObservationIgnored private var lastFlush: ContinuousClock.Instant?
     @ObservationIgnored private var trailing: Task<Void, Never>?
@@ -49,12 +50,15 @@ final class LiveReply {
         lastFlush = nil
         said = ""
         shown = ""
+        display = AttributedString()
     }
 
     private func flush(at now: ContinuousClock.Instant) {
         trailing?.cancel()
         trailing = nil
         lastFlush = now
-        if shown != said { shown = said }
+        guard shown != said else { return }
+        shown = said
+        display = ChatMarkdown.streaming(said)
     }
 }

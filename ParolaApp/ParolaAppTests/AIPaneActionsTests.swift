@@ -255,8 +255,9 @@ struct AIPaneActionsTests {
             with: "ParolaApp/Views/Chat/ChatPane.swift"
         )
         let pane = try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(pane.contains(#"composerGlyph("stop.fill", dimmed: false)"#))
-        #expect(pane.contains(#".axLeaf("Composer.Button.Stop")"#))
+        let composer = try source("Views/Chat/ChatComposer")
+        #expect(composer.contains(#"sendGlyph("stop.fill", dimmed: false)"#))
+        #expect(composer.contains(#".axLeaf("Composer.Button.Stop")"#))
         #expect(pane.contains("guard !text.isEmpty, let session, !isReplying else { return }"))
         #expect(!pane.contains("sendTask?.cancel() displayedHistory.append"))
     }

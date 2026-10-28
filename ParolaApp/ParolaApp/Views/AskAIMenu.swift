@@ -106,7 +106,7 @@ struct AskAIItems: View {
 
     private func builtInButtons(_ rows: [BuiltInRow]) -> some View {
         ForEach(rows) { row in
-            Button { model.runPrompt(row.prompt) } label: { Label(row.prompt.name, systemImage: row.symbol) }
+            Button { model.runPrompt(row.prompt) } label: { Label(row.prompt.displayName(), systemImage: row.symbol) }
                 .axLeaf("Toolbar.Transcript.MenuItem.BuiltinPrompt.\(Self.identifierSlug(row.prompt.name))")
         }
         .disabled(promptsHeldBack)

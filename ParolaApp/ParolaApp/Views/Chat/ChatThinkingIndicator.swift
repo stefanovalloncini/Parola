@@ -14,14 +14,7 @@ struct ChatThinkingIndicator: View {
                         .opacity(dotOpacity(time: t, index: i))
                 }
             }
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.vertical, DS.Spacing.small)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous)
-                    .fill(DS.Color.surfaceElevated)
-            )
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, DS.Spacing.hair)
         }
     }
 

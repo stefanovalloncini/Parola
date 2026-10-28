@@ -14,18 +14,6 @@ final class FocusChatComposerAction {
     func callAsFunction() { requests &+= 1 }
 }
 
-struct ChatPreset: Identifiable {
-    let prompt: Prompt
-    let slug: String
-    var id: UUID { prompt.id }
-
-    @MainActor static let builtIns = rows(for: [])
-
-    @MainActor static func rows(for userPrompts: [Prompt]) -> [ChatPreset] {
-        ChatPane.presets(userPrompts: userPrompts).map { ChatPreset(prompt: $0, slug: ChatPane.identifierSlug($0.name)) }
-    }
-}
-
 private struct FocusChatComposerKey: FocusedValueKey {
     typealias Value = FocusChatComposerAction
 }
@@ -39,6 +27,7 @@ extension FocusedValues {
 
 struct ChatPane: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.transcriptTextStep) private var textStep
     @AppStorage("chat.searchExpanded", store: DefaultsStore.current) private var isSearchingPersisted: Bool = false
     @State private var session: TranscriptChatSession?
     @State private var sessionError: String?
@@ -51,7 +40,6 @@ struct ChatPane: View {
     @State private var focusAction = FocusChatComposerAction()
     @State private var isSearching: Bool = false
     @State private var searchQuery: String = ""
-    @State private var senderFilter: ChatSenderFilter = .all
     @State private var sendTask: Task<Void, Never>?
     @State private var liveTurn: LiveTurn?
     @State private var keepingStopped: Task<Void, Never>?
@@ -61,70 +49,28 @@ struct ChatPane: View {
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
-            mainColumn
-            Divider()
-            presetsColumn
-                .frame(width: 240)
-        }
-        .background(DS.Color.surface)
-        .task(id: sessionKey) { await rebuildSession() }
-        .task { await refreshUserPrompts() }
-        .onAppear { isSearching = isSearchingPersisted }
-        .onChange(of: isSearching) { _, value in isSearchingPersisted = value }
-        .onChange(of: model.chatSearchRequests) { _, _ in beginSearch() }
-        .focusedSceneValue(\.focusChatComposer, focusAction)
-        .onChange(of: focusAction.requests) { _, _ in composerFocused = true }
-        .onChange(of: composerFocused) { _, focused in noteComposerFocus(focused) }
-        .onDisappear { noteComposerFocus(false) }
-        .axBranch("Chat")
-    }
-
-    private var mainColumn: some View {
-        VStack(spacing: 0) {
-            header
-            Divider().opacity(0.4)
-            if isSearching {
-                searchBar
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            content
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var presetsColumn: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                Text("Prompts")
-                    .font(DS.Font.heading)
-                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-                    ForEach(presetRows) { preset in
-                        Button(preset.prompt.name) { sendPreset(preset.prompt.instructions) }
-                            .buttonStyle(.plain)
-                            .disabled(presetsDisabled)
-                            .accessibilityIdentifier("chat.preset.\(preset.slug)")
-                            .axLeaf("Chat.Button.Preset.\(preset.slug)")
-                    }
-                }
-                Divider().opacity(0.4)
-                Button("Manage Prompts…") { model.openSettings(route: .prompts) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(DS.Color.accentInk)
-                    .accessibilityIdentifier("chat.manage_prompts")
-                    .axLeaf("Chat.Button.ManagePrompts")
-            }
-            .padding(DS.Spacing.regular)
-        }
+        content
+            .background(DS.Palette.page)
+            .headerBandPage()
+            .task(id: sessionKey) { await rebuildSession() }
+            .task { await refreshUserPrompts() }
+            .onAppear { isSearching = isSearchingPersisted }
+            .onChange(of: isSearching) { _, value in isSearchingPersisted = value }
+            .onChange(of: model.chatSearchRequests) { _, _ in beginSearch() }
+            .focusedSceneValue(\.focusChatComposer, focusAction)
+            .onChange(of: focusAction.requests) { _, _ in composerFocused = true }
+            .onChange(of: composerFocused) { _, focused in noteComposerFocus(focused) }
+            .onDisappear { noteComposerFocus(false) }
+            .axBranch("Chat")
     }
 
     private var presetsDisabled: Bool {
         session == nil || isReplying
     }
 
-    private func sendPreset(_ instructions: String) {
+    private func sendPreset(_ prompt: Prompt) {
         guard !presetsDisabled else { return }
-        send(text: instructions)
+        send(text: prompt.instructions)
     }
 
     private func refreshUserPrompts() async {
@@ -148,43 +94,37 @@ struct ChatPane: View {
             .filter { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
-    private var header: some View {
-        HStack(spacing: 0) {
-            Text("Chat")
-                .font(DS.Font.heading)
-            Spacer()
-            HStack(spacing: 0) {
-                Button(action: toggleSearch) {
-                    Image(systemName: "magnifyingglass")
-                        .font(DS.Font.bodyStrong)
-                        .foregroundStyle(isSearching ? DS.Color.accent : DS.Color.secondaryText)
-                }
-                .buttonStyle(GlyphButtonStyle())
-                .help("Search chat (⌘F)")
-                .accessibilityLabel(isSearching ? "Hide search" : "Search messages")
-                .axLeaf("Header.Button.ToggleSearch")
-
-                Button(role: .destructive) { confirmingClear = true } label: {
-                    Image(systemName: "trash")
-                        .font(DS.Font.bodyStrong)
-                }
-                .buttonStyle(GlyphButtonStyle())
-                .foregroundStyle(DS.Color.secondaryText)
-                .help("Clear conversation")
-                .disabled(displayedHistory.isEmpty || isReplying)
-                .accessibilityLabel("Clear conversation")
-                .axLeaf("Header.Button.Reset")
-                .confirmationDialog("Clear this conversation?", isPresented: $confirmingClear) {
-                    Button("Clear Conversation", role: .destructive) { resetConversation() }
-                        .axLeaf("Header.Button.ConfirmReset")
-                } message: {
-                    Text("The messages can't be brought back.")
-                }
+    private var toolRow: some View {
+        HStack(spacing: DS.Spacing.tight) {
+            Spacer(minLength: 0)
+            Button(action: toggleSearch) {
+                Image(systemName: "magnifyingglass")
+                    .font(DS.Font.bodyStrong)
+                    .foregroundStyle(isSearching ? DS.Color.accentInk : DS.Color.secondaryText)
             }
-            .padding(.vertical, -3)
+            .buttonStyle(GlyphButtonStyle())
+            .help("Search chat (⌘F)")
+            .accessibilityLabel(isSearching ? "Hide search" : "Search messages")
+            .axLeaf("Header.Button.ToggleSearch")
+
+            Button(role: .destructive) { confirmingClear = true } label: {
+                Image(systemName: "trash")
+                    .font(DS.Font.bodyStrong)
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .foregroundStyle(DS.Color.secondaryText)
+            .help("Clear conversation")
+            .disabled(displayedHistory.isEmpty || isReplying)
+            .accessibilityLabel("Clear conversation")
+            .axLeaf("Header.Button.Reset")
+            .confirmationDialog("Clear this conversation?", isPresented: $confirmingClear) {
+                Button("Clear Conversation", role: .destructive) { resetConversation() }
+                    .axLeaf("Header.Button.ConfirmReset")
+            } message: {
+                Text("The messages can't be brought back.")
+            }
         }
-        .padding(.horizontal, DS.Spacing.medium)
-        .padding(.vertical, DS.Spacing.regular)
+        .frame(height: 32)
     }
 
     private var searchBar: some View {
@@ -212,8 +152,6 @@ struct ChatPane: View {
                 }
             }
 
-            ChatSenderChip(selection: $senderFilter)
-
             Button(action: toggleSearch) {
                 Image(systemName: "xmark.circle.fill")
                     .font(DS.Font.heading)
@@ -226,9 +164,8 @@ struct ChatPane: View {
             .accessibilityLabel("Close search")
             .axLeaf("Search.Button.Close")
         }
-        .padding(.horizontal, DS.Spacing.medium)
-        .padding(.vertical, DS.Spacing.small)
-        .background(DS.Color.surface)
+        .padding(.bottom, DS.Spacing.small)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     @ViewBuilder
@@ -238,75 +175,61 @@ struct ChatPane: View {
         } else if session == nil {
             ChatEmpty()
         } else {
-            ChatMessageList(
-                history: displayedHistory,
-                live: liveReply,
-                searchQuery: searchQuery,
-                senderFilter: senderFilter,
-                isSending: isSending,
-                failure: turnError
-            )
-            composer
+            VStack(spacing: 0) {
+                if startsConversation {
+                    emptyConversation
+                } else {
+                    ChatMessageList(
+                        history: displayedHistory,
+                        live: liveReply,
+                        searchQuery: searchQuery,
+                        isSearching: isSearching,
+                        isSending: isSending,
+                        failure: turnError
+                    ) {
+                        VStack(spacing: 0) {
+                            toolRow
+                            if isSearching { searchBar }
+                        }
+                    }
+                }
+                composer
+            }
+        }
+    }
+
+    private var startsConversation: Bool {
+        displayedHistory.isEmpty && liveReply.replyID == nil && !isSending
+    }
+
+    private var emptyConversation: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                TranscriptTitleHeading()
+                if let turnError { ChatTurnFailure(message: turnError) }
+            }
+            .readingColumnFrame(textStep)
+            ChatEmptyState(presets: presetRows, isDisabled: presetsDisabled, onSend: sendPreset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: DS.Spacing.small) {
-            TextField("Ask about this transcript…", text: $input, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.plain)
-                .focused($composerFocused)
-                .axLeaf("Composer.TextField.Input")
-                .padding(.horizontal, DS.Spacing.regular)
-                .padding(.vertical, DS.Spacing.small)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(DS.Color.surfaceElevated)
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .stroke(DS.Color.separator.opacity(0.6), lineWidth: 0.5)
-                )
-                .onSubmit(send)
-                .dropDestination(for: URL.self) { urls, _ in
-                    attachFiles(urls)
-                    return !urls.isEmpty
-                } isTargeted: { targeted in
-                    model.dragOverComposer = targeted
-                }
-
-            if isReplying {
-                Button(action: stopReply) {
-                    composerGlyph("stop.fill", dimmed: false)
-                }
-                .buttonStyle(.plain)
-                .help("Stop the reply")
-                .accessibilityLabel("Stop the reply")
-                .axLeaf("Composer.Button.Stop")
-            } else {
-                Button(action: send) {
-                    composerGlyph("paperplane.fill", dimmed: isSendDisabled)
-                }
-                .buttonStyle(.plain)
-                .disabled(isSendDisabled)
-                .modifier(ChatSendShortcut(composerFocused: composerFocused))
-                .help("Send (⌘↩)")
-                .axLeaf("Composer.Button.Send")
+        ChatComposer(
+            input: $input,
+            presets: presetRows,
+            presetsDisabled: presetsDisabled,
+            isReplying: isReplying,
+            isSendDisabled: isSendDisabled,
+            focused: $composerFocused,
+            onSend: send,
+            onStop: stopReply,
+            onPreset: sendPreset,
+            onDrop: { urls in
+                attachFiles(urls)
+                return !urls.isEmpty
             }
-        }
-        .padding(.horizontal, DS.Spacing.medium)
-        .padding(.bottom, DS.Spacing.medium)
-        .padding(.top, DS.Spacing.small)
-    }
-
-    private func composerGlyph(_ symbol: String, dimmed: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(DS.Font.bodyStrong)
-            .foregroundStyle(DS.Color.onAccent)
-            .frame(width: 32, height: 32)
-            .background(
-                Circle().fill(dimmed ? DS.Color.accentFill.opacity(0.4) : DS.Color.accentFill)
-            )
+        )
     }
 
     private func noteComposerFocus(_ focused: Bool) {
@@ -341,7 +264,6 @@ struct ChatPane: View {
             searchFocused = true
         } else {
             searchQuery = ""
-            senderFilter = .all
             searchFocused = false
         }
     }
@@ -545,16 +467,5 @@ struct ChatPane: View {
                 turnError = FailureText.message(for: error)
             }
         }
-    }
-}
-
-/// ⌘⏎ sends, unless a take is running and the keyboard is elsewhere: then the Recording menu's Stop has it.
-private struct ChatSendShortcut: ViewModifier {
-    let composerFocused: Bool
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        let stops = CommandReturn.stops(takeCanStop: TakeRemote.canEnd(model.recording), composerFocused: composerFocused)
-        content.keyboardShortcut(stops ? nil : CommandReturn.shortcut)
     }
 }

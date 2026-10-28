@@ -26816,6 +26816,39 @@
         }
       }
     },
+    "Ask about this transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi qualcosa sulla trascrizione"
+          }
+        }
+      }
+    },
+    "More Prompts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altri prompt"
+          }
+        }
+      }
+    },
+    "Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia"
+          }
+        }
+      }
+    },
     "No Summary": {
       "extractionState": "manual",
       "localizations": {
@@ -26834,6 +26867,160 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il modello non ha restituito un riassunto."
+          }
+        }
+      }
+    },
+    "Cleanup": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulizia"
+          }
+        }
+      }
+    },
+    "Translate to Italian": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci in italiano"
+          }
+        }
+      }
+    },
+    "Professional tone": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tono professionale"
+          }
+        }
+      }
+    },
+    "Casual": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informale"
+          }
+        }
+      }
+    },
+    "Concise": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conciso"
+          }
+        }
+      }
+    },
+    "Code comment": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commento al codice"
+          }
+        }
+      }
+    },
+    "Split into paragraphs": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividi in paragrafi"
+          }
+        }
+      }
+    },
+    "Highlight key points": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenzia i punti chiave"
+          }
+        }
+      }
+    },
+    "Extract questions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrai le domande"
+          }
+        }
+      }
+    },
+    "Identify emotions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Individua le emozioni"
+          }
+        }
+      }
+    },
+    "Generate FAQ": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genera FAQ"
+          }
+        }
+      }
+    },
+    "Extract statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estrai le statistiche"
+          }
+        }
+      }
+    },
+    "Paraphrase": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parafrasa"
+          }
+        }
+      }
+    },
+    "Create a mind map": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una mappa mentale"
           }
         }
       }

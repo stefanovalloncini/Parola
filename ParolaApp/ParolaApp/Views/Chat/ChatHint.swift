@@ -1,18 +1,74 @@
 import SwiftUI
+import ParolaCore
 
-struct ChatHint: View {
-    @ScaledMetric(relativeTo: .title) private var iconSize: CGFloat = 28
+struct ChatEmptyState: View {
+    let presets: [ChatPreset]
+    let isDisabled: Bool
+    let onSend: (Prompt) -> Void
 
     var body: some View {
-        VStack(spacing: DS.Spacing.small) {
-            Image(systemName: "bubble.left.and.text.bubble.right")
-                .font(.system(size: iconSize, weight: .light))
-                .foregroundStyle(DS.Color.secondaryText)
-            Text("Ask anything about this transcript.")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
+        OpticalCentre {
+            VStack(spacing: DS.Spacing.regular) {
+                Image(systemName: "bubble.left.and.text.bubble.right")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .accessibilityHidden(true)
+                Text("Ask about this transcript")
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.primaryText)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: DS.Spacing.small) { chips }
+                    VStack(spacing: DS.Spacing.small) {
+                        HStack(spacing: DS.Spacing.small) { ForEach(Array(suggestions.prefix(2))) { suggestion($0) } }
+                        HStack(spacing: DS.Spacing.small) {
+                            ForEach(Array(suggestions.dropFirst(2))) { suggestion($0) }
+                            morePrompts
+                        }
+                    }
+                }
+                .padding(.top, DS.Spacing.small)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private var suggestions: [ChatPreset] { ChatPreset.suggested(in: presets) }
+
+    @ViewBuilder
+    private var chips: some View {
+        ForEach(suggestions) { suggestion($0) }
+        morePrompts
+    }
+
+    private func suggestion(_ preset: ChatPreset) -> some View {
+        Chip(
+            verbatimTitle: preset.title,
+            isSelected: false,
+            size: .prominent,
+            style: .subtle,
+            identifier: "chat.suggestion.\(preset.slug)",
+            action: { if !isDisabled { onSend(preset.prompt) } }
+        )
+        .disabled(isDisabled)
+        .axLeaf("Chat.Button.Suggestion.\(preset.slug)")
+    }
+
+    private var morePrompts: some View {
+        Menu {
+            ChatPromptMenuItems(presets: ChatPreset.others(in: presets), isDisabled: isDisabled, onSend: onSend)
+        } label: {
+            HStack(spacing: DS.Spacing.tight) {
+                Text("More Prompts")
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(ChipButtonStyle(isSelected: false, size: .prominent, style: .subtle))
+        .fixedSize()
+        .axLeaf("Chat.Menu.MorePrompts")
     }
 }
 
@@ -54,11 +110,10 @@ struct ChatTurnFailure: View {
 
 struct ChatEmpty: View {
     var body: some View {
-        ContentUnavailableView {
-            Label("No Transcript", systemImage: "bubble.left.and.text.bubble.right")
-        } description: {
-            Text("Open a transcript to start chatting.")
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        EmptyStateView(
+            systemImage: "bubble.left.and.text.bubble.right",
+            title: "No Transcript",
+            message: "Open a transcript to start chatting."
+        )
     }
 }

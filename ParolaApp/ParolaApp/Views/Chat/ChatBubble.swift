@@ -3,52 +3,69 @@ import ParolaCore
 
 struct ChatBubble: View {
     let message: ChatMessage
+    var maxUserWidth: CGFloat = .infinity
 
     var body: some View {
-        HStack(spacing: 0) {
+        Group {
             if message.role == .user {
-                Spacer(minLength: 40)
-                bubble
-                    .background(
-                        RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous)
-                            .fill(DS.Color.accentFill)
-                    )
-                    .foregroundStyle(DS.Color.onAccent)
+                userBubble
             } else {
-                bubble
-                    .background(
-                        RoundedRectangle(cornerRadius: DS.Radius.large, style: .continuous)
-                            .fill(DS.Color.surfaceElevated)
-                    )
-                    .foregroundStyle(DS.Color.primaryText)
-                Spacer(minLength: 40)
+                ChatReplyText(text: shown.isEmpty ? nil : ChatMarkdown.attributed(shown))
             }
         }
-        .padding(.vertical, DS.Spacing.hair)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(message.role == .user ? "You" : "Assistant"): \(Self.displayText(message.text).isEmpty ? "No response" : message.text)")
+        .accessibilityLabel("\(message.role == .user ? "You" : "Assistant"): \(shown.isEmpty ? "No response" : message.text)")
     }
 
-    private var bubble: some View {
-        let shown = Self.displayText(message.text)
-        return Group {
-            if shown.isEmpty {
-                Text("No response")
-                    .italic()
-                    .foregroundStyle(DS.Color.secondaryText)
-            } else {
-                Text(shown)
-                    .textSelection(.enabled)
-            }
+    private var shown: String { Self.displayText(message.text) }
+
+    private var userBubble: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Text(verbatim: shown)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.onAccent)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DS.Spacing.regular)
+                .padding(.vertical, DS.Spacing.small)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous)
+                        .fill(DS.Color.accentFill)
+                )
+                .frame(maxWidth: maxUserWidth, alignment: .trailing)
         }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .frame(maxWidth: 480, alignment: .leading)
     }
 
     static func displayText(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// An assistant's words on the page: no bubble, the reading face one step down, the full column.
+struct ChatReplyText: View {
+    let text: AttributedString?
+    @Environment(\.transcriptTextStep) private var textStep
+    @Environment(\.serifTranscript) private var serif
+
+    var body: some View {
+        let step = TranscriptTextStep(textStep.value - 1)
+        Group {
+            if let text {
+                Text(text)
+                    .font(DS.Font.transcript(step: step, serif: serif))
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineSpacing(step.leading)
+                    .textSelection(.enabled)
+            } else {
+                Text("No response")
+                    .font(DS.Font.transcript(step: step, serif: serif))
+                    .italic()
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
