@@ -138,7 +138,7 @@ struct ShortcutsWindow: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: DS.Spacing.medium) {
                 ForEach(ShortcutCatalog.sections(
                     features: model.features, exportPreset: model.exportPresets.first, systemWide: model.systemWideShortcutEntries()
                 )) { section in
@@ -151,22 +151,21 @@ struct ShortcutsWindow: View {
     }
 
     private func sectionView(_ section: ShortcutCatalog.Section) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(section.title.uppercased())
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.secondaryText)
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+            SectionCaption(Text(verbatim: section.title))
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 ForEach(section.entries) { entry in
                     HStack {
                         Text(entry.label)
                             .font(DS.Font.body)
                         Spacer()
                         Text(entry.keys)
-                            .font(DS.Font.mono)
+                            .font(DS.Font.secondary)
+                            .foregroundStyle(DS.Color.secondaryText)
                             .padding(.horizontal, DS.Spacing.small)
                             .padding(.vertical, DS.Spacing.hair)
                             .background(
-                                RoundedRectangle(cornerRadius: DS.Radius.small)
+                                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
                                     .fill(DS.Palette.subtleFill)
                             )
                     }

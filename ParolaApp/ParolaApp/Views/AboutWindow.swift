@@ -27,18 +27,18 @@ struct AboutInfoView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 44
 
     var body: some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 14) {
+        VStack(spacing: DS.Spacing.medium) {
+            HStack(spacing: DS.Spacing.medium) {
                 Image(systemName: "waveform")
                     .font(.system(size: iconSize, weight: .regular))
                     .foregroundStyle(DS.Color.accent)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("Parola")
                         .font(DS.Font.title)
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.snug) {
                         Text("Version \(AboutInfo.versionString)")
-                            .font(DS.Font.secondary)
+                            .font(DS.Font.secondaryDigits)
                             .foregroundStyle(DS.Color.secondaryText)
                         if let channel = AboutInfo.channelLabel {
                             Text(channel)
@@ -106,7 +106,7 @@ struct AboutCredits: View {
     let rows: [AboutCredit]
 
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: DS.Spacing.small, verticalSpacing: DS.Spacing.small) {
             ForEach(rows) { row in
                 GridRow {
                     Text(row.title)
@@ -131,9 +131,9 @@ struct AboutWindow: View {
     @State private var copiedVersion = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: DS.Spacing.medium) {
             AboutInfoView()
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.small) {
                 Button("Acknowledgements…") { openWindow(id: AcknowledgementsWindowScene.id) }
                     .axLeaf("Button.Acknowledgements")
                 Button("Open Repository") {

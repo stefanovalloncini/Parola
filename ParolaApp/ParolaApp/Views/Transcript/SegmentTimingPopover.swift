@@ -11,10 +11,9 @@ struct SegmentTimingPopover: View {
 
     var body: some View {
         @Bindable var model = model
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
             HStack {
-                Text("Timing")
-                    .font(DS.Font.bodyStrong)
+                SectionCaption("Timing")
                 Spacer()
                 Picker("", selection: $model.subtitleFPS) {
                     ForEach(Self.fpsOptions, id: \.self) { fps in
@@ -48,7 +47,7 @@ struct SegmentTimingPopover: View {
     }
 
     private func timingRow(_ bound: Bound, value: Double, nudge: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.small) {
             Text(bound.rawValue)
                 .font(DS.Font.bodyStrong)
                 .foregroundStyle(DS.Color.secondaryText)
@@ -56,7 +55,7 @@ struct SegmentTimingPopover: View {
             nudgeButton(bound, by: -1, systemName: "minus", help: "−1 frame", label: bound.minusLabel) { nudge(-1) }
                 .axLeaf("Timing.Button.Nudge.\(bound.rawValue).minus")
             Text(Self.format(value))
-                .font(DS.Font.mono)
+                .font(DS.Font.bodyDigits)
                 .frame(maxWidth: .infinity)
             nudgeButton(bound, by: 1, systemName: "plus", help: "+1 frame", label: bound.plusLabel) { nudge(1) }
                 .axLeaf("Timing.Button.Nudge.\(bound.rawValue).plus")
@@ -77,7 +76,7 @@ struct SegmentTimingPopover: View {
                 .font(DS.Font.bodyStrong)
                 .frame(width: 26, height: 22)
                 .background(
-                    RoundedRectangle(cornerRadius: DS.Radius.small)
+                    RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
                         .fill(Color.primary.opacity(0.08))
                 )
                 .contentShape(Rectangle())
