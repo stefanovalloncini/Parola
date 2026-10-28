@@ -26342,6 +26342,105 @@
         }
       }
     },
+    "Parola can't open these files": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non può aprire questi file"
+          }
+        }
+      }
+    },
+    "Drop audio, video, subtitle or Parola project files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina file audio, video, sottotitoli o progetti di Parola."
+          }
+        }
+      }
+    },
+    "%lld to transcribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld da trascrivere"
+          }
+        }
+      }
+    },
+    "1 subtitle file to import": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file di sottotitoli da importare"
+          }
+        }
+      }
+    },
+    "%lld subtitle files to import": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file di sottotitoli da importare"
+          }
+        }
+      }
+    },
+    "1 project to open": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 progetto da aprire"
+          }
+        }
+      }
+    },
+    "%lld projects to open": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld progetti da aprire"
+          }
+        }
+      }
+    },
+    "1 link to transcribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 link da trascrivere"
+          }
+        }
+      }
+    },
+    "%lld links to transcribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld link da trascrivere"
+          }
+        }
+      }
+    },
     "Copy All": {
       "extractionState": "manual",
       "localizations": {

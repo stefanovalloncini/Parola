@@ -84,6 +84,28 @@ enum DroppedFiles {
             links + media + subtitles + projects
         }
 
+        /// What becomes of each part of a mixed drop, "3 to transcribe · 1 subtitle file to import"; nil when nothing but media came.
+        var mixSummary: String? {
+            guard !media.isEmpty, !(subtitles.isEmpty && projects.isEmpty && links.isEmpty) else { return nil }
+            var parts = [String(localized: "\(media.count) to transcribe")]
+            if !subtitles.isEmpty {
+                parts.append(subtitles.count == 1
+                    ? String(localized: "1 subtitle file to import")
+                    : String(localized: "\(subtitles.count) subtitle files to import"))
+            }
+            if !projects.isEmpty {
+                parts.append(projects.count == 1
+                    ? String(localized: "1 project to open")
+                    : String(localized: "\(projects.count) projects to open"))
+            }
+            if !links.isEmpty {
+                parts.append(links.count == 1
+                    ? String(localized: "1 link to transcribe")
+                    : String(localized: "\(links.count) links to transcribe"))
+            }
+            return parts.joined(separator: " · ")
+        }
+
         var kind: Kind {
             if isEmpty { return .unsupported }
             if !media.isEmpty {

@@ -2,53 +2,63 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// While a drag is over the window, the whole window becomes the two things a file can be:
-/// transcribed now, or parked in the queue. Attach it to the window root so the sidebar
-/// answers a drag too.
+/// While a drag is over the window, the content area becomes the two things a file can be:
+/// transcribed now, or parked in the queue. This modifier sits on the window root, so a drop
+/// lands wherever it is let go; the cards are drawn by `DropOverlay` over the content column only.
 struct SplitDropZone: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var height: CGFloat = 0
+    @State private var column: CGRect = .zero
+    @State private var mix: String?
+
+    static let space = "splitDropRoot"
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .overlay {
-                ZStack {
-                    if model.dropZonePlan != .none {
-                        SplitDropOverlay(plan: model.dropZonePlan, highlight: model.dropHighlight)
-                            .transition(.opacity)
-                    }
-                }
-                .allowsHitTesting(false)
-                .animation(transition, value: model.dropDragPayload)
-                .animation(transition, value: model.dropHighlight)
-            }
-            .onDrop(of: DragPasteboard.dropTypes, delegate: SplitDropDelegate(model: model, height: height))
+            .coordinateSpace(name: Self.space)
+            .onPreferenceChange(DropColumnKey.self) { column = $0 }
+            .environment(\.dropMixSummary, mix)
+            .onDrop(of: DragPasteboard.dropTypes, delegate: SplitDropDelegate(model: model, column: column) { mix = $0 })
     }
+}
 
-    private var transition: Animation? {
-        reduceMotion ? nil : .easeOut(duration: 0.12)
+private struct DropColumnKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
     }
+}
+
+private extension EnvironmentValues {
+    @Entry var dropMixSummary: String?
 }
 
 struct SplitDropDelegate: DropDelegate {
     let model: AppModel
-    let height: CGFloat
+    /// The content column's frame in the window root's space: the cards sit in it, so its middle splits the halves.
+    let column: CGRect
+    /// What happens to the rest of a mixed drop, told when a drag arrives and cleared when it leaves.
+    var onMix: (String?) -> Void = { _ in }
 
     func validateDrop(info: DropInfo) -> Bool {
         guard !info.hasItemsConforming(to: [.parolaRowDrag]) else { return false }
         if model.dropDragPayload == nil {
-            model.dropDragPayload = Self.payload(on: NSPasteboard(name: .drag))
+            let intake = Self.intake(on: NSPasteboard(name: .drag))
+            model.dropDragPayload = intake.kind
+            onMix(intake.mix)
         }
         guard model.dropZonePlan != .none else {
-            let onlySkippedFiles = model.dropDragPayload == .unsupported && !model.dragOverComposer
-            model.dropDragPayload = nil
             let pasteboard = NSPasteboard(name: .drag)
             let urls = DragPasteboard.urls(on: pasteboard)
             if urls.isEmpty { DragPasteboard.logUnreadable(pasteboard) }
-            // Files Parola skips still drop, with no zones, so the notice can say why.
-            return onlySkippedFiles && urls.contains(where: \.isFileURL)
+            // Files Parola can't open keep the drag alive, so the card can say so; dropUpdated refuses them.
+            let skipsFiles = model.dropShowsUnsupported && urls.contains(where: \.isFileURL)
+            if !skipsFiles {
+                model.dropDragPayload = nil
+                onMix(nil)
+            }
+            return skipsFiles
         }
         return true
     }
@@ -58,6 +68,7 @@ struct SplitDropDelegate: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
+        if model.dropShowsUnsupported { return DropProposal(operation: .forbidden) }
         let target = half(at: info.location)
         if model.dropHighlight != target { model.dropHighlight = target }
         return DropProposal(operation: .copy)
@@ -66,12 +77,14 @@ struct SplitDropDelegate: DropDelegate {
     func dropExited(info: DropInfo) {
         model.dropDragPayload = nil
         model.dropHighlight = nil
+        onMix(nil)
     }
 
     func performDrop(info: DropInfo) -> Bool {
         let target = half(at: info.location)
         model.dropDragPayload = nil
         model.dropHighlight = nil
+        onMix(nil)
         let pasteboard = NSPasteboard(name: .drag)
         let urls = DragPasteboard.urls(on: pasteboard)
         if !urls.isEmpty {
@@ -87,7 +100,7 @@ struct SplitDropDelegate: DropDelegate {
     private func half(at location: CGPoint) -> AppModel.DropHalf {
         switch model.dropZonePlan {
         case .split:
-            return location.y < height / 2 ? .now : .queue
+            return location.y < column.midY ? .now : .queue
         case .queueOnly:
             return .queue
         default:
@@ -98,122 +111,123 @@ struct SplitDropDelegate: DropDelegate {
     /// The drag pasteboard is readable straight through, which keeps the payload synchronous —
     /// item providers only hand a URL back asynchronously, long after the zones must be drawn.
     static func payload(on pasteboard: NSPasteboard) -> DroppedFiles.Kind? {
-        guard !RowDrag.isFromThisApp(pasteboard) else { return nil }
+        intake(on: pasteboard).kind
+    }
+
+    static func intake(on pasteboard: NSPasteboard) -> (kind: DroppedFiles.Kind?, mix: String?) {
+        guard !RowDrag.isFromThisApp(pasteboard) else { return (nil, nil) }
         let urls = DragPasteboard.urls(on: pasteboard)
-        guard urls.isEmpty else { return DroppedFiles.classify(urls, folders: .shallow).kind }
+        guard urls.isEmpty else {
+            let files = DroppedFiles.classify(urls, folders: .shallow)
+            return (files.kind, files.mixSummary)
+        }
         let promised = DragPasteboard.mediaPromises(on: pasteboard).count
-        return promised > 0 ? .media(count: promised) : .unsupported
+        return (promised > 0 ? .media(count: promised) : .unsupported, nil)
     }
 }
 
-private struct SplitDropOverlay: View {
+/// Draws the drop cards over the content column, and reports where that column is.
+struct DropOverlay: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dropMixSummary) private var mix
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: DropColumnKey.self, value: proxy.frame(in: .named(SplitDropZone.space)))
+                }
+            }
+            .overlay {
+                ZStack {
+                    if model.dropZonePlan != .none || model.dropShowsUnsupported {
+                        DropCards(plan: model.dropZonePlan, unsupported: model.dropShowsUnsupported, highlight: model.dropHighlight, mix: mix)
+                            .transition(.opacity)
+                    }
+                }
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.dropDragPayload)
+            }
+    }
+}
+
+private struct DropCards: View {
     let plan: DroppedFiles.ZonePlan
+    let unsupported: Bool
     let highlight: AppModel.DropHalf?
+    let mix: String?
+
+    private static let maxCardWidth: CGFloat = 640
 
     var body: some View {
-        ZStack {
-            DS.Palette.canvas
-                .ignoresSafeArea()
-            VStack(spacing: DS.Spacing.small) {
-                header
-                zones
+        GeometryReader { proxy in
+            let width = min(proxy.size.width - 2 * DS.Spacing.large, Self.maxCardWidth)
+            ZStack {
+                Rectangle().fill(.regularMaterial)
+                if unsupported {
+                    unsupportedCard.frame(width: width, height: 200)
+                } else if case .split = plan {
+                    VStack(spacing: 0) {
+                        transcribeCard.frame(width: width, height: 200).counted(countLabel)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        queueCard.frame(width: width, height: 200)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    singleCard.frame(width: width, height: 260).counted(countLabel)
+                }
             }
-            .frame(maxWidth: isSingleZone ? Self.singleZoneSide.width : .infinity,
-                   maxHeight: isSingleZone ? Self.singleZoneSide.height : .infinity)
-            .padding(.horizontal, isSingleZone ? DS.Spacing.xlarge * 2 : DS.Spacing.medium)
-            .padding(.vertical, isSingleZone ? DS.Spacing.xlarge : DS.Spacing.medium)
         }
         .axBranch("SplitDrop")
     }
 
     @ViewBuilder
-    private var header: some View {
-        if let countLabel {
-            Text(countLabel)
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Color.secondaryText)
-                .frame(maxWidth: .infinity)
-        }
-    }
-
-    @ViewBuilder
-    private var zones: some View {
+    private var singleCard: some View {
         switch plan {
-        case .split:
-            VStack(spacing: DS.Spacing.small) {
-                transcribeZone
-                queueZone
-            }
-        case .transcribeOnly:
-            DropZonePanel(
-                systemImage: "waveform",
-                title: "Drop to Transcribe",
-                subtitle: "Starts right away",
-                isHot: highlight == .now
-            )
-            .axLeaf("SplitDrop.Zone.Now")
         case .queueOnly:
-            queueZone
+            queueCard
         case .importSubtitles:
-            DropZonePanel(
-                systemImage: "captions.bubble",
-                title: "Import Subtitles",
-                subtitle: "Open them as a transcript",
-                isHot: highlight == .now
-            )
-            .axLeaf("SplitDrop.Zone.Now")
+            card("captions.bubble", "Import Subtitles", Text("Open them as a transcript"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
         case .openProjects:
-            DropZonePanel(
-                systemImage: "doc.richtext",
-                title: "Open Project",
-                subtitle: "Load the saved transcript",
-                isHot: highlight == .now
-            )
-            .axLeaf("SplitDrop.Zone.Now")
+            card("doc.richtext", "Open Project", Text("Load the saved transcript"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
         case .transcribeLink:
-            DropZonePanel(
-                systemImage: "link",
-                title: "Transcribe Link",
-                subtitle: "Downloads the audio first",
-                isHot: highlight == .now
-            )
-            .axLeaf("SplitDrop.Zone.Now")
-        case .none:
-            EmptyView()
+            card("link", "Transcribe Link", Text("Downloads the audio first"), hot: highlight == .now, id: "SplitDrop.Zone.Now")
+        default:
+            card("waveform", "Drop to Transcribe", transcribeSubtitle, hot: highlight == .now, id: "SplitDrop.Zone.Now")
         }
     }
 
-    private var transcribeZone: some View {
-        DropZonePanel(
-            systemImage: "waveform",
-            title: "Transcribe Now",
-            subtitle: "Starts right away",
-            isHot: highlight == .now
-        )
-        .axLeaf("SplitDrop.Zone.Now")
+    private var transcribeCard: some View {
+        card("waveform", "Transcribe Now", transcribeSubtitle, hot: highlight == .now, dimmed: highlight == .queue, id: "SplitDrop.Zone.Now")
     }
 
-    private var queueZone: some View {
-        DropZonePanel(
-            systemImage: "list.bullet.indent",
-            title: "Add to Queue",
-            subtitle: queueSubtitle,
-            isHot: highlight == .queue
-        )
-        .axLeaf("SplitDrop.Zone.Queue")
+    private var queueCard: some View {
+        card("list.bullet.indent", "Add to Queue", queueSubtitle, hot: highlight == .queue, dimmed: highlight == .now && isSplit, id: "SplitDrop.Zone.Queue")
     }
 
-    private var queueSubtitle: LocalizedStringKey {
-        if case .queueOnly = plan { return "Starts when the current job finishes" }
-        return "Transcribe later"
+    private var unsupportedCard: some View {
+        card("nosign", "Parola can't open these files", Text("Drop audio, video, subtitle or Parola project files."), hot: false, id: "SplitDrop.Zone.Unsupported")
     }
 
-    // A lone zone stops growing here: stretched over a 1600 pt window it reads as a wash, not a target.
-    private static let singleZoneSide = CGSize(width: 620, height: 380)
+    private var isSplit: Bool {
+        if case .split = plan { return true }
+        return false
+    }
 
-    private var isSingleZone: Bool {
-        if case .split = plan { return false }
-        return true
+    private var transcribeSubtitle: Text {
+        if let mix { return Text(verbatim: mix) }
+        return Text("Starts right away")
+    }
+
+    private var queueSubtitle: Text {
+        if case .queueOnly = plan { return Text("Starts when the current job finishes") }
+        return Text("Transcribe later")
+    }
+
+    private func card(_ symbol: String, _ title: LocalizedStringKey, _ subtitle: Text, hot: Bool, dimmed: Bool = false, id: String) -> some View {
+        DropCard(symbol: symbol, title: title, subtitle: subtitle, isHot: hot, isDimmed: dimmed)
+            .axLeaf(id)
     }
 
     private var count: Int? {
@@ -233,34 +247,60 @@ private struct SplitDropOverlay: View {
     }
 }
 
-private struct DropZonePanel: View {
-    let systemImage: String
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-    let isHot: Bool
+private extension View {
+    /// A quiet line over the card, so the card itself stays centred.
+    func counted(_ label: LocalizedStringKey?) -> some View {
+        overlay(alignment: .top) {
+            if let label {
+                HStack(spacing: DS.Spacing.snug) {
+                    Image(systemName: "doc.on.doc").font(.system(size: 12))
+                    Text(label).font(DS.Font.caption)
+                }
+                .foregroundStyle(.secondary)
+                .offset(y: -DS.Spacing.xlarge + DS.Spacing.snug)
+            }
+        }
+    }
+}
 
-    @ScaledMetric(relativeTo: .title) private var iconSize: CGFloat = 30
+private struct DropCard: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let subtitle: Text
+    let isHot: Bool
+    let isDimmed: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .title) private var iconSize: CGFloat = 28
+
+    private static let shape = RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
 
     var body: some View {
         VStack(spacing: DS.Spacing.small) {
-            Image(systemName: systemImage)
+            Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .regular))
-                .foregroundStyle(isHot ? DS.Color.onAccent : DS.Color.accent)
+                .foregroundStyle(isHot ? DS.Color.accentInk : DS.Color.secondaryText)
+                .symbolEffect(.bounce, value: reduceMotion ? false : isHot)
             Text(title)
                 .font(DS.Font.heading)
-                .foregroundStyle(isHot ? DS.Color.onAccent : DS.Color.primaryText)
-            Text(subtitle)
+                .foregroundStyle(DS.Color.primaryText)
+            subtitle
                 .font(DS.Font.body)
-                .foregroundStyle(isHot ? DS.Color.onAccent.opacity(0.8) : DS.Color.secondaryText)
+                .foregroundStyle(DS.Color.secondaryText)
+                .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, DS.Spacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .fill(isHot ? DS.Color.accentFill : DS.Color.surfaceElevated)
-        )
+        .background(Self.shape.fill(isHot ? DS.Color.selectionWash : DS.Color.surfaceElevated))
         .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
-                .strokeBorder(DS.Color.accent, style: StrokeStyle(lineWidth: 2, dash: isHot ? [] : [6, 6]))
+            Self.shape.strokeBorder(
+                isHot ? DS.Color.accent : DS.Palette.divider,
+                style: isHot ? StrokeStyle(lineWidth: 2) : StrokeStyle(lineWidth: 1.5, dash: [6, 5])
+            )
         )
+        .scaleEffect(isHot && !reduceMotion ? 1.015 : 1)
+        .opacity(isDimmed ? 0.55 : 1)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isHot)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isDimmed)
     }
 }

@@ -42,6 +42,7 @@ struct ContentView: View {
             ContentRoutes()
                 .scrollEdgeEffectStyle(.hard, for: .top)
                 .headerBand()
+                .modifier(DropOverlay())
                 .toolbar { ContentToolbar() }
                 .background(ToolbarFitProbe())
         }

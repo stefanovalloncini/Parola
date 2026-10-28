@@ -20,6 +20,9 @@ extension AppModel {
         )
     }
 
+    /// A drag of files Parola can't open: the overlay says so, and the drop is refused.
+    var dropShowsUnsupported: Bool { dropDragPayload == .unsupported && !dragOverComposer }
+
     /// Above this many files from one drop, nothing is queued until the user says so.
     static let largeDropLimit = 200
 
