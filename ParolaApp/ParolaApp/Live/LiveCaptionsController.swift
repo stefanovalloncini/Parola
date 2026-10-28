@@ -221,7 +221,7 @@ final class LiveCaptionsController {
     private func settleTranslation() async {
         guard let translator = lineTranslator else { return }
         lineTranslator = nil
-        let finished = await AsyncTimeout.run(.seconds(2)) { await translator.finish() }
+        let finished: Void? = await AsyncTimeout.run(.seconds(2)) { await translator.finish() }
         if finished == nil { translator.cancel() }
     }
 

@@ -97,7 +97,7 @@ struct ShortcutCatalogTests {
         for match in text.matches(of: pattern) {
             let key: String
             if let char = match.output.char {
-                key = char.uppercased()
+                key = char == "-" ? "−" : char.uppercased()
             } else if let named = match.output.named, let glyph = glyphs[String(named)] {
                 key = glyph
             } else {
