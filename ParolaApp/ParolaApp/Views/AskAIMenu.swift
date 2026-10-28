@@ -93,7 +93,7 @@ struct AskAIItems: View {
                     .axLeaf("Toolbar.Transcript.MenuItem.ManagePrompts")
             }
         }
-        .labelStyle(.titleAndIcon)
+        .menuIcons()
     }
 
     private var chaptersTitle: String {

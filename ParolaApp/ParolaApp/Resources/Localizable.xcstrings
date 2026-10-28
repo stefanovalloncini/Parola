@@ -441,6 +441,17 @@
         }
       }
     },
+    "Reading options": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opzioni di lettura"
+          }
+        }
+      }
+    },
     "%@ refused the download (HTTP %lld).": {
       "extractionState": "manual",
       "localizations": {

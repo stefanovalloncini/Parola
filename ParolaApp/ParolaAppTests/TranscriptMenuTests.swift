@@ -177,7 +177,8 @@ struct TranscriptMenuTests {
     @Test("the transcript view says things in plain words: no QC, no Re-Extract, no Engine, no chars")
     func plainWordsForJargon() throws {
         let format = try source("Views/Transcript/TranscriptToolbar")
-        #expect(format.contains(#"Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)"#))
+        #expect(format.contains("$model.showSubtitleQC"))
+        #expect(format.contains(#"Label("Subtitle Warnings""#))
         #expect(!format.contains("Subtitle QC"))
         let info = try source("Views/Transcript/TranscriptDetails")
         #expect(!info.contains(#"label: "Engine""#))

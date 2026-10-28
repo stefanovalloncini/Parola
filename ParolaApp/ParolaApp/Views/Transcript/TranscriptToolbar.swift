@@ -18,7 +18,7 @@ struct TranscriptLeadingItems: ToolbarContent {
     }
 }
 
-/// The document's own controls, one glass group before Record; a narrow detail column folds them into More.
+/// The document's own controls as one glass capsule before Record, the read split leading; a narrow detail column folds them into More.
 struct TranscriptActionItems: ToolbarContent {
     @Environment(AppModel.self) private var model
 
@@ -26,13 +26,13 @@ struct TranscriptActionItems: ToolbarContent {
         let _ = BodyProbe.hit("TranscriptActionItems", model)
         let fit = model.toolbarFit.tier
         ToolbarItemGroup(placement: .primaryAction) {
-            if !fit.foldsFormat {
-                TranscriptFormatMenu()
-            }
             if model.readingIsOfShownEntry {
                 NowReadingControl(layout: model.nowReadingLayout)
             } else {
                 ReadAloudButton(source: model.transcriptPaneMode)
+            }
+            if !fit.foldsFormat {
+                TranscriptFormatMenu()
             }
             if fit.foldsAskAndShare {
                 TranscriptMoreMenu(includesFormat: fit.foldsFormat)
@@ -55,35 +55,44 @@ struct TranscriptMoreMenu: View {
 
     var body: some View {
         Menu {
-            if includesFormat {
-                Menu("Format") {
-                    TranscriptFormatItems()
+            Group {
+                if includesFormat {
+                    Menu {
+                        TranscriptFormatItems()
+                    } label: {
+                        Label("Format", systemImage: "textformat")
+                    }
+                    .disabled(model.transcriptPaneMode != .transcript)
+                    .axLeaf("Toolbar.Transcript.Menu.Format")
                 }
-                .disabled(model.transcriptPaneMode != .transcript)
-                .axLeaf("Toolbar.Transcript.Menu.Format")
-            }
-            if model.features.isEnabled(.ai) {
-                Menu("Ask AI") {
-                    AskAIItems(userPrompts: userPrompts)
-                        // The toolbar keeps this view alive, so .task runs once; re-read on every open.
-                        .onAppear {
-                            Task { userPrompts = await model.promptLibrary.userPrompts }
-                            model.refreshAIAvailability()
-                        }
+                if model.features.isEnabled(.ai) {
+                    Menu {
+                        AskAIItems(userPrompts: userPrompts)
+                            // The toolbar keeps this view alive, so .task runs once; re-read on every open.
+                            .onAppear {
+                                Task { userPrompts = await model.promptLibrary.userPrompts }
+                                model.refreshAIAvailability()
+                            }
+                    } label: {
+                        Label("Ask AI", systemImage: "sparkles")
+                    }
+                    .modifier(AskAIMenuHelp(
+                        isRunning: model.isRunningPrompt,
+                        unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
+                    ))
+                    .axLeaf("Toolbar.Transcript.Menu.AskAI")
                 }
-                .modifier(AskAIMenuHelp(
-                    isRunning: model.isRunningPrompt,
-                    unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
-                ))
-                .axLeaf("Toolbar.Transcript.Menu.AskAI")
+                Menu {
+                    TranscriptShareItems()
+                } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .disabled(!model.hasTranscript)
+                .axLeaf("Toolbar.Transcript.Menu.Share")
             }
-            Menu("Share") {
-                TranscriptShareItems()
-            }
-            .disabled(!model.hasTranscript)
-            .axLeaf("Toolbar.Transcript.Menu.Share")
+            .menuIcons()
         } label: {
-            Label("More", systemImage: "ellipsis.circle")
+            Label("More", systemImage: "ellipsis")
         }
         .menuIndicator(.hidden)
         .help("More")
@@ -169,25 +178,28 @@ struct TranscriptFormatItems: View {
 
     var body: some View {
         @Bindable var model = model
-        Picker("Layout", selection: layoutBinding) {
-            Text("Paragraphs").tag(TranscriptDisplayMode.transcript)
-            Text("Segments").tag(TranscriptDisplayMode.segments)
+        Group {
+            Picker("Layout", selection: layoutBinding) {
+                Text("Paragraphs").tag(TranscriptDisplayMode.transcript)
+                Text("Segments").tag(TranscriptDisplayMode.segments)
+            }
+            .pickerStyle(.inline)
+            .axLeaf("Toolbar.Transcript.Picker.Layout")
+            Divider()
+            Toggle(isOn: $model.translationSideBySide) { Label("Show Translations Side by Side", systemImage: "rectangle.split.2x1") }
+                .disabled(!model.hasTranslation)
+                .axLeaf("Toolbar.Transcript.MenuItem.TranslationSideBySide")
+            Toggle(isOn: $model.transcriptCompact) { Label("Compact Text", systemImage: "arrow.down.right.and.arrow.up.left") }
+                .disabled(!model.compactTextApplies)
+                .axLeaf("Toolbar.Transcript.MenuItem.CompactText")
+            Toggle(isOn: $model.favoritesOnly) { Label("Show Favorites Only", systemImage: "star") }
+                .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)
+                .axLeaf("Toolbar.Transcript.MenuItem.FavoritesOnly")
+            Toggle(isOn: $model.showSubtitleQC) { Label("Subtitle Warnings", systemImage: "exclamationmark.triangle") }
+                .disabled(model.transcriptDisplayMode != .segments)
+                .axLeaf("Toolbar.Transcript.MenuItem.SubtitleWarnings")
         }
-        .pickerStyle(.inline)
-        .axLeaf("Toolbar.Transcript.Picker.Layout")
-        Divider()
-        Toggle("Show Translations Side by Side", isOn: $model.translationSideBySide)
-            .disabled(!model.hasTranslation)
-            .axLeaf("Toolbar.Transcript.MenuItem.TranslationSideBySide")
-        Toggle("Compact Text", isOn: $model.transcriptCompact)
-            .disabled(!model.compactTextApplies)
-            .axLeaf("Toolbar.Transcript.MenuItem.CompactText")
-        Toggle("Show Favorites Only", isOn: $model.favoritesOnly)
-            .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)
-            .axLeaf("Toolbar.Transcript.MenuItem.FavoritesOnly")
-        Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)
-            .disabled(model.transcriptDisplayMode != .segments)
-            .axLeaf("Toolbar.Transcript.MenuItem.SubtitleWarnings")
+        .menuIcons()
     }
 
     private var layoutBinding: Binding<TranscriptDisplayMode> {
@@ -219,47 +231,52 @@ struct TranscriptShareItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Export…") { model.openExportSheet() }
-            .axLeaf("Toolbar.Transcript.MenuItem.Export")
-        Menu("Export As") {
-            ForEach(model.exportPresets) { preset in
-                Button { model.exportWithPreset(preset.id) } label: {
-                    ExportPresetChecks.label(preset)
+        Group {
+            Button { model.openExportSheet() } label: { Label("Export…", systemImage: "arrow.up.doc") }
+                .axLeaf("Toolbar.Transcript.MenuItem.Export")
+            Menu {
+                ForEach(model.exportPresets) { preset in
+                    Button { model.exportWithPreset(preset.id) } label: {
+                        ExportPresetChecks.label(preset)
+                    }
                 }
+            } label: {
+                Label("Export As", systemImage: "doc.badge.ellipsis")
             }
+            Divider()
+            Button { Task { await model.copyTranscript() } } label: { Label("Copy Transcript", systemImage: "doc.on.doc") }
+                .axLeaf("Toolbar.Transcript.MenuItem.CopyTranscript")
+            Button {
+                model.copyTranscriptToPasteboard(withTimestamps: true, pasteboard: .general)
+            } label: {
+                Label("Copy with Timestamps", systemImage: "clock")
+            }
+            Divider()
+            Button { model.shareTranscriptAsTextFile() } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+            Button { model.shareTranscriptViaMail() } label: { Label("Send via Mail…", systemImage: "envelope") }
+            Button { model.printTranscript() } label: { Label("Print Transcript…", systemImage: "printer") }
         }
-        Divider()
-        Button("Copy Transcript") { Task { await model.copyTranscript() } }
-            .axLeaf("Toolbar.Transcript.MenuItem.CopyTranscript")
-        Button("Copy with Timestamps") {
-            model.copyTranscriptToPasteboard(withTimestamps: true, pasteboard: .general)
-        }
-        Divider()
-        Button("Share…") { model.shareTranscriptAsTextFile() }
-        Button("Send via Mail…") { model.shareTranscriptViaMail() }
-        Button("Print Transcript…") { model.printTranscript() }
+        .menuIcons()
     }
 }
 
 /// The toolbar's twin of View ▸ Show Inspector, so a hidden inspector always has a way back.
 struct InspectorToolbarToggle: View {
     @Environment(AppModel.self) private var model
+    // The preference lives in defaults; reading it here is what redraws the title when it flips.
     @AppStorage(InspectorVisibility.preferenceKey, store: DefaultsStore.current) private var preference = true
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
     private var forcedAtNarrowWidth = false
 
     var body: some View {
-        let title = InspectorVisibility.commandTitle(
-            showing: InspectorVisibility.isVisible(
-                preference: preference, forcedAtNarrowWidth: forcedAtNarrowWidth, isNarrow: model.transcriptPaneIsNarrow
-            )
-        )
-        Button {
-            InspectorVisibility.toggle(in: DefaultsStore.current, isNarrow: model.transcriptPaneIsNarrow)
-        } label: {
-            Label(title, systemImage: "sidebar.trailing")
+        let _ = (preference, forcedAtNarrowWidth)
+        if let inspector = model.routeInspector {
+            let title = InspectorVisibility.commandTitle(showing: inspector.isShown)
+            Button(action: inspector.toggle) {
+                Label(title, systemImage: "sidebar.trailing")
+            }
+            .help(title)
+            .axLeaf("Toolbar.Transcript.Button.Inspector")
         }
-        .help(title)
-        .axLeaf("Toolbar.Transcript.Button.Inspector")
     }
 }

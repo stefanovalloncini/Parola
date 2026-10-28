@@ -26,7 +26,8 @@ struct ContentToolbar: ToolbarContent {
             }
             .keepsOutOfOverflow()
         }
-        if RecordControl.primarySource(features: model.features) != nil {
+        let hasRecord = RecordControl.primarySource(features: model.features) != nil
+        if hasRecord {
             // Its own item with no shared glass behind it: Record and the capsule each wear their own.
             ToolbarItem(placement: .primaryAction) {
                 RecordControl()
@@ -35,12 +36,15 @@ struct ContentToolbar: ToolbarContent {
             .keepsOutOfOverflow()
         }
         if !model.transcriptToolbarShows || model.toolbarFit.tier.showsNewButton {
+            if hasRecord {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
             ToolbarItem(placement: .primaryAction) {
                 newMenu
             }
             .foldsFirst()
         }
-        if model.transcriptToolbarShows {
+        if model.routeInspector != nil {
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
                 InspectorToolbarToggle()
@@ -85,7 +89,6 @@ enum NewMenuCommand {
 struct NewMenuItems: View {
     @Environment(AppModel.self) private var model
 
-    /// Menus drop a Label's icon unless told otherwise; the toolbar button keeps its plain plus.
     var body: some View {
         Group {
             Button { model.presentOpenPanel() } label: { NewMenuCommand.openFiles.label }
@@ -100,7 +103,7 @@ struct NewMenuItems: View {
                     .axLeaf("Toolbar.MenuItem.NewBatch")
             }
         }
-        .labelStyle(.titleAndIcon)
+        .menuIcons()
     }
 }
 

@@ -48,3 +48,31 @@ extension AppModel {
         inspectorReveal = section
     }
 }
+
+/// A page's inspector as the toolbar sees it: whether it shows, and how to flip it.
+struct RouteInspector {
+    let isShown: Bool
+    let toggle: () -> Void
+}
+
+extension AppModel {
+    /// The toolbar draws its inspector toggle whenever this is non-nil; each page with an inspector adds its case.
+    var routeInspector: RouteInspector? {
+        switch route {
+        case .transcript:
+            guard transcriptToolbarShows else { return nil }
+            let defaults = defaults
+            let isNarrow = transcriptPaneIsNarrow
+            return RouteInspector(
+                isShown: InspectorVisibility.isVisible(
+                    preference: InspectorVisibility.preference(in: defaults),
+                    forcedAtNarrowWidth: defaults.bool(forKey: InspectorVisibility.forcedAtNarrowWidthKey),
+                    isNarrow: isNarrow
+                ),
+                toggle: { InspectorVisibility.toggle(in: defaults, isNarrow: isNarrow) }
+            )
+        case .batch, .queue, .statistics, .recentlyDeleted, .recording:
+            return nil
+        }
+    }
+}

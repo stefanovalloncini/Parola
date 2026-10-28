@@ -109,7 +109,10 @@ enum ToolbarItemWidth {
     static let new: CGFloat = 46
     static let inspector: CGFloat = 40
     static let search: CGFloat = 44
-    static let searchExpanded: CGFloat = 186
+    static let searchExpanded: CGFloat = 200
+    static let searchFieldMinimum: CGFloat = 180
+    static let breathingGap: CGFloat = 24
+    static let recordNewGap: CGFloat = 7
     static let spacers: CGFloat = 16
     static let edges: CGFloat = 12
     static let segmentPadding: CGFloat = 22.5
@@ -118,8 +121,8 @@ enum ToolbarItemWidth {
     static let recordChrome: CGFloat = 72
     static let recordChevron: CGFloat = 16
     static let iconRecord: CGFloat = 62
-    static let readingFullChrome: CGFloat = 193
-    static let readingCompact: CGFloat = 103
+    static let readingFullChrome: CGFloat = 225
+    static let readingCompact: CGFloat = 106
     static let readingMinimal: CGFloat = 77
     static let readingFailed: CGFloat = 40
     static let capsuleMetered: CGFloat = 195
@@ -142,7 +145,7 @@ struct ToolbarFitTable: Equatable, Sendable {
 
     static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
         typealias W = ToolbarItemWidth
-        var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + (key.searchActive ? W.searchExpanded : W.search) + W.spacers + W.edges
+        var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + searchTerm(for: tier, key: key) + W.spacers + W.edges
 
         if !key.paneTitles.isEmpty {
             let segments = CGFloat(key.paneTitles.count)
@@ -158,7 +161,7 @@ struct ToolbarFitTable: Equatable, Sendable {
             total += W.share + (key.hasAskAI ? W.ask : 0)
         }
         if !tier.foldsFormat { total += W.format }
-        if tier.showsNewButton { total += W.new }
+        if tier.showsNewButton { total += W.new + (key.hasRecord ? W.recordNewGap : 0) }
         if key.take != .none {
             switch key.take {
             case .running: total += tier.showsMeter ? W.capsuleMetered : W.capsulePlain
@@ -183,6 +186,13 @@ struct ToolbarFitTable: Equatable, Sendable {
             }
         }
         return total.rounded(.up)
+    }
+
+    /// The search field is the first thing to give way, so + shows only while the open field and a gap fit beside it; the tiers without + take it as the icon the system collapses it to.
+    static func searchTerm(for tier: ToolbarFit, key: ToolbarFitKey) -> CGFloat {
+        typealias W = ToolbarItemWidth
+        let resting = tier.showsNewButton ? W.searchFieldMinimum + W.breathingGap : W.search
+        return key.searchActive ? max(resting, W.searchExpanded) : resting
     }
 
     func threshold(_ tier: ToolbarFit) -> CGFloat { thresholds[tier.rawValue] }

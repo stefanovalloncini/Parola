@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension AppModel.Route {
@@ -35,6 +36,7 @@ struct ToolbarSearch: ViewModifier {
             )
             .onSubmit(of: .search) { model.submitSearchLink(on: route) }
             .searchFocused($focused)
+            .background(SearchFieldWidthCap())
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
             .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }
     }
@@ -43,5 +45,56 @@ struct ToolbarSearch: ViewModifier {
 extension View {
     func toolbarSearch(text: Binding<String>, for route: AppModel.Route) -> some View {
         modifier(ToolbarSearch(text: text, route: route))
+    }
+}
+
+/// Keeps the open search field at a width the toolbar's flexible gap can live beside, so the pane picker and the document capsule keep their room.
+private struct SearchFieldWidthCap: NSViewRepresentable {
+    static let width: CGFloat = 200
+
+    func makeNSView(context: Context) -> NSView {
+        CapView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class CapView: NSView {
+        private var toolbarObservation: NSKeyValueObservation?
+        private var itemObserver: (any NSObjectProtocol)?
+
+        isolated deinit {
+            if let itemObserver { NotificationCenter.default.removeObserver(itemObserver) }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            toolbarObservation = window?.observe(\.toolbar, options: [.initial, .new]) { [weak self] window, _ in
+                MainActor.assumeIsolated { self?.follow(window.toolbar) }
+            }
+        }
+
+        private func follow(_ toolbar: NSToolbar?) {
+            if let itemObserver { NotificationCenter.default.removeObserver(itemObserver) }
+            itemObserver = nil
+            guard let toolbar else { return }
+            Self.cap(toolbar)
+            itemObserver = NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: toolbar, queue: .main) { [weak toolbar] _ in
+                Task { @MainActor in
+                    if let toolbar { Self.cap(toolbar) }
+                }
+            }
+        }
+
+        private static let identifier = "parola.searchFieldWidthCap"
+
+        private static func cap(_ toolbar: NSToolbar) {
+            for case let item as NSSearchToolbarItem in toolbar.items {
+                let field = item.searchField
+                guard !field.constraints.contains(where: { $0.identifier == identifier }) else { continue }
+                let cap = field.widthAnchor.constraint(lessThanOrEqualToConstant: SearchFieldWidthCap.width)
+                cap.identifier = identifier
+                cap.isActive = true
+            }
+        }
     }
 }

@@ -88,41 +88,39 @@ struct NowReadingControl: View {
     private var transport: some View {
         let transport = model.readingTransport
         let blocked = transport.blockedMessage
-        return HStack(spacing: isCompact ? DS.Spacing.hair : DS.Spacing.snug) {
+        return HStack(spacing: DS.Spacing.small) {
             sourceMenu
-            Button { Task { await model.skipReading(by: -1) } } label: {
-                Label("Previous Sentence", systemImage: "backward.end.fill")
+            HStack(spacing: DS.Spacing.hair) {
+                if !isCompact {
+                    stepButton(by: -1, title: "Previous Sentence", symbol: "backward.end.fill", leaf: "Toolbar.Button.ReadingBack")
+                }
+                Button { Task { await model.toggleReading() } } label: {
+                    Label(
+                        LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading"),
+                        systemImage: transport.toggle == .pause ? "pause.fill" : "play.fill"
+                    )
+                    .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(GlyphButtonStyle(side: Self.targetSide, form: .circle))
+                .disabled(!transport.toggleEnabled)
+                .help((blocked ?? transport.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")))
+                .axLeaf("Toolbar.Button.ReadingPause")
+                if !isCompact {
+                    stepButton(by: 1, title: "Skip Sentence", symbol: "forward.end.fill", leaf: "Toolbar.Button.ReadingSkip")
+                }
             }
-            .disabled(!transport.stepEnabled)
-            .help(blocked.map { Text($0) } ?? Text("Previous Sentence"))
-            .axLeaf("Toolbar.Button.ReadingBack")
-            Button { Task { await model.toggleReading() } } label: {
-                Label(
-                    LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading"),
-                    systemImage: transport.toggle == .pause ? "pause.fill" : "play.fill"
-                )
-            }
-            .disabled(!transport.toggleEnabled)
-            .help((blocked ?? transport.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")))
-            .axLeaf("Toolbar.Button.ReadingPause")
-            Button { Task { await model.skipReading(by: 1) } } label: {
-                Label("Skip Sentence", systemImage: "forward.end.fill")
-            }
-            .disabled(!transport.stepEnabled)
-            .help(blocked.map { Text($0) } ?? Text("Skip Sentence"))
-            .axLeaf("Toolbar.Button.ReadingSkip")
             if !isCompact {
                 speedMenu
             }
             Button { Task { await model.stopReading() } } label: {
                 Label("Stop Reading", systemImage: "stop.fill")
             }
+            .buttonStyle(GlyphButtonStyle(side: Self.targetSide, form: .circle))
             .help("Stop Reading")
             .axLeaf("Toolbar.Button.ReadingStop")
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
+        .toolbarInk()
         .padding(.horizontal, isCompact ? 0 : DS.Spacing.snug)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Now Reading")
@@ -130,50 +128,69 @@ struct NowReadingControl: View {
         .axBranch("Toolbar.NowReading")
     }
 
+    static let targetSide: CGFloat = 26
+
+    private func stepButton(by delta: Int, title: LocalizedStringKey, symbol: String, leaf: String) -> some View {
+        let transport = model.readingTransport
+        return Button { Task { await model.skipReading(by: delta) } } label: {
+            Label(title, systemImage: symbol)
+        }
+        .buttonStyle(GlyphButtonStyle(side: Self.targetSide, form: .circle))
+        .disabled(!transport.stepEnabled)
+        .help(transport.blockedMessage.map { Text($0) } ?? Text(title))
+        .axLeaf(leaf)
+    }
+
     private var minimal: some View {
         let transport = model.readingTransport
-        return Menu {
-            if let waiting = transport.waitingMessage {
-                Button(waiting) {}
-                    .disabled(true)
-                    .axLeaf("Toolbar.MenuItem.ReadingWaiting")
+        let toggleTitle = LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")
+        return ToolbarSplit(
+            action: { Task { await model.toggleReading() } },
+            title: toggleTitle,
+            help: (transport.blockedMessage ?? transport.waitingMessage).map { Text($0) } ?? Text(minimalHelp),
+            leaf: "Toolbar.Button.ReadingMinimal",
+            menuHelp: "Reading options",
+            menuLeaf: "Toolbar.Menu.ReadingMinimal"
+        ) {
+            Image(systemName: transport.toggle == .pause ? "pause.fill" : "play.fill")
+                .contentTransition(.symbolEffect(.replace))
+        } menu: {
+            Group {
+                if let waiting = transport.waitingMessage {
+                    Button(waiting) {}
+                        .disabled(true)
+                        .axLeaf("Toolbar.MenuItem.ReadingWaiting")
+                    Divider()
+                }
+                Button { Task { await model.openReading() } } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+                    .axLeaf("Toolbar.MenuItem.ReadingOpen")
+                if let item = controller.item {
+                    Text(item.title)
+                    Text(sourceTitle)
+                }
                 Divider()
+                Button { Task { await model.toggleReading() } } label: {
+                    Label(toggleTitle, systemImage: transport.toggle == .pause ? "pause" : "play")
+                }
+                .disabled(!transport.toggleEnabled)
+                .axLeaf("Toolbar.MenuItem.ReadingPause")
+                Button { Task { await model.skipReading(by: -1) } } label: { Label("Previous Sentence", systemImage: "backward.end") }
+                    .disabled(!transport.stepEnabled)
+                    .axLeaf("Toolbar.MenuItem.ReadingBack")
+                Button { Task { await model.skipReading(by: 1) } } label: { Label("Skip Sentence", systemImage: "forward.end") }
+                    .disabled(!transport.stepEnabled)
+                    .axLeaf("Toolbar.MenuItem.ReadingSkip")
+                Menu { speedItems } label: { Label("Speed", systemImage: "gauge.with.dots.needle.67percent") }
+                    .axLeaf("Toolbar.MenuItem.ReadingSpeed")
+                Button { Task { await model.stopReading() } } label: { Label("Stop Reading", systemImage: "stop.circle") }
+                    .axLeaf("Toolbar.MenuItem.ReadingStop")
+                readButtonItems
             }
-            Button("Open") { Task { await model.openReading() } }
-                .axLeaf("Toolbar.MenuItem.ReadingOpen")
-            if let item = controller.item {
-                Text(item.title)
-                Text(sourceTitle)
-            }
-            Divider()
-            Button(LocalizedStringKey(transport.toggle == .pause ? "Pause Reading" : "Resume Reading")) {
-                Task { await model.toggleReading() }
-            }
-            .disabled(!transport.toggleEnabled)
-            .axLeaf("Toolbar.MenuItem.ReadingPause")
-            Button("Previous Sentence") { Task { await model.skipReading(by: -1) } }
-                .disabled(!transport.stepEnabled)
-                .axLeaf("Toolbar.MenuItem.ReadingBack")
-            Button("Skip Sentence") { Task { await model.skipReading(by: 1) } }
-                .disabled(!transport.stepEnabled)
-                .axLeaf("Toolbar.MenuItem.ReadingSkip")
-            Menu("Speed") { speedItems }
-                .axLeaf("Toolbar.MenuItem.ReadingSpeed")
-            Button("Stop Reading") { Task { await model.stopReading() } }
-                .axLeaf("Toolbar.MenuItem.ReadingStop")
-            readButtonItems
-        } label: {
-            Image(systemName: transport.toggle == .pause ? "waveform.circle.fill" : "pause.circle.fill")
-                .frame(width: 18)
-        } primaryAction: {
-            Task { await model.toggleReading() }
+            .menuIcons()
         }
-        .menuIndicator(.visible)
-        .fixedSize()
-        .help((transport.blockedMessage ?? transport.waitingMessage).map { Text($0) } ?? Text(minimalHelp))
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Now Reading")
         .accessibilityValue(stateValue)
-        .axLeaf("Toolbar.Menu.ReadingMinimal")
     }
 
     private var minimalHelp: String {
@@ -198,18 +215,29 @@ struct NowReadingControl: View {
     }
 
     private var sourceMenu: some View {
-        Menu {
-            Button("Open") { Task { await model.openReading() } }
-                .axLeaf("Toolbar.MenuItem.ReadingOpen")
-            if let item = controller.item {
-                Text(item.title)
-                Text(sourceTitle)
+        let transport = model.readingTransport
+        return Menu {
+            Group {
+                Button { Task { await model.openReading() } } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+                    .axLeaf("Toolbar.MenuItem.ReadingOpen")
+                if let item = controller.item {
+                    Text(item.title)
+                    Text(sourceTitle)
+                }
+                if isCompact {
+                    Divider()
+                    Button { Task { await model.skipReading(by: -1) } } label: { Label("Previous Sentence", systemImage: "backward.end") }
+                        .disabled(!transport.stepEnabled)
+                        .axLeaf("Toolbar.MenuItem.ReadingBack")
+                    Button { Task { await model.skipReading(by: 1) } } label: { Label("Skip Sentence", systemImage: "forward.end") }
+                        .disabled(!transport.stepEnabled)
+                        .axLeaf("Toolbar.MenuItem.ReadingSkip")
+                    Menu { speedItems } label: { Label("Speed", systemImage: "gauge.with.dots.needle.67percent") }
+                        .axLeaf("Toolbar.MenuItem.ReadingSpeed")
+                }
+                readButtonItems
             }
-            if isCompact {
-                Menu("Speed") { speedItems }
-                    .axLeaf("Toolbar.MenuItem.ReadingSpeed")
-            }
-            readButtonItems
+            .menuIcons()
         } label: {
             if isCompact {
                 Image(systemName: "speaker.wave.2.fill")
@@ -240,7 +268,6 @@ struct NowReadingControl: View {
         } label: {
             Text(verbatim: Self.speedLabel(controller.speed))
                 .monospacedDigit()
-                .foregroundStyle(.primary)
         }
         .menuIndicator(.hidden)
         .fixedSize()
@@ -273,17 +300,20 @@ struct NowReadingControl: View {
         if case .failed(let line) = controller.state {
             let blocked = model.readingBlockedReason != nil
             Menu {
-                Text(line)
-                Button("Try Again") { Task { await model.retryReading() } }
-                    .disabled(blocked)
-                    .axLeaf("Toolbar.MenuItem.ReadingTryAgain")
-                if controller.canUseBuiltInVoice {
-                    Button("Use Built-in Voice") { Task { await model.retryReadingWithBuiltInVoice() } }
+                Group {
+                    Text(line)
+                    Button { Task { await model.retryReading() } } label: { Label("Try Again", systemImage: "arrow.clockwise") }
                         .disabled(blocked)
-                        .axLeaf("Toolbar.MenuItem.ReadingBuiltIn")
+                        .axLeaf("Toolbar.MenuItem.ReadingTryAgain")
+                    if controller.canUseBuiltInVoice {
+                        Button { Task { await model.retryReadingWithBuiltInVoice() } } label: { Label("Use Built-in Voice", systemImage: "speaker.wave.2") }
+                            .disabled(blocked)
+                            .axLeaf("Toolbar.MenuItem.ReadingBuiltIn")
+                    }
+                    Button { Task { await model.stopReading() } } label: { Label("Stop Reading", systemImage: "stop.circle") }
+                        .axLeaf("Toolbar.MenuItem.ReadingStop")
                 }
-                Button("Stop Reading") { Task { await model.stopReading() } }
-                    .axLeaf("Toolbar.MenuItem.ReadingStop")
+                .menuIcons()
             } label: {
                 Image(systemName: "exclamationmark.triangle")
             }

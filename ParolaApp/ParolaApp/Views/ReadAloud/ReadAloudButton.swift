@@ -92,16 +92,20 @@ struct ReadAloudButton: View {
     var body: some View {
         if let kind {
             let status = model.readButtonStatus(for: kind)
-            Menu {
+            ToolbarSplit(
+                action: { if status.isEnabled { perform(status.action, kind: kind) } },
+                title: LocalizedStringKey(status.titleKey),
+                help: (status.blockedMessage ?? status.failureMessage ?? status.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(status.titleKey)),
+                leaf: "Toolbar.Transcript.Button.ReadAloud",
+                menuHelp: "Reading options",
+                menuLeaf: "Toolbar.Transcript.Menu.ReadAloud"
+            ) {
+                Image(systemName: status.symbol)
+                    .contentTransition(.symbolEffect(.replace))
+            } menu: {
                 ReadAloudMenuItems(kind: kind)
-            } label: {
-                Label(LocalizedStringKey(status.titleKey), systemImage: status.symbol)
-            } primaryAction: {
-                if status.isEnabled { perform(status.action, kind: kind) }
             }
             .disabled(!status.isEnabled && status.action != .none && model.readAloud.item == nil)
-            .help((status.blockedMessage ?? status.failureMessage ?? status.waitingMessage).map { Text($0) } ?? Text(LocalizedStringKey(status.titleKey)))
-            .axLeaf("Toolbar.Transcript.Button.ReadAloud")
         }
     }
 
@@ -140,47 +144,54 @@ struct ReadAloudMenuItems: View {
     var body: some View {
         let blocked = model.readingBlockedReason != nil
         let status = model.readButtonStatus(for: kind)
-        if !forReadingItem, let failure = status.failureMessage {
-            Button(failure) {}
-                .disabled(true)
-                .axLeaf("Toolbar.Transcript.MenuItem.FailureReason")
-            Button("Try Again") { Task { await model.retryReading() } }
-                .disabled(blocked)
-                .axLeaf("Toolbar.Transcript.MenuItem.TryAgain")
-            Divider()
-        }
-        if !forReadingItem, let waiting = status.waitingMessage {
-            Button(waiting) {}
-                .disabled(true)
-                .axLeaf("Toolbar.Transcript.MenuItem.WaitingReason")
-            Divider()
-        }
-        if kind == .transcript {
-            if let target = model.transcript?.translation?.targetLanguage {
-                Button("Read Translation (\(LanguageDisplay.midSentenceName(for: target) ?? target))") {
-                    Task { await model.readAloud(ReadAloudRequest(kind: .translation)) }
+        Group {
+            if !forReadingItem, let failure = status.failureMessage {
+                Button(failure) {}
+                    .disabled(true)
+                    .axLeaf("Toolbar.Transcript.MenuItem.FailureReason")
+                Button { Task { await model.retryReading() } } label: { Label("Try Again", systemImage: "arrow.clockwise") }
+                    .disabled(blocked)
+                    .axLeaf("Toolbar.Transcript.MenuItem.TryAgain")
+                Divider()
+            }
+            if !forReadingItem, let waiting = status.waitingMessage {
+                Button(waiting) {}
+                    .disabled(true)
+                    .axLeaf("Toolbar.Transcript.MenuItem.WaitingReason")
+                Divider()
+            }
+            if kind == .transcript {
+                if let target = model.transcript?.translation?.targetLanguage {
+                    Button {
+                        Task { await model.readAloud(ReadAloudRequest(kind: .translation)) }
+                    } label: {
+                        Label("Read Translation (\(LanguageDisplay.midSentenceName(for: target) ?? target))", systemImage: "character.bubble")
+                    }
+                    .disabled(blocked)
+                    .axLeaf("Translation.Button.ReadAloud")
                 }
-                .disabled(blocked)
-                .axLeaf("Translation.Button.ReadAloud")
+                Button {
+                    Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: model.currentSegmentID)) }
+                } label: {
+                    Label("Read from Current Segment", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                .disabled(blocked || model.currentSegmentID == nil)
+                .axLeaf("Toolbar.Transcript.MenuItem.ReadFromCurrentSegment")
             }
-            Button("Read from Current Segment") {
-                Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: model.currentSegmentID)) }
+            if kind == .summary, status.action == .start {
+                Button { Task { await model.readAloud(ReadAloudRequest(kind: .summary)) } } label: { Label("Read aloud", systemImage: "speaker.wave.2") }
+                    .disabled(blocked || !model.hasReadableContent(.summary))
+                    .axLeaf("Toolbar.Transcript.MenuItem.ReadSummary")
             }
-            .disabled(blocked || model.currentSegmentID == nil)
-            .axLeaf("Toolbar.Transcript.MenuItem.ReadFromCurrentSegment")
+            Button { model.presentVoiceChooser(for: kind) } label: { Label("Choose Voice…", systemImage: "person.wave.2") }
+                .disabled(!model.hasReadableContent(kind))
+                .axLeaf("Toolbar.Transcript.MenuItem.ChooseVoice")
+            if !forReadingItem {
+                Button { Task { await model.stopReading() } } label: { Label("Stop Reading", systemImage: "stop.circle") }
+                    .disabled(model.readAloud.item == nil)
+                    .axLeaf("Toolbar.Transcript.MenuItem.StopReading")
+            }
         }
-        if kind == .summary, status.action == .start {
-            Button("Read aloud") { Task { await model.readAloud(ReadAloudRequest(kind: .summary)) } }
-                .disabled(blocked || !model.hasReadableContent(.summary))
-                .axLeaf("Toolbar.Transcript.MenuItem.ReadSummary")
-        }
-        Button("Choose Voice…") { model.presentVoiceChooser(for: kind) }
-            .disabled(!model.hasReadableContent(kind))
-            .axLeaf("Toolbar.Transcript.MenuItem.ChooseVoice")
-        if !forReadingItem {
-            Button("Stop Reading") { Task { await model.stopReading() } }
-                .disabled(model.readAloud.item == nil)
-                .axLeaf("Toolbar.Transcript.MenuItem.StopReading")
-        }
+        .menuIcons()
     }
 }

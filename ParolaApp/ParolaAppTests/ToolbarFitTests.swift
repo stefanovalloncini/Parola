@@ -195,15 +195,26 @@ struct ToolbarFitTests {
         #expect(!model.readingIsOfShownEntry)
     }
 
-    @Test("an open search field asks for room the icon never did, and the key tells the table", arguments: [FitFixtures.english, FitFixtures.italian])
+    @Test("an open search field never asks for less room than the resting one, and a tier without + asks for the expanded field", arguments: [FitFixtures.english, FitFixtures.italian])
     func searchFieldAsksForRoom(key: ToolbarFitKey) {
         var active = key
         active.searchActive = true
         #expect(active != key)
         let resting = Self.table(key), editing = Self.table(active)
         for tier in ToolbarFit.allCases {
-            #expect(editing.threshold(tier) == resting.threshold(tier) - ToolbarItemWidth.search + ToolbarItemWidth.searchExpanded, "\(tier)")
+            #expect(editing.threshold(tier) >= resting.threshold(tier), "\(tier)")
+            if !tier.showsNewButton {
+                #expect(editing.threshold(tier) == resting.threshold(tier) - ToolbarItemWidth.search + ToolbarItemWidth.searchExpanded, "\(tier)")
+            }
         }
+    }
+
+    @Test("+ is the first fold: it stays only while the open search field and a gap fit beside it", arguments: [FitFixtures.english, FitFixtures.italian])
+    func newFoldsBeforeTheSearchField(key: ToolbarFitKey) {
+        typealias W = ToolbarItemWidth
+        let table = Self.table(key)
+        let cost = W.new + W.recordNewGap + W.searchFieldMinimum + W.breathingGap - W.search
+        #expect(table.threshold(.full) - table.threshold(.noNew) == cost)
     }
 
     @Test("the model follows the search field's focus")
@@ -238,7 +249,7 @@ struct ToolbarFitHostedTests {
         let visible = Set((toolbar.visibleItems ?? []).map(\.itemIdentifier))
         return toolbar.items
             .filter { !$0.itemIdentifier.rawValue.hasPrefix("NSToolbar") && !$0.itemIdentifier.rawValue.contains("splitViewSeparator") && !visible.contains($0.itemIdentifier) }
-            .map(\.itemIdentifier.rawValue)
+            .map { "\($0.label)|\($0.toolTip ?? "")|\(type(of: $0))" }
     }
 
     private func ids(_ hosted: HostedWindow) -> [String] {
@@ -328,6 +339,41 @@ struct ToolbarFitHostedTests {
         for next in stride(from: width + 40, through: width, by: -10) { resize(hosted, to: next) }
         for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
         #expect(overflowed(hosted).isEmpty, "\(width) pt: \(overflowed(hosted))")
+    }
+
+    @Test("no width from 920 to 1720, narrowing or widening, pushes an item into the » overflow", arguments: ["idle", "reading", "paused take"])
+    func nothingOverflowsAcrossWidths(state: String) async throws {
+        let audio = try tempWAV("fit-matrix")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model: AppModel
+        if state == "paused take" {
+            model = makeRecordingModel("fit-matrix-take")
+            model.libraryLoaded = true
+            model.transcript = EntryWindowTestSupport.transcript(texts: ["a take runs behind this transcript"], speakers: [])
+            model.phase = .ready
+            model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+            model.updateSession(of: model.recording?.takeID) { $0.pause(at: Date()) }
+            model.route = .transcript
+        } else {
+            model = try await seeded("fit-matrix-\(state)").0
+        }
+        defer { model.endTestTake() }
+        if state == "reading" {
+            model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+            await model.readAloud(ReadAloudRequest(kind: .transcript))
+            await waitUntil { model.readAloud.state == .reading }
+        }
+        let hosted = host(model, width: 1720)
+        defer { hosted.close() }
+        for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+        let narrowing = Array(stride(from: 1720, through: 920, by: -20))
+        for width in narrowing + narrowing.reversed() {
+            resize(hosted, to: CGFloat(width))
+            for _ in 0..<3 { ToolbarSweepTests.pump(0.03) }
+            let tier = model.toolbarFit.tier
+            #expect(overflowed(hosted).isEmpty, "\(state) at \(width) pt, tier \(tier) needs \(model.toolbarFit.table?.threshold(tier) ?? 0): \(overflowed(hosted))")
+        }
+        await model.stopReading()
     }
 
     @Test("with the sidebar hidden the traffic lights and the toggle are counted, so nothing folds at the minimum width")
