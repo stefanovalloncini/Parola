@@ -95,6 +95,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `openExportSheet` | — | Open the Export sheet on the loaded transcript. Replies `{open, spec}`; `PRECONDITION` when nothing is loaded. |
 | `setExportSpec` | **spec** | Merge fields over the sheet's spec (`options` merges field by field, so `{"options":{"timestamps":true}}` keeps the rest). Naming `format` moves the spec to that format's style; naming `style` alone picks that style's first format. Replies `{spec}`. |
 | `exportWithSpec` | **spec**, **path** | Write the loaded transcript straight to `path` with that spec — no save panel. Replies `{path, format}`. |
+| `exportAudio` | **entryID**, **path** | Copy that entry's stored audio or video to `path`, byte for byte — no save panel. Replies `{path}`. |
 | `setExportPresets` | **presets** | Replace the saved export presets with an array of `ExportPreset` objects. Built-ins are kept and re-stamped. Replies `{exportPresets}`. |
 | `sendEntry` | **entryID**, **destinationID** | Send a library entry to one Send To destination. Replies `{outcome}`: `delivered` carries `destinationName` and the note `path`, `queued` the `attempt` and `nextAt`, `skipped` the `reason`. |
 | `listDeliveries` | **entryID** | The delivery receipts stored in that entry's manifest (`destinationID`, `destinationName`, `deliveredAt`, `location`). |
@@ -303,7 +304,7 @@ Thirteen commands ask:
 |---|---|
 | Record audio | `startRecording`, `startDictation`, `toggleLiveCaptions` while captions are off, `setLiveCaptionsSource` while captions are on, and `runShortcut` for Record Microphone, Record System Audio, a `Record <app>` shortcut, or Live Captions while captions are off |
 | Read live captions | `getLiveCaptionsState`, whenever its reply would carry caption text (`partial`, `confirmedLines` or `displayedText` not empty). Nothing saves captions, so this is the one way another program could read what the microphone or a meeting app is saying while you run them |
-| Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
+| Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportAudio`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
 
 The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, AI services or the Send To list (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion), for anything that stays inside the library, or for stopping a capture.
 

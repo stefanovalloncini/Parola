@@ -8468,6 +8468,17 @@
         }
       }
     },
+    "Export Audio…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta audio…"
+          }
+        }
+      }
+    },
     "Export failed: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -19217,6 +19228,17 @@
         }
       }
     },
+    "That transcript isn't in the library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione non è nella libreria."
+          }
+        }
+      }
+    },
     "The %@ download didn't match its published checksum, so Parola deleted it. Try again later.": {
       "extractionState": "manual",
       "localizations": {
@@ -19605,6 +19627,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa destinazione è disattivata."
+          }
+        }
+      }
+    },
+    "That file is the transcript's own audio. Choose another name or folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quel file è l'audio della trascrizione. Scegli un altro nome o un'altra cartella."
           }
         }
       }

@@ -200,14 +200,14 @@ struct AutomationConsentTests {
         withExtendedLifetime((silent.model, asking.model)) {}
     }
 
-    @Test("the fourteen commands that record or reach a file are the only ones that ask first")
+    @Test("the fifteen commands that record or reach a file are the only ones that ask first")
     func theCatalogAsksWhereItShould() throws {
         let rig = try makeRig()
         let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
         let expected: Set<String> = [
             "startRecording", "startDictation", "toggleLiveCaptions", "setLiveCaptionsSource", "runShortcut",
             "getLiveCaptionsState",
-            "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportDiagnostics", "sendEntry",
+            "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
             "simulateCall",
         ]
         #expect(asking == expected)

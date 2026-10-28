@@ -56,6 +56,24 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "exportAudio",
+                area: .transcript,
+                summary: "Copies a library entry's stored audio or video, byte for byte, to a path.",
+                kind: .async,
+                args: [
+                    .init(name: "entryID", kind: .string(), required: true, summary: "The entry's id, from listEntries"),
+                    .init(name: "path", kind: .string(), required: true, summary: "Absolute path of the file to write"),
+                ],
+                asksFirst: { args, _ in .file(named: "path", in: args) },
+                handler: { args, ctx in
+                    let id = try args.string("entryID")
+                    let url = URL(fileURLWithPath: try args.string("path"))
+                    try await ctx.model.exportAudio(of: id, to: url)
+                    return .object(["path": .string(url.path)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "setExportPresets",
                 area: .settings,
                 summary: "Replaces the saved export presets. Built-ins are kept and re-stamped.",

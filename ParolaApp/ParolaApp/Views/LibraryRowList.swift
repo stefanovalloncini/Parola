@@ -555,6 +555,11 @@ struct LibraryRowMenu: View {
             model.exportEntryFromLibrary(entry.id)
         }
         .accessibilityIdentifier("library.row.\(entry.id).export")
+        Button("Export Audio…") {
+            model.exportAudio(of: entry.id)
+        }
+        .disabled(!AppModel.hasStoredAudio(entry))
+        .accessibilityIdentifier("library.row.\(entry.id).exportAudio")
         share
         if model.destinationsEnabled {
             SendToMenu(model: model, entryID: entry.id)

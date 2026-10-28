@@ -563,6 +563,12 @@ struct TranscriptCommands: View {
             }
         }
         .disabled(!model.mainTranscriptCommandsEnabled)
+        Button("Export Audio…") {
+            guard let id = model.selectedEntryID else { return }
+            model.exportAudio(of: id)
+        }
+        .disabled(!model.mainTranscriptCommandsEnabled || !model.selectedEntryHasStoredAudio)
+        .axLeaf("Menu.Transcript.ExportAudio")
         Button("Export Segment Notes…") { model.exportSegmentNotesAsMarkdown() }
             .disabled(!model.canExportSegmentNotes)
         Button("Send via Mail…") { model.shareTranscriptViaMail() }
