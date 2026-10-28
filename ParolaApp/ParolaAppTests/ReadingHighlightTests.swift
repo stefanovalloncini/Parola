@@ -358,7 +358,7 @@ struct ReadingHighlightTests {
             TranscriptSegment(id: 1, start: 1, end: 2, text: "Third."),
         ]
         var chunks = ContinuousChunks.build(
-            segments: segments, useSpeakerColor: false, speakerColorIndices: [:], primaryText: .primary,
+            segments: segments, useSpeakerColor: false, primaryText: .primary,
             favoriteColor: .orange, favorites: [], translations: [:], translationColor: .gray
         )
         let index = ContinuousChunks.chunkIndexBySegment(for: chunks)
@@ -385,7 +385,7 @@ struct ReadingHighlightTests {
     func placementFraction() throws {
         let segments = (0..<4).map { TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: "Sentence \($0).") }
         let chunks = ContinuousChunks.build(
-            segments: segments, useSpeakerColor: false, speakerColorIndices: [:], primaryText: .primary,
+            segments: segments, useSpeakerColor: false, primaryText: .primary,
             favoriteColor: .orange, favorites: [], translations: [:], translationColor: .gray
         )
         let index = ContinuousChunks.chunkIndexBySegment(for: chunks)
@@ -407,7 +407,7 @@ struct ReadingHighlightTests {
         ]
         let translations = [0: "Ciao a tutti.", 1: "  Buona giornata. Arrivederci.  "]
         let chunks = ContinuousChunks.build(
-            segments: segments, useSpeakerColor: false, speakerColorIndices: [:], primaryText: .primary,
+            segments: segments, useSpeakerColor: false, primaryText: .primary,
             favoriteColor: .orange, favorites: [], translations: translations, translationColor: .gray
         )
         let index = ContinuousChunks.chunkIndexBySegment(for: chunks)

@@ -1,6 +1,13 @@
 import SwiftUI
 import ParolaCore
 
+/// How a click on a row reaches the list: it plays, it adds to the selection, or it extends it.
+enum SegmentPick {
+    case plain
+    case toggle
+    case extend
+}
+
 struct SegmentCard: View {
     @Environment(\.serifTranscript) private var serif
     @Environment(\.transcriptTextStep) private var textStep
@@ -11,6 +18,8 @@ struct SegmentCard: View {
     var qcIssues: [SubtitleQC.Issue] = []
     let translation: String?
     let translationSideBySide: Bool
+    /// The width of each column when the translation sits beside its original; nil stacks it.
+    var pairColumn: CGFloat? = nil
     var reading: ReadingHighlight.Marks?
     let isFavorite: Bool
     let note: String?
@@ -27,11 +36,16 @@ struct SegmentCard: View {
     let themeRevision: Int
     let isEditable: Bool
     let pendingEdit: Bool
+    var isSelected = false
+    var isKeyFocused = false
     let playback: TranscriptPlayback
     let onEditAttempt: (() -> Void)?
+    var onPick: ((SegmentPick) -> Void)? = nil
 
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     @State private var hovering: Bool = false
     @State private var inlineEdit = InlineEdit()
     @State private var draftText: String = ""
@@ -50,75 +64,54 @@ struct SegmentCard: View {
 
     var body: some View {
         BodyProbe.hit("SegmentCard", model)
-        return VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            if let speaker = labelledSpeaker {
-                speakerLine(speaker: speaker)
-                contentRow
-            } else {
-                // With no chip to carry, the meta cluster rides the text's first line rather than holding a row of its own.
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                    contentRow
-                    metaCluster
-                }
-            }
-
-            if !qcIssues.isEmpty {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(DS.Font.secondary)
+        return VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+            topLine
+            contentRow
+            if isEditing {
+                Text("Return to save · Esc to cancel")
+                    .font(DS.Font.caption)
                     .foregroundStyle(DS.Color.secondaryText)
-                    .help(Self.qcHelpText(qcIssues))
-                    .accessibilityLabel("Subtitle warnings")
-                    .axLeaf("Card.Badge.SubtitleQC")
             }
             if let note, !note.isEmpty {
                 noteRow(text: note)
             }
         }
-        .padding(.horizontal, DS.Spacing.regular)
+        .padding(.horizontal, DS.Spacing.medium)
         .padding(.vertical, DS.Spacing.regular)
-        .background(cardBackground)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if readingWashesCard { ReadingHighlightStyle.wash(increasedContrast: contrast == .increased) }
+            if readingWashesCard {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(ReadingHighlightStyle.wash(increasedContrast: contrast == .increased))
+            }
         }
-        .contentShape(Rectangle())
+        .rowChrome(
+            selected: isSelected || isCurrent,
+            hovered: hovering,
+            radius: radius,
+            selection: .wash(fill: isSelected ? DS.Color.selectionWash : DS.Color.nowWash)
+        )
+        .overlay(alignment: .leading) {
+            if isCurrent {
+                Capsule()
+                    .fill(DS.Color.highlightInk)
+                    .frame(width: 3)
+                    .padding(.vertical, 10)
+                    .padding(.leading, DS.Spacing.snug)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay { rim }
+        .overlay(alignment: .bottom) { hairline }
         // .textSelection consumes plain taps, so only a simultaneous tap also seeks from clicks on the text.
         .simultaneousGesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .subviews : .all)
         // Under word karaoke the text keeps its clicks for the word links, which a card seek would race; the rest replays.
         .gesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .all : .subviews)
         .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
-        // Laid over the tap rather than under it, so a click on the strip runs its own button and never seeks.
-        .overlay(alignment: .bottomTrailing) {
-            if Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing) {
-                actionStrip
-                    .padding(.bottom, DS.Spacing.snug)
-                    .padding(.trailing, DS.Spacing.snug)
-                    .transition(.opacity)
-            }
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: radius)
-                .stroke(
-                    Self.borderColor(isCurrent: isCurrent, hovering: hovering),
-                    lineWidth: Self.borderWidth(isCurrent: isCurrent)
-                )
-                .allowsHitTesting(false)
-        )
-        .overlay(alignment: .leading) {
-            if let bucket = confidenceBucket {
-                Rectangle()
-                    .fill(confidenceColor(bucket))
-                    .frame(width: 3)
-                    .padding(.vertical, DS.Spacing.tight)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: radius))
-        .contentShape(Rectangle())
-        .rowStateAnimation(hovering)
         .accessibilityElement(children: .contain)
         .accessibilityActions { segmentAccessibilityActions }
-        .contextMenu { segmentContextMenu }
+        .contextMenu { segmentMenu }
         .draggable(draggablePayload)
         .onHover { hovering = $0 }
         .onChange(of: pendingEdit, initial: true) { _, pending in
@@ -137,23 +130,49 @@ struct SegmentCard: View {
         ))
     }
 
-    /// Two equal columns when a translation shows side by side, so the original keeps its width
-    /// whatever the translation runs to.
+    /// The keyboard ring, and under Increase Contrast a rim on the row under the playhead, which its wash alone would not set apart.
+    @ViewBuilder
+    private var rim: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if isKeyFocused {
+            shape.strokeBorder(DS.Color.accentInk, lineWidth: 2).allowsHitTesting(false)
+        } else if isCurrent, contrast == .increased {
+            shape.strokeBorder(DS.Color.accentInk, lineWidth: 1).allowsHitTesting(false)
+        }
+    }
+
+    /// The library rows' rule: a hairline inset from both sides that leaves a row the pointer, the playhead or a selection holds.
+    @ViewBuilder
+    private var hairline: some View {
+        if !(isLast || hovering || isCurrent || isSelected || isKeyFocused) {
+            DS.Palette.divider
+                .frame(height: 1 / displayScale)
+                .padding(.horizontal, DS.Spacing.medium)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// A pair shows two columns when the layout leaves room for them, and the translation under its original otherwise.
     @ViewBuilder
     private var contentRow: some View {
-        if let translation, !isEditing, translationSideBySide {
-            HStack(alignment: .top, spacing: DS.Spacing.regular) {
+        if let translation, !isEditing, let pairColumn {
+            HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
                 content
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(width: pairColumn, alignment: .leading)
                 translationText(translation)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(width: pairColumn, alignment: .leading)
             }
+            .overlay { PairDivider() }
         } else {
-            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            VStack(alignment: .leading, spacing: DS.Spacing.snug) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let translation, !isEditing {
                     translationText(translation)
+                        .padding(.leading, DS.Spacing.regular)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(DS.Palette.divider).frame(width: 2)
+                        }
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -187,34 +206,112 @@ struct SegmentCard: View {
         return (raw, label)
     }
 
-    private func speakerLine(speaker: (raw: String, label: String)) -> some View {
+    private var topLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-            speakerChip(raw: speaker.raw, label: speaker.label)
+            if let speaker = labelledSpeaker {
+                speakerChip(raw: speaker.raw, label: speaker.label)
+            }
+            timestampButton
             Spacer(minLength: DS.Spacing.small)
-            metaCluster
+            trailingSlot
         }
     }
 
-    private var metaCluster: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+    static let slotWidth: CGFloat = 112
+    static let slotHeight: CGFloat = 24
+
+    private var showsHoverControls: Bool {
+        Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)
+    }
+
+    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line.
+    private var trailingSlot: some View {
+        ZStack(alignment: .trailing) {
+            restGlyphs
+                .opacity(showsHoverControls ? 0 : 1)
+            hoverControls
+                .opacity(showsHoverControls ? 1 : 0)
+                .allowsHitTesting(showsHoverControls)
+        }
+        .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)
+        .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsHoverControls)
+    }
+
+    private var restGlyphs: some View {
+        HStack(spacing: DS.Spacing.snug) {
             if isFavorite {
                 Image(systemName: "star.fill")
-                    .font(DS.Font.transcriptBadge(step: textStep))
+                    .font(.system(size: 11))
                     .foregroundStyle(DS.Color.accentInk)
                     .accessibilityLabel("Favorite")
                     .axLeaf("Card.Badge.Favorite")
             }
             if let note = Self.confidenceNote(confidenceBucket) {
-                Image(systemName: "exclamationmark")
-                    .font(DS.Font.transcriptBadge(step: textStep))
-                    .foregroundStyle(DS.confidenceColor(for: .low))
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.warningText)
                     .help(note)
                     .accessibilityLabel(note)
                     .axLeaf("Card.Badge.LowConfidence")
+            } else if confidenceBucket == .medium {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help("Medium confidence")
+                    .accessibilityLabel("Medium confidence")
+                    .axLeaf("Card.Badge.MediumConfidence")
             }
-            timestampButton
+            if !qcIssues.isEmpty {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help(Self.qcHelpText(qcIssues))
+                    .accessibilityLabel("Subtitle warnings")
+                    .axLeaf("Card.Badge.SubtitleQC")
+            }
         }
-        .fixedSize()
+    }
+
+    private var hoverControls: some View {
+        HStack(spacing: DS.Spacing.hair) {
+            if hasPlayer {
+                glyphButton("play.fill", help: "Play from here") { playback.play(from: segment) }
+                    .axLeaf("Card.Button.Play")
+            }
+            if isEditable {
+                glyphButton(
+                    isFavorite ? "star.fill" : "star",
+                    help: isFavorite ? "Remove from favorites" : "Add to favorites",
+                    tint: isFavorite ? DS.Color.accentInk : DS.Color.secondaryText,
+                    unavailableReason: libraryOnlyReason
+                ) {
+                    model.toggleSegmentFavorite(segment.id)
+                }
+                .axLeaf("Card.Button.Favorite")
+                glyphButton("pencil", help: "Edit") { beginEditing() }
+                    .axLeaf("Card.Button.Edit")
+            }
+            moreMenu
+        }
+    }
+
+    private func glyphButton(
+        _ systemName: String,
+        help: LocalizedStringKey,
+        tint: Color = DS.Color.secondaryText,
+        unavailableReason: LocalizedStringKey? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13))
+        }
+        .buttonStyle(GlyphButtonStyle())
+        .foregroundStyle(tint)
+        .opacity(unavailableReason == nil ? 1 : DS.Opacity.disabled)
+        .disabled(unavailableReason != nil)
+        .help(unavailableReason ?? help)
+        .accessibilityLabel(help)
     }
 
     @ViewBuilder
@@ -281,41 +378,26 @@ struct SegmentCard: View {
 
     @ViewBuilder
     private func noteRow(text: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "note.text")
-                .font(DS.Font.caption)
-                .foregroundStyle(DS.Color.accent)
+        let body = HStack(alignment: .top, spacing: DS.Spacing.small) {
+            Capsule()
+                .fill(DS.Color.secondaryText.opacity(0.4))
+                .frame(width: 2)
             Text(text)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.primaryText.opacity(0.85))
-                .lineLimit(2)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, DS.Spacing.small)
-        .padding(.vertical, DS.Spacing.tight)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .fill(DS.Color.accent.opacity(0.08))
-        )
-    }
-
-    /// How much highlight the card under the playhead carries; the lit word is set on the result, so the contrast table pins it.
-    static let currentCardTint = 0.10
-
-    private static func borderColor(isCurrent: Bool, hovering: Bool = false) -> Color {
-        if isCurrent { return DS.Color.highlight.opacity(0.55) }
-        if hovering { return DS.Color.accent.opacity(0.25) }
-        return DS.Color.separator.opacity(0.6)
-    }
-
-    private static func borderWidth(isCurrent: Bool) -> CGFloat { isCurrent ? 1.5 : 1 }
-
-    private var cardBackground: Color {
-        isCurrent ? DS.Color.highlight.opacity(Self.currentCardTint) : DS.Color.surfaceElevated
-    }
-
-    private func confidenceColor(_ bucket: SegmentConfidence.Bucket) -> Color {
-        DS.confidenceColor(for: bucket).opacity(0.7)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, DS.Spacing.hair)
+        if isEditable, entryID != nil {
+            Button { model.beginEditingNote(for: segment) } label: { body }
+                .buttonStyle(.plain)
+                .help("Edit note")
+        } else {
+            body
+        }
     }
 
     /// The stripe is colour alone, so a low segment also says so in a glyph that VoiceOver reads.
@@ -329,7 +411,14 @@ struct SegmentCard: View {
             TextField("Segment text", text: $draftText, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
                 .lineLimit(1...20)
+                .padding(DS.Spacing.snug)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.small + 2, style: .continuous)
+                        .strokeBorder(DS.Color.accentInk, lineWidth: 1.5)
+                )
+                .padding(-DS.Spacing.snug)
                 .writingToolsBehavior(.complete)
                 .focused($editingFocus)
                 .onChange(of: editingFocus) { _, focused in
@@ -375,7 +464,15 @@ struct SegmentCard: View {
     private func seekFromCard() {
         // hoveredSpeaker is set only while the pointer sits on the chip, which opens its popover instead.
         guard !isEditing, !(isEditable && hoveredSpeaker.wrappedValue != nil) else { return }
-        playback.choose(segment)
+        let modifiers = NSEvent.modifierFlags
+        if isEditable, modifiers.contains(.command) {
+            onPick?(.toggle)
+        } else if isEditable, modifiers.contains(.shift) {
+            onPick?(.extend)
+        } else {
+            onPick?(.plain)
+            playback.choose(segment)
+        }
     }
 
     private var showsWordKaraoke: Bool {
@@ -414,80 +511,17 @@ struct SegmentCard: View {
         (hovering || timingPopoverOpen) && !isEditing
     }
 
-    private var actionStrip: some View {
-        HStack(spacing: 4) {
-            if isEditable {
-                cardButton(
-                    systemName: isFavorite ? "star.fill" : "star",
-                    help: isFavorite ? "Remove from favorites" : "Add to favorites",
-                    tint: isFavorite ? DS.Color.accentInk : DS.Color.secondaryText,
-                    unavailableReason: libraryOnlyReason
-                ) {
-                    model.toggleSegmentFavorite(segment.id)
-                }
-                .axLeaf("Card.Button.Favorite")
-                cardButton(systemName: "pencil", help: "Edit") { beginEditing() }
-                    .axLeaf("Card.Button.Edit")
-                cardButton(systemName: "note.text", help: "Add note", unavailableReason: libraryOnlyReason) {
-                    model.beginEditingNote(for: segment)
-                }
-                .axLeaf("Card.Button.Note")
-            }
-            if hasPlayer {
-                cardButton(systemName: "play.fill", help: "Play from here") {
-                    playback.play(from: segment)
-                }
-                .axLeaf("Card.Button.Play")
-            }
-            cardButton(
-                systemName: copied ? "checkmark" : "doc.on.doc",
-                help: copied ? "Copied" : "Copy segment with timestamp"
-            ) {
-                copySegment()
-            }
-            .axLeaf("Card.Button.Copy")
-            if isEditable { moreMenu }
-        }
-        .padding(.horizontal, DS.Spacing.snug)
-        .padding(.vertical, DS.Spacing.tight)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.regular)
-                .fill(DS.Color.surface)
-                .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 2)
-        )
-    }
-
+    /// The slot's `…` capsule; it carries everything the context menu does.
     private var moreMenu: some View {
         Menu {
-            Button(isFavorite ? "Unfavorite" : "Favorite") { model.toggleSegmentFavorite(segment.id) }
-                .disabled(libraryOnlyReason != nil)
-                .axLeaf("Card.Button.ToggleFavorite")
-            Button("Nudge Timing…") { timingPopoverOpen = true }
-                .axLeaf("Card.Button.Timing")
-            Button("Split Segment") { splitSegment() }
-                .axLeaf("Card.Button.Split")
-            Button("Merge with Next Segment") { model.mergeSegmentWithNext(id: segment.id) }
-                .disabled(isLast)
-                .axLeaf("Card.Button.Merge")
-            Button("Copy Link to This Segment") { copyDeeplink() }
-                .axLeaf("Card.Button.CopyLink")
-            ReadFromHereButton(segmentID: segment.id, identifier: "Card.Button.ReadFromHere")
-            Divider()
-            assignSegmentMenu
-            Divider()
-            Button("Delete Segment", role: .destructive) { model.deleteSegment(id: segment.id) }
-                .axLeaf("Card.Button.Delete")
+            segmentMenu
         } label: {
-            Image(systemName: "ellipsis")
-                .font(DS.Font.bodyStrong)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
+            RowActionGlyph(systemImage: "ellipsis")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .foregroundStyle(DS.Color.secondaryText)
         .help("More actions")
         .accessibilityLabel("More actions")
         .axLeaf("Card.Menu.More")
@@ -501,44 +535,48 @@ struct SegmentCard: View {
         }
     }
 
-    /// Everything the hover strip and its ••• menu offer, for a right-click; a viewer offers what leaves the document alone.
+    /// Everything the slot's `…` offers, for a right-click too; a viewer offers what leaves the document alone.
     @ViewBuilder
-    private var segmentContextMenu: some View {
-        if isEditable {
-            Button("Edit Segment") { beginEditing() }
-                .axLeaf("Card.MenuItem.Edit")
-            Button("Add Note…") { model.beginEditingNote(for: segment) }
-                .disabled(libraryOnlyReason != nil)
-                .axLeaf("Card.MenuItem.Note")
-        }
+    private var segmentMenu: some View {
         if hasPlayer {
-            Button("Play from Here") { playback.play(from: segment) }
+            Button("Play from Here", systemImage: "play") { playback.play(from: segment) }
                 .axLeaf("Card.MenuItem.Play")
         }
-        Button("Copy Segment") { copySegment() }
-            .axLeaf("Card.MenuItem.Copy")
-        if isEditable {
-            Button(isFavorite ? "Unfavorite" : "Favorite") { model.toggleSegmentFavorite(segment.id) }
-                .disabled(libraryOnlyReason != nil)
-                .axLeaf("Card.MenuItem.Favorite")
-            Divider()
-            Button("Nudge Timing…") { timingPopoverOpen = true }
-                .axLeaf("Card.MenuItem.Timing")
-            Button("Split Segment") { splitSegment() }
-                .axLeaf("Card.MenuItem.Split")
-            Button("Merge with Next Segment") { model.mergeSegmentWithNext(id: segment.id) }
-                .disabled(isLast)
-                .axLeaf("Card.MenuItem.Merge")
-        }
-        Button("Copy Link to This Segment") { copyDeeplink() }
-            .disabled(entryID == nil)
-            .axLeaf("Card.MenuItem.CopyLink")
         if isEditable {
             ReadFromHereButton(segmentID: segment.id, identifier: "Card.MenuItem.ReadFromHere")
             Divider()
+            Button("Edit Segment", systemImage: "pencil") { beginEditing() }
+                .axLeaf("Card.MenuItem.Edit")
+            Button("Add Note…", systemImage: "note.text") { model.beginEditingNote(for: segment) }
+                .disabled(libraryOnlyReason != nil)
+                .axLeaf("Card.MenuItem.Note")
+            Button(isFavorite ? "Unfavorite" : "Favorite", systemImage: isFavorite ? "star.slash" : "star") {
+                model.toggleSegmentFavorite(segment.id)
+            }
+            .disabled(libraryOnlyReason != nil)
+            .axLeaf("Card.MenuItem.Favorite")
+        }
+        Divider()
+        Button("Copy Segment", systemImage: "doc.on.doc") { copySegment() }
+            .axLeaf("Card.MenuItem.Copy")
+        Button("Copy Link to This Segment", systemImage: "link") { copyDeeplink() }
+            .disabled(entryID == nil)
+            .axLeaf("Card.MenuItem.CopyLink")
+        if isEditable {
+            Divider()
+            Button("Nudge Timing…", systemImage: "arrow.left.and.right") { timingPopoverOpen = true }
+                .axLeaf("Card.MenuItem.Timing")
+            Button("Split Segment", systemImage: "scissors") { splitSegment() }
+                .axLeaf("Card.MenuItem.Split")
+            Button("Merge with Next Segment", systemImage: "arrow.triangle.merge") { model.mergeSegmentWithNext(id: segment.id) }
+                .disabled(isLast)
+                .axLeaf("Card.MenuItem.Merge")
+            Button("Add Segment Below", systemImage: "plus") { model.addSegment(after: segment.id) }
+                .axLeaf("Card.MenuItem.AddBelow")
+            Divider()
             assignSegmentMenu
             Divider()
-            Button("Delete Segment", role: .destructive) { model.deleteSegment(id: segment.id) }
+            Button("Delete Segment", systemImage: "trash", role: .destructive) { model.deleteSegment(id: segment.id) }
                 .axLeaf("Card.MenuItem.Delete")
         }
     }
@@ -566,27 +604,6 @@ struct SegmentCard: View {
         } else if entryID != nil {
             Button("Copy Link to This Segment") { copyDeeplink() }
         }
-    }
-
-    private func cardButton(
-        systemName: String,
-        help: LocalizedStringKey,
-        tint: Color = DS.Color.secondaryText,
-        unavailableReason: LocalizedStringKey? = nil,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(DS.Font.bodyStrong)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(tint)
-        .opacity(unavailableReason == nil ? 1 : DS.Opacity.disabled)
-        .disabled(unavailableReason != nil)
-        .help(unavailableReason ?? help)
-        .accessibilityLabel(help)
     }
 
     /// Notes and favorites are kept on the library entry, so a batch result, fetched subtitles or a restored take has nowhere to put them.
@@ -791,6 +808,7 @@ extension SegmentCard: Equatable {
             && lhs.qcIssues == rhs.qcIssues
             && lhs.translation == rhs.translation
             && lhs.translationSideBySide == rhs.translationSideBySide
+            && lhs.pairColumn == rhs.pairColumn
             && lhs.reading == rhs.reading
             && lhs.isFavorite == rhs.isFavorite
             && lhs.note == rhs.note
@@ -807,6 +825,8 @@ extension SegmentCard: Equatable {
             && lhs.themeRevision == rhs.themeRevision
             && lhs.isEditable == rhs.isEditable
             && lhs.pendingEdit == rhs.pendingEdit
+            && lhs.isSelected == rhs.isSelected
+            && lhs.isKeyFocused == rhs.isKeyFocused
             && lhs.playback === rhs.playback
     }
 }
@@ -857,7 +877,7 @@ private struct ReadFromHereButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Read Aloud from Here") {
+        Button("Read Aloud from Here", systemImage: "speaker.wave.2") {
             Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segmentID)) }
         }
         .disabled(model.readingBlockedReason != nil)
@@ -878,7 +898,7 @@ private struct SegmentAssignMenu: View, Equatable {
 
     var body: some View {
         let choices = model.segmentSpeakerChoices(peopleLimit: 10)
-        Menu("Assign This Segment to") {
+        Menu("Assign This Segment to", systemImage: "person.crop.circle") {
             ForEach(choices.speakers, id: \.self) { name in
                 Button {
                     model.assignSpeaker(name, toSegmentID: segment.id)

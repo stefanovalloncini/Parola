@@ -24,17 +24,19 @@ struct TranscriptParagraphTextTests {
             segment(1, "Still me.", start: 8, end: 12, speaker: "Alice"),
             segment(2, "Yo.", start: 12, end: 16, speaker: "Bob")
         ]
-        let rendered = ContinuousChunks.build(
-            segments: segments,
-            useSpeakerColor: true,
-            speakerColorIndices: [:],
-            primaryText: DS.Color.primaryText,
-            favoriteColor: DS.Color.accent,
-            favorites: [],
-            translations: [:],
-            translationColor: DS.Color.secondaryText
-        ).map { String($0.text.characters) }
+        func rendered(_ segments: [TranscriptSegment], names: Bool) -> String {
+            ContinuousChunks.build(
+                segments: segments,
+                useSpeakerColor: names,
+                primaryText: DS.Color.primaryText,
+                favoriteColor: DS.Color.accent,
+                favorites: [],
+                translations: [:],
+                translationColor: DS.Color.secondaryText
+            ).map(ContinuousChunks.turnText).joined(separator: "\n\n")
+        }
 
-        #expect(rendered.joined(separator: "\n\n") == TranscriptParagraphRule.plainText(segments: segments, includeSpeakerLabels: true))
+        #expect(rendered(segments, names: true) == TranscriptParagraphRule.plainText(segments: segments, includeSpeakerLabels: true))
+        #expect(rendered(segments, names: false) == TranscriptParagraphRule.plainText(segments: segments, includeSpeakerLabels: false))
     }
 }

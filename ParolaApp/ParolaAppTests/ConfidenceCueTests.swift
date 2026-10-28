@@ -21,10 +21,10 @@ struct ConfidenceCueTests {
         #expect(SegmentCard.confidenceNote(nil) == nil)
     }
 
-    @Test("the note is a labelled glyph beside the time")
+    @Test("the note is a labelled glyph in the row's trailing slot")
     func cuesReachVoiceOver() throws {
         let card = try source("Views/Transcript/SegmentCard")
-        #expect(card.contains(#"if let note = Self.confidenceNote(confidenceBucket) { Image(systemName: "exclamationmark")"#))
+        #expect(card.contains(#"if let note = Self.confidenceNote(confidenceBucket) { Image(systemName: "exclamationmark.circle")"#))
         #expect(card.contains(".help(note) .accessibilityLabel(note)"))
     }
 }

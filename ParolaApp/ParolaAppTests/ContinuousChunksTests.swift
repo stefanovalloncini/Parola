@@ -24,13 +24,12 @@ struct ContinuousChunksTests {
 
     /// Segments back to back, then one that starts `gap` seconds after the previous ends.
     private func pairSeparatedBy(_ gap: Double) -> [TranscriptSegment] {
-        [timed(0, "First.", start: 0, end: 4), timed(1, "Second.", start: 4 + gap, end: 8 + gap)]
+        [timed(0, "First.", start: 0, end: 4, speaker: "Alice"), timed(1, "Second.", start: 4 + gap, end: 8 + gap, speaker: "Alice")]
     }
 
     private func build(
         _ segments: [TranscriptSegment],
         useSpeakerColor: Bool = false,
-        speakerColorIndices: [String: Int] = [:],
         translations: [Int: String] = [:],
         softCap: Int = ContinuousChunks.softSegmentCap,
         hardCap: Int = ContinuousChunks.hardSegmentCap
@@ -38,7 +37,6 @@ struct ContinuousChunksTests {
         ContinuousChunks.build(
             segments: segments,
             useSpeakerColor: useSpeakerColor,
-            speakerColorIndices: speakerColorIndices,
             primaryText: DS.Color.primaryText,
             favoriteColor: DS.Color.accent,
             favorites: [],
@@ -83,29 +81,30 @@ struct ContinuousChunksTests {
         #expect(chunks[0].translation == nil)
     }
 
-    @Test("the translated column repeats the speaker heading so the two line up")
-    func translatedColumnKeepsSpeakerHeadings() {
+    @Test("the heading is the view's, so both columns start on their first word")
+    func translatedColumnCarriesNoHeading() {
         let segments = [segment(0, "Ciao.", speaker: "Ada"), segment(1, "Ciao a te.", speaker: "Grace")]
         let chunks = build(segments, useSpeakerColor: true, translations: [0: "Hello.", 1: "Hello back."])
 
-        #expect(chunks.map { $0.translation.map { String($0.characters) } } == ["Ada\nHello.", "Grace\nHello back."])
+        #expect(chunks.map { $0.translation.map { String($0.characters) } } == ["Hello.", "Hello back."])
+        #expect(chunks.map { $0.heading?.label } == ["Ada", "Grace"])
     }
 
-    @Test("a chunk whose first segment is untranslated still heads its second column")
+    @Test("a chunk whose first segment is untranslated starts its second column on its first line")
     func translatedColumnWaitsForItsFirstLine() {
         let segments = [segment(0, "Ciao.", speaker: "Ada"), segment(1, "Come stai?", speaker: "Ada")]
         let chunks = build(segments, useSpeakerColor: true, translations: [1: "How are you?"])
 
-        #expect(chunks[0].translation.map { String($0.characters) } == "Ada\nHow are you?")
+        #expect(chunks[0].translation.map { String($0.characters) } == "How are you?")
     }
 
     @Test("a paragraph break only reaches the second column once it has a line")
     func translatedColumnSkipsALeadingParagraphBreak() {
         let segments = [
-            timed(0, "Ciao.", start: 0, end: 4),
-            timed(1, "Come stai?", start: 20, end: 24),
+            timed(0, "Ciao.", start: 0, end: 4, speaker: "Ada"),
+            timed(1, "Come stai?", start: 20, end: 24, speaker: "Ada"),
         ]
-        let chunks = build(segments, translations: [1: "How are you?"])
+        let chunks = build(segments, useSpeakerColor: true, translations: [1: "How are you?"])
 
         #expect(chunks[0].translation.map { String($0.characters) } == "How are you?")
     }
@@ -115,8 +114,7 @@ struct ContinuousChunksTests {
         let raw = " Ada Lovelace\n"
         let chunks = build(
             [segment(0, "Ciao.", speaker: raw), segment(1, "Come stai?", speaker: raw)],
-            useSpeakerColor: true,
-            speakerColorIndices: [raw: 0]
+            useSpeakerColor: true
         )
 
         // The manifest's speakerAssignments is keyed by what the segment carries, so the assign
@@ -130,11 +128,11 @@ struct ContinuousChunksTests {
         let segments = [segment(0, "Ciao.")]
         let before = ContinuousChunks.contentSignature(
             segments: segments, useSpeakerColor: false, favoritesOnly: false, favorites: [],
-            translations: [:], speakerColorIndices: [:]
+            translations: [:]
         )
         let after = ContinuousChunks.contentSignature(
             segments: segments, useSpeakerColor: false, favoritesOnly: false, favorites: [],
-            translations: [0: "Hello."], speakerColorIndices: [:]
+            translations: [0: "Hello."]
         )
 
         #expect(before != after)
@@ -228,7 +226,9 @@ struct ContinuousChunksTests {
             segment(1, "Yo.", speaker: "Bob"),
             segment(2, "   ", speaker: "Alice")
         ]
-        #expect(plainTexts(segments, useSpeakerColor: true) == ["Alice\nHi.", "Bob\nYo."])
+        #expect(plainTexts(segments, useSpeakerColor: true) == ["Hi.", "Yo."])
+        let headings = build(segments, useSpeakerColor: true).map(\.heading)
+        #expect(headings == [.init(label: "Alice", start: 0), .init(label: "Bob", start: 1)])
     }
 
     @Test("consecutive same-speaker segments stay in one chunk")
@@ -238,29 +238,38 @@ struct ContinuousChunksTests {
             segment(1, "Still me.", speaker: "Alice"),
             segment(2, "Yo.", speaker: "Bob")
         ]
-        #expect(plainTexts(segments, useSpeakerColor: true) == ["Alice\nHi. Still me.", "Bob\nYo."])
+        #expect(plainTexts(segments, useSpeakerColor: true) == ["Hi. Still me.", "Yo."])
     }
 
-    @Test("without speaker color the plain text has no labels")
+    @Test("without speaker names a paragraph opens with its time alone")
     func noSpeakerColorHasNoLabels() {
         let segments = [
             segment(0, "Hi.", speaker: "Alice"),
             segment(1, "Yo.", speaker: "Bob")
         ]
-        #expect(plainTexts(segments, useSpeakerColor: false) == ["Hi. Yo."])
+        let chunks = build(segments, useSpeakerColor: false)
+        #expect(chunks.map { String($0.text.characters) } == ["Hi. Yo."])
+        #expect(chunks.map(\.heading) == [.init(label: nil, start: 0)])
+    }
+
+    @Test("a one-voice transcript breaks into paragraphs at a pause, each with its own time")
+    func oneVoiceBreaksIntoParagraphs() {
+        let chunks = build([timed(0, "First.", start: 0, end: 4), timed(1, "Second.", start: 8, end: 12)])
+        #expect(chunks.map { String($0.text.characters) } == ["First.", "Second."])
+        #expect(chunks.map(\.heading) == [.init(label: nil, start: 0), .init(label: nil, start: 8)])
     }
 
     // MARK: - Paragraphs
 
     @Test("a pause at the threshold starts a new paragraph")
     func pauseAtThresholdBreaksParagraph() {
-        let texts = plainTexts(pairSeparatedBy(TranscriptDerive.paragraphPauseSeconds))
+        let texts = plainTexts(pairSeparatedBy(TranscriptDerive.paragraphPauseSeconds), useSpeakerColor: true)
         #expect(texts == ["First.\n\nSecond."])
     }
 
     @Test("a long pause starts a new paragraph")
     func longPauseBreaksParagraph() {
-        #expect(plainTexts(pairSeparatedBy(4)) == ["First.\n\nSecond."])
+        #expect(plainTexts(pairSeparatedBy(4), useSpeakerColor: true) == ["First.\n\nSecond."])
     }
 
     @Test("a pause under the threshold keeps one paragraph")
@@ -281,7 +290,7 @@ struct ContinuousChunksTests {
 
     @Test("run offsets stay aligned across a paragraph break")
     func runOffsetsSurviveParagraphBreak() {
-        let chunks = build(pairSeparatedBy(3))
+        let chunks = build(pairSeparatedBy(3), useSpeakerColor: true)
         #expect(chunks.count == 1)
         #expect(runText(in: chunks[0], id: 0) == "First.")
         #expect(runText(in: chunks[0], id: 1) == "Second.")
@@ -290,11 +299,11 @@ struct ContinuousChunksTests {
     @Test("a whitespace-only segment does not swallow the pause around it")
     func blankSegmentKeepsThePause() {
         let segments = [
-            timed(0, "First.", start: 0, end: 4),
-            timed(1, "   ", start: 4, end: 5),
-            timed(2, "Second.", start: 8, end: 12)
+            timed(0, "First.", start: 0, end: 4, speaker: "Alice"),
+            timed(1, "   ", start: 4, end: 5, speaker: "Alice"),
+            timed(2, "Second.", start: 8, end: 12, speaker: "Alice")
         ]
-        #expect(plainTexts(segments) == ["First.\n\nSecond."])
+        #expect(plainTexts(segments, useSpeakerColor: true) == ["First.\n\nSecond."])
     }
 
     @Test("a speaker change opens a chunk rather than a paragraph break")
@@ -303,24 +312,24 @@ struct ContinuousChunksTests {
             timed(0, "Hi.", start: 0, end: 4, speaker: "Alice"),
             timed(1, "Yo.", start: 8, end: 12, speaker: "Bob")
         ]
-        #expect(plainTexts(segments, useSpeakerColor: true) == ["Alice\nHi.", "Bob\nYo."])
+        #expect(plainTexts(segments, useSpeakerColor: true) == ["Hi.", "Yo."])
     }
 
     @Test("past the soft cap a pause closes the chunk instead of adding a blank line")
     func pastSoftCapPauseClosesTheChunk() {
         let segments = [
-            timed(0, "a", start: 0, end: 1),
-            timed(1, "b", start: 1, end: 2),
-            timed(2, "c", start: 2, end: 3),
-            timed(3, "d", start: 6, end: 7)
+            timed(0, "a", start: 0, end: 1, speaker: "Alice"),
+            timed(1, "b", start: 1, end: 2, speaker: "Alice"),
+            timed(2, "c", start: 2, end: 3, speaker: "Alice"),
+            timed(3, "d", start: 6, end: 7, speaker: "Alice")
         ]
-        #expect(plainTexts(segments, softCap: 3, hardCap: 6) == ["a b c", "d"])
+        #expect(plainTexts(segments, useSpeakerColor: true, softCap: 3, hardCap: 6) == ["a b c", "d"])
     }
 
     @Test("a pause right after a chunk break adds no leading blank line")
     func pauseAfterChunkBreakAddsNoLeadingBlankLine() {
-        let segments = (0..<4).map { timed($0, "word\($0)", start: Double($0) * 10, end: Double($0) * 10 + 1) }
-        #expect(plainTexts(segments, softCap: 2, hardCap: 2) == ["word0\n\nword1", "word2\n\nword3"])
+        let segments = (0..<4).map { timed($0, "word\($0)", start: Double($0) * 10, end: Double($0) * 10 + 1, speaker: "Alice") }
+        #expect(plainTexts(segments, useSpeakerColor: true, softCap: 2, hardCap: 2) == ["word0\n\nword1", "word2\n\nword3"])
     }
 
     // MARK: - Caps
@@ -350,16 +359,17 @@ struct ContinuousChunksTests {
 
     @Test("default caps split a long single-speaker transcript at 40")
     func defaultCapsSplitLongBlock() {
-        let segments = (0..<85).map { segment($0, "Sentence \($0).") }
-        let chunks = build(segments)
+        let segments = (0..<85).map { segment($0, "Sentence \($0).", speaker: "Alice") }
+        let chunks = build(segments, useSpeakerColor: true)
         #expect(chunks.map(\.runs.count) == [40, 40, 5])
     }
 
     @Test("a continuation chunk repeats no speaker heading")
     func continuationChunkHasNoHeading() {
         let segments = (0..<5).map { segment($0, "S\($0).", speaker: "Alice") }
-        let texts = plainTexts(segments, useSpeakerColor: true, softCap: 3, hardCap: 5)
-        #expect(texts == ["Alice\nS0. S1. S2.", "S3. S4."])
+        let chunks = build(segments, useSpeakerColor: true, softCap: 3, hardCap: 5)
+        #expect(chunks.map { String($0.text.characters) } == ["S0. S1. S2.", "S3. S4."])
+        #expect(chunks.map { $0.heading?.label } == ["Alice", nil])
     }
 
     // MARK: - Runs and links
@@ -397,50 +407,15 @@ struct ContinuousChunksTests {
         #expect(links == ["parola-seek://0", "parola-seek://1", "parola-seek://2", "parola-seek://3"])
     }
 
-    /// Tinting a whole paragraph made a three-speaker transcript read as three colours of body text.
-    @Test("the speaker tint stays on the name; the paragraph under it is body text")
-    func onlyTheHeadingCarriesTheSpeakerTint() {
-        let segments = [segment(0, "Hi.", speaker: "Alice"), segment(1, "Yo.", speaker: "Bob")]
-        let chunks = build(segments, useSpeakerColor: true)
-        let heading = chunks[0].text.runs.first
-        #expect(heading?.foregroundColor == DS.speakerColor(for: "Alice", colorIndex: nil))
-        #expect(heading?.font == DS.Font.bodyStrong)
-        #expect(chunks[0].runs[0]?.baseColor == DS.Color.primaryText)
-        #expect(chunks[1].runs[1]?.baseColor == DS.Color.primaryText)
-    }
-
-    @Test("an assigned speaker wears the person's colour, an unassigned one its own hash")
-    func headingsFollowThePersonColour() {
-        let segments = [segment(0, "Hi.", speaker: "Alice"), segment(1, "Yo.", speaker: "Bob")]
-        let chunks = build(segments, useSpeakerColor: true, speakerColorIndices: ["Alice": 3])
-        #expect(chunks[0].text.runs.first?.foregroundColor == DS.speakerPalette[3])
-        #expect(chunks[1].text.runs.first?.foregroundColor == DS.speakerColor(for: "Bob", colorIndex: nil))
-    }
-
-    @Test("a colour change alone rebuilds the chunks")
-    func colourChangeMovesTheSignature() {
-        let segments = [segment(0, "Hi.", speaker: "Alice")]
-        func signature(_ indices: [String: Int]) -> Int {
-            ContinuousChunks.contentSignature(
-                segments: segments, useSpeakerColor: true, favoritesOnly: false, favorites: [],
-                translations: [:], speakerColorIndices: indices
-            )
-        }
-        #expect(signature([:]) != signature(["Alice": 2]))
-        #expect(signature(["Alice": 2]) == signature(["Alice": 2]))
-    }
-
-    @Test("a heading links to its own assign popover, never to a seek")
-    func headingRunsCarryTheAssignLink() {
+    @Test("the body stays in the primary ink; the name's colour is the view's")
+    func bodyKeepsThePrimaryInk() {
         let segments = [segment(0, "Hi.", speaker: "Alice"), segment(1, "Yo.", speaker: "Bob")]
         let chunks = build(segments, useSpeakerColor: true)
         #expect(chunks.map(\.speaker) == ["Alice", "Bob"])
-        #expect(chunks[0].text.runs.first?.link?.absoluteString == "parola-assign://0")
-        #expect(chunks[1].text.runs.first?.link?.absoluteString == "parola-assign://1")
-        for chunk in chunks {
-            let seeks = chunk.text.runs.compactMap(\.link?.absoluteString).filter { $0.hasPrefix("parola-seek://") }
-            #expect(seeks.count == chunk.runs.count)
-        }
+        #expect(chunks[0].runs[0]?.baseColor == DS.Color.primaryText)
+        #expect(chunks[1].runs[1]?.baseColor == DS.Color.primaryText)
+        let seeks = chunks.flatMap { $0.text.runs.compactMap(\.link?.absoluteString) }
+        #expect(seeks == ["parola-seek://0", "parola-seek://1"])
     }
 
     @Test("chunkIndexBySegment maps every segment to its containing chunk")
@@ -579,7 +554,6 @@ struct ContinuousChunksTests {
         await ContinuousChunks.buildOffMain(
             segments: segments,
             useSpeakerColor: false,
-            speakerColorIndices: [:],
             primaryText: DS.Color.primaryText,
             favoriteColor: DS.Color.accent,
             favorites: [],
@@ -594,7 +568,7 @@ struct ContinuousChunksTests {
         let segments = (0..<(ContinuousChunks.synchronousBuildCap + 40)).map { segment($0, "Sentence \($0).") }
         let signature = ContinuousChunks.contentSignature(
             segments: segments, useSpeakerColor: false, favoritesOnly: false, favorites: [],
-            translations: [:], speakerColorIndices: [:]
+            translations: [:]
         )
         let box = GateBox()
 

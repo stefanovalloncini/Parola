@@ -141,16 +141,20 @@ extension AppModel {
 
     /// Split, merge and delete move the stars, notes and translation once, and save them with the transcript in one write.
     private func applySegmentSurgery(_ surgery: SegmentSurgery.Edit, actionName: String) {
+        applySegmentSurgery(surgery.segments, remaps: [surgery.remap], actionName: actionName)
+    }
+
+    private func applySegmentSurgery(_ segments: [TranscriptSegment], remaps: [SegmentRemap], actionName: String) {
         guard var t = transcript else { return }
-        t.segments = surgery.segments
-        t.translation = surgery.remap.translation(t.translation)
+        t.segments = segments
+        t.translation = remaps.reduce(t.translation) { $1.translation($0) }
         let favorites = favoriteSegmentIDs
         let notes = segmentNotesByID
         applyTranscriptEdit(
             t,
             actionName: actionName,
-            favorites: (favorites, surgery.remap.favorites(favorites)),
-            notes: (notes, surgery.remap.notes(notes))
+            favorites: (favorites, remaps.reduce(favorites) { $1.favorites($0) }),
+            notes: (notes, remaps.reduce(notes) { $1.notes($0) })
         )
     }
 
@@ -166,10 +170,14 @@ extension AppModel {
     }
 
     func assignSpeaker(_ name: String?, toSegmentID id: TranscriptSegment.ID) {
+        assignSpeaker(name, toSegmentIDs: [id])
+    }
+
+    func assignSpeaker(_ name: String?, toSegmentIDs ids: Set<TranscriptSegment.ID>) {
         // Only a name the directory already knows: picking a raw diarizer label off the submenu
         // must not mint a person out of "SPEAKER_01".
         let known = name.flatMap { person(named: $0) }
-        guard applySegmentSpeaker(name, toSegmentID: id, recording: known) != nil, let known else { return }
+        guard applySegmentSpeaker(name, toSegmentIDs: ids, recording: known) != nil, let known else { return }
         Task { [peopleStore] in
             _ = await peopleStore.recordUsage(name: known.name)
             await refreshPeople()
@@ -184,14 +192,28 @@ extension AppModel {
         toSegmentID id: TranscriptSegment.ID,
         recording person: Person? = nil
     ) -> String? {
-        guard var t = transcript, let idx = t.segments.firstIndex(where: { $0.id == id }) else { return nil }
+        applySegmentSpeaker(name, toSegmentIDs: [id], recording: person)
+    }
+
+    /// One edit for every segment in `ids`, so a selection assigns and undoes as one step.
+    @discardableResult
+    func applySegmentSpeaker(
+        _ name: String?,
+        toSegmentIDs ids: Set<TranscriptSegment.ID>,
+        recording person: Person? = nil
+    ) -> String? {
+        guard var t = transcript else { return nil }
+        let indices = t.segments.indices.filter { ids.contains(t.segments[$0].id) }
+        guard !indices.isEmpty else { return nil }
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let speaker = (trimmed?.isEmpty ?? true) ? nil : trimmed
-        let previous = t.segments[idx].speaker
-        t.segments[idx].speaker = speaker
-        if var words = t.segments[idx].words, words.contains(where: { $0.speaker != nil }) {
-            for j in words.indices { words[j].speaker = speaker }
-            t.segments[idx].words = words
+        let previous = indices.map { t.segments[$0].speaker }
+        for idx in indices {
+            t.segments[idx].speaker = speaker
+            if var words = t.segments[idx].words, words.contains(where: { $0.speaker != nil }) {
+                for j in words.indices { words[j].speaker = speaker }
+                t.segments[idx].words = words
+            }
         }
         var assignment: SpeakerAssignmentEdit?
         if let speaker, let person, speakerAssignments[speaker] != person.id {
@@ -204,7 +226,7 @@ extension AppModel {
                 t, actionName: String(localized: "Assign Speaker"), textChanged: false, assignments: assignment
             )
         }
-        guard let speaker, speaker != previous else { return nil }
+        guard let speaker, previous.contains(where: { $0 != speaker }) else { return nil }
         return speaker
     }
 
@@ -224,6 +246,60 @@ extension AppModel {
         guard let segments = transcript?.segments,
               let merged = SegmentSurgery.mergeWithNext(segments: segments, id: id) else { return }
         applySegmentSurgery(merged, actionName: String(localized: "Merge Segments"))
+    }
+
+    /// Whether `ids` are two or more segments that sit next to each other in the transcript, the only run a merge can join.
+    func canMergeSegments(ids: Set<TranscriptSegment.ID>) -> Bool {
+        guard ids.count >= 2, let segments = transcript?.segments else { return false }
+        let positions = segments.indices.filter { ids.contains(segments[$0].id) }
+        guard positions.count == ids.count, let first = positions.first, let last = positions.last else { return false }
+        return last - first + 1 == positions.count
+    }
+
+    /// Joins an adjacent run of segments into the first of them, as one edit.
+    func mergeSegments(ids: Set<TranscriptSegment.ID>) {
+        guard canMergeSegments(ids: ids), var segments = transcript?.segments else { return }
+        let run = segments.filter { ids.contains($0.id) }
+        guard let head = run.first else { return }
+        var remaps: [SegmentRemap] = []
+        for _ in run.dropFirst() {
+            guard let merged = SegmentSurgery.mergeWithNext(segments: segments, id: head.id) else { return }
+            segments = merged.segments
+            remaps.append(merged.remap)
+        }
+        if let current = currentSegmentID, ids.contains(current) { currentSegmentID = head.id }
+        applySegmentSurgery(segments, remaps: remaps, actionName: String(localized: "Merge Segments"))
+    }
+
+    func deleteSegments(ids: Set<TranscriptSegment.ID>) {
+        guard let segments = transcript?.segments else { return }
+        let doomed = segments.filter { ids.contains($0.id) }
+        guard !doomed.isEmpty else { return }
+        if let current = currentSegmentID, ids.contains(current) { currentSegmentID = nil }
+        applySegmentSurgery(
+            segments.filter { !ids.contains($0.id) },
+            remaps: doomed.map { .delete(id: $0.id) },
+            actionName: doomed.count == 1 ? String(localized: "Delete Segment") : String(localized: "Delete Segments")
+        )
+    }
+
+    /// A new segment after `id`, in the same voice, that opens for typing; it takes the room before the next one, or two seconds at the end.
+    func addSegment(after id: TranscriptSegment.ID) {
+        guard var t = transcript, let position = t.segments.firstIndex(where: { $0.id == id }) else { return }
+        let previous = t.segments[position]
+        let room = t.segments.indices.contains(position + 1) ? t.segments[position + 1].start - previous.end : 2
+        let newID = (t.segments.map(\.id).max() ?? -1) + 1
+        let segment = TranscriptSegment(
+            id: newID,
+            start: previous.end,
+            end: previous.end + min(max(room, 0), 2),
+            text: String(localized: "New segment"),
+            speaker: previous.speaker
+        )
+        t.segments.insert(segment, at: position + 1)
+        applyTranscriptEdit(t, actionName: String(localized: "Add Segment"))
+        pendingRevealSegmentID = newID
+        pendingSegmentEditID = newID
     }
 
     func nudgeSegmentStart(id: TranscriptSegment.ID, frames: Int) {

@@ -36,6 +36,11 @@ struct SegmentsScroll: View {
     @State private var qcEntryID: LibraryEntry.ID?
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
+    @State private var viewWidth: CGFloat = 0
+    @State private var visible = VisibleTargets()
+    @State private var selection = SegmentSelection()
+    @State private var showsFocusRing = false
+    @FocusState private var focusedRow: Int?
 
     private var speakerFilterBinding: Binding<String?> {
         Binding(get: { host.speakerFilter }, set: { host.speakerFilter = $0 })
@@ -46,13 +51,23 @@ struct SegmentsScroll: View {
     }
 
     var body: some View {
+        let speakers = host.speakers
+        let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
+        let layout = ReadingLayout(
+            step: textStep,
+            sideBySide: sideBySide,
+            available: viewWidth > 0 ? viewWidth - 2 * DS.Spacing.large - 2 * DS.Spacing.medium : .infinity
+        )
         ScrollViewReader { proxy in
             let _ = BodyProbe.hit("SegmentsScroll", model)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: DS.Spacing.small) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     if host.transcript != nil {
-                        if host.showsTitleHeading { TranscriptTitleHeading() }
-                        let speakers = host.speakers
+                        if host.showsTitleHeading {
+                            TranscriptTitleHeading(gapBelow: speakers.count >= 2 ? DS.Layout.transcriptChipsGap : DS.Layout.transcriptTitleGap)
+                                .padding(.horizontal, DS.Spacing.medium)
+                            TranslationColumnLabels(pairColumn: layout.pairColumn, inset: DS.Spacing.medium)
+                        }
                         let translations = host.transcript?.translation?.segments ?? [:]
                         let lastID = host.transcript?.segments.last?.id
                         let themeRevision = model.themeRevision
@@ -61,7 +76,8 @@ struct SegmentsScroll: View {
                                 speakers: speakers, selection: speakerFilterBinding,
                                 color: host.speakerColor(for:), themeRevision: themeRevision
                             )
-                            .padding(.bottom, DS.Spacing.tight)
+                            .padding(.horizontal, DS.Spacing.medium)
+                            .padding(.bottom, DS.Spacing.regular)
                         }
                         ForEach(derived.visible) { seg in
                             SegmentCardSlot(
@@ -72,22 +88,43 @@ struct SegmentsScroll: View {
                                 qcIssues: qcByID[seg.id] ?? [],
                                 translation: translations[seg.id],
                                 translationSideBySide: model.translationSideBySide,
-                                isLast: seg.id == lastID
+                                pairColumn: layout.pairColumn,
+                                isLast: seg.id == lastID,
+                                isSelected: selection.ids.contains(seg.id),
+                                isKeyFocused: showsFocusRing && focusedRow == seg.id,
+                                onPick: { pick(seg, $0) }
                             )
                             .id(seg.id)
+                            .onScrollVisibilityChange(threshold: 0.5) { shown in
+                                if shown { visible.ids.insert(seg.id) } else { visible.ids.remove(seg.id) }
+                            }
                             .opacity(opacity(for: seg))
+                            .focusable()
+                            .focused($focusedRow, equals: seg.id)
+                            .focusEffectDisabled()
+                            .onKeyPress(phases: .down) { handleKey($0, row: seg, proxy: proxy) }
                             if let gap = derived.pauseByPrev[seg.id] {
                                 LongPauseDivider(seconds: gap, themeRevision: themeRevision)
+                                    .padding(.horizontal, DS.Spacing.medium)
                             }
                         }
                     }
                 }
-                .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
+                .frame(maxWidth: layout.width + 2 * DS.Spacing.medium, alignment: .leading)
                 .padding(.horizontal, DS.Spacing.large)
                 .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.regular)
-                .padding(.bottom, DS.Spacing.regular)
+                .padding(.bottom, DS.Spacing.large)
                 .frame(maxWidth: .infinity)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
+            .onChange(of: textStep) { _, _ in keepPlace(proxy: proxy) }
+            .safeAreaInset(edge: .bottom) {
+                if !selection.isEmpty, host.isEditable {
+                    SegmentSelectionBar(ids: selection.ids) { selection.clear() }
+                        .transition(.opacity)
+                }
+            }
+            .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
             .background {
                 PlaybackFollower(host: host, proxy: proxy, speakerFilter: speakerFilterBinding) { id in
@@ -103,6 +140,10 @@ struct SegmentsScroll: View {
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .center)
                 }
+            }
+            .onChange(of: host.entryID) { _, _ in selection.clear() }
+            .onChange(of: host.version) { _, _ in
+                if !selection.isEmpty { selection.retain(Set(host.transcript?.segments.map(\.id) ?? [])) }
             }
             .onChange(of: speakerFilter) { _, newValue in
                 if newValue != nil, host.find.isOpen { host.find.close() }
@@ -120,6 +161,68 @@ struct SegmentsScroll: View {
                 qcTask?.cancel()
             }
         }
+    }
+
+    /// A new text size re-lays the rows out under the reader; the row under the playhead, or the first one in view, stays at the top.
+    private func keepPlace(proxy: ScrollViewProxy) {
+        let current = host.playback.currentSegmentID.flatMap { visible.ids.contains($0) ? $0 : nil }
+        guard let place = current ?? derived.visible.first(where: { visible.ids.contains($0.id) })?.id else { return }
+        Task { @MainActor in proxy.scrollTo(place, anchor: .top) }
+    }
+
+    private func pick(_ segment: TranscriptSegment, _ pick: SegmentPick) {
+        focusedRow = segment.id
+        showsFocusRing = false
+        switch pick {
+        case .plain: selection.clear()
+        case .toggle: selection.toggle(segment.id)
+        case .extend: selection.extend(to: segment.id, in: derived.visible.map(\.id))
+        }
+    }
+
+    private func moveFocus(_ direction: MoveCommandDirection, proxy: ScrollViewProxy) {
+        let offset: Int
+        switch direction {
+        case .up: offset = -1
+        case .down: offset = 1
+        default: return
+        }
+        let ids = derived.visible.map(\.id)
+        guard !ids.isEmpty else { return }
+        let next: Int
+        if let focusedRow, let index = ids.firstIndex(of: focusedRow) {
+            next = ids[min(max(index + offset, 0), ids.count - 1)]
+        } else {
+            next = offset > 0 ? ids[0] : ids[ids.count - 1]
+        }
+        showsFocusRing = true
+        focusedRow = next
+        proxy.scrollTo(next)
+    }
+
+    /// Return plays from the row, E edits it, and a number gives it (or the selection it belongs to) that speaker; 0 clears the speaker.
+    private func handleKey(_ press: KeyPress, row: TranscriptSegment, proxy: ScrollViewProxy) -> KeyPress.Result {
+        guard press.modifiers.isEmpty, !(NSApp.keyWindow?.firstResponder is NSText) else { return .ignored }
+        showsFocusRing = true
+        if press.key == .return {
+            host.playback.chooseSegment(id: row.id)
+            return .handled
+        }
+        if press.key == .escape, !selection.isEmpty {
+            selection.clear()
+            return .handled
+        }
+        guard host.isEditable else { return .ignored }
+        if press.characters == "e" {
+            model.pendingSegmentEditID = row.id
+            return .handled
+        }
+        if let digit = press.characters.first.flatMap(\.wholeNumberValue), press.characters.count == 1,
+           let choice = SegmentSelection.speaker(forDigit: digit, in: host.speakers) {
+            model.assignSpeaker(choice, toSegmentIDs: selection.targets(forRow: row.id))
+            return .handled
+        }
+        return .ignored
     }
 
     private var derivedKey: DerivedKey {
@@ -241,7 +344,11 @@ struct SegmentCardSlot: View {
     let qcIssues: [SubtitleQC.Issue]
     let translation: String?
     let translationSideBySide: Bool
+    var pairColumn: CGFloat? = nil
     let isLast: Bool
+    var isSelected = false
+    var isKeyFocused = false
+    var onPick: (SegmentPick) -> Void = { _ in }
 
     @Environment(AppModel.self) private var model
 
@@ -261,6 +368,7 @@ struct SegmentCardSlot: View {
             qcIssues: qcIssues,
             translation: translation,
             translationSideBySide: translationSideBySide,
+            pairColumn: translationSideBySide ? pairColumn : nil,
             reading: reading?.marks(sideBySide: translationSideBySide),
             isFavorite: host.favorites.contains(segment.id),
             note: host.note(for: segment.id),
@@ -277,8 +385,11 @@ struct SegmentCardSlot: View {
             themeRevision: model.themeRevision,
             isEditable: host.isEditable,
             pendingEdit: host.pendingEditSegmentID == segment.id,
+            isSelected: isSelected,
+            isKeyFocused: isKeyFocused,
             playback: playback,
-            onEditAttempt: host.isEditable ? nil : { host.requestEditHint() }
+            onEditAttempt: host.isEditable ? nil : { host.requestEditHint() },
+            onPick: onPick
         )
         .equatable()
         .background {
@@ -338,6 +449,15 @@ private struct PlaybackFollower: View {
                 if isOpen { speakerFilter.wrappedValue = nil }
             }
             .task(id: playback.pendingRevealSegmentID) { await revealPendingSegment() }
+            .task { await landOnCurrentSegment() }
+    }
+
+    /// A layout switch brings you to the segment under the playhead, as the other layout had it.
+    private func landOnCurrentSegment() async {
+        let playback = host.playback
+        guard playback.pendingRevealSegmentID == nil, let id = playback.currentSegmentID else { return }
+        guard await PendingReveal.waitUntil({ isShown(id) }) else { return }
+        proxy.scrollTo(id, anchor: .center)
     }
 
     /// A search result writes its segment before this view is built, so the jump is read here rather

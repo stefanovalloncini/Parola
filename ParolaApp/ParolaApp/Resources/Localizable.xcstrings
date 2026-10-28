@@ -12,6 +12,28 @@
         }
       }
     },
+    "%@ of silence": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ di silenzio"
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selezionati"
+          }
+        }
+      }
+    },
     "1 failed": {
       "extractionState": "manual",
       "localizations": {
@@ -30,6 +52,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 file è in attesa di partire."
+          }
+        }
+      }
+    },
+    "Add Segment": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi segmento"
+          }
+        }
+      }
+    },
+    "Add Segment Below": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi segmento sotto"
           }
         }
       }
@@ -56,6 +100,28 @@
         }
       }
     },
+    "Assign Speaker…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assegna speaker…"
+          }
+        }
+      }
+    },
+    "Clear the selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla la selezione"
+          }
+        }
+      }
+    },
     "Collapse": {
       "extractionState": "manual",
       "localizations": {
@@ -63,6 +129,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Comprimi"
+          }
+        }
+      }
+    },
+    "Copy Turn": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia intervento"
           }
         }
       }
@@ -129,6 +206,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ (predefinito)"
+          }
+        }
+      }
+    },
+    "Delete Segments": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina segmenti"
+          }
+        }
+      }
+    },
+    "Edit note": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica nota"
           }
         }
       }
@@ -559,6 +658,50 @@
         }
       }
     },
+    "Join the selected segments into one": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unisce i segmenti selezionati in uno"
+          }
+        }
+      }
+    },
+    "Medium confidence": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidenza media"
+          }
+        }
+      }
+    },
+    "Merge needs two or more segments that sit next to each other": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per unire servono due o più segmenti vicini"
+          }
+        }
+      }
+    },
+    "New segment": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo segmento"
+          }
+        }
+      }
+    },
     "Open Queue": {
       "extractionState": "manual",
       "localizations": {
@@ -781,6 +924,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Normale"
+          }
+        }
+      }
+    },
+    "Rename Label…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina etichetta…"
+          }
+        }
+      }
+    },
+    "Return to save · Esc to cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio per salvare · Esc per annullare"
           }
         }
       }

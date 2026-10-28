@@ -4,24 +4,30 @@ import ParolaCore
 struct ContinuousTranscriptView: View {
     let host: TranscriptHost
 
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.transcriptTextStep) private var textStep
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
+    @State private var viewWidth: CGFloat = 0
+    @State private var visible = VisibleTargets()
 
     var body: some View {
+        let layout = ReadingLayout(
+            step: textStep,
+            sideBySide: model.translationSideBySide && host.transcript?.translation != nil,
+            available: viewWidth > 0 ? viewWidth - 2 * DS.Spacing.large : .infinity
+        )
         ScrollViewReader { proxy in
             ScrollView {
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    ContinuousChunks(host: host, scrollProxy: proxy)
-                        .frame(maxWidth: DS.Layout.readingColumn(textStep), alignment: .leading)
-                        .padding(.horizontal, DS.Spacing.large)
-                        .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.large)
-                        .padding(.bottom, DS.Spacing.large)
-                    Spacer(minLength: 0)
-                }
+                ContinuousChunks(host: host, scrollProxy: proxy, pairColumn: layout.pairColumn, visible: visible)
+                    .frame(maxWidth: layout.width, alignment: .leading)
+                    .padding(.horizontal, DS.Spacing.large)
+                    .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.large)
+                    .padding(.bottom, DS.Spacing.large)
+                    .frame(maxWidth: .infinity)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
             .scrollPosition($scrollPosition)
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
@@ -49,10 +55,17 @@ struct ContinuousChunks: View {
         var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
         /// The speaker this run belongs to, so the chunk can offer to assign it.
         var speaker: String?
+        /// Who opens this turn, and when; nil for the rest of a turn the chunk caps split.
+        var heading: Heading?
 
         var firstSegmentID: TranscriptSegment.ID? {
             runs.min { $0.value.offsets.lowerBound < $1.value.offsets.lowerBound }?.key
         }
+    }
+
+    struct Heading: Equatable {
+        let label: String?
+        let start: Double
     }
 
     /// Holds the signature of the chunks currently on screen. A build that never lands must not claim one.
@@ -83,6 +96,9 @@ struct ContinuousChunks: View {
 
     let host: TranscriptHost
     let scrollProxy: ScrollViewProxy
+    /// The width of each column when a translation sits beside its original; nil stacks the pair.
+    var pairColumn: CGFloat?
+    let visible: VisibleTargets
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,6 +111,8 @@ struct ContinuousChunks: View {
     @State private var chunks: [Chunk] = []
     @State private var chunkIndexBySegment: [TranscriptSegment.ID: Int] = [:]
     @State private var highlightedSegmentID: TranscriptSegment.ID?
+    @State private var nowChunkID: Chunk.ID?
+    @State private var hasLanded = false
     @State private var revealAwaitingChunk: TranscriptSegment.ID?
     @State private var gate = BuildGate()
     @State private var buildTask: Task<Void, Never>?
@@ -103,19 +121,21 @@ struct ContinuousChunks: View {
     @State private var draftSpeakerName: String = ""
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            if host.showsTitleHeading { TranscriptTitleHeading() }
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if host.showsTitleHeading {
+                TranscriptTitleHeading()
+                TranslationColumnLabels(pairColumn: pairColumn)
+            }
             ForEach(chunks) { chunk in
                 chunkRow(chunk)
                     .id(chunk.id)
             }
         }
+        .overlayPreferenceValue(NowBarKey.self) { anchor in
+            NowBar(anchor: anchor)
+        }
         .tint(.primary)
         .environment(\.openURL, OpenURLAction { url in
-            if url.scheme == "parola-assign", let chunk = url.host.flatMap(Int.init) {
-                if host.isEditable { assigningChunkID = chunk }
-                return .handled
-            }
             guard url.scheme == "parola-seek", let id = url.host.flatMap(Int.init) else { return .systemAction }
             host.playback.chooseSegment(id: id)
             return .handled
@@ -125,10 +145,9 @@ struct ContinuousChunks: View {
         .onChange(of: chunkIndexBySegment) { _, _ in scrollToPendingReveal() }
         .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
         .onChange(of: host.favorites) { _, _ in rebuildChunks() }
-        .onChange(of: host.speakerColorIndices) { _, _ in rebuildChunks() }
         // The chunks cache resolved colours, so a theme change has to rebuild them.
         .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
-        .onChange(of: textStep) { _, _ in rebuildChunks(force: true) }
+        .onChange(of: textStep) { _, _ in keepPlace() }
         .onChange(of: contrast) { _, _ in applyReadingHighlight() }
         .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
         .background {
@@ -172,31 +191,50 @@ struct ContinuousChunks: View {
             : Self.searched(chunk, matches: find.matches(in:), currentMatchID: find.currentMatch?.id)
         let probeOriginal = readingChunkID == chunk.id && !readingInTranslation
         let probeTranslation = readingChunkID == chunk.id && readingInTranslation
-        Group {
-            if let translation = chunk.translation, model.translationSideBySide {
-                HStack(alignment: .top, spacing: DS.Spacing.regular) {
-                    chunkText(text, probe: probeOriginal ? chunk.id : nil)
-                    chunkText(translation, probe: probeTranslation ? chunk.id : nil)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    chunkText(text, probe: probeOriginal ? chunk.id : nil)
-                    if let translation = chunk.translation {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            if let heading = chunk.heading {
+                TurnHeader(
+                    host: host,
+                    heading: heading,
+                    speaker: chunk.speaker,
+                    firstSegmentID: chunk.firstSegmentID,
+                    copyText: { Self.turnText(chunk) },
+                    isAssigning: assigningBinding(for: chunk),
+                    onRenameLabel: { label in
+                        draftSpeakerName = label
+                        renamingSpeaker = label
+                    }
+                )
+            }
+            Group {
+                if let translation = chunk.translation, let pairColumn {
+                    HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
+                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                            .frame(width: pairColumn, alignment: .leading)
                         chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                            .frame(width: pairColumn, alignment: .leading)
+                    }
+                    .overlay { PairDivider() }
+                } else {
+                    VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                        if let translation = chunk.translation {
+                            chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                                .padding(.leading, DS.Spacing.regular)
+                                .overlay(alignment: .leading) {
+                                    Rectangle().fill(DS.Palette.divider).frame(width: 2)
+                                }
+                        }
                     }
                 }
             }
+            .modifier(ChunkReadAloudAction(isOffered: host.readingKey != nil, firstSegmentID: chunk.firstSegmentID))
         }
-        .modifier(ChunkReadAloudAction(isOffered: host.readingKey != nil, firstSegmentID: chunk.firstSegmentID))
-        .modifier(ChunkSpeakerAssignment(
-            isEditable: host.isEditable,
-            speaker: chunk.speaker,
-            isPresented: assigningBinding(for: chunk),
-            onRenameLabel: { label in
-                draftSpeakerName = label
-                renamingSpeaker = label
-            }
-        ))
+        .padding(.top, chunk.id == 0 ? 0 : (chunk.heading == nil ? DS.Spacing.regular : DS.Layout.turnGap))
+        .anchorPreference(key: NowBarKey.self, value: .bounds) { chunk.id == nowChunkID ? $0 : nil }
+        .onScrollVisibilityChange(threshold: 0.5) { shown in
+            if shown { visible.ids.insert(chunk.id) } else { visible.ids.remove(chunk.id) }
+        }
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
@@ -211,6 +249,13 @@ struct ContinuousChunks: View {
             .background {
                 if let probe { ReadingAnchorProbe(key: probe) }
             }
+    }
+
+    /// What Copy Turn puts on the pasteboard: the name on its own line, then the turn's words.
+    static func turnText(_ chunk: Chunk) -> String {
+        let body = String(chunk.text.characters)
+        guard let label = chunk.heading?.label else { return body }
+        return label + "\n" + body
     }
 
     /// A search result writes its segment before this view is built, so the jump is read here rather
@@ -240,6 +285,7 @@ struct ContinuousChunks: View {
         guard let transcript = host.transcript else {
             buildTask?.cancel()
             gate.reset()
+            nowChunkID = nil
             chunks = []
             chunkIndexBySegment = [:]
             highlightedSegmentID = nil
@@ -248,8 +294,7 @@ struct ContinuousChunks: View {
             follow?.expect(nil)
             return
         }
-        let useSpeakerColor = host.speakers.count >= 2
-        let speakerColorIndices = useSpeakerColor ? host.speakerColorIndices : [:]
+        let showsNames = host.speakers.count >= 2
         let favoritesOnly = host.favoritesOnly
         let favorites = host.favorites
         let segments = favoritesOnly ? transcript.segments.filter { favorites.contains($0.id) } : transcript.segments
@@ -257,8 +302,8 @@ struct ContinuousChunks: View {
         // transcriptVersion also bumps for mutations that can't change the rendered text
         // (duration backfill, playback bookkeeping); skip the expensive rebuild for those.
         let signature = Self.contentSignature(
-            segments: segments, useSpeakerColor: useSpeakerColor, favoritesOnly: favoritesOnly,
-            favorites: favorites, translations: translations, speakerColorIndices: speakerColorIndices
+            segments: segments, useSpeakerColor: showsNames, favoritesOnly: favoritesOnly,
+            favorites: favorites, translations: translations
         )
         guard force || gate.needsRebuild(for: signature) else { return }
         buildTask?.cancel()
@@ -266,14 +311,12 @@ struct ContinuousChunks: View {
         let primaryText = DS.Color.primaryText
         let accent = DS.Color.accentInk
         let secondaryText = DS.Color.secondaryText
-        let headingPoints = textStep.scaled(13)
         if segments.count <= Self.synchronousBuildCap {
             apply(
                 Self.build(
-                    segments: segments, useSpeakerColor: useSpeakerColor,
-                    speakerColorIndices: speakerColorIndices, primaryText: primaryText,
+                    segments: segments, useSpeakerColor: showsNames, primaryText: primaryText,
                     favoriteColor: accent, favorites: favorites, translations: translations,
-                    translationColor: secondaryText, headingPoints: headingPoints
+                    translationColor: secondaryText
                 ),
                 signature: signature
             )
@@ -281,14 +324,12 @@ struct ContinuousChunks: View {
             buildTask = Task {
                 await Self.buildOffMain(
                     segments: segments,
-                    useSpeakerColor: useSpeakerColor,
-                    speakerColorIndices: speakerColorIndices,
+                    useSpeakerColor: showsNames,
                     primaryText: primaryText,
                     favoriteColor: accent,
                     favorites: favorites,
                     translations: translations,
                     translationColor: secondaryText,
-                    headingPoints: headingPoints,
                     signature: signature,
                     apply: apply
                 )
@@ -300,22 +341,19 @@ struct ContinuousChunks: View {
     static func buildOffMain(
         segments: [TranscriptSegment],
         useSpeakerColor: Bool,
-        speakerColorIndices: [String: Int],
         primaryText: Color,
         favoriteColor: Color,
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
-        headingPoints: CGFloat = 13,
         signature: Int,
         apply: ([Chunk], Int) -> Void
     ) async {
         let built = await Task.detached(priority: .userInitiated) {
             build(
-                segments: segments, useSpeakerColor: useSpeakerColor,
-                speakerColorIndices: speakerColorIndices, primaryText: primaryText,
+                segments: segments, useSpeakerColor: useSpeakerColor, primaryText: primaryText,
                 favoriteColor: favoriteColor, favorites: favorites, translations: translations,
-                translationColor: translationColor, headingPoints: headingPoints
+                translationColor: translationColor
             )
         }.value
         guard !Task.isCancelled else { return }
@@ -330,6 +368,25 @@ struct ContinuousChunks: View {
         gate.applied(signature)
         applyHighlight()
         applyReadingHighlight()
+        landOnCurrentSegment()
+    }
+
+    /// A layout switch brings you to the segment under the playhead, as the other layout had it.
+    private func landOnCurrentSegment() {
+        guard !hasLanded else { return }
+        hasLanded = true
+        guard host.playback.pendingRevealSegmentID == nil,
+              let id = host.playback.currentSegmentID, let chunk = chunkIndexBySegment[id] else { return }
+        Task { @MainActor in scrollProxy.scrollTo(chunk, anchor: .center) }
+    }
+
+    /// A new text size re-lays the text out under the reader; the turn under the playhead, or the first one in view, stays at the top.
+    private func keepPlace() {
+        let current = host.playback.currentSegmentID.flatMap { chunkIndexBySegment[$0] }
+        let place = current.flatMap { visible.ids.contains($0) ? $0 : nil }
+            ?? chunks.first { visible.ids.contains($0.id) }?.id
+        guard let place else { return }
+        Task { @MainActor in scrollProxy.scrollTo(place, anchor: .top) }
     }
 
     private func applyReadingHighlight() {
@@ -420,15 +477,11 @@ struct ContinuousChunks: View {
 
     nonisolated static func contentSignature(
         segments: [TranscriptSegment], useSpeakerColor: Bool, favoritesOnly: Bool, favorites: Set<Int>,
-        translations: [Int: String], speakerColorIndices: [String: Int]
+        translations: [Int: String]
     ) -> Int {
         var hasher = Hasher()
         hasher.combine(useSpeakerColor)
         hasher.combine(favoritesOnly)
-        for (label, index) in speakerColorIndices.sorted(by: { $0.key < $1.key }) {
-            hasher.combine(label)
-            hasher.combine(index)
-        }
         for seg in segments {
             hasher.combine(seg.id)
             hasher.combine(seg.text)
@@ -445,6 +498,7 @@ struct ContinuousChunks: View {
     private func applyHighlight() {
         let nextID = host.playback.currentSegmentID
         guard nextID != highlightedSegmentID else { return }
+        nowChunkID = nextID.flatMap { chunkIndexBySegment[$0] }
         Self.moveHighlight(
             in: &chunks,
             chunkIndexBySegment: chunkIndexBySegment,
@@ -469,13 +523,11 @@ struct ContinuousChunks: View {
     nonisolated static func build(
         segments: [TranscriptSegment],
         useSpeakerColor: Bool,
-        speakerColorIndices: [String: Int],
         primaryText: Color,
         favoriteColor: Color,
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
-        headingPoints: CGFloat = 13,
         softCap: Int = ContinuousChunks.softSegmentCap,
         hardCap: Int = ContinuousChunks.hardSegmentCap,
         paragraphPause: TimeInterval = TranscriptDerive.paragraphPauseSeconds
@@ -483,7 +535,7 @@ struct ContinuousChunks: View {
         var chunks: [Chunk] = []
         var text = AttributedString()
         var translated = AttributedString()
-        // Headings and paragraph breaks wait here until a translated line needs them, so a chunk
+        // A paragraph break waits here until a translated line needs it, so a chunk
         // that starts with untranslated segments still lines its two columns up.
         var translatedPrefix = AttributedString()
         var translatedSegments = 0
@@ -496,7 +548,9 @@ struct ContinuousChunks: View {
         // The raw label, not the flattened one the heading shows: the manifest's speaker map is
         // keyed by what the segment carries, and the assign popover has to look it up under that.
         var chunkSpeaker: String?
+        var heading: Heading?
         var lastEnd: Double?
+        var voice = TranscriptParagraphRule.SingleVoiceParagraphs(pause: paragraphPause)
 
         func closeChunk() {
             guard !text.characters.isEmpty else { return }
@@ -506,8 +560,10 @@ struct ContinuousChunks: View {
                 translation: translatedSegments == 0 ? nil : translated,
                 runs: runs,
                 translationRuns: translationRuns,
-                speaker: chunkSpeaker
+                speaker: chunkSpeaker,
+                heading: heading
             ))
+            heading = nil
             text = AttributedString()
             translated = AttributedString()
             translatedPrefix = AttributedString()
@@ -523,24 +579,16 @@ struct ContinuousChunks: View {
             guard !body.isEmpty else { continue }
             let pauseBreak = TranscriptParagraphs.breaksParagraph(after: lastEnd, start: seg.start, pause: paragraphPause)
             lastEnd = seg.end
-            let speakerTint: Color? = useSpeakerColor
-                ? seg.speaker.map { DS.speakerColor(for: $0, colorIndex: speakerColorIndices[$0]) }
-                : nil
+            let opensVoiceParagraph = !useSpeakerColor && voice.opens(seg)
             if let label = useSpeakerColor ? SegmentCard.speakerLabel(for: seg.speaker) : nil,
                label != shownSpeaker {
                 closeChunk()
-                var heading = AttributedString(label + "\n")
-                heading.foregroundColor = speakerTint
-                heading.font = SwiftUI.Font.system(size: headingPoints, weight: .medium)
-                // A link, not a gesture: a selectable Text answers a right-click with the system
-                // editing menu, so the heading has to carry the assign affordance itself.
-                heading.link = URL(string: "parola-assign://\(chunks.count)")
-                heading.underlineStyle = nil
-                offset += heading.characters.count
-                text.append(heading)
-                translatedPrefix = heading
+                heading = Heading(label: label, start: seg.start)
                 shownSpeaker = label
                 chunkSpeaker = seg.speaker
+            } else if opensVoiceParagraph {
+                closeChunk()
+                heading = Heading(label: nil, start: seg.start)
             } else if segmentCount >= hardCap || (segmentCount >= softCap && (lastEndedSentence || pauseBreak)) {
                 closeChunk()
             } else if pauseBreak, !text.characters.isEmpty {
@@ -583,7 +631,7 @@ struct ContinuousChunks: View {
                 translatedSegments += 1
             }
             segmentCount += 1
-            lastEndedSentence = endsSentence(body)
+            lastEndedSentence = TranscriptParagraphRule.endsSentence(body)
         }
         closeChunk()
         return chunks
@@ -642,37 +690,6 @@ struct ContinuousChunks: View {
             let hi = chars.index(chars.startIndex, offsetBy: offsets.upperBound, limitedBy: chars.endIndex)
         else { return }
         text[lo..<hi].foregroundColor = color
-    }
-
-    nonisolated private static func endsSentence(_ body: String) -> Bool {
-        guard let terminal = body.last(where: { !"\"')]»”’".contains($0) }) else { return false }
-        return ".!?…。！？".contains(terminal)
-    }
-}
-
-/// A speaker run's assign affordance: the context menu that opens the popover, and the popover.
-private struct ChunkSpeakerAssignment: ViewModifier {
-    let isEditable: Bool
-    let speaker: String?
-    @Binding var isPresented: Bool
-    let onRenameLabel: (String) -> Void
-
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        if isEditable, let speaker, let label = SegmentCard.speakerLabel(for: speaker) {
-            content
-                .contextMenu {
-                    Button("Assign \(label)…") { isPresented = true }
-                        .axLeaf("Chunk.MenuItem.AssignSpeaker")
-                }
-                .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-                    AssignSpeakerPopover(label: speaker) { onRenameLabel(speaker) }
-                        .environment(model)
-                }
-        } else {
-            content
-        }
     }
 }
 

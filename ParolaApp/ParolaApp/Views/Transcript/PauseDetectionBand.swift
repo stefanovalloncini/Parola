@@ -5,34 +5,29 @@ struct LongPauseDivider: View {
     /// Unread: the divider paints with DS colours, so a theme change reaches it as a changed input.
     let themeRevision: Int
 
-    private var label: String {
-        if seconds < 60 { return String(format: "%.0fs silence", seconds) }
-        return String(format: "%.1fm silence", seconds / 60)
+    @Environment(\.displayScale) private var displayScale
+
+    static func label(seconds: Double) -> String {
+        let duration = Duration.seconds(seconds.rounded())
+        let text = duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+        return String(localized: "\(text) of silence")
     }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.small) {
             line
-            HStack(spacing: 4) {
-                Image(systemName: "moon.zzz")
-                    .font(DS.Font.caption)
-                Text(label)
-                    .font(DS.Font.mono)
-            }
-            .foregroundStyle(DS.Color.secondaryText)
-            .padding(.horizontal, DS.Spacing.small)
-            .padding(.vertical, DS.Spacing.hair)
-            .background(
-                Capsule().fill(DS.Color.surfaceElevated)
-            )
+            Text(Self.label(seconds: seconds))
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(1)
             line
         }
-        .padding(.vertical, DS.Spacing.hair)
+        .padding(.vertical, DS.Spacing.small)
+        .accessibilityElement(children: .combine)
     }
 
     private var line: some View {
-        Rectangle()
-            .fill(DS.Color.separator.opacity(0.5))
-            .frame(height: 1)
+        DS.Palette.divider
+            .frame(height: 1 / displayScale)
     }
 }

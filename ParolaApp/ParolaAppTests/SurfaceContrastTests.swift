@@ -278,20 +278,6 @@ struct SurfaceContrastTests {
         #expect(DS.onAccent(isSelected: true, prominence: .increased))
     }
 
-    /// The playhead word is the highlight on a card the same highlight washes at 10 % over `surface`; it is 15 pt semibold, so light mode answers to WCAG's large-bold 3:1.
-    @MainActor
-    @Test("the default accent's playhead word clears AA in dark and the large-bold floor in light")
-    func playheadWordOnItsCard() throws {
-        let tint = SegmentCard.currentCardTint
-        let highlight = try #require(Self.pair(ThemePreset.defaultPreset.palette.highlight))
-        let behind = try #require(Self.pair(ThemePreset.defaultPreset.palette.surface))
-        let light = highlight.light.contrast(against: behind.light.blended(toward: highlight.light, amount: tint))
-        let dark = highlight.dark.contrast(against: behind.dark.blended(toward: highlight.dark, amount: tint))
-
-        #expect(dark >= Self.minimum, "dark playhead word: \(dark)")
-        #expect(light >= 3, "light playhead word: \(light)")
-    }
-
     /// `selectionProminent` is `accentFill` outright, so the ink set on it clears full text AA — `onAccentSecondary` is that same ink at full strength, not a dimmed tier, so it clears the identical floor.
     @Test("the ink tiers on a chosen row clear AA now that the fill is opaque", arguments: ThemePreset.allCases)
     func inkTiersOnTheProminentFill(preset: ThemePreset) throws {

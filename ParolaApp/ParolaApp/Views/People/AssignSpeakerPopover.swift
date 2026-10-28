@@ -49,7 +49,7 @@ struct AssignSpeakerPopover: View {
     private var header: some View {
         HStack(spacing: DS.Spacing.small) {
             Circle()
-                .fill(DS.speakerColor(for: label, colorIndex: assigned?.colorIndex))
+                .fill(model.speakerColor(for: label))
                 .frame(width: 8, height: 8)
             Text(verbatim: label)
                 .font(DS.Font.bodyStrong)
@@ -61,32 +61,25 @@ struct AssignSpeakerPopover: View {
     }
 
     private func personRow(_ person: Person) -> some View {
-        Button {
+        let isAssigned = person.id == assigned?.id
+        return AssignRow(isSelected: isAssigned) {
             Task { await model.assignSpeaker(label: label, to: person) }
             dismiss()
-        } label: {
-            HStack(spacing: DS.Spacing.small) {
-                Image(systemName: person.id == assigned?.id ? "checkmark" : "circle.fill")
+        } content: {
+            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16)
+            Text(verbatim: person.name)
+                .font(DS.Font.body)
+                .lineLimit(1)
+            Spacer(minLength: DS.Spacing.small)
+            if isAssigned {
+                Image(systemName: "checkmark")
                     .font(DS.Font.caption)
-                    .foregroundStyle(
-                        person.id == assigned?.id
-                            ? DS.Color.accentInk
-                            : DS.speakerColor(for: person.name, colorIndex: person.colorIndex)
-                    )
-                    .frame(width: 12)
-                Text(verbatim: person.name)
-                    .font(DS.Font.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: DS.Spacing.small)
+            } else {
                 Text(verbatim: "\(model.usageCount(of: person))")
                     .font(DS.Font.caption)
-                    .foregroundStyle(DS.Color.secondaryText)
+                    .opacity(0.7)
             }
-            .padding(.horizontal, DS.Spacing.regular)
-            .padding(.vertical, DS.Spacing.snug)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .axLeaf("Assign.Button.Person.\(person.name)")
     }
 
@@ -118,15 +111,11 @@ struct AssignSpeakerPopover: View {
     }
 
     private func footerButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        AssignRow(isSelected: false, action: action) {
             Text(title)
-                .font(DS.Font.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, DS.Spacing.regular)
-                .padding(.vertical, DS.Spacing.snug)
-                .contentShape(Rectangle())
+                .font(DS.Font.body)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
     }
 
     private func commit() {
@@ -135,5 +124,31 @@ struct AssignSpeakerPopover: View {
         Task { await model.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
         newName = ""
         dismiss()
+    }
+}
+
+/// A 28 pt popover row that hovers and fills like the model and language pickers' rows.
+private struct AssignRow<Content: View>: View {
+    let isSelected: Bool
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.small) { content() }
+                .padding(.horizontal, DS.Spacing.regular)
+                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .rowChrome(
+            selected: isSelected,
+            hovered: hovering,
+            radius: DS.Radius.small,
+            selection: .prominent(fill: DS.Color.accentFill, foreground: DS.Color.onAccent)
+        )
+        .onHover { hovering = $0 }
+        .padding(.horizontal, DS.Spacing.tight)
     }
 }
