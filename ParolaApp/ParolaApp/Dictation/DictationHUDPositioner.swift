@@ -9,7 +9,7 @@ final class DictationHUDPositioner {
     private let defaults: UserDefaults
     private let screens: @MainActor () -> [NSRect]
     private var style: DictationIndicatorStyle = .nearField
-    private var placing = false
+    private var placing = 0
     private weak var observed: NSWindow?
     private var moveObserver: (any NSObjectProtocol)?
 
@@ -29,9 +29,21 @@ final class DictationHUDPositioner {
         panel.isMovableByWindowBackground = context.style != .nearField
         let frame = DictationHUDPlacement.frame(context, spot: spot(for: context.style), screens: screens())
         guard panel.frame != frame else { return }
-        placing = true
-        panel.setFrame(frame, display: true, animate: animate)
-        placing = false
+        guard animate, let floating = panel as? FloatingPanel else {
+            placing += 1
+            panel.setFrame(frame, display: true)
+            placing -= 1
+            return
+        }
+        placing += 1
+        floating.setFrame(frame, animated: animate && Self.animates(from: panel.frame, to: frame)) { [weak self] in
+            self?.placing -= 1
+        }
+    }
+
+    /// A resize always glides; a move glides only when short, so a near-field HUD following its field never lags a long jump.
+    static func animates(from old: NSRect, to new: NSRect) -> Bool {
+        old.size != new.size || hypot(new.origin.x - old.origin.x, new.origin.y - old.origin.y) <= 120
     }
 
     private func watch(_ panel: NSWindow) {
@@ -47,7 +59,7 @@ final class DictationHUDPositioner {
     }
 
     private func moved() {
-        guard !placing, let frame = observed?.frame, style != .nearField else { return }
+        guard placing == 0, let frame = observed?.frame, style != .nearField else { return }
         var spots = storedSpots
         let spot = DictationHUDPlacement.spot(of: frame, style: style)
         spots[style.rawValue] = [spot.x, spot.y]

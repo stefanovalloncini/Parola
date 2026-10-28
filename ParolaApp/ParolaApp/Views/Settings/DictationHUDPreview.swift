@@ -1,119 +1,63 @@
 import SwiftUI
-import ParolaCore
 
+/// The HUD as a style draws it while listening, hung on a mock of the place it appears.
 struct DictationHUDPreview: View {
     let style: DictationIndicatorStyle
     let modeName: String?
 
-    private static let fieldRadius: CGFloat = 4
-    private static let hudRadius: CGFloat = 10
-    private static let notchRadius: CGFloat = 12
-    private static let hudInset: CGFloat = 10
-    private static let hudVerticalInset: CGFloat = 5
-    private static let badgeInset: CGFloat = 5
-    private static let badgeVerticalInset: CGFloat = 1
+    private static let levels: [Float] = [0.2, 0.5, 0.8, 0.4, 0.3]
 
     var body: some View {
-        hudMock
+        backdrop
             .frame(maxWidth: .infinity)
             .frame(height: 92)
+            .accessibilityHidden(true)
+    }
+
+    private func face(width: CGFloat, height: CGFloat) -> some View {
+        DictationHUDFace(
+            style: style,
+            phase: .listening,
+            modeName: modeName,
+            samples: Self.levels,
+            clock: .fixed("0:03")
+        )
+        .frame(width: width, height: height)
     }
 
     @ViewBuilder
-    private var hudMock: some View {
+    private var backdrop: some View {
         switch style {
-        case .nearField: nearFieldMock
-        case .overlay: overlayMock
-        case .notch:   notchMock
-        case .minimal: minimalMock
-        }
-    }
-
-    private var nearFieldMock: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            RoundedRectangle(cornerRadius: Self.fieldRadius)
-                .stroke(Color.primary.opacity(0.25), lineWidth: 1)
-                .frame(width: 180, height: 22)
-                .overlay(alignment: .leading) {
-                    Text("Type here…")
-                        .font(DS.Font.caption)
-                        .foregroundStyle(.tertiary)
-                        .padding(.leading, DS.Spacing.snug)
-                }
-            HStack(spacing: 6) {
-                bars
-                Text("Listening")
-                    .font(DS.Font.caption)
-                    .foregroundStyle(.white)
+        case .nearField:
+            VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                    .strokeBorder(DS.Palette.divider, lineWidth: 1)
+                    .frame(width: 200, height: 24)
+                    .overlay(alignment: .leading) {
+                        Text("Type here…")
+                            .font(DS.Font.caption)
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, DS.Spacing.small)
+                    }
+                face(width: 192, height: DS.Floating.capsuleHeight)
             }
-            .padding(.horizontal, Self.hudInset)
-            .padding(.vertical, Self.hudVerticalInset)
-            .background(RoundedRectangle(cornerRadius: Self.hudRadius, style: .continuous).fill(.black.opacity(0.88)))
-        }
-    }
-
-    private var overlayMock: some View {
-        HStack(spacing: 10) {
-            bars
-            Text("Listening")
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(.white)
-            if let modeName {
-                Text(modeName)
-                    .font(DS.Font.caption)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Self.badgeInset)
-                    .padding(.vertical, Self.badgeVerticalInset)
-                    .background(Capsule().fill(.white.opacity(0.18)))
+        case .overlay:
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                face(width: 328, height: 56)
+                Rectangle().fill(DS.Palette.divider).frame(height: 1).padding(.top, DS.Spacing.regular)
             }
-            Spacer(minLength: 0)
-            Text("00:03")
-                .font(DS.Font.mono)
-                .foregroundStyle(.white.opacity(0.7))
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .background(Capsule().fill(.black.opacity(0.85)))
-        .frame(width: 220)
-    }
-
-    private var notchMock: some View {
-        HStack(spacing: 6) {
-            bars
-            Text("Listening")
-                .font(DS.Font.caption)
-                .foregroundStyle(.white)
-            Spacer(minLength: 0)
-            Text("00:03")
-                .font(DS.Font.mono)
-                .foregroundStyle(.white.opacity(0.6))
-        }
-        .padding(.horizontal, Self.hudInset)
-        .padding(.vertical, DS.Spacing.tight)
-        .background(RoundedRectangle(cornerRadius: Self.notchRadius, style: .continuous).fill(.black.opacity(0.9)))
-        .frame(width: 170, height: 24)
-    }
-
-    private var minimalMock: some View {
-        ZStack {
-            Circle().fill(.black.opacity(0.85))
-            bars
-        }
-        .frame(width: 32, height: 32)
-    }
-
-    private var bars: some View {
-        HStack(alignment: .center, spacing: 2) {
-            ForEach(0..<5, id: \.self) { idx in
-                Capsule()
-                    .fill(.white)
-                    .frame(width: 2, height: barHeight(at: idx))
+        case .notch:
+            VStack(spacing: DS.Spacing.snug) {
+                UnevenRoundedRectangle(bottomLeadingRadius: DS.Radius.regular, bottomTrailingRadius: DS.Radius.regular, style: .continuous)
+                    .fill(.black)
+                    .frame(width: 120, height: 14)
+                face(width: 192, height: DS.Floating.capsuleHeight)
             }
+        case .minimal:
+            face(width: 36, height: 36)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, DS.Spacing.large)
         }
-    }
-
-    private func barHeight(at index: Int) -> CGFloat {
-        let heights: [CGFloat] = [6, 10, 14, 9, 7]
-        return heights[index % heights.count]
     }
 }

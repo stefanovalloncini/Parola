@@ -36,6 +36,7 @@ final class FloatingPanel: NSPanel {
             : [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         switch kind {
         case .hud, .overlay:
+            self.title = title
             isMovableByWindowBackground = true
             isOpaque = false
             backgroundColor = .clear
@@ -88,15 +89,22 @@ final class FloatingPanel: NSPanel {
         }
     }
 
-    func setFrame(_ frame: NSRect, animated: Bool) {
+    /// `completion` runs once the frame has settled, at once when nothing animates.
+    func setFrame(_ frame: NSRect, animated: Bool, completion: (@MainActor () -> Void)? = nil) {
         guard animated, isVisible, !Self.reducesMotion else {
             setFrame(frame, display: true)
+            completion?()
             return
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = DS.Motion.floatResizeDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().setFrame(frame, display: true)
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                self.invalidateShadow()
+                completion?()
+            }
         }
     }
 }

@@ -21,7 +21,7 @@ enum DictationIndicatorStyle: String, CaseIterable, Identifiable {
         switch self {
         case .nearField: return String(localized: "Compact pill next to the field you're dictating into.")
         case .overlay:   return String(localized: "Floating pill near the bottom of the screen.")
-        case .notch:     return String(localized: "Discreet bar pinned under the MacBook notch.")
+        case .notch:     return String(localized: "Sits under the camera notch, or under the menu bar on a screen without one.")
         case .minimal:   return String(localized: "Tiny dot in the bottom-right corner.")
         }
     }

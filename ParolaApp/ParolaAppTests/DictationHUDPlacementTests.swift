@@ -44,18 +44,51 @@ struct DictationHUDPlacementTests {
         #expect(frame.midX == 756)
     }
 
-    @Test("notch pins under the camera housing when the gap is deep")
-    func notchDeepGap() {
-        let frame = DictationHUDPlacement.frame(context(style: .notch))
-        #expect(frame == NSRect(x: 630, y: 982 - 36 - 4, width: 252, height: 36))
+    private let cameraHousing = NSRect(x: 656, y: 982 - 38, width: 200, height: 38)
+
+    @Test("a notch screen's housing comes from the safe-area inset and the two menu-bar areas")
+    func notchGeometry() {
+        let left = NSRect(x: 0, y: 944, width: 656, height: 38)
+        let right = NSRect(x: 856, y: 944, width: 656, height: 38)
+        #expect(DictationHUDPlacement.notch(safeAreaTop: 38, screenFrame: screenFrame, leftArea: left, rightArea: right) == cameraHousing)
+        #expect(DictationHUDPlacement.notch(safeAreaTop: 0, screenFrame: screenFrame, leftArea: left, rightArea: right) == nil)
     }
 
-    @Test("notch falls below the menu bar on shallow gaps")
-    func notchShallowGap() {
+    @Test("the notch style sits under the camera housing, never behind it")
+    func notchClearsTheHousing() {
         var c = context(style: .notch)
-        c.screenFrame = NSRect(x: 0, y: 0, width: 1512, height: 960)
-        let frame = DictationHUDPlacement.frame(c)
-        #expect(frame == NSRect(x: 630, y: 944 - 36 - 8, width: 252, height: 36))
+        c.notch = cameraHousing
+        for variant in [(false, false), (true, false), (false, true)] {
+            c.hasPartial = variant.0
+            c.failedMessageVisible = variant.1
+            let frame = DictationHUDPlacement.frame(c)
+            #expect(frame.maxY <= cameraHousing.minY)
+            #expect(frame.midX == cameraHousing.midX)
+        }
+        #expect(DictationHUDPlacement.frame(c).size == NSSize(width: 360, height: 96))
+    }
+
+    @Test("the notch style hangs below the menu bar on a screen without a notch")
+    func notchFallsBelowTheMenuBar() {
+        let frame = DictationHUDPlacement.frame(context(style: .notch))
+        #expect(frame == NSRect(x: 656, y: 944 - 44 - 8, width: 200, height: 44))
+    }
+
+    @Test("a dragged notch HUD keeps its top centre as it grows")
+    func draggedNotchKeepsItsEdge() {
+        var c = context(style: .notch)
+        c.notch = cameraHousing
+        let spot = NSPoint(x: 300, y: 600)
+        let frame = DictationHUDPlacement.frame(c, spot: spot, screens: [screenFrame])
+        #expect(frame.maxY == spot.y)
+        #expect(frame.midX == spot.x)
+    }
+
+    @Test("the near-field face widens for a model download so its percentage never truncates")
+    func downloadWidensTheNearField() {
+        var c = context(style: .nearField)
+        c.downloading = true
+        #expect(DictationHUDPlacement.frame(c).size == NSSize(width: 308, height: 44))
     }
 
     @Test("minimal sits in the bottom-right corner")
@@ -118,7 +151,7 @@ struct DictationHUDPlacementTests {
         let overlay = DictationHUDPlacement.frame(context(style: .overlay, failedMessageVisible: true))
         #expect(overlay.size == NSSize(width: 380, height: 84))
         let notch = DictationHUDPlacement.frame(context(style: .notch, failedMessageVisible: true))
-        #expect(notch.size == NSSize(width: 372, height: 52))
+        #expect(notch.size == NSSize(width: 360, height: 96))
         let minimal = DictationHUDPlacement.frame(context(style: .minimal, failedMessageVisible: true))
         #expect(minimal == NSRect(x: 1512 - 360 - 24, y: 24, width: 360, height: 96))
     }

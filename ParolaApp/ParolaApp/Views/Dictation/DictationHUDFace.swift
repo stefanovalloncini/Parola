@@ -1,0 +1,361 @@
+import SwiftUI
+import ParolaCore
+
+enum DictationHUDPhase: Equatable {
+    case ready
+    case listening
+    case transcribing
+    case downloading(Double)
+    case failed(String)
+    case copied(String)
+}
+
+enum DictationHUDClock {
+    case running(since: Date)
+    case fixed(String)
+}
+
+/// The dictation HUD's face in every style and state, drawn by the panel and by the Settings preview alike. It fills whatever frame it is given.
+struct DictationHUDFace: View {
+    let style: DictationIndicatorStyle
+    let phase: DictationHUDPhase
+    var words = ""
+    var modeName: String?
+    var meter: LevelMeter?
+    var samples: [Float]?
+    var clock = DictationHUDClock.fixed("0:00")
+    var opacity = 1.0
+    var onStop: (() -> Void)?
+    var onCancel: (() -> Void)?
+    var onDismiss: (() -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hoveringDot = false
+
+    private enum Layout {
+        case nearField
+        case overlay
+        case dot
+    }
+
+    private var isOutcome: Bool {
+        switch phase {
+        case .failed, .copied: true
+        default: false
+        }
+    }
+
+    private var layout: Layout {
+        switch style {
+        case .overlay: .overlay
+        case .minimal: isOutcome ? .nearField : .dot
+        case .nearField, .notch: .nearField
+        }
+    }
+
+    private var hasWords: Bool { !words.isEmpty && layout != .dot && !isOutcome }
+    private var isCard: Bool { hasWords || isOutcome }
+    private var isOverlay: Bool { layout == .overlay }
+    private var controlSide: CGFloat { isOverlay ? DS.Floating.controlLarge : DS.Floating.control }
+
+    private var shape: AnyShape {
+        switch layout {
+        case .dot: AnyShape(Circle())
+        default: isCard ? AnyShape(RoundedRectangle(cornerRadius: DS.Radius.floating, style: .continuous)) : AnyShape(Capsule())
+        }
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                shape.fill(.clear)
+                    .glassEffect(.regular, in: shape)
+                    .opacity(max(0.4, min(1, opacity)))
+            }
+            .overlay {
+                if contrast == .increased { shape.stroke(.primary.opacity(0.5), lineWidth: 1) }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hasWords)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch layout {
+        case .dot: dot
+        case .nearField, .overlay:
+            if isOutcome { outcome } else if hasWords { card } else { row }
+        }
+    }
+
+    // MARK: - Rows
+
+    private var row: some View {
+        HStack(spacing: 0) {
+            header(labelFont: DS.Font.bodyStrong, labelInk: .primary)
+        }
+        .padding(.leading, isOverlay ? 18 : 14)
+        .padding(.trailing, isOverlay ? 14 : DS.Spacing.snug)
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: isOverlay ? DS.Spacing.small : DS.Spacing.snug) {
+            HStack(spacing: 0) {
+                header(labelFont: isOverlay ? DS.Font.bodyStrong : DS.Font.caption, labelInk: .secondary)
+            }
+            .frame(height: controlSide)
+            if isOverlay { overlayWords } else { nearFieldWords }
+        }
+        .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
+        .padding(.vertical, isOverlay ? 14 : 10)
+        .transition(.opacity)
+    }
+
+    private func header(labelFont: Font, labelInk: HierarchicalShapeStyle) -> some View {
+        Group {
+            indicator
+            Text(verbatim: label)
+                .font(labelFont)
+                .foregroundStyle(labelInk)
+                .lineLimit(1)
+                .padding(.leading, DS.Spacing.small)
+            if isOverlay, let modeName {
+                Text(verbatim: modeName)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, DS.Spacing.small)
+                    .frame(height: 20)
+                    .background(Capsule().fill(DS.Palette.pillFill))
+                    .padding(.leading, DS.Spacing.small)
+            }
+            Spacer(minLength: DS.Spacing.small)
+            if isOverlay, showsClock { clockText.padding(.trailing, 10) }
+            control
+        }
+    }
+
+    private var nearFieldWords: some View {
+        Text(verbatim: words)
+            .font(DS.Font.body)
+            .foregroundStyle(.primary)
+            .lineLimit(2)
+            .truncationMode(.head)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private let tailAnchor = "dictation.words.tail"
+
+    private var overlayWords: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                Text(verbatim: words)
+                    .font(DS.Font.transcriptCompact)
+                    .lineSpacing(DS.Spacing.transcriptLeadingCompact)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .id(tailAnchor)
+            }
+            .frame(height: 84)
+            .mask(topFade)
+            .onChange(of: words) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(tailAnchor, anchor: .bottom) }
+            }
+        }
+    }
+
+    private var topFade: some View {
+        LinearGradient(
+            stops: [.init(color: .clear, location: 0), .init(color: .black, location: DS.Floating.liveFade / 84)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var outcome: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            switch phase {
+            case .copied:
+                Image(systemName: "doc.on.clipboard")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
+            default:
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(DS.Color.warningText)
+            }
+            Text(verbatim: label)
+                .font(DS.Font.bodyStrong)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            control
+        }
+        .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
+    }
+
+    // MARK: - Indicator, label and clock
+
+    @ViewBuilder
+    private var indicator: some View {
+        switch phase {
+        case .listening, .ready:
+            HStack(spacing: DS.Spacing.small) {
+                RecDot(side: 6)
+                meterView
+            }
+        case .transcribing:
+            ProgressView().controlSize(.small)
+        case .downloading(let fraction):
+            ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+        case .failed, .copied:
+            EmptyView()
+        }
+    }
+
+    private var meterView: some View {
+        let capacity = isOverlay ? 18 : 10
+        let height: CGFloat = isOverlay ? 20 : 16
+        return ZStack {
+            Rectangle().fill(.primary.opacity(0.2)).frame(height: 1)
+            if let samples {
+                WaveformHistory(samples: samples, barWidth: 2, spacing: 1.5, maxHeight: height, idleHeight: 1, fill: .primary.opacity(0.7))
+            } else {
+                WaveformHistory(meter: meter, capacity: capacity, barWidth: 2, spacing: 1.5, maxHeight: height, idleHeight: 1, fill: .primary.opacity(0.7))
+            }
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
+    }
+
+    private var label: String {
+        switch phase {
+        case .ready: String(localized: "Ready")
+        case .listening: String(localized: "Listening")
+        case .transcribing: String(localized: "Transcribing")
+        case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
+        case .failed(let message), .copied(let message): message.isEmpty ? String(localized: "Failed") : message
+        }
+    }
+
+    private var showsClock: Bool {
+        switch phase {
+        case .listening, .transcribing: true
+        default: false
+        }
+    }
+
+    @ViewBuilder
+    private var clockText: some View {
+        switch clock {
+        case .running(let start):
+            TimelineView(.periodic(from: start, by: 1)) { context in
+                Text(verbatim: AppFormat.elapsed(context.date.timeIntervalSince(start)))
+            }
+            .font(DS.Font.takeTimerCompact)
+            .foregroundStyle(.secondary)
+        case .fixed(let text):
+            Text(verbatim: text)
+                .font(DS.Font.takeTimerCompact)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Controls
+
+    @ViewBuilder
+    private var control: some View {
+        switch phase {
+        case .listening:
+            if let onStop { circle("stop.fill", size: 10, weight: .bold, label: "Stop dictation", id: "HUD.Button.Stop", action: onStop) }
+        case .transcribing:
+            if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel transcription", id: "HUD.Button.Cancel", action: onCancel) }
+        case .failed, .copied:
+            if let onDismiss { circle("xmark", size: 11, weight: .semibold, label: "Dismiss", id: "HUD.Button.Dismiss", action: onDismiss) }
+        case .ready, .downloading:
+            EmptyView()
+        }
+    }
+
+    private func circle(_ symbol: String, size: CGFloat, weight: Font.Weight, label: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: weight))
+                .foregroundStyle(.primary)
+                .frame(width: controlSide, height: controlSide)
+        }
+        .buttonStyle(HUDCircleStyle())
+        .help(label)
+        .accessibilityLabel(label)
+        .axLeaf(id)
+    }
+
+    // MARK: - The minimal dot
+
+    @ViewBuilder
+    private var dot: some View {
+        if let onStop, phase == .listening {
+            Button(action: onStop) { dotFace(stops: hoveringDot) }
+                .buttonStyle(.plain)
+                .onHover { hoveringDot = $0 }
+                .help("Stop dictation")
+                .accessibilityLabel("Stop dictation")
+                .axLeaf("HUD.Button.Stop")
+        } else {
+            dotFace(stops: false)
+        }
+    }
+
+    private func dotFace(stops: Bool) -> some View {
+        ZStack {
+            switch phase {
+            case .transcribing:
+                ProgressView().controlSize(.mini)
+            case .downloading(let fraction):
+                ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.mini)
+            default:
+                ring
+                Image(systemName: stops ? "stop.fill" : "mic.fill")
+                    .font(.system(size: stops ? 11 : 13, weight: stops ? .bold : .semibold))
+                    .foregroundStyle(.primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .contentShape(Circle())
+    }
+
+    @ViewBuilder
+    private var ring: some View {
+        if phase == .listening {
+            if reduceMotion || (meter == nil && samples == nil) {
+                levelRing(1)
+            } else if meter != nil {
+                LevelMeterReading(meter: meter) { levelRing(0.35 + 0.65 * Double($0)) }
+            } else {
+                levelRing(0.7)
+            }
+        }
+    }
+
+    private func levelRing(_ strength: Double) -> some View {
+        Circle()
+            .stroke(DS.Color.recordingFill, lineWidth: 2)
+            .padding(1.5)
+            .opacity(strength)
+    }
+}
+
+private struct HUDCircleStyle: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Circle().fill(hovering ? DS.Palette.pillFillHover : DS.Palette.pillFill))
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .contentShape(Circle())
+            .onHover { hovering = $0 }
+    }
+}

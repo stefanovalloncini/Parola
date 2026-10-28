@@ -7967,17 +7967,6 @@
         }
       }
     },
-    "Discreet bar pinned under the MacBook notch.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barra discreta ancorata sotto il notch del MacBook."
-          }
-        }
-      }
-    },
     "Dismiss": {
       "extractionState": "manual",
       "localizations": {
@@ -26327,6 +26316,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'audio è salvato."
+          }
+        }
+      }
+    },
+    "Type here…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi qui…"
+          }
+        }
+      }
+    },
+    "Sits under the camera notch, or under the menu bar on a screen without one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sotto il notch della fotocamera, o sotto la barra dei menu su uno schermo che non ce l'ha."
           }
         }
       }

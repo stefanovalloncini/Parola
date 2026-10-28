@@ -15,7 +15,7 @@ final class DictationController {
     private(set) var partialText: String = "" {
         didSet {
             recentDictation = Self.capped(partialText)
-            if oldValue.isEmpty != partialText.isEmpty { resizeHUDForPartial() }
+            if oldValue.isEmpty != partialText.isEmpty { placeHUD(animate: true) }
         }
     }
     private(set) var recentDictation: String = ""
@@ -24,7 +24,7 @@ final class DictationController {
     private(set) var modelDownloadProgress: Double? {
         didSet {
             guard (oldValue == nil) != (modelDownloadProgress == nil) else { return }
-            placeHUD()
+            placeHUD(animate: true)
         }
     }
 
@@ -95,7 +95,8 @@ final class DictationController {
     /// Bumped whenever the live coordinator is replaced or dropped, so a replaced
     /// coordinator's trailing state callbacks can't overwrite the live session's state.
     @ObservationIgnored private(set) var coordinatorGeneration = 0
-    private var hud: NSPanel?
+    private var hud: FloatingPanel?
+    @ObservationIgnored private var copiedDismissTask: Task<Void, Never>?
     private var hudPositioner: DictationHUDPositioner?
     private var levelTask: Task<Void, Never>?
     private var partialTask: Task<Void, Never>?
@@ -372,6 +373,17 @@ final class DictationController {
         Task { await coord.stopListening() }
     }
 
+    /// A copy that stays on the clipboard is safe news, so its HUD goes by itself after `copiedHold` instead of waiting to be read away.
+    private func dismissCopiedLater() {
+        copiedDismissTask?.cancel()
+        copiedDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.copiedHold)
+            if !Task.isCancelled { self?.dismissFailure() }
+        }
+    }
+
+    private static let copiedHold: Duration = .seconds(4)
+
     var isRunning: Bool { coordinator != nil }
 
     /// A first-ever dictation press downloads the model while the coordinator is still `.idle`
@@ -408,12 +420,13 @@ final class DictationController {
             watchEscape()
             showHUD()
             stopLevelStream()
-        case .failed:
+        case .failed(let message):
             playSound(.failure)
             watchEscape()
             showHUD()
             stopLevelStream()
             stopPartialStream()
+            if TextInsertionError.leavesTextOnClipboard(message) { dismissCopiedLater() }
         }
     }
 
@@ -469,7 +482,8 @@ final class DictationController {
         guard let model = appModel else { return }
         if hud == nil {
             hudPositioner = DictationHUDPositioner(defaults: model.defaults)
-            hud = DictationHUD.make { [self] in
+            let panel = FloatingPanel(kind: .hud, contentRect: NSRect(x: 0, y: 0, width: 200, height: 44))
+            panel.host(
                 DictationView(
                     model: model,
                     controller: self,
@@ -477,13 +491,13 @@ final class DictationController {
                     onCancel: { self.cancelTranscription() },
                     onDismiss: { self.dismissFailure() }
                 )
-            }
+            )
+            hud = panel
         }
         guard let panel = hud else { return }
         let awaitsFirstAnchor = indicatorStyle == .nearField && currentAnchor == nil && !panel.isVisible
-        placeHUD()
-        if awaitsFirstAnchor { panel.alphaValue = 0 }
-        panel.orderFrontRegardless()
+        placeHUD(animate: panel.isVisible)
+        if !awaitsFirstAnchor { panel.show() }
         startRepositionLoop()
         hudRevealTask?.cancel()
         hudRevealTask = Task { [weak self] in
@@ -497,7 +511,7 @@ final class DictationController {
                 if await refreshAnchor() { placeHUD() }
                 revealHUD()
             } else if await refreshAnchor() {
-                placeHUD()
+                placeHUD(animate: true)
             }
         }
     }
@@ -551,13 +565,9 @@ final class DictationController {
                 guard let self else { return }
                 guard let panel = self.hud, panel.isVisible else { continue }
                 guard await self.refreshAnchor() else { continue }
-                self.placeHUD()
+                self.placeHUD(animate: true)
             }
         }
-    }
-
-    private func resizeHUDForPartial() {
-        placeHUD()
     }
 
     private func placeHUD(animate: Bool = false) {
@@ -569,34 +579,45 @@ final class DictationController {
         let listeningCompact: Bool
         if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil }
         let failedMessageVisible: Bool
-        if case .failed(let message) = state { failedMessageVisible = !message.isEmpty } else { failedMessageVisible = false }
+        if case .failed = state { failedMessageVisible = true } else { failedMessageVisible = false }
         let screen = NSScreen.main
+        let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
             style: indicatorStyle,
             hasPartial: !partialText.isEmpty,
             failedMessageVisible: failedMessageVisible,
             listeningCompact: listeningCompact,
             anchor: currentAnchor,
-            screenFrame: screen?.frame ?? .zero,
-            screenVisibleFrame: screen?.visibleFrame ?? .zero
+            screenFrame: frame,
+            screenVisibleFrame: screen?.visibleFrame ?? .zero,
+            downloading: modelDownloadProgress != nil,
+            notch: screen.flatMap {
+                DictationHUDPlacement.notch(
+                    safeAreaTop: $0.safeAreaInsets.top,
+                    screenFrame: frame,
+                    leftArea: $0.auxiliaryTopLeftArea,
+                    rightArea: $0.auxiliaryTopRightArea
+                )
+            }
         )
     }
 
     private func revealHUD() {
-        hud?.alphaValue = 1
+        hud?.show()
     }
 
     private func hideHUD() {
         hudIsUp = false
         hudRevealTask?.cancel()
         hudRevealTask = nil
-        hud?.alphaValue = 1
+        copiedDismissTask?.cancel()
+        copiedDismissTask = nil
         anchorEpoch += 1
         stopLevelStream()
         repositionTask?.cancel()
         repositionTask = nil
         currentAnchor = nil
-        hud?.orderOut(nil)
+        hud?.hide()
     }
 
     static func readTarget(

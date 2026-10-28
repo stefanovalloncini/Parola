@@ -21,6 +21,17 @@ enum DictationHUDPlacement {
         var anchor: FieldAnchor?
         var screenFrame: NSRect
         var screenVisibleFrame: NSRect
+        var downloading = false
+        var notch: NSRect?
+    }
+
+    /// The camera housing's rectangle in screen coordinates, from the screen's top safe-area inset and the two menu-bar areas either side of it; nil on a screen without one.
+    static func notch(safeAreaTop: CGFloat, screenFrame: NSRect, leftArea: NSRect?, rightArea: NSRect?) -> NSRect? {
+        guard safeAreaTop > 0, screenFrame != .zero else { return nil }
+        let minX = leftArea.map(\.maxX) ?? screenFrame.midX - 100
+        let maxX = rightArea.map(\.minX) ?? screenFrame.midX + 100
+        guard maxX > minX else { return nil }
+        return NSRect(x: minX, y: screenFrame.maxY - safeAreaTop, width: maxX - minX, height: safeAreaTop)
     }
 
     static func frame(_ context: Context) -> NSRect {
@@ -47,15 +58,19 @@ enum DictationHUDPlacement {
         case .overlay:
             origin = overlayOrigin(for: size, in: visible)
         case .notch:
-            let topY = context.screenFrame.maxY - visible.maxY > 30
-                ? context.screenFrame.maxY - size.height - 4
-                : visible.maxY - size.height - 8
-            origin = NSPoint(x: visible.midX - size.width / 2, y: topY)
+            if let notch = context.notch {
+                origin = NSPoint(x: notch.midX - size.width / 2, y: notch.minY - notchGap - size.height)
+            } else {
+                origin = NSPoint(x: visible.midX - size.width / 2, y: visible.maxY - size.height - 8)
+            }
         case .minimal:
             origin = NSPoint(x: visible.maxX - size.width - 24, y: visible.minY + 24)
         }
         return NSRect(origin: origin, size: size)
     }
+
+    /// The panel sits this far under the camera housing, which puts the face 6 pt under it.
+    static let notchGap: CGFloat = 2
 
     /// The point a dragged HUD keeps while its size changes: the edge its style grows away from.
     static func spot(of frame: NSRect, style: DictationIndicatorStyle) -> NSPoint {
@@ -98,16 +113,14 @@ enum DictationHUDPlacement {
 
     private static func size(for context: Context) -> NSSize {
         switch context.style {
-        case .nearField:
+        case .nearField, .notch:
             let expanded = context.hasPartial || context.failedMessageVisible
-            return NSSize(width: expanded ? 360 : 200, height: expanded ? 96 : 44)
+            if expanded { return NSSize(width: 360, height: 96) }
+            return NSSize(width: context.downloading ? 308 : 200, height: 44)
         case .overlay:
             if context.failedMessageVisible { return NSSize(width: 380, height: 84) }
             let compactWidth: CGFloat = context.listeningCompact ? 336 : 268
             return NSSize(width: context.hasPartial ? 380 : compactWidth, height: context.hasPartial ? overlayTallestHeight : 64)
-        case .notch:
-            if context.failedMessageVisible { return NSSize(width: 372, height: 52) }
-            return NSSize(width: context.hasPartial ? 372 : 252, height: 36)
         case .minimal:
             // A failure borrows the near-field card: a lone dot can't say why.
             if context.failedMessageVisible { return NSSize(width: 360, height: 96) }
