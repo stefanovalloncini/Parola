@@ -80,9 +80,12 @@ struct EntryWindowView: View {
                 .transition(.opacity)
             }
             if session.playback.player != nil {
-                Divider()
-                MediaBar(playback: session.playback)
-                    .id(model.themeRevision)
+                MediaBar(
+                    playback: session.playback,
+                    chapters: session.transcript?.chapters ?? [],
+                    hasTranslation: session.transcript?.translation != nil
+                )
+                .id(model.themeRevision)
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsEditHint)

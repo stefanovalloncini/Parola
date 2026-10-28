@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import ParolaCore
 
 enum PlaybackSpeed {
     static let all: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
@@ -35,166 +36,198 @@ enum SegmentStep {
 
 struct PlaybackSkipButton: View {
     let skip: PlaybackSkip
+    var side: CGFloat = 28
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: skip.symbol)
-                .font(DS.Font.heading)
+                .font(.system(size: 15))
                 .foregroundStyle(DS.Color.primaryText)
         }
-        .buttonStyle(GlyphButtonStyle(side: 30))
+        .buttonStyle(GlyphButtonStyle(side: side, form: .circle))
         .help(skip.help)
         .accessibilityLabel(skip.label)
     }
 }
 
+/// Play and pause in one circle for every transport; `quiet` hands the accent to another transport on screen.
+struct PlayPauseButton: View {
+    let isPlaying: Bool
+    var side: CGFloat = 28
+    var glyph: SwiftUI.Font = .system(size: 12, weight: .semibold)
+    var quiet = false
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(glyph)
+                .foregroundStyle(quiet ? DS.Color.primaryText : DS.Color.onAccent)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .frame(width: side, height: side)
+                .background(Circle().fill(quiet ? DS.Palette.pillFill : DS.Color.accentFill))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(isPlaying ? "Pause" : "Play")
+        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+    }
+}
+
+/// The player under the text: one opaque band whose controls sit on the reading column's edges.
 struct MediaBar: View {
     let playback: TranscriptPlayback
+    var chapters: [Chapter] = []
+    var hasTranslation = false
+    var quietsPlay = false
 
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
+    @State private var columnWidth: CGFloat = .infinity
+    @AppStorage("mediaBarShowsRemaining", store: DefaultsStore.current) private var showsRemaining = false
+
+    static let height = DS.Layout.mediaBand
+    static let hidesTimesBelow: CGFloat = 460
+    static let hidesSkipsBelow: CGFloat = 380
 
     var body: some View {
-        VStack(spacing: DS.Spacing.small) {
-            PlaybackProgressView(playback: playback, scrubbingTo: $scrubbingTo)
-            HStack(spacing: DS.Spacing.regular) {
-                skipSilencesButton
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        GlassEffectContainer(spacing: 0) {
+            HStack(spacing: 0) {
                 transport
-                readout
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                if columnWidth >= Self.hidesTimesBelow {
+                    ElapsedTimeLabel(playback: playback, scrubbingTo: scrubbingTo)
+                        .padding(.leading, DS.Spacing.regular)
+                        .padding(.trailing, DS.Spacing.small)
+                }
+                PlaybackProgressView(playback: playback, scrubbingTo: $scrubbingTo, chapters: chapters)
+                    .padding(.leading, columnWidth >= Self.hidesTimesBelow ? 0 : DS.Spacing.regular)
+                    .padding(.trailing, columnWidth >= Self.hidesTimesBelow ? 0 : DS.Spacing.regular)
+                if columnWidth >= Self.hidesTimesBelow {
+                    DurationTimeLabel(playback: playback, showsRemaining: $showsRemaining)
+                        .padding(.leading, DS.Spacing.small)
+                        .padding(.trailing, DS.Spacing.regular)
+                }
+                options
             }
+            .frame(height: 36)
         }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.small)
-        .chromeSurface()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+        .onReadingColumn(hasTranslation: hasTranslation)
+        .frame(height: Self.height)
+        .background(DS.Palette.band)
+        .overlay(alignment: .top) { BandHairline() }
+        .toastAnchor(above: true)
     }
 
     private var transport: some View {
-        HStack(spacing: DS.Spacing.regular) {
-            PlaybackSkipButton(skip: .back) { playback.skip(by: PlaybackSkip.back.seconds) }
-                .accessibilityIdentifier("transcript.player.skipBack")
-                .axLeaf("MediaBar.Button.SkipBack")
-
-            Button { playback.togglePlayPause() } label: {
-                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
-                    .font(DS.Font.bodyStrong)
-                    .foregroundStyle(DS.Color.onAccent)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(DS.Color.accentFill))
+        HStack(spacing: 2) {
+            if columnWidth >= Self.hidesSkipsBelow {
+                PlaybackSkipButton(skip: .back) { playback.skip(by: PlaybackSkip.back.seconds) }
+                    .accessibilityIdentifier("transcript.player.skipBack")
+                    .axLeaf("MediaBar.Button.SkipBack")
             }
-            .buttonStyle(.plain)
-            .help(playback.isPlaying ? "Pause" : "Play")
-            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
-            .accessibilityIdentifier("transcript.player.playPause")
-            .axLeaf("MediaBar.Button.PlayPause")
 
-            PlaybackSkipButton(skip: .forward) { playback.skip(by: PlaybackSkip.forward.seconds) }
-                .accessibilityIdentifier("transcript.player.skipForward")
-                .axLeaf("MediaBar.Button.SkipForward")
+            PlayPauseButton(isPlaying: playback.isPlaying, quiet: quietsPlay) { playback.togglePlayPause() }
+                .accessibilityIdentifier("transcript.player.playPause")
+                .axLeaf("MediaBar.Button.PlayPause")
+
+            if columnWidth >= Self.hidesSkipsBelow {
+                PlaybackSkipButton(skip: .forward) { playback.skip(by: PlaybackSkip.forward.seconds) }
+                    .accessibilityIdentifier("transcript.player.skipForward")
+                    .axLeaf("MediaBar.Button.SkipForward")
+            }
         }
+        .padding(4)
+        .glassEffect(.regular.interactive(), in: Capsule())
+    }
+
+    private var options: some View {
+        HStack(spacing: 2) {
+            skipSilencesButton
+            speedMenu
+        }
+        .padding(.horizontal, 4)
+        .frame(height: 36)
+        .glassEffect(.regular.interactive(), in: Capsule())
     }
 
     private var skipSilencesButton: some View {
-        Button { model.skipSilences.toggle() } label: {
-            Image(systemName: model.skipSilences ? "forward.end.fill" : "forward.end")
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(model.skipSilences ? DS.Color.accent : .secondary)
-                .padding(.horizontal, DS.Spacing.small)
-                .padding(.vertical, DS.Spacing.tight)
+        let isOn = model.skipSilences
+        return Button { model.skipSilences.toggle() } label: {
+            Image(systemName: "waveform.badge.minus")
+                .font(.system(size: 14))
+                .foregroundStyle(isOn ? DS.Color.onAccent : DS.Color.primaryText)
         }
-        .buttonStyle(SkipSilencesButtonStyle(isOn: model.skipSilences))
-        .help(model.skipSilences ? "Skip silences (on)" : "Skip silences")
+        .buttonStyle(GlyphButtonStyle(width: 28, height: 28, selectedFill: isOn ? DS.Color.accentFill : nil, form: .circle))
+        .help(isOn ? "Skip silences (on)" : "Skip silences")
         .accessibilityLabel("Skip silences")
-        .accessibilityValue(model.skipSilences ? "On" : "Off")
+        .accessibilityValue(isOn ? "On" : "Off")
         .axLeaf("MediaBar.Button.SkipSilences")
     }
 
-    private var readout: some View {
-        HStack(spacing: DS.Spacing.small) {
-            PlaybackTimeLabel(playback: playback, scrubbingTo: scrubbingTo)
-            speedMenu
-        }
-    }
-
     private var speedMenu: some View {
-        Menu {
+        let rate = playback.rate
+        return Menu {
             ForEach(PlaybackSpeed.all, id: \.self) { s in
                 Button {
                     playback.setRate(s)
                 } label: {
-                    if abs(s - playback.rate) < 0.001 {
-                        Label(speedLabel(s), systemImage: "checkmark")
+                    if abs(s - rate) < 0.001 {
+                        Label(PlaybackSpeed.label(s), systemImage: "checkmark")
                     } else {
-                        Text(speedLabel(s))
+                        Text(PlaybackSpeed.label(s))
                     }
                 }
             }
+            Divider()
+            Toggle("Skip Silences", isOn: Binding(get: { model.skipSilences }, set: { model.skipSilences = $0 }))
         } label: {
-            HStack(spacing: 3) {
-                Text(speedLabel(playback.rate))
-                    .monospacedDigit()
-                Image(systemName: "chevron.down")
-                    .font(DS.Font.caption)
-            }
+            Text(PlaybackSpeed.label(rate))
+                .font(DS.Font.bodyStrong)
+                .monospacedDigit()
+                .foregroundStyle(abs(rate - 1) < 0.001 ? DS.Color.primaryText : DS.Color.accentInk)
+                .frame(minWidth: 32)
         }
         .menuStyle(.button)
-        .buttonStyle(SpeedPillStyle())
+        .buttonStyle(SpeedMenuButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Playback speed")
         .accessibilityLabel("Playback speed")
-        .accessibilityValue(speedLabel(playback.rate))
+        .accessibilityValue(PlaybackSpeed.label(rate))
         .accessibilityIdentifier("transcript.player.speed")
         .axLeaf("MediaBar.Menu.Speed")
     }
+}
 
-    private func speedLabel(_ value: Double) -> String {
-        PlaybackSpeed.label(value)
+struct BandHairline: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        DS.Palette.divider
+            .frame(height: 1 / displayScale)
+            .accessibilityHidden(true)
     }
 }
 
-/// The rate's capsule: `.borderlessButton` would drop it and leave the rate looking like plain text.
-private struct SpeedPillStyle: ButtonStyle {
+private struct SpeedMenuButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(DS.Font.mono.weight(.semibold))
-            .foregroundStyle(DS.Color.accentInk)
-            .padding(.horizontal, DS.Spacing.small)
-            .padding(.vertical, DS.Spacing.tight)
-            .background(Capsule().fill(DS.Color.accentWash))
-            .overlay(Capsule().strokeBorder(DS.Color.accent.opacity(0.35), lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .contentShape(Capsule())
-    }
-}
-
-/// The capsule twin of `GlyphButtonStyle`: same hover wash and press fill, shaped to match the toggle's pill.
-private struct SkipSilencesButtonStyle: ButtonStyle {
-    let isOn: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Chrome(configuration: configuration, isOn: isOn)
+        Chrome(configuration: configuration)
     }
 
     private struct Chrome: View {
         let configuration: Configuration
-        let isOn: Bool
 
-        @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
         var body: some View {
-            let appearance = GlyphButtonAppearance(
-                hovered: hovering,
-                pressed: configuration.isPressed,
-                enabled: isEnabled,
-                selectedFill: isOn ? DS.Color.accent.opacity(0.14) : nil
-            )
             configuration.label
-                .background(Capsule().fill(appearance.fill))
-                .opacity(appearance.opacity)
+                .padding(.horizontal, DS.Spacing.small)
+                .frame(height: 28)
+                .background(Capsule().fill(configuration.isPressed ? GlyphButtonAppearance.pressedFill : (hovering ? GlyphButtonAppearance.hoverFill : .clear)))
                 .contentShape(Capsule())
                 .rowStateAnimation(hovering)
                 .onHover { hovering = $0 }
@@ -205,18 +238,21 @@ private struct SkipSilencesButtonStyle: ButtonStyle {
 struct PlaybackProgressView: View {
     let playback: TranscriptPlayback
     @Binding var scrubbingTo: Double?
+    var chapters: [Chapter] = []
+    var style: ScrubberTrack.Style = .band
 
     var body: some View {
         ScrubberTrack(
             progress: scrubbingTo ?? playback.currentTime,
             duration: playback.durationSeconds,
+            chapters: chapters,
+            style: style,
             onScrub: { scrubbingTo = $0 },
             onCommit: { target in
                 playback.seek(to: target, precise: false)
                 scrubbingTo = nil
             }
         )
-        .frame(height: 18)
         .accessibilityIdentifier("transcript.player.scrub")
     }
 
@@ -233,6 +269,42 @@ struct PlaybackProgressView: View {
     }
 }
 
+/// The playhead's time, left of the track.
+private struct ElapsedTimeLabel: View {
+    let playback: TranscriptPlayback
+    let scrubbingTo: Double?
+
+    var body: some View {
+        Text(verbatim: PlaybackProgressView.format(scrubbingTo ?? playback.currentTime))
+            .font(DS.Font.secondaryDigits)
+            .foregroundStyle(DS.Color.secondaryText)
+            .frame(minWidth: 40, alignment: .trailing)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The duration, or the time left when clicked; a landing take's clock shrinks into it.
+private struct DurationTimeLabel: View {
+    let playback: TranscriptPlayback
+    @Binding var showsRemaining: Bool
+
+    var body: some View {
+        let total = playback.durationSeconds
+        let text = showsRemaining
+            ? "\u{2212}" + PlaybackProgressView.format(max(0, total - playback.currentTime))
+            : PlaybackProgressView.format(total)
+        Text(verbatim: text)
+            .font(DS.Font.secondaryDigits)
+            .foregroundStyle(DS.Color.secondaryText)
+            .frame(minWidth: 40, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { showsRemaining.toggle() }
+            .stageLandingDestination(.time)
+            .help(showsRemaining ? "Show the full length" : "Show the time left")
+            .accessibilityHidden(true)
+    }
+}
+
 /// The playhead's time, then the duration on its own, which a landing take's clock shrinks into.
 struct PlaybackTimeLabel: View {
     let playback: TranscriptPlayback
@@ -244,9 +316,8 @@ struct PlaybackTimeLabel: View {
         HStack(spacing: 0) {
             Text(verbatim: PlaybackProgressView.format(current) + " / ")
             Text(verbatim: PlaybackProgressView.format(total))
-                .stageLandingDestination(.time)
         }
-        .font(DS.Font.mono)
+        .font(DS.Font.secondaryDigits)
         .foregroundStyle(DS.Color.secondaryText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: PlaybackProgressView.timeLabel(current: current, total: total)))
@@ -254,12 +325,29 @@ struct PlaybackTimeLabel: View {
 }
 
 struct ScrubberTrack: View {
+    enum Style {
+        case band
+        case compact
+
+        var hitHeight: CGFloat { self == .band ? 20 : 12 }
+        var track: CGFloat { self == .band ? 4 : 3 }
+        var trackLifted: CGFloat { self == .band ? 6 : 3 }
+        var knob: CGFloat { self == .band ? 14 : 10 }
+        var knobLifted: CGFloat { self == .band ? 16 : 10 }
+        var knobDragged: CGFloat { self == .band ? 18 : 10 }
+    }
+
     let progress: Double
     let duration: Double
+    var chapters: [Chapter] = []
+    var style: Style = .band
     let onScrub: (Double) -> Void
     let onCommit: (Double) -> Void
 
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging: Bool = false
+    @State private var hoverX: CGFloat?
 
     static func stepped(_ progress: Double, by delta: Double, duration: Double) -> Double {
         min(max(0, progress + delta), duration)
@@ -269,31 +357,38 @@ struct ScrubberTrack: View {
         String(localized: "\(PlaybackProgressView.format(progress)) of \(PlaybackProgressView.format(duration))")
     }
 
+    static func chapterTitle(at time: Double, in chapters: [Chapter]) -> String? {
+        chapters.filter { $0.start <= time }.max { $0.start < $1.start }?.title
+    }
+
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             let ratio = duration > 0 ? min(1, max(0, progress / duration)) : 0
             let knobX = width * ratio
+            let isHovering = hoverX != nil
+            let lifted = isDragging || isHovering
+            let trackHeight = lifted ? style.trackLifted : style.track
+            let knobSide = isDragging ? style.knobDragged : (isHovering ? style.knobLifted : style.knob)
+            let showsKnob = duration > 0 && (style == .band || lifted)
 
             ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(DS.Color.separator.opacity(0.5))
-                    .frame(height: 4)
-                    .frame(maxHeight: .infinity, alignment: .center)
-
-                Capsule()
-                    .fill(DS.Color.accent)
-                    .frame(width: knobX, height: 4)
-                    .frame(maxHeight: .infinity, alignment: .center)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
+                    Capsule().fill(DS.Color.accentFill).frame(width: knobX)
+                }
+                .frame(height: trackHeight)
+                .mask { ChapterGapMask(ratios: gapRatios).equatable() }
 
                 Circle()
                     .fill(.white)
-                    .overlay(Circle().stroke(DS.Color.accent, lineWidth: 2))
-                    .frame(width: isDragging ? 14 : 12, height: isDragging ? 14 : 12)
-                    .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 1)
-                    .offset(x: knobX - (isDragging ? 7 : 6))
-                    .opacity(duration > 0 ? 1 : 0)
+                    .overlay(Circle().strokeBorder(contrast == .increased ? Color.primary.opacity(0.5) : Color.black.opacity(0.12), lineWidth: contrast == .increased ? 1 : 0.5))
+                    .frame(width: knobSide, height: knobSide)
+                    .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
+                    .offset(x: knobX - knobSide / 2)
+                    .opacity(showsKnob ? 1 : 0)
             }
+            .frame(width: width, height: geo.size.height, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -310,7 +405,25 @@ struct ScrubberTrack: View {
                         isDragging = false
                     }
             )
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): hoverX = point.x
+                case .ended: hoverX = nil
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let x = hoverX, style == .band, duration > 0, width > 0 {
+                    ScrubberBubble(text: bubbleText(at: x, width: width))
+                        .alignmentGuide(.leading) { d in -min(max(x - d.width / 2, 0), max(0, width - d.width)) }
+                        .alignmentGuide(.top) { d in d.height - 2 }
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(reduceMotion ? nil : DS.Motion.rowState, value: lifted)
+            .animation(reduceMotion ? nil : DS.Motion.rowState, value: isDragging)
         }
+        .frame(height: style.hitHeight)
         .disabled(duration <= 0)
         .accessibilityElement()
         .accessibilityLabel(Text("Playback position"))
@@ -327,9 +440,53 @@ struct ScrubberTrack: View {
         .onKeyPress(.rightArrow) { step(by: PlaybackSkip.forward.seconds) }
     }
 
+    private var gapRatios: [Double] {
+        guard style == .band, duration > 0 else { return [] }
+        return chapters.map { $0.start / duration }.filter { $0 > 0.002 && $0 < 0.998 }.sorted()
+    }
+
+    private func bubbleText(at x: CGFloat, width: CGFloat) -> String {
+        let time = Double(min(max(0, x / width), 1)) * duration
+        let stamp = PlaybackProgressView.format(time)
+        guard let title = Self.chapterTitle(at: time, in: chapters) else { return stamp }
+        return stamp + " \u{00B7} " + title
+    }
+
     private func step(by delta: Double) -> KeyPress.Result {
         guard duration > 0 else { return .ignored }
         onCommit(Self.stepped(progress, by: delta, duration: duration))
         return .handled
+    }
+}
+
+/// Cuts a 2 pt gap at each chapter start; equatable so the pointer's moves don't redraw it.
+private struct ChapterGapMask: View, Equatable {
+    let ratios: [Double]
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+            context.blendMode = .clear
+            for ratio in ratios {
+                let x = (size.width * ratio).rounded()
+                context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.black))
+            }
+        }
+    }
+}
+
+private struct ScrubberBubble: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 11, weight: .medium))
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal, DS.Spacing.small)
+            .frame(height: 22)
+            .frame(maxWidth: 240)
+            .glassEffect(.regular, in: Capsule())
     }
 }

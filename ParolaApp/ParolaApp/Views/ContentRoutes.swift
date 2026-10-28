@@ -31,19 +31,9 @@ struct ContentRoutes: View {
         .environment(\.stageLanding, landingNamespace)
         .environment(\.arrivesFromStage, shownRouteID == .stage && routeID != .stage)
         .overlayPreferenceValue(ToastAnchorKey.self) { anchor in
-            if !toastsKeepStrip { ToastLayer(anchor: anchor) }
+            ToastLayer(anchor: anchor)
         }
         .overlay { MeetingPromptBanner() }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if toastsKeepStrip { ToastHost(floats: false) }
-        }
-    }
-
-    private var toastsKeepStrip: Bool { Self.toastsKeepStrip(model) }
-
-    /// The transcript with its player keeps toasts in a strip under it, until the player publishes where it stands.
-    static func toastsKeepStrip(_ model: AppModel) -> Bool {
-        routeID(for: model) == .phase && model.transcriptRoutePhase == .ready && model.transcript != nil
     }
 
     @ViewBuilder
@@ -233,13 +223,16 @@ private struct StageRoute<Library: View, PhasePage: View>: View {
 
 /// The toast host over the page, centred on the column the page names, or on the detail column when it names none.
 private struct ToastLayer: View {
-    let anchor: Anchor<CGRect>?
+    let anchor: ToastAnchorValue?
+
+    nonisolated static let aboveBandInset: CGFloat = DS.Spacing.regular
 
     var body: some View {
         GeometryReader { proxy in
-            let column = anchor.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
-            ToastHost(floats: true)
-                .frame(width: column.width, height: proxy.size.height, alignment: .bottom)
+            let column = anchor.map { proxy[$0.bounds] } ?? CGRect(origin: .zero, size: proxy.size)
+            let above = anchor?.sitsAbove == true
+            ToastHost(bottomInset: above ? Self.aboveBandInset : ToastHost.bottomInset)
+                .frame(width: column.width, height: above ? column.minY : proxy.size.height, alignment: .bottom)
                 .offset(x: column.minX)
         }
     }

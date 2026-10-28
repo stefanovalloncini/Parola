@@ -165,18 +165,24 @@ extension View {
 }
 
 /// Where a page wants its toasts centred: the reading column rather than the whole detail area. A page that publishes nothing gets the detail column.
-struct ToastAnchorKey: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
+struct ToastAnchorValue {
+    let bounds: Anchor<CGRect>
+    /// The toasts stand on top of this view instead of inside its bottom edge.
+    let sitsAbove: Bool
+}
 
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+struct ToastAnchorKey: PreferenceKey {
+    static let defaultValue: ToastAnchorValue? = nil
+
+    static func reduce(value: inout ToastAnchorValue?, nextValue: () -> ToastAnchorValue?) {
         value = nextValue() ?? value
     }
 }
 
 extension View {
-    /// Centres the page's toasts on this view.
-    func toastAnchor() -> some View {
-        anchorPreference(key: ToastAnchorKey.self, value: .bounds) { $0 }
+    /// Centres the page's toasts on this view, or just above it.
+    func toastAnchor(above: Bool = false) -> some View {
+        anchorPreference(key: ToastAnchorKey.self, value: .bounds) { ToastAnchorValue(bounds: $0, sitsAbove: above) }
     }
 }
 
@@ -186,6 +192,7 @@ enum ToastItem: Equatable {
     case export(ExportNotice)
     case arrival(ArrivalNotice)
     case burn(BurnJob)
+    case delivery(DeliveryNotice)
 
     var id: String {
         switch self {
@@ -193,6 +200,7 @@ enum ToastItem: Equatable {
         case .export(let notice): "export-\(notice.id)"
         case .arrival(let notice): "arrival-\(notice.id)"
         case .burn(let job): "burn-\(job.id)"
+        case .delivery(let notice): "delivery-\(notice.destinationID)-\(notice.state)"
         }
     }
 
@@ -208,6 +216,8 @@ enum ToastItem: Equatable {
             }
         case .burn(let job):
             if case .failed = job.state { true } else { false }
+        case .delivery(let notice):
+            if case .sent = notice.state { false } else { true }
         }
     }
 
@@ -220,13 +230,14 @@ enum ToastItem: Equatable {
         if let notice = model.exportNotice { candidates.append(.export(notice)) }
         if let notice = model.arrivalNotice ?? model.runningArrivalNotice { candidates.append(.arrival(notice)) }
         if let job = model.burnJob { candidates.append(.burn(job)) }
+        if let notice = model.visibleDeliveryNotice { candidates.append(.delivery(notice)) }
         return candidates.first(where: \.needsAttention) ?? candidates.first
     }
 }
 
-/// The page's one toast, over it and never in its flow, so a card coming or going moves nothing. A page that can't spare the room, the transcript with its player, keeps the card in a strip under it.
+/// The page's one toast, over it and never in its flow, so a card coming or going moves nothing.
 struct ToastHost: View {
-    let floats: Bool
+    var bottomInset: CGFloat = Self.bottomInset
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -239,8 +250,7 @@ struct ToastHost: View {
                 card(for: item)
                     .id(item.id)
                     .padding(.horizontal, DS.Spacing.medium)
-                    .padding(.bottom, floats ? Self.bottomInset : DS.Spacing.regular)
-                    .padding(.top, floats ? 0 : DS.Spacing.regular)
+                    .padding(.bottom, bottomInset)
                     .transition(Self.transition(reduceMotion: reduceMotion))
             }
         }
@@ -262,6 +272,7 @@ struct ToastHost: View {
         case .export(let notice): ExportNoticeStrip(notice: notice)
         case .arrival(let notice): ArrivalToast(notice: notice)
         case .burn(let job): BurnJobStrip(job: job)
+        case .delivery(let notice): DeliveryToast(notice: notice)
         }
     }
 }

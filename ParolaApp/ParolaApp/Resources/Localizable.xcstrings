@@ -950,6 +950,28 @@
         }
       }
     },
+    "Show the full length": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la durata"
+          }
+        }
+      }
+    },
+    "Show the time left": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra il tempo rimanente"
+          }
+        }
+      }
+    },
     "Speaking time": {
       "extractionState": "manual",
       "localizations": {

@@ -21,6 +21,22 @@ struct PlayerSurface: NSViewRepresentable {
     }
 }
 
+/// The video, 16:9 on the reading column above the media band, at most 38 % of the pane's height.
+struct VideoPanel: View {
+    let player: AVPlayer
+    let hasTranslation: Bool
+    let maxHeight: CGFloat
+
+    var body: some View {
+        PlayerSurface(player: player)
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+            .frame(maxHeight: maxHeight)
+            .padding(.vertical, DS.Spacing.regular)
+            .onReadingColumn(hasTranslation: hasTranslation)
+    }
+}
+
 struct AssumedLanguageNote: View {
     let text: String
 
@@ -56,6 +72,7 @@ struct TranscriptPane: View {
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
     private var inspectorForcedAtNarrowWidth = false
     @State private var paneIsNarrow = false
+    @State private var columnHeight: CGFloat = 600
 
     private var displayMode: TranscriptDisplayMode {
         model.transcriptDisplayMode
@@ -111,27 +128,21 @@ struct TranscriptPane: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
-            // In the column's flow, not over it: a toast on top of the media bar would cover the
-            // transport for as long as it is up.
-            if let notice = model.visibleDeliveryNotice {
-                DeliveryToast(notice: notice)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-
             if model.hasVideo, let player = model.player {
-                Divider()
-                PlayerSurface(player: player)
-                    .frame(height: 200)
-                    .background(Color.black)
+                VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, maxHeight: columnHeight * 0.38)
             }
 
             if model.player != nil {
-                Divider()
-                MediaBar(playback: model.playback)
-                    .stageLandingDestination(.band)
+                MediaBar(
+                    playback: model.playback,
+                    chapters: model.smartChapters,
+                    hasTranslation: model.transcript?.translation != nil,
+                    quietsPlay: model.readingIsOfShownEntry
+                )
+                .stageLandingDestination(.band)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: model.visibleDeliveryNotice)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
         .modifier(TranscriptMenuPopovers())
     }
 
