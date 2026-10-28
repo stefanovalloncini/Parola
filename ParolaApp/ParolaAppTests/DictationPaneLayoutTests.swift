@@ -54,7 +54,13 @@ struct DictationPaneLayoutTests {
         let controls = HostedAccessibility.elements(in: hosted.host).filter { Self.controlRoles.contains($0.role ?? "") }
         let toggle = try #require(controls.first { $0.identifier?.hasSuffix("Dictation.Toggle.Enabled") == true })
         #expect(toggle.isEnabled)
-        let rest = controls.filter { $0.identifier?.hasSuffix("Dictation.Toggle.Enabled") != true }
+        let historyControls = ["Dictation.Toggle.KeepHistory", "Dictation.Picker.KeepFor", "Dictation.Toggle.KeepAudio"]
+        let keepHistory = try #require(controls.first { $0.identifier?.hasSuffix(historyControls[0]) == true })
+        #expect(keepHistory.isEnabled, "the history can be turned off while dictation is")
+        let rest = controls.filter { control in
+            control.identifier?.hasSuffix("Dictation.Toggle.Enabled") != true
+                && !historyControls.contains { control.identifier?.hasSuffix($0) == true }
+        }
         #expect(rest.count > 5)
         for control in rest {
             #expect(control.isEnabled == false, "\(control.identifier ?? control.role ?? "") stays live while dictation is off")

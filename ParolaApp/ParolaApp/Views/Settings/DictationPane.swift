@@ -25,6 +25,7 @@ struct DictationPane: View {
                 settings
             }
             .disabled(!model.dictationEnabled)
+            DictationHistorySection()
             ResetPaneButton(scope: .dictation)
         }
         .onAppear {
