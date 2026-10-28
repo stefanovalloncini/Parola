@@ -36,13 +36,17 @@ public protocol TextInserter: Sendable {
 public struct DictationTake: Sendable {
     public let finalize: @Sendable () async throws -> String
     public let discard: @Sendable () async -> Void
+    /// Called once after `finalize`: the audio the take kept (the caller owns the file from then on), its model and its language.
+    public let details: @Sendable () async -> DictationTakeDetails
 
     public init(
         finalize: @escaping @Sendable () async throws -> String,
-        discard: @escaping @Sendable () async -> Void = {}
+        discard: @escaping @Sendable () async -> Void = {},
+        details: @escaping @Sendable () async -> DictationTakeDetails = { DictationTakeDetails() }
     ) {
         self.finalize = finalize
         self.discard = discard
+        self.details = details
     }
 }
 

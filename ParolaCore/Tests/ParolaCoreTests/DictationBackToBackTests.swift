@@ -53,6 +53,7 @@ private actor ScriptedRecorder: DictationRecorder {
         var finalizeGate: Gate?
         var failure: String?
         var stopGate: Gate?
+        var audio: URL?
     }
 
     private var script: [Take]
@@ -97,7 +98,8 @@ private actor ScriptedRecorder: DictationRecorder {
                     cancelSignal.yield()
                 }
             },
-            discard: { await self.noteTakeDiscarded() }
+            discard: { await self.noteTakeDiscarded() },
+            details: { DictationTakeDetails(audioURL: take.audio) }
         )
     }
 
@@ -134,6 +136,19 @@ private actor ScriptedInserter: TextInserter {
     }
 }
 
+private actor ReportLog {
+    private(set) var reports: [DictationTakeReport] = []
+    func add(_ report: DictationTakeReport) { reports.append(report) }
+}
+
+private actor TargetCounter {
+    private var next = 0
+    func target() -> DictationTarget {
+        next += 1
+        return DictationTarget(processID: Int32(next), bundleID: "app.test.\(next)")
+    }
+}
+
 private actor StateLog {
     private(set) var states: [DictationCoordinator.State] = []
     func record(_ state: DictationCoordinator.State) { states.append(state) }
@@ -155,6 +170,49 @@ struct DictationBackToBackTests {
             postProcessor: processor, mode: mode, configurationProvider: provider,
             targetProvider: targetProvider, features: .all
         ) { state in await log?.record(state) }
+    }
+
+    @Test("a report hook held open delays neither this take's insert nor the next one's", .timeLimit(.minutes(1)))
+    func heldReportHookNeverHoldsAnInsert() async {
+        let hook = Gate()
+        let reports = ReportLog()
+        let targets = TargetCounter()
+        let recorder = ScriptedRecorder([
+            .init(text: "one", audio: URL(fileURLWithPath: "/tmp/one.wav")),
+            .init(text: "two", audio: URL(fileURLWithPath: "/tmp/two.wav")),
+        ])
+        let inserter = ScriptedInserter()
+        let coord = DictationCoordinator(
+            hotkey: QuietHotkey(), recorder: recorder, inserter: inserter,
+            configurationProvider: {
+                DictationPipelineConfiguration(
+                    postProcessor: PassThroughPostProcessor(),
+                    bind: { _ in DictationTakeBinding(postProcessor: PassThroughPostProcessor(), inserter: inserter) }
+                )
+            },
+            targetProvider: { _ in await targets.target() },
+            onTakeFinished: { report in
+                await hook.pass()
+                await reports.add(report)
+            },
+            features: .all
+        )
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await hook.waitEntered(1)
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await hook.waitEntered(2)
+        #expect(await inserter.inserted == ["one", "two"])
+
+        await hook.open()
+        await coord.finishedProcessing()
+        let finished = await reports.reports
+        #expect(finished.map(\.finalText) == ["one", "two"])
+        #expect(finished.map { $0.target?.bundleID } == ["app.test.1", "app.test.2"])
+        #expect(finished.map { $0.details.audioURL?.lastPathComponent } == ["one.wav", "two.wav"])
+        #expect(finished[0].endedAt <= finished[1].endedAt)
+        #expect(finished.allSatisfy { $0.outcome == .inserted })
     }
 
     @Test("a press during cleanup starts capture at once", .timeLimit(.minutes(1)))

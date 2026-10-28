@@ -202,7 +202,10 @@ final class DictationController {
             mediaConfigProvider: configuration.mediaConfigProvider,
             configurationProvider: provider,
             targetProvider: { await reader($0.workflows) },
-            willListen: configuration.willListen
+            willListen: configuration.willListen,
+            onTakeFinished: { [weak self] report in
+                await MainActor.run { self?.takeFinished(report) }
+            }
         ) { [weak self] state in
             await MainActor.run { self?.handleStateChange(state, generation: generation) }
         }
@@ -429,6 +432,8 @@ final class DictationController {
             if TextInsertionError.leavesTextOnClipboard(message) { dismissCopiedLater() }
         }
     }
+
+    func takeFinished(_ report: DictationTakeReport) {}
 
     /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
     func playSound(_ sound: DictationSound) {
@@ -661,7 +666,7 @@ private struct GatedTextInserter: TextInserter {
     let gate: PasteGate
 
     func insert(_ text: String) async throws {
-        guard gate.isOpen else { return }
+        guard gate.isOpen else { throw CancellationError() }
         try await base.insert(text)
     }
 }

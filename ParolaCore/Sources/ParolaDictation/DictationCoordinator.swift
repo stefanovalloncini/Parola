@@ -25,6 +25,8 @@ public actor DictationCoordinator {
     private var configurationProvider: (@Sendable () async -> DictationPipelineConfiguration)?
     private var targetProvider: (@Sendable (DictationPipelineConfiguration) async -> DictationTarget?)?
     private var willListen: (@Sendable () async -> Void)?
+    private let onTakeFinished: (@Sendable (DictationTakeReport) async -> Void)?
+    private var captureBegan: ContinuousClock.Instant?
     private var eventTask: Task<Void, Never>?
     private var eventContinuation: AsyncStream<(HotkeyEvent, Date)>.Continuation?
 
@@ -88,6 +90,7 @@ public actor DictationCoordinator {
         configurationProvider: (@Sendable () async -> DictationPipelineConfiguration)? = nil,
         targetProvider: (@Sendable (DictationPipelineConfiguration) async -> DictationTarget?)? = nil,
         willListen: (@Sendable () async -> Void)? = nil,
+        onTakeFinished: (@Sendable (DictationTakeReport) async -> Void)? = nil,
         features: FeatureSet = .resolve(),
         onStateChange: @escaping @Sendable (State) async -> Void
     ) {
@@ -101,6 +104,7 @@ public actor DictationCoordinator {
         self.configurationProvider = configurationProvider
         self.targetProvider = targetProvider
         self.willListen = willListen
+        self.onTakeFinished = onTakeFinished
         self.features = features
         self.onStateChange = onStateChange
     }
@@ -116,6 +120,7 @@ public actor DictationCoordinator {
         configurationProvider: (@Sendable () async -> DictationPipelineConfiguration)? = nil,
         targetProvider: (@Sendable (DictationPipelineConfiguration) async -> DictationTarget?)? = nil,
         willListen: (@Sendable () async -> Void)? = nil,
+        onTakeFinished: (@Sendable (DictationTakeReport) async -> Void)? = nil,
         features: FeatureSet = .resolve()
     ) {
         self.hotkey = hotkey
@@ -128,6 +133,7 @@ public actor DictationCoordinator {
         self.configurationProvider = configurationProvider
         self.targetProvider = targetProvider
         self.willListen = willListen
+        self.onTakeFinished = onTakeFinished
         self.features = features
         self.onStateChange = { _ in }
     }
@@ -506,6 +512,7 @@ public actor DictationCoordinator {
             return
         }
         isListening = true
+        captureBegan = .now
         captureConfiguration = configuration
         await publishState()
         if stopRequestedDuringStart {
@@ -540,6 +547,9 @@ public actor DictationCoordinator {
         jobs[id] = Job(settle: settle)
         let binding = Task { await bindTake(configuration) }
         let startedAt = ContinuousClock.now
+        let endedAt = Date()
+        let captured = captureBegan.map { $0.duration(to: startedAt) } ?? .zero
+        captureBegan = nil
         let release = Self.signposter.beginInterval("release-to-insert")
         await publishState()
         await mediaSession?.exitRecording(holder: .dictation)
@@ -564,7 +574,10 @@ public actor DictationCoordinator {
         jobs[id]?.take = take
         jobs[id]?.finalizing = finalizing
         completions[id] = Task {
-            await complete(id, finalizing: finalizing, binding: binding, after: previous, startedAt: startedAt, release: release)
+            await complete(
+                id, take: take, finalizing: finalizing, binding: binding, after: previous, startedAt: startedAt,
+                endedAt: endedAt, captured: captured, release: release
+            )
             completions[id] = nil
         }
         await finishEnding(token)
@@ -575,15 +588,21 @@ public actor DictationCoordinator {
         guard let bind = configuration.bind else {
             return DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter)
         }
-        return bind(await targetProvider?(configuration))
+        let target = await targetProvider?(configuration)
+        var binding = bind(target)
+        binding.target = target
+        return binding
     }
 
     private func complete(
         _ id: UInt64,
+        take: DictationTake,
         finalizing: Task<String, any Error>,
         binding: Task<DictationTakeBinding, Never>,
         after previous: AsyncStream<Void>?,
         startedAt: ContinuousClock.Instant,
+        endedAt: Date,
+        captured: Duration,
         release: OSSignpostIntervalState
     ) async {
         defer { Self.signposter.endInterval("release-to-insert", release) }
@@ -593,23 +612,47 @@ public actor DictationCoordinator {
         if let previous { for await _ in previous {} }
         guard jobs[id] != nil else { return }
         let bound = await binding.value
+        var rawText = ""
+        var finalText = ""
+        var outcome = DictationOutcome.empty
+        var dropped = false
         do {
-            let trimmed = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty, jobs[id] != nil {
-                let processed = await bound.postProcessor.process(trimmed)
-                let final = processed.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !final.isEmpty, jobs[id] != nil {
+            rawText = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
+            if !rawText.isEmpty, jobs[id] != nil {
+                let processed = await bound.postProcessor.process(rawText)
+                finalText = processed.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !finalText.isEmpty, jobs[id] != nil {
                     let insert = Self.signposter.beginInterval("insert")
                     defer { Self.signposter.endInterval("insert", insert) }
-                    try await bound.inserter.insert(final)
+                    do {
+                        try await bound.inserter.insert(finalText)
+                        outcome = .inserted
+                    } catch is CancellationError {
+                        dropped = true
+                    } catch {
+                        outcome = .onClipboard(reason: error.localizedDescription)
+                        if jobs[id] != nil { noteFailure(error, startedAt: startedAt) }
+                    }
                 }
             }
+        } catch is CancellationError {
+            dropped = true
         } catch {
+            outcome = .notInserted(reason: error.localizedDescription)
             if jobs[id] != nil { noteFailure(error, startedAt: startedAt) }
         }
         guard let job = jobs.removeValue(forKey: id) else { return }
         processing -= 1
         job.settle.finish()
+        if dropped {
+            await take.discard()
+        } else if let onTakeFinished {
+            let report = DictationTakeReport(
+                endedAt: endedAt, duration: captured / .seconds(1),
+                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: await take.details()
+            )
+            await onTakeFinished(report)
+        }
         await publishState()
         resumeDrainWaitersIfIdle()
     }

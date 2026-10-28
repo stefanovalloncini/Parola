@@ -1,0 +1,157 @@
+import Foundation
+import ParolaCore
+
+/// What became of a finished take's text.
+public enum DictationOutcome: Sendable, Equatable, Codable {
+    case inserted
+    case onClipboard(reason: String)
+    case notInserted(reason: String)
+    case empty
+
+    public var reason: String? {
+        switch self {
+        case .onClipboard(let reason), .notInserted(let reason): reason
+        case .inserted, .empty: nil
+        }
+    }
+}
+
+/// What a take hands over after it finalizes: the audio it kept, the model it ran on and the language.
+public struct DictationTakeDetails: Sendable, Equatable {
+    public var audioURL: URL?
+    public var model: String?
+    public var language: String?
+
+    public init(audioURL: URL? = nil, model: String? = nil, language: String? = nil) {
+        self.audioURL = audioURL
+        self.model = model
+        self.language = language
+    }
+}
+
+/// One finished take, built by the coordinator after its text has been inserted or has failed to be.
+public struct DictationTakeReport: Sendable, Equatable {
+    public var endedAt: Date
+    public var duration: TimeInterval
+    public var target: DictationTarget?
+    public var rawText: String
+    public var finalText: String
+    public var outcome: DictationOutcome
+    public var details: DictationTakeDetails
+
+    public init(
+        endedAt: Date, duration: TimeInterval, target: DictationTarget?, rawText: String, finalText: String,
+        outcome: DictationOutcome, details: DictationTakeDetails
+    ) {
+        self.endedAt = endedAt
+        self.duration = duration
+        self.target = target
+        self.rawText = rawText
+        self.finalText = finalText
+        self.outcome = outcome
+        self.details = details
+    }
+}
+
+public enum DictationHistoryRetention: String, CaseIterable, Sendable {
+    case oneDay, sevenDays, thirtyDays, forever
+
+    public static let audioLimit: TimeInterval = 7 * 86_400
+
+    public var interval: TimeInterval? {
+        switch self {
+        case .oneDay: 86_400
+        case .sevenDays: 7 * 86_400
+        case .thirtyDays: 30 * 86_400
+        case .forever: nil
+        }
+    }
+
+    /// Audio never outlives seven days, or the limit when that is shorter.
+    public var audioInterval: TimeInterval { min(interval ?? Self.audioLimit, Self.audioLimit) }
+
+    public func keepsText(of date: Date, now: Date) -> Bool {
+        interval.map { now.timeIntervalSince(date) < $0 } ?? true
+    }
+
+    public func keepsAudio(of date: Date, now: Date) -> Bool {
+        now.timeIntervalSince(date) < audioInterval
+    }
+}
+
+/// One kept dictation, stored as `records/<id>.json`.
+public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
+    public static let currentVersion = 1
+
+    public var version: Int
+    public var id: UUID
+    public var date: Date
+    public var duration: TimeInterval
+    public var bundleID: String?
+    public var appName: String?
+    /// The URL's host only, when the take had read a URL.
+    public var host: String?
+    public var rawText: String
+    public var finalText: String
+    public var outcome: DictationOutcome
+    public var model: String?
+    public var language: String?
+    public var audioFileName: String?
+    public var libraryEntryID: String?
+
+    public init(
+        id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
+        host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
+        language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil
+    ) {
+        self.version = Self.currentVersion
+        self.id = id
+        self.date = date
+        self.duration = duration
+        self.bundleID = bundleID
+        self.appName = appName
+        self.host = host
+        self.rawText = rawText
+        self.finalText = finalText
+        self.outcome = outcome
+        self.model = model
+        self.language = language
+        self.audioFileName = audioFileName
+        self.libraryEntryID = libraryEntryID
+    }
+
+    /// The first line of the text, cut near 48 characters on a word boundary.
+    public var headline: String { Self.headline(of: finalText.isEmpty ? rawText : finalText) }
+
+    public static func headline(of text: String, limit: Int = 48) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        guard line.count > limit else { return line }
+        let head = line.prefix(limit)
+        if let space = head.lastIndex(of: " "), head.distance(from: head.startIndex, to: space) > limit / 2 {
+            return String(head[..<space]) + "…"
+        }
+        return String(head) + "…"
+    }
+
+    public var textDiffers: Bool { rawText != finalText && !rawText.isEmpty && !finalText.isEmpty }
+    public var hasText: Bool { !finalText.isEmpty }
+}
+
+/// Which finished takes become records.
+public enum DictationHistoryPolicy {
+    public static let minimumEmptyDuration: TimeInterval = 1
+
+    /// Nothing for a password field. An empty take counts only when it kept audio and lasted a second, so Transcribe Again can try it.
+    public static func record(for report: DictationTakeReport, id: UUID = UUID()) -> DictationRecord? {
+        if report.target?.isSecure == true { return nil }
+        if report.outcome == .empty {
+            guard report.details.audioURL != nil, report.duration >= minimumEmptyDuration else { return nil }
+        }
+        return DictationRecord(
+            id: id, date: report.endedAt, duration: report.duration,
+            bundleID: report.target?.bundleID, appName: report.target?.appName, host: report.target?.url?.host,
+            rawText: report.rawText, finalText: report.finalText, outcome: report.outcome,
+            model: report.details.model, language: report.details.language
+        )
+    }
+}
