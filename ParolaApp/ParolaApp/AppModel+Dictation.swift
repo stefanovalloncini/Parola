@@ -225,6 +225,11 @@ extension AppModel {
 
     func wireDictationController() {
         dictationController.appModel = self
+        if mode == .test {
+            dictationController.targetReader = { workflows in
+                await DictationController.readTarget(workflows: workflows, isSecure: { false })
+            }
+        }
         dictationController.indicatorStyle = dictationIndicatorStyle
         dictationPermissions.onAccessibilityGranted = { [weak self] in
             guard let self, self.dictationEnabled, self.dictationController.isRunning else { return }
@@ -412,11 +417,11 @@ extension AppModel {
         return chain.count == 1 ? prompt : CompositePostProcessor(chain)
     }
 
-    private func dictationProcessorPieces() -> DictationProcessorPieces {
+    func dictationProcessorPieces(withContext: Bool = true) -> DictationProcessorPieces {
         let contextConfig = DictationContextConfig(
-            selectionEnabled: dictationContextSelection,
-            clipboardEnabled: dictationContextClipboard,
-            screenEnabled: dictationContextScreen
+            selectionEnabled: withContext && dictationContextSelection,
+            clipboardEnabled: withContext && dictationContextClipboard,
+            screenEnabled: withContext && dictationContextScreen
         )
         let contextProvider: DictationContextProvider? = contextConfig.isAllDisabled
             ? nil
@@ -475,6 +480,7 @@ extension AppModel {
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {
         var configuration = dictationPipelineConfiguration()
         configuration.language = dictationBaseLanguage()
+        configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
         return configuration
     }

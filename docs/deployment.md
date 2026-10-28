@@ -22,6 +22,7 @@ governs every frontend.
 | `defaultModel` | string | Model id selected at first launch. |
 | `allowedEngines` | array of strings | Restricts transcription engines and the model catalog. |
 | `disableDictation` | bool | Legacy switch for the `dictation` unit. |
+| `disableDictationHistory` | bool | Keeps no dictation history: nothing is recorded, what exists is deleted at launch, and the History page, menu and settings go away. |
 | `disableYouTubeIngestion` | bool | Legacy switch for the `youtube` unit. |
 | `disableDestinations` | bool | Switch for the `destinations` unit (Send To). |
 | `disableCloudLLM` | bool | Blocks cloud LLM providers; on-device AI keeps working. |

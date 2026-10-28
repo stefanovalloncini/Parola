@@ -52,6 +52,7 @@ extension BootstrapSideEffect: LogSafe {
         case .notifications: return "notifications"
         case .systemSleep: return "systemSleep"
         case .libraryPurgeOnLaunch: return "libraryPurgeOnLaunch"
+        case .dictationHistorySweep: return "dictationHistorySweep"
         case .refreshYtDlp: return "refreshYtDlp"
         case .liveCaptionsTranslateRestore: return "liveCaptionsTranslateRestore"
         case .automationBridge: return "automationBridge"

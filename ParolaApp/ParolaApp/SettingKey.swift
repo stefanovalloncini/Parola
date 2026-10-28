@@ -62,6 +62,9 @@ enum SettingKey: String, CaseIterable, Sendable {
     case dictationContextSelection
     case dictationContextClipboard
     case dictationContextScreen
+    case dictationHistoryEnabled
+    case dictationHistoryRetentionRaw
+    case dictationHistoryKeepsAudio
     case libraryShortcuts
     case shortcutsInSidebar
     case shortcutsOnLibraryPage
@@ -288,6 +291,12 @@ extension SettingKey {
         case .dictationContextSelection: .bool(false, .pane(.dictation))
         case .dictationContextClipboard: .bool(false, .pane(.dictation))
         case .dictationContextScreen: .bool(false, .pane(.dictation))
+        case .dictationHistoryEnabled: .bool(true, .pane(.dictation)) { $0.dictationHistoryEnabled = try $1.settingBool() }
+        case .dictationHistoryRetentionRaw:
+            .string(DictationHistoryRetention.thirtyDays.rawValue, .pane(.dictation)) {
+                $0.dictationHistoryRetentionRaw = try $1.settingChoice(DictationHistoryRetention.self).rawValue
+            }
+        case .dictationHistoryKeepsAudio: .bool(true, .pane(.dictation)) { $0.dictationHistoryKeepsAudio = try $1.settingBool() }
         case .libraryShortcuts: .owner(.pane(.shortcuts))
         case .shortcutsInSidebar: .bool(true, .pane(.shortcuts))
         case .shortcutsOnLibraryPage: .string(LibraryPageShortcuts.whenSidebarHidden.rawValue, .pane(.shortcuts))

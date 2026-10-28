@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreAudio
 import CoreGraphics
 import Foundation
@@ -570,6 +571,8 @@ final class AppModel {
         played.stop()
         return played.play() ? played.duration : 0
     }
+    /// Whether secure keyboard input is on, which a password field or a terminal's Secure Keyboard Entry turns on. Test mode reads false, so a sandbox never depends on what other apps on the Mac are doing.
+    @ObservationIgnored var secureInputIsOn: @Sendable () -> Bool = { IsSecureEventInputEnabled() }
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
@@ -587,6 +590,28 @@ final class AppModel {
             defaults.set(dictationContextScreen, for: .dictationContextScreen)
         }
     }
+    var dictationHistoryEnabled: Bool = SettingKey.dictationHistoryEnabled.defaultBool {
+        didSet {
+            defaults.set(dictationHistoryEnabled, for: .dictationHistoryEnabled)
+            if !isReloadingSettings, oldValue != dictationHistoryEnabled { applyDictationHistoryEnabledChange() }
+        }
+    }
+    var dictationHistoryRetentionRaw: String = SettingKey.dictationHistoryRetentionRaw.defaultString {
+        didSet {
+            defaults.set(dictationHistoryRetentionRaw, for: .dictationHistoryRetentionRaw)
+            if !isReloadingSettings, oldValue != dictationHistoryRetentionRaw { applyDictationHistoryRetentionChange() }
+        }
+    }
+    var dictationHistoryKeepsAudio: Bool = SettingKey.dictationHistoryKeepsAudio.defaultBool {
+        didSet {
+            defaults.set(dictationHistoryKeepsAudio, for: .dictationHistoryKeepsAudio)
+            if !isReloadingSettings, oldValue != dictationHistoryKeepsAudio { applyDictationHistoryAudioChange() }
+        }
+    }
+    @ObservationIgnored let dictationHistory: DictationHistoryModel
+    @ObservationIgnored var dictationHistoryDayTask: Task<Void, Never>?
+    var dictationsPage: DictationsPage = .history
+    var dictationHistorySelection: Set<UUID> = []
     var recordingMaxMinutes: Int = SettingKey.recordingMaxMinutes.defaultInt { didSet { defaults.set(recordingMaxMinutes, for: .recordingMaxMinutes) } }
     /// Derived from `appVisibilityMode` and never persisted: the stored key is the mode.
     var showMenuBarExtra: Bool = false
@@ -1409,6 +1434,9 @@ final class AppModel {
         self.dictationContextSelection = defaults.bool(.dictationContextSelection)
         self.dictationContextClipboard = defaults.bool(.dictationContextClipboard)
         self.dictationContextScreen = defaults.bool(.dictationContextScreen)
+        self.dictationHistoryEnabled = defaults.bool(.dictationHistoryEnabled)
+        self.dictationHistoryRetentionRaw = defaults.string(.dictationHistoryRetentionRaw)
+        self.dictationHistoryKeepsAudio = defaults.bool(.dictationHistoryKeepsAudio)
         self.recordingMaxMinutes = defaults.int(.recordingMaxMinutes)
         let visibility = AppModel.storedVisibilityMode(in: defaults)
         defaults.set(visibility.rawValue, for: .appVisibilityMode)
@@ -1489,6 +1517,7 @@ final class AppModel {
             meetingDetector.reloadFromDefaults()
         }
         applyAutomationBridgeSetting()
+        applyDictationHistoryAfterReload()
         if let store = watchedFoldersIfWatching {
             store.reloadFromDefaults()
             store.pruneExportPresets(keeping: Set(exportPresets.map(\.id)))
@@ -2674,6 +2703,7 @@ final class AppModel {
             libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL,
             mirrorsToSpotlight: Self.mirrorsToSpotlight(bootstrap)
         )
+        self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
         // Takes must outlive a failed transcription, a crash, and the OS temp purge.
         RecordingScratch.setDirectory(library.libraryURL.appendingPathComponent("inflight", isDirectory: true))
@@ -2692,6 +2722,7 @@ final class AppModel {
         if bootstrap.mode == .test {
             self.completionSoundPlayer = nil
             self.dictationSoundPlayer = nil
+            self.secureInputIsOn = { false }
             self.refusalBeep = nil
             self.appIsActive = { true }
             let keyboardLanguage = bootstrap.keyboardLanguage.flatMap { KeyboardLanguage.code(from: [$0]) }
@@ -2784,6 +2815,10 @@ final class AppModel {
         }
         if sideEffects.contains(.automationBridge), automationBridgeEnabled {
             startAutomationBridge()
+        }
+        applyDictationHistoryAfterReload(launching: true)
+        if sideEffects.contains(.dictationHistorySweep) {
+            startDictationHistoryDayWatcher()
         }
         if sideEffects.contains(.libraryPurgeOnLaunch) {
             launchPurgeTask = Task { [weak self, library] in

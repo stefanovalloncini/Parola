@@ -9,6 +9,7 @@ public struct ManagedConfiguration: @unchecked Sendable {
         case enabledFeatures
         case disableYouTubeIngestion
         case disableDictation
+        case disableDictationHistory
         case disableDestinations
         case disableCloudLLM
         case disableModelDownloads
@@ -65,6 +66,10 @@ public struct ManagedConfiguration: @unchecked Sendable {
 
     public var disableDictation: Bool {
         managedDict?[Key.disableDictation.rawValue] as? Bool ?? false
+    }
+
+    public var disableDictationHistory: Bool {
+        managedDict?[Key.disableDictationHistory.rawValue] as? Bool ?? false
     }
 
     /// Hides the Send To pane, its menus and the auto-send hook.

@@ -433,7 +433,9 @@ final class DictationController {
         }
     }
 
-    func takeFinished(_ report: DictationTakeReport) {}
+    func takeFinished(_ report: DictationTakeReport) {
+        appModel?.recordDictationTake(report)
+    }
 
     /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
     func playSound(_ sound: DictationSound) {
@@ -630,14 +632,17 @@ final class DictationController {
         frontmostApp: @MainActor () -> (processID: Int32, bundleID: String?, name: String?)? = {
             NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.bundleIdentifier, $0.localizedName) }
         },
-        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURL(for: $0) }
+        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURL(for: $0) },
+        isSecure: () async -> Bool = { await FocusedFieldLocator.focusedFieldIsSecure() }
     ) async -> DictationTarget? {
         guard let app = frontmostApp() else { return nil }
         var url: URL?
         if let bundleID = app.bundleID, DictationWorkflowMap.hasURLRules(in: workflows, for: bundleID) {
             url = await browserURL(bundleID)
         }
-        return DictationTarget(processID: app.processID, bundleID: app.bundleID, appName: app.name, url: url)
+        return DictationTarget(
+            processID: app.processID, bundleID: app.bundleID, appName: app.name, url: url, isSecure: await isSecure()
+        )
     }
 }
 

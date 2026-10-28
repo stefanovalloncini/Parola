@@ -17,6 +17,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
     /// The Mac's sleep and wake, which a gate run on a Mac that sleeps must not turn into paused test takes.
     case systemSleep
     case libraryPurgeOnLaunch
+    case dictationHistorySweep
     case refreshYtDlp
     case liveCaptionsTranslateRestore
     case automationBridge
@@ -33,7 +34,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
-        .libraryPurgeOnLaunch, .refreshYtDlp, .liveCaptionsTranslateRestore,
+        .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
         .capturePermissionChecks, .readAloudSystem, .spotlight
     ]

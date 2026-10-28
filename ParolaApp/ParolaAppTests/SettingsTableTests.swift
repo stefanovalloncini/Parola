@@ -37,6 +37,7 @@ struct SettingsTableTests {
         "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
+        "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
@@ -101,6 +102,7 @@ struct SettingsTableTests {
             "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
             "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
+        "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         ],
         .snippets: ["snippets"],
         .corrections: ["correctionRules"],
@@ -134,7 +136,7 @@ struct SettingsTableTests {
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationPasteDelayMs",
-            "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationHUDSpots",
+            "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "dictationHUDSpots",
         ],
         .snippets: [],
         .corrections: [],
@@ -157,7 +159,7 @@ struct SettingsTableTests {
 
     private static let writableKeys: Set<String> = [
         "useStreaming", "wordTimestamps", "karaokeHighlight", "initialPrompt",
-        "diarize", "removeHesitations", "dictationMatchesKeyboardLanguage", "dictationSounds", "selectedModel", "selectedLanguageRaw",
+        "diarize", "removeHesitations", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationKeyCode",
@@ -193,8 +195,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 126)
-        #expect(expected.count == 120)
+        #expect(Self.tableKeys.count == 129)
+        #expect(expected.count == 123)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -253,6 +255,9 @@ struct SettingsTableTests {
             "dictationContextSelection": .bool(false),
             "dictationContextClipboard": .bool(false),
             "dictationContextScreen": .bool(false),
+            "dictationHistoryEnabled": .bool(true),
+            "dictationHistoryRetentionRaw": .string("thirtyDays"),
+            "dictationHistoryKeepsAudio": .bool(true),
             "inputDeviceUID": .string(""),
             "recordingMaxMinutes": .int(0),
             "recordingCountInSeconds": .int(0),

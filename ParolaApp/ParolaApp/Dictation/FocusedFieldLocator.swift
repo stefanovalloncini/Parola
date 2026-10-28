@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 
 struct ScreenGeometry: Sendable {
     var primaryHeight: CGFloat
@@ -85,6 +86,25 @@ struct FocusedFieldLocator: FieldAnchorProviding {
         let intersection = a.intersection(b)
         guard !intersection.isNull else { return 0 }
         return intersection.width * intersection.height
+    }
+
+    private static let secureProbeQueue = DispatchQueue(label: "app.parola.dictation.secure", qos: .userInitiated)
+
+    /// True when secure keyboard input is on or the focused control is a password field.
+    static func focusedFieldIsSecure() async -> Bool {
+        if IsSecureEventInputEnabled() { return true }
+        guard AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { continuation in
+            secureProbeQueue.async { continuation.resume(returning: focusedElementIsSecure()) }
+        }
+    }
+
+    private static func focusedElementIsSecure() -> Bool {
+        guard let element = focusedElement() else { return false }
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &ref) == .success,
+              let subrole = ref as? String else { return false }
+        return subrole == kAXSecureTextFieldSubrole as String
     }
 
     /// The default AX messaging timeout is 6 s per call; a beachballing frontmost app would hold the probe queue that long.
