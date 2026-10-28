@@ -97,15 +97,15 @@ struct PromptsPane: View {
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         var prompts = prompts
         if !query.isEmpty {
-            prompts = prompts.filter { $0.name.lowercased().contains(query) }
+            prompts = prompts.filter { $0.displayName().lowercased().contains(query) }
         }
         switch sortOption {
         case .original:
             break
         case .nameAZ:
-            prompts.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            prompts.sort { $0.displayName().localizedCaseInsensitiveCompare($1.displayName()) == .orderedAscending }
         case .nameZA:
-            prompts.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedDescending }
+            prompts.sort { $0.displayName().localizedCaseInsensitiveCompare($1.displayName()) == .orderedDescending }
         }
         return prompts
     }
@@ -200,7 +200,7 @@ private struct PromptRow: View {
     let onOpen: () -> Void
 
     var body: some View {
-        SettingRow(titleVerbatim: prompt.name) {
+        SettingRow(titleVerbatim: prompt.displayName()) {
             if prompt.isBuiltIn {
                 Button {
                     onOpen()
@@ -249,7 +249,7 @@ final class PromptEditDraft: Identifiable {
         self.id = prompt.id
         self.isExisting = isExisting
         self.isReadOnly = isReadOnly
-        self.name = prompt.name
+        self.name = isReadOnly ? prompt.displayName() : prompt.name
         self.instructions = prompt.instructions
         self.triggerWordsText = prompt.triggerWords.joined(separator: ", ")
         self.assistantMode = !prompt.useSystemInstructions

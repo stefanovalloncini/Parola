@@ -97,7 +97,7 @@ struct WorkflowRow: View {
         Picker("Cleanup prompt", selection: promptBinding) {
             Text("Default prompt").tag("")
             ForEach(Prompt.builtIns) { prompt in
-                Text(prompt.name).tag(prompt.id.uuidString)
+                Text(verbatim: prompt.displayName()).tag(prompt.id.uuidString)
             }
         }
         .labelsHidden()

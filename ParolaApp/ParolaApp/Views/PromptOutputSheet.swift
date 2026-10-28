@@ -14,6 +14,7 @@ struct PromptOutputSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
+        .sheetSize(width: 560, minHeight: 280)
         .footerHasCancel(output.failure == nil)
         .onDisappear {
             resetTask?.cancel()
@@ -38,7 +39,7 @@ struct PromptOutputSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                Text(shownText)
+                Text(ChatMarkdown.attributed(shownText))
                     .font(DS.Font.body)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)

@@ -38,7 +38,7 @@ extension AppModel {
         guard features.isEnabled(.ai), let transcript else { return }
         let budget = tokenBudget(for: .prompts)
         let features = features
-        startPromptJob(named: prompt.name, failure: .prompt) { [weak self] in
+        startPromptJob(named: prompt.displayName(), failure: .prompt) { [weak self] in
             guard let self else { throw CancellationError() }
             let model = try await self.makeLanguageModel(for: .prompts, instructions: prompt.instructions)
             return try await PromptRunner.run(prompt, on: transcript, model: model, budget: budget, features: features)
@@ -48,7 +48,7 @@ extension AppModel {
     func generateYouTubeChapters() {
         guard features.isEnabled(.ai), let transcript else { return }
         let budget = tokenBudget(for: .summary)
-        startPromptJob(named: "YouTube Chapters", failure: .chapterGeneration) { [weak self] in
+        startPromptJob(named: String(localized: "YouTube Chapters"), failure: .chapterGeneration) { [weak self] in
             guard let self else { throw CancellationError() }
             let model = try await self.makeLanguageModel(for: .summary, instructions: nil)
             return try await YouTubeChapters.generate(for: transcript, model: model, budget: budget)
