@@ -27,6 +27,7 @@ struct ContentSheetsModifier: ViewModifier {
                     SpeakersSheet(transcript: transcript)
                 }
             }
+            .sheet(isPresented: $model.showingRelabelSheet) { DetectSpeakersAgainSheet() }
             .sheet(isPresented: $model.showingTranscribeAgainLanguages, onDismiss: { model.finishTranscribeAgainLanguageSheet() }) {
                 TranscribeAgainLanguageSheet()
             }

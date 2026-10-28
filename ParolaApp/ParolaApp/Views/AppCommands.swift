@@ -534,6 +534,9 @@ struct TranscriptCommands: View {
         Button("Rename Speakers…") { model.showingSpeakersSheet = true }
             .disabled(!model.mainTranscriptCommandsEnabled)
             .axLeaf("Menu.Transcript.RenameSpeakers")
+        Button("Detect Speakers Again…") { model.openDetectSpeakersAgain() }
+            .disabled(!model.canDetectSpeakersAgain)
+            .axLeaf("Menu.Transcript.DetectSpeakersAgain")
         Divider()
         Button("Copy Transcript") { Task { await model.copyTranscript() } }
             .keyboardShortcut("c", modifiers: [.command, .shift])

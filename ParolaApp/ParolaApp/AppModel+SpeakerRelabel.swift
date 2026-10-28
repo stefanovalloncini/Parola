@@ -1,0 +1,101 @@
+import Foundation
+import ParolaCore
+
+enum SpeakerRelabelState: Equatable {
+    case idle
+    case running
+    case failed(String)
+}
+
+extension AppModel {
+    typealias SpeakerRelabeler = @Sendable (Transcript, URL, Int?) async throws -> Transcript
+
+    var isDetectingSpeakers: Bool { relabelState == .running }
+
+    /// The loaded transcript has its audio and nothing else is running on it.
+    var canDetectSpeakersAgain: Bool {
+        guard mainTranscriptCommandsEnabled, let transcript, !transcript.segments.isEmpty else { return false }
+        return !transcriptIsUntranscribed && canRetranscribeSelectedEntry
+            && !takeIsRunning && !transcriptionRunIsActive && !isDetectingSpeakers
+    }
+
+    private var transcriptionRunIsActive: Bool {
+        if retranscribeRequest != nil || batchIsRunning { return true }
+        switch phase {
+        case .idle, .ready, .failed: return false
+        default: return true
+        }
+    }
+
+    /// Today's count when the transcript has labels and it fits the picker; nil reads as Auto.
+    var detectSpeakersPrefilledCount: Int? {
+        guard let count = transcript?.uniqueSpeakers.count, (2...8).contains(count) else { return nil }
+        return count
+    }
+
+    var detectSpeakersClearsNames: Bool { !speakerAssignments.isEmpty }
+
+    func openDetectSpeakersAgain() {
+        guard canDetectSpeakersAgain else { return }
+        relabelState = .idle
+        showingRelabelSheet = true
+    }
+
+    func closeDetectSpeakersAgain() {
+        cancelDetectingSpeakers()
+        showingRelabelSheet = false
+    }
+
+    func detectSpeakersAgain(count: Int?) {
+        guard canDetectSpeakersAgain, let entryID = selectedEntryID, let entry = libraryEntry(id: entryID),
+              let snapshot = transcript else { return }
+        relabelRunID &+= 1
+        let runID = relabelRunID
+        relabelState = .running
+        let relabeler: SpeakerRelabeler = speakerRelabelerOverride ?? { [session] transcript, audio, count in
+            try await session.relabelSpeakers(transcript: transcript, audioURL: audio, numberOfSpeakers: count)
+        }
+        relabelTask = Task { [weak self] in
+            do {
+                let audio = try Self.storedAudioURL(of: entry)
+                let labelled = try await relabeler(snapshot, audio, count)
+                try Task.checkCancellation()
+                self?.finishDetectingSpeakers(runID: runID, entryID: entryID, labelled: labelled)
+            } catch {
+                self?.failDetectingSpeakers(runID: runID, error: error)
+            }
+        }
+    }
+
+    func cancelDetectingSpeakers() {
+        relabelRunID &+= 1
+        relabelTask?.cancel()
+        relabelTask = nil
+        relabelState = .idle
+    }
+
+    private func finishDetectingSpeakers(runID: Int, entryID: LibraryEntry.ID, labelled: Transcript) {
+        guard relabelRunID == runID else { return }
+        relabelTask = nil
+        relabelState = .idle
+        showingRelabelSheet = false
+        guard selectedEntryID == entryID, let current = transcript else { return }
+        let clearing = SpeakerAssignmentEdit(clear: Array(speakerAssignments.keys))
+        applyTranscriptEdit(
+            current.takingSpeakers(from: labelled),
+            actionName: String(localized: "Detect Speakers Again"),
+            assignments: clearing.isEmpty ? nil : clearing
+        )
+    }
+
+    private func failDetectingSpeakers(runID: Int, error: Error) {
+        guard relabelRunID == runID else { return }
+        relabelTask = nil
+        guard !(error is CancellationError) else {
+            relabelState = .idle
+            return
+        }
+        ParolaLog.error(.models, "detect speakers again failed", [.error: .error(error)])
+        relabelState = .failed(FailureText.message(for: error))
+    }
+}

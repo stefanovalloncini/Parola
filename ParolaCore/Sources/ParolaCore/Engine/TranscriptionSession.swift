@@ -273,6 +273,22 @@ public actor TranscriptionSession {
 
     var queuedRunCount: Int { transcribeWaiters.count }
 
+    /// Labels an existing transcript's speakers again from its audio. Only the speakers change: text, timings, words and ids stay.
+    public func relabelSpeakers(transcript: Transcript, audioURL: URL, numberOfSpeakers: Int?) async throws -> Transcript {
+        let ownsIdle = activeRun == nil
+        if ownsIdle { cancelIdleTimer() }
+        defer { if ownsIdle, activeRun == nil { scheduleIdleUnload() } }
+        var bare = transcript
+        bare.segments = transcript.segments.map { segment in
+            var bare = segment
+            bare.speaker = nil
+            bare.words = nil
+            return bare
+        }
+        let labelled = try await diarize(transcript: bare, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers)
+        return transcript.takingSpeakers(from: labelled)
+    }
+
     private func diarize(
         transcript: Transcript,
         audioURL: URL,

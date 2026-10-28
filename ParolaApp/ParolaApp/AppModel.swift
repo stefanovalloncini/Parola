@@ -1002,6 +1002,11 @@ final class AppModel {
 
     @ObservationIgnored let peopleStore: PeopleStore
     var showingSpeakersSheet: Bool = false
+    var showingRelabelSheet: Bool = false
+    var relabelState: SpeakerRelabelState = .idle
+    @ObservationIgnored var relabelTask: Task<Void, Never>?
+    @ObservationIgnored var relabelRunID = 0
+    @ObservationIgnored var speakerRelabelerOverride: SpeakerRelabeler?
     var showingTranscribeAgainLanguages: Bool = false
     @ObservationIgnored var pickedTranscribeAgainLanguage: TranscribeAgainLanguagePick?
     var showingPeopleSheet: Bool = false {

@@ -7474,6 +7474,17 @@
         }
       }
     },
+    "Detect": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica"
+          }
+        }
+      }
+    },
     "Detect speakers": {
       "extractionState": "manual",
       "localizations": {
@@ -7481,6 +7492,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Identifica gli speaker"
+          }
+        }
+      }
+    },
+    "Detect Speakers Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica di nuovo gli speaker"
+          }
+        }
+      }
+    },
+    "Detect Speakers Again…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica di nuovo gli speaker…"
+          }
+        }
+      }
+    },
+    "Detecting speakers…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifico gli speaker…"
           }
         }
       }
@@ -10630,6 +10674,17 @@
         }
       }
     },
+    "Labels who is talking again from the stored audio. Your text and timings stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indica di nuovo chi parla, a partire dall'audio salvato. Il testo e i tempi restano come sono."
+          }
+        }
+      }
+    },
     "Labels who is talking. Takes longer.": {
       "extractionState": "manual",
       "localizations": {
@@ -12114,6 +12169,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nomi o termini tecnici, separati da virgola"
+          }
+        }
+      }
+    },
+    "Names you assigned to speakers are cleared. You can undo this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I nomi assegnati agli speaker vengono cancellati. Puoi annullare."
           }
         }
       }

@@ -1,0 +1,80 @@
+import SwiftUI
+import ParolaCore
+
+struct DetectSpeakersAgainSheet: View {
+    @Environment(AppModel.self) private var model
+    @State private var count = 0
+
+    var body: some View {
+        SheetFrame(
+            title: "Detect Speakers Again",
+            onClose: { model.closeDetectSpeakersAgain() },
+            content: { contentBody },
+            footer: { footerBody }
+        )
+        .sheetDescription(Text("Labels who is talking again from the stored audio. Your text and timings stay."))
+        .sheetSize(width: 420, minHeight: 200, maxHeight: 420)
+        .footerHasCancel()
+        .onAppear { count = model.detectSpeakersPrefilledCount ?? 0 }
+        .axBranch("DetectSpeakersAgain")
+    }
+
+    private var contentBody: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+            Picker("Number of speakers", selection: $count) {
+                Text("Auto").tag(0)
+                ForEach(2...8, id: \.self) { number in
+                    Text(verbatim: "\(number)").tag(number)
+                }
+            }
+            .disabled(model.isDetectingSpeakers)
+            .axLeaf("Menu.Count")
+            if model.detectSpeakersClearsNames {
+                Text("Names you assigned to speakers are cleared. You can undo this.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Text.ClearsNames")
+            }
+            status
+        }
+        .padding(DS.Spacing.regular)
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        switch model.relabelState {
+        case .idle:
+            EmptyView()
+        case .running:
+            HStack(spacing: DS.Spacing.small) {
+                ProgressView().controlSize(.small)
+                Text("Detecting speakers…")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+            .axLeaf("Text.Running")
+        case .failed(let message):
+            Text(verbatim: message)
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.dangerText)
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("Text.Failure")
+        }
+    }
+
+    private var footerBody: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Spacer()
+            Button("Cancel") { model.closeDetectSpeakersAgain() }
+                .sheetSecondaryAction()
+                .keyboardShortcut(.cancelAction)
+                .axLeaf("Button.Cancel")
+            Button("Detect") { model.detectSpeakersAgain(count: count > 0 ? count : nil) }
+                .sheetPrimaryAction()
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.isDetectingSpeakers)
+                .axLeaf("Button.Detect")
+        }
+    }
+}
