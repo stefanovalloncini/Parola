@@ -8,8 +8,11 @@ struct StageBand: View {
     let isOnScreen: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     nonisolated static let height: CGFloat = 140
+    /// A take with no live words has the Stage's middle to itself, so its band stands taller.
+    nonisolated static let fileTakeHeight: CGFloat = 180
     nonisolated static let barWidth: CGFloat = 3
     nonisolated static let gap: CGFloat = 2
     nonisolated static let step: CGFloat = barWidth + gap
@@ -64,17 +67,37 @@ struct StageBand: View {
         return slide
     }
 
-    private var drawsLive: Bool { isOnScreen && take.state == .recording }
-
-    /// A failed take's band stays where it stopped, drained of colour and set back behind the banner.
+    /// A failed take shows its overview in the band's place, drained of colour and set back behind the banner.
     nonisolated static func greys(_ state: RecordingSession.State) -> Bool {
         if case .failed = state { return true }
         return false
     }
 
+    nonisolated static func height(streaming: Bool) -> CGFloat {
+        streaming ? height : fileTakeHeight
+    }
+
+    private var drawsLive: Bool { isOnScreen && take.state == .recording }
+
+    /// Only a take that is capturing now draws its playhead in red; arming, paused and finishing draw it grey.
+    nonisolated static func playheadSaturation(_ state: RecordingSession.State) -> Double {
+        state == .recording ? 1 : 0
+    }
+
+    nonisolated static func restLineOpacity(increasedContrast: Bool) -> Double {
+        increasedContrast ? 0.16 : 0.08
+    }
+
     var body: some View {
         let micLane = Self.micLane(of: model)
+        let restOpacity = Self.restLineOpacity(increasedContrast: contrast == .increased)
         ZStack {
+            Canvas { context, size in
+                for lane in Self.lanes(micLane.shown ? 2 : 1, in: size) {
+                    context.fill(Path(CGRect(x: 0, y: lane.midY - 0.5, width: size.width, height: 1)), with: .color(DS.Color.primaryText.opacity(restOpacity)))
+                }
+            }
+            .accessibilityHidden(true)
             bars
             Canvas { context, size in Self.drawPlayhead(in: &context, size: size) }
                 .accessibilityHidden(true)
@@ -82,9 +105,8 @@ struct StageBand: View {
                 StageLaneNames(micState: micLane.state, macEnd: model.takeMacAudioEnd)
             }
         }
-        .saturation(take.isPaused || Self.greys(take.state) ? 0 : 1)
-        .opacity(Self.greys(take.state) ? 0.45 : 1)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: take.isPaused)
+        .saturation(Self.playheadSaturation(take.state))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: take.state == .recording)
         .mask {
             LinearGradient(
                 stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08)],
@@ -230,8 +252,9 @@ struct StageBand: View {
     }
 
     /// A lane's ink at its top, its middle and its foot: as dark over its upper half, under half as dark at its foot.
-    nonisolated static func laneInk(_ ink: CGColor, strength: Double) -> [CGColor] {
-        [0.55, 0.55, 0.26].map { ink.copy(alpha: ink.alpha * $0 * strength) ?? ink }
+    nonisolated static func laneInk(_ ink: CGColor, strength: Double, increasedContrast: Bool = false) -> [CGColor] {
+        let levels = increasedContrast ? [0.85, 0.85, 0.55] : [0.55, 0.55, 0.26]
+        return levels.map { ink.copy(alpha: ink.alpha * $0 * strength) ?? ink }
     }
 
     private static func drawPlayhead(in context: inout GraphicsContext, size: CGSize) {
@@ -254,6 +277,13 @@ struct StageBand: View {
         private(set) var built: StageTape?
         private var ink: CGColor?
         private var accent: CGColor?
+        /// Under Increase Contrast the lanes and the flags' poles draw darker.
+        var increasedContrast = false {
+            didSet {
+                guard oldValue != increasedContrast else { return }
+                CATransaction.withoutActions(build)
+            }
+        }
         private var slide: Slide?
         private var builtSize: CGSize?
         private var feed: TapeFeed?
@@ -379,13 +409,13 @@ struct StageBand: View {
             }
             for ((row, rect), lane) in zip(zip(rows, StageBand.lanes(rows.count, in: size)), lanes) {
                 lane.frame = rect
-                lane.colors = StageBand.laneInk(ink, strength: row.strength)
+                lane.colors = StageBand.laneInk(ink, strength: row.strength, increasedContrast: increasedContrast)
                 lane.mask?.frame = lane.bounds
                 (lane.mask as? CAShapeLayer)?.path = StageBand.barsPath(row.levels, lane: rect.size, playheadX: playheadX).cgPath
             }
             poles.frame = tape.bounds
             poles.path = StageBand.polesPath(built.flags, height: size.height, playheadX: playheadX).cgPath
-            poles.fillColor = accent.copy(alpha: accent.alpha * 0.5)
+            poles.fillColor = accent.copy(alpha: accent.alpha * (increasedContrast ? 0.8 : 0.5))
             pennants.frame = tape.bounds
             pennants.path = StageBand.pennantsPath(built.flags, playheadX: playheadX).cgPath
             pennants.fillColor = accent
@@ -429,6 +459,7 @@ private struct TapeLayer: NSViewRepresentable {
         let environment = context.environment
         let ink = DS.Color.primaryText.resolve(in: environment).cgColor
         let accent = DS.Color.accent.resolve(in: environment).cgColor
+        view.increasedContrast = environment.colorSchemeContrast == .increased
         if let feed {
             view.follow(feed, ink: ink, accent: accent)
         } else {

@@ -70,6 +70,20 @@ final class TakeLevelHistory {
         }
     }
 
+    /// The overview spread over `slots` bars by linear interpolation, so a short take still reaches both edges of the band.
+    func stretched(into slots: Int) -> [Float] {
+        guard slots > 0, !overview.isEmpty else { return [] }
+        guard overview.count > 1 else { return Array(repeating: overview[0], count: slots) }
+        guard slots > 1 else { return [overview[0]] }
+        let last = Double(overview.count - 1)
+        return (0..<slots).map { slot in
+            let position = Double(slot) / Double(slots - 1) * last
+            let from = min(overview.count - 2, Int(position))
+            let fraction = Float(position - Double(from))
+            return overview[from] + (overview[from + 1] - overview[from]) * fraction
+        }
+    }
+
     private func halveOverview() {
         var halved: [Float] = []
         halved.reserveCapacity((overview.count + 1) / 2)

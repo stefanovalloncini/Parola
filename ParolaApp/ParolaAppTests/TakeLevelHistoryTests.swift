@@ -35,4 +35,16 @@ struct TakeLevelHistoryTests {
         for level: Float in [0.1, 0.9, 0.2, 0.3] { history.append(level) }
         #expect(history.pooled(into: 2) == [0.9, 0.3])
     }
+
+    @Test("stretching a short take reaches both ends and interpolates between samples")
+    func stretching() {
+        let history = TakeLevelHistory(recentSeconds: 1)
+        for level: Float in [0, 1] { history.append(level) }
+        #expect(history.stretched(into: 5) == [0, 0.25, 0.5, 0.75, 1])
+        #expect(history.stretched(into: 1) == [0])
+        let single = TakeLevelHistory(recentSeconds: 1)
+        single.append(0.4)
+        #expect(single.stretched(into: 3) == [0.4, 0.4, 0.4])
+        #expect(TakeLevelHistory(recentSeconds: 1).stretched(into: 3).isEmpty)
+    }
 }

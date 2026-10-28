@@ -16776,7 +16776,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "FERMATA"
+            "value": "INTERROTTA"
           }
         }
       }
@@ -26215,6 +26215,69 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riproduce un suono quando la dettatura inizia e quando inserisce il testo. Se qualcosa va storto, ne riproduce uno diverso."
+          }
+        }
+      }
+    },
+    "%lld markers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld marker"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld markers"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld marcatore"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld marcatori"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Choose the category this recording is saved to": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli la categoria in cui salvare questa registrazione"
+          }
+        }
+      }
+    },
+    "SAVED": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SALVATA"
           }
         }
       }

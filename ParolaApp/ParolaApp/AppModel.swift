@@ -361,6 +361,8 @@ final class AppModel {
     private(set) var recordedTake: RecordedTake?
     /// The take's title field has the keyboard, so Esc edits the title instead of cancelling a take that is still starting.
     var takeTitleHasFocus = false
+    /// The Stage's facts line is too narrow for the category menu, so the toolbar holds the category instead.
+    var takeCategoryInToolbar = false
     /// A take that landed on its own Stage, for the toast that says where it went; it goes on its own once seen, unless the pointer holds it.
     var takeSavedNotice: TakeSavedNotice? {
         didSet {

@@ -448,13 +448,14 @@ struct StageStateTests {
         #expect(squeezed.tickInterval == 10)
 
         let short = TakeLevelHistory()
-        for _ in 0..<100 { short.append(0.5) }
+        for _ in 0..<40 { short.append(0.5) }
         let loose = TakeOverviewLayout(levels: short, width: 300, progress: nil)
-        #expect(loose.bars.count == 100, "ten seconds fill a third of the width, one bar per sample")
-        #expect(abs(loose.secondsPerBar - 0.1) < 0.0001)
-        #expect(abs(loose.elapsed - 10) < 0.0001)
+        #expect(loose.bars.count == 100, "four seconds are stretched across the whole width")
+        #expect(abs(loose.secondsPerBar - 0.04) < 0.0001)
+        #expect(abs(loose.elapsed - 4) < 0.0001)
         #expect(loose.sweptBars == 0)
-        #expect(loose.tickInterval == 2)
+        #expect(loose.tickInterval == 1)
+        #expect(abs(loose.x(at: 4) - 300) < 0.0001)
 
         let empty = TakeOverviewLayout(levels: nil, width: 300, progress: 0.5)
         #expect(empty.bars.isEmpty)
@@ -569,7 +570,7 @@ struct StageStateTests {
         let clockBefore = before.elements.first { $0.label == "Recording time" }
         let clockAfter = after.elements.first { $0.label == "Recording time" }
         let bandBefore = before.elements.first { $0.label == "Input level" }
-        let bandAfter = after.elements.first { $0.label == "Input level" }
+        let bandAfter = after.elements.first { $0.label == "Recording length" }
         let banner = after.elements.first { $0.words.contains("Nothing was recorded.") }
         let clockWas = try #require(clockBefore).frame
         let clockIs = try #require(clockAfter).frame
@@ -577,7 +578,7 @@ struct StageStateTests {
         let bandIs = try #require(bandAfter).frame
         let bannerIs = try #require(banner).frame
         #expect(abs(clockIs.midY - clockWas.midY) < 1, "the clock stays put")
-        #expect(abs(bandIs.midY - bandWas.midY) < 1, "the band stays put")
+        #expect(abs(bandIs.midY - bandWas.midY) < 1, "the band stays put, now as the overview of what was recorded")
         #expect(bannerIs.minY > bandIs.maxY || bannerIs.maxY < bandIs.minY, "the banner sits clear of the band")
     }
 
@@ -772,7 +773,7 @@ struct StageStateTests {
         #expect(String(localized: "This recording was deleted. Restore it from Recently Deleted to try again.", bundle: it)
             == "Questa registrazione è stata eliminata. Ripristinala da Eliminati di recente per riprovare.")
         #expect(String(localized: "The recording stopped", bundle: it) == "La registrazione si è interrotta")
-        #expect(String(localized: "STOPPED", bundle: it) == "FERMATA")
+        #expect(String(localized: "STOPPED", bundle: it) == "INTERROTTA")
         #expect(String(localized: "Transcript appears when it's done", bundle: it) == "La trascrizione appare quando è pronta")
     }
 

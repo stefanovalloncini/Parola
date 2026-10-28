@@ -1,31 +1,46 @@
 import SwiftUI
 import ParolaCore
 
-/// The take's title and Note | Meeting, centred in the toolbar over the Stage.
+/// The take's title, centred in the toolbar over the Stage's clock; the category goes with it only when the Stage's facts line has no room.
 struct TakeTitleBar: View {
     let take: RecordingSession
     @Environment(AppModel.self) private var model
 
-    nonisolated static let fieldWidth: CGFloat = 280
+    nonisolated static let fieldWidth: CGFloat = 320
 
     var body: some View {
         HStack(spacing: DS.Spacing.regular) {
-            TakeTitleField(take: take)
-                .frame(width: Self.fieldWidth)
-                .id(take.takeID)
-            if model.features.isEnabled(.meetings) {
+            if Self.isEditable(take) {
+                TakeTitleField(take: take)
+                    .frame(maxWidth: Self.fieldWidth)
+                    .id(take.takeID)
+            } else {
+                Text(verbatim: take.title)
+                    .font(DS.Font.heading)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .lineLimit(1)
+                    .frame(maxWidth: Self.fieldWidth)
+                    .accessibilityLabel("Title")
+                    .axLeaf("Stage.Label.Title")
+            }
+            if Self.categoryShows(model: model, take: take) {
                 TakeCategoryPicker(take: take)
             }
         }
-        .disabled(!Self.isEditable(take))
     }
 
-    /// The take the Stage shows from Record until its capture winds down; nil on every other page.
+    /// The category picker stays out of the toolbar while the Stage's facts line holds the category.
+    static func categoryShows(model: AppModel, take: RecordingSession) -> Bool {
+        model.features.isEnabled(.meetings) && model.takeCategoryInToolbar && isEditable(take)
+    }
+
+    /// The take the Stage shows from Record until its transcription ends; nil on every other page.
     static func take(on model: AppModel) -> RecordingSession? {
         guard model.route == .recording, let take = model.recording else { return nil }
         switch take.state {
         case .arming, .recording, .paused, .finishing: return take
-        case .transcribing, .done, .failed: return nil
+        case .transcribing: return ContentRoutes.stageShows(take, model: model) ? take : nil
+        case .done, .failed: return nil
         }
     }
 
@@ -39,6 +54,7 @@ struct TakeTitleField: View {
     let take: RecordingSession
     @Environment(AppModel.self) private var model
     @State private var draft: String?
+    @State private var hovering = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -54,6 +70,26 @@ struct TakeTitleField: View {
         .foregroundStyle(DS.Color.primaryText)
         .multilineTextAlignment(.center)
         .lineLimit(1)
+        .padding(.horizontal, DS.Spacing.small)
+        .padding(.vertical, DS.Spacing.tight)
+        .background(
+            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                .fill(focused ? DS.Palette.fieldFill : (hovering ? DS.Palette.surfaceHover : .clear))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                .strokeBorder(focused ? DS.Color.accent : .clear, lineWidth: 2)
+        )
+        .overlay(alignment: .trailing) {
+            Image(systemName: "pencil")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Color.secondaryText)
+                .padding(.trailing, DS.Spacing.small)
+                .opacity(hovering && !focused ? 1 : 0)
+                .accessibilityHidden(true)
+        }
+        .onHover { hovering = $0 }
+        .animation(DS.Motion.rowState, value: hovering)
         .focused($focused)
         .onSubmit { focused = false }
         .onChange(of: focused) { _, isFocused in

@@ -52,10 +52,10 @@ struct StagePage: View {
             Spacer(minLength: DS.Spacing.large)
                 .frame(maxHeight: 44)
             stageBand
-                .frame(height: StageBand.height)
+                .frame(height: StageBand.height(streaming: take.isStreaming))
                 .stageLanding(.band, from: take)
             Spacer(minLength: DS.Spacing.large)
-                .frame(maxHeight: 44)
+                .frame(maxHeight: textGap)
             stageText
                 .frame(minHeight: StageLiveText.minHeight, maxHeight: StageLiveText.height)
                 .leavesFirst()
@@ -84,14 +84,40 @@ struct StagePage: View {
         .onAppear(perform: enter)
     }
 
-    @ViewBuilder
     private var stageBand: some View {
-        switch take.mode {
-        case .transcribing(let progress):
-            TakeOverview(progress: progress)
-                .padding(.horizontal, DS.Spacing.large)
-        default:
-            StageBand(take: take, isOnScreen: isOnScreen)
+        ZStack {
+            switch take.mode {
+            case .transcribing(let progress):
+                TakeOverview(progress: progress, height: bandHeight)
+                    .padding(.horizontal, DS.Spacing.large)
+                    .transition(.opacity)
+            case .failed:
+                TakeOverview(progress: nil, height: bandHeight)
+                    .padding(.horizontal, DS.Spacing.large)
+                    .saturation(0)
+                    .opacity(0.45)
+                    .transition(.opacity)
+            default:
+                StageBand(take: take, isOnScreen: isOnScreen)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: Self.showsOverview(take.mode))
+    }
+
+    /// The gap under the band: 44 pt above live words, 24 above a file take's quiet line and a failure's card, the same in every state so the clock never moves when a take fails.
+    private var textGap: CGFloat {
+        take.isStreaming ? 44 : DS.Spacing.large
+    }
+
+    private var bandHeight: CGFloat {
+        StageBand.height(streaming: take.isStreaming)
+    }
+
+    nonisolated static func showsOverview(_ mode: StageMode) -> Bool {
+        switch mode {
+        case .transcribing, .failed: true
+        default: false
         }
     }
 
@@ -109,7 +135,7 @@ struct StagePage: View {
             if take.isStreaming {
                 StageLiveText(isOnScreen: isOnScreen)
             } else {
-                LiveQuietLine(text: "Transcript appears when you stop")
+                LiveQuietLine(text: "Transcript appears when you stop", alignment: .top)
             }
         }
     }
@@ -234,7 +260,7 @@ struct PausedBlink: ViewModifier {
     }
 }
 
-/// "● REC · MacBook Pro Microphone ⌄ · Live transcript", and under it what needs the user's eye.
+/// "● REC · MacBook Pro Microphone ⌄ · Meeting ⌄ · ⚑ 3 · Live transcript", and under it what needs the user's eye.
 struct StageFacts: View {
     let take: RecordingSession
     let isOnScreen: Bool
@@ -242,17 +268,7 @@ struct StageFacts: View {
 
     var body: some View {
         VStack(spacing: DS.Spacing.snug) {
-            HStack(spacing: DS.Spacing.snug) {
-                status
-                if take.isRunning {
-                    separator
-                    StageDeviceMenu(take: take)
-                    if let modeLine = Self.modeLine(isStreaming: take.isStreaming) {
-                        separator
-                        Text(verbatim: modeLine)
-                    }
-                }
-            }
+            factsRow
             if let prompt = TakeRemote.callEnd(for: take, in: model) {
                 StageCallEnd(prompt: prompt)
             }
@@ -270,6 +286,46 @@ struct StageFacts: View {
                 .frame(width: StageLiveText.width)
                 .alignmentGuide(.bottom) { $0[.top] - DS.Spacing.snug }
                 .allowsHitTesting(false)
+        }
+        .onPreferenceChange(CategoryInToolbarKey.self) { inToolbar in
+            if model.takeCategoryInToolbar != inToolbar { model.takeCategoryInToolbar = inToolbar }
+        }
+        .onDisappear { model.takeCategoryInToolbar = false }
+    }
+
+    /// The category menu and then the mode line give way as the window narrows; once the menu goes, the toolbar takes the category.
+    private var factsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            row(showsMenu: offersCategory, showsMode: true)
+            row(showsMenu: offersCategory, showsMode: false)
+            row(showsMenu: false, showsMode: false)
+                .preference(key: CategoryInToolbarKey.self, value: offersCategory)
+        }
+    }
+
+    private var offersCategory: Bool {
+        model.features.isEnabled(.meetings) && TakeTitleBar.isEditable(take)
+    }
+
+    private func row(showsMenu: Bool, showsMode: Bool) -> some View {
+        HStack(spacing: DS.Spacing.snug) {
+            status
+            if take.isRunning {
+                separator
+                StageDeviceMenu(take: take)
+                if showsMenu {
+                    separator
+                    StageCategoryMenu(take: take)
+                }
+                if !take.markers.isEmpty {
+                    separator
+                    StageMarkerCount(count: take.markers.count)
+                }
+                if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming) {
+                    separator
+                    Text(verbatim: modeLine)
+                }
+            }
         }
     }
 
@@ -296,26 +352,31 @@ struct StageFacts: View {
         HStack(spacing: DS.Spacing.snug) {
             switch take.mode {
             case .countIn, .preparing, .starting:
-                RecDot(color: DS.Color.secondaryText)
+                TakeLight(take: take)
                 Text("Starting…")
             case .paused:
-                RecDot(color: DS.Palette.warning)
+                TakeLight(take: take)
                 statusWord("PAUSED", color: DS.Color.warningText)
             case .finishing:
-                RecDot(color: DS.Color.secondaryText)
+                TakeLight(take: take)
                 statusWord("REC", color: DS.Color.secondaryText)
             case .failed where take.failedWhile == .starting:
                 // Above "Couldn't start the recording" a take that never ran has nothing to add; the blank keeps the line's height.
                 Text(verbatim: " ")
                     .accessibilityHidden(true)
+            case .failed where take.failedWhile == .transcribing:
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 10))
+                    .accessibilityHidden(true)
+                statusWord("SAVED", color: DS.Color.secondaryText)
             case .failed:
-                RecDot(color: DS.Color.secondaryText)
+                TakeLight(take: take)
                 statusWord("STOPPED", color: DS.Color.secondaryText)
             case .transcribing(let progress):
                 RecDot(color: DS.Color.accent)
                 StageTranscribingStatus(progress: progress, ticks: isOnScreen)
             default:
-                RecDot(pulsesFrom: isOnScreen && take.state == .recording ? take.clockOrigin : nil)
+                TakeLight(take: take, pulsesFrom: isOnScreen && take.state == .recording ? take.clockOrigin : nil)
                 statusWord("REC", color: DS.Color.dangerText)
             }
         }
@@ -530,5 +591,75 @@ struct StageDeviceMenu: View {
         guard let takeDevice else { return picked?.uid }
         if let picked, picked.name == takeDevice { return picked.uid }
         return devices.first { $0.name == takeDevice }?.uid
+    }
+}
+
+/// The row's category menu tells the toolbar so when the row is too narrow to hold it.
+private struct CategoryInToolbarKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+/// "⚑ 3": how many markers the take holds.
+struct StageMarkerCount: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.hair) {
+            Image(systemName: "flag.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(DS.Color.accentInk)
+            Text(verbatim: String(count))
+                .monospacedDigit()
+        }
+        .transition(.opacity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(Self.spoken(count)))
+        .axLeaf("Stage.Label.Markers")
+    }
+
+    static func spoken(_ count: Int) -> LocalizedStringKey {
+        "\(count) markers"
+    }
+}
+
+/// The take's category, Transcription or Meeting, as a menu after the device; it is the user's to change until Stop.
+struct StageCategoryMenu: View {
+    let take: RecordingSession
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu {
+            Picker("Category", selection: Binding(
+                get: { take.category },
+                set: { TakeCategoryPicker.choose($0, for: take.takeID, model: model) }
+            )) {
+                ForEach(TakeCategoryPicker.choices, id: \.self) { category in
+                    Text(TakeCategoryPicker.title(for: category)).tag(category)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: DS.Spacing.tight) {
+                Text(verbatim: TakeCategoryPicker.title(for: take.category))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Choose the category this recording is saved to")
+        .accessibilityLabel("Category")
+        .accessibilityValue(Text(verbatim: TakeCategoryPicker.title(for: take.category)))
+        .axLeaf("Stage.Picker.Category")
     }
 }

@@ -124,6 +124,7 @@ struct StageTeleprompter: View {
     let caretBlinks: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.serifTranscript) private var serif
     @State private var drawn = DrawnWords()
 
     private static let fade: CGFloat = 40
@@ -158,7 +159,7 @@ struct StageTeleprompter: View {
                 LiveTail(
                     settled: words.settled,
                     partial: words.partial,
-                    font: DS.Font.liveTranscriptStage,
+                    font: DS.Font.liveTranscriptStage(serif: serif),
                     lineSpacing: StageLiveText.lineSpacing,
                     blinks: caretBlinks
                 )
@@ -222,12 +223,13 @@ struct LiveTail: View {
 
 struct LiveQuietLine: View {
     let text: LocalizedStringKey
+    var alignment: Alignment = .center
 
     var body: some View {
         Text(text)
             .font(DS.Font.body)
             .foregroundStyle(DS.Color.secondaryText)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
     }
 }

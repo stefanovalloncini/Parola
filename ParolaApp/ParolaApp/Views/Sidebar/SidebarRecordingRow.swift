@@ -42,6 +42,15 @@ struct SidebarRecordingRowFace: View {
 
     nonisolated static let washInset: CGFloat = 6
 
+    /// Red only while the take captures or starts, amber while it pauses, the selection's own wash once it winds down or stopped.
+    static func wash(for take: RecordingSession) -> Color {
+        switch take.state {
+        case .arming, .recording: DS.Color.recordingFill.opacity(0.14)
+        case .paused: DS.Palette.warning.opacity(0.14)
+        case .finishing, .transcribing, .done, .failed: DS.Color.selectionWash
+        }
+    }
+
     var body: some View {
         let now = model?.takeClockNow(following: ticks) ?? Date()
         Button(action: open) {
@@ -58,7 +67,7 @@ struct SidebarRecordingRowFace: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Self.washInset)
             .padding(.vertical, DS.Spacing.snug)
-            .rowChrome(selected: isSelected, hovered: false, selection: .wash(fill: DS.Color.recordingFill.opacity(0.14)))
+            .rowChrome(selected: isSelected, hovered: false, selection: .wash(fill: Self.wash(for: take)))
             .padding(.horizontal, -Self.washInset)
         }
         .buttonStyle(.plain)

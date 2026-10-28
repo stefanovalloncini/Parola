@@ -162,37 +162,53 @@ struct StageControls: View {
 
     private var bar: some View {
         HStack(spacing: DS.Spacing.regular) {
-            pauseButton
-            Button {
-                model.addTakeMarker()
-            } label: {
-                Label("Mark", systemImage: "flag.fill")
-            }
-            .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
-            .disabled(!take.isCapturing)
-            .help(Self.help(for: .mark))
-            .accessibilityLabel("Add Marker")
-            .axLeaf("Stage.Button.Mark")
-            .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
             if take.isArming {
                 cancelButton
             } else {
+                pauseButton
+                markButton
                 stopButton
+                discardButton
             }
-            Button {
-                discarding = take.takeID
-            } label: {
-                Label("Discard…", systemImage: "xmark")
-            }
-            .buttonStyle(GlassCapsuleButtonStyle(prominence: .secondary, height: Self.buttonHeight, horizontalPadding: 18))
-            .disabled(!take.isCapturing)
-            .help("Discard Recording…")
-            .accessibilityLabel("Discard Recording…")
-            .axLeaf("Stage.Button.Discard")
-            .morphs(as: .discard, in: glass, reduceMotion: reduceMotion)
         }
         .labelStyle(.titleAndIcon)
         .font(DS.Font.bodyStrong)
+        .animation(Self.layoutChange(reduceMotion: reduceMotion), value: take.isArming)
+    }
+
+    private var markButton: some View {
+        Button {
+            model.addTakeMarker()
+        } label: {
+            Label("Mark", systemImage: "flag.fill")
+                .symbolEffect(.bounce.up, value: reduceMotion ? 0 : take.markers.count)
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
+        .disabled(!take.isCapturing)
+        .help(Self.help(for: .mark))
+        .accessibilityLabel("Add Marker")
+        .axLeaf("Stage.Button.Mark")
+        .morphs(as: .mark, in: glass, reduceMotion: reduceMotion)
+    }
+
+    private var discardButton: some View {
+        Button {
+            discarding = take.takeID
+        } label: {
+            Label {
+                Text("Discard…")
+            } icon: {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
+        .disabled(!take.isCapturing)
+        .help("Discard Recording…")
+        .accessibilityLabel("Discard Recording…")
+        .axLeaf("Stage.Button.Discard")
+        .morphs(as: .discard, in: glass, reduceMotion: reduceMotion)
     }
 
     private var stopButton: some View {
@@ -233,13 +249,25 @@ struct StageControls: View {
         titleFocused ? nil : .cancelAction
     }
 
+    /// Both labels sit in one stack with the unused one hidden, so Pause and Resume take the wider width and Stop never moves.
     private var pauseButton: some View {
-        let title: LocalizedStringKey = take.isPaused ? "Resume" : "Pause"
         let spoken: LocalizedStringKey = take.isPaused ? "Resume Recording" : "Pause Recording"
         return Button {
             Self.togglePause(model)
         } label: {
-            Label(title, systemImage: take.isPaused ? "play.fill" : "pause.fill")
+            ZStack {
+                Label("Pause", systemImage: "pause.fill")
+                    .opacity(take.isPaused ? 0 : 1)
+                Label {
+                    Text("Resume")
+                } icon: {
+                    Image(systemName: "circle.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(DS.Color.recordingFill)
+                }
+                .opacity(take.isPaused ? 1 : 0)
+            }
+            .accessibilityHidden(true)
         }
         .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: 18))
         .disabled(!take.isCapturing)

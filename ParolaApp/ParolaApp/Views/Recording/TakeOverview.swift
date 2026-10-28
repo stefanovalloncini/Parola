@@ -1,22 +1,30 @@
 import SwiftUI
 
-/// The whole take across the band, squeezed to fit once it runs long; the bars its run has read turn to the accent.
+/// The whole take across the band, squeezed or stretched to fit its width; the bars its run has read turn to the accent.
 struct TakeOverview: View {
     let progress: Double?
+    /// The height of the band this stands in for.
+    var height: CGFloat = StageBand.height
     @Environment(AppModel.self) private var model
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var width: CGFloat = 0
 
     nonisolated static let barWidth: CGFloat = 2
     nonisolated static let gap: CGFloat = 1
     nonisolated static let rulerGap: CGFloat = 6
     nonisolated static let rulerHeight: CGFloat = 14
-    nonisolated static let barsHeight: CGFloat = StageBand.height - rulerGap - rulerHeight
+
+    nonisolated static func barsHeight(in height: CGFloat) -> CGFloat {
+        height - rulerGap - rulerHeight
+    }
 
     var body: some View {
         let layout = TakeOverviewLayout(levels: model.takeLevels, width: width, progress: progress)
+        let barsHeight = Self.barsHeight(in: height)
+        let restOpacity = StageBand.restLineOpacity(increasedContrast: contrast == .increased)
         Canvas { context, size in
-            Self.drawBars(layout, width: size.width, in: &context)
-            Self.drawRuler(layout, width: size.width, in: &context)
+            Self.drawBars(layout, width: size.width, height: barsHeight, restOpacity: restOpacity, in: &context)
+            Self.drawRuler(layout, width: size.width, barsHeight: barsHeight, in: &context)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // A Canvas element carries no value; a text stand-in reads how far the take's run has read, or before that the take's length.
@@ -38,12 +46,13 @@ struct TakeOverview: View {
         return (String(localized: "Recording length", bundle: bundle), AppFormat.spokenDuration(seconds: Int(elapsed), locale: locale))
     }
 
-    private static func drawBars(_ layout: TakeOverviewLayout, width: CGFloat, in context: inout GraphicsContext) {
-        let height = barsHeight
+    private static func drawBars(
+        _ layout: TakeOverviewLayout, width: CGFloat, height: CGFloat, restOpacity: Double, in context: inout GraphicsContext
+    ) {
         let edge = CGFloat(layout.bars.count) * layout.step
         if edge < width {
             let rest = CGRect(x: edge, y: height / 2 - 0.5, width: width - edge, height: 1)
-            context.fill(Path(rest), with: .color(DS.Color.primaryText.opacity(0.08)))
+            context.fill(Path(rest), with: .color(DS.Color.primaryText.opacity(restOpacity)))
         }
         var settled = Path()
         var swept = Path()
@@ -65,7 +74,7 @@ struct TakeOverview: View {
         }
     }
 
-    private static func drawRuler(_ layout: TakeOverviewLayout, width: CGFloat, in context: inout GraphicsContext) {
+    private static func drawRuler(_ layout: TakeOverviewLayout, width: CGFloat, barsHeight: CGFloat, in context: inout GraphicsContext) {
         guard layout.elapsed > 0 else { return }
         let top = barsHeight + rulerGap
         let current = label(Int(layout.elapsed), in: context)
@@ -128,9 +137,9 @@ struct TakeOverviewLayout {
         let slots = max(1, Int((width + gap) / step))
         let samples = levels?.overview.count ?? 0
         let perSample = levels?.secondsPerOverviewSample ?? 1 / TakeLevelHistory.samplesPerSecond
-        bars = levels?.pooled(into: slots) ?? []
-        secondsPerBar = samples > slots ? Double(samples) / Double(slots) * perSample : perSample
+        bars = (samples < slots ? levels?.stretched(into: slots) : levels?.pooled(into: slots)) ?? []
         elapsed = Double(samples) * perSample
+        secondsPerBar = samples > 0 ? elapsed / Double(slots) : perSample
         if let progress {
             sweptBars = Int((Double(bars.count) * min(1, max(0, progress))).rounded())
         } else {

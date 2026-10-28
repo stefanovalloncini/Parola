@@ -73,11 +73,14 @@ enum TakeRemote {
         let symbol: String
     }
 
-    /// Low disk space first, as it ends the take; then a Mac capture that stopped while your microphone records on; then silence.
+    /// Low disk space first, as it ends the take; then a pause the Mac's sleep caused; then a Mac capture that stopped while your microphone records on; then silence.
     static func warning(for take: RecordingSession, in model: AppModel) -> Warning? {
         guard take.isRunning else { return nil }
         if model.recordingDiskSpaceLow {
             return Warning(message: String(localized: "Low disk space — recording stops automatically below 200 MB."), symbol: "internaldrive")
+        }
+        if take.isPaused, let id = model.sleepNoticeID, model.exportNotice?.id == id {
+            return Warning(message: AppModel.sleepPausedMessage(), symbol: "moon.zzz.fill")
         }
         if let end = model.takeMacAudioEnd, take.isCapturing {
             return Warning(message: end.shortNote(), symbol: StageBand.stoppedMacSymbol)
