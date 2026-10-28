@@ -60,6 +60,8 @@ struct ToolbarFitKey: Hashable, Sendable {
     var recordTitle: String
     var searchActive: Bool
     var reading: Reading
+    /// The transcript's name when the toolbar may carry it once the page title has scrolled away.
+    var compactTitle: String?
 
     @MainActor
     static func current(for model: AppModel) -> ToolbarFitKey {
@@ -93,7 +95,8 @@ struct ToolbarFitKey: Hashable, Sendable {
             hasAskAI: features.isEnabled(.ai),
             recordTitle: String(localized: "Record"),
             searchActive: model.toolbarFit.searchActive,
-            reading: reading
+            reading: reading,
+            compactTitle: model.transcriptToolbarShows ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil
         )
     }
 }
@@ -136,11 +139,27 @@ enum ToolbarItemWidth {
 struct ToolbarFitTable: Equatable, Sendable {
     static let hysteresis: CGFloat = 8
 
+    static let compactTitleMaxWidth: CGFloat = 260
+
     let key: ToolbarFitKey
     let thresholds: [CGFloat]
+    let titleWidth: CGFloat
 
-    static func make(key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> ToolbarFitTable {
-        ToolbarFitTable(key: key, thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth) })
+    static func make(
+        key: ToolbarFitKey,
+        textWidth: (String) -> CGFloat,
+        headingWidth: (String) -> CGFloat = ToolbarFitModel.measureHeading
+    ) -> ToolbarFitTable {
+        ToolbarFitTable(
+            key: key,
+            thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth) },
+            titleWidth: key.compactTitle.map { min(headingWidth($0).rounded(.up), compactTitleMaxWidth) } ?? 0
+        )
+    }
+
+    /// Whether the compact title fits in what the tier leaves free, with a breathing gap beside it.
+    func titleFits(width: CGFloat, tier: ToolbarFit) -> Bool {
+        key.compactTitle != nil && width >= threshold(tier) + titleWidth + ToolbarItemWidth.breathingGap
     }
 
     static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
@@ -212,6 +231,7 @@ final class ToolbarFitModel {
     private(set) var tier: ToolbarFit = .full
     private(set) var table: ToolbarFitTable?
     private(set) var searchActive = false
+    private(set) var titleFits = false
     @ObservationIgnored private(set) var tableBuilds = 0
 
     func setKey(_ key: ToolbarFitKey) {
@@ -228,12 +248,25 @@ final class ToolbarFitModel {
         if tier != newValue { tier = newValue }
     }
 
+    func setTitleFits(_ newValue: Bool) {
+        if titleFits != newValue { titleFits = newValue }
+    }
+
     static func measure(_ text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
     }
+
+    nonisolated static func measureHeading(_ text: String) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)]).width
+    }
 }
 
-/// Reports the detail column's width as a tier; the callback runs only when the tier changes.
+struct ToolbarFitReading: Equatable {
+    var tier: ToolbarFit
+    var titleFits: Bool
+}
+
+/// Reports the detail column's width as a tier and whether the compact title fits beside it; the callback runs only when either changes.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
 
@@ -244,9 +277,13 @@ struct ToolbarFitProbe: View {
         let table = fit.table
         let current = fit.tier
         Color.clear
-            .onGeometryChange(for: ToolbarFit.self) { proxy in
-                table?.resolve(width: proxy.size.width, from: current) ?? current
-            } action: { fit.setTier($0) }
+            .onGeometryChange(for: ToolbarFitReading.self) { proxy in
+                let tier = table?.resolve(width: proxy.size.width, from: current) ?? current
+                return ToolbarFitReading(tier: tier, titleFits: table?.titleFits(width: proxy.size.width, tier: tier) ?? false)
+            } action: {
+                fit.setTier($0.tier)
+                fit.setTitleFits($0.titleFits)
+            }
             .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
             .allowsHitTesting(false)

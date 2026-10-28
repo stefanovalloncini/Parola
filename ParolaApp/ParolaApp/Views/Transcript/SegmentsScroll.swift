@@ -119,6 +119,7 @@ struct SegmentsScroll: View {
             }
             .headerBandPage()
             .headerBandSource()
+            .reportsTitleScroll(isActive: host.showsTitleHeading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
             .onChange(of: textStep) { _, _ in keepPlace(proxy: proxy) }
             .safeAreaInset(edge: .bottom) {

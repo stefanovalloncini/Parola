@@ -112,6 +112,7 @@ struct TranscriptPane: View {
     private var inspectorForcedAtNarrowWidth = false
     @State private var paneIsNarrow = false
     @State private var columnHeight: CGFloat = 600
+    @State private var titleInToolbar = false
 
     private var displayMode: TranscriptDisplayMode {
         model.transcriptDisplayMode
@@ -166,6 +167,20 @@ struct TranscriptPane: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
+        .onPreferenceChange(TranscriptTitleAwayKey.self) { titleInToolbar = $0 }
+        .toolbar {
+            if model.toolbarFit.titleFits {
+                ToolbarItem(placement: .principal) {
+                    CompactPageTitle(
+                        title: TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
+                        count: nil,
+                        isShown: $titleInToolbar,
+                        hidden: false
+                    )
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        }
         .modifier(TranscriptMenuPopovers())
     }
 

@@ -218,3 +218,30 @@ struct TranscriptMenuPopovers: ViewModifier {
         jumpOpen = false
     }
 }
+
+/// One `Bool` per crossing: the page title has scrolled 56 pt under the band, so the toolbar may carry the name.
+struct TranscriptTitleAwayKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+extension View {
+    func reportsTitleScroll(isActive: Bool) -> some View {
+        modifier(TitleScrollReport(isActive: isActive))
+    }
+}
+
+private struct TitleScrollReport: ViewModifier {
+    let isActive: Bool
+    @State private var isAway = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 56
+            } action: { _, away in
+                isAway = away
+            }
+            .preference(key: TranscriptTitleAwayKey.self, value: isActive && isAway)
+    }
+}
