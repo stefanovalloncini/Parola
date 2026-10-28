@@ -49,6 +49,23 @@ extension AppModel {
     }
 }
 
+/// Whether the Queue's export pane shows; it starts hidden. No dot in the key: `@AppStorage` observes through KVO, which reads a dot as a key path.
+enum QueueInspectorVisibility {
+    static let preferenceKey = "queueInspectorVisible"
+
+    static func isShown(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: preferenceKey)
+    }
+
+    static func toggle(in defaults: UserDefaults) {
+        defaults.set(!isShown(in: defaults), forKey: preferenceKey)
+    }
+
+    static func show(in defaults: UserDefaults) {
+        defaults.set(true, forKey: preferenceKey)
+    }
+}
+
 /// A page's inspector as the toolbar sees it: whether it shows, and how to flip it.
 struct RouteInspector {
     let isShown: Bool
@@ -71,7 +88,13 @@ extension AppModel {
                 ),
                 toggle: { InspectorVisibility.toggle(in: defaults, isNarrow: isNarrow) }
             )
-        case .batch, .queue, .statistics, .recentlyDeleted, .recording:
+        case .batch, .queue:
+            let defaults = defaults
+            return RouteInspector(
+                isShown: QueueInspectorVisibility.isShown(in: defaults),
+                toggle: { QueueInspectorVisibility.toggle(in: defaults) }
+            )
+        case .statistics, .recentlyDeleted, .recording:
             return nil
         }
     }

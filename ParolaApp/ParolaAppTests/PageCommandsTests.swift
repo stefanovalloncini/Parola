@@ -190,11 +190,11 @@ struct PageCommandsTests {
 
         deleted.sort.choose(RecentlyDeletedSort.titleAZ.rawValue)
         deleted.show?.choose(RecentlyDeletedCategoryFilter.meetings.rawValue)
-        queue.sort.choose(QueueView.SortOption.mostProgress.rawValue)
+        queue.sort.choose(QueueView.SortOption.largestFirst.rawValue)
 
         #expect(deletedSort == .titleAZ)
         #expect(kind == .meetings)
-        #expect(queueSort == .mostProgress)
+        #expect(queueSort == .largestFirst)
         #expect(queue.show == nil)
     }
 

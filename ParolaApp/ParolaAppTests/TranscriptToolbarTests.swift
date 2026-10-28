@@ -133,7 +133,9 @@ struct TranscriptToolbarTests {
 
             for route in [AppModel.Route.queue, .statistics] {
                 model.route = route
-                await expectNoTranscriptControls(in: hosted, "on \(route)")
+                await expectNoTranscriptControls(
+                    in: hosted, "on \(route)", keeping: route == .queue ? [Self.inspector] : []
+                )
                 model.route = .transcript
                 let back = await waitUntil { shows(Self.format, in: toolbarIDs(hosted)) }
                 #expect(back, "not back from \(route)")
@@ -179,15 +181,18 @@ struct TranscriptToolbarTests {
     }
 
     /// Waits for every transcript control to leave a toolbar that is still there.
+    /// `keeping` is the shared inspector toggle on a page with an inspector of its own: the one control that is not the transcript's.
     private func expectNoTranscriptControls(
-        in hosted: HostedWindow, _ place: String, sourceLocation: SourceLocation = #_sourceLocation
+        in hosted: HostedWindow, _ place: String, keeping: [String] = [], sourceLocation: SourceLocation = #_sourceLocation
     ) async {
+        let transcriptOnly = Self.controls.filter { !keeping.contains($0) }
         let gone = await waitUntil(sourceLocation: sourceLocation) {
             let ids = toolbarIDs(hosted)
-            return shows(Self.newMenu, in: ids) && Self.controls.allSatisfy { !shows($0, in: ids) }
+            return shows(Self.newMenu, in: ids) && transcriptOnly.allSatisfy { !shows($0, in: ids) }
+                && keeping.allSatisfy { shows($0, in: ids) }
         }
         let ids = toolbarIDs(hosted)
-        let left = Self.controls.filter { shows($0, in: ids) }
+        let left = transcriptOnly.filter { shows($0, in: ids) }
         #expect(gone, "\(place): toolbar \(shows(Self.newMenu, in: ids) ? "keeps \(left)" : "is gone")", sourceLocation: sourceLocation)
     }
 

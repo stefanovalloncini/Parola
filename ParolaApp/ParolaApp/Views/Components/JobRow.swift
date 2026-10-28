@@ -15,7 +15,7 @@ enum BatchJobStatus {
             return String(localized: "Cancelled")
         case .failed:
             guard let error, !error.isEmpty else { return String(localized: "Failed") }
-            return String(localized: "Failed: \(FailureText.reason(error))")
+            return AppModel.errorDetail(from: FailureText.reason(error))
         case .done:
             return String(localized: "Completed · \(SegmentCount.label(segmentCount))")
         }
@@ -31,6 +31,7 @@ enum BatchJobStatus {
         }
     }
 
+    /// The glyph carries the state's colour; the words stay quiet except while a job runs.
     static func tint(for status: BatchJob.Status) -> Color {
         switch status {
         case .pending: return DS.Color.secondaryText
@@ -39,6 +40,10 @@ enum BatchJobStatus {
         case .failed: return DS.Color.dangerText
         case .cancelled: return DS.Color.secondaryText
         }
+    }
+
+    static func textTint(for status: BatchJob.Status) -> Color {
+        status == .transcribing ? DS.Color.accentInk : DS.Color.secondaryText
     }
 
     /// Only a job that is actually running: a bar under "Queued" reads as work that has started.
@@ -63,7 +68,13 @@ struct JobCancelAction: Equatable {
     }
 }
 
-/// The one row a batch job draws on every page; Equatable on what it draws, so a re-render skips unchanged jobs.
+enum JobRowMetrics {
+    /// Fixed in every state, so a job starting or ending never moves the rows around it.
+    static let height: CGFloat = 64
+    static let progressHeight: CGFloat = 3
+}
+
+/// The one row a batch job draws: Equatable on what it draws, so a re-render skips unchanged jobs.
 struct JobRow: View, Equatable {
     let id: BatchJob.ID
     let url: URL
@@ -71,129 +82,170 @@ struct JobRow: View, Equatable {
     let error: String?
     let segmentCount: Int
     let isSelected: Bool
-    /// The sidebar's column is narrow: no progress bar and no trailing action, the status text alone.
-    let compact: Bool
-    /// In a `List`, which paints the selection itself.
-    let listed: Bool
     let cancel: JobCancelAction?
 
-    @Environment(AppModel.self) private var model
+    // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
+    @Environment(AppModel.self) private var model: AppModel?
     @Environment(\.backgroundProminence) private var backgroundProminence
-    @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var displayScale
+    @Environment(RowHover.self) private var hover: RowHover?
+    @State private var ownHover = false
 
-    init(
-        job: BatchJob,
-        isSelected: Bool = false,
-        compact: Bool = false,
-        listed: Bool = false,
-        cancel: JobCancelAction? = nil
-    ) {
+    init(job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil) {
         self.id = job.id
         self.url = job.url
         self.status = job.status
         self.error = job.error
         self.segmentCount = job.segmentCount ?? job.transcript?.segments.count ?? 0
         self.isSelected = isSelected
-        self.compact = compact
-        self.listed = listed
         self.cancel = cancel
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
-            && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected
-            && lhs.compact == rhs.compact && lhs.listed == rhs.listed && lhs.cancel == rhs.cancel
+            && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
     }
 
-    /// The sidebar's selection is a solid accent fill, and a List's is while it has focus; the Batch page washes its own.
     private var onAccent: Bool {
-        listed ? DS.onAccent(isSelected: isSelected, prominence: backgroundProminence) : isSelected && compact
+        DS.onAccent(isSelected: isSelected, prominence: backgroundProminence)
+    }
+
+    private var title: String { url.deletingPathExtension().lastPathComponent }
+
+    /// The list tracks the one row the pointer is on, so a row scrolled or moved from under a still pointer lets go; alone, a row tracks itself.
+    private var isHovering: Bool {
+        hover.map { $0.flag(for: id.uuidString).isOn } ?? ownHover
+    }
+
+    private var progressBox: BatchJobProgress {
+        model?.batchProgress.box(for: id) ?? BatchJobProgress()
+    }
+
+    /// Declaring the height keeps NSTableView off its uncached automatic-row-height path; accessibility sizes outgrow it, so they go back to measuring.
+    private var rowHeight: CGFloat? {
+        typeSize.isAccessibilitySize ? nil : JobRowMetrics.height
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: DS.Spacing.regular) {
-            EntryBadge(kind: EntrySourceKind(url: url), onAccent: onAccent)
-            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                Text(url.lastPathComponent)
-                    .font(DS.Font.bodyStrong)
+        HStack(spacing: DS.Spacing.regular) {
+            EntryTile(kind: EntrySourceKind(url: url), onAccent: onAccent)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: title)
+                    .font(DS.Font.heading)
                     .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.primaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .help(url.lastPathComponent)
                 statusLine
-                if !compact, BatchJobStatus.showsProgress(status) {
-                    JobProgressBar(progress: model.batchProgress.box(for: id))
-                        .padding(.top, DS.Spacing.hair)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !compact {
-                action
-                    .opacity(isHovering ? 1 : 0.6)
-            }
+            actionSlot
         }
-        .padding(.vertical, compact ? DS.Spacing.tight : DS.Spacing.small)
-        .padding(.horizontal, compact ? 0 : DS.Spacing.small)
+        .frame(minHeight: JobRowMetrics.height)
+        .frame(height: rowHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .rowChrome(selected: isSelected, hovered: isHovering, selection: selection)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous))
-        .onHover { isHovering = $0 }
+        .padding(.horizontal, DS.Spacing.small)
+        .overlay(alignment: .bottom) { bottomEdge }
+        .rowChrome(selected: isSelected, hovered: isHovering, selection: .native)
+        .onHover { inside in
+            guard let hover else { ownHover = inside; return }
+            if inside { hover.enter(id.uuidString) } else { hover.leave(id.uuidString) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(title), \(spokenStatus)"))
+        .accessibilityActions { rowActions }
+    }
+
+    private var spokenStatus: String {
+        BatchJobStatus.text(status: status, progress: 0, error: error, segmentCount: segmentCount)
     }
 
     private var statusLine: some View {
         HStack(spacing: DS.Spacing.tight) {
             if let symbol = BatchJobStatus.symbol(for: status) {
                 Image(systemName: symbol)
-                    .font(DS.Font.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.tint(for: status))
             }
             JobStatusText(
                 status: status,
                 error: error,
                 segmentCount: segmentCount,
-                progress: model.batchProgress.box(for: id)
+                progress: progressBox
             )
+            .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
         }
-        .foregroundStyle(onAccent ? DS.Color.onAccent : BatchJobStatus.tint(for: status))
     }
 
+    /// The bar takes the place a finished row's hairline has, and the hairline steps aside for it, for a hover and for a selection.
     @ViewBuilder
-    private var action: some View {
+    private var bottomEdge: some View {
+        if BatchJobStatus.showsProgress(status) {
+            JobProgressBar(progress: progressBox, onAccent: onAccent)
+                .padding(.leading, DS.Spacing.small + EntryRowMetrics.rowTextInset)
+                .padding(.trailing, DS.Spacing.small)
+        } else {
+            Rectangle()
+                .fill(DS.Palette.divider.opacity(isSelected || isHovering ? 0 : 1))
+                .frame(height: 1 / displayScale)
+                .padding(.leading, DS.Spacing.small + EntryRowMetrics.rowTextInset)
+                .padding(.trailing, DS.Spacing.small)
+        }
+    }
+
+    private var revealsAction: Bool { isHovering || isSelected }
+
+    /// Always there, so nothing shifts when the control fades in over it.
+    private var actionSlot: some View {
+        ZStack {
+            if revealsAction, let action = rowAction {
+                Button(action: action.run) {
+                    RowActionGlyph(systemImage: action.symbol, onAccent: onAccent)
+                }
+                .buttonStyle(.plain)
+                .help(action.help)
+                .accessibilityLabel(Text(action.help))
+                .axLeaf(action.axID)
+                .transition(.opacity)
+            }
+        }
+        .frame(width: RowActionSlot.width, height: RowActionSlot.height)
+        .animation(reduceMotion ? nil : DS.Motion.rowState, value: revealsAction)
+    }
+
+    private struct RowAction {
+        let help: LocalizedStringKey
+        let symbol: String
+        let axID: String
+        let run: () -> Void
+    }
+
+    private var rowAction: RowAction? {
         switch status {
         case .pending, .transcribing:
-            if let cancel {
-                actionButton(LocalizedStringKey(cancel.help), systemImage: "xmark", axID: cancel.axID) {
-                    cancel.run(for: id, in: model)
-                }
+            guard let cancel else { return nil }
+            return RowAction(help: LocalizedStringKey(cancel.help), symbol: "xmark", axID: cancel.axID) {
+                if let model { cancel.run(for: id, in: model) }
             }
         case .failed, .cancelled:
-            actionButton("Retry", systemImage: "arrow.clockwise", axID: "Row.Button.Retry") {
-                model.retryBatchJob(id)
+            return RowAction(help: "Retry", symbol: "arrow.clockwise", axID: "Row.Button.Retry") {
+                model?.retryBatchJob(id)
             }
         case .done:
-            actionButton("Open", systemImage: "doc.text", axID: "Row.Button.Open") {
-                model.openBatchJobTranscript(id)
+            return RowAction(help: "Open", symbol: "doc.text", axID: "Row.Button.Open") {
+                _ = model?.openBatchJobTranscript(id)
             }
         }
     }
 
-    private func actionButton(
-        _ help: LocalizedStringKey,
-        systemImage: String,
-        axID: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
+    /// The actions VoiceOver offers, since the hover control is only drawn under a pointer.
+    @ViewBuilder
+    private var rowActions: some View {
+        if let action = rowAction {
+            Button(action: action.run) { Text(action.help) }
         }
-        .buttonStyle(DSIconChipButtonStyle(side: 26))
-        .help(help)
-        .accessibilityLabel(Text(help))
-        .axLeaf(axID)
-    }
-
-    private var selection: RowSelectionStyle {
-        compact || listed
-            ? .native
-            : .wash(fill: DS.Color.selectionWash, border: DS.Color.accent.opacity(0.35))
     }
 }
 
@@ -205,23 +257,31 @@ private struct JobStatusText: View {
     let progress: BatchJobProgress
 
     var body: some View {
-        Text(BatchJobStatus.text(
+        let text = BatchJobStatus.text(
             status: status,
             progress: status == .transcribing ? progress.fraction : 0,
             error: error,
             segmentCount: segmentCount
-        ))
-        .font(DS.Font.secondary)
-        .monospacedDigit()
-        .lineLimit(1)
-        .truncationMode(.tail)
+        )
+        Text(verbatim: text)
+            .font(DS.Font.secondary)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .modifier(OptionalHelp(help: status == .failed ? text : nil))
     }
 }
 
 private struct JobProgressBar: View {
     let progress: BatchJobProgress
+    let onAccent: Bool
 
     var body: some View {
-        DSProgressBar(value: progress.fraction > 0 ? progress.fraction : nil)
+        DSProgressBar(
+            value: progress.fraction > 0 ? progress.fraction : nil,
+            fill: onAccent ? DS.Color.onAccent : nil,
+            height: JobRowMetrics.progressHeight
+        )
     }
 }

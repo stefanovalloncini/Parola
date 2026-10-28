@@ -98,7 +98,7 @@ extension ParolaAutomationServer {
         case .summarize: String(localized: "Summarize")
         case .copy: String(localized: "Copy")
         case .open: String(localized: "Open")
-        case .openBatch: String(localized: "Open Batch")
+        case .openBatch: String(localized: "Open Queue")
         case .stop: String(localized: "Stop")
         case .retry: String(localized: "Retry")
         case .reveal: String(localized: "Reveal")

@@ -740,7 +740,7 @@ struct AppModelLibraryTests {
             ("Library, as browseAll", .transcript, { $0.browseAll() }),
             ("a category", .transcript, { $0.browseCategory(.meeting) }),
             ("Queue", .queue, { $0.openQueue() }),
-            ("Batch", .batch, { $0.openBatch() }),
+            ("Batch", .queue, { $0.openBatch() }),
             ("Statistics", .statistics, { $0.openStatistics() }),
             ("Recently Deleted", .recentlyDeleted, { $0.openRecentlyDeleted() }),
         ]
@@ -767,7 +767,7 @@ struct AppModelLibraryTests {
             ("Library, as browseAll", .transcript, { $0.browseAll() }),
             ("a category", .transcript, { $0.browseCategory(.meeting) }),
             ("Queue", .queue, { $0.openQueue() }),
-            ("Batch", .batch, { $0.openBatch() }),
+            ("Batch", .queue, { $0.openBatch() }),
             ("Statistics", .statistics, { $0.openStatistics() }),
             ("Recently Deleted", .recentlyDeleted, { $0.openRecentlyDeleted() }),
         ]

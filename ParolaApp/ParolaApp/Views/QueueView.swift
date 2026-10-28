@@ -1,33 +1,50 @@
 import SwiftUI
 import ParolaCore
 
+/// The one page for queued work: the files waiting, running and done, with the export presets beside them in the inspector.
 struct QueueView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(QueueInspectorVisibility.preferenceKey, store: DefaultsStore.current) private var inspectorShown = false
     @State private var searchText: String = ""
-    @State private var sortOption: SortOption = .newestFirst
+    @State private var sortOption: SortOption = .queueOrder
     @State private var selection: Set<BatchJob.ID> = []
     @State private var confirmingCancelAll = false
+    @State private var titleInToolbar = false
+    @State private var fileSizes: [URL: Int] = [:]
 
     enum SortOption: String, CaseIterable, Identifiable {
+        case queueOrder = "Queue Order"
         case newestFirst = "Newest First"
-        case oldestFirst = "Oldest First"
         case nameAscending = "Name A→Z"
         case nameDescending = "Name Z→A"
-        case mostProgress = "Most Progress"
-        case leastProgress = "Least Progress"
+        case largestFirst = "Largest First"
 
         var id: String { rawValue }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            toolbar
-            Divider()
-            BatchImportNotices()
-            mainContent
+        HStack(spacing: 0) {
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if inspectorShown {
+                QueueInspector()
+                    .frame(width: MainWindowLayout.batchExportPaneWidth)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.Color.surface)
+        .background(DS.Palette.page)
+        .headerBandPage()
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                CompactPageTitle(
+                    title: String(localized: "Queue"),
+                    count: QueueCount.count(for: model.batchBuckets.allRows).nonZero,
+                    isShown: $titleInToolbar,
+                    hidden: false
+                )
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .toolbarSearch(text: $searchText, for: .queue)
         .background(QueueListMenusPublisher(sort: $sortOption))
         .confirmationDialog(QueueCopy.cancelAllTitle(QueueCount.count(for: model.batchBuckets.allRows)), isPresented: $confirmingCancelAll) {
@@ -36,54 +53,97 @@ struct QueueView: View {
         } message: {
             Text("They stay in the list, and Retry starts them again.")
         }
+        .task(id: SizeProbe(urls: sortOption == .largestFirst ? model.batchBuckets.allRows.map(\.url) : [])) {
+            await refreshFileSizes()
+        }
+        .onChange(of: selection) { _, chosen in
+            model.selectedBatchJobID = firstShown(in: chosen)
+        }
+        .onChange(of: model.batchBuckets.allRows.map(\.id)) { _, ids in
+            let live = Set(ids)
+            if !selection.isSubset(of: live) { selection.formIntersection(live) }
+        }
         .axBranch("Queue")
     }
 
-    private var toolbar: some View {
-        PageHeader(
-            title: "Queue",
-            subtitle: QueueCount.label(for: model.batchBuckets.allRows),
-            trailing: {
-                sortMenu
-                Button {
-                    model.clearFinishedBatchJobs()
-                } label: {
-                    Text("Clear Finished")
-                }
-                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                .disabled(!hasFinishedJobs)
-                .axLeaf("Toolbar.Button.ClearFinished")
-                if model.canResumeBatch {
-                    Button {
-                        model.resumePendingBatchJobs()
-                    } label: {
-                        Label("Resume", systemImage: "play.fill")
-                    }
-                    .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
-                    .help("Continue transcribing the queued files.")
-                    .axLeaf("Toolbar.Button.Resume")
-                }
-            }
-        )
+    private struct SizeProbe: Hashable {
+        let urls: [URL]
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort", selection: $sortOption) {
-                ForEach(SortOption.allCases) { option in
-                    Text(LocalizedStringKey(option.rawValue)).tag(option)
+    /// Cached once per queue change and read off the main thread: statting every file inside the sort would hit the disk on every progress tick.
+    private func refreshFileSizes() async {
+        let urls = Set(model.batchBuckets.allRows.map(\.url))
+        guard sortOption == .largestFirst, urls != Set(fileSizes.keys) else { return }
+        let sizes = await Task.detached(priority: .utility) {
+            var sizes: [URL: Int] = [:]
+            for url in urls {
+                sizes[url] = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            }
+            return sizes
+        }.value
+        fileSizes = sizes
+    }
+
+    /// The first row of the selection in the order the list shows, which is what the model's one selected job follows.
+    private func firstShown(in chosen: Set<BatchJob.ID>) -> BatchJob.ID? {
+        sections.lazy.flatMap(\.jobs).first { chosen.contains($0.id) }?.id
+    }
+
+    private var sections: [JobListSection] {
+        JobListLayout.sections(buckets: model.batchBuckets, query: searchText, sort: sortOption, sizes: fileSizes)
+    }
+
+    // MARK: - Page
+
+    @ViewBuilder
+    private var page: some View {
+        if model.batchIsEmpty {
+            pageWithMessage(showsControls: false) {
+                if Self.showsEmptyState(for: model) { empty } else { Spacer(minLength: 0) }
+            }
+        } else {
+            let sections = sections
+            if sections.isEmpty {
+                pageWithMessage(showsControls: true) {
+                    NoResultsView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                JobList(
+                    sections: sections,
+                    selection: $selection,
+                    canReorder: JobListLayout.allowsReorder(sort: sortOption, query: searchText),
+                    cancelAll: { confirmingCancelAll = true },
+                    titleScrolledAway: $titleInToolbar
+                ) {
+                    pageTop(showsControls: true)
+                        .pageHeaderInListRow()
+                        .padding(.top, DS.Layout.pageHeaderTopInList)
                 }
             }
-            .pickerStyle(.inline)
-        } label: {
-            Image(systemName: "arrow.up.arrow.down")
         }
-        .menuStyle(.button)
-        .buttonStyle(DSIconChipButtonStyle(side: 26))
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Sort")
-        .axLeaf("Toolbar.Menu.Sort")
+    }
+
+    /// An empty page and a search with no hits keep the title block above their message; a list takes it as its first row.
+    private func pageWithMessage<Message: View>(showsControls: Bool, @ViewBuilder _ message: () -> Message) -> some View {
+        VStack(spacing: 0) {
+            pageTop(showsControls: showsControls)
+                .readingColumnMargins()
+                .padding(.top, DS.Layout.pageHeaderTop)
+            message()
+        }
+    }
+
+    private func pageTop(showsControls: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PageHeader(
+                title: "Queue",
+                subtitle: QueueCount.label(for: model.batchBuckets.allRows),
+                trailing: { controls(showsControls: showsControls) }
+            )
+            QueueNotices()
+                .padding(.horizontal, DS.Spacing.large)
+        }
     }
 
     /// Not while files are checked: the notice above says what is happening, and an empty state would invite a second drop.
@@ -91,54 +151,11 @@ struct QueueView: View {
         model.batchIsEmpty && model.batchFilesBeingChecked == 0
     }
 
-    @ViewBuilder
-    private var mainContent: some View {
-        if model.batchIsEmpty {
-            if Self.showsEmptyState(for: model) { empty } else { Spacer(minLength: 0) }
-        } else {
-            let sections = visibleSections
-            if sections.isEmpty {
-                ContentUnavailableView.search
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                list(sections)
-            }
-        }
-    }
-
-    private func list(_ sections: [JobSection]) -> some View {
-        List(selection: $selection) {
-            ForEach(sections) { section in
-                Section {
-                    ForEach(section.jobs) { job in
-                        jobRow(job)
-                    }
-                } header: {
-                    SectionCaption(section.title)
-                        .listRowInsets(EdgeInsets(
-                            top: section.id == sections.first?.id ? 0 : DS.Spacing.regular,
-                            leading: DS.Spacing.small,
-                            bottom: DS.Spacing.tight,
-                            trailing: DS.Spacing.small
-                        ))
-                }
-            }
-        }
-        .listStyle(.inset)
-        .tint(DS.Color.accentFill)
-        .onDeleteCommand { model.deleteBatchJobs(selection) }
-        .contextMenu(forSelectionType: BatchJob.ID.self) { ids in
-            QueueRowMenu(model: model, ids: ids) { confirmingCancelAll = true }
-        } primaryAction: { ids in
-            model.openOrRetryBatchJobs(ids)
-        }
-    }
-
     private var empty: some View {
         EmptyStateView(
             systemImage: "list.bullet.indent",
             title: "Nothing Queued",
-            message: "Queued transcriptions appear here. They stay until you clear them."
+            message: "Files you add or drop on the window are transcribed one at a time."
         ) {
             Button {
                 model.presentBatchOpenPanel()
@@ -152,70 +169,78 @@ struct QueueView: View {
         .axBranch("Empty")
     }
 
-    private var hasFinishedJobs: Bool {
-        model.batchBuckets.hasFinished
-    }
+    // MARK: - Header controls
 
-    private struct JobSection: Identifiable {
-        let id: String
-        let title: LocalizedStringKey
-        let jobs: [BatchJob]
-    }
-
-    /// `statuses` is an order, not a set: In Progress lists the running job first whatever the sort picked.
-    private static let layout: [(id: String, title: LocalizedStringKey, statuses: [BatchJob.Status])] = [
-        ("inProgress", "In Progress", [.transcribing, .pending]),
-        ("cancelled", "Cancelled", [.cancelled]),
-        ("failed", "Failed", [.failed]),
-        ("completed", "Completed", [.done]),
-    ]
-
-    private var visibleSections: [JobSection] {
-        let buckets = model.batchBuckets
-        let query = searchText.trimmingCharacters(in: .whitespaces)
-        return Self.layout.compactMap { layout in
-            let jobs = layout.statuses.flatMap { sorted(matching(buckets.rows($0), query: query)) }
-            return jobs.isEmpty ? nil : JobSection(id: layout.id, title: layout.title, jobs: jobs)
+    @ViewBuilder
+    private func controls(showsControls: Bool) -> some View {
+        if showsControls {
+            addFilesChip
+            sortMenu
+            clearFinishedChip
+            if model.batchBuckets.hasInFlight {
+                moreMenu
+            }
         }
     }
 
-    private func matching(_ jobs: [BatchJob], query: String) -> [BatchJob] {
-        guard !query.isEmpty else { return jobs }
-        return jobs.filter { $0.url.lastPathComponent.range(of: query, options: .caseInsensitive) != nil }
-    }
-
-    private func sorted(_ jobs: [BatchJob]) -> [BatchJob] {
-        switch sortOption {
-        case .newestFirst:
-            // Jobs append oldest-first, so insertion order is oldest-first.
-            return jobs.reversed()
-        case .oldestFirst:
-            return jobs
-        case .nameAscending:
-            return jobs.sorted {
-                $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedAscending
-            }
-        case .nameDescending:
-            return jobs.sorted {
-                $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedDescending
-            }
-        case .mostProgress:
-            return jobs.sorted { model.batchProgress.fraction(for: $0.id) > model.batchProgress.fraction(for: $1.id) }
-        case .leastProgress:
-            return jobs.sorted { model.batchProgress.fraction(for: $0.id) < model.batchProgress.fraction(for: $1.id) }
+    private var addFilesChip: some View {
+        Button {
+            model.presentBatchOpenPanel()
+        } label: {
+            Label("Add Files…", systemImage: "plus")
         }
+        .labelStyle(.titleAndIcon)
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
+        .axLeaf("Toolbar.Button.AddFiles")
     }
 
-    private func jobRow(_ job: BatchJob) -> some View {
-        JobRow(job: job, isSelected: selection.contains(job.id), listed: true, cancel: .oneJob(status: job.status))
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .onDrag {
-                guard case .done = job.status else { return NSItemProvider() }
-                let exports = (model.batchSidecars[job.id] ?? [])
-                    .filter { FileManager.default.fileExists(atPath: $0.path) }
-                return Self.dragProvider(for: exports.first ?? job.url)
+    private var clearFinishedChip: some View {
+        Button {
+            model.clearFinishedBatchJobs()
+        } label: {
+            Text("Clear Finished")
+        }
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
+        .disabled(!model.batchBuckets.hasFinished)
+        .help("Take the finished files off the list. Running and waiting files stay.")
+        .axLeaf("Toolbar.Button.ClearFinished")
+    }
+
+    /// Idle whatever the order, since ordering isn't filtering; an order other than the queue's own is named on the chip.
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort", selection: $sortOption) {
+                ForEach(SortOption.allCases) { option in
+                    Text(LocalizedStringKey(option.rawValue)).tag(option)
+                }
             }
+            .pickerStyle(.inline)
+        } label: {
+            Label(
+                sortOption == .queueOrder ? LocalizedStringKey("Sort") : LocalizedStringKey(sortOption.rawValue),
+                systemImage: "arrow.up.arrow.down"
+            )
+        }
+        .labelStyle(.titleAndIcon)
+        .filterChip()
+        .help("Sort")
+        .accessibilityLabel("Sort")
+        .axLeaf("Toolbar.Menu.Sort")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            QueueMoreItems { confirmingCancelAll = true }
+        } label: {
+            Text(Image(systemName: "ellipsis"))
+        }
+        .labelStyle(.titleAndIcon)
+        .filterChip(showsChevron: false)
+        .help("More")
+        .accessibilityLabel("More")
+        .axLeaf("Toolbar.Menu.More")
     }
 
     static func dragProvider(for url: URL) -> NSItemProvider {
@@ -223,7 +248,20 @@ struct QueueView: View {
         RowDrag.mark(provider)
         return provider
     }
+}
 
+private extension Int {
+    var nonZero: Int? { self > 0 ? self : nil }
+}
+
+/// What the header's More menu offers: the one thing that stops work, and it only asks.
+struct QueueMoreItems: View {
+    let cancelAll: () -> Void
+
+    var body: some View {
+        Button("Cancel All…", role: .destructive, action: cancelAll)
+            .axLeaf("MenuItem.CancelAll")
+    }
 }
 
 /// The right-click menu for the rows it was opened on: the selection when the clicked row is in it.
@@ -231,6 +269,12 @@ struct QueueRowMenu: View {
     let model: AppModel
     let ids: Set<BatchJob.ID>
     let cancelAll: () -> Void
+
+    /// Moving the waiting rows already at the head of the line would change nothing, so the item stays out.
+    static func offersMoveToTop(selected waiting: [BatchJob], queue pending: [BatchJob]) -> Bool {
+        guard !waiting.isEmpty else { return false }
+        return Set(pending.prefix(waiting.count).map(\.id)) != Set(waiting.map(\.id))
+    }
 
     var body: some View {
         let jobs = model.batchJobs.filter { ids.contains($0.id) }
@@ -250,17 +294,21 @@ struct QueueRowMenu: View {
             Button("Retry") { model.retryBatchJobs(Set(retryable.map(\.id))) }
                 .axLeaf("Row.ContextMenuItem.Retry")
         }
+        if Self.offersMoveToTop(selected: waiting, queue: model.batchBuckets.rows(.pending)) {
+            Button("Move to Top") { model.moveBatchJobsToTop(Set(waiting.map(\.id))) }
+                .axLeaf("Row.ContextMenuItem.MoveToTop")
+        }
         if !waiting.isEmpty {
-            Button("Remove") { model.deleteBatchJobs(Set(waiting.map(\.id))) }
+            Button("Remove", role: .destructive) { model.deleteBatchJobs(Set(waiting.map(\.id))) }
                 .axLeaf("Row.ContextMenuItem.Remove")
         }
         if !running.isEmpty {
-            Button("Cancel") { model.deleteBatchJobs(Set(running.map(\.id))) }
+            Button("Cancel", role: .destructive) { model.deleteBatchJobs(Set(running.map(\.id))) }
                 .axLeaf("Row.ContextMenuItem.Cancel")
         }
         if model.batchJobs.contains(where: { $0.status == .pending || $0.status == .transcribing }) {
             if !jobs.isEmpty { Divider() }
-            Button("Cancel All…", action: cancelAll)
+            Button("Cancel All…", role: .destructive, action: cancelAll)
                 .axLeaf("Row.ContextMenuItem.CancelAll")
         }
     }
@@ -271,6 +319,12 @@ enum QueueCopy {
         count == 1
             ? String(localized: "Cancel 1 transcription?", bundle: bundle)
             : String(localized: "Cancel \(count) transcriptions?", bundle: bundle)
+    }
+
+    static func waiting(_ count: Int, locale: Locale = AppFormat.locale) -> String {
+        count == 1
+            ? String(localized: "1 file is waiting to start.", locale: locale)
+            : String(localized: "\(count) files are waiting to start.", locale: locale)
     }
 }
 

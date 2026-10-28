@@ -222,7 +222,8 @@ struct JobRowTests {
         #expect(running.contains("32"))
         #expect(running.hasPrefix("Transcribing · "))
         #expect(text(.cancelled, progress: 0.4) == "Cancelled")
-        #expect(text(.failed, error: "no audio track") == "Failed: no audio track")
+        #expect(text(.failed, error: "no audio track") == "no audio track")
+        #expect(text(.failed, error: "Transcription failed: no audio track") == "no audio track")
         #expect(text(.failed) == "Failed")
         #expect(text(.done, segments: 12) == "Completed · 12 segments")
     }
@@ -269,7 +270,6 @@ struct JobRowTests {
         let row = JobRow(job: job, cancel: .oneJob(status: .transcribing))
         #expect(JobRow(job: job, cancel: .oneJob(status: .transcribing)) == row)
         #expect(JobRow(job: job, isSelected: true, cancel: .oneJob(status: .transcribing)) != row)
-        #expect(JobRow(job: job, listed: true, cancel: .oneJob(status: .transcribing)) != row)
         #expect(JobRow(job: job, cancel: .oneJob(status: .pending)) != row)
         job.status = .done
         #expect(JobRow(job: job, cancel: .oneJob(status: .transcribing)) != row)

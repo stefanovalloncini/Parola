@@ -32,11 +32,22 @@ enum QueueCount {
         jobs.count { $0.status == .pending || $0.status == .transcribing }
     }
 
-    /// A settled queue still says how much it holds; the page loses its subtitle only when it is empty.
+    /// A settled queue still says how much it holds, and any failures; the page loses its subtitle only when it is empty.
     static func label(for jobs: [BatchJob], locale: Locale = AppFormat.locale) -> String? {
         let n = count(for: jobs)
-        guard n > 0 else { return BatchProgress.headerLabel(for: jobs, locale: locale)?.text }
-        return String(localized: "\(n) in queue", locale: locale)
+        let lead = n > 0
+            ? String(localized: "\(n) in queue", locale: locale)
+            : BatchProgress.headerLabel(for: jobs, locale: locale)?.text
+        guard let lead else { return nil }
+        let failed = jobs.count { $0.status == .failed }
+        guard failed > 0 else { return lead }
+        return "\(lead) · \(failedLabel(failed, locale: locale))"
+    }
+
+    static func failedLabel(_ count: Int, locale: Locale = AppFormat.locale) -> String {
+        count == 1
+            ? String(localized: "1 failed", locale: locale)
+            : String(localized: "\(count) failed", locale: locale)
     }
 }
 
@@ -72,6 +83,10 @@ struct BatchJobBuckets: Equatable {
 
     var hasFinished: Bool {
         byStatus[.done] != nil || byStatus[.failed] != nil || byStatus[.cancelled] != nil
+    }
+
+    var hasInFlight: Bool {
+        byStatus[.pending] != nil || byStatus[.transcribing] != nil
     }
 
     /// Nothing but the running job, so there is nothing a clear could take away.

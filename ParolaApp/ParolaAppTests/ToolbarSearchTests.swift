@@ -39,7 +39,6 @@ struct ToolbarSearchTests {
         arguments: [
             ("Views/ContentRoutes", ".transcript"),
             ("Views/QueueView", ".queue"),
-            ("Views/BatchView", ".batch"),
             ("Views/MacRecentlyDeletedView", ".recentlyDeleted"),
         ]
     )
@@ -51,7 +50,7 @@ struct ToolbarSearchTests {
 
     @Test(
         "no page keeps a second field of its own",
-        arguments: ["Views/QueueView", "Views/BatchJobList", "Views/RecentlyDeletedHeader"]
+        arguments: ["Views/QueueView", "Views/JobList", "Views/RecentlyDeletedHeader"]
     )
     func noInlineField(file: String) throws {
         let page = try source(file)

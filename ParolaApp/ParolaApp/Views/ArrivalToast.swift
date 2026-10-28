@@ -42,7 +42,7 @@ struct ArrivalToast: View {
         case .saved:
             [ToastAction(id: "Open", title: "Open") { model.openArrivalNotice() }]
         case .queued:
-            [ToastAction(id: "OpenBatch", title: "Open Batch") { model.openBatchFromNotice() }]
+            [ToastAction(id: "OpenBatch", title: "Open Queue") { model.openBatchFromNotice() }]
         case .exported(let file):
             file == nil ? [] : [ToastAction(id: "Reveal", title: "Reveal", help: "Reveal in Finder") { model.revealExportedArrival() }]
         case .running:

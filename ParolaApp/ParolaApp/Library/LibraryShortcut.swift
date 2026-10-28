@@ -66,7 +66,7 @@ struct LibraryShortcut: Codable, Hashable, Identifiable, Sendable {
         case .scratchpad: "Scratchpad"
         case .openFiles: "Open Files…"
         case .link: "Transcribe Link…"
-        case .batch: "Batch"
+        case .batch: "Queue"
         }
     }
 
@@ -79,7 +79,7 @@ struct LibraryShortcut: Codable, Hashable, Identifiable, Sendable {
         case .scratchpad: "Opens the dictation scratchpad."
         case .openFiles: "Choose audio or video files to transcribe."
         case .link: "Transcribe a link from YouTube or another site."
-        case .batch: "Opens the Batch page."
+        case .batch: "Opens the Queue."
         }
     }
 

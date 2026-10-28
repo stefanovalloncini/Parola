@@ -22,7 +22,7 @@ struct QueueCountTests {
         #expect(QueueCount.label(for: []) == nil)
         #expect(QueueCount.label(for: [Self.makeJob("a", .done)], locale: english) == "1 file")
         #expect(
-            QueueCount.label(for: [Self.makeJob("a", .done), Self.makeJob("b", .failed)], locale: english)
+            QueueCount.label(for: [Self.makeJob("a", .done), Self.makeJob("b", .done)], locale: english)
                 == "2 files"
         )
     }

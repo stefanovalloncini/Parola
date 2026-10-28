@@ -857,8 +857,10 @@ extension AppModel {
         openPage(.queue, keepingTranscript: true)
     }
 
+    /// Batch is the Queue with its export pane open.
     func openBatch() {
-        openPage(.batch, keepingTranscript: true)
+        QueueInspectorVisibility.show(in: defaults)
+        openQueue()
     }
 
     /// Opens the settings window on a specific pane — the one place a route is picked before the window opens.

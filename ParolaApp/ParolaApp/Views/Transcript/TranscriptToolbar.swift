@@ -267,9 +267,10 @@ struct InspectorToolbarToggle: View {
     @AppStorage(InspectorVisibility.preferenceKey, store: DefaultsStore.current) private var preference = true
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
     private var forcedAtNarrowWidth = false
+    @AppStorage(QueueInspectorVisibility.preferenceKey, store: DefaultsStore.current) private var queuePane = false
 
     var body: some View {
-        let _ = (preference, forcedAtNarrowWidth)
+        let _ = (preference, forcedAtNarrowWidth, queuePane)
         if let inspector = model.routeInspector {
             let title = InspectorVisibility.commandTitle(showing: inspector.isShown)
             Button(action: inspector.toggle) {

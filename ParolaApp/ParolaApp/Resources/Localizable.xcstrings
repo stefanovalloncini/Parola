@@ -12,6 +12,28 @@
         }
       }
     },
+    "1 failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 non riuscito"
+          }
+        }
+      }
+    },
+    "1 file is waiting to start.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file è in attesa di partire."
+          }
+        }
+      }
+    },
     "All apps": {
       "extractionState": "manual",
       "localizations": {
@@ -111,6 +133,17 @@
         }
       }
     },
+    "Edit Presets…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica i preset…"
+          }
+        }
+      }
+    },
     "Expand": {
       "extractionState": "manual",
       "localizations": {
@@ -118,6 +151,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Espandi"
+          }
+        }
+      }
+    },
+    "Files you add or drop on the window are transcribed one at a time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file che aggiungi o trascini sulla finestra vengono trascritti uno alla volta."
+          }
+        }
+      }
+    },
+    "%lld failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld non riusciti"
+          }
+        }
+      }
+    },
+    "%lld files are waiting to start.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file sono in attesa di partire."
           }
         }
       }
@@ -482,6 +548,111 @@
         }
       }
     },
+    "Open Queue": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri la coda"
+          }
+        }
+      }
+    },
+    "Opens the Queue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre la coda."
+          }
+        }
+      }
+    },
+    "Queue Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine della coda"
+          }
+        }
+      }
+    },
+    "Queue.Section.Cancelled": {
+      "comment": "The Queue page group of files that were stopped; a job's own status keeps the plain \"Cancelled\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annullati"
+          }
+        }
+      }
+    },
+    "Queue.Section.Completed": {
+      "comment": "The Queue page group of files that finished; a job's own status reads \"Completed · 12 segments\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completati"
+          }
+        }
+      }
+    },
+    "Queue.Section.Failed": {
+      "comment": "The Queue page group of files that did not transcribe; a job's own status keeps the plain \"Failed\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non riusciti"
+          }
+        }
+      }
+    },
+    "Queue.Section.InProgress": {
+      "comment": "The Queue page group of the running file and the files waiting behind it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Progress"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In corso"
+          }
+        }
+      }
+    },
     "%@ quit.": {
       "extractionState": "manual",
       "localizations": {
@@ -632,6 +803,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ha smesso di inviare audio. Il tuo microfono continua a registrare."
+          }
+        }
+      }
+    },
+    "Take the finished files off the list. Running and waiting files stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie dall'elenco i file finiti. I file in corso e in attesa restano."
           }
         }
       }
@@ -3071,28 +3253,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiunto"
-          }
-        }
-      }
-    },
-    "Added First": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per primo l'aggiunto"
-          }
-        }
-      }
-    },
-    "Added Last": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per ultimo l'aggiunto"
           }
         }
       }
@@ -6003,17 +6163,6 @@
         }
       }
     },
-    "Choose which presets Parola writes next to each transcribed file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scegli quali preset Parola scrive accanto a ogni file trascritto."
-          }
-        }
-      }
-    },
     "Choose…": {
       "extractionState": "manual",
       "localizations": {
@@ -6384,17 +6533,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pillola compatta accanto al campo dove stai scrivendo."
-          }
-        }
-      }
-    },
-    "Complete": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completato"
           }
         }
       }
@@ -8740,17 +8878,6 @@
         }
       }
     },
-    "Failed: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Errore: %@"
-          }
-        }
-      }
-    },
     "Fastest run": {
       "extractionState": "manual",
       "localizations": {
@@ -9594,17 +9721,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nascondi scratchpad"
-          }
-        }
-      }
-    },
-    "Hide export options": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nascondi opzioni di export"
           }
         }
       }
@@ -11001,17 +11117,6 @@
         }
       }
     },
-    "Least Progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meno avanzati"
-          }
-        }
-      }
-    },
     "Length": {
       "extractionState": "manual",
       "localizations": {
@@ -12092,17 +12197,6 @@
         }
       }
     },
-    "Most Progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Più avanzati"
-          }
-        }
-      }
-    },
     "Most Time Left": {
       "extractionState": "manual",
       "localizations": {
@@ -12496,17 +12590,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessuna chiave API configurata per %@."
-          }
-        }
-      }
-    },
-    "No Batch Jobs Yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ancora nessun lavoro batch"
           }
         }
       }
@@ -13670,17 +13753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apri Impostazioni di Sistema…"
-          }
-        }
-      }
-    },
-    "Open Transcript": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri trascrizione"
           }
         }
       }
@@ -15296,17 +15368,6 @@
         }
       }
     },
-    "Queued transcriptions appear here. They stay until you clear them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le trascrizioni in coda compaiono qui. Restano finché non le cancelli."
-          }
-        }
-      }
-    },
     "Quick context: how the dictated text should land.": {
       "extractionState": "manual",
       "localizations": {
@@ -16173,17 +16234,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rimuovi questo formato"
-          }
-        }
-      }
-    },
-    "Remove this preset": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rimuovi questo preset"
           }
         }
       }
@@ -17990,17 +18040,6 @@
         }
       }
     },
-    "Show export options": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra opzioni di export"
-          }
-        }
-      }
-    },
     "Show info": {
       "extractionState": "manual",
       "localizations": {
@@ -18283,17 +18322,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Più piccolo"
-          }
-        }
-      }
-    },
-    "Smallest First": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dal più piccolo"
           }
         }
       }
@@ -21301,18 +21329,6 @@
         }
       }
     },
-    "Transcribe and export multiple files at once. Add files or drag them onto the app.": {
-      "comment": "A description of the Batch Mode feature.",
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascrivi ed esporta più file insieme. Aggiungi i file o trascinali sull'app."
-          }
-        }
-      }
-    },
     "Transcribe files": {
       "extractionState": "manual",
       "localizations": {
@@ -22171,17 +22187,6 @@
         }
       }
     },
-    "Use Export As above to pick the files Parola writes next to each transcribed audio or video.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa Esporta come qui sopra per scegliere i file che Parola scrive accanto a ogni audio o video trascritto."
-          }
-        }
-      }
-    },
     "Use a fixed-width font for timestamps in the transcript.": {
       "extractionState": "manual",
       "localizations": {
@@ -23022,6 +23027,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrive la trascrizione in inglese, qualunque lingua si parli."
+          }
+        }
+      }
+    },
+    "Written next to each file as it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scritti accanto a ogni file quando termina."
           }
         }
       }
