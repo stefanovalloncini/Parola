@@ -21,7 +21,7 @@ struct CallEndDrawnTests {
         let pill = HostedWindow(RecordingPillFace(model: model, isOnScreen: false, onShowParola: {}, onStop: { _ in }, onSize: { _ in }))
         defer { pill.close() }
         let stage = HostedWindow(
-            StageFacts(take: take, isOnScreen: false).environment(model).frame(maxWidth: .infinity, maxHeight: .infinity),
+            StageControls(take: take).environment(model).frame(maxWidth: .infinity, maxHeight: .infinity),
             width: 900, height: 200
         )
         defer { stage.close() }

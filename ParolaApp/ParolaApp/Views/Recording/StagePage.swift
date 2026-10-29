@@ -269,9 +269,6 @@ struct StageFacts: View {
     var body: some View {
         VStack(spacing: DS.Spacing.snug) {
             factsRow
-            if let prompt = TakeRemote.callEnd(for: take, in: model) {
-                StageCallEnd(prompt: prompt)
-            }
             if let warning = TakeRemote.warning(for: take, in: model) {
                 Label(warning.message, systemImage: warning.symbol)
                     .foregroundStyle(DS.Color.warningText)

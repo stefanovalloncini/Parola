@@ -98,9 +98,16 @@ enum TakeRemote {
         return prompt
     }
 
+    nonisolated static let countdownSeconds = TimeInterval(AppModel.callEndCountdown.components.seconds)
+
     /// Whole seconds left on a countdown, rounded up, never below zero.
     nonisolated static func secondsLeft(until finish: Date, at now: Date) -> Int {
         max(0, Int(finish.timeIntervalSince(now).rounded(.up)))
+    }
+
+    /// How much of the countdown's ring is left, a whole second at a time, from 1 down to 0.
+    nonisolated static func countdownFraction(until finish: Date, at now: Date) -> Double {
+        min(1, Double(secondsLeft(until: finish, at: now)) / countdownSeconds)
     }
 
     /// The question, or the countdown that has taken its place.

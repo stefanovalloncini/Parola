@@ -15,17 +15,19 @@ struct StageControls: View {
     nonisolated static let reservedHeight: CGFloat = buttonHeight + bottomInset + DS.Spacing.large
     nonisolated static let stopWidth: CGFloat = 96
 
-    /// Which controls a Stage state gets: the bar until Stop, one pill while the take winds down, none once it is over.
+    /// Which controls a Stage state gets: the bar until Stop, the call-ended question in its place, one pill while the take winds down, none once it is over.
     enum Layout: Equatable {
         case bar
+        case callEnded
         case finishing
         case stopTranscribing
         case none
     }
 
-    nonisolated static func layout(for mode: StageMode) -> Layout {
+    nonisolated static func layout(for mode: StageMode, callEnded: Bool = false) -> Layout {
         switch mode {
-        case .countIn, .preparing, .starting, .live, .paused: .bar
+        case .live, .paused: callEnded ? .callEnded : .bar
+        case .countIn, .preparing, .starting: .bar
         case .finishing: .finishing
         case .transcribing: .stopTranscribing
         case .landing, .failed: .none
@@ -33,7 +35,7 @@ struct StageControls: View {
     }
 
     enum Control {
-        case pause, mark, stop, cancel, discard, finishing, stopTranscribing
+        case pause, mark, stop, cancel, discard, finishing, stopTranscribing, finish, callNote, keepRecording
     }
 
     /// The bar's controls with a key of their own; their help names it, as a menu shows it beside the command.
@@ -56,9 +58,9 @@ struct StageControls: View {
         text + " (" + key + ")"
     }
 
-    /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes the Finishing pill and then Stop Transcribing.
+    /// The glass each control morphs from: whatever ends the take sits in Stop's capsule, so Stop becomes Finish, or the Finishing pill and then Stop Transcribing.
     enum GlassShape: Hashable, Sendable {
-        case pause, mark, end, discard
+        case pause, mark, end, discard, note, keep
     }
 
     /// Under Reduce Motion no glass carries an identity, so nothing morphs and the controls only crossfade.
@@ -68,7 +70,9 @@ struct StageControls: View {
         case .pause: return .pause
         case .mark: return .mark
         case .discard: return .discard
-        case .stop, .cancel, .finishing, .stopTranscribing: return .end
+        case .callNote: return .note
+        case .keepRecording: return .keep
+        case .stop, .cancel, .finishing, .stopTranscribing, .finish: return .end
         }
     }
 
@@ -84,18 +88,21 @@ struct StageControls: View {
     }
 
     var body: some View {
-        let layout = Self.layout(for: take.mode)
+        let prompt = TakeRemote.callEnd(for: take, in: model)
+        let layout = Self.layout(for: take.mode, callEnded: prompt != nil)
         let shown = Self.shownLayout(layout, holdingPill: holdsPill)
         GlassEffectContainer(spacing: DS.Spacing.small) {
             switch shown {
             case .bar: bar
+            case .callEnded:
+                if let prompt { callEndedBar(prompt) }
             case .finishing, .stopTranscribing: windingDown(shown)
             case .none: EmptyView()
             }
         }
         .animation(Self.layoutChange(reduceMotion: reduceMotion), value: shown)
         .onChange(of: layout) { old, new in
-            if old == .bar, new == .finishing || new == .stopTranscribing { holdsPill = true }
+            if old == .bar || old == .callEnded, new == .finishing || new == .stopTranscribing { holdsPill = true }
         }
         .task(id: holdsPill) {
             guard holdsPill else { return }
@@ -174,6 +181,76 @@ struct StageControls: View {
         .labelStyle(.titleAndIcon)
         .font(DS.Font.bodyStrong)
         .animation(Self.layoutChange(reduceMotion: reduceMotion), value: take.isArming)
+    }
+
+    /// Pause, Mark and Discard… fold away; Stop becomes Finish, beside the question and Keep Recording. A narrow Stage keeps the question's sign and drops its words.
+    private func callEndedBar(_ prompt: CallEndPrompt) -> some View {
+        ViewThatFits(in: .horizontal) {
+            callEndedControls(prompt, showsQuestion: true)
+            callEndedControls(prompt, showsQuestion: false)
+        }
+    }
+
+    private func callEndedControls(_ prompt: CallEndPrompt, showsQuestion: Bool) -> some View {
+        HStack(spacing: DS.Spacing.regular) {
+            callEndedNote(showsQuestion: showsQuestion)
+            keepRecordingButton
+            finishButton(prompt)
+        }
+        .labelStyle(.titleAndIcon)
+        .font(DS.Font.bodyStrong)
+    }
+
+    /// A word in the controls' place, not a control: its own glass, apart from the two buttons beside it.
+    private func callEndedNote(showsQuestion: Bool) -> some View {
+        HStack(spacing: DS.Spacing.small) {
+            Image(systemName: "phone.down.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(DS.Color.secondaryText)
+            if showsQuestion {
+                Text("Call ended. Finish recording?")
+                    .font(DS.Font.bodyStrong)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, DS.Spacing.medium)
+        .frame(minHeight: Self.buttonHeight, maxHeight: Self.buttonHeight)
+        .glassEffect(.regular, in: Capsule())
+        .morphs(as: .callNote, in: glass, reduceMotion: reduceMotion)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Call ended. Finish recording?")
+        .axLeaf("Stage.CallEnded")
+    }
+
+    private var keepRecordingButton: some View {
+        Button {
+            TakeRemote.keepRecording(model)
+        } label: {
+            Text("Keep Recording")
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(height: Self.buttonHeight, horizontalPadding: DS.Spacing.medium))
+        .accessibilityLabel("Keep Recording")
+        .axLeaf("Stage.Button.KeepRecording")
+        .morphs(as: .keepRecording, in: glass, reduceMotion: reduceMotion)
+    }
+
+    private func finishButton(_ prompt: CallEndPrompt) -> some View {
+        Button {
+            TakeRemote.finish(model)
+        } label: {
+            StageFinishLabel(prompt: prompt)
+        }
+        .buttonStyle(GlassCapsuleButtonStyle(
+            prominence: .tinted(DS.Color.recordingFill),
+            height: Self.buttonHeight,
+            horizontalPadding: DS.Spacing.medium,
+            minWidth: Self.stopWidth
+        ))
+        .help("Finish recording")
+        .accessibilityLabel("Finish Recording")
+        .axLeaf("Stage.Button.Finish")
+        .morphs(as: .finish, in: glass, reduceMotion: reduceMotion)
     }
 
     private var markButton: some View {

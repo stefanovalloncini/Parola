@@ -198,14 +198,14 @@ struct CallEndSurfaceTests {
         return take
     }
 
-    @Test("the status item's menu opens with the question, then Finish and Keep Recording, then the usual controls")
+    @Test("the status item's menu opens with the call-ended line, then Finish and Keep Recording, then the usual controls")
     func statusItemLeadsWithTheQuestion() {
         let prompt = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: nil)
 
         let face = RecordingStatusItem.face(for: take(), now: Date(), callEnd: prompt)
 
         #expect(face.callEnded)
-        #expect(face.notice == "Call ended. Finish recording?")
+        #expect(face.notice == "Call ended")
         #expect(face.controls.prefix(2).map(\.title) == ["Finish Recording", "Keep Recording"])
         #expect(face.controls.map(\.title).contains("Stop Recording"))
         #expect(!RecordingStatusItem.face(for: take(), now: Date()).callEnded)

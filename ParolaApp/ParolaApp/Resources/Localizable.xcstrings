@@ -10919,6 +10919,17 @@
         }
       }
     },
+    "Keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua"
+          }
+        }
+      }
+    },
     "Keep AI on this Mac": {
       "extractionState": "manual",
       "localizations": {

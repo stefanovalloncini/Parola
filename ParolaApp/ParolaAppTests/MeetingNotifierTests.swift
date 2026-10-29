@@ -120,7 +120,7 @@ struct MeetingNotifierTests {
         #expect(center.registered.first?.actions.first?.options.contains(.foreground) == false)
         #expect(center.registered.first?.actions.last?.options.contains(.foreground) == false)
         #expect(center.registered[1].actions.map(\.title) == ["Stop Recording"])
-        #expect(center.registered[2].actions.map(\.title) == ["Finish Recording", "Keep Recording"])
+        #expect(center.registered[2].actions.map(\.title) == ["Finish", "Keep Recording"])
         #expect(center.registered.dropFirst().flatMap(\.actions).allSatisfy { !$0.options.contains(.foreground) })
         #expect(center.withdrawn == [MeetingNotifier.requestID, MeetingNotifier.startedRequestID, MeetingNotifier.endedRequestID])
     }
@@ -550,7 +550,7 @@ struct MeetingNotifierTests {
         let ended = MeetingNotifier.endedRequest(for: prompt, bundle: bundle)
         #expect(ended.content.title == "Chiamata terminata")
         #expect(ended.content.body == "Chiudere la registrazione “Riunione”?")
-        #expect(MeetingNotifier.endedCategory(bundle: bundle).actions.map(\.title) == ["Termina registrazione", "Continua a registrare"])
+        #expect(MeetingNotifier.endedCategory(bundle: bundle).actions.map(\.title) == ["Termina", "Continua a registrare"])
         let counting = CallEndPrompt(takeID: 1, callName: "Zoom", takeTitle: "Riunione", finishes: Date())
         #expect(MeetingNotifier.endedRequest(for: counting, bundle: bundle).content.body == "Parola chiude la registrazione “Riunione” tra 10 secondi.")
     }

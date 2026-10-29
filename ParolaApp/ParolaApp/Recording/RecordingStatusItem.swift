@@ -75,7 +75,7 @@ final class RecordingStatusItem: NSObject {
         ]
     }
 
-    /// A call that ended puts Finish and Keep Recording ahead of the usual controls.
+    /// A call that ended puts "Call ended", or the seconds left, then Finish Recording and Keep Recording ahead of the usual controls.
     nonisolated static func callEndControls(bundle: Bundle = .main) -> [Control] {
         [
             Control(title: String(localized: "Finish Recording", bundle: bundle), isEnabled: true, action: #selector(finish)),
@@ -167,7 +167,7 @@ final class RecordingStatusItem: NSObject {
                 callEnded: true,
                 spoken: status + ". " + line,
                 controls: callEndControls(bundle: bundle) + controls(for: take, bundle: bundle),
-                notice: line
+                notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line
             )
         }
         return Face(

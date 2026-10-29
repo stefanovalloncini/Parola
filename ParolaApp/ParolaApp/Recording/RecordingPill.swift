@@ -171,6 +171,14 @@ struct RecordingPillFace: View {
     @State private var hiding: Task<Void, Never>?
 
     var body: some View {
+        faces.animation(
+            reduceMotion ? DS.Motion.crossfade : DS.Motion.floatResize,
+            value: model.recording.flatMap { TakeRemote.callEnd(for: $0, in: model) } != nil
+        )
+    }
+
+    @ViewBuilder
+    private var faces: some View {
         if let take = model.recording {
             let warning = TakeRemote.warning(for: take, in: model)
             if let ending = TakeRemote.ending(of: take, stopReason: model.takeStopReason) {
@@ -214,8 +222,10 @@ struct RecordingPillFace: View {
             }
             .accessibilityElement(children: .combine)
             .axLeaf("Label.CallEnded")
-            Button("Keep Recording") { TakeRemote.keepRecording(model) }
+            Button("Keep") { TakeRemote.keepRecording(model) }
                 .buttonStyle(DSPillButtonStyle(kind: .quiet, size: .compact))
+                .help("Keep Recording")
+                .accessibilityLabel(Text("Keep Recording"))
                 .axLeaf("Button.KeepRecording")
             Button { TakeRemote.finish(model) } label: { DS.Floating.takeStop }
                 .buttonStyle(.plain)
@@ -242,6 +252,7 @@ struct RecordingPillFace: View {
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
             .axBranch("RecordingPill")
+            .transition(.opacity)
     }
 
     /// The circle controls sit this far from the capsule's edge, which makes them concentric with it.

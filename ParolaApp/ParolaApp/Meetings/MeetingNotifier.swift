@@ -267,7 +267,7 @@ final class MeetingNotifier: NSObject {
 
     /// No `.foreground`: the answer is given in place, and Parola stays where it is.
     nonisolated static func endedCategory(bundle: Bundle = .main) -> UNNotificationCategory {
-        let finish = UNNotificationAction(identifier: finishActionID, title: String(localized: "Finish Recording", bundle: bundle), options: [])
+        let finish = UNNotificationAction(identifier: finishActionID, title: String(localized: "Finish", bundle: bundle), options: [])
         let keep = UNNotificationAction(identifier: keepActionID, title: String(localized: "Keep Recording", bundle: bundle), options: [])
         return UNNotificationCategory(identifier: endedCategoryID, actions: [finish, keep], intentIdentifiers: [], options: [])
     }
