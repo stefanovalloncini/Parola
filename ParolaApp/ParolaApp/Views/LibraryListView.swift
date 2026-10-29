@@ -461,6 +461,7 @@ private struct LibraryBrowseList: View, Equatable {
             )
         }
         rowItems = LibraryListItem.items(for: headers.groups(for: Array(displays)))
+        selection = LibrarySelectionRules.kept(selection, shown: computed.lazy.map(\.id))
         shownTotals = LibraryListContent.totals(of: computed, sizes: model.libraryBundleSizes)
         self.pageCount = pageCount
         libraryLoaded = model.libraryLoaded
@@ -534,10 +535,7 @@ private struct LibraryBrowseList: View, Equatable {
         .onAppear { recomputeEntries(with: keepFiltersThatMatch(in: category)) }
         // Later than onAppear's first fill, so the rows the route opens with don't animate in.
         .task { animatesRows = true }
-        .onChange(of: model.libraryVersion) { _, _ in
-            let newEntries = recomputeEntries()
-            selection = selection.intersection(newEntries.lazy.map(\.id))
-        }
+        .onChange(of: model.libraryVersion) { _, _ in recomputeEntries() }
         .onChange(of: model.labelFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.languageFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.dateRangeFilter) { _, _ in recomputeEntries() }
@@ -550,10 +548,7 @@ private struct LibraryBrowseList: View, Equatable {
             guard libraryLoaded != model.libraryLoaded else { return }
             recomputeEntries()
         }
-        .onChange(of: category) { _, newCategory in
-            let newEntries = recomputeEntries(with: keepFiltersThatMatch(in: newCategory))
-            selection = selection.intersection(newEntries.lazy.map(\.id))
-        }
+        .onChange(of: category) { _, newCategory in recomputeEntries(with: keepFiltersThatMatch(in: newCategory)) }
         // Headers and row times are written when the groups are built, so midnight has to rewrite them.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             recomputeEntries()
@@ -567,7 +562,8 @@ private struct LibraryBrowseList: View, Equatable {
             selection: $selection,
             pendingBulkDelete: $pendingBulkDelete,
             renamingEntry: $renamingEntry,
-            renameDraft: $renameDraft
+            renameDraft: $renameDraft,
+            entryOrder: { LibraryListItem.entryOrder(of: rowItems, shelf: shelfRows.map(\.id)) }
         ))
         .background { LibraryListMenusPublisher(listShows: pageCount > 0) }
     }

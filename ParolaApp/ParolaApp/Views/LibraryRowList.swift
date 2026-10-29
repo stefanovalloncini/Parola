@@ -44,6 +44,22 @@ enum LibraryListItem: Identifiable, Equatable {
             return nil
         })
     }
+
+    /// What the table's selection writes into the page's: the entries it names, and the shelf's tiles too once it holds every row, which is Select All.
+    static func selection(from proposed: Set<LibraryEntry.ID>, items: [LibraryListItem], shelf: [LibraryEntry.ID]) -> Set<LibraryEntry.ID> {
+        let listed = entries(in: proposed, items: items)
+        let rowCount = items.count { if case .entry = $0 { true } else { false } }
+        guard !shelf.isEmpty, rowCount > 0, listed.count == rowCount else { return listed }
+        return listed.union(shelf)
+    }
+
+    /// The entries in the order the page shows them: the shelf's tiles, then the list's rows.
+    static func entryOrder(of items: [LibraryListItem], shelf: [LibraryEntry.ID]) -> [LibraryEntry.ID] {
+        shelf + items.compactMap { item -> LibraryEntry.ID? in
+            if case .entry(let row) = item { return row.id }
+            return nil
+        }
+    }
 }
 
 /// Whether the pointer is on one row. Each row watches a flag of its own, so a change touches the two rows involved and not every row on screen.
@@ -200,7 +216,7 @@ struct LibraryRowList<Top: View>: View {
     private var rowSelection: Binding<Set<LibraryEntry.ID>> {
         Binding(
             get: { selection },
-            set: { selection = LibraryListItem.entries(in: $0, items: items) }
+            set: { selection = LibraryListItem.selection(from: $0, items: items, shelf: shelf.map(\.id)) }
         )
     }
 
@@ -214,6 +230,7 @@ struct LibraryRowList<Top: View>: View {
                             rows: shelf,
                             selection: $selection,
                             cursor: shelfCursor,
+                            listHasFocus: focus.wrappedValue == focusKey,
                             rename: rename,
                             delete: delete,
                             choose: chooseTile
@@ -331,6 +348,8 @@ struct LibraryRowList<Top: View>: View {
             RecentTile.open(shelf[index].id, inNewWindow: inNewWindow, in: model)
         case .delete(let index):
             delete([shelf[index].id])
+            let shelfIDs = shelf.map(\.id)
+            shelfCursor = selection.first.flatMap { shelfIDs.contains($0) ? $0 : nil }
         }
     }
 
@@ -347,7 +366,7 @@ struct LibraryRowList<Top: View>: View {
     }
 
     private func deleteSelection() {
-        delete(LibraryListItem.entries(in: selection, items: items))
+        delete(Set(LibraryRowsTarget.selectedEntries(selection, in: items, shelf: shelf).map(\.id)))
     }
 
     /// Several rows ask first, and the alert deletes the selection, so they become it.
@@ -356,7 +375,12 @@ struct LibraryRowList<Top: View>: View {
         case .none:
             break
         case .now:
-            selection.subtract(ids)
+            if selection.isDisjoint(with: ids) {
+                selection.subtract(ids)
+            } else {
+                let order = LibraryListItem.entryOrder(of: items, shelf: shelf.map(\.id))
+                selection = LibrarySelectionRules.nextAfterRemoving(ids, in: order).map { [$0] } ?? []
+            }
             model.deleteEntries(Array(ids))
         case .confirm:
             selection = ids
@@ -697,6 +721,7 @@ struct LibraryListAlerts: ViewModifier {
     @Binding var pendingBulkDelete: Bool
     @Binding var renamingEntry: LibraryEntry?
     @Binding var renameDraft: String
+    let entryOrder: () -> [LibraryEntry.ID]
 
     func body(content: Content) -> some View {
         content
@@ -725,7 +750,7 @@ struct LibraryListAlerts: ViewModifier {
 
     private func deleteSelection() {
         let targets = selection
-        selection.removeAll()
+        selection = LibrarySelectionRules.nextAfterRemoving(targets, in: entryOrder()).map { [$0] } ?? []
         model.deleteEntries(Array(targets))
     }
 

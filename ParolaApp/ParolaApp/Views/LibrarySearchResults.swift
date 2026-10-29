@@ -148,7 +148,8 @@ struct LibrarySearchResults: View {
             selection: $selection,
             pendingBulkDelete: $pendingBulkDelete,
             renamingEntry: $renamingEntry,
-            renameDraft: $renameDraft
+            renameDraft: $renameDraft,
+            entryOrder: { rows.map(\.id) }
         ))
     }
 

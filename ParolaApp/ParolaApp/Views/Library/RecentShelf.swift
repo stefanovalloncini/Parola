@@ -7,6 +7,7 @@ struct RecentShelf: View {
     let rows: [LibraryRowDisplay]
     @Binding var selection: Set<LibraryEntry.ID>
     let cursor: LibraryEntry.ID?
+    let listHasFocus: Bool
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
     let choose: (LibraryEntry.ID) -> Void
@@ -21,7 +22,7 @@ struct RecentShelf: View {
                     RecentTile(
                         row: row,
                         isSelected: selection.contains(row.id),
-                        hasFocus: cursor == row.id,
+                        hasFocus: cursor == row.id || (listHasFocus && selection.count > 1),
                         rename: rename,
                         delete: delete,
                         select: { choose(row.id) }
