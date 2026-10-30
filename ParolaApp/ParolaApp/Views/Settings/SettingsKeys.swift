@@ -140,6 +140,11 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         defaultsKeys(features: features).filter { !SettingKey.paneResetSurvivors.contains($0) } + SettingKey.dragSpots(resetBy: self)
     }
 
+    func sharesKeysWithAnotherPane(features: FeatureSet) -> Bool {
+        let mine = Set(resetKeys(features: features))
+        return SettingsPaneScope.allCases.contains { $0 != self && !mine.isDisjoint(with: $0.defaultsKeys(features: features)) }
+    }
+
     func searchKeywords(features: FeatureSet) -> [String] {
         guard self == .recordMeetings, RecordMeetingsPane.showsRecordingControls(features: features) else { return searchKeywords }
         return searchKeywords + Self.recordingControlsKeywords
@@ -190,8 +195,10 @@ struct ResetPaneButton: View {
                     } message: {
                         if scope == .ignoredSegments {
                             Text("Replaces your patterns with the suggested phrases.")
-                        } else {
+                        } else if scope.sharesKeysWithAnotherPane(features: model.features) {
                             Text("Clears the saved settings on this pane, including any of them shown on another pane too.")
+                        } else {
+                            Text("Clears the saved settings on this pane.")
                         }
                     }
                 }
