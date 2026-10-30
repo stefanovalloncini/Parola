@@ -28557,6 +28557,160 @@
           }
         }
       }
+    },
+    "Full transcription in progress · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione completa in corso · %@"
+          }
+        }
+      }
+    },
+    "Full transcription starts after the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione completa parte dopo la registrazione."
+          }
+        }
+      }
+    },
+    "Full transcription failed. The live transcript is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione completa non è riuscita. Resta quella in tempo reale."
+          }
+        }
+      }
+    },
+    "Updated with the full transcription": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiornata con la trascrizione completa"
+          }
+        }
+      }
+    },
+    "Kept your edits. Transcribe Again runs the full transcription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tue modifiche restano. Con Trascrivi di nuovo parte la trascrizione completa."
+          }
+        }
+      }
+    },
+    "Live Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione in tempo reale"
+          }
+        }
+      }
+    },
+    "Back to Live": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla diretta"
+          }
+        }
+      }
+    },
+    "Keep on Top": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni in primo piano"
+          }
+        }
+      }
+    },
+    "Copy Line": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia riga"
+          }
+        }
+      }
+    },
+    "Show Live Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la trascrizione in tempo reale"
+          }
+        }
+      }
+    },
+    "Hide Live Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi la trascrizione in tempo reale"
+          }
+        }
+      }
+    },
+    "Show in a Floating Panel": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra in un pannello mobile"
+          }
+        }
+      }
+    },
+    "Hide the Floating Panel": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi il pannello mobile"
+          }
+        }
+      }
+    },
+    "During a recording with a live transcript, it opens as the Live Transcript panel.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durante una registrazione con la trascrizione in tempo reale, si apre come pannello Trascrizione in tempo reale."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

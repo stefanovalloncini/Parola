@@ -779,6 +779,8 @@ final class ParolaAutomationServer {
             "category": .string(take.category.rawValue),
             "source": .string(take.source.rawValue),
             "isStreaming": .bool(take.isStreaming),
+            "hasLiveText": .bool(take.hasLiveText),
+            "liveBehind": .bool(take.liveBehind),
             "device": take.device.map { .string($0) } ?? .null,
             "progress": run.fraction.map { .double($0) } ?? .null,
             "stage": run.stage.map { .string(Self.stageName($0)) } ?? .null,
@@ -791,6 +793,14 @@ final class ParolaAutomationServer {
             "failure": take.failureMessage.map { .string($0) } ?? .null,
             "failedWhile": take.failedWhile.map { .string(Self.failedWhileName($0)) } ?? .null,
         ])
+    }
+
+    static func livePassReading(_ state: LivePassState) -> (name: String, fraction: Double?) {
+        switch state {
+        case .waiting: ("waiting", nil)
+        case .running(let fraction): ("running", fraction)
+        case .failed: ("failed", nil)
+        }
     }
 
     static func recordingStateName(_ state: RecordingSession.State) -> String {

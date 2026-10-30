@@ -279,7 +279,8 @@ struct RecordingControlsSection: View {
                     .axLeaf("\(pane).Toggle.ShowRecordingStatusItem")
             }
             SettingRow("Show a floating recording pill when Parola is in the background",
-                       description: "The time and a Stop button float over other apps. Drag the pill wherever you like.") {
+                       descriptionVerbatim: String(localized: "The time and a Stop button float over other apps. Drag the pill wherever you like.")
+                           + " " + String(localized: "During a recording with a live transcript, it opens as the Live Transcript panel.")) {
                 Toggle("", isOn: $model.showRecordingPill).labelsHidden()
                     .accessibilityLabel("Show a floating recording pill when Parola is in the background")
                     .axLeaf("\(pane).Toggle.ShowRecordingPill")

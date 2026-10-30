@@ -48,7 +48,7 @@ extension AppModel {
 
     func liveTextUnavailableReason(for model: String) -> String? {
         if liveTranscriberOverride != nil || MockStreamingTranscriberRegistry.shared.resolve() != nil { return nil }
-        if modelResidency.isInstalled(model) { return nil }
+        if mode == .normal, modelResidency.isInstalled(model) { return nil }
         return String(localized: "\(Self.modelLabel(model)) isn't on this Mac.")
     }
 
@@ -206,6 +206,18 @@ extension AppModel {
         let usable = finished && !live.failed && !live.droppedAudio && !live.segments.isEmpty
         evictLiveModelIfNeeded(live)
         return usable ? live.segments : nil
+    }
+
+    /// The take ended some way other than a live landing: its session stops without a wait and its words go.
+    func abandonLiveMeeting(_ live: LiveMeetingTake) {
+        live.starter?.cancel()
+        live.consumer?.cancel()
+        live.labels?.cancel()
+        live.labelQueue?.finish()
+        live.feed.detach()
+        let session = live.session
+        Task { await session?.cancel() }
+        releaseLiveMeeting(live)
     }
 
     func releaseLiveMeeting(_ live: LiveMeetingTake) {

@@ -62,7 +62,8 @@ final class RecordingPill {
         let running = model.takeIsRunning
         let enabled = model.showRecordingPill
         let held = failure.holds(model.recording, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
-        if Self.shouldShow(appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held) {
+        let panelShows = model.liveTranscriptPanelShown
+        if !panelShows, Self.shouldShow(appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held) {
             show(model)
         } else {
             hide()

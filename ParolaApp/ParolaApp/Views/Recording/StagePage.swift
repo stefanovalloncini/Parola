@@ -333,7 +333,20 @@ struct StageFacts: View {
                 }
                 if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming || take.hasLiveText) {
                     separator
-                    Text(verbatim: modeLine)
+                    if take.hasLiveText {
+                        Menu {
+                            Button(model.liveTranscriptPanelShown ? "Hide the Floating Panel" : "Show in a Floating Panel") {
+                                if model.liveTranscriptPanelShown { model.closeLiveTranscript() } else { model.showLiveTranscript() }
+                            }
+                        } label: {
+                            Text(verbatim: modeLine)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .axLeaf("Stage.Menu.LiveTranscript")
+                    } else {
+                        Text(verbatim: modeLine)
+                    }
                 }
             }
         }

@@ -172,6 +172,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case inspectorInsightsExpanded
     case lastFindQuery
     case recentFiles
+    case liveTranscriptPanelClosed
+    case liveTranscriptKeepOnTop
 }
 
 struct SettingDescriptor: Sendable {
@@ -415,6 +417,8 @@ extension SettingKey {
         case .shortcutsSidebarCollapsed: .owner(.noPane)
 
         case .recordingPillOrigin: .owner(.dragSpot(resetBy: nil))
+        case .liveTranscriptPanelClosed: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptPanelClosed) }
+        case .liveTranscriptKeepOnTop: .bool(true, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptKeepOnTop) }
         case .dictationHUDSpots: .owner(.dragSpot(resetBy: .dictation))
 
         case .inspectorDetailsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorDetailsExpanded) }

@@ -979,6 +979,28 @@ public actor LibraryStore {
         return transcript
     }
 
+    /// What a person can change in an entry, read from what is stored.
+    public func edits(of id: LibraryEntry.ID) async throws -> EntryEdits {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        return EntryEdits(try await decodedDocument(id: id, at: bundleURL))
+    }
+
+    /// Replaces the transcript only while the entry still holds exactly `expected`, so an edit that reached the store another way is never overwritten. False when something changed.
+    @discardableResult
+    public func replaceTranscript(
+        of id: LibraryEntry.ID, with transcript: Transcript, ifStill expected: EntryEdits
+    ) async throws -> Bool {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else { throw LibraryError.notFound(id) }
+        guard EntryEdits(try await decodedDocument(id: id, at: bundleURL)) == expected else { return false }
+        try await updateTranscript(transcript, for: id)
+        return true
+    }
+
     /// The decode happens off the actor, so mutations of one bundle queue here to apply in the order they were issued.
     private func beginMutation(of id: LibraryEntry.ID) async {
         guard mutationTurns[id] != nil else {

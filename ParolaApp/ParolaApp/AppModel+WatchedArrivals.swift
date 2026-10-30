@@ -292,7 +292,7 @@ extension AppModel {
     /// Starts the next watched file when the foreground is free: in the window when Parola is idle, out of sight otherwise.
     func pumpWatchedLane() {
         guard watchedLaneTask == nil, visibleArrivalID == nil, watchedLanePausedAt == nil, !foregroundIsHeld,
-              let next = nextWatchedArrival else { return }
+              livePassTask == nil, livePassQueue.isEmpty, let next = nextWatchedArrival else { return }
         let deadline = fileReadDeadline
         let checksLibrary = (duplicateImportPolicy.batchSkipsDuplicates || next.landingInterrupted)
             && watchedOptions(for: next).keepsTranscriptInLibrary
@@ -440,6 +440,8 @@ extension AppModel {
     /// A run, a batch or a take claimed the session: counted, so a paused lane knows a later let-go is news.
     func foregroundClaimedSession() {
         foregroundClaims &+= 1
+        preemptLivePass()
+        resolveWaitingLiveStopIntents()
         preemptWatchedLane()
     }
 

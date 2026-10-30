@@ -150,6 +150,7 @@ extension AppModel {
         retranscribeRequest = RetranscribeRequest(
             entryID: entryID, modelName: modelName, language: options.language
         )
+        dropLivePass(for: entryID, runningSteps: false)
         let runToken = nextFileRunToken()
         stopTakeRunForNewWork()
         cancelAndTrack(&fileTranscribeTask)

@@ -5,6 +5,7 @@ struct LiveParagraph: Identifiable, Equatable {
     let id: Int
     let speaker: String?
     var text: String
+    var start: Double = 0
 }
 
 /// A speaker's name inside a settled string, set apart in the speaker's colour.
@@ -60,7 +61,7 @@ enum LiveParagraphs {
             let pause = TranscriptParagraphs.breaksParagraph(after: lastEnd, start: segment.start)
             lastEnd = segment.end
             if paragraphs.isEmpty || pause || speakerChanged {
-                paragraphs.append(LiveParagraph(id: segment.id, speaker: speaker, text: body))
+                paragraphs.append(LiveParagraph(id: segment.id, speaker: speaker, text: body, start: Double(segment.start)))
             } else {
                 paragraphs[paragraphs.count - 1].text += " " + body
             }

@@ -262,6 +262,7 @@ extension AppModel {
             guard !foregroundIsHeld else { return }
             drainDeferredArrivals()
             if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt { resumeWatchedLane() }
+            pumpLivePasses()
             pumpWatchedLane()
         }
     }

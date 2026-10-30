@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let dockBadge = DockBadge()
     private let recordingStatusItem = RecordingStatusItem()
     private let recordingPill = RecordingPill()
+    private let liveTranscriptPanel = LiveTranscriptPanel()
     private let takeAnnouncer = TakeAnnouncer()
     private let playbackKeys = PlaybackKeyMonitor()
     private lazy var notificationCenter = SystemNotificationCenter()
@@ -46,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recordingStatusItem.extra = menuBar
         recordingStatusItem.bind(model)
         recordingPill.bind(model, appActive: NSApp.isActive)
+        liveTranscriptPanel.bind(model, appActive: NSApp.isActive)
         takeAnnouncer.bind(model)
         playbackKeys.bind(model)
         model.activationPolicyApplier = { NSApp.setActivationPolicy($0) }
@@ -279,11 +281,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidResignActive(_ notification: Notification) {
         model?.handleAppResignedActive()
         recordingPill.appActiveChanged(false)
+        liveTranscriptPanel.appActiveChanged(false)
         model?.meetingNotifier?.windowLostSight()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
         recordingPill.appActiveChanged(true)
+        liveTranscriptPanel.appActiveChanged(true)
         model?.finishedNotifier?.withdraw()
         recordingStatusItem.appBecameActive()
         dockBadge.appBecameActive()

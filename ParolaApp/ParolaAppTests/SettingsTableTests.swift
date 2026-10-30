@@ -31,6 +31,7 @@ struct SettingsTableTests {
         "appTheme", "monospacedTimestamps", "serifTranscript", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
+        "meetingLiveTranscript",
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
@@ -41,7 +42,7 @@ struct SettingsTableTests {
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
-        "liveCaptionsTranslateTarget", "liveCaptionsSource",
+        "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "correctionRules",
         "translate", "translationSideBySide",
         "readAloudVoices", "readAloudRate",
@@ -64,11 +65,13 @@ struct SettingsTableTests {
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop",
     ]
 
     private static let neverExported: Set<String> = [
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop",
     ]
 
     private static let keptOutsideTheTable = [
@@ -85,7 +88,10 @@ struct SettingsTableTests {
         ],
         .customization: ["appTheme", "monospacedTimestamps", "serifTranscript", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON"],
         .watchedFolders: ["watchedFolders"],
-        .recordMeetings: ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone"],
+        .recordMeetings: [
+            "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
+            "meetingLiveTranscript", "liveTextModel",
+        ],
         .shortcuts: [
             "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
             "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
@@ -97,7 +103,7 @@ struct SettingsTableTests {
             "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
             "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         ],
-        .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveCaptions.fontSize", "liveCaptions.opacity"],
+        .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
@@ -170,7 +176,8 @@ struct SettingsTableTests {
         "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
         "duplicateImportPolicy", "libraryGroupsByDate",
-        "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "readAloudRate", "readAloudVoices",
+        "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
     ]
 
@@ -187,7 +194,7 @@ struct SettingsTableTests {
         let meetingsOnly = FeatureSet(enabled: [.meetings])
         #expect(
             SettingsPaneScope.recordMeetings.defaultsKeys(features: meetingsOnly)
-                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "showRecordingStatusItem", "showRecordingPill"]
+                == ["meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel", "showRecordingStatusItem", "showRecordingPill"]
         )
         #expect(UnscopedSettingsKeys.all == Self.unscopedKeys)
         #expect(UnscopedSettingsKeys.dragSpots == Self.dragSpotKeys)
@@ -195,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 129)
-        #expect(expected.count == 123)
+        #expect(Self.tableKeys.count == 133)
+        #expect(expected.count == 125)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -233,6 +240,7 @@ struct SettingsTableTests {
             "meetingAutoStop": .bool(false),
             "meetingCaptureAppOnly": .bool(false),
             "meetingRecordsMicrophone": .bool(true),
+            "meetingLiveTranscript": .bool(true),
             "micHotkeyEnabled": .bool(false),
             "micHotkeyKeyCode": .int(15),
             "micHotkeyModifiers": .int(786721),
@@ -267,6 +275,9 @@ struct SettingsTableTests {
             "showRecordingPill": .bool(true),
             "liveCaptionsTranslateTarget": .string(""),
             "liveCaptionsSource": .string("microphone"),
+            "liveTextModel": .string(""),
+            "liveTranscriptPanelClosed": .bool(false),
+            "liveTranscriptKeepOnTop": .bool(true),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),
             "readAloudRate": .double(1),

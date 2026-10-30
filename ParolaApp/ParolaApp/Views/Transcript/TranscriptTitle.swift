@@ -66,6 +66,7 @@ struct TranscriptTitleHeading: View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             title(parts.name)
             metaLine(state: parts.state)
+            if let entryID = model.selectedEntryID { LivePassLine(entryID: entryID) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Layout.transcriptTop)

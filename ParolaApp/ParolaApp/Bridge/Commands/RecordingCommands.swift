@@ -161,6 +161,60 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "getLiveTranscript",
+                area: .recording,
+                summary: "The live transcript of the take recording now: its lines with their speakers, the unsettled tail, whether it is behind, and the full passes waiting or running.",
+                kind: .sync,
+                handler: { _, ctx in
+                    let model = ctx.model
+                    var lines: [AutomationValue] = []
+                    for segment in model.liveSegments {
+                        let speaker: AutomationValue = segment.speaker.map { AutomationValue.string($0) } ?? .null
+                        lines.append(.object([
+                            "id": .int(segment.id),
+                            "speaker": speaker,
+                            "text": .string(segment.text),
+                            "start": .double(Double(segment.start)),
+                            "end": .double(Double(segment.end)),
+                        ]))
+                    }
+                    var passes: [AutomationValue] = []
+                    for (id, state) in model.livePassStates {
+                        let reading = Self.livePassReading(state)
+                        let fraction: AutomationValue = reading.fraction.map { AutomationValue.double($0) } ?? .null
+                        passes.append(.object([
+                            "entryID": .string(id),
+                            "state": .string(reading.name),
+                            "fraction": fraction,
+                        ]))
+                    }
+                    return .object([
+                        "lines": .array(lines),
+                        "partial": .string(model.livePartialText),
+                        "behind": .bool(model.recording?.liveBehind ?? false),
+                        "panelShown": .bool(model.liveTranscriptPanelShown),
+                        "passes": .array(passes),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "setLiveTranscriptPanel",
+                area: .recording,
+                summary: "Shows or hides the floating Live Transcript panel of the take recording now; the panel only exists for a take with live text.",
+                kind: .mutating,
+                args: [.init(name: "on", kind: .boolean, required: true, summary: "True to show the panel, false to hide it")],
+                handler: { args, ctx in
+                    let on = try args.bool("on")
+                    guard ctx.model.liveTranscriptTakeIsOn else {
+                        throw AutomationError.precondition("no take with a live transcript is recording")
+                    }
+                    if on { ctx.model.showLiveTranscript() } else { ctx.model.closeLiveTranscript() }
+                    return .object(["requested": .bool(on)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "setLiveCaptionsSource",
                 area: .recording,
                 summary: "Chooses what live captions listen to; a running session restarts on it and keeps its lines.",

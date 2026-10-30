@@ -298,6 +298,24 @@ final class AppModel {
     }
     @ObservationIgnored var takeEndSettle: Duration = .seconds(1)
     @ObservationIgnored var liveMeeting: LiveMeetingTake?
+    /// The floating Live Transcript panel is on screen.
+    var liveTranscriptPanelShown = false
+    /// Opened from a menu or a button: it stays up whichever app is in front, until it is closed or the take ends.
+    var liveTranscriptOpenedByHand = false
+    /// The user closed the panel before, so the pill shows instead until they open it again.
+    var liveTranscriptPanelClosed: Bool = SettingKey.liveTranscriptPanelClosed.defaultBool {
+        didSet { defaults.set(liveTranscriptPanelClosed, for: .liveTranscriptPanelClosed) }
+    }
+    var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
+        didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
+    }
+    /// Where each take's full pass stands, by entry; a pass leaves when it replaces the live transcript or is dropped.
+    var livePassStates: [LibraryEntry.ID: LivePassState] = [:]
+    /// Passes waiting for the session, newest first, ahead of the watched lane; they live in memory only.
+    @ObservationIgnored var livePassQueue: [LivePass] = []
+    @ObservationIgnored var runningLivePass: LivePass?
+    @ObservationIgnored var livePassTask: Task<Void, Never>?
+    @ObservationIgnored var livePassRun = 0
     /// Test seam: when set, stands in for the live session a Mac take starts over its feed.
     @ObservationIgnored var liveTranscriberOverride: (@MainActor (LiveTakeFeed) -> any StreamingTranscriber)?
     /// Test seam: when set, stands in for the capture a take records to a file, so a test decides when it comes up and what it meters.
@@ -369,7 +387,7 @@ final class AppModel {
         }
     }
     /// The take transcribing or just transcribed. Matched by file, so a stale one names nothing.
-    private(set) var recordedTake: RecordedTake?
+    var recordedTake: RecordedTake?
     /// The take's title field has the keyboard, so Esc edits the title instead of cancelling a take that is still starting.
     var takeTitleHasFocus = false
     /// The Stage's facts line is too narrow for the category menu, so the toolbar holds the category instead.
@@ -401,7 +419,11 @@ final class AppModel {
     private(set) var savingTakesBeforeQuit = false
     /// A quit already winding the takes down; the app delegate answers any other quit with a no.
     @ObservationIgnored var quitPending = false {
-        didSet { if quitPending { cancelRecordingCountdown() } }
+        didSet {
+            guard quitPending else { return }
+            cancelRecordingCountdown()
+            dropAllLivePasses()
+        }
     }
     /// How long a quit waits, on the model's clock, for its takes to reach the library.
     @ObservationIgnored var quitSaveLimit: Duration = .seconds(30)
@@ -1413,6 +1435,8 @@ final class AppModel {
         self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
+        self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
+        self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.liveTextModelRaw = defaults.string(.liveTextModel)
         self.subtitleFPS = defaults.double(.subtitleFPS)
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
@@ -5397,6 +5421,8 @@ final class AppModel {
         let take = activeTake
         let mic = detachMicTrackAtStop(of: take?.id, macMeter: (source as? any LiveAudioSource)?.levelMeter)
         let unheard = takeIsUnheard
+        let live = beginLiveMeetingStop(of: take?.id)
+        let stopOptions = currentOptions
         liveSource = nil
         activeTake = nil
         finishSession(of: take)
@@ -5419,6 +5445,7 @@ final class AppModel {
                 clearTakeReadouts(of: take?.id)
                 if unheard, await Self.holdsNoAudio(url) {
                     releaseStoppedMicTrack(micFile)
+                    live.map(abandonLiveMeeting)
                     endUnheardTake(url, recovery: recovery, take: take?.id)
                     return
                 }
@@ -5426,11 +5453,24 @@ final class AppModel {
                     micFile, into: url, take: take, recovery: recovery, wantsEngineInput: engineNeedsMonoMix(), trimsOverrun: true
                 )
                 if folded.stopped { return }
+                if let live {
+                    if let segments = await finishLiveMeeting(live) {
+                        await landLiveTake(
+                            live, segments: segments, url: folded.audio, engineInput: folded.engineInput, title: title,
+                            source: takeSource, category: category, recovery: recovery, take: take?.id, annotations: given,
+                            options: stopOptions
+                        )
+                        return
+                    }
+                    releaseLiveMeeting(live)
+                    updateSession(of: take?.id) { $0.hasLiveText = false }
+                }
                 await transcribeRecordedTake(
                     url: folded.audio, engineInput: folded.engineInput, title: title, source: takeSource, category: category,
                     replacing: recovery, take: take?.id, annotations: given
                 )
             } catch let cut as CaptureInterrupted {
+                live.map(abandonLiveMeeting)
                 let micFile = await finishMicTrack(mic)
                 clearTakeReadouts(of: take?.id)
                 liveRecordingAudioURL = nil
@@ -5442,6 +5482,7 @@ final class AppModel {
                 )
             } catch {
                 // The Mac file stays for the sweep, and the microphone file beside it, named to pair with it.
+                live.map(abandonLiveMeeting)
                 _ = await finishMicTrack(mic)
                 liveCompanionAudioURL = nil
                 clearTakeReadouts(of: take?.id)
@@ -5662,21 +5703,10 @@ final class AppModel {
         do {
             // A take stopped before its run began, by a quit say, goes straight to its save.
             try Task.checkCancellation()
-            var meeting = engineInput != nil
-            if !meeting { meeting = await isMeetingStereo(url, source: source) }
-            if meeting, engineFile == nil, engineNeedsMonoMix() { engineFile = try await meetingEngineInput(for: url) }
             let handlers = take.map { makeTakeHandlers(run: run, takeID: $0) } ?? TranscribeHandlers()
-            modelResidency.sessionRunBegan()
-            defer { modelResidency.sessionRunEnded() }
-            let result = try await session.transcribe(
-                source: FileAudioSource(url: engineFile ?? url),
-                options: meeting ? meetingOptions(currentOptions, stereo: url) : currentOptions,
-                partialHandler: handlers.onPartial,
-                progressHandler: handlers.onProgress,
-                stageHandler: handlers.onStage
+            let processed = try await transcribeTakeAudio(
+                url: url, engineFile: &engineFile, source: source, options: currentOptions, handlers: handlers
             )
-            var processed = await postProcessDetached(result)
-            if meeting { processed.sourceURL = url }
             // A run stopped after its words were ready keeps them, out of the way of whatever stopped it.
             guard !Task.isCancelled else {
                 saveTake(
@@ -5847,12 +5877,12 @@ final class AppModel {
     }
 
     /// A model download from Settings keeps the phase for its bar; the transcript page shows past it.
-    private func readyForLandedTake() {
+    func readyForLandedTake() {
         if case .downloadingModel = phase, downloadTask != nil { return }
         phase = .ready
     }
 
-    private func showLandedTake() {
+    func showLandedTake() {
         let fromStage = route == .recording
         route = .transcript
         routeLandsTake = fromStage
@@ -5920,7 +5950,7 @@ final class AppModel {
                 }
             }
             self?.updateSession(of: take) { $0.land(entryID: entry?.id) }
-            if kind == .recording, take != nil, let entry {
+            if kind == .recording || kind == .liveTake || kind == .backgroundLiveTake, take != nil, let entry {
                 self?.takeSavedNotice = TakeSavedNotice(
                     entryID: entry.id, title: LibraryEntryDisplay.title(for: entry), category: category,
                     folderName: self?.folderLeafName(of: entry)

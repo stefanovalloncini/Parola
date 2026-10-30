@@ -164,6 +164,18 @@ struct LandingPolicyTests {
                 selection: .none, sound: true, card: true, summary: .always,
                 export: .rules, autoSend: true, recents: false, announces: true
             ),
+            .liveTake: LandingPolicy(
+                selection: .unlessNavigated, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            ),
+            .backgroundLiveTake: LandingPolicy(
+                selection: .none, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            ),
+            .livePass: LandingPolicy(
+                selection: .keep, sound: true, card: true, summary: .whenSelected,
+                export: .rules, autoSend: true, recents: false
+            ),
         ]
         #expect(Set(expected.keys) == Set(RunLanding.Kind.allCases))
         for kind in RunLanding.Kind.allCases {

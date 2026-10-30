@@ -216,6 +216,11 @@ struct RecordingCommands: View {
         }
         .disabled(!menu.canDiscard)
         .axLeaf("Menu.Recording.Discard")
+        Button(model.liveTranscriptPanelShown ? "Hide Live Transcript" : "Show Live Transcript") {
+            if model.liveTranscriptPanelShown { model.closeLiveTranscript() } else { model.showLiveTranscript() }
+        }
+        .disabled(!model.liveTranscriptTakeIsOn)
+        .axLeaf("Menu.Recording.LiveTranscript")
         Divider()
         Button("Show Recording") {
             TakeRemote.showParola(model) { model.showMainWindow { openWindow(id: MainWindowScene.id) } }

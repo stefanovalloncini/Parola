@@ -2,6 +2,9 @@ import Foundation
 import os
 import ParolaCore
 
+/// A full pass found the entry changed since its live landing and left it alone.
+struct LivePassEditedEntry: Error {}
+
 /// A finished run on its way into the library. Every run lands through `AppModel.land(_:)`.
 struct RunLanding {
     enum Kind: CaseIterable, Sendable {
@@ -25,6 +28,12 @@ struct RunLanding {
         case backgroundTake
         /// A file or link run that finished after the user opened something else or went to another page: a toast instead of the screen.
         case backgroundRun
+        /// A take's live transcript, watched on its Stage: it opens in place, and the steps wait for the full pass.
+        case liveTake
+        /// A take's live transcript landing while another page showed.
+        case backgroundLiveTake
+        /// A take's full pass replacing its live transcript, then the steps the take owes.
+        case livePass
     }
 
     let kind: Kind
@@ -48,6 +57,8 @@ struct RunLanding {
     var clearingNotes: [String: String] = [:]
     /// The options of the watched folder a `.arrival` or `.backgroundArrival` file came from.
     var watchedOptions: WatchedFolderOptions?
+    /// What a `.livePass` replaces only while the entry still holds it.
+    var expecting: EntryEdits?
 
     var policy: LandingPolicy { kind.policy }
 
@@ -60,6 +71,10 @@ struct RunLanding {
 
     static func rerun(of entryID: LibraryEntry.ID, transcript: Transcript, clearingNotes: [String: String]) -> RunLanding {
         RunLanding(kind: .rerun, transcript: transcript, rerunEntryID: entryID, clearingNotes: clearingNotes)
+    }
+
+    static func livePass(of entryID: LibraryEntry.ID, transcript: Transcript, expecting: EntryEdits) -> RunLanding {
+        RunLanding(kind: .livePass, transcript: transcript, rerunEntryID: entryID, expecting: expecting)
     }
 }
 
@@ -158,6 +173,21 @@ extension RunLanding.Kind {
                 selection: .none, sound: false, card: true, summary: .always,
                 export: .rules, autoSend: true, recents: false, announces: true
             )
+        case .liveTake:
+            LandingPolicy(
+                selection: .unlessNavigated, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            )
+        case .backgroundLiveTake:
+            LandingPolicy(
+                selection: .none, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            )
+        case .livePass:
+            LandingPolicy(
+                selection: .keep, sound: true, card: true, summary: .whenSelected,
+                export: .rules, autoSend: true, recents: false
+            )
         case .backgroundTake, .backgroundRun:
             LandingPolicy(
                 selection: .none, sound: true, card: true, summary: .always,
@@ -179,6 +209,21 @@ extension AppModel {
         let navigation = loadEntryGeneration
         let sidecars = policy.export == .batchPresets ? writeBatchSidecars(landing) : nil
         let saving = saveLanding(landing, navigation: navigation)
+        startLandingSteps(after: saving, landing, navigation: navigation, sidecars: sidecars)
+        return saving
+    }
+
+    /// The steps of a landing for an entry that is already saved: a take whose full pass failed, was dropped or never ran.
+    func runLandingSteps(for entry: LibraryEntry, landing: RunLanding) {
+        startLandingSteps(
+            after: Task { entry }, landing, navigation: loadEntryGeneration, sidecars: nil
+        )
+    }
+
+    private func startLandingSteps(
+        after saving: Task<LibraryEntry, any Error>, _ landing: RunLanding, navigation: Int, sidecars: Task<Void, Never>?
+    ) {
+        let policy = landing.policy
         landingSteps = Task { [weak self] in
             let entry = try? await saving.value
             guard let self else { return }
@@ -197,7 +242,6 @@ extension AppModel {
             await recording?.value
             await sidecars?.value
         }
-        return saving
     }
 
     /// Waits for every step of the last landing, exports and delivery included.
@@ -242,7 +286,13 @@ extension AppModel {
         let transcript = landing.transcript
         return Task { [weak self, library] in
             do {
-                try await library.updateTranscript(transcript, for: entryID)
+                if let expected = landing.expecting {
+                    guard try await library.replaceTranscript(of: entryID, with: transcript, ifStill: expected) else {
+                        throw LivePassEditedEntry()
+                    }
+                } else {
+                    try await library.updateTranscript(transcript, for: entryID)
+                }
                 try await library.setTranscriptionDetails(
                     modelName: transcript.modelName, language: transcript.language, for: entryID
                 )
@@ -259,6 +309,8 @@ extension AppModel {
                 }
                 self?.place(entry, landing, navigation: 0)
                 return entry
+            } catch is LivePassEditedEntry {
+                throw LivePassEditedEntry()
             } catch {
                 self?.reportLandingFailure(landing, error)
                 throw error
@@ -318,7 +370,7 @@ extension AppModel {
         _ landing: RunLanding, reason: String, bundle: Bundle = .main
     ) -> String {
         switch landing.kind {
-        case .rerun, .retriedTake:
+        case .rerun, .retriedTake, .livePass:
             return String(localized: "The transcript ran again, but Parola couldn't save the result. \(reason)", bundle: bundle)
         case .batchJob, .backgroundArrival, .backgroundTake, .backgroundRun:
             // A take goes by its title, its file being a working copy with a made-up name; a link goes by its video's.
