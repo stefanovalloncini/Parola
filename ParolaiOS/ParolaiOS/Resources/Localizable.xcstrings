@@ -3625,7 +3625,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non raggiunge %@. %@"
+            "value": "Parola non è riuscita a raggiungere %@. %@"
           }
         }
       }
@@ -3636,7 +3636,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non raggiunge %@. Scegli di nuovo la cartella in Impostazioni › Invia a."
+            "value": "Parola non è riuscita a raggiungere %@. Scegli di nuovo la cartella in Impostazioni › Invia a."
           }
         }
       }
@@ -4175,7 +4175,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'operazione non può essere annullata."
+            "value": "Non si può annullare."
           }
         }
       }
@@ -4747,7 +4747,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I sottotitoli live richiedono l’accesso al microfono. Apri Impostazioni e attivalo per Parola."
+            "value": "I sottotitoli live hanno bisogno dell'accesso al microfono. Apri Impostazioni e attivalo per Parola."
           }
         }
       }
@@ -4769,7 +4769,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Serve l’accesso al microfono"
+            "value": "Serve l'accesso al microfono"
           }
         }
       }
@@ -5033,7 +5033,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qualcosa è andato storto all’avvio dei sottotitoli live. Riprova tra un attimo."
+            "value": "Qualcosa è andato storto all'avvio dei sottotitoli live. Riprova tra un attimo."
           }
         }
       }
@@ -5110,7 +5110,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La sessione è terminata prima che venisse elaborato l’audio."
+            "value": "La sessione è terminata prima di elaborare qualsiasi audio."
           }
         }
       }
@@ -5143,7 +5143,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le trascrizioni vengono eliminate definitivamente %lld giorni dopo la cancellazione."
+            "value": "Le trascrizioni eliminate vengono cancellate per sempre dopo %lld giorni."
           }
         }
       }
