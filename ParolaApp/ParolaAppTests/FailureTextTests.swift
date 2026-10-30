@@ -84,7 +84,7 @@ struct FailureTextTests {
     func deliveryErrors() throws {
         let it = try bundle("it")
         #expect(FailureText.message(for: DeliveryError.vaultUnavailable("Vault", "/Volumes/Note"), bundle: it)
-            == "Parola non raggiunge /Volumes/Note. Scegli di nuovo la cartella in Impostazioni › Invia a.")
+            == "Parola non è riuscita a raggiungere /Volumes/Note. Scegli di nuovo la cartella in Impostazioni › Invia a.")
         #expect(FailureText.message(for: DeliveryError.writeFailed("/Volumes/Note", "Disco pieno."), bundle: it)
             == "Parola non è riuscita a scrivere in /Volumes/Note. Disco pieno.")
         #expect(FailureText.message(for: DeliveryPayloadError.entryGone("x"), bundle: it)
@@ -101,7 +101,7 @@ struct FailureTextTests {
         #expect(FailureText.message(for: DeliveryError.httpStatus("Zap", 503, ""), bundle: it) == "Zap ha risposto HTTP 503.")
         #expect(FailureText.message(for: DeliveryError.httpStatus("Notion", 400, "Bad block."), bundle: it) == "Notion ha risposto HTTP 400. Bad block.")
         #expect(FailureText.message(for: DeliveryError.networkFailed("example.com", .offline), bundle: it)
-            == "Parola non raggiunge example.com. Non c'è connessione a internet.")
+            == "Parola non è riuscita a raggiungere example.com. Non c'è connessione a internet.")
         #expect(FailureText.message(for: DeliveryError.invalidSetup("Zap", .address(.empty)), bundle: it)
             == "Zap non è configurato correttamente. Inserisci l'indirizzo del webhook.")
         #expect(FailureText.message(for: .rejected("Zap", .httpStatus("Zap", 401, "")), bundle: it) == "Zap ha risposto HTTP 401.")

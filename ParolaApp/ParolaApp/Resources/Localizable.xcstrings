@@ -4486,7 +4486,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'esportazione automatica non raggiunge la sua cartella. Sceglila di nuovo in Impostazioni › Esportazione automatica."
+            "value": "L'esportazione automatica non è riuscita a raggiungere la sua cartella. Sceglila di nuovo in Impostazioni › Esportazione automatica."
           }
         }
       }
@@ -5777,7 +5777,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non raggiunge %@. %@"
+            "value": "Parola non è riuscita a raggiungere %@. %@"
           }
         }
       }
@@ -14923,7 +14923,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non raggiunge %@. Scegli di nuovo la cartella in Impostazioni › Invia a."
+            "value": "Parola non è riuscita a raggiungere %@. Scegli di nuovo la cartella in Impostazioni › Invia a."
           }
         }
       }
