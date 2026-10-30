@@ -18,6 +18,15 @@ extension AppModel {
         liveTranscriptOpenedByHand = true
     }
 
+    func toggleLiveTranscript() {
+        if liveTranscriptPanelShown { closeLiveTranscript() } else { showLiveTranscript() }
+    }
+
+    /// A take that landed while its panel was up: the panel stays and says where the take went, until that notice goes.
+    var liveTranscriptShowsSaved: Bool {
+        !liveTranscriptTakeIsOn && liveTranscriptPanelShown && takeSavedNotice != nil
+    }
+
     /// The close button and Hide Live Transcript: the pill takes over, and the next take remembers it.
     func closeLiveTranscript() {
         liveTranscriptOpenedByHand = false

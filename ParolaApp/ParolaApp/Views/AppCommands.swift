@@ -217,9 +217,7 @@ struct RecordingCommands: View {
         }
         .disabled(!menu.canDiscard)
         .axLeaf("Menu.Recording.Discard")
-        Button(model.liveTranscriptPanelShown ? "Hide Live Transcript" : "Show Live Transcript") {
-            if model.liveTranscriptPanelShown { model.closeLiveTranscript() } else { model.showLiveTranscript() }
-        }
+        Button(model.liveTranscriptPanelShown ? "Hide Live Transcript" : "Show Live Transcript") { model.toggleLiveTranscript() }
         .disabled(!model.liveTranscriptTakeIsOn)
         .axLeaf("Menu.Recording.LiveTranscript")
         Divider()

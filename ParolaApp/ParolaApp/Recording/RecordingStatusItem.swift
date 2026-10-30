@@ -61,18 +61,25 @@ final class RecordingStatusItem: NSObject {
     }
 
     /// Pause, Mark and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola.
-    nonisolated static func controls(for take: RecordingSession, bundle: Bundle = .main) -> [Control] {
+    nonisolated static func controls(
+        for take: RecordingSession, liveTranscriptShown: Bool? = nil, bundle: Bundle = .main
+    ) -> [Control] {
         let showParola = showParolaControl(bundle: bundle)
         if case .failed = take.state { return [showParola] }
         let canEnd = TakeRemote.canEnd(take)
         let pause = take.isPaused ? String(localized: "Resume", bundle: bundle) : String(localized: "Pause", bundle: bundle)
-        return [
+        var controls = [
             Control(title: TakeRemote.endTitle(for: take, bundle: bundle), isEnabled: canEnd, action: take.isArming ? #selector(cancel) : #selector(stop)),
             Control(title: pause, isEnabled: take.isCapturing, action: #selector(togglePause)),
             Control(title: String(localized: "Add Marker", bundle: bundle), isEnabled: take.isCapturing, action: #selector(addMarker)),
             Control(title: String(localized: "Discard…", bundle: bundle), isEnabled: TakeRemote.canDiscard(take), action: #selector(discard)),
-            showParola,
         ]
+        if let liveTranscriptShown {
+            let title = liveTranscriptShown
+                ? String(localized: "Hide Live Transcript", bundle: bundle) : String(localized: "Show Live Transcript", bundle: bundle)
+            controls.append(Control(title: title, isEnabled: true, action: #selector(toggleLiveTranscript)))
+        }
+        return controls + [showParola]
     }
 
     /// A call that ended puts "Call ended", or the seconds left, then Finish Recording and Keep Recording ahead of the usual controls.
@@ -147,7 +154,7 @@ final class RecordingStatusItem: NSObject {
     /// A warning the Stage would show is the menu's first line, and VoiceOver hears it after the take's status; a take that ended without a Stop says why there instead.
     nonisolated static func face(
         for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
-        callEnd: CallEndPrompt? = nil, bundle: Bundle = .main
+        callEnd: CallEndPrompt? = nil, liveTranscriptShown: Bool? = nil, bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -166,7 +173,7 @@ final class RecordingStatusItem: NSObject {
                 lamp: TakeRemote.lamp(for: take),
                 callEnded: true,
                 spoken: status + ". " + line,
-                controls: callEndControls(bundle: bundle) + controls(for: take, bundle: bundle),
+                controls: callEndControls(bundle: bundle) + controls(for: take, liveTranscriptShown: liveTranscriptShown, bundle: bundle),
                 notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line
             )
         }
@@ -174,7 +181,7 @@ final class RecordingStatusItem: NSObject {
             clock: TakeRemote.clock(for: take, now: now),
             lamp: TakeRemote.lamp(for: take),
             spoken: warning.map { status + ". " + $0 } ?? status,
-            controls: controls(for: take, bundle: bundle),
+            controls: controls(for: take, liveTranscriptShown: liveTranscriptShown, bundle: bundle),
             notice: warning
         )
     }
@@ -182,7 +189,11 @@ final class RecordingStatusItem: NSObject {
     private func show(_ take: RecordingSession, now: Date, inExtra: Bool) {
         let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
         let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
-        let face = Self.face(for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd)
+        let liveTranscriptShown = model?.liveTranscriptTakeIsOn == true ? model?.liveTranscriptPanelShown : nil
+        let face = Self.face(
+            for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd,
+            liveTranscriptShown: liveTranscriptShown
+        )
         if inExtra {
             if dropOwnItem() { self.face = nil }
             guard face != self.face else { return }
@@ -293,6 +304,10 @@ final class RecordingStatusItem: NSObject {
     @objc private func discard() {
         guard let model else { return }
         Task { await TakeRemote.discard(model, confirm: { await TakeRemote.askToDiscard(model) }) }
+    }
+
+    @objc private func toggleLiveTranscript() {
+        model?.toggleLiveTranscript()
     }
 
     @objc private func showParola() {

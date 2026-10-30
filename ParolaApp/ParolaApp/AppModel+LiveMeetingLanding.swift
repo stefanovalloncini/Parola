@@ -68,7 +68,7 @@ extension AppModel {
     }
 
     /// Once the landing's save and Me assignment are in: what the entry holds is the snapshot an edit is measured against.
-    private func scheduleLivePass(for entry: LibraryEntry, pass: LivePass) {
+    func scheduleLivePass(for entry: LibraryEntry, pass: LivePass) {
         Task { @MainActor [weak self] in
             guard let self else { return }
             var pass = pass

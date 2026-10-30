@@ -16,10 +16,12 @@ struct LiveTranscriptPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if isOnScreen, let take = model.recording {
+            if isOnScreen, let take = model.recording, model.liveTranscriptTakeIsOn {
                 LiveTranscriptHeader(model: model, take: take, ticks: take.state == .recording)
                 Divider()
                 transcript(take)
+            } else if isOnScreen, let notice = model.takeSavedNotice {
+                LiveTranscriptSaved(model: model, notice: notice)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -123,6 +125,43 @@ struct LiveTranscriptPanelView: View {
     private func copyAll() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(model.liveTranscriptPlainText(), forType: .string)
+    }
+}
+
+/// Where the take went, in place of the words, for as long as the saved-take notice lasts.
+private struct LiveTranscriptSaved: View {
+    let model: AppModel
+    let notice: TakeSavedNotice
+
+    var body: some View {
+        VStack(spacing: DS.Spacing.regular) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 28))
+                .foregroundStyle(DS.Color.successText)
+            Text(verbatim: TakeSavedToast.message(title: notice.title, category: notice.category, folder: notice.folderName))
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .multilineTextAlignment(.center)
+            HStack(spacing: DS.Spacing.small) {
+                Button("Open") {
+                    model.bringMainWindowForward()
+                    if model.libraryEntry(id: notice.entryID) != nil { _ = model.loadEntry(notice.entryID) } else { model.goHome() }
+                    model.dismissTakeSaved()
+                }
+                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .axLeaf("Button.Open")
+                Button("Copy") { Task { await model.copySavedTake(notice.entryID) } }
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .help("Copy Transcript")
+                    .axLeaf("Button.Copy")
+            }
+        }
+        .padding(DS.Spacing.large)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(WindowShownReader { if $0 { model.takeSavedCameOnScreen() } }.id(notice.id))
+        .onHover { model.holdTakeSaved($0) }
+        .onDisappear { model.holdTakeSaved(false) }
+        .axBranch("LiveTranscriptSaved")
     }
 }
 

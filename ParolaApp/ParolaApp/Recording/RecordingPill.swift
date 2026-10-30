@@ -272,6 +272,10 @@ struct RecordingPillFace: View {
             )
             .padding(.leading, DS.Spacing.regular - 2)
             HStack(spacing: DS.Spacing.tight) {
+                if revealsPause, model.liveTranscriptTakeIsOn {
+                    expandCircle
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
                 if revealsPause, take.isCapturing {
                     pauseCircle(take)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -280,6 +284,19 @@ struct RecordingPillFace: View {
             }
             .padding(.leading, DS.Spacing.regular - 2)
         }
+    }
+
+    private var expandCircle: some View {
+        Button { model.showLiveTranscript() } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(DS.Color.primaryText)
+                .frame(width: DS.Floating.control, height: DS.Floating.control)
+        }
+        .buttonStyle(PillCircleStyle())
+        .help("Show Live Transcript")
+        .accessibilityLabel("Show Live Transcript")
+        .axLeaf("Button.ShowLiveTranscript")
     }
 
     private func pauseCircle(_ take: RecordingSession) -> some View {

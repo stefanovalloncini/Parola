@@ -161,6 +161,32 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a take whose mic track is still unfolded keeps its live text and runs no pass")
+        func unfoldedMicTrackRunsNoPass() async throws {
+            let model = makeModel()
+            let live = Transcript(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "live words")], language: "en", modelName: "stub"
+            )
+            let entry = try await model.library.add(transcript: live, audioSource: nil, category: .meeting)
+            model.micTrackRecords[entry.id] = MicTrackRecord(
+                generation: 0, mic: StoppedMicTrack(file: URL(fileURLWithPath: "/tmp/unfolded-mic.wav"), offset: 0)
+            )
+            let pass = LivePass(
+                entryID: entry.id, options: TranscriptionOptions(model: "openai_whisper-tiny"), snapshot: EntryEdits(),
+                live: live, source: .systemAudio, category: .meeting, title: "Call", takeID: 7, audioDuration: 1
+            )
+
+            let outcome = try await withCheckedThrowingContinuation { continuation in
+                model.recordingOutcomeWaiters.append(RecordingOutcomeWaiter(takeID: 7, continuation: continuation))
+                model.scheduleLivePass(for: entry, pass: pass)
+            }
+
+            #expect(outcome == live.text)
+            #expect(model.livePassQueue.isEmpty)
+            #expect(model.livePassStates[entry.id] == nil)
+            #expect(try await storedTexts(model, entry.id) == ["live words"])
+        }
+
         @Test("a live session whose stop never returns doesn't hold the take: the audio is saved and the take lands the old way")
         func parkedStopLandsTheOldWay() async throws {
             try await withMocksCleared(.transcriber) {

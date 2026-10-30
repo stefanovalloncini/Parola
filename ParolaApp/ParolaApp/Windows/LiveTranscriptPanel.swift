@@ -44,7 +44,7 @@ final class LiveTranscriptPanel {
         let wanted = Self.shouldShow(
             hasLiveTake: hasTake, openedByHand: byHand, appActive: appActive, pillEnabled: model.showRecordingPill,
             closedBefore: model.liveTranscriptPanelClosed
-        )
+        ) || model.liveTranscriptShowsSaved
         applyLevel(keepOnTop: model.liveTranscriptKeepOnTop)
         if !hasTake, byHand { model.liveTranscriptOpenedByHand = false }
         if wanted { show(model) } else { hide() }
@@ -92,10 +92,10 @@ final class LiveTranscriptPanel {
         return panel
     }
 
-    /// The close button gives the pill back, and the choice is kept for the next take.
+    /// The close button gives the pill back, and the choice is kept for the next take; closing the saved card keeps nothing.
     private func closedByUser() {
         isShown = false
-        model?.closeLiveTranscript()
+        if model?.liveTranscriptTakeIsOn == true { model?.closeLiveTranscript() }
         if model?.liveTranscriptPanelShown == true { model?.liveTranscriptPanelShown = false }
     }
 }
