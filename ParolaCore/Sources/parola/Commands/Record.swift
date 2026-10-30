@@ -37,7 +37,7 @@ struct Record: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Verbose logging.")
     var verbose: Bool = false
 
-    @Flag(name: .long, help: "Stream partial transcription to stderr as you speak (mic only).")
+    @Flag(name: .long, help: "Stream partial transcription to stderr as audio comes in.")
     var stream: Bool = false
 
     @Option(name: .long, help: "Initial prompt: short text that biases the decoder toward specific words.")
@@ -54,9 +54,6 @@ struct Record: AsyncParsableCommand {
             model.map { [LogField.model: LogValue.safe(ModelToken($0))] } ?? [:]
         )
         if stream {
-            guard source == .mic else {
-                throw ValidationError("--stream only works with --source mic")
-            }
             try await runStreaming()
         } else {
             try await runBatch()
@@ -141,7 +138,9 @@ struct Record: AsyncParsableCommand {
     }
 
     private func runStreaming() async throws {
-        let session = StreamingTranscriberFactory.make(waitsForModelOnStop: true)
+        let session = StreamingTranscriberFactory.make(
+            source: source == .system ? .systemAudio : nil, waitsForModelOnStop: true
+        )
         let streamModel = model ?? ModelCatalog.fallbackModelID
         let opts = TranscriptionOptions(
             model: streamModel,
@@ -151,7 +150,7 @@ struct Record: AsyncParsableCommand {
             initialPrompt: prompt
         )
 
-        stderr("Streaming from mic. Press Ctrl-C to stop." + (seconds.map { " (or wait \($0)s)" } ?? ""))
+        stderr("Streaming from \(source == .system ? "system audio" : "mic"). Press Ctrl-C to stop." + (seconds.map { " (or wait \($0)s)" } ?? ""))
 
         // The mic is up while the model loads, so Ctrl-C or --seconds can stop the take before start returns; it then waits for the model.
         let (stopRequests, requestStop) = AsyncStream<Void>.makeStream()
