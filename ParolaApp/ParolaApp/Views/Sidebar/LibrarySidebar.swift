@@ -55,7 +55,7 @@ struct LibrarySidebar: View {
                 UnavailableWatchedFolders(store: store)
             }
             Section {
-                Label("Statistics", systemImage: "chart.bar")
+                Label("Statistics", systemImage: "chart.xyaxis.line")
                     .tag(SidebarItem.statistics)
                     .axLeaf("Row.Statistics")
                 Label("Recently Deleted", systemImage: "trash")

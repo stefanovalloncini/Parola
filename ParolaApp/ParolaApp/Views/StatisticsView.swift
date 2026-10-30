@@ -26,7 +26,7 @@ struct StatisticsView: View {
                         .readingColumnMargins()
                         .padding(.top, DS.Layout.pageHeaderTop)
                     EmptyStateView(
-                        systemImage: "chart.bar",
+                        systemImage: "chart.xyaxis.line",
                         title: "No Statistics Yet",
                         message: "Transcripts you record or open appear here."
                     ) {

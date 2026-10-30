@@ -149,7 +149,7 @@ enum CommandRegistry {
             shortcut: CommandShortcut("6", option), isEnabled: idle
         ) { model.openRecentlyDeleted() })
         commands.append(AppCommand(
-            id: "go.statistics", title: String(localized: "Go to Statistics"), symbol: "chart.bar",
+            id: "go.statistics", title: String(localized: "Go to Statistics"), symbol: "chart.xyaxis.line",
             shortcut: CommandShortcut("7", option), isEnabled: idle
         ) { model.openStatistics() })
         return commands
