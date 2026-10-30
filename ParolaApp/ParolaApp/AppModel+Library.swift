@@ -61,6 +61,11 @@ struct LabelWrite {
     let settled: Task<Void, Never>
 }
 
+struct LabelChange: Sendable {
+    let id: LibraryEntry.ID
+    let edit: LabelEdit
+}
+
 /// One change to an entry's label list; applying it yields the change that undoes it.
 enum LabelEdit {
     case add(String)
@@ -304,21 +309,41 @@ extension AppModel {
     /// False when the label is blank or the entry already carries it in any casing.
     @discardableResult
     func addLabel(_ label: String, to id: LibraryEntry.ID) -> Bool {
+        addLabel(label, to: [id])
+    }
+
+    /// False when the label is blank or every entry carries it already; one undo step takes it off all of them.
+    @discardableResult
+    func addLabel(_ label: String, to ids: [LibraryEntry.ID]) -> Bool {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
-        return applyLabelEdit(.add(trimmed), to: id, actionName: String(localized: "Add Label"))
+        return applyLabelEdit(.add(trimmed), to: ids, actionName: String(localized: "Add Label"))
     }
 
     func removeLabel(_ label: String, from id: LibraryEntry.ID) {
-        applyLabelEdit(.remove(label), to: id, actionName: String(localized: "Remove Label"))
+        removeLabel(label, from: [id])
+    }
+
+    func removeLabel(_ label: String, from ids: [LibraryEntry.ID]) {
+        applyLabelEdit(.remove(label), to: ids, actionName: String(localized: "Remove Label"))
     }
 
     @discardableResult
-    private func applyLabelEdit(_ edit: LabelEdit, to id: LibraryEntry.ID, actionName: String) -> Bool {
-        var next = labels(for: id)
-        guard let inverse = edit.apply(to: &next) else { return false }
-        registerUndoStep(actionName: actionName) { $0.applyLabelEdit(inverse, to: id, actionName: actionName) }
-        writeLabels(next, for: id)
+    private func applyLabelEdit(_ edit: LabelEdit, to ids: [LibraryEntry.ID], actionName: String) -> Bool {
+        applyLabelEdits(ids.map { LabelChange(id: $0, edit: edit) }, actionName: actionName)
+    }
+
+    @discardableResult
+    private func applyLabelEdits(_ changes: [LabelChange], actionName: String) -> Bool {
+        var inverses: [LabelChange] = []
+        for change in changes {
+            var next = labels(for: change.id)
+            guard let inverse = change.edit.apply(to: &next) else { continue }
+            inverses.append(LabelChange(id: change.id, edit: inverse))
+            writeLabels(next, for: change.id)
+        }
+        guard !inverses.isEmpty else { return false }
+        registerUndoStep(actionName: actionName) { $0.applyLabelEdits(inverses, actionName: actionName) }
         return true
     }
 

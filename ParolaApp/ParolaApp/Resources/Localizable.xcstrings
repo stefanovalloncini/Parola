@@ -34,6 +34,47 @@
         }
       }
     },
+    "%lld skipped for having no audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld skipped for having no audio"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld skipped for having no audio"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld saltata perché senza audio"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld saltate perché senza audio"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "1 failed": {
       "extractionState": "manual",
       "localizations": {
@@ -680,6 +721,28 @@
         }
       }
     },
+    "Generate AI Titles and Summaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genera titoli e riassunti con l'AI"
+          }
+        }
+      }
+    },
+    "It goes on every selected entry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene aggiunta a ogni voce selezionata."
+          }
+        }
+      }
+    },
     "Join the selected segments into one": {
       "extractionState": "manual",
       "localizations": {
@@ -687,6 +750,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unisce i segmenti selezionati in uno"
+          }
+        }
+      }
+    },
+    "Label": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etichetta"
           }
         }
       }
@@ -709,6 +783,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Per unire servono due o più segmenti vicini"
+          }
+        }
+      }
+    },
+    "More (%lld)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro (%lld)"
+          }
+        }
+      }
+    },
+    "New label": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova etichetta"
+          }
+        }
+      }
+    },
+    "New Label…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova etichetta…"
           }
         }
       }
@@ -20211,6 +20318,17 @@
         }
       }
     },
+    "They run one after the other in Activity, with %@ and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vengono eseguite una dopo l'altra in Attività, con %@ e le tue Impostazioni attuali. Ogni trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note, traduzione, chat e assegnazioni degli speaker vengono rimossi."
+          }
+        }
+      }
+    },
     "This Folder Only": {
       "extractionState": "manual",
       "localizations": {
@@ -20262,6 +20380,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Troppo lenta su questo Mac per la lettura ad alta voce."
+          }
+        }
+      }
+    },
+    "Transcribe %lld recordings again?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Transcribe %lld recording again?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Transcribe %lld recordings again?"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Trascrivere di nuovo %lld registrazione?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Trascrivere di nuovo %lld registrazioni?"
+                }
+              }
+            }
           }
         }
       }

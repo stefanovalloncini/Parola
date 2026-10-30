@@ -619,6 +619,7 @@ struct LibraryRowMenu: View {
             }
         }
         share
+        LibrarySelectionActions(model: model, ids: ids)
         Divider()
         pin
         move
@@ -703,6 +704,10 @@ struct LibraryBulkActions: View {
         count > 1
     }
 
+    private func selectedIDs(in model: AppModel) -> [LibraryEntry.ID] {
+        model.libraryEntries.filter { selection.contains($0.id) }.map(\.id)
+    }
+
     var body: some View {
         Group {
             if Self.isShown(forSelectionCount: selection.count) {
@@ -719,6 +724,15 @@ struct LibraryBulkActions: View {
                     }
                     .filterChip()
                     .axLeaf("Header.Menu.BulkExport")
+                    if let model {
+                        Menu {
+                            LibrarySelectionActions(model: model, ids: selectedIDs(in: model))
+                        } label: {
+                            Text("More (\(selection.count))")
+                        }
+                        .filterChip()
+                        .axLeaf("Header.Menu.BulkActions")
+                    }
                     Button {
                         pendingBulkDelete = true
                     } label: {

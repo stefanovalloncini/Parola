@@ -112,7 +112,7 @@ struct JobRow: View, Equatable {
         DS.onAccent(isSelected: isSelected, prominence: backgroundProminence)
     }
 
-    private var title: String { url.deletingPathExtension().lastPathComponent }
+    private var title: String { model?.batchReruns[id]?.title ?? url.deletingPathExtension().lastPathComponent }
 
     /// The list tracks the one row the pointer is on, so a row scrolled or moved from under a still pointer lets go; alone, a row tracks itself.
     private var isHovering: Bool {

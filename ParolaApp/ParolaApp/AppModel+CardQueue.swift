@@ -6,7 +6,16 @@ extension AppModel {
     @discardableResult
     func enqueueCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) -> Task<Void, Never> {
         guard generatesCardMetadata, features.isEnabled(.ai) else { return Task {} }
-        return queueCardJob(id: id, transcript: transcript, isRetry: false)
+        return queueCardJob(id: id, transcript: transcript, isRetry: false, forced: false)
+    }
+
+    /// An explicit request for several entries: it skips the generation toggle, as Regenerate does, and waits its turn behind the cards already queued.
+    func generateCardMetadata(for ids: [LibraryEntry.ID]) {
+        guard features.isEnabled(.ai), isAIAvailable(for: .cardMetadata) else { return }
+        var seen = Set<LibraryEntry.ID>()
+        for id in ids where libraryEntry(id: id) != nil && seen.insert(id).inserted {
+            queueCardJob(id: id, transcript: nil, isRetry: false, forced: true)
+        }
     }
 
     /// Waits for every card queued so far, retries included.
@@ -17,7 +26,8 @@ extension AppModel {
         }
     }
 
-    private func queueCardJob(id: LibraryEntry.ID, transcript: Transcript?, isRetry: Bool) -> Task<Void, Never> {
+    @discardableResult
+    private func queueCardJob(id: LibraryEntry.ID, transcript: Transcript?, isRetry: Bool, forced: Bool) -> Task<Void, Never> {
         let previous = cardMetadataTail
         let timeout = cardMetadataTimeout
         let clock = clock
@@ -29,7 +39,7 @@ extension AppModel {
             defer { self.endCardMetadataRun(for: id) }
             var outcome: CardMetadataOutcome = .skipped
             // The toggle may have gone off while this card waited its turn.
-            if self.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
+            if forced || self.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
                 outcome = await AsyncTimeout.run(timeout, clock: clock) { [weak self] in
                     await self?.writeCardMetadata(for: id, transcript: source) ?? .skipped
                 } ?? .failed
@@ -63,7 +73,7 @@ extension AppModel {
             self.cardRetryIDs = []
             guard self.generatesCardMetadata, self.features.isEnabled(.ai) else { return }
             for id in ids {
-                _ = self.queueCardJob(id: id, transcript: nil, isRetry: true)
+                self.queueCardJob(id: id, transcript: nil, isRetry: true, forced: false)
             }
         }
     }

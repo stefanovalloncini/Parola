@@ -216,6 +216,9 @@ final class AppModel {
     var retranscribeRequest: RetranscribeRequest?
     /// The re-run waiting on the "Transcribe again?" alert.
     var pendingRetranscribe: RetranscribeAsk?
+    /// The bulk re-run waiting on its alert, and the entries a bulk New Label waits on.
+    var pendingBulkRetranscribe: BulkRetranscribeAsk?
+    var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
     /// How many files the last batch import dropped because the library already had them.
     var batchDuplicatesSkipped: Int = 0
     /// Dropped files still being hashed against the library before they join the batch.
@@ -835,6 +838,9 @@ final class AppModel {
     @ObservationIgnored var batchClosingRefresh: Task<Void, Never>?
     /// Where each finished job's sidecars landed, which is not always `<stem>.<ext>`.
     @ObservationIgnored var batchSidecars: [BatchJob.ID: [URL]] = [:]
+    /// The queued jobs that run an entry's own audio again, and the entries that wait on a run that holds the foreground.
+    @ObservationIgnored var batchReruns: [BatchJob.ID: BatchRerun] = [:]
+    @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.
     @ObservationIgnored var batchPhaseFile: URL?

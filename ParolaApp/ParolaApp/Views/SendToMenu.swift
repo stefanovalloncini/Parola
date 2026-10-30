@@ -6,7 +6,16 @@ import ParolaCore
 /// environment and an `@Environment` read there traps at launch.
 struct SendToMenu: View {
     let model: AppModel
-    let entryID: LibraryEntry.ID?
+    let entryIDs: [LibraryEntry.ID]
+
+    init(model: AppModel, entryID: LibraryEntry.ID?) {
+        self.init(model: model, entryIDs: entryID.map { [$0] } ?? [])
+    }
+
+    init(model: AppModel, entryIDs: [LibraryEntry.ID]) {
+        self.model = model
+        self.entryIDs = entryIDs
+    }
 
     var body: some View {
         Menu("Send to") {
@@ -19,12 +28,12 @@ struct SendToMenu: View {
             } else {
                 ForEach(model.sendableDestinations, id: \.id) { destination in
                     Button {
-                        guard let entryID else { return }
-                        Task { await model.sendEntry(entryID, to: destination.id) }
+                        let ids = entryIDs
+                        Task { await model.sendEntries(ids, to: destination.id) }
                     } label: {
                         Text(verbatim: destination.name)
                     }
-                    .disabled(entryID == nil)
+                    .disabled(entryIDs.isEmpty)
                     .accessibilityIdentifier("SendTo.MenuItem.\(destination.id.uuidString)")
                     .axLeaf("SendTo.MenuItem.\(destination.id.uuidString)")
                 }

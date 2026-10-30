@@ -48,6 +48,7 @@ struct ContentView: View {
         }
         .modifier(TakeSidebarRelease())
         .contentSheets()
+        .librarySelectionAlerts()
         .background { TranslationHostView() }
         .modifier(SplitDropZone())
         .overlay {

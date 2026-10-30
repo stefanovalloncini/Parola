@@ -78,7 +78,11 @@ extension AppModel {
             }
             batchRunOutcomes[id] = true
             if let job = batchJobs.first(where: { $0.id == id }) {
-                land(.batchJob(job, transcript: processed))
+                if let rerun = batchReruns[id] {
+                    await landBatchRerun(job, rerun, transcript: processed)
+                } else {
+                    land(.batchJob(job, transcript: processed))
+                }
             }
         case .failed(let id, let reason, let error):
             guard !isCancelled(id) else { return }
@@ -204,7 +208,9 @@ extension AppModel {
         batchRunCancelled = false
         batchTask?.cancel()
         let queue = BatchQueue(session: session, features: features)
-        let opts = currentOptions
+        // A re-run keeps what the transcript already says; translating would replace it.
+        let opts = jobs.allSatisfy({ batchReruns[$0.id] != nil })
+            ? makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage) : currentOptions
         batchTask = Task { @MainActor [weak self] in
             let events = await queue.process(jobs: jobs, options: opts) { [weak self] id in
                 await self?.batchJobIsNextToRun(id) ?? false
@@ -282,7 +288,7 @@ extension AppModel {
     }
 
     func drainDeferredArrivals() {
-        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty else { return }
+        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty || !deferredReruns.isEmpty else { return }
         let urls = deferredArrivals
         deferredArrivals = []
         let parolaURLs = urls.filter(DroppedFiles.isProject)
@@ -301,6 +307,7 @@ extension AppModel {
         for url in parolaURLs {
             Task { [weak self] in await self?.openProjectDocument(at: url) }
         }
+        drainDeferredReruns()
         let links = deferredLinks
         deferredLinks = []
         for link in links {
@@ -319,7 +326,7 @@ extension AppModel {
 
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
-        let urls = batchJobs.filter { restorable.contains($0.status) }.map(\.url)
+        let urls = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }.map(\.url)
         guard urls != lastSavedBatchQueueURLs else { return }
         lastSavedBatchQueueURLs = urls
         if urls.isEmpty {
@@ -412,6 +419,7 @@ extension AppModel {
         batchRunOutcomes = [:]
         batchJobs = []
         batchSidecars = [:]
+        batchReruns = [:]
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
     }
