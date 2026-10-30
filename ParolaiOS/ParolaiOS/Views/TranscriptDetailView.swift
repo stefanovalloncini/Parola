@@ -132,6 +132,7 @@ struct TranscriptDetailView: View {
             onToggleFavorite: toggleFavorite,
             onRenameSpeaker: { showingSpeakers = true }
         )
+        .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
         .safeAreaBar(edge: .bottom) {
             if isFinding {
                 FindBar(query: $query, find: find, isPresented: $isFinding)
@@ -323,13 +324,18 @@ private struct TranscriptHeader: View {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var speakerSlots: [String: Int] = [:]
+}
+
 private struct SpeakerChipRow: View {
     let speakers: [String]
     @Binding var selection: String?
+    @Environment(\.speakerSlots) private var slots
 
     var body: some View {
         FilterChipRow(
-            items: speakers.map { .init(value: $0, title: $0, tint: DS.speakerColor(for: $0)) },
+            items: speakers.map { .init(value: $0, title: $0, tint: DS.speakerColor(for: $0, slots: slots)) },
             allTitle: String(localized: "All"),
             menuTitle: "Speaker",
             margin: DS.Layout.screenMargin + DS.Spacing.small,
@@ -484,6 +490,7 @@ private struct SegmentView: View {
     let onRenameSpeaker: () -> Void
     @Environment(PlaybackController.self) private var playback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.speakerSlots) private var slots
 
     var body: some View {
         let isActive = playback.isActive(segment: segment.id)
@@ -533,7 +540,7 @@ private struct SegmentView: View {
             if let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) {
                 Text(speaker)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(DS.speakerColor(for: speaker))
+                    .foregroundStyle(DS.speakerColor(for: speaker, slots: slots))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)

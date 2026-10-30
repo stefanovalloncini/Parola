@@ -64,14 +64,15 @@ struct SpeakersSheet: View {
 
     private func speakerRow(_ speaker: String) -> some View {
         let name = renames[speaker] ?? speaker
+        let slots = DS.speakerSlots(labels: transcript.uniqueSpeakers)
         return HStack(spacing: DS.Spacing.regular) {
             Circle()
-                .fill(DS.speakerColor(for: speaker).opacity(0.18))
+                .fill(DS.speakerColor(for: speaker, slots: slots).opacity(0.18))
                 .frame(width: 28, height: 28)
                 .overlay {
                     Text(Self.initials(of: name))
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(DS.speakerColor(for: speaker))
+                        .foregroundStyle(DS.speakerColor(for: speaker, slots: slots))
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: DS.Spacing.hair) {

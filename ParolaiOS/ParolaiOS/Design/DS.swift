@@ -106,8 +106,12 @@ enum DS {
         }
     }
 
-    static func speakerColor(for label: String) -> SwiftUI.Color {
-        let index = speakerHashIndex(for: label)
+    static func speakerSlots(labels: [String]) -> [String: Int] {
+        SpeakerColorSlots.indices(labels: labels, assigned: [:])
+    }
+
+    static func speakerColor(for label: String, slots: [String: Int]) -> SwiftUI.Color {
+        let index = slots[label] ?? speakerHashIndex(for: label)
         return Color.dynamic(BrandPalette.speakerTints[index])
     }
 
