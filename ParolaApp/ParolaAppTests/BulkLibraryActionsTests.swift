@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import Parola
@@ -86,5 +87,43 @@ struct BulkLibraryActionsTests {
         #expect(queued.map(\.url) == urls.compactMap { $0 })
         #expect(queued.map { model.batchReruns[$0.id]?.entryID } == [first.id, third.id])
         #expect(queued.allSatisfy { $0.status == .pending })
+    }
+
+    private func writeSilence(channels: AVAudioChannelCount, to url: URL) throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: channels))
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1_600))
+        buffer.frameLength = 1_600
+        try file.write(from: buffer)
+    }
+
+    @Test("a re-run of a meeting's stereo take labels your side; other takes run as the wave does")
+    func rerunOfMeetingTakeKeepsMeLabelling() async throws {
+        let model = makeModel("bulkmeeting")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bulkmeeting-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stereo = folder.appendingPathComponent("stereo.wav")
+        let mono = folder.appendingPathComponent("mono.wav")
+        try writeSilence(channels: 2, to: stereo)
+        try writeSilence(channels: 1, to: mono)
+        let options = TranscriptionOptions(model: "openai_whisper-tiny")
+
+        func input(of url: URL, from source: EntrySource, rerun: Bool = true) async throws -> BatchJobInput {
+            let job = BatchJob(url: url)
+            if rerun { model.batchReruns[job.id] = BatchRerun(entryID: "entry", title: "Call", source: source) }
+            return try await model.batchJobInput(for: job, options: options)
+        }
+
+        let meeting = try await input(of: stereo, from: .systemAudio)
+        #expect(meeting.options.speakerSides?.stereo == stereo)
+        #expect(meeting.options.speakerSides?.meLabel == model.meetingMeLabel)
+        #expect(meeting.source == stereo)
+        let monoTake = try await input(of: mono, from: .systemAudio)
+        let fileTake = try await input(of: stereo, from: .file)
+        let plainJob = try await input(of: stereo, from: .systemAudio, rerun: false)
+        #expect(monoTake.options.speakerSides == nil)
+        #expect(fileTake.options.speakerSides == nil)
+        #expect(plainJob.options.speakerSides == nil)
     }
 }

@@ -52,6 +52,17 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
     public var displayName: String { url.deletingPathExtension().lastPathComponent }
 }
 
+/// What one job reads and runs with, when it differs from the file it was queued as and the queue's own options.
+public struct BatchJobInput: Sendable {
+    public var source: URL
+    public var options: TranscriptionOptions
+
+    public init(source: URL, options: TranscriptionOptions) {
+        self.source = source
+        self.options = options
+    }
+}
+
 public enum BatchEvent: Sendable {
     case started(jobID: UUID)
     case progress(jobID: UUID, fraction: Double)
@@ -99,10 +110,12 @@ public actor BatchQueue {
     }
 
     /// `stillQueued` is asked as each job's turn comes; a job it turns down is skipped without an event.
+    /// `inputFor`, when given, is asked as each job starts; a throw fails that job alone.
     public func process(
         jobs: [BatchJob],
         options: TranscriptionOptions,
-        stillQueued: @escaping @Sendable (UUID) async -> Bool = { _ in true }
+        stillQueued: @escaping @Sendable (UUID) async -> Bool = { _ in true },
+        inputFor: (@Sendable (BatchJob, TranscriptionOptions) async throws -> BatchJobInput)? = nil
     ) -> AsyncStream<BatchEvent> {
         guard features.isEnabled(.batch) else {
             ParolaLog.notice(
@@ -118,7 +131,7 @@ public actor BatchQueue {
         }
         return AsyncStream { continuation in
             let processingTask = Task {
-                await self.run(jobs: jobs, options: options, stillQueued: stillQueued, continuation: continuation)
+                await self.run(jobs: jobs, options: options, stillQueued: stillQueued, inputFor: inputFor, continuation: continuation)
             }
             continuation.onTermination = { _ in
                 processingTask.cancel()
@@ -131,6 +144,7 @@ public actor BatchQueue {
         jobs: [BatchJob],
         options: TranscriptionOptions,
         stillQueued: @Sendable (UUID) async -> Bool,
+        inputFor: (@Sendable (BatchJob, TranscriptionOptions) async throws -> BatchJobInput)?,
         continuation: AsyncStream<BatchEvent>.Continuation
     ) async {
         ParolaLog.info(.batch, "batch starting", [.count: .int(jobs.count)])
@@ -150,7 +164,8 @@ public actor BatchQueue {
             continuation.yield(.started(jobID: job.id))
             let startedAt = ContinuousClock.now
             do {
-                let source = FileAudioSource(url: job.url)
+                let input = try await inputFor?(job, options) ?? BatchJobInput(source: job.url, options: options)
+                let source = FileAudioSource(url: input.source)
                 // AVFoundation's asset queue can park on a file that never opens, and one parked load stalls the rest.
                 let duration = await AsyncTimeout.run(durationProbeDeadline, clock: clock) { [durationProbe, url = job.url] in
                     await durationProbe(url)
@@ -164,11 +179,12 @@ public actor BatchQueue {
                 // otherwise cancel whatever else the shared session is running.
                 jobInFlight = true
                 defer { jobInFlight = false }
-                let transcript = try await session.transcribe(
+                var transcript = try await session.transcribe(
                     source: source,
-                    options: options,
+                    options: input.options,
                     progressHandler: forwarder
                 )
+                if input.source != job.url { transcript.sourceURL = job.url }
                 completed += 1
                 continuation.yield(.completed(jobID: job.id, transcript: transcript))
             } catch is CancellationError {

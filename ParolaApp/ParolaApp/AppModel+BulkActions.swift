@@ -5,6 +5,7 @@ import ParolaCore
 struct BatchRerun: Equatable, Sendable {
     let entryID: LibraryEntry.ID
     let title: String
+    let source: EntrySource
 }
 
 /// A bulk re-run waiting on its alert: the entries that kept their audio, and how many the selection lost to a missing one.
@@ -59,11 +60,29 @@ extension AppModel {
             guard let name = entry.manifest.audioFilename else { continue }
             let job = BatchJob(url: entry.bundleURL.appendingPathComponent(name))
             batchReruns[job.id] = BatchRerun(
-                entryID: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+                entryID: entry.id, title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles),
+                source: entry.manifest.source
             )
             jobs.append(job)
         }
         addBatchJobs(jobs)
+    }
+
+    /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
+    func batchJobInput(for job: BatchJob, options: TranscriptionOptions) async throws -> BatchJobInput {
+        let plain = BatchJobInput(source: job.url, options: options)
+        guard let rerun = batchReruns[job.id], await isMeetingStereo(job.url, source: rerun.source) else { return plain }
+        var source = job.url
+        if engineNeedsMonoMix(model: options.model) {
+            source = try await meetingEngineInput(for: job.url)
+            batchMeetingScratch[job.id] = source
+        }
+        return BatchJobInput(source: source, options: meetingOptions(options, stereo: job.url))
+    }
+
+    func discardBatchScratch(for id: BatchJob.ID? = nil) {
+        let ids = id.map { [$0] } ?? Array(batchMeetingScratch.keys)
+        discardMeetingScratch(ids.compactMap { batchMeetingScratch.removeValue(forKey: $0) })
     }
 
     func drainDeferredReruns() {

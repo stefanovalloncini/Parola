@@ -866,6 +866,7 @@ final class AppModel {
     @ObservationIgnored var batchSidecars: [BatchJob.ID: [URL]] = [:]
     /// The queued jobs that run an entry's own audio again, and the entries that wait on a run that holds the foreground.
     @ObservationIgnored var batchReruns: [BatchJob.ID: BatchRerun] = [:]
+    @ObservationIgnored var batchMeetingScratch: [BatchJob.ID: URL] = [:]
     @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.

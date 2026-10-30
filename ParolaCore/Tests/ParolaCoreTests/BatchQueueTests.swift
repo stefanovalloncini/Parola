@@ -54,6 +54,37 @@ struct BatchQueueTests {
         #expect(failedOrder == jobs.map(\.id))
     }
 
+    @Test("a job whose input can't be prepared fails alone, and the next job still runs")
+    func inputFailureFailsOnlyThatJob() async {
+        struct NoRoom: Error, CustomStringConvertible { var description: String { "no room for the mix" } }
+        let jobs = [
+            BatchJob(url: URL(fileURLWithPath: "/tmp/no-such-file-1.wav")),
+            BatchJob(url: URL(fileURLWithPath: "/tmp/no-such-file-2.wav")),
+        ]
+        let first = jobs[0].id
+        let queue = BatchQueue()
+        let events = await queue.process(
+            jobs: jobs, options: TranscriptionOptions(model: "openai_whisper-tiny"),
+            inputFor: { job, options in
+                if job.id == first { throw NoRoom() }
+                return BatchJobInput(source: job.url, options: options)
+            }
+        )
+
+        var reasons: [UUID: String] = [:]
+        var started: [UUID] = []
+        for await event in events {
+            switch event {
+            case .failed(let id, let reason, _): reasons[id] = reason
+            case .started(let id): started.append(id)
+            default: break
+            }
+        }
+        #expect(reasons[first]?.contains("no room for the mix") == true)
+        #expect(reasons.count == 2)
+        #expect(started == jobs.map(\.id))
+    }
+
     @Test("a duration probe that never answers doesn't park the queue")
     func stuckDurationProbeIsBounded() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-batchprobe-\(UUID().uuidString)")

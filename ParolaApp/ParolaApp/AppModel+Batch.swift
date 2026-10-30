@@ -50,6 +50,11 @@ extension AppModel {
 
     func handleBatchEvent(_ event: BatchEvent) async {
         switch event {
+        case .completed(let id, _), .failed(let id, _, _), .cancelled(let id): discardBatchScratch(for: id)
+        case .finished: discardBatchScratch()
+        default: break
+        }
+        switch event {
         case .started(let id):
             guard batchJobIsStillQueued(id) else {
                 stopBatchRun()
@@ -119,6 +124,7 @@ extension AppModel {
     private func stopBatchRun() {
         batchTask?.cancel()
         batchTask = nil
+        discardBatchScratch()
         if batchOwnsPhase { phase = transcript == nil ? .idle : .ready }
         batchPhaseFile = nil
         if !batchLibraryAdds.isEmpty { refreshLibraryOnceBatchAddsLand() }
@@ -212,9 +218,13 @@ extension AppModel {
         let opts = jobs.allSatisfy({ batchReruns[$0.id] != nil })
             ? makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage) : currentOptions
         batchTask = Task { @MainActor [weak self] in
-            let events = await queue.process(jobs: jobs, options: opts) { [weak self] id in
-                await self?.batchJobIsNextToRun(id) ?? false
-            }
+            let events = await queue.process(
+                jobs: jobs, options: opts,
+                stillQueued: { [weak self] id in await self?.batchJobIsNextToRun(id) ?? false },
+                inputFor: { [weak self] job, options in
+                    try await self?.batchJobInput(for: job, options: options) ?? BatchJobInput(source: job.url, options: options)
+                }
+            )
             for await event in events {
                 if Task.isCancelled { break }
                 await self?.handleBatchEvent(event)
