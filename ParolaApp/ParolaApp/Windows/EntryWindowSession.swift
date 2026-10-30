@@ -188,8 +188,7 @@ final class EntryWindowSession {
             playback.pendingRevealSegmentID = id
         }
         guard AppModel.transcriptHasMatch(hit.word, caseSensitive: find.caseSensitive, wholeWords: find.wholeWords, in: transcript.segments) else { return }
-        find.open()
-        if find.query == hit.word { find.scheduleRescan(startingOver: true) } else { find.query = hit.word }
+        find.open(at: FindTarget(query: hit.word, segmentIndex: hit.segmentIndex, seconds: hit.seconds))
     }
 
     private func markUnavailable() {
