@@ -14,6 +14,7 @@ enum LibraryOrigin: Equatable {
     case category(EntryCategory)
     /// A person's own page: the whole library narrowed to them.
     case person(UUID)
+    case folder(UUID)
     case search
 
     /// Read off the user's place rather than the lit row, so a search wins over the category filter underneath it.
@@ -24,6 +25,7 @@ enum LibraryOrigin: Equatable {
         case .library?: return page.listShowing ? .all : nil
         case .category(let category)?: return .category(category)
         case .person(let id)?: return .person(id)
+        case .folder(let id)?: return .folder(id)
         case .recording?, .activity?, .statistics?, .recentlyDeleted?, nil: return nil
         }
     }
@@ -33,6 +35,7 @@ enum LibraryOrigin: Equatable {
         case .all: return "all"
         case .category(let category): return category.rawValue
         case .person: return "person"
+        case .folder: return "folder"
         case .search: return "search"
         }
     }
@@ -433,7 +436,7 @@ extension AppModel {
     }
 
     /// Only rows the library knows, so an undo never invents a value for an entry it never saw.
-    private func knownValues<Value>(
+    func knownValues<Value>(
         of ids: [LibraryEntry.ID], _ value: (LibraryEntry) -> Value
     ) -> [LibraryEntry.ID: Value] {
         var values: [LibraryEntry.ID: Value] = [:]
@@ -606,7 +609,7 @@ extension AppModel {
     }
 
     /// Shows the failure as a dismissible strip over whatever page the user is on.
-    private func noteLibraryFailure(_ action: String, _ error: Error) {
+    func noteLibraryFailure(_ action: String, _ error: Error) {
         exportNotice = ExportNotice(message: "\(action): \(FailureText.message(for: error))", failures: [], folder: nil, tone: .failure)
     }
 
@@ -748,6 +751,7 @@ extension AppModel {
     func goHome() {
         leaveFailedPhase()
         libraryFilter = nil
+        folderFilter = nil
         personFilter = nil
         showList()
     }
@@ -759,6 +763,7 @@ extension AppModel {
     func browseCategory(_ category: EntryCategory) {
         leaveFailedPhase()
         libraryFilter = category
+        folderFilter = nil
         personFilter = nil
         showList()
     }
@@ -783,7 +788,7 @@ extension AppModel {
         if !keepingTranscript { closeTranscript() }
     }
 
-    private func showList() {
+    func showList() {
         leaveList(keepingTranscript: false)
         route = .transcript
     }
@@ -798,15 +803,23 @@ extension AppModel {
         switch transcriptOrigin {
         case .category(let category):
             libraryFilter = category
+            folderFilter = nil
         case .all:
             libraryFilter = nil
+            folderFilter = nil
         case .person(let id):
             libraryFilter = nil
+            folderFilter = nil
             personFilter = person(id: id) != nil ? id : nil
+        case .folder(let id):
+            libraryFilter = nil
+            personFilter = nil
+            folderFilter = libraryFolders.contains(id) ? id : nil
         case .search:
             break
         case nil:
             libraryFilter = nil
+            folderFilter = nil
             personFilter = nil
             clearSearch()
         }
@@ -826,6 +839,7 @@ extension AppModel {
             listShowing: isBrowsingLibrary,
             searching: hasSearchResults,
             libraryFilter: libraryFilter,
+            folderFilter: folderFilter,
             personFilter: personFilter
         )
     }
@@ -878,6 +892,7 @@ extension AppModel {
         leaveFailedPhase()
         leaveList(keepingTranscript: keepingTranscript)
         libraryFilter = nil
+        folderFilter = nil
         personFilter = nil
         route = page
     }

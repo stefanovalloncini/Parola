@@ -162,6 +162,9 @@ final class AppModel {
     var dropDragPayload: DroppedFiles.Kind?
     var dropHighlight: DropHalf?
     var dragOverComposer = false
+    /// The folder row a file drag is over: it takes the drop itself, so the window's drop cards step aside as they do for the chat composer.
+    var dragOverFolder: UUID?
+    @ObservationIgnored var draggingFolderID: UUID?
     /// The chat composer has the keyboard, so ⌘⏎ sends there instead of stopping a take; the composer sets it, so the menu needs no focused value.
     var chatComposerHasFocus = false
     var phase: Phase = .idle {
@@ -1028,6 +1031,7 @@ final class AppModel {
     // MARK: - People (speakers)
 
     @ObservationIgnored let peopleStore: PeopleStore
+    @ObservationIgnored let folderStore: LibraryFolderStore
     var showingSpeakersSheet: Bool = false
     var showingRelabelSheet: Bool = false
     var relabelState: SpeakerRelabelState = .idle
@@ -1816,6 +1820,7 @@ final class AppModel {
             if transcripts != personTranscriptCounts { personTranscriptCounts = transcripts }
             let badges = LibraryCounts(libraryEntries)
             if badges != libraryCounts { libraryCounts = badges }
+            rebuildFolderCounts()
             let usual = LibraryRowFormat.usualLanguage(codes: libraryEntries.compactMap { LanguageDisplay.code(for: $0.language) })
             if usual != usualLanguage { usualLanguage = usual }
             let recent = LanguageChoices.recent(in: libraryEntries)
@@ -1909,7 +1914,7 @@ final class AppModel {
 
     /// The Library page with nothing narrowing it: no category or person filter, and no search results.
     var isBrowsingWholeLibrary: Bool {
-        isBrowsingLibrary && libraryFilter == nil && personFilter == nil && !hasSearchResults
+        isBrowsingLibrary && libraryFilter == nil && folderFilter == nil && personFilter == nil && !hasSearchResults
     }
 
     private var openedFromSearch: Bool {
@@ -1996,36 +2001,48 @@ final class AppModel {
         var personIDs: [UUID] = []
     }
 
-    @ObservationIgnored private var cachedVocabulary: [EntryCategory?: FilterVocabulary] = [:]
+    private struct VocabularyScope: Hashable {
+        var category: EntryCategory?
+        var folder: UUID?
+    }
+
+    @ObservationIgnored private var cachedVocabulary: [VocabularyScope: FilterVocabulary] = [:]
     @ObservationIgnored private var cachedVocabularyVersion: Int = -1
 
-    /// The labels in use in one category, sorted. The inspector and the filter bar both read it several times per body.
-    func knownLabels(in category: EntryCategory?) -> [String] { vocabulary(in: category).labels }
+    /// The labels in use in one category, or in one folder and its subfolders, sorted. The inspector and the filter bar both read it several times per body.
+    func knownLabels(in category: EntryCategory?, folder: UUID? = nil) -> [String] { vocabulary(in: category, folder: folder).labels }
 
-    /// The language codes in use in one category, sorted.
-    func knownLanguages(in category: EntryCategory?) -> [String] { vocabulary(in: category).languages }
+    /// The language codes in use in one category or folder, sorted.
+    func knownLanguages(in category: EntryCategory?, folder: UUID? = nil) -> [String] { vocabulary(in: category, folder: folder).languages }
 
     /// Every label in the library. Label suggestions are not scoped to the category the entry happens to be in.
     var allKnownLabels: [String] { knownLabels(in: nil) }
 
-    /// The people with at least one entry in one category, in the order every people list shows them.
-    func knownPeople(in category: EntryCategory?) -> [Person] {
-        let ids = Set(vocabulary(in: category).personIDs)
+    /// The people with at least one entry in one category or folder, in the order every people list shows them.
+    func knownPeople(in category: EntryCategory?, folder: UUID? = nil) -> [Person] {
+        let ids = Set(vocabulary(in: category, folder: folder).personIDs)
         return peopleByUse.filter { ids.contains($0.id) }
     }
 
-    private func vocabulary(in category: EntryCategory?) -> FilterVocabulary {
+    func invalidateVocabulary() {
+        cachedVocabulary.removeAll(keepingCapacity: true)
+    }
+
+    private func vocabulary(in category: EntryCategory?, folder: UUID?) -> FilterVocabulary {
         let version = libraryVersion
         if cachedVocabularyVersion != version {
             cachedVocabulary.removeAll(keepingCapacity: true)
             cachedVocabularyVersion = version
         }
-        if let cached = cachedVocabulary[category] { return cached }
+        let scope = VocabularyScope(category: category, folder: folder)
+        if let cached = cachedVocabulary[scope] { return cached }
+        let folderScope = folder.map { libraryFolders.subtree(of: $0) }
         var seenLabels = Set<String>()
         var seenLanguages = Set<String>()
         var seenPeople = Set<UUID>()
         var found = FilterVocabulary()
         for entry in libraryEntries where category == nil || entry.category == category {
+            if let folderScope, !(entry.folderID.map(folderScope.contains) ?? false) { continue }
             for label in entry.labels where seenLabels.insert(label).inserted {
                 found.labels.append(label)
             }
@@ -2038,10 +2055,22 @@ final class AppModel {
         }
         found.labels.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         found.languages.sort()
-        cachedVocabulary[category] = found
+        cachedVocabulary[scope] = found
         return found
     }
     var libraryFilter: EntryCategory?
+    /// The folder the Library page is narrowed to, with its subfolders; never set beside `libraryFilter`.
+    var folderFilter: UUID?
+    var libraryFolders = LibraryFolderTree.empty
+    /// Entries per folder, subfolders included, set only when one moves so a rename or an open repaints no badge.
+    var folderCounts: [UUID: Int] = [:]
+    var renamingFolderID: UUID?
+    var pendingFolderDelete: PendingFolderDelete?
+    var folderAlert: FolderAlert?
+    @ObservationIgnored var folderWork: Task<Void, Never>?
+    var collapsedFolderIDs: Set<UUID> = [] {
+        didSet { saveCollapsedFolders() }
+    }
     /// The Library page's Labels, Language and date choices, kept here so a transcript opened over the list leaves them as they were.
     var labelFilter: String?
     var languageFilter: String?
@@ -2716,6 +2745,10 @@ final class AppModel {
             storageURL: bootstrap.library.map { $0.appendingPathComponent("People.json") }
                 ?? PeopleStore.defaultStorageURL
         )
+        let folders = LibraryFolderStore(libraryURL: library.libraryURL)
+        self.folderStore = folders
+        self.libraryFolders = folders.initialTree
+        self.collapsedFolderIDs = Self.loadCollapsedFolders(from: defaults)
         self.promptLibrary = PromptLibrary(
             storageURL: bootstrap.library.map { $0.appendingPathComponent("Prompts.json") }
                 ?? PromptLibrary.defaultStorageURL

@@ -288,6 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recordingStatusItem.appBecameActive()
         dockBadge.appBecameActive()
         model?.refreshLibraryIfChangedElsewhere()
+        model?.reloadFoldersIfChangedElsewhere()
     }
 
     func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {

@@ -18,7 +18,8 @@ extension EnvironmentValues {
 /// The Library page's title and what it holds, with the menus that narrow and order the list.
 struct LibraryPageHeader: View {
     /// A person only takes the title over an unset category; narrowed within one, the category keeps it.
-    static func title(category: EntryCategory?, personName: String?) -> String {
+    static func title(category: EntryCategory?, personName: String?, folderName: String? = nil) -> String {
+        if let folderName { return folderName }
         if let category { return String(localized: String.LocalizationValue(libraryCategoryName(category))) }
         return personName ?? String(localized: "Library")
     }
@@ -42,22 +43,25 @@ struct LibraryPageHeader: View {
 
     /// The subtitle as VoiceOver reads it, with the length in words.
     static func spokenSubtitle(
-        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false,
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, parentFolder: String? = nil,
         bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> String {
         guard count > 0 else { return "" }
         let spoken = LibraryRowFormat.spokenSubtitle(
             count: count, totalSeconds: totalSeconds, category: category, bundle: bundle, locale: locale
         )
+        if let parentFolder { return "\(String(localized: "In \(parentFolder)", bundle: bundle)), \(spoken)" }
         return isMe ? "\(spoken), \(String(localized: "This is you", bundle: bundle))" : spoken
     }
 
     /// Counts the rows on screen in the noun of the page's kind, and says "This is you" on one's own page; with none, the empty state under it speaks instead.
     static func subtitle(
-        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, bundle: Bundle = .main
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, parentFolder: String? = nil,
+        bundle: Bundle = .main
     ) -> String {
         guard count > 0 else { return "" }
         let counted = LibraryRowFormat.subtitle(count: count, totalSeconds: totalSeconds, category: category, bundle: bundle)
+        if let parentFolder { return "\(String(localized: "In \(parentFolder)", bundle: bundle)) · \(counted)" }
         return isMe ? "\(counted) · \(String(localized: "This is you", bundle: bundle))" : counted
     }
 
@@ -66,6 +70,8 @@ struct LibraryPageHeader: View {
     var spokenSubtitle: String?
     let subtitleHelp: String?
     var personPage: Person?
+    /// The folder this page is, which More acts on; its menu shows even with nothing to narrow.
+    var folderPage: LibraryFolder?
     let filters: LibraryFilterBar
     /// An empty page has nothing to narrow or order; a filter already on stays so it can be cleared.
     let showsListControls: Bool
@@ -169,7 +175,7 @@ struct LibraryPageHeader: View {
         if showsListControls, let model {
             sortMenu(model)
         }
-        if showsFilters || showsDictationsPicker {
+        if showsFilters || showsDictationsPicker || folderPage != nil {
             moreMenu(folded: fold == .filters)
         }
     }
@@ -223,6 +229,21 @@ struct LibraryPageHeader: View {
                     Label("Show in Settings", systemImage: "gearshape")
                 }
                 .axLeaf("MenuItem.ShowPersonInSettings")
+            }
+            if let folderPage {
+                Button { model?.newFolder(in: folderPage.id) } label: {
+                    Label("New Subfolder", systemImage: "folder.badge.plus")
+                }
+                .axLeaf("MenuItem.NewSubfolder")
+                Button { model?.beginFolderRename(folderPage.id) } label: {
+                    Label("Rename Folder…", systemImage: "pencil")
+                }
+                .axLeaf("MenuItem.RenameFolder")
+                Button { model?.requestDeleteFolder(folderPage.id) } label: {
+                    Label("Delete Folder…", systemImage: "trash")
+                }
+                .axLeaf("MenuItem.DeleteFolder")
+                Divider()
             }
             if showsDictationsPicker {
                 Button { model?.openSettings(route: .dictation) } label: {

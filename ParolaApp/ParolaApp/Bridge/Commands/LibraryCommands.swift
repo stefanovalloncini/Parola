@@ -7,7 +7,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "listEntries",
                 area: .library,
-                summary: "Lists library entries, optionally filtered by category. Each entry carries id, title (as stored), displayTitle (as the rows show it), category, createdAt, durationSeconds, language, modelName, aiTitle and shortSummary.",
+                summary: "Lists library entries, optionally filtered by category. Each entry carries id, title (as stored), displayTitle (as the rows show it), category, createdAt, durationSeconds, language, modelName, aiTitle, shortSummary and folder (the folder id, or null when unfiled).",
                 kind: .sync,
                 args: [
                     .init(name: "limit", kind: .integer, required: false, summary: "Maximum entries to return", defaultValue: .int(50)),
@@ -32,6 +32,7 @@ extension ParolaAutomationServer {
                             "modelName": .string(entry.modelName),
                             "aiTitle": entry.aiTitle.map { .string($0) } ?? .null,
                             "shortSummary": entry.shortSummary.map { .string($0) } ?? .null,
+                            "folder": ctx.model.libraryFolders.folderID(of: entry).map { .string($0.uuidString) } ?? .null,
                         ])
                     })
                 }
@@ -189,6 +190,7 @@ extension ParolaAutomationServer {
                         "origin": .string(origin),
                         "route": .string(ctx.model.route.rawValue),
                         "libraryFilter": .string(ctx.model.libraryFilter?.rawValue ?? ""),
+                        "folderFilter": ctx.model.folderFilter.map { .string($0.uuidString) } ?? .null,
                         "libraryBrowsingAll": .bool(ctx.model.isBrowsingWholeLibrary),
                     ])
                 }

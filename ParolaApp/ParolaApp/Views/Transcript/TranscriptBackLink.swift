@@ -12,8 +12,13 @@ struct TranscriptBackLink: View {
         return model.person(id: id)?.name
     }
 
+    private var folderName: String? {
+        guard case .folder(let id) = origin else { return nil }
+        return model.libraryFolders.folder(id: id)?.name
+    }
+
     var body: some View {
-        let help = TranscriptBackCopy.help(for: origin, personName: personName)
+        let help = TranscriptBackCopy.help(for: origin, personName: personName, folderName: folderName)
         Button { model.returnToOrigin() } label: {
             Label(help, systemImage: "chevron.left")
         }
@@ -24,8 +29,11 @@ struct TranscriptBackLink: View {
 
 enum TranscriptBackCopy {
     /// Whole sentences per destination: Italian needs the article, which an interpolated name cannot carry; a person's name takes none.
-    static func help(for origin: LibraryOrigin, personName: String? = nil, bundle: Bundle = .main) -> String {
+    static func help(for origin: LibraryOrigin, personName: String? = nil, folderName: String? = nil, bundle: Bundle = .main) -> String {
         switch origin {
+        case .folder:
+            guard let folderName else { return help(for: .all, bundle: bundle) }
+            return String(localized: "Back to \(folderName)", bundle: bundle)
         case .person:
             guard let personName else { return help(for: .all, bundle: bundle) }
             return String(localized: "Back to \(personName)", bundle: bundle)

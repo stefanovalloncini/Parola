@@ -35,14 +35,18 @@ enum LibraryEmptyState {
     }
 
     /// The page's category, or the whole library: a person narrows a page like any other filter.
-    static func entryCount(in entries: [LibraryEntry], category: EntryCategory?) -> Int {
-        guard let category else { return entries.count }
-        return entries.count(where: { $0.category == category })
+    static func entryCount(in entries: [LibraryEntry], category: EntryCategory?, folder: Set<UUID>? = nil) -> Int {
+        guard category != nil || folder != nil else { return entries.count }
+        return entries.count { entry in
+            if let category, entry.category != category { return false }
+            if let folder, !(entry.folderID.map(folder.contains) ?? false) { return false }
+            return true
+        }
     }
 
     /// The hero belongs to the Library page itself; a category or a person over an empty library keeps its own empty state.
-    static func showsHero(_ kind: Kind, category: EntryCategory?, person: UUID?) -> Bool {
-        kind == .emptyLibrary && category == nil && person == nil
+    static func showsHero(_ kind: Kind, category: EntryCategory?, person: UUID?, folder: UUID? = nil) -> Bool {
+        kind == .emptyLibrary && category == nil && person == nil && folder == nil
     }
 }
 
@@ -99,10 +103,11 @@ enum LibraryListContent {
     }
 
     /// What the page holds before its filters: a category, else a person's own page, else the library.
-    static func pageCount(of entries: [LibraryEntry], category: EntryCategory?, person: UUID?) -> Int {
-        let pagePerson = category == nil ? person : nil
+    static func pageCount(of entries: [LibraryEntry], category: EntryCategory?, person: UUID?, folder: Set<UUID>? = nil) -> Int {
+        let pagePerson = category == nil && folder == nil ? person : nil
         return entries.count { entry in
             if let category, entry.category != category { return false }
+            if let folder, !(entry.folderID.map(folder.contains) ?? false) { return false }
             if let pagePerson, !entry.assigns(personID: pagePerson) { return false }
             return true
         }
@@ -139,7 +144,8 @@ enum LibraryListContent {
     static func filters(
         _ active: ActiveFilters,
         survivingIn category: EntryCategory?,
-        entries: [LibraryEntry]
+        entries: [LibraryEntry],
+        folder: Set<UUID>? = nil
     ) -> ActiveFilters {
         func matchesSomething(
             label: String? = nil,
@@ -149,7 +155,7 @@ enum LibraryListContent {
         ) -> Bool {
             anyRow(
                 in: entries, category: category, labelFilter: label, languageFilter: language,
-                dateRange: dateRange, personFilter: person
+                dateRange: dateRange, personFilter: person, folder: folder
             )
         }
         var kept = active
@@ -170,13 +176,14 @@ enum LibraryListContent {
         labelFilter: String?,
         languageFilter: String?,
         dateRange: LibraryDateRangeFilter,
-        personFilter: UUID?
+        personFilter: UUID?,
+        folder: Set<UUID>?
     ) -> Bool {
         let cutoff = dateRange.cutoff
         return entries.contains {
             matches(
                 $0, category: category, labelFilter: labelFilter, languageFilter: languageFilter,
-                cutoff: cutoff, personFilter: personFilter
+                cutoff: cutoff, personFilter: personFilter, folder: folder
             )
         }
     }
@@ -187,9 +194,11 @@ enum LibraryListContent {
         labelFilter: String?,
         languageFilter: String?,
         cutoff: Date?,
-        personFilter: UUID?
+        personFilter: UUID?,
+        folder: Set<UUID>? = nil
     ) -> Bool {
         if let category, entry.category != category { return false }
+        if let folder, !(entry.folderID.map(folder.contains) ?? false) { return false }
         if let personFilter, !entry.assigns(personID: personFilter) { return false }
         if let labelFilter,
            !entry.labels.contains(where: { $0.localizedCaseInsensitiveCompare(labelFilter) == .orderedSame }) {
@@ -253,13 +262,14 @@ enum LibraryListContent {
         labelFilter: String?,
         languageFilter: String?,
         dateRange: LibraryDateRangeFilter,
-        personFilter: UUID?
+        personFilter: UUID?,
+        folder: Set<UUID>? = nil
     ) -> [LibraryEntry] {
         let cutoff = dateRange.cutoff
         let filtered = entries.filter {
             matches(
                 $0, category: category, labelFilter: labelFilter, languageFilter: languageFilter,
-                cutoff: cutoff, personFilter: personFilter
+                cutoff: cutoff, personFilter: personFilter, folder: folder
             )
         }
         // The entries arrive in the order the Sort menu picked; only pinning is layered on top.
@@ -281,6 +291,7 @@ enum LibraryListContent {
 /// The library's content area: the browse list, with a query's results laid over it while one is open.
 struct LibraryListView: View {
     let category: EntryCategory?
+    var folder: UUID?
     /// Whether clearing the query would show a browse list; a loaded transcript has none under its results.
     let browses: Bool
     let searchRanking: [LibraryEntry.ID]?
@@ -303,7 +314,7 @@ struct LibraryListView: View {
     var body: some View {
         ZStack {
             if browseMounted {
-                LibraryBrowseList(category: category, focus: $focus, isCovered: browseCovered)
+                LibraryBrowseList(category: category, folder: folder, focus: $focus, isCovered: browseCovered)
                     .equatable()
                     .opacity(browseCovered ? 0 : 1)
                     .allowsHitTesting(!browseCovered)
@@ -372,13 +383,14 @@ private struct LibraryBrowseList: View, Equatable {
     @Environment(\.libraryRecomputePasses) private var recomputePasses
     @Environment(\.showsRecentShelf) private var showsRecentShelf
     let category: EntryCategory?
+    let folder: UUID?
     let focus: FocusState<LibraryListFocus?>.Binding
     /// True while results or the link page stand over this list, which then keeps its place without raising the band or the toolbar title.
     let isCovered: Bool
 
     /// The focus binding is left out: it never changes, and comparing it would re-run this body on every keystroke.
     nonisolated static func == (lhs: LibraryBrowseList, rhs: LibraryBrowseList) -> Bool {
-        lhs.category == rhs.category && lhs.isCovered == rhs.isCovered
+        lhs.category == rhs.category && lhs.folder == rhs.folder && lhs.isCovered == rhs.isCovered
     }
 
     @State private var selection: Set<LibraryEntry.ID> = []
@@ -397,6 +409,10 @@ private struct LibraryBrowseList: View, Equatable {
     @State private var shelfTiles = RecentShelfRules.maximumTiles
     @State private var titleInToolbar = false
 
+    private var folderScope: Set<UUID>? {
+        folder.map { model.libraryFolders.subtree(of: $0) }
+    }
+
     private var activeFilters: LibraryListContent.ActiveFilters {
         LibraryListContent.ActiveFilters(
             label: model.labelFilter, language: model.languageFilter, dateRange: model.dateRangeFilter, person: model.personFilter
@@ -406,7 +422,7 @@ private struct LibraryBrowseList: View, Equatable {
     /// Filters outlive the list, so whatever page it opens on drops the ones it has no row for; the person is navigation's.
     @discardableResult
     private func keepFiltersThatMatch(in category: EntryCategory?) -> LibraryListContent.ActiveFilters {
-        var kept = LibraryListContent.filters(activeFilters, survivingIn: category, entries: model.libraryEntries)
+        var kept = LibraryListContent.filters(activeFilters, survivingIn: category, entries: model.libraryEntries, folder: folderScope)
         kept.person = activeFilters.person
         if model.labelFilter != kept.label { model.labelFilter = kept.label }
         if model.languageFilter != kept.language { model.languageFilter = kept.language }
@@ -428,15 +444,19 @@ private struct LibraryBrowseList: View, Equatable {
     @discardableResult
     private func recomputeEntries(with filters: LibraryListContent.ActiveFilters) -> [LibraryEntry] {
         recomputePasses?.note()
+        let scope = folderScope
         let computed = LibraryListContent.rows(
             from: model.libraryEntries,
             category: category,
             labelFilter: filters.label,
             languageFilter: filters.language,
             dateRange: filters.dateRange,
-            personFilter: filters.person
+            personFilter: filters.person,
+            folder: scope
         )
-        let pageCount = LibraryListContent.pageCount(of: model.libraryEntries, category: category, person: filters.person)
+        let pageCount = LibraryListContent.pageCount(
+            of: model.libraryEntries, category: category, person: filters.person, folder: scope
+        )
         let shelved = !showsRecentShelf ? [] : RecentShelfRules.entries(
             in: computed, pageCount: pageCount, sortOrder: model.librarySortOrder, filters: filters, tiles: shelfTiles
         )
@@ -445,10 +465,13 @@ private struct LibraryBrowseList: View, Equatable {
         cache.prune(keeping: model.libraryEntries.lazy.map(\.id))
         let headers = LibraryDateGroups.Headers(sortOrder: model.librarySortOrder, groupsByDate: model.libraryGroupsByDate)
         let usualLanguage = model.usualLanguage
+        let tree = model.libraryFolders
+        let folderPaths = Dictionary(uniqueKeysWithValues: tree.folders.map { ($0.id, model.folderPathName($0.id)) })
         let displays = computed.lazy.filter { !shelvedIDs.contains($0.id) }.map { entry -> LibraryRowDisplay in
             cache.display(
                 for: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: headers.when(for: entry), usualLanguage: usualLanguage,
+                folderPath: tree.folderID(of: entry).flatMap { folderPaths[$0] ?? nil },
                 showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
             )
         }
@@ -457,7 +480,8 @@ private struct LibraryBrowseList: View, Equatable {
             LibraryRowDisplay(
                 entry: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: LibraryRowFormat.when(entry.createdAt, under: nil, edges: headers.edges, locale: headers.locale),
-                usualLanguage: usualLanguage, showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
+                usualLanguage: usualLanguage, folderPath: tree.folderID(of: entry).flatMap { folderPaths[$0] ?? nil },
+                showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
             )
         }
         rowItems = LibraryListItem.items(for: headers.groups(for: Array(displays)))
@@ -466,12 +490,12 @@ private struct LibraryBrowseList: View, Equatable {
         self.pageCount = pageCount
         libraryLoaded = model.libraryLoaded
         emptyKind = LibraryEmptyState.kind(
-            entryCount: LibraryEmptyState.entryCount(in: model.libraryEntries, category: category),
+            entryCount: LibraryEmptyState.entryCount(in: model.libraryEntries, category: category, folder: scope),
             visibleCount: computed.count,
             filtersActive: !filters.isEmpty,
             loaded: libraryLoaded
         )
-        showsHero = LibraryEmptyState.showsHero(emptyKind, category: category, person: filters.person)
+        showsHero = LibraryEmptyState.showsHero(emptyKind, category: category, person: filters.person, folder: folder)
         return computed
     }
 
@@ -503,7 +527,7 @@ private struct LibraryBrowseList: View, Equatable {
                         if !isCovered {
                             ToolbarItem(placement: .principal) {
                                 CompactPageTitle(
-                                    title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
+                                    title: pageTitle,
                                     count: shownTotals.count,
                                     isShown: $titleInToolbar,
                                     hidden: false
@@ -536,6 +560,7 @@ private struct LibraryBrowseList: View, Equatable {
         // Later than onAppear's first fill, so the rows the route opens with don't animate in.
         .task { animatesRows = true }
         .onChange(of: model.libraryVersion) { _, _ in recomputeEntries() }
+        .onChange(of: model.libraryFolders) { _, _ in recomputeEntries() }
         .onChange(of: model.labelFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.languageFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.dateRangeFilter) { _, _ in recomputeEntries() }
@@ -549,6 +574,7 @@ private struct LibraryBrowseList: View, Equatable {
             recomputeEntries()
         }
         .onChange(of: category) { _, newCategory in recomputeEntries(with: keepFiltersThatMatch(in: newCategory)) }
+        .onChange(of: folder) { _, _ in recomputeEntries(with: keepFiltersThatMatch(in: category)) }
         // Headers and row times are written when the groups are built, so midnight has to rewrite them.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             recomputeEntries()
@@ -572,6 +598,8 @@ private struct LibraryBrowseList: View, Equatable {
     private var emptyContent: some View {
         if showsHero {
             heroState
+        } else if emptyKind == .emptyLibrary, let folder = model.folderPage {
+            folderEmptyState(folder)
         } else if emptyKind == .emptyLibrary, let category {
             emptyState(of: category)
         } else {
@@ -582,37 +610,40 @@ private struct LibraryBrowseList: View, Equatable {
     /// The hero on an empty library says what the header's settings chip would, so the chip stands aside for it.
     private func pageTop(showsIntake: Bool) -> some View {
         @Bindable var model = model
-        let personPage = category == nil ? selectedPerson : nil
+        let personPage = category == nil && folder == nil ? selectedPerson : nil
         return VStack(alignment: .leading, spacing: 0) {
             LibraryPageHeader(
-                title: LibraryPageHeader.title(category: category, personName: selectedPerson?.name),
+                title: pageTitle,
                 subtitle: LibraryPageHeader.subtitle(
-                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category, isMe: personPage?.isMe == true
+                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category,
+                    isMe: personPage?.isMe == true, parentFolder: parentFolderName
                 ),
                 spokenSubtitle: LibraryPageHeader.spokenSubtitle(
-                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category, isMe: personPage?.isMe == true
+                    count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category,
+                    isMe: personPage?.isMe == true, parentFolder: parentFolderName
                 ),
                 subtitleHelp: shownTotals.bytes > 0
                     ? String(localized: "Total size: \(AppFormat.byteSize(shownTotals.bytes))") : nil,
                 personPage: personPage,
+                folderPage: model.folderPage,
                 filters: LibraryFilterBar(
                     labelFilter: $model.labelFilter,
                     languageFilter: $model.languageFilter,
                     dateRangeFilter: $model.dateRangeFilter,
                     personFilter: personFilterBinding,
-                    labelOptions: model.knownLabels(in: category),
-                    languageOptions: model.knownLanguages(in: category),
-                    peopleOptions: model.knownPeople(in: category),
+                    labelOptions: model.knownLabels(in: category, folder: folder),
+                    languageOptions: model.knownLanguages(in: category, folder: folder),
+                    peopleOptions: model.knownPeople(in: category, folder: folder),
                     hidesPeople: personPage != nil
                 ),
                 showsListControls: pageCount > 0,
                 showsDictationsPicker: category == .dictation && model.dictationHistoryAllowed,
                 showsIntakeSettings: showsIntake,
-                offersShortcuts: category == nil && model.personFilter == nil,
+                offersShortcuts: category == nil && folder == nil && model.personFilter == nil,
                 selection: $selection,
                 pendingBulkDelete: $pendingBulkDelete
             )
-            if category == nil, model.personFilter == nil, emptyKind == .none {
+            if category == nil, folder == nil, model.personFilter == nil, emptyKind == .none {
                 LibraryShortcutRow()
             }
             LibraryFailureBanner(insets: EdgeInsets(top: DS.Spacing.regular, leading: 0, bottom: 0, trailing: 0))
@@ -686,6 +717,34 @@ private struct LibraryBrowseList: View, Equatable {
 
     private var selectedPerson: Person? {
         model.personFilter.flatMap(model.person(id:))
+    }
+
+    private var pageTitle: String {
+        LibraryPageHeader.title(category: category, personName: selectedPerson?.name, folderName: model.folderPage?.name)
+    }
+
+    /// A subfolder's subtitle starts with where it sits: "In Clients", or "In Clients › Acme" a level deeper.
+    private var parentFolderName: String? {
+        guard let folder, let parent = model.libraryFolders.folder(id: folder)?.parentID else { return nil }
+        return model.folderPathName(parent)
+    }
+
+    private func folderEmptyState(_ folder: LibraryFolder) -> some View {
+        EmptyStateView(
+            systemImage: "folder",
+            title: LocalizedStringKey("“\(folder.name)” Is Empty"),
+            message: "Drag transcripts here, or drop audio and video files to transcribe them into this folder."
+        ) {
+            Button {
+                model.presentOpenPanel()
+            } label: {
+                Label("Open Files…", systemImage: "folder")
+            }
+            .buttonStyle(DSPillButtonStyle(kind: .primary))
+            .axLeaf("Button.OpenFiles")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .axBranch("Empty")
     }
 }
 

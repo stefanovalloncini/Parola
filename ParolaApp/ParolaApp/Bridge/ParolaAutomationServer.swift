@@ -77,6 +77,7 @@ final class ParolaAutomationServer {
             server.aiCommands(),
             server.peopleCommands(),
             server.libraryCommands(),
+            server.folderCommands(),
             server.batchCommands(),
             server.recordingCommands(),
             server.dictationCommands(),
@@ -570,6 +571,9 @@ final class ParolaAutomationServer {
             "settingsPane": .string(model.settingsPane),
             "libraryFilter": .string(model.libraryFilter?.rawValue ?? ""),
             "libraryBrowsingAll": .bool(model.isBrowsingWholeLibrary),
+            "folderFilter": model.folderFilter.map { .string($0.uuidString) } ?? .null,
+            "folders": Self.foldersState(model),
+            "pendingFolderDelete": Self.pendingDeleteState(model),
             "linkPage": .object([
                 "shown": .bool(model.searchLink != nil),
                 "link": model.searchLink.map { .string($0.absoluteString) } ?? .null,

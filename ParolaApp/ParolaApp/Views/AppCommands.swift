@@ -127,6 +127,12 @@ struct FileCommands: View {
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.BatchTranscribe")
         }
+        Button("New Folder") {
+            model.showMainWindow { openWindow(id: MainWindowScene.id) }
+            model.newFolder()
+        }
+        .disabled(model.introduction.isPresented)
+        .axLeaf("Menu.File.NewFolder")
         FileShortcutsMenu(model: model)
         Menu("Open Recent") {
             let recents = model.recentFiles

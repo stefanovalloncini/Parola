@@ -193,6 +193,16 @@
 			<key>UTTypeIdentifier</key>
 			<string>app.parola.row-drag</string>
 		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Parola Folder</string>
+			<key>UTTypeIdentifier</key>
+			<string>app.parola.folder-drag</string>
+		</dict>
 	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>

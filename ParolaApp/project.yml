@@ -119,6 +119,10 @@ targets:
             UTTypeDescription: Parola Row
             UTTypeConformsTo:
               - public.data
+          - UTTypeIdentifier: app.parola.folder-drag
+            UTTypeDescription: Parola Folder
+            UTTypeConformsTo:
+              - public.data
         NSServices:
           - NSMessage: transcribeFile
             NSPortName: Parola

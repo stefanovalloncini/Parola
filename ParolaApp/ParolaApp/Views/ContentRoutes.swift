@@ -182,7 +182,10 @@ struct ContentRoutes: View {
     }
 
     private func libraryPage(browses: Bool) -> some View {
-        LibraryListView(category: model.libraryFilter, browses: browses, searchRanking: model.searchRanking, link: model.searchLink)
+        LibraryListView(
+            category: model.libraryFilter, folder: model.folderFilter, browses: browses,
+            searchRanking: model.searchRanking, link: model.searchLink
+        )
     }
 
     /// The run the Stage shows while its take transcribes; nil once that run lets go, even before the take's save lands.

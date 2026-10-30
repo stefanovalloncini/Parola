@@ -6,6 +6,7 @@ enum SidebarItem: Hashable {
     case library
     case category(EntryCategory)
     case person(UUID)
+    case folder(UUID)
     case activity
     case statistics
     case recentlyDeleted
@@ -18,12 +19,16 @@ enum SidebarSelection {
         var listShowing: Bool
         var searching: Bool
         var libraryFilter: EntryCategory?
+        var folderFilter: UUID?
         var personFilter: UUID?
     }
 
-    static func current(_ page: Page, sidebarPeople: [UUID], showsActivity: Bool, showsRecording: Bool) -> SidebarItem? {
+    static func current(
+        _ page: Page, sidebarPeople: [UUID], folders: LibraryFolderTree = .empty, showsActivity: Bool, showsRecording: Bool
+    ) -> SidebarItem? {
         switch destination(of: page) {
         case .person(let id)? where !sidebarPeople.contains(id): return nil
+        case .folder(let id)? where !folders.contains(id): return nil
         case .activity? where !showsActivity: return nil
         case .recording? where !showsRecording: return nil
         case let item: return item
@@ -45,8 +50,9 @@ enum SidebarSelection {
         case .statistics: return .statistics
         case .batch: return nil
         case .transcript:
-            // A person picked in the header narrows the category; the person's own row means the whole library.
+            // A person picked in the header narrows the category or folder; the person's own row means the whole library.
             if let category = page.libraryFilter { return .category(category) }
+            if let folder = page.folderFilter { return .folder(folder) }
             if let person = page.personFilter { return .person(person) }
             return .library
         }

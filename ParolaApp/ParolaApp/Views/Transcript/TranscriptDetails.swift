@@ -63,6 +63,18 @@ struct TranscriptDetails: View {
         return VStack(alignment: .leading, spacing: DS.Spacing.small) {
             InfoRow(icon: "clock", label: "Audio duration", value: durationLabel, numeric: true)
             InfoRow(icon: "calendar", label: "Created", value: dateLabel(entry?.createdAt))
+            if let entry {
+                InfoMenuRow(
+                    icon: "folder",
+                    label: "Folder",
+                    value: model.folderPathName(of: entry) ?? String(localized: "None"),
+                    help: nil,
+                    isEnabled: true,
+                    leaf: "Info.Menu.Folder"
+                ) {
+                    EntryFolderMenuItems(model: model, entries: [entry])
+                }
+            }
             if let updated = entry?.updatedAt {
                 InfoRow(icon: "calendar.badge.clock", label: "Updated", value: dateLabel(updated))
             }

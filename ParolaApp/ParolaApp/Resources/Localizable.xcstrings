@@ -4987,6 +4987,17 @@
         }
       }
     },
+    "Choose a different name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un altro nome."
+          }
+        }
+      }
+    },
     "Choose a Language": {
       "extractionState": "manual",
       "localizations": {
@@ -5104,6 +5115,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copiala dalle impostazioni del plugin in Obsidian. Resta nel Portachiavi."
+          }
+        }
+      }
+    },
+    "Couldn't create the folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile creare la cartella"
           }
         }
       }
@@ -7152,6 +7174,17 @@
         }
       }
     },
+    "Couldn't delete the folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile eliminare la cartella"
+          }
+        }
+      }
+    },
     "Couldn't export diagnostics": {
       "extractionState": "manual",
       "localizations": {
@@ -7214,6 +7247,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile spostare"
+          }
+        }
+      }
+    },
+    "Couldn't move the folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile spostare la cartella"
           }
         }
       }
@@ -7317,6 +7361,17 @@
         }
       }
     },
+    "Couldn't rename the folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile rinominare la cartella"
+          }
+        }
+      }
+    },
     "Couldn't restore": {
       "extractionState": "manual",
       "localizations": {
@@ -7324,6 +7379,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile ripristinare"
+          }
+        }
+      }
+    },
+    "Couldn't restore the folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile ripristinare la cartella"
           }
         }
       }
@@ -7728,6 +7794,28 @@
         }
       }
     },
+    "Delete Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina cartella"
+          }
+        }
+      }
+    },
+    "Delete Folder…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina cartella…"
+          }
+        }
+      }
+    },
     "Delete Note": {
       "extractionState": "manual",
       "localizations": {
@@ -7889,6 +7977,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elimina questo preset"
+          }
+        }
+      }
+    },
+    "Delete “%@” and its subfolders?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare “%@” e le sue sottocartelle?"
           }
         }
       }
@@ -8388,6 +8487,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prima scarica l'audio"
+          }
+        }
+      }
+    },
+    "Drag transcripts here, or drop audio and video files to transcribe them into this folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina qui le trascrizioni, oppure rilascia file audio e video per trascriverli in questa cartella."
           }
         }
       }
@@ -9596,6 +9706,39 @@
         }
       }
     },
+    "Folder name": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome della cartella"
+          }
+        }
+      }
+    },
+    "Folder: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartella: %@"
+          }
+        }
+      }
+    },
+    "Folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartelle"
+          }
+        }
+      }
+    },
     "Folders Parola watches, so anything dropped in is transcribed on its own.": {
       "extractionState": "manual",
       "localizations": {
@@ -10518,6 +10661,17 @@
         }
       }
     },
+    "In %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@"
+          }
+        }
+      }
+    },
     "In Progress": {
       "extractionState": "manual",
       "localizations": {
@@ -10827,6 +10981,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gli elementi sono cancellati definitivamente dopo %@ giorni."
+          }
+        }
+      }
+    },
+    "Its %lld transcripts stay in your Library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le sue %lld trascrizioni restano nella libreria."
+          }
+        }
+      }
+    },
+    "Its transcript stays in your Library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La sua trascrizione resta nella libreria."
           }
         }
       }
@@ -12494,6 +12670,17 @@
         }
       }
     },
+    "Move Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta cartella"
+          }
+        }
+      }
+    },
     "Move to": {
       "extractionState": "manual",
       "localizations": {
@@ -12501,6 +12688,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sposta in"
+          }
+        }
+      }
+    },
+    "Move to Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta in una cartella"
           }
         }
       }
@@ -12726,6 +12924,17 @@
         }
       }
     },
+    "New Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova cartella"
+          }
+        }
+      }
+    },
     "New Person…": {
       "extractionState": "manual",
       "localizations": {
@@ -12777,6 +12986,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "I nuovi file aggiunti a una cartella monitorata vengono trascritti automaticamente, anche quelli arrivati mentre Parola era chiuso. I file già presenti quando aggiungi la cartella vengono ignorati."
+          }
+        }
+      }
+    },
+    "New Subfolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova sottocartella"
           }
         }
       }
@@ -13330,6 +13550,17 @@
         }
       }
     },
+    "No transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna trascrizione"
+          }
+        }
+      }
+    },
     "No transcripts yet": {
       "extractionState": "manual",
       "localizations": {
@@ -13359,6 +13590,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna cartella monitorata"
+          }
+        }
+      }
+    },
+    "None": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna"
           }
         }
       }
@@ -16365,6 +16607,17 @@
         }
       }
     },
+    "Remove from Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi dalla cartella"
+          }
+        }
+      }
+    },
     "Remove Header": {
       "extractionState": "manual",
       "localizations": {
@@ -16521,6 +16774,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rinomina %@…"
+          }
+        }
+      }
+    },
+    "Rename Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina cartella"
+          }
+        }
+      }
+    },
+    "Rename Folder…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina cartella…"
+          }
+        }
+      }
+    },
+    "Rename one of them first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima rinomina una delle due."
           }
         }
       }
@@ -19694,6 +19980,17 @@
         }
       }
     },
+    "The %lld transcripts in them stay in your Library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le %lld trascrizioni al loro interno restano nella libreria."
+          }
+        }
+      }
+    },
     "The address couldn't be found.": {
       "extractionState": "manual",
       "localizations": {
@@ -19756,6 +20053,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il primo caricamento richiede circa due minuti."
+          }
+        }
+      }
+    },
+    "The name “%@” is already taken.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il nome “%@” è già in uso."
           }
         }
       }
@@ -19833,6 +20141,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il certificato del server non è attendibile."
+          }
+        }
+      }
+    },
+    "The transcript in them stays in your Library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione al loro interno resta nella libreria."
           }
         }
       }
@@ -21458,6 +21777,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Strumenti"
+          }
+        }
+      }
+    },
+    "Top Level": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livello principale"
           }
         }
       }
@@ -26467,6 +26797,17 @@
         }
       }
     },
+    "There is already a folder named “%@” at the top level.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esiste già una cartella chiamata “%@” al livello principale."
+          }
+        }
+      }
+    },
     "Use the keyboard's language": {
       "extractionState": "manual",
       "localizations": {
@@ -27867,6 +28208,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "La tua organizzazione ha disattivato la cronologia delle dettature."
+          }
+        }
+      }
+    },
+    "“%@” already has a folder named “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” contiene già una cartella chiamata “%@”."
+          }
+        }
+      }
+    },
+    "“%@” Is Empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” è vuota"
           }
         }
       }

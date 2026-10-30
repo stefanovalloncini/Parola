@@ -89,6 +89,14 @@ struct TranscriptMoreMenu: View {
                 }
                 .disabled(!model.hasTranscript)
                 .axLeaf("Toolbar.Transcript.Menu.Share")
+                if let entry = model.selectedEntryID.flatMap({ model.libraryEntry(id: $0) }) {
+                    Menu {
+                        EntryFolderMenuItems(model: model, entries: [entry])
+                    } label: {
+                        Label("Move to Folder", systemImage: "folder")
+                    }
+                    .axLeaf("Toolbar.Transcript.Menu.MoveToFolder")
+                }
             }
             .menuIcons()
         } label: {

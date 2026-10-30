@@ -132,6 +132,8 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     let language: String?
     /// The usual language as passed in — what the cache compares against.
     let usualLanguage: String?
+    /// The folder the entry is filed in, as a path, kept apart from the tooltip so the cache can compare it.
+    let folderPath: String?
     let tooltip: String
     /// The opening of the transcript, read from the search index. nil until the index has the entry.
     /// Replaced by the entry's AI summary when `showsAISummary` is set.
@@ -157,6 +159,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
             && lhs.duration == rhs.duration
             && lhs.spokenDuration == rhs.spokenDuration
             && lhs.language == rhs.language
+            && lhs.folderPath == rhs.folderPath
             && lhs.tooltip == rhs.tooltip
             && lhs.excerpt == rhs.excerpt
             && lhs.rawExcerpt == rhs.rawExcerpt
@@ -172,6 +175,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         excerpt: String? = nil,
         when: String? = nil,
         usualLanguage: String? = nil,
+        folderPath: String? = nil,
         showsAITitle: Bool = false,
         showsAISummary: Bool = false
     ) {
@@ -185,6 +189,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         duration = LibraryRowFormat.duration(entry.durationSeconds)
         spokenDuration = LibraryRowFormat.spokenDuration(entry.durationSeconds)
         self.usualLanguage = usualLanguage
+        self.folderPath = folderPath
         language = LanguageDisplay.code(for: entry.language) == usualLanguage
             ? nil
             : LanguageDisplay.name(for: entry.language)
@@ -197,6 +202,9 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         var parts = [title, AppFormat.longDateAndTime(entry.createdAt)]
         if !entry.labels.isEmpty {
             parts.append("Labels: \(entry.labels.joined(separator: ", "))")
+        }
+        if let folderPath {
+            parts.append(String(localized: "Folder: \(folderPath)"))
         }
         if entry.pinned {
             parts.append("Pinned")
@@ -241,6 +249,7 @@ struct LibraryRowDisplayCache {
         excerpt: String? = nil,
         when: String? = nil,
         usualLanguage: String? = nil,
+        folderPath: String? = nil,
         showsAITitle: Bool = false,
         showsAISummary: Bool = false
     ) -> LibraryRowDisplay {
@@ -248,6 +257,7 @@ struct LibraryRowDisplayCache {
         if let cached = displays[entry.id],
            cached.when == when,
            cached.usualLanguage == usualLanguage,
+           cached.folderPath == folderPath,
            cached.rawExcerpt == excerpt,
            cached.showsAITitle == showsAITitle,
            cached.showsAISummary == showsAISummary,
@@ -255,7 +265,7 @@ struct LibraryRowDisplayCache {
             return cached
         }
         let display = LibraryRowDisplay(
-            entry: entry, excerpt: excerpt, when: when, usualLanguage: usualLanguage,
+            entry: entry, excerpt: excerpt, when: when, usualLanguage: usualLanguage, folderPath: folderPath,
             showsAITitle: showsAITitle, showsAISummary: showsAISummary
         )
         displays[entry.id] = display

@@ -42,7 +42,7 @@ struct SplitDropDelegate: DropDelegate {
     var onMix: (String?) -> Void = { _ in }
 
     func validateDrop(info: DropInfo) -> Bool {
-        guard !info.hasItemsConforming(to: [.parolaRowDrag]) else { return false }
+        guard !info.hasItemsConforming(to: [.parolaRowDrag, .parolaFolderDrag]) else { return false }
         if model.dropDragPayload == nil {
             let intake = Self.intake(on: NSPasteboard(name: .drag))
             model.dropDragPayload = intake.kind

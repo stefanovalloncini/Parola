@@ -86,6 +86,32 @@ struct ContentView: View {
         } message: {
             Text("They go into the queue and are transcribed one at a time.")
         }
+        .alert(
+            model.pendingFolderDelete?.title ?? "",
+            isPresented: Binding(
+                get: { model.pendingFolderDelete != nil },
+                set: { if !$0 { model.cancelFolderDelete() } }
+            )
+        ) {
+            Button("Cancel", role: .cancel) { model.cancelFolderDelete() }
+                .axLeaf("Alert.Button.CancelFolderDelete")
+            Button("Delete", role: .destructive) { model.confirmFolderDelete() }
+                .axLeaf("Alert.Button.DeleteFolder")
+        } message: {
+            if let pending = model.pendingFolderDelete { Text(pending.message) }
+        }
+        .alert(
+            model.folderAlert?.title ?? "",
+            isPresented: Binding(
+                get: { model.folderAlert != nil },
+                set: { if !$0 { model.folderAlert = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { model.folderAlert = nil }
+                .axLeaf("Alert.Button.OKFolder")
+        } message: {
+            if let alert = model.folderAlert { Text(alert.message) }
+        }
         .onAppear { model.undoManager = windowUndoManager }
         .onChange(of: windowUndoManager) { _, newValue in model.undoManager = newValue }
     }

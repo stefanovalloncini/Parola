@@ -598,6 +598,7 @@ struct LibraryRowMenu: View {
         .accessibilityIdentifier("library.row.\(entry.id).rename")
         move
             .accessibilityIdentifier("library.row.\(entry.id).moveTo")
+        folders
         Divider()
         reveal
             .accessibilityIdentifier("library.row.\(entry.id).revealInFinder")
@@ -621,6 +622,7 @@ struct LibraryRowMenu: View {
         Divider()
         pin
         move
+        folders
         Divider()
         reveal
         Divider()
@@ -658,6 +660,26 @@ struct LibraryRowMenu: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var folders: some View {
+        let tree = model.libraryFolders
+        let homes = Set(entries.map { tree.folderID(of: $0) })
+        Menu("Move to Folder") {
+            Button("New Folder") { model.fileEntriesInNewFolder(ids) }
+            if !tree.isEmpty {
+                Divider()
+                FolderTreeMenuItems(
+                    tree: tree, parentID: nil, checked: homes.count == 1 ? Set(homes.compactMap { $0 }) : []
+                ) { model.fileEntries(ids, in: $0) }
+            }
+        }
+        .axLeaf("MenuItem.MoveToFolder")
+        if homes != [nil] {
+            Button("Remove from Folder") { model.fileEntries(ids, in: nil) }
+                .axLeaf("MenuItem.RemoveFromFolder")
         }
     }
 

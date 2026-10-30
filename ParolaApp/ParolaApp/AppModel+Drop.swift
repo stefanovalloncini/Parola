@@ -10,7 +10,7 @@ extension AppModel {
 
     var dropZonePlan: DroppedFiles.ZonePlan {
         // The chat composer is a nested drop target: it wins the drop, so the overlay must not claim it.
-        guard let payload = dropDragPayload, !dragOverComposer else { return .none }
+        guard let payload = dropDragPayload, !dragOverComposer, dragOverFolder == nil else { return .none }
         let linksWait: Bool = if case .links = payload { linkArrivalsDeferred } else { false }
         return DroppedFiles.plan(
             for: payload,
@@ -21,7 +21,7 @@ extension AppModel {
     }
 
     /// A drag of files Parola can't open: the overlay says so, and the drop is refused.
-    var dropShowsUnsupported: Bool { dropDragPayload == .unsupported && !dragOverComposer }
+    var dropShowsUnsupported: Bool { dropDragPayload == .unsupported && !dragOverComposer && dragOverFolder == nil }
 
     /// Above this many files from one drop, nothing is queued until the user says so.
     static let largeDropLimit = 200
@@ -40,6 +40,12 @@ extension AppModel {
             case .queue: self?.addToQueue(urls: files)
             }
         }
+    }
+
+    /// Files let go on a folder row: the Transcribe Now half, filed in that folder once it lands.
+    @discardableResult
+    func dropFiles(_ urls: [URL], into folderID: UUID) -> Task<Void, Never> {
+        receive(urls) { [weak self] files in self?.transcribeNow(urls: files) }
     }
 
     /// Walks any folders off the main thread, then hands on what they hold as if those files had been dropped.

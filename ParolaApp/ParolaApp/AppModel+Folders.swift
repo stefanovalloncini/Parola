@@ -1,0 +1,374 @@
+import Foundation
+import ParolaCore
+
+struct PendingFolderDelete: Equatable {
+    let id: UUID
+    let name: String
+    let transcripts: Int
+    let hasSubfolders: Bool
+}
+
+extension PendingFolderDelete {
+    var title: String {
+        hasSubfolders
+            ? String(localized: "Delete “\(name)” and its subfolders?")
+            : String(localized: "Delete “\(name)”?")
+    }
+
+    var message: String {
+        switch (hasSubfolders, transcripts) {
+        case (true, 1): String(localized: "The transcript in them stays in your Library.")
+        case (true, _): String(localized: "The \(transcripts) transcripts in them stay in your Library.")
+        case (false, 1): String(localized: "Its transcript stays in your Library.")
+        case (false, _): String(localized: "Its \(transcripts) transcripts stay in your Library.")
+        }
+    }
+}
+
+struct FolderAlert: Equatable, Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+
+    static func nameTaken(_ name: String) -> FolderAlert {
+        FolderAlert(
+            title: String(localized: "The name “\(name)” is already taken."),
+            message: String(localized: "Choose a different name.")
+        )
+    }
+
+    static func alreadyThere(_ name: String, under parent: String?) -> FolderAlert {
+        FolderAlert(
+            title: parent.map { String(localized: "“\($0)” already has a folder named “\(name)”.") }
+                ?? String(localized: "There is already a folder named “\(name)” at the top level."),
+            message: String(localized: "Rename one of them first.")
+        )
+    }
+}
+
+extension AppModel {
+    nonisolated static let collapsedFoldersKey = "libraryCollapsedFolders"
+
+    nonisolated static func loadCollapsedFolders(from defaults: UserDefaults) -> Set<UUID> {
+        Set((defaults.stringArray(forKey: collapsedFoldersKey) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    func saveCollapsedFolders() {
+        let stored = collapsedFolderIDs.map(\.uuidString).sorted()
+        if stored.isEmpty {
+            defaults.removeObject(forKey: Self.collapsedFoldersKey)
+        } else {
+            defaults.set(stored, forKey: Self.collapsedFoldersKey)
+        }
+    }
+
+    // MARK: - Reading
+
+    var folderPage: LibraryFolder? { folderFilter.flatMap { libraryFolders.folder(id: $0) } }
+
+    /// The folder the page shows and everything below it, nil when the page isn't a folder's.
+    var folderScope: Set<UUID>? {
+        guard let id = folderFilter, libraryFolders.contains(id) else { return nil }
+        return libraryFolders.subtree(of: id)
+    }
+
+    /// "Clients › Acme", for tooltips, the Back link and the inspector.
+    func folderPathName(_ id: UUID?) -> String? {
+        id.flatMap { libraryFolders.pathComponents(of: $0) }?.joined(separator: " › ")
+    }
+
+    func folderPathName(of entry: LibraryEntry) -> String? {
+        folderPathName(libraryFolders.folderID(of: entry))
+    }
+
+    func rebuildFolderCounts() {
+        guard !libraryFolders.isEmpty || !folderCounts.isEmpty else { return }
+        let counts = libraryFolders.counts(for: libraryEntries)
+        if counts != folderCounts { folderCounts = counts }
+    }
+
+    func isFolderExpanded(_ id: UUID) -> Bool { !collapsedFolderIDs.contains(id) }
+
+    func setFolder(_ id: UUID, expanded: Bool) {
+        if expanded {
+            collapsedFolderIDs.remove(id)
+        } else {
+            collapsedFolderIDs.insert(id)
+        }
+    }
+
+    func expandAncestors(of id: UUID) {
+        let closed = libraryFolders.ancestors(of: id).map(\.id).filter(collapsedFolderIDs.contains)
+        if !closed.isEmpty { collapsedFolderIDs.subtract(closed) }
+    }
+
+    // MARK: - Keeping the list in step with the file
+
+    func applyFolderTree(_ tree: LibraryFolderTree) {
+        guard tree != libraryFolders else { return }
+        libraryFolders = tree
+        rebuildFolderCounts()
+        invalidateVocabulary()
+        if let id = folderFilter, !tree.contains(id) { folderFilter = nil }
+        if let id = renamingFolderID, !tree.contains(id) { renamingFolderID = nil }
+        let kept = collapsedFolderIDs.filter(tree.contains)
+        if kept != collapsedFolderIDs { collapsedFolderIDs = kept }
+    }
+
+    func reloadFolders() async {
+        await folderStore.reloadIfChangedElsewhere()
+        applyFolderTree(await folderStore.tree)
+    }
+
+    @discardableResult
+    func reloadFoldersIfChangedElsewhere() -> Task<Void, Never> {
+        Task { [weak self, folderStore] in
+            guard await folderStore.reloadIfChangedElsewhere() else { return }
+            self?.applyFolderTree(await folderStore.tree)
+        }
+    }
+
+    func noteFolderFailure(_ action: String, _ error: Error) {
+        if case LibraryFolderStore.StoreError.nameTaken(let name) = error {
+            folderAlert = .nameTaken(name)
+        } else {
+            noteLibraryFailure(action, error)
+        }
+    }
+
+    /// Folder edits run one after another, so a quick undo and redo can't reach the file out of order.
+    @discardableResult
+    private func enqueueFolderWork<T: Sendable>(_ body: @escaping @MainActor @Sendable (AppModel) async -> T) -> Task<T, Never> {
+        let previous = folderWork
+        let task = Task { @MainActor [self] in
+            await previous?.value
+            return await body(self)
+        }
+        folderWork = Task { _ = await task.value }
+        return task
+    }
+
+    func settleFolderWork() async {
+        await folderWork?.value
+    }
+
+    // MARK: - New folder
+
+    @discardableResult
+    func newFolder(named name: String? = nil, in parentID: UUID? = nil, editing: Bool = true) -> Task<LibraryFolder?, Never> {
+        enqueueFolderWork { model in
+            do {
+                let folder = try await model.folderStore.create(
+                    named: name ?? String(localized: "New Folder"), in: parentID, uniquing: name == nil
+                )
+                model.applyFolderTree(await model.folderStore.tree)
+                model.registerUndoStep(actionName: String(localized: "New Folder")) { model in
+                    model.removeFolders(folder.id, actionName: String(localized: "New Folder"))
+                }
+                if let parentID { model.setFolder(parentID, expanded: true) }
+                if editing { model.beginFolderRename(folder.id) }
+                return folder
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't create the folder"), error)
+                return nil
+            }
+        }
+    }
+
+    /// Creates a top-level folder, files the rows into it and opens its name, as one undo step.
+    @discardableResult
+    func fileEntriesInNewFolder(_ ids: [LibraryEntry.ID]) -> Task<Void, Never> {
+        let previous = knownValues(of: ids) { $0.folderID }
+        return enqueueFolderWork { model in
+            do {
+                let folder = try await model.folderStore.create(named: String(localized: "New Folder"), uniquing: true)
+                model.applyFolderTree(await model.folderStore.tree)
+                let filed = Dictionary(ids.map { ($0, Optional(folder.id)) }) { first, _ in first }
+                model.registerUndoStep(actionName: String(localized: "Move to Folder")) { model in
+                    model.applyFolderFilings(previous, replacing: filed, actionName: String(localized: "Move to Folder"))
+                    model.removeFolders(folder.id, actionName: String(localized: "Move to Folder"))
+                }
+                model.applyFolderFilings(filed, replacing: previous, actionName: nil)
+                model.beginFolderRename(folder.id)
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't create the folder"), error)
+            }
+        }
+    }
+
+    func beginFolderRename(_ id: UUID) {
+        guard libraryFolders.contains(id) else { return }
+        mainSidebar.userSet(.all)
+        expandAncestors(of: id)
+        renamingFolderID = id
+    }
+
+    // MARK: - Rename and move
+
+    @discardableResult
+    func renameFolder(_ id: UUID, to name: String) -> Bool {
+        guard let folder = libraryFolders.folder(id: id) else { return false }
+        let cleaned = LibraryFolder.cleanedName(name)
+        guard !cleaned.isEmpty, cleaned != folder.name else { return true }
+        if libraryFolders.isNameTaken(cleaned, under: folder.parentID, excluding: id) {
+            folderAlert = .nameTaken(cleaned)
+            return false
+        }
+        applyFolderRename(id, from: folder.name, to: cleaned)
+        return true
+    }
+
+    private func applyFolderRename(_ id: UUID, from old: String, to new: String) {
+        let actionName = String(localized: "Rename Folder")
+        registerUndoStep(actionName: actionName) { $0.applyFolderRename(id, from: new, to: old) }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.rename(id, to: new)
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't rename the folder"), error)
+            }
+            model.applyFolderTree(await model.folderStore.tree)
+        }
+    }
+
+    /// False when the move is refused: onto the folder itself or a descendant, or onto a parent that already has that name.
+    @discardableResult
+    func moveFolder(_ id: UUID, to parentID: UUID?) -> Bool {
+        guard let folder = libraryFolders.folder(id: id) else { return false }
+        guard folder.parentID != parentID else { return true }
+        if let parentID {
+            guard libraryFolders.contains(parentID), !libraryFolders.subtree(of: id).contains(parentID) else { return false }
+        }
+        if libraryFolders.isNameTaken(folder.name, under: parentID) {
+            folderAlert = .alreadyThere(folder.name, under: parentID.flatMap { libraryFolders.folder(id: $0)?.name })
+            return false
+        }
+        applyFolderMove(id, from: folder.parentID, to: parentID)
+        if let parentID { setFolder(parentID, expanded: true) }
+        return true
+    }
+
+    private func applyFolderMove(_ id: UUID, from old: UUID?, to new: UUID?) {
+        let actionName = String(localized: "Move Folder")
+        registerUndoStep(actionName: actionName) { $0.applyFolderMove(id, from: new, to: old) }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.move(id, to: new)
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't move the folder"), error)
+            }
+            model.applyFolderTree(await model.folderStore.tree)
+        }
+    }
+
+    // MARK: - Delete
+
+    func requestDeleteFolder(_ id: UUID) {
+        guard let folder = libraryFolders.folder(id: id) else { return }
+        let count = folderCounts[id] ?? 0
+        guard count > 0 else {
+            deleteFolder(id)
+            return
+        }
+        pendingFolderDelete = PendingFolderDelete(
+            id: id, name: folder.name, transcripts: count, hasSubfolders: !libraryFolders.children(of: id).isEmpty
+        )
+    }
+
+    func confirmFolderDelete() {
+        guard let pending = pendingFolderDelete else { return }
+        pendingFolderDelete = nil
+        deleteFolder(pending.id)
+    }
+
+    func cancelFolderDelete() {
+        pendingFolderDelete = nil
+    }
+
+    func deleteFolder(_ id: UUID) {
+        removeFolders(id, actionName: String(localized: "Delete Folder"))
+    }
+
+    /// Takes the folder and its subfolders out of the list and unfiles what they held; the undo puts both back.
+    /// Every transcript stays, in the library and in Recently Deleted.
+    func removeFolders(_ id: UUID, actionName: String) {
+        let subtree = libraryFolders.subtree(of: id)
+        guard !subtree.isEmpty else { return }
+        let records = libraryFolders.folders.filter { subtree.contains($0.id) }
+        var held: [LibraryEntry.ID: UUID] = [:]
+        for entry in libraryEntries + deletedEntries {
+            if let folder = entry.folderID, subtree.contains(folder) { held[entry.id] = folder }
+        }
+        registerUndoStep(actionName: actionName) { $0.reinstateFolders(records, filings: held, actionName: actionName) }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.delete(id)
+                model.applyFolderTree(await model.folderStore.tree)
+                if !held.isEmpty { try await model.library.setFolder(nil, for: Array(held.keys)) }
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't delete the folder"), error)
+            }
+            await model.refreshLibraryAndWait()
+        }
+    }
+
+    func reinstateFolders(_ records: [LibraryFolder], filings: [LibraryEntry.ID: UUID], actionName: String) {
+        let ids = Set(records.map(\.id))
+        if let root = records.first(where: { $0.parentID.map(ids.contains) != true }) {
+            registerUndoStep(actionName: actionName) { $0.removeFolders(root.id, actionName: actionName) }
+        }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.restore(records)
+                model.applyFolderTree(await model.folderStore.tree)
+                for (folder, entryIDs) in Dictionary(grouping: filings.keys, by: { filings[$0]! }) {
+                    try await model.library.setFolder(folder, for: entryIDs)
+                }
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't restore the folder"), error)
+            }
+            await model.refreshLibraryAndWait()
+        }
+    }
+
+    // MARK: - Filing
+
+    func fileEntries(_ ids: [LibraryEntry.ID], in folderID: UUID?) {
+        let target = libraryFolders.resolved(folderID)
+        if folderID != nil, target == nil { return }
+        let old = knownValues(of: ids) { $0.folderID }
+        let new = Dictionary(ids.map { ($0, target) }) { first, _ in first }
+        let actionName = target == nil ? String(localized: "Remove from Folder") : String(localized: "Move to Folder")
+        applyFolderFilings(new, replacing: old, actionName: actionName)
+    }
+
+    /// Both values travel with the step, so undo and redo never read a cache a refresh is about to replace.
+    /// A nil `actionName` writes without registering a step, for a caller that registers its own.
+    func applyFolderFilings(_ new: [LibraryEntry.ID: UUID?], replacing old: [LibraryEntry.ID: UUID?], actionName: String?) {
+        if let actionName, old.contains(where: { new[$0.key] != $0.value }) {
+            registerUndoStep(actionName: actionName) { $0.applyFolderFilings(old, replacing: new, actionName: actionName) }
+        }
+        enqueueFolderWork { model in
+            for (folder, ids) in Dictionary(grouping: new.keys, by: { new[$0] ?? nil }) {
+                do {
+                    try await model.library.setFolder(folder, for: ids)
+                } catch {
+                    model.noteLibraryFailure(String(localized: "Couldn't move"), error)
+                }
+            }
+            await model.refreshLibraryAndWait()
+        }
+    }
+
+    // MARK: - Browsing
+
+    func browseFolder(_ id: UUID) {
+        guard libraryFolders.contains(id) else { return }
+        leaveFailedPhase()
+        libraryFilter = nil
+        personFilter = nil
+        folderFilter = id
+        expandAncestors(of: id)
+        showList()
+    }
+}

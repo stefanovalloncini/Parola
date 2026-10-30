@@ -68,6 +68,8 @@ extension ParolaAutomationServer {
                     model.dictationHistoryQuery = ""
                     let libraryURL = model.library.libraryURL
                     try? FileManager.default.removeItem(at: libraryURL)
+                    model.folderFilter = nil
+                    await model.reloadFolders()
                     await model.library.dropCaches()
                     for key in model.defaults.dictionaryRepresentation().keys {
                         model.defaults.removeObject(forKey: key)

@@ -1,0 +1,220 @@
+import Foundation
+import ParolaCore
+
+extension ParolaAutomationServer {
+    func folderCommands() -> [AutomationCommand] {
+        [
+            AutomationCommand(
+                name: "listFolders",
+                area: .library,
+                summary: "Lists the library folders, read fresh from disk as an activation does, parents before their subfolders: id, name, parentID, path and count (transcripts in the folder and its subfolders).",
+                kind: .sync,
+                handler: { _, ctx in
+                    await ctx.model.reloadFoldersIfChangedElsewhere().value
+                    return .object(["folders": Self.foldersState(ctx.model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "createFolder",
+                area: .library,
+                summary: "Creates a folder, at the top level or inside parentID, and replies once it is on disk. A taken name is refused. Undo with `undo`.",
+                kind: .mutating,
+                args: [
+                    .init(name: "name", kind: .string(), required: true, summary: "The folder's name; a \"/\" becomes \"-\""),
+                    .init(name: "parentID", kind: .string(), required: false, summary: "Folder id from listFolders; omit for the top level"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let parent = try Self.optionalFolderID(args, "parentID", in: model)
+                    let name = LibraryFolder.cleanedName(try args.string("name"))
+                    guard !name.isEmpty else { throw AutomationError.invalidArgs(field: "name", reason: "must not be empty") }
+                    guard !model.libraryFolders.isNameTaken(name, under: parent) else {
+                        throw AutomationError.precondition("a folder named \(name) is already there")
+                    }
+                    guard let folder = await model.newFolder(named: name, in: parent, editing: false).value else {
+                        throw AutomationError.internal("the folder was not created")
+                    }
+                    return .object(["id": .string(folder.id.uuidString), "name": .string(folder.name), "folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "renameFolder",
+                area: .library,
+                summary: "Renames a folder the way the inline field does: an empty name keeps the old one, a name a sibling has is refused.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                    .init(name: "name", kind: .string(), required: true, summary: "The new name"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let id = try Self.folderID(args, "id", in: model)
+                    let accepted = model.renameFolder(id, to: try args.string("name"))
+                    await model.settleFolderWork()
+                    return .object(["renamed": .bool(accepted), "alert": Self.alertState(model), "folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "moveFolder",
+                area: .library,
+                summary: "Moves a folder, with its subfolders, inside parentID or to the top level. Refused onto itself or a descendant, and onto a parent that has a folder of that name.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                    .init(name: "parentID", kind: .string(), required: false, summary: "Folder id of the new parent; omit or null for the top level"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let id = try Self.folderID(args, "id", in: model)
+                    let parent = try Self.optionalFolderID(args, "parentID", in: model)
+                    let accepted = parent.map { FolderDrop.accept(.folder(id), onto: $0, model: model) } ?? model.moveFolder(id, to: nil)
+                    await model.settleFolderWork()
+                    return .object(["moved": .bool(accepted), "alert": Self.alertState(model), "folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "deleteFolder",
+                area: .library,
+                summary: "Deletes a folder and its subfolders; no transcript is deleted, they are unfiled. confirm false does what the menu does: asks first when the folders hold transcripts (see getState.pendingFolderDelete). confirm true deletes at once.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                    .init(name: "confirm", kind: .boolean, required: false, summary: "true skips the alert", defaultValue: .bool(false)),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let id = try Self.folderID(args, "id", in: model)
+                    if (try args.optionalBool("confirm")) == true {
+                        model.deleteFolder(id)
+                    } else {
+                        model.requestDeleteFolder(id)
+                    }
+                    await model.settleFolderWork()
+                    return .object(["pendingFolderDelete": Self.pendingDeleteState(model), "folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "browseFolder",
+                area: .library,
+                summary: "Shows a folder's page, the way its sidebar row does.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    model.browseFolder(try Self.folderID(args, "id", in: model))
+                    await model.awaitTranscriptClose()
+                    return .object([
+                        "route": .string(model.route.rawValue),
+                        "folderFilter": model.folderFilter.map { .string($0.uuidString) } ?? .null,
+                    ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "moveEntriesToFolder",
+                area: .library,
+                summary: "Files library entries in a folder, the way dropping rows on its sidebar row does; a null folderID unfiles them. One undo step.",
+                kind: .mutating,
+                args: [
+                    .init(name: "ids", kind: .stringArray, required: true, summary: "Library entry IDs"),
+                    .init(name: "folderID", kind: .string(), required: false, summary: "Folder id from listFolders; omit or null to unfile"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let ids = try args.stringArray("ids")
+                    guard !ids.isEmpty else { throw AutomationError.invalidArgs(field: "ids", reason: "must not be empty") }
+                    if let folder = try Self.optionalFolderID(args, "folderID", in: model) {
+                        FolderDrop.accept(.rows(ids), onto: folder, model: model)
+                    } else {
+                        model.fileEntries(ids, in: nil)
+                    }
+                    await model.settleFolderWork()
+                    return .object(["count": .int(ids.count), "folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "beginFolderRename",
+                area: .test,
+                summary: "Test mode only: opens a folder's name for editing in the sidebar, so the inline field can be captured.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                ],
+                handler: { args, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    let id = try Self.folderID(args, "id", in: ctx.model)
+                    ctx.model.beginFolderRename(id)
+                    return .object(["renamingFolderID": .string(id.uuidString)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "undo",
+                area: .test,
+                summary: "Test mode only: Edit ▸ Undo on the main window's undo manager. Replies the undone action's name, empty when there was nothing to undo.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    guard let manager = ctx.model.undoManager, manager.canUndo else {
+                        return .object(["undone": .string("")])
+                    }
+                    let name = manager.undoActionName
+                    manager.undo()
+                    await ctx.model.settleFolderWork()
+                    return .object(["undone": .string(name)])
+                }
+            ),
+        ]
+    }
+
+    static func foldersState(_ model: AppModel) -> AutomationValue {
+        .array(model.libraryFolders.paths().map { item in
+            .object([
+                "id": .string(item.folder.id.uuidString),
+                "name": .string(item.folder.name),
+                "parentID": item.folder.parentID.map { .string($0.uuidString) } ?? .null,
+                "path": .string(item.path),
+                "count": .int(model.folderCounts[item.folder.id] ?? 0),
+            ])
+        })
+    }
+
+    static func pendingDeleteState(_ model: AppModel) -> AutomationValue {
+        guard let pending = model.pendingFolderDelete else { return .null }
+        return .object([
+            "id": .string(pending.id.uuidString),
+            "name": .string(pending.name),
+            "transcripts": .int(pending.transcripts),
+            "hasSubfolders": .bool(pending.hasSubfolders),
+            "title": .string(pending.title),
+            "message": .string(pending.message),
+        ])
+    }
+
+    static func alertState(_ model: AppModel) -> AutomationValue {
+        guard let alert = model.folderAlert else { return .null }
+        return .object(["title": .string(alert.title), "message": .string(alert.message)])
+    }
+
+    static func folderID(_ args: AutomationArgs, _ key: String, in model: AppModel) throws -> UUID {
+        let text = try args.string(key)
+        guard let id = UUID(uuidString: text) else {
+            throw AutomationError.invalidArgs(field: key, reason: "must be a folder id from listFolders")
+        }
+        guard model.libraryFolders.contains(id) else { throw AutomationError.notFound(kind: "folder", id: text) }
+        return id
+    }
+
+    static func optionalFolderID(_ args: AutomationArgs, _ key: String, in model: AppModel) throws -> UUID? {
+        guard try args.optionalString(key) != nil else { return nil }
+        return try folderID(args, key, in: model)
+    }
+}
