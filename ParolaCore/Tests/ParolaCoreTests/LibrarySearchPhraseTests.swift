@@ -40,7 +40,7 @@ struct LibrarySearchPhraseTests {
         let ids = await index.search("\"weekly sync\"").map(\.entryID)
         #expect(Set(ids) == ["exact", "title"])
         #expect(await index.search("\"sync weekly\"").isEmpty)
-        #expect(await index.search("weekly sync").count == 5)
+        #expect(Set(await index.search("weekly sync").map(\.entryID)) == ["exact", "apart", "split", "title"])
     }
 
     @Test("a phrase split across the title and the transcript does not match")

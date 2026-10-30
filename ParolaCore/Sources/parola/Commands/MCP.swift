@@ -11,7 +11,7 @@ struct MCP: AsyncParsableCommand {
 
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: true)
-        await StdioRunner.run(server: MCPServer(libraryStore: .shared))
+        await StdioRunner.run(server: MCPServer(libraryStore: .shared, peopleURL: PeopleStore.defaultStorageURL))
         await CLIDiagnostics.flush()
     }
 }

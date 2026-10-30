@@ -56,11 +56,11 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .searchLibrary:
             return MCPTool(
                 name: rawValue,
-                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one. Double quotes around words, as in \"weekly sync\", match only that phrase in a title or transcript.",
+                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one. Every word must appear, in the title or the transcript, ignoring case and accents; when no recording holds them all, the ones holding some come back marked. Double quotes around words, as in \"weekly sync\", match only that phrase. Tokens narrow the search: in:titles or in:transcripts, person:Anna (or person:\"Anna Moretti\"), folder:Clients, label:Work, lang:it, after:2026-10-01 and before:2026-10-31 (or after:7d, 2w, 3m, 1y). A token with a value Parola can't read counts as plain text.",
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [
-                        "query": ["type": "string"],
+                        "query": ["type": "string", "description": "Words, quoted phrases and tokens, such as: budget \"weekly sync\" person:Anna after:30d"],
                         "limit": ["type": "integer", "default": 10],
                         "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
                     ],

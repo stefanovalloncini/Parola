@@ -204,29 +204,129 @@ public actor LibraryStore {
         return cachedDeleted ?? []
     }
 
-    /// Best first. Ties fall to the most occurrences, then the newest entry, then the id, so a query
-    /// answers in the same order every time. Only the first `snippetLimit` matches carry a snippet;
-    /// `withSnippets(_:query:)` fills the rest when they are shown.
-    public func search(_ query: String, snippetLimit: Int = .max) async -> [LibrarySearchIndex.Match] {
+    /// Best first: the most of the query's words, a title that holds all of them, the most occurrences, the newest entry, then the id,
+    /// so a query answers in the same order every time. Only the first `snippetLimit` matches carry a snippet;
+    /// `withSnippets(_:query:)` fills the rest when they are shown. `context` resolves `person:` and `folder:` tokens.
+    public func search(
+        _ query: String, snippetLimit: Int = .max, context: LibrarySearchContext = .empty
+    ) async -> [LibrarySearchIndex.Match] {
+        let parsed = LibrarySearchQuery(query)
+        let ranked = await rankedMatches(for: parsed, context: context).matches
+        guard snippetLimit > 0 else { return ranked }
+        let head = await readySearchIndex().withSnippets(Array(ranked.prefix(snippetLimit)), query: parsed)
+        return head + ranked.dropFirst(snippetLimit)
+    }
+
+    /// One ranked, grouped answer for the palette and the results page. The first `detailLimit` entries carry up to `hitLimit`
+    /// transcript hits each; `hits(for:query:limit:)` fills in the rest as a list shows them. `now` resolves relative dates in the query.
+    public func results(
+        for query: String,
+        context: LibrarySearchContext = .empty,
+        hitLimit: Int = 3,
+        detailLimit: Int = 50,
+        facetLimit: Int = 8,
+        now: Date = Date()
+    ) async -> LibrarySearchResults {
+        let parsed = LibrarySearchQuery(query, now: now)
+        let (ranked, active) = await rankedMatches(for: parsed, context: context)
+        let detailIDs = ranked.prefix(max(0, detailLimit)).map(\.entryID)
+        let hasTerms = LibrarySearchIndex.hasTerms(in: parsed)
+        let hitsByID = hasTerms && !detailIDs.isEmpty
+            ? await readySearchIndex().hits(for: detailIDs, query: parsed, limit: max(0, hitLimit))
+            : [:]
+        let detailed = Set(detailIDs)
+        let entries = ranked.map { match -> LibrarySearchResults.Entry in
+            let hasDetail = hasTerms && detailed.contains(match.entryID)
+            let found = hitsByID[match.entryID]
+            let inTranscript = match.firstHit != nil || (found?.total ?? 0) > 0
+            let estimate = inTranscript ? max(1, match.matchCount - match.titleHighlights.count) : 0
+            return LibrarySearchResults.Entry(
+                entryID: match.entryID,
+                isPartial: match.isPartial,
+                matchedTerms: match.score,
+                titleMatch: match.titleMatch,
+                titleHighlights: match.titleHighlights,
+                inTranscript: inTranscript,
+                hitCount: hasDetail ? found?.total ?? 0 : estimate,
+                hits: found?.hits ?? [],
+                hasDetail: hasDetail,
+                firstHit: match.firstHit
+            )
+        }
+        let free = parsed.freeText
+        let counts = LibrarySearchResults.Counts(
+            recordings: entries.count,
+            titleMatches: entries.filter(\.titleMatch).count,
+            transcriptRecordings: entries.filter(\.inTranscript).count,
+            transcriptHits: entries.reduce(0) { $0 + $1.hitCount },
+            hitsAreExact: !hasTerms || detailed.count >= entries.count
+        )
+        let limit = max(0, facetLimit)
+        return LibrarySearchResults(
+            query: parsed,
+            entries: entries,
+            isPartial: entries.first?.isPartial ?? false,
+            counts: counts,
+            people: free.isEmpty ? [] : Array(LibrarySearchSuggestions.people(matching: free, entries: active, context: context).prefix(limit)),
+            folders: free.isEmpty ? [] : Array(LibrarySearchSuggestions.folders(matching: free, entries: active, context: context).prefix(limit)),
+            labels: free.isEmpty ? [] : Array(LibrarySearchSuggestions.labels(matching: free, entries: active).prefix(limit))
+        )
+    }
+
+    /// The transcript hits of the entries a list is about to show, for a query `results` left them out of.
+    public func hits(for entryIDs: [String], query: String, limit: Int? = 3) async -> [String: LibrarySearchEntryHits] {
+        await readySearchIndex().hits(for: entryIDs, query: LibrarySearchQuery(query), limit: limit)
+    }
+
+    /// The values a token can take, filtered by what is typed after its colon: `completions(forToken: "person", prefix: "an")`.
+    /// Takes `person`, `folder`, `label`, `lang` and `in`; any other token has nothing to complete.
+    public func completions(
+        forToken token: String, prefix: String, context: LibrarySearchContext = .empty, limit: Int = 8
+    ) async -> [LibrarySearchSuggestion] {
+        guard let kind = LibrarySearchQuery.Token.Kind(rawValue: token.lowercased()) else { return [] }
+        if cachedActive == nil { await primeCaches() }
+        let active = cachedActive ?? []
+        let found: [LibrarySearchSuggestion]
+        switch kind {
+        case .person: found = LibrarySearchSuggestions.people(matching: prefix, entries: active, context: context)
+        case .folder: found = LibrarySearchSuggestions.folders(matching: prefix, entries: active, context: context)
+        case .label: found = LibrarySearchSuggestions.labels(matching: prefix, entries: active)
+        case .lang: found = LibrarySearchSuggestions.languages(matching: prefix, entries: active)
+        case .scope: found = LibrarySearchSuggestions.scopes(matching: prefix)
+        case .after, .before: found = []
+        }
+        return Array(found.prefix(max(0, limit)))
+    }
+
+    private func rankedMatches(
+        for parsed: LibrarySearchQuery, context: LibrarySearchContext
+    ) async -> (matches: [LibrarySearchIndex.Match], active: [LibraryEntry]) {
         let index = await readySearchIndex()
         if cachedActive == nil { await primeCaches() }
-        let createdAt = Dictionary(
-            (cachedActive ?? []).map { ($0.id, $0.createdAt) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let matches = await index.search(query, snippets: false)
-        let ranked = matches
-            .compactMap { match in createdAt[match.entryID].map { (match: match, createdAt: $0) } }
+        let active = cachedActive ?? []
+        let byID = Dictionary(active.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var allowed: Set<String>?
+        if parsed.hasEntryFilters {
+            let filter = LibrarySearchFilter(query: parsed, context: context, entries: active)
+            allowed = Set(active.filter(filter.allows).map(\.id))
+        }
+        let found: [LibrarySearchIndex.Match]
+        if LibrarySearchIndex.hasTerms(in: parsed) {
+            found = await index.search(parsed, snippets: false, among: allowed)
+        } else {
+            found = (allowed ?? []).map { LibrarySearchIndex.Match(entryID: $0, score: 0, snippet: "") }
+        }
+        let ranked = found
+            .compactMap { match in byID[match.entryID].map { (match: match, createdAt: $0.createdAt) } }
             .sorted { lhs, rhs in
                 if lhs.match.score != rhs.match.score { return lhs.match.score > rhs.match.score }
+                if lhs.match.titleMatch != rhs.match.titleMatch { return lhs.match.titleMatch }
                 if lhs.match.matchCount != rhs.match.matchCount { return lhs.match.matchCount > rhs.match.matchCount }
                 if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
                 return lhs.match.entryID < rhs.match.entryID
             }
             .map(\.match)
-        guard snippetLimit > 0 else { return ranked }
-        let head = await index.withSnippets(Array(ranked.prefix(snippetLimit)), query: query)
-        return head + ranked.dropFirst(snippetLimit)
+        return (ranked, active)
     }
 
     /// Builds the snippets `search` left empty, for the matches a list is about to show.

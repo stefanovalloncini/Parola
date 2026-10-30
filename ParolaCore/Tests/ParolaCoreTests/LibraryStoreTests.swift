@@ -1400,7 +1400,7 @@ struct LibraryStoreTests {
         let newer = try await add("budget", createdAt: Date(timeIntervalSinceNow: -3600))
         let twoTerms = try await add("budgeting the budget", createdAt: Date(timeIntervalSinceNow: -6 * 3600))
         await store.dropCaches()
-        let expected = [twoTerms.id, repeated.id, newer.id, older.id] + twins.map(\.id)
+        let expected = [repeated.id, twoTerms.id, newer.id, older.id] + twins.map(\.id)
 
         #expect(await store.search("budget").map(\.entryID) == expected)
         let reopened = LibraryStore(libraryURL: url, extraIndexer: nil)

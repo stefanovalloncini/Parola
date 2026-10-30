@@ -10,16 +10,19 @@ public actor MCPServer {
     private let modelStore: ModelStore
     private let libraryStore: LibraryStore
     private let folderStore: LibraryFolderStore
+    private let peopleURL: URL?
     private let bridge: any BridgeProtocol
     private let features: FeatureSet
     private(set) var shouldExit: Bool = false
 
     /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
     /// is the user's real library, and a test that inherited it would rewrite their manifests.
+    /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
     public init(
         session: TranscriptionSession = TranscriptionSession(),
         modelStore: ModelStore = .shared,
         libraryStore: LibraryStore,
+        peopleURL: URL? = nil,
         bridge: any BridgeProtocol = BridgeClient(),
         features: FeatureSet = .resolveFromAppDomain()
     ) {
@@ -27,6 +30,7 @@ public actor MCPServer {
         self.modelStore = modelStore
         self.libraryStore = libraryStore
         self.folderStore = LibraryFolderStore(libraryURL: libraryStore.libraryURL, role: .reader)
+        self.peopleURL = peopleURL
         self.bridge = bridge
         self.features = features
     }
@@ -270,25 +274,31 @@ public actor MCPServer {
     }
 
     private func searchLibrary(args: [String: Any]) async -> MCPToolCallResult {
-        let query = (args["query"] as? String) ?? ""
+        var query = (args["query"] as? String) ?? ""
         let limit = max(0, args["limit"] as? Int ?? 10)
         let entries: [LibraryEntry]
-        let scope: Set<UUID>?
         do {
-            scope = try await folderScope(args["folder"])
+            if let folder = try await existingFolder(args["folder"]), let path = await folderStore.tree.path(of: folder.id) {
+                query += " " + LibrarySearchQuery.Token(kind: .folder, value: path).text
+            }
             entries = await libraryStore.list()
         } catch {
             return MCPToolCallResult(text: error.localizedDescription, isError: true)
         }
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var matches = await libraryStore.search(query, snippetLimit: limit)
-        if let scope { matches = matches.filter { byID[$0.entryID]?.folderID.map(scope.contains) ?? false } }
         let tree = await folderStore.tree
-        let lines = matches.prefix(limit).map { match in
+        let people = peopleURL.map(PeopleStore.readPeople(at:)) ?? []
+        let context = LibrarySearchContext(people: people, folders: tree)
+        let matches = await libraryStore.search(query, snippetLimit: limit, context: context)
+        var lines = matches.prefix(limit).map { match in
             // A title, summary or speaker hit is not spoken anywhere, so it carries no time.
             let time = match.firstHit.map { ", at \(Timecode.format($0.seconds))" } ?? ""
+            let partial = match.isPartial ? ", some of the words" : ""
             let folder = byID[match.entryID].flatMap { folderNote(for: $0, in: tree) }
-            return "- `\(match.entryID)` (score \(match.score)\(time))\(folder ?? "") \(match.snippet)"
+            return "- `\(match.entryID)` (score \(match.score)\(partial)\(time))\(folder ?? "") \(match.snippet)"
+        }
+        if matches.first?.isPartial == true {
+            lines.insert("No recording holds every word. These hold some of them:", at: 0)
         }
         return MCPToolCallResult(text: lines.joined(separator: "\n"))
     }

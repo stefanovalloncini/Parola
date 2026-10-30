@@ -87,14 +87,16 @@ struct LibrarySearchDifferentialTests {
 
     private static func expected(for query: String, in rows: [String: Row]) -> [String: Expected] {
         let queryTokens = Set(words(query).map(\.0))
-        var out: [String: Expected] = [:]
+        guard !queryTokens.isEmpty else { return [:] }
+        var everything: [String: Expected] = [:]
         for (id, row) in rows {
             var score = 0
             var count = 0
             var earliest = Int.max
             for queryToken in queryTokens {
-                for (token, tally) in row.tokens where token.hasPrefix(queryToken) {
-                    score += 1
+                let matching = row.tokens.filter { $0.key.hasPrefix(queryToken) }
+                if !matching.isEmpty { score += 1 }
+                for (_, tally) in matching {
                     count += max(1, tally.count)
                     if tally.offset >= 0 { earliest = min(earliest, tally.offset) }
                 }
@@ -105,9 +107,10 @@ struct LibrarySearchDifferentialTests {
                 let index = max(0, (row.boundaries.lastIndex { $0.textOffset <= earliest } ?? 0))
                 hit = "\(Int((row.boundaries[index].seconds * 100).rounded()))/\(index)/\(earliest)"
             }
-            out[id] = Expected(score: score, matchCount: count, hit: hit)
+            everything[id] = Expected(score: score, matchCount: count, hit: hit)
         }
-        return out
+        let all = everything.filter { $0.value.score == queryTokens.count }
+        return all.isEmpty && queryTokens.count >= 2 ? everything : all
     }
 
     private static func actual(_ matches: [LibrarySearchIndex.Match]) -> [String: Expected] {

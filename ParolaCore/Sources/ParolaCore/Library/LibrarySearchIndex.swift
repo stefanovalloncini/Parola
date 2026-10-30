@@ -41,6 +41,7 @@ public actor LibrarySearchIndex {
         }
 
         public let entryID: String
+        /// The distinct plain words and quoted phrases the entry matched.
         public let score: Int
         /// How many times the query's terms occur in everything indexed for the entry, title included.
         public let matchCount: Int
@@ -48,6 +49,12 @@ public actor LibrarySearchIndex {
         public let highlights: [Highlight]
         /// nil when the entry matched on its title, summary or speakers alone.
         public let firstHit: FirstHit?
+        /// True when the title holds every word and phrase of the query.
+        public let titleMatch: Bool
+        /// Where the query's terms stand in the title, in characters.
+        public let titleHighlights: [Highlight]
+        /// True when the entry matched only some of the query's words, because no entry matched all of them.
+        public let isPartial: Bool
 
         public init(
             entryID: String,
@@ -55,7 +62,10 @@ public actor LibrarySearchIndex {
             matchCount: Int = 0,
             snippet: String,
             highlights: [Highlight] = [],
-            firstHit: FirstHit? = nil
+            firstHit: FirstHit? = nil,
+            titleMatch: Bool = false,
+            titleHighlights: [Highlight] = [],
+            isPartial: Bool = false
         ) {
             self.entryID = entryID
             self.score = score
@@ -63,6 +73,9 @@ public actor LibrarySearchIndex {
             self.snippet = snippet
             self.highlights = highlights
             self.firstHit = firstHit
+            self.titleMatch = titleMatch
+            self.titleHighlights = titleHighlights
+            self.isPartial = isPartial
         }
     }
 
@@ -183,6 +196,7 @@ public actor LibrarySearchIndex {
         }
 
         func entry(at ordinal: UInt32) -> IndexedEntry? { slots[Int(ordinal)] }
+        func ordinal(of id: String) -> UInt32? { ordinals[id] }
         func id(at ordinal: UInt32) -> String { ids[Int(ordinal)] }
 
         mutating func reserveCapacity(_ capacity: Int) {
@@ -327,6 +341,39 @@ public actor LibrarySearchIndex {
         }
     }
 
+    /// The index tokens that carry accents, found under the form without them: "café" under "cafe".
+    private struct AccentIndex: Sendable {
+        let byFolded: [String: [UInt32]]
+        let sorted: [(folded: String, id: UInt32)]
+
+        init(vocabulary: Vocabulary) {
+            var byFolded: [String: [UInt32]] = [:]
+            let words = vocabulary.words
+            for id in vocabulary.liveIDs {
+                let plain = LibrarySearchIndex.folded(words[Int(id)])
+                if plain != words[Int(id)] { byFolded[plain, default: []].append(id) }
+            }
+            self.byFolded = byFolded
+            self.sorted = byFolded.flatMap { folded, ids in ids.map { (folded, $0) } }.sorted { $0.folded < $1.folded }
+        }
+
+        /// The accented tokens whose unaccented form starts with `prefix`; they sort together, so the walk starts at the first and stops at the last.
+        func ids(withFoldedPrefix prefix: String) -> [UInt32] {
+            var low = 0
+            var high = sorted.count
+            while low < high {
+                let mid = (low + high) / 2
+                if sorted[mid].folded < prefix { low = mid + 1 } else { high = mid }
+            }
+            var ids: [UInt32] = []
+            while low < sorted.count, sorted[low].folded.hasPrefix(prefix) {
+                ids.append(sorted[low].id)
+                low += 1
+            }
+            return ids
+        }
+    }
+
     private struct LoadedState: Sendable {
         let entries: EntryTable
         let vocabulary: Vocabulary
@@ -389,9 +436,9 @@ public actor LibrarySearchIndex {
     private var unsoundBodies: Set<String> = []
     private var ticketCounter = 0
     private var sortedTokenIDs: [UInt32]? {
-        didSet { if sortedTokenIDs == nil { accentedTokenIDs = nil } }
+        didSet { if sortedTokenIDs == nil { accentedTokens = nil } }
     }
-    private var accentedTokenIDs: [String: [UInt32]]?
+    private var accentedTokens: AccentIndex?
     private var isLoaded = false
     private var isDirty = false
     private var legacySnapshotPresent = false
@@ -556,91 +603,248 @@ public actor LibrarySearchIndex {
 
     /// With `snippets` off every match comes back with an empty snippet, for a caller that fills only
     /// the ones it shows through `withSnippets(_:query:)`: each snippet walks the body to its hit.
-    /// A quoted phrase must stand whole in the title or the body, whatever its case and accents; see `LibrarySearchQuery`.
-    public func search(_ query: String, snippets: Bool = true) async -> [Match] {
-        let parsed = LibrarySearchQuery(query)
-        let queryTokens = Self.tokenize(parsed.plain)
+    /// Every plain word must appear, as the start of some word of the title, the transcript or what is indexed with them,
+    /// whatever its case and accents. When no entry holds them all, the entries holding some come back flagged partial.
+    /// A quoted phrase must stand whole in the title or the body; see `LibrarySearchQuery`. `allowed` limits the answer to those entries.
+    public func search(_ query: String, snippets: Bool = true, among allowed: Set<String>? = nil) async -> [Match] {
+        await search(LibrarySearchQuery(query), snippets: snippets, among: allowed)
+    }
+
+    public func search(_ parsed: LibrarySearchQuery, snippets: Bool = true, among allowed: Set<String>? = nil) async -> [Match] {
+        let queryWords = Self.queryWords(of: parsed)
         let phrases = Self.phraseTokens(of: parsed)
-        guard !queryTokens.isEmpty || !phrases.isEmpty else { return [] }
+        guard !queryWords.isEmpty || !phrases.isEmpty else { return [] }
         await ensureLoaded()
 
-        if sortedTokenIDs == nil, !queryTokens.isEmpty {
-            let words = vocabulary.words
-            sortedTokenIDs = vocabulary.liveIDs.sorted { words[Int($0)] < words[Int($1)] }
-            vocabularySorts &+= 1
-        }
-        let tokens = sortedTokenIDs ?? []
-        let words = vocabulary.words
+        let scope = parsed.scope
         let slotCount = entries.slotCount
-        var scores = [Int](repeating: 0, count: slotCount)
-        var hits = [Int](repeating: 0, count: slotCount)
-        var earliest = [Int](repeating: Int.max, count: slotCount)
+        var allowedOrdinals: Set<UInt32>?
+        var allowedSlots: [Bool]?
+        if let allowed {
+            var mask = [Bool](repeating: false, count: slotCount)
+            var ordinals = Set<UInt32>()
+            for id in allowed {
+                if let ordinal = entries.ordinal(of: id) {
+                    mask[Int(ordinal)] = true
+                    ordinals.insert(ordinal)
+                }
+            }
+            allowedSlots = mask
+            allowedOrdinals = ordinals
+        }
+
+        let wordIDs = resolvedTokenIDs(for: queryWords)
+        let count = queryWords.count
+        let fullMask: UInt64 = (UInt64(1) << UInt64(count)) - 1
+        var anyMask = [UInt64](repeating: 0, count: slotCount)
         var touched: [UInt32] = []
-        for queryToken in Set(queryTokens) {
-            // Prefix matches sort contiguously; binary-search the range instead of scanning the whole vocabulary.
-            let lower = Self.firstIndex(in: tokens, atLeast: queryToken, words: words)
-            let upper = Self.firstIndex(in: tokens, atLeast: queryToken + "\u{10FFFF}", words: words)
-            for tokenID in tokens[lower..<upper] where words[Int(tokenID)].hasPrefix(queryToken) {
+        for (position, ids) in wordIDs.enumerated() {
+            let bit = UInt64(1) << UInt64(position)
+            for tokenID in ids {
                 for ordinal in vocabulary.postings[Int(tokenID)] {
                     let slot = Int(ordinal)
-                    if scores[slot] == 0 { touched.append(ordinal) }
-                    scores[slot] += 1
-                    guard let entry = entries.entry(at: ordinal) else { continue }
-                    let position = Self.position(of: tokenID, in: entry, words: words)
-                    hits[slot] += Self.occurrences(at: position, in: entry)
-                    if let offset = Self.bodyOffset(at: position, in: entry), offset < earliest[slot] {
-                        earliest[slot] = offset
-                    }
+                    if let allowedSlots, !allowedSlots[slot] { continue }
+                    if anyMask[slot] == 0 { touched.append(ordinal) }
+                    anyMask[slot] |= bit
                 }
             }
         }
 
-        if !phrases.isEmpty {
-            let verdicts = await phraseVerdicts(for: phrases, among: queryTokens.isEmpty ? nil : Set(touched))
-            touched = verdicts.keys.sorted()
-            for (ordinal, verdict) in verdicts {
-                let slot = Int(ordinal)
-                scores[slot] += phrases.count
-                hits[slot] += verdict.occurrences
-                if let offset = verdict.firstOffset, offset < earliest[slot] { earliest[slot] = offset }
+        var pass = SearchPass(
+            words: queryWords,
+            phrases: phrases,
+            wordIDs: wordIDs,
+            scope: scope,
+            fullMask: fullMask,
+            allowedOrdinals: allowedOrdinals,
+            slotCount: slotCount
+        )
+        var isPartial = false
+        var result: [UInt32]
+        var verdicts: [UInt32: PhraseVerdict]
+        if count == 0 {
+            (result, verdicts) = await refine([], requireAll: true, pass: &pass)
+        } else {
+            (result, verdicts) = await refine(touched.filter { anyMask[Int($0)] == fullMask }, requireAll: true, pass: &pass)
+            if result.isEmpty, count >= 2 {
+                (result, verdicts) = await refine(touched, requireAll: false, pass: &pass)
+                isPartial = !result.isEmpty
             }
         }
+        guard !result.isEmpty else { return [] }
 
-        touched.sort { scores[Int($0)] != scores[Int($1)] ? scores[Int($0)] > scores[Int($1)] : $0 < $1 }
-        var results: [Match] = []
-        results.reserveCapacity(touched.count)
-        for ordinal in touched {
+        tally(result, pass: &pass)
+        if scope != .transcripts { await scanTitles(result, pass: &pass) }
+        let occurrences = pass.occurrences
+        let earliest = pass.earliest
+        let bodyMask = pass.bodyMask
+        let titleScans = pass.titleScans
+
+        var ranked: [(ordinal: UInt32, match: Match)] = []
+        ranked.reserveCapacity(result.count)
+        for ordinal in result {
             let slot = Int(ordinal)
             guard let entry = entries.entry(at: ordinal) else { continue }
-            results.append(Match(
+            let verdict = verdicts[ordinal]
+            var first = earliest[slot]
+            if let offset = verdict?.firstOffset, offset < first { first = offset }
+            let scan = titleScans[ordinal]
+            let present: UInt64
+            switch scope {
+            case .titles: present = scan?.mask ?? 0
+            case .transcripts: present = bodyMask[slot]
+            case nil: present = anyMask[slot]
+            }
+            let titleMatch = scope != .transcripts && scan.map { $0.mask == fullMask && $0.phrases == phrases.count } ?? false
+            ranked.append((ordinal, Match(
                 entryID: entries.id(at: ordinal),
-                score: scores[slot],
-                matchCount: hits[slot],
+                score: present.nonzeroBitCount + phrases.count,
+                matchCount: occurrences[slot] + (verdict?.occurrences ?? 0),
                 snippet: "",
                 highlights: [],
-                firstHit: earliest[slot] == Int.max ? nil : Self.firstHit(atOffset: earliest[slot], in: entry)
-            ))
+                firstHit: scope == .titles || first == Int.max ? nil : Self.firstHit(atOffset: first, in: entry),
+                titleMatch: titleMatch,
+                titleHighlights: scan?.highlights ?? [],
+                isPartial: isPartial
+            )))
         }
-        return snippets ? await withSnippets(results, query: query) : results
+        ranked.sort { lhs, rhs in
+            if lhs.match.score != rhs.match.score { return lhs.match.score > rhs.match.score }
+            if lhs.match.titleMatch != rhs.match.titleMatch { return lhs.match.titleMatch }
+            if lhs.match.matchCount != rhs.match.matchCount { return lhs.match.matchCount > rhs.match.matchCount }
+            return lhs.ordinal < rhs.ordinal
+        }
+        let results = ranked.map(\.match)
+        return snippets ? await withSnippets(results, query: parsed) : results
+    }
+
+    /// What one search accumulates as it narrows: counts and body positions per entry slot, and the title scans.
+    private struct SearchPass {
+        let words: [String]
+        let phrases: [[String]]
+        let wordIDs: [[UInt32]]
+        let scope: LibrarySearchQuery.Scope?
+        let fullMask: UInt64
+        let allowedOrdinals: Set<UInt32>?
+        var occurrences: [Int]
+        var earliest: [Int]
+        var bodyMask: [UInt64]
+        var tallied: [Bool]
+        var titleScans: [UInt32: TitleScan] = [:]
+
+        init(
+            words: [String], phrases: [[String]], wordIDs: [[UInt32]], scope: LibrarySearchQuery.Scope?,
+            fullMask: UInt64, allowedOrdinals: Set<UInt32>?, slotCount: Int
+        ) {
+            self.words = words
+            self.phrases = phrases
+            self.wordIDs = wordIDs
+            self.scope = scope
+            self.fullMask = fullMask
+            self.allowedOrdinals = allowedOrdinals
+            occurrences = [Int](repeating: 0, count: slotCount)
+            earliest = [Int](repeating: Int.max, count: slotCount)
+            bodyMask = [UInt64](repeating: 0, count: slotCount)
+            tallied = [Bool](repeating: false, count: slotCount)
+        }
+    }
+
+    /// Counts each word's occurrences in the wanted entries and finds where in their bodies the earliest one stands.
+    private func tally(_ wanted: [UInt32], pass: inout SearchPass) {
+        var pending = [Bool](repeating: false, count: pass.tallied.count)
+        var any = false
+        for ordinal in wanted where !pass.tallied[Int(ordinal)] {
+            pending[Int(ordinal)] = true
+            pass.tallied[Int(ordinal)] = true
+            any = true
+        }
+        guard any else { return }
+        let words = vocabulary.words
+        for (position, ids) in pass.wordIDs.enumerated() {
+            let bit = UInt64(1) << UInt64(position)
+            for tokenID in ids {
+                for ordinal in vocabulary.postings[Int(tokenID)] where pending[Int(ordinal)] {
+                    guard let entry = entries.entry(at: ordinal) else { continue }
+                    let slot = Int(ordinal)
+                    let at = Self.position(of: tokenID, in: entry, words: words)
+                    pass.occurrences[slot] += Self.occurrences(at: at, in: entry)
+                    if let offset = Self.bodyOffset(at: at, in: entry) {
+                        pass.bodyMask[slot] |= bit
+                        if offset < pass.earliest[slot] { pass.earliest[slot] = offset }
+                    }
+                }
+            }
+        }
+    }
+
+    private func scanTitles(_ ordinals: [UInt32], pass: inout SearchPass) async {
+        var items: [(ordinal: UInt32, title: String)] = []
+        for ordinal in ordinals where pass.titleScans[ordinal] == nil {
+            if let entry = entries.entry(at: ordinal) { items.append((ordinal, entry.title)) }
+        }
+        guard !items.isEmpty else { return }
+        let scanned = await Self.scanTitles(items, words: pass.words, phrases: pass.phrases)
+        pass.titleScans.merge(scanned) { first, _ in first }
+    }
+
+    /// Keeps the candidates the scope and the quoted phrases allow; `requireAll` asks for every word, not just one.
+    private func refine(
+        _ candidates: [UInt32], requireAll: Bool, pass: inout SearchPass
+    ) async -> (ordinals: [UInt32], verdicts: [UInt32: PhraseVerdict]) {
+        var kept = candidates
+        let count = pass.words.count
+        if count > 0 {
+            switch pass.scope {
+            case .titles:
+                await scanTitles(kept, pass: &pass)
+                let scans = pass.titleScans
+                kept = kept.filter { ordinal in
+                    let mask = scans[ordinal]?.mask ?? 0
+                    return requireAll ? mask == pass.fullMask : mask != 0
+                }
+            case .transcripts:
+                tally(kept, pass: &pass)
+                let masks = pass.bodyMask
+                kept = kept.filter { ordinal in
+                    let mask = masks[Int(ordinal)]
+                    return requireAll ? mask == pass.fullMask : mask != 0
+                }
+            case nil:
+                break
+            }
+        }
+        guard !pass.phrases.isEmpty else { return (kept, [:]) }
+        let limit = count == 0 ? pass.allowedOrdinals : Set(kept)
+        let verdicts = await phraseVerdicts(for: pass.phrases, among: limit, scope: pass.scope)
+        if count == 0 { return (verdicts.keys.sorted(), verdicts) }
+        return (kept.filter { verdicts[$0] != nil }, verdicts)
     }
 
     /// The matches with their snippets built, as `search` builds them; one whose entry has left the index comes back as it was.
     public func withSnippets(_ matches: [Match], query: String) async -> [Match] {
-        let parsed = LibrarySearchQuery(query)
-        let queryTokens = Set(Self.tokenize(parsed.plain))
+        await withSnippets(matches, query: LibrarySearchQuery(query))
+    }
+
+    public func withSnippets(_ matches: [Match], query parsed: LibrarySearchQuery) async -> [Match] {
+        let queryWords = Self.queryWords(of: parsed)
         let phrases = Self.phraseTokens(of: parsed)
-        guard !queryTokens.isEmpty || !phrases.isEmpty, !matches.isEmpty else { return matches }
+        guard !queryWords.isEmpty || !phrases.isEmpty, !matches.isEmpty else { return matches }
         await ensureLoaded()
+        let accents = accentIndex()
+        var accented: [String: [UInt32]] = [:]
+        for word in queryWords { accented[word] = accents.ids(withFoldedPrefix: word) }
         var filled: [Match] = []
         filled.reserveCapacity(matches.count)
         for start in stride(from: 0, to: matches.count, by: Self.snippetBatch) {
             let batch = matches[start..<min(start + Self.snippetBatch, matches.count)]
-            filled += await snippets(for: batch, queryTokens: queryTokens, phrases: phrases)
+            filled += await snippets(for: batch, queryWords: queryWords, accented: accented, phrases: phrases)
         }
         return filled
     }
 
-    private func snippets(for batch: ArraySlice<Match>, queryTokens: Set<String>, phrases: [[String]]) async -> [Match] {
+    private func snippets(
+        for batch: ArraySlice<Match>, queryWords: [String], accented: [String: [UInt32]], phrases: [[String]]
+    ) async -> [Match] {
         var captured: [String: IndexedEntry] = [:]
         for match in batch {
             if let entry = entries[match.entryID] { captured[match.entryID] = entry }
@@ -650,16 +854,40 @@ public actor LibrarySearchIndex {
         return batch.map { match in
             guard let entry = captured[match.entryID], entries[match.entryID]?.revision == entry.revision,
                   let body = bodies[match.entryID] else { return match }
-            let snippet = Self.snippet(for: queryTokens, phrases: phrases, body: body, in: entry, words: words)
+            let snippet = Self.snippet(for: queryWords, accented: accented, phrases: phrases, body: body, in: entry, words: words)
             return Match(
                 entryID: match.entryID,
                 score: match.score,
                 matchCount: match.matchCount,
                 snippet: snippet.text,
                 highlights: snippet.highlights,
-                firstHit: match.firstHit
+                firstHit: match.firstHit,
+                titleMatch: match.titleMatch,
+                titleHighlights: match.titleHighlights,
+                isPartial: match.isPartial
             )
         }
+    }
+
+    /// Where the query's terms stand in each entry's transcript, one hit per segment that holds any, best first.
+    /// `total` counts every such segment; `hits` holds at most `limit` of them (all when nil), in transcript order.
+    public func hits(for entryIDs: [String], query: LibrarySearchQuery, limit: Int?) async -> [String: LibrarySearchEntryHits] {
+        let queryWords = Self.queryWords(of: query)
+        let phrases = Self.phraseTokens(of: query)
+        guard !queryWords.isEmpty || !phrases.isEmpty, query.scope != .titles, !entryIDs.isEmpty else { return [:] }
+        await ensureLoaded()
+        var captured: [String: IndexedEntry] = [:]
+        for id in entryIDs {
+            if let entry = entries[id] { captured[id] = entry }
+        }
+        let bodies = await bodies(for: captured)
+        var work: [HitWork] = []
+        for (id, entry) in captured {
+            guard let body = bodies[id] else { continue }
+            work.append(HitWork(id: id, body: body, boundaries: entry.boundaryOffsets, centiseconds: entry.boundaryCentiseconds))
+        }
+        let found = await Self.transcriptHits(work, words: queryWords, phrases: phrases, limit: limit)
+        return found.filter { id, _ in entries[id]?.revision == captured[id]?.revision }
     }
 
     /// The opening of every indexed entry's text, keyed by entry id, or nil when `generation` already names it.
@@ -1318,8 +1546,11 @@ public actor LibrarySearchIndex {
 
     /// The entries that hold every phrase whole in their title or body, and where; `among` limits the entries looked at.
     /// The postings narrow the field to entries holding each phrase's words, and only those have their text read.
-    private func phraseVerdicts(for phrases: [[String]], among limit: Set<UInt32>?) async -> [UInt32: PhraseVerdict] {
-        let variants = accentVariants()
+    /// A `scope` of titles or transcripts looks in that one place only.
+    private func phraseVerdicts(
+        for phrases: [[String]], among limit: Set<UInt32>?, scope: LibrarySearchQuery.Scope?
+    ) async -> [UInt32: PhraseVerdict] {
+        let variants = accentIndex().byFolded
         var pool = limit
         for phrase in phrases {
             var holding: Set<UInt32>?
@@ -1339,7 +1570,7 @@ public actor LibrarySearchIndex {
         }
         let bodies = await bodies(for: Dictionary(captured.values.map { ($0.id, $0.entry) }, uniquingKeysWith: { first, _ in first }))
         let work = captured.map { (ordinal: $0.key, title: $0.value.entry.title, body: bodies[$0.value.id]) }
-        let verdicts = await Self.verify(phrases, in: work)
+        let verdicts = await Self.verify(phrases, in: work, inTitle: scope != .transcripts, inBody: scope != .titles)
         return verdicts.filter { ordinal, _ in
             guard let held = captured[ordinal] else { return false }
             return entries.id(at: ordinal) == held.id && entries.entry(at: ordinal)?.revision == held.entry.revision
@@ -1347,7 +1578,7 @@ public actor LibrarySearchIndex {
     }
 
     private static func verify(
-        _ phrases: [[String]], in work: [(ordinal: UInt32, title: String, body: String?)]
+        _ phrases: [[String]], in work: [(ordinal: UInt32, title: String, body: String?)], inTitle: Bool, inBody: Bool
     ) async -> [UInt32: PhraseVerdict] {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -1359,11 +1590,12 @@ public actor LibrarySearchIndex {
                         var occurrences = 0
                         var first: Int?
                         for phrase in phrases {
-                            let inBody = work[position].body.map { phraseRanges(phrase, in: $0) } ?? []
-                            let found = phraseRanges(phrase, in: work[position].title).count + inBody.count
+                            let bodyRanges = inBody ? work[position].body.map { phraseRanges(phrase, in: $0) } ?? [] : []
+                            let titleCount = inTitle ? phraseRanges(phrase, in: work[position].title).count : 0
+                            let found = titleCount + bodyRanges.count
                             guard found > 0 else { return }
                             occurrences += found
-                            if let start = inBody.first?.lowerBound, start < first ?? Int.max { first = start }
+                            if let start = bodyRanges.first?.lowerBound, start < first ?? Int.max { first = start }
                         }
                         slots[position] = PhraseVerdict(occurrences: occurrences, firstOffset: first)
                     }
@@ -1375,17 +1607,54 @@ public actor LibrarySearchIndex {
         }
     }
 
-    /// Index tokens that carry accents, found under the form without them: "café" under "cafe". Built on the first quoted search after the vocabulary changes.
-    private func accentVariants() -> [String: [UInt32]] {
-        if let accentedTokenIDs { return accentedTokenIDs }
-        var variants: [String: [UInt32]] = [:]
+    private func accentIndex() -> AccentIndex {
+        if let accentedTokens { return accentedTokens }
+        let built = AccentIndex(vocabulary: vocabulary)
+        accentedTokens = built
+        return built
+    }
+
+    /// Builds the sorted token list the prefix lookups binary-search, once per change of vocabulary.
+    private func ensureVocabularyOrder() {
+        guard sortedTokenIDs == nil else { return }
         let words = vocabulary.words
-        for id in vocabulary.liveIDs {
-            let plain = Self.folded(words[Int(id)])
-            if plain != words[Int(id)] { variants[plain, default: []].append(id) }
+        sortedTokenIDs = vocabulary.liveIDs.sorted { words[Int($0)] < words[Int($1)] }
+        vocabularySorts &+= 1
+    }
+
+    /// For each word, every index token it starts: the ones spelled with it as a prefix, then accented ones that only match once their accents are dropped.
+    private func resolvedTokenIDs(for queryWords: [String]) -> [[UInt32]] {
+        guard !queryWords.isEmpty else { return [] }
+        ensureVocabularyOrder()
+        let tokens = sortedTokenIDs ?? []
+        let vocabularyWords = vocabulary.words
+        let accents = accentIndex()
+        return queryWords.map { word in
+            let lower = Self.firstIndex(in: tokens, atLeast: word, words: vocabularyWords)
+            let upper = Self.firstIndex(in: tokens, atLeast: word + "\u{10FFFF}", words: vocabularyWords)
+            var ids = tokens[lower..<upper].filter { vocabularyWords[Int($0)].hasPrefix(word) }
+            ids += accents.ids(withFoldedPrefix: word).filter { !vocabularyWords[Int($0)].hasPrefix(word) }
+            return ids
         }
-        accentedTokenIDs = variants
-        return variants
+    }
+
+    private static let maxQueryWords = 32
+
+    /// Whether the query holds any word or phrase the index can look up; a lone letter or a bare token holds none.
+    static func hasTerms(in query: LibrarySearchQuery) -> Bool {
+        !queryWords(of: query).isEmpty || !phraseTokens(of: query).isEmpty
+    }
+
+    /// The query's plain words as the index reads them: lowercased, accents dropped, each once.
+    static func queryWords(of query: LibrarySearchQuery) -> [String] {
+        var seen = Set<String>()
+        var words: [String] = []
+        for token in tokenize(query.plain) {
+            let word = folded(token)
+            if seen.insert(word).inserted { words.append(word) }
+            if words.count == maxQueryWords { break }
+        }
+        return words
     }
 
     private static func tokenize(_ text: String) -> [String] {
@@ -1419,6 +1688,213 @@ public actor LibrarySearchIndex {
         }
     }
 
+    private struct TitleScan: Sendable {
+        var mask: UInt64 = 0
+        var phrases = 0
+        var highlights: [Highlight] = []
+    }
+
+    /// Which of the words start a word of the title, which phrases stand in it, and where, in characters.
+    private static func scanTitle(_ title: String, words: [String], phrases: [[String]]) -> TitleScan {
+        var scan = TitleScan()
+        var marks: [Highlight] = []
+        if !words.isEmpty {
+            walkTokens(in: title) { token, offset, _ in
+                let key = folded(token)
+                var longest = 0
+                for (position, word) in words.enumerated() where key.hasPrefix(word) {
+                    scan.mask |= UInt64(1) << UInt64(position)
+                    longest = max(longest, word.count)
+                }
+                if longest > 0 { marks.append(Highlight(start: offset, length: longest)) }
+                return true
+            }
+        }
+        for phrase in phrases {
+            let found = phraseRanges(phrase, in: title)
+            guard !found.isEmpty else { continue }
+            scan.phrases += 1
+            marks += found.map { Highlight(start: $0.lowerBound, length: $0.count) }
+        }
+        scan.highlights = mergeOverlapping(marks.sorted { $0.start < $1.start })
+        return scan
+    }
+
+    private static func scanTitles(
+        _ items: [(ordinal: UInt32, title: String)], words: [String], phrases: [[String]]
+    ) async -> [UInt32: TitleScan] {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var scans = [TitleScan?](repeating: nil, count: items.count)
+                scans.withUnsafeMutableBufferPointer { buffer in
+                    // Each iteration owns its slot, so the shared buffer never races.
+                    nonisolated(unsafe) let slots = buffer
+                    DispatchQueue.concurrentPerform(iterations: items.count) { position in
+                        slots[position] = scanTitle(items[position].title, words: words, phrases: phrases)
+                    }
+                }
+                var out: [UInt32: TitleScan] = [:]
+                for (item, scan) in zip(items, scans) { if let scan { out[item.ordinal] = scan } }
+                continuation.resume(returning: out)
+            }
+        }
+    }
+
+    private struct HitWork: Sendable {
+        let id: String
+        let body: String
+        let boundaries: [Int32]
+        let centiseconds: [UInt32]
+    }
+
+    private struct Occurrence {
+        let start: Int
+        let length: Int
+        let wordLength: Int
+        let bits: UInt64
+    }
+
+    private static let snippetLeadingContext = 60
+    private static let snippetTrailingContext = 90
+
+    private static func transcriptHits(
+        _ work: [HitWork], words: [String], phrases: [[String]], limit: Int?
+    ) async -> [String: LibrarySearchEntryHits] {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                var found = [LibrarySearchEntryHits?](repeating: nil, count: work.count)
+                found.withUnsafeMutableBufferPointer { buffer in
+                    // Each iteration owns its slot, so the shared buffer never races.
+                    nonisolated(unsafe) let slots = buffer
+                    DispatchQueue.concurrentPerform(iterations: work.count) { position in
+                        slots[position] = entryHits(work[position], words: words, phrases: phrases, limit: limit)
+                    }
+                }
+                var out: [String: LibrarySearchEntryHits] = [:]
+                for (item, hits) in zip(work, found) { if let hits { out[item.id] = hits } }
+                continuation.resume(returning: out)
+            }
+        }
+    }
+
+    private static func segmentIndex(containing offset: Int, in boundaries: [Int32]) -> Int {
+        var low = 0
+        var high = boundaries.count
+        while low < high {
+            let mid = (low + high) / 2
+            if Int(boundaries[mid]) <= offset { low = mid + 1 } else { high = mid }
+        }
+        return max(0, low - 1)
+    }
+
+    /// One hit per segment that holds a term. The segments holding the most distinct terms come first, then the earliest; the cut is returned in transcript order.
+    private static func entryHits(_ item: HitWork, words: [String], phrases: [[String]], limit: Int?) -> LibrarySearchEntryHits {
+        let body = item.body
+        var occurrences: [Occurrence] = []
+        if !words.isEmpty {
+            walkTokens(in: body) { token, offset, range in
+                let key = folded(token)
+                var bits: UInt64 = 0
+                var longest = 0
+                for (position, word) in words.enumerated() where key.hasPrefix(word) {
+                    bits |= UInt64(1) << UInt64(position)
+                    longest = max(longest, word.count)
+                }
+                if bits != 0 {
+                    let whole = body.distance(from: range.lowerBound, to: range.upperBound)
+                    occurrences.append(Occurrence(start: offset, length: longest, wordLength: whole, bits: bits))
+                }
+                return true
+            }
+        }
+        for (position, phrase) in phrases.enumerated() {
+            let bit = UInt64(1) << UInt64(min(words.count + position, 63))
+            for range in phraseRanges(phrase, in: body) {
+                occurrences.append(Occurrence(start: range.lowerBound, length: range.count, wordLength: range.count, bits: bit))
+            }
+        }
+        guard !occurrences.isEmpty else { return LibrarySearchEntryHits(total: 0, hits: []) }
+        occurrences.sort { $0.start < $1.start }
+
+        struct Group {
+            let segment: Int
+            var range: Range<Int>
+            var bits: UInt64
+        }
+        var groups: [Group] = []
+        for (index, occurrence) in occurrences.enumerated() {
+            let segment = segmentIndex(containing: occurrence.start, in: item.boundaries)
+            if let last = groups.last, last.segment == segment {
+                groups[groups.count - 1].range = last.range.lowerBound..<(index + 1)
+                groups[groups.count - 1].bits |= occurrence.bits
+            } else {
+                groups.append(Group(segment: segment, range: index..<(index + 1), bits: occurrence.bits))
+            }
+        }
+        var chosen = groups
+        if let limit, limit < groups.count {
+            let best = groups.sorted { lhs, rhs in
+                if lhs.bits.nonzeroBitCount != rhs.bits.nonzeroBitCount { return lhs.bits.nonzeroBitCount > rhs.bits.nonzeroBitCount }
+                return lhs.segment < rhs.segment
+            }
+            chosen = Array(best.prefix(max(0, limit))).sorted { $0.segment < $1.segment }
+        }
+
+        var cursor = body.startIndex
+        var cursorOffset = 0
+        func index(at offset: Int) -> String.Index {
+            if offset < cursorOffset {
+                cursor = body.startIndex
+                cursorOffset = 0
+            }
+            cursor = body.index(cursor, offsetBy: offset - cursorOffset, limitedBy: body.endIndex) ?? body.endIndex
+            cursorOffset = offset
+            return cursor
+        }
+
+        var hits: [LibrarySearchHit] = []
+        hits.reserveCapacity(chosen.count)
+        for group in chosen {
+            let first = occurrences[group.range.lowerBound]
+            let segmentStart = item.boundaries.isEmpty ? 0 : Int(item.boundaries[group.segment])
+            let isLast = group.segment + 1 >= item.boundaries.count
+            let segmentEnd = isLast ? Int.max : Int(item.boundaries[group.segment + 1]) - 1
+            let hitEnd = first.start + first.length
+            let windowStart = max(segmentStart, first.start - snippetLeadingContext)
+            let windowEnd = max(hitEnd, min(segmentEnd, hitEnd + snippetTrailingContext))
+            let lower = index(at: windowStart)
+            let hitLower = index(at: first.start)
+            let hitUpper = index(at: hitEnd)
+            let upper = index(at: windowEnd)
+            let aligned = alignedToWords(lower..<upper, in: body, keeping: hitLower..<hitUpper)
+            let alignedStart = windowStart + body.distance(from: lower, to: aligned.lowerBound)
+            let text = String(body[aligned])
+            let length = text.count
+            let cutBefore = alignedStart > segmentStart
+            let cutAfter = isLast ? aligned.upperBound < body.endIndex : alignedStart + length < segmentEnd
+            let shift = cutBefore ? 1 : 0
+            var marks: [Highlight] = []
+            for occurrence in occurrences[group.range] {
+                let start = occurrence.start - alignedStart
+                let end = start + occurrence.length
+                guard end > 0, start < length else { continue }
+                let clipped = max(0, start)
+                marks.append(Highlight(start: clipped + shift, length: min(end, length) - clipped))
+            }
+            let wordEnd = body.index(hitLower, offsetBy: first.wordLength, limitedBy: body.endIndex) ?? body.endIndex
+            let seconds = group.segment < item.centiseconds.count ? Double(item.centiseconds[group.segment]) / 100 : 0
+            hits.append(LibrarySearchHit(
+                segmentIndex: group.segment,
+                seconds: seconds,
+                textOffset: first.start,
+                word: String(body[hitLower..<wordEnd]),
+                snippet: (cutBefore ? "…" : "") + text + (cutAfter ? "…" : ""),
+                highlights: mergeOverlapping(marks)
+            ))
+        }
+        return LibrarySearchEntryHits(total: groups.count, hits: hits)
+    }
+
     /// Engine timings are Float32 widened to Double, which JSON writes as `12.399999618530273`;
     /// hundredths keep the snapshot small and still land on the right second.
     private static func centiseconds(_ seconds: Double) -> UInt32 {
@@ -1427,9 +1903,9 @@ public actor LibrarySearchIndex {
     }
 
     private static func snippet(
-        for queryTokens: Set<String>, phrases: [[String]], body: String, in entry: IndexedEntry, words: [String]
+        for queryTokens: [String], accented: [String: [UInt32]], phrases: [[String]], body: String, in entry: IndexedEntry, words: [String]
     ) -> (text: String, highlights: [Highlight]) {
-        var hit = earliestHit(of: queryTokens, in: entry, words: words)
+        var hit = earliestHit(of: queryTokens, accented: accented, in: entry, words: words)
         for phrase in phrases {
             guard let range = phraseRanges(phrase, in: body, firstOnly: true).first,
                   range.lowerBound <= hit?.offset ?? Int.max else { continue }
@@ -1439,9 +1915,18 @@ public actor LibrarySearchIndex {
     }
 
     /// Where the body first holds a word some query token starts; at a tie the longer token wins, never set order.
-    private static func earliestHit(of queryTokens: Set<String>, in entry: IndexedEntry, words: [String]) -> Hit? {
+    private static func earliestHit(
+        of queryTokens: [String], accented: [String: [UInt32]], in entry: IndexedEntry, words: [String]
+    ) -> Hit? {
         var best: Hit?
         for queryToken in queryTokens {
+            for id in accented[queryToken] ?? [] {
+                guard let offset = bodyOffset(at: position(of: id, in: entry, words: words), in: entry) else { continue }
+                if offset < best?.offset ?? Int.max
+                    || (offset == best?.offset && queryToken.count > best?.length ?? 0) {
+                    best = Hit(offset: offset, length: queryToken.count)
+                }
+            }
             // The same range `search` reads: sorted by scalars, then held to the prefix by characters.
             let lower = firstIndex(in: entry.tokens, atLeast: queryToken, words: words)
             let upper = firstIndex(in: entry.tokens, atLeast: queryToken + "\u{10FFFF}", words: words)
@@ -1459,7 +1944,7 @@ public actor LibrarySearchIndex {
     /// `hit` comes from the index, so the body is walked to the window and never searched.
     private static func makeSnippet(
         text: String,
-        tokens: Set<String>,
+        tokens: [String],
         phrases: [[String]],
         hit: Hit?
     ) -> (text: String, highlights: [Highlight]) {
@@ -1484,7 +1969,7 @@ public actor LibrarySearchIndex {
         var highlights: [Highlight] = []
         for token in tokens {
             var cursor = body.startIndex
-            while let hit = body.range(of: token, options: .caseInsensitive, range: cursor..<body.endIndex) {
+            while let hit = body.range(of: token, options: [.caseInsensitive, .diacriticInsensitive], range: cursor..<body.endIndex) {
                 let start = body.distance(from: body.startIndex, to: hit.lowerBound)
                 let length = body.distance(from: hit.lowerBound, to: hit.upperBound)
                 highlights.append(Highlight(start: start, length: length))

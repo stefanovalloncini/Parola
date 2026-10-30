@@ -24,6 +24,12 @@ public actor PeopleStore {
         }
     }
 
+    /// The people stored at `url`, read without touching the file, for a process that only looks people up.
+    public static func readPeople(at url: URL) -> [Person] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([Person].self, from: data)) ?? []
+    }
+
     /// A directory written before people carried a colour decodes with everybody on the first one.
     /// Spread those over the palette once; a colour already chosen stays where it is, and a single
     /// person on the default is the ordinary case, not a legacy one.

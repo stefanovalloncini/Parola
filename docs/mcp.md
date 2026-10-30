@@ -81,7 +81,7 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_transcribe` | Transcribe an audio or video file on device. See the reference below. |
 | `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. |
 | `parola_list_engines` | Registered engines and whether each supports `translate` and `prompt`. |
-| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) a snippet and the folder an entry is filed in. Words in double quotes, such as `"weekly sync"`, match only as that phrase in a title or transcript, ignoring case and accents; words outside quotes search as before. Args: `query`, `limit`, `folder`. |
+| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the folder an entry is filed in. Every word must appear, ignoring case and accents. See [Searching](#parola_search_library) below. Args: `query`, `limit`, `folder`. |
 | `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
@@ -119,6 +119,25 @@ These fail with a clean error when the app isn't running. Call
 `parola_open_app` first; it launches the app and blocks until the bridge
 answers. The wire protocol and the bridge's own gating live in
 [test-bridge.md](test-bridge.md).
+
+## parola_search_library
+
+`query` is a string of words, quoted phrases and tokens, the same one Parola's search field takes.
+
+- **Words.** Every word outside quotes must appear in the title or the transcript, and a word matches any word that starts with it. Case and accents don't matter: `perche` finds `perché`. When no recording holds every word, the ones holding some of them come back, and the reply says so.
+- **Phrases.** Words in double quotes, such as `"weekly sync"`, must appear together, in order, in the title or the transcript.
+- **Tokens.** A token narrows the search. Token names are English; a value with spaces goes in quotes, as in `person:"Anna Moretti"`. A prefix is enough for `person`, `folder` and `label`, and a prefix that fits several people means any of them.
+
+| Token | Narrows to |
+|---|---|
+| `in:titles`, `in:transcripts` | Matches in the title only, or in the transcript only. |
+| `person:Anna` | Recordings where that person is assigned to a speaker. |
+| `folder:Clients` | That folder and its subfolders. A path such as `folder:Clients/Acme` names one folder. |
+| `label:Work` | Recordings with that label. |
+| `lang:it` | Recordings in that language. |
+| `after:2026-10-01`, `before:2026-10-31` | Recordings made on or after, or on or before, that day. Relative values count back from today: `7d`, `2w`, `3m`, `1y`. |
+
+An unknown `key:value`, or a token with an empty or unreadable value, is searched as plain text. The `folder` argument adds a `folder:` token to the query. `person:` reads the people directory the server was started with.
 
 ## parola_transcribe
 
