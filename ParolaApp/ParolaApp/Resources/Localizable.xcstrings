@@ -21549,13 +21549,13 @@
         }
       }
     },
-    "This transcript has no speakers. Turn on Detect speakers in Settings › Transcription Defaults, then choose Transcript ▸ Transcribe Again.": {
+    "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa trascrizione non ha speaker. Attiva Identifica gli speaker in Impostazioni › Predefiniti trascrizione, poi scegli Trascrizione ▸ Trascrivi di nuovo."
+            "value": "Questa trascrizione non ha speaker. Scegli Trascrizione ▸ Identifica di nuovo gli speaker per trovarli."
           }
         }
       }

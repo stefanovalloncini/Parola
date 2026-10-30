@@ -41,7 +41,7 @@ struct TranscriptMenuTests {
         let sheets = try source("Views/ContentSheets")
         #expect(sheets.contains(#"Button("Transcribe Again") { model.confirmTranscribeAgain() }"#))
         let speakers = try source("Views/SpeakersSheet")
-        #expect(speakers.contains("Transcript ▸ Transcribe Again"))
+        #expect(speakers.contains("Transcript ▸ Detect Speakers Again"))
     }
 
     @Test("the layouts are a checked pair in the View menu, with keys, named as the toolbar's Aa names them")

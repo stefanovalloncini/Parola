@@ -57,7 +57,7 @@ struct SettingsCopyTests {
         }
     }
 
-    @Test("the speaker switch is Detect speakers on the Library page, in the Speakers sheet and in its warning")
+    @Test("the speaker switch is Detect speakers on the Library page and in its warning, and the Speakers sheet points at Detect Speakers Again")
     func detectSpeakersEverywhere() throws {
         let model = makeModel("settings-copy-detect-speakers")
         model.diarize = true
@@ -66,7 +66,7 @@ struct SettingsCopyTests {
         #expect(!intake.contains { $0.localizedCaseInsensitiveContains("identify speakers") || $0.contains("diariz") }, "\(intake)")
 
         let sheet = words(SpeakersSheet(transcript: Transcript(segments: [], language: "en", modelName: "mock")), model: model)
-        let hint = "This transcript has no speakers. Turn on Detect speakers in Settings › Transcription Defaults, then choose Transcript ▸ Transcribe Again."
+        let hint = "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them."
         #expect(sheet.contains(hint), "\(sheet)")
 
         model.selectedModel = "apple-speech-analyzer"
