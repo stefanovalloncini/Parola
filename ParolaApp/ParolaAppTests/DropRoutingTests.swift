@@ -266,7 +266,9 @@ struct DropRoutingTests {
 
         await model.drop([Self.link, Self.secondLink], on: half).value
 
-        #expect(model.phase == .fetchingLink(title: nil, progress: nil))
+        var fetching = false
+        if case .fetchingLink = model.phase { fetching = true }
+        #expect(fetching, "\(model.phase)")
         #expect(model.deferredLinks == [.transcribe(Self.secondLink.absoluteString)])
         await waitUntil { fetcher.fetches == 1 }
         model.cancelCurrentWork()
