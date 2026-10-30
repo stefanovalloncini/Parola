@@ -252,7 +252,18 @@ extension AppModel {
     func shareTranscriptViaMail() {
         guard let transcript else { return }
         let title = currentTranscriptTitle
-        guard let url = TranscriptMail.mailtoURL(title: title, transcript: transcript) else { return }
+        Task {
+            let body = await TranscriptMail.body(of: transcript)
+            if TranscriptMail.fitsInBody(body) {
+                openMailMessage(title: title, body: body)
+            } else {
+                composeMail(title: title, attaching: body)
+            }
+        }
+    }
+
+    private func openMailMessage(title: String, body: String) {
+        guard let url = TranscriptMail.mailtoURL(title: title, body: body) else { return }
         NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
             guard let error else { return }
             Task { @MainActor in
@@ -260,6 +271,23 @@ extension AppModel {
                 self?.exportNotice = .mailFailed(error)
             }
         }
+    }
+
+    private func composeMail(title: String, attaching text: String) {
+        let fileURL: URL
+        do {
+            fileURL = try TranscriptShareFile.write(title: title, text: text)
+        } catch {
+            ParolaLog.error(.export, "mail attachment failed", [.error: .error(error)])
+            exportNotice = .failed(error)
+            return
+        }
+        guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [fileURL]) else {
+            shareTranscriptAsTextFile()
+            return
+        }
+        service.subject = title
+        service.perform(withItems: [fileURL])
     }
 
     func shareTranscriptAsTextFile() {
