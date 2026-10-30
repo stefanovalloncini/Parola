@@ -1112,6 +1112,17 @@
         }
       }
     },
+    "Show Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra video"
+          }
+        }
+      }
+    },
     "Show the full length": {
       "extractionState": "manual",
       "localizations": {
@@ -10263,6 +10274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aiuto"
+          }
+        }
+      }
+    },
+    "Hide Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi video"
           }
         }
       }

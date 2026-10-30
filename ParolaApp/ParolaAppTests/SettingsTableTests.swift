@@ -58,7 +58,7 @@ struct SettingsTableTests {
         "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode",
         "automationBridgeEnabled",
         "sparkleChannel", "sparkleAutomatic",
-        "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
+        "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
@@ -154,7 +154,7 @@ struct SettingsTableTests {
     ]
 
     private static let unscopedKeys = [
-        "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC",
+        "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 133)
-        #expect(expected.count == 125)
+        #expect(Self.tableKeys.count == 134)
+        #expect(expected.count == 126)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -304,6 +304,7 @@ struct SettingsTableTests {
             "subtitleFPS": .double(30),
             "skipSilences": .bool(false),
             "showSubtitleQC": .bool(false),
+            "hidesVideo": .bool(false),
             "transcriptTextSizeStep": .int(0),
             "transcriptDisplayMode": .string("transcript"),
             "mainWindowAlwaysOnTop": .bool(false),

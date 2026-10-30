@@ -152,7 +152,7 @@ struct TranscriptPane: View {
                 .safeAreaInset(edge: .top, spacing: 0) { bands }
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
-            if model.hasVideo, let player = model.player {
+            if model.hasVideo, !model.hidesVideo, let player = model.player {
                 VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, maxHeight: columnHeight * 0.38)
             }
 

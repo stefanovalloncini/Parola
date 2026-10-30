@@ -184,6 +184,9 @@ struct MediaBar: View {
             }
             Divider()
             Toggle("Skip Silences", isOn: Binding(get: { model.skipSilences }, set: { model.skipSilences = $0 }))
+            if model.hasVideo {
+                Button(model.hidesVideo ? "Show Video" : "Hide Video") { model.hidesVideo.toggle() }
+            }
         } label: {
             Text(PlaybackSpeed.label(rate))
                 .font(DS.Font.bodyStrong)

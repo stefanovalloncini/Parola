@@ -283,6 +283,9 @@ struct ViewCommands: View {
         Toggle("Show Favorites Only", isOn: $model.favoritesOnly)
             .disabled(!model.mainTranscriptCommandsEnabled || (!model.favoritesOnly && !model.selectedEntryHasFavorites))
             .axLeaf("Menu.View.FavoritesOnly")
+        Button(model.hidesVideo ? "Show Video" : "Hide Video") { model.hidesVideo.toggle() }
+            .disabled(!model.mainTranscriptCommandsEnabled || !model.hasVideo)
+            .axLeaf("Menu.View.HideVideo")
         Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)
             .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptDisplayMode != .segments)
             .axLeaf("Menu.View.SubtitleWarnings")

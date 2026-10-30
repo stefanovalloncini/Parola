@@ -147,6 +147,7 @@ struct FindBar: View {
             Button("Replace") { replace.replaceCurrent() }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .keyboardShortcut("=", modifiers: [.command])
                 .disabled(find.matches.isEmpty)
                 .accessibilityIdentifier("find.replace")
                 .axLeaf("FindBar.Button.Replace")

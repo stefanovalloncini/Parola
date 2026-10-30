@@ -529,6 +529,7 @@ final class AppModel {
     var subtitleCaptionLengthRaw: String = SettingKey.subtitleCaptionLength.defaultString { didSet { defaults.set(subtitleCaptionLengthRaw, for: .subtitleCaptionLength) } }
     var transcriptTextSizeStep: Int = SettingKey.transcriptTextSizeStep.defaultInt { didSet { defaults.set(transcriptTextSizeStep, for: .transcriptTextSizeStep) } }
     var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
+    var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
     var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
@@ -1442,6 +1443,7 @@ final class AppModel {
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
         self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
         self.showSubtitleQC = defaults.bool(.showSubtitleQC)
+        self.hidesVideo = defaults.bool(.hidesVideo)
         self.translationSideBySide = defaults.bool(.translationSideBySide)
         self.skipSilences = defaults.bool(.skipSilences)
         let storedPlaybackRate = defaults.double(.playbackRate)
