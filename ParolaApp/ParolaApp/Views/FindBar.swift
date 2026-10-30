@@ -49,30 +49,18 @@ struct FindBar: View {
         }
     }
 
-    private var replaceMode: Binding<Bool> {
-        Binding(
-            get: { showReplace },
-            set: { on in
-                showReplace = on
-                if on { replaceFocused = true } else { queryFocused = true }
-            }
-        )
+    private func setReplaceShown(_ on: Bool) {
+        showReplace = on
+        if on { replaceFocused = true } else { queryFocused = true }
+    }
+
+    /// Return steps to the next match and Shift-Return to the previous one.
+    private func submitQuery() {
+        if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { find.previous() } else { find.next() }
     }
 
     private var searchRow: some View {
         HStack(spacing: DS.Spacing.small) {
-            if replace != nil {
-                Picker("Find or replace", selection: replaceMode) {
-                    Text("Find").tag(false)
-                    Text("Replace").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.small)
-                .fixedSize()
-                .axLeaf("FindBar.Picker.Mode")
-            }
-
             BarPill {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12))
@@ -80,7 +68,7 @@ struct FindBar: View {
                 TextField("Find", text: $find.query)
                     .textFieldStyle(.plain)
                     .focused($queryFocused)
-                    .onSubmit { find.next() }
+                    .onSubmit { submitQuery() }
                     .accessibilityIdentifier("find.query")
                     .axLeaf("FindBar.TextField.Query")
                 if !find.query.isEmpty {
@@ -113,9 +101,10 @@ struct FindBar: View {
             FindToggleButton(
                 systemName: "textformat",
                 isOn: find.caseSensitive,
-                help: "Case-sensitive"
+                help: "Exact match (case and accents)"
             ) { find.caseSensitive.toggle() }
-                .accessibilityLabel("Case sensitive")
+                .accessibilityLabel("Exact match")
+                .accessibilityIdentifier("find.exact")
 
             FindToggleButton(
                 systemName: "text.word.spacing",
@@ -124,6 +113,12 @@ struct FindBar: View {
             ) { find.wholeWords.toggle() }
                 .accessibilityLabel("Whole words")
                 .accessibilityIdentifier("find.wholeWords")
+
+            if replace != nil {
+                FindDisclosureButton(title: "Replace", isExpanded: showReplace) { setReplaceShown(!showReplace) }
+                    .accessibilityIdentifier("find.replaceToggle")
+                    .axLeaf("FindBar.Button.ReplaceToggle")
+            }
 
             Button("Done") { find.close() }
                 .buttonStyle(.bordered)
@@ -168,7 +163,10 @@ struct FindBar: View {
 
     private var matchSummary: String {
         if find.matches.isEmpty { return String(localized: "No matches") }
-        return String(localized: "\(find.currentMatchIndex + 1) of \(find.matches.count)")
+        let position = find.currentMatchIndex + 1
+        let total = find.matches.count
+        guard let time = find.currentMatchTime else { return String(localized: "\(position) of \(total)") }
+        return String(localized: "\(position) of \(total) · \(Timecode.format(time))")
     }
 }
 
@@ -192,6 +190,35 @@ private struct FindIconButton: View {
         .disabled(disabled)
         .onHover { hovered = $0 }
         .help(help)
+    }
+}
+
+private struct FindDisclosureButton: View {
+    let title: LocalizedStringKey
+    let isExpanded: Bool
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    private var hint: LocalizedStringKey { isExpanded ? "Hide replace" : "Show replace" }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DS.Spacing.hair) {
+                Text(title)
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+            }
+            .font(DS.Font.secondary)
+            .foregroundStyle(Color.primary.opacity(0.85))
+            .padding(.horizontal, DS.Spacing.small)
+            .frame(height: 24)
+            .rowChrome(selected: false, hovered: hovered, selection: .native)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(hint)
+        .accessibilityLabel(hint)
     }
 }
 

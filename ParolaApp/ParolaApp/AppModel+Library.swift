@@ -707,19 +707,20 @@ extension AppModel {
     }
 
     /// Opens an entry into the main pane, whatever else is running (a take keeps recording on its own page); returns the open for a caller that waits on it.
+    /// A `target` opens it with Find on that hit, not the first one.
     @discardableResult
-    func loadEntry(_ id: LibraryEntry.ID) -> Task<Transcript, any Error> {
-        startOpeningEntry(id)
+    func loadEntry(_ id: LibraryEntry.ID, at target: FindTarget? = nil) -> Task<Transcript, any Error> {
+        startOpeningEntry(id, at: target)
     }
 
     /// `loadEntry` for a caller that needs what it opened; a later open makes this one throw `CancellationError`.
     @discardableResult
-    func openEntry(_ id: LibraryEntry.ID) async throws -> Transcript {
-        try await startOpeningEntry(id).value
+    func openEntry(_ id: LibraryEntry.ID, at target: FindTarget? = nil) async throws -> Transcript {
+        try await startOpeningEntry(id, at: target).value
     }
 
     @discardableResult
-    private func startOpeningEntry(_ id: LibraryEntry.ID) -> Task<Transcript, any Error> {
+    private func startOpeningEntry(_ id: LibraryEntry.ID, at target: FindTarget?) -> Task<Transcript, any Error> {
         leaveFailedPhase()
         introduction.defer()
         loadEntryGeneration &+= 1
@@ -756,7 +757,11 @@ extension AppModel {
                 if route == pageAtStart { route = .transcript }
                 libraryOrigin = origin
                 libraryOriginEntryID = id
-                if let hit, !hit.isEmpty { revealInTranscript(hit, at: hitPosition) }
+                if let target {
+                    revealInTranscript(target)
+                } else if let hit, !hit.isEmpty {
+                    revealInTranscript(hit, at: hitPosition)
+                }
                 let opened = transcript ?? loaded.document.transcript
                 let openedAt = Date()
                 if (try? await library.markOpened(id: id, at: openedAt)) != nil {

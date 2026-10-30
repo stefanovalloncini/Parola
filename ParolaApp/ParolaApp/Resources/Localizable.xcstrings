@@ -710,17 +710,6 @@
         }
       }
     },
-    "Find or replace": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trova o sostituisci"
-          }
-        }
-      }
-    },
     "Generate AI Titles and Summaries": {
       "extractionState": "manual",
       "localizations": {
@@ -2238,6 +2227,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld di %lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld · %3$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld di %2$lld · %3$@"
           }
         }
       }
@@ -6164,17 +6170,6 @@
         }
       }
     },
-    "Case sensitive": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Case sensitive"
-          }
-        }
-      }
-    },
     "Case-sensitive": {
       "extractionState": "manual",
       "localizations": {
@@ -9067,6 +9062,28 @@
         }
       }
     },
+    "Exact match (case and accents)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrispondenza esatta (maiuscole e accenti)"
+          }
+        }
+      }
+    },
+    "Exact match": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrispondenza esatta"
+          }
+        }
+      }
+    },
     "Example: gmail.com": {
       "extractionState": "manual",
       "localizations": {
@@ -10267,7 +10284,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nascondi sostituisci"
+            "value": "Nascondi sostituzione"
           }
         }
       }
@@ -18803,7 +18820,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra sostituisci"
+            "value": "Mostra sostituzione"
           }
         }
       }

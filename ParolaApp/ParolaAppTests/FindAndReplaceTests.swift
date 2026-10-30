@@ -483,6 +483,60 @@ struct FindAndReplaceTests {
         #expect(model.findQuery.isEmpty)
     }
 
+    @Test("Find folds accents and case until exact matching is on")
+    func accentsFoldUnlessExact() {
+        model.transcript = Self.makeTranscript(["Perché no.", "PERCHÉ sì.", "perche forse."])
+        openFind(query: "perche")
+        #expect(model.matches.map(\.segmentID) == [0, 1, 2])
+
+        openFind(query: "perche", caseSensitive: true)
+        #expect(model.matches.map(\.segmentID) == [2])
+
+        openFind(query: "perché")
+        #expect(model.matches.map(\.segmentID) == [0, 1, 2])
+    }
+
+    @Test("Replace All replaces what the folded Find counted")
+    func replaceAllFollowsFoldedMatches() {
+        model.transcript = Self.makeTranscript(["Perché no.", "perche forse."])
+        openFind(query: "perche")
+        model.findReplacement = "x"
+        model.replaceAllMatches()
+        #expect(model.transcript?.segments.map(\.text) == ["x no.", "x forse."])
+    }
+
+    @Test("opening at a hit starts Find on that hit, not the first one")
+    func openAtHitLandsOnTheHit() {
+        model.transcript = Self.makeTranscript(["budget uno.", "niente.", "il budget e il budget.", "budget ancora."])
+        model.revealInTranscript(FindTarget(query: "budget", segmentIndex: 2, seconds: 2, occurrence: 1))
+        model.recomputeMatches()
+
+        #expect(model.matches.count == 4)
+        #expect(model.currentMatchIndex == 2)
+        #expect(model.currentMatch?.segmentID == 2)
+        #expect(model.currentMatch?.range.lowerBound == 15)
+        #expect(model.currentSegmentID == 2)
+    }
+
+    @Test("a hit's segment without a match starts Find on the next one")
+    func openAtHitFallsForwardToTheNextMatch() {
+        model.transcript = Self.makeTranscript(["budget uno.", "niente.", "il budget.", "budget ancora."])
+        model.revealInTranscript(FindTarget(query: "budget", segmentIndex: 1, seconds: 1))
+        model.recomputeMatches()
+
+        #expect(model.currentMatch?.segmentID == 2)
+    }
+
+    @Test("a hit asked for before the transcript loads is applied when it does")
+    func openAtHitWaitsForTheTranscript() {
+        let find = TranscriptFinder()
+        find.open(at: FindTarget(query: "budget", segmentIndex: 2, seconds: 2))
+        find.transcript = Self.makeTranscript(["budget uno.", "niente.", "il budget.", "budget ancora."])
+        find.rescanNow()
+
+        #expect(find.currentMatch?.segmentID == 2)
+    }
+
     /// `transcriptHasMatch` stops at the first hit instead of collecting every one like `findMatches`; the two must still agree on emptiness.
     @Test("the match probe agrees with a full scan's emptiness")
     func matchProbeAgreesWithFindMatches() {

@@ -168,10 +168,13 @@ struct EntryWindowView: View {
             EntryViewerNotice(icon: "text.alignleft", message: "This transcript has no text.")
                 .id(model.themeRevision)
         } else {
-            switch model.transcriptDisplayMode {
-            case .segments: SegmentsScroll(host: .viewer(session))
-            case .transcript: ContinuousTranscriptView(host: .viewer(session))
+            Group {
+                switch model.transcriptDisplayMode {
+                case .segments: SegmentsScroll(host: .viewer(session))
+                case .transcript: ContinuousTranscriptView(host: .viewer(session))
+                }
             }
+            .findMarks(session.find)
         }
     }
 

@@ -228,12 +228,15 @@ struct TranscriptPane: View {
             if model.transcriptIsEmpty {
                 EmptyTranscriptPane()
             } else {
-                switch displayMode {
-                case .segments:
-                    SegmentsScroll(host: .main(model))
-                case .transcript:
-                    ContinuousTranscriptView(host: .main(model))
+                Group {
+                    switch displayMode {
+                    case .segments:
+                        SegmentsScroll(host: .main(model))
+                    case .transcript:
+                        ContinuousTranscriptView(host: .main(model))
+                    }
                 }
+                .findMarks(model.find)
             }
         }
     }

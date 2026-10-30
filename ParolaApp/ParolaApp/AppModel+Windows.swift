@@ -71,23 +71,24 @@ extension AppModel {
 
     /// The one way a transcript window opens; false when the library has no such entry or no scene can open one.
     @discardableResult
-    func openEntryWindow(_ id: LibraryEntry.ID) -> Bool {
+    func openEntryWindow(_ id: LibraryEntry.ID, at target: FindTarget? = nil) -> Bool {
         // The session is made before the window so the document is already loading as it draws — but
         // only once the window is certain, or an unopened window would leave a session nobody closes.
         guard libraryEntry(id: id) != nil, let action = openEntryWindowAction else { return false }
         introduction.defer()
-        _ = entryWindows.session(for: id, model: self)
+        let session = entryWindows.session(for: id, model: self)
+        if let target { session.find.open(at: target) }
         action(id)
         return true
     }
 
     /// Opening a library row: the main pane, or a window of its own when the setting or Option asks for one.
     @discardableResult
-    func openEntryFromLibrary(_ id: LibraryEntry.ID, inNewWindow forced: Bool) -> Bool {
+    func openEntryFromLibrary(_ id: LibraryEntry.ID, inNewWindow forced: Bool, at target: FindTarget? = nil) -> Bool {
         if forced || openEntriesInNewWindow {
-            return openEntryWindow(id)
+            return openEntryWindow(id, at: target)
         }
-        loadEntry(id)
+        loadEntry(id, at: target)
         return true
     }
 

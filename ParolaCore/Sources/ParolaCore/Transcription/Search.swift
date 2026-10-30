@@ -17,20 +17,22 @@ public struct TranscriptMatch: Hashable, Sendable, Identifiable {
 }
 
 public extension Transcript {
-    /// Returns every occurrence of `query` in any segment. Empty query → empty result.
-    func findMatches(_ query: String, caseSensitive: Bool = false, wholeWords: Bool = false) -> [TranscriptMatch] {
+    /// Returns every occurrence of `query` in any segment. Empty query → empty result. `foldingAccents` lets "perche" match "perché"; it has no effect when `caseSensitive` is on.
+    func findMatches(_ query: String, caseSensitive: Bool = false, wholeWords: Bool = false, foldingAccents: Bool = false) -> [TranscriptMatch] {
         guard !query.isEmpty else { return [] }
         return segments.flatMap { segment in
-            Self.matchRanges(of: query, in: segment.text, caseSensitive: caseSensitive, wholeWords: wholeWords).map {
+            Self.matchRanges(of: query, in: segment.text, caseSensitive: caseSensitive, wholeWords: wholeWords, foldingAccents: foldingAccents).map {
                 TranscriptMatch(segmentID: segment.id, range: $0.location..<NSMaxRange($0))
             }
         }
     }
 
     /// Whether any of `segments` holds a match `findMatches` would return, stopping at the first segment that does.
-    static func containsMatch(_ query: String, caseSensitive: Bool = false, wholeWords: Bool = false, in segments: [TranscriptSegment]) -> Bool {
+    static func containsMatch(_ query: String, caseSensitive: Bool = false, wholeWords: Bool = false, foldingAccents: Bool = false, in segments: [TranscriptSegment]) -> Bool {
         guard !query.isEmpty else { return false }
-        return segments.contains { !matchRanges(of: query, in: $0.text, caseSensitive: caseSensitive, wholeWords: wholeWords).isEmpty }
+        return segments.contains {
+            !matchRanges(of: query, in: $0.text, caseSensitive: caseSensitive, wholeWords: wholeWords, foldingAccents: foldingAccents).isEmpty
+        }
     }
 
     /// Returns a new transcript with `match` replaced by `replacement`.
@@ -45,11 +47,14 @@ public extension Transcript {
     }
 
     /// Returns a new transcript with every match `findMatches` returns replaced.
-    func replacingAll(_ query: String, with replacement: String, caseSensitive: Bool = false, wholeWords: Bool = false) -> Transcript {
+    func replacingAll(_ query: String, with replacement: String, caseSensitive: Bool = false, wholeWords: Bool = false, foldingAccents: Bool = false) -> Transcript {
         guard !query.isEmpty else { return self }
         var copy = self
         for i in copy.segments.indices {
-            let ranges = Self.matchRanges(of: query, in: copy.segments[i].text, caseSensitive: caseSensitive, wholeWords: wholeWords)
+            let ranges = Self.matchRanges(
+                of: query, in: copy.segments[i].text,
+                caseSensitive: caseSensitive, wholeWords: wholeWords, foldingAccents: foldingAccents
+            )
             guard !ranges.isEmpty else { continue }
             let rewritten = NSMutableString(string: copy.segments[i].text)
             for range in ranges.reversed() { rewritten.replaceCharacters(in: range, with: replacement) }
@@ -62,8 +67,9 @@ public extension Transcript {
     }
 
     /// NSString's hits as UTF-16 ranges, minus any that cut a character (👍🏽's modifier): Replace can't apply half of one.
-    private static func matchRanges(of query: String, in string: String, caseSensitive: Bool, wholeWords: Bool) -> [NSRange] {
-        let options: NSString.CompareOptions = caseSensitive ? [] : [.caseInsensitive]
+    private static func matchRanges(of query: String, in string: String, caseSensitive: Bool, wholeWords: Bool, foldingAccents: Bool) -> [NSRange] {
+        var options: NSString.CompareOptions = caseSensitive ? [] : [.caseInsensitive]
+        if foldingAccents, !caseSensitive { options.insert(.diacriticInsensitive) }
         let text = string as NSString
         let length = text.length
         var out: [NSRange] = []
