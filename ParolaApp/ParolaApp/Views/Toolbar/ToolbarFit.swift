@@ -116,8 +116,8 @@ enum ToolbarItemWidth {
     static let searchFieldMinimum: CGFloat = 180
     static let breathingGap: CGFloat = 24
     static let recordNewGap: CGFloat = 7
-    static let spacers: CGFloat = 16
-    static let edges: CGFloat = 12
+    static let spacers: CGFloat = 9
+    static let edges: CGFloat = 5
     static let segmentPadding: CGFloat = 22.5
     static let segmentedFrame: CGFloat = 4.5
     static let iconSegment: CGFloat = 36
