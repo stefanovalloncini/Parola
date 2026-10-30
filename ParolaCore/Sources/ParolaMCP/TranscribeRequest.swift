@@ -33,6 +33,8 @@ struct TranscribeRequest: Sendable {
     let outputURL: URL?
     let save: Bool
     let skipDuplicates: Bool
+    /// A library folder path the saved entry is filed in; only read when `save` is set.
+    let folder: String?
 
     init(args: [String: Any]) throws {
         guard let path = Self.text(args["path"]) else {
@@ -54,6 +56,10 @@ struct TranscribeRequest: Sendable {
         outputURL = try Self.outputURL(args["output_path"])
         save = args["save"] as? Bool ?? false
         skipDuplicates = args["skip_duplicates"] as? Bool ?? false
+        folder = Self.text(args["folder"])
+        if folder != nil, !save {
+            throw MCPToolError("folder files the transcript in the library, so it needs save: true.")
+        }
     }
 
     /// Writes the rendered transcript where the call asked for it, creating missing parents, and

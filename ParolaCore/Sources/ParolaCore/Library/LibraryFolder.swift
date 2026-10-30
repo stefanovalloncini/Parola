@@ -24,6 +24,12 @@ public struct LibraryFolder: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// A folder path that names nothing or several folders; the message lists the paths that exist.
+public struct LibraryFolderPathError: Error, LocalizedError, Equatable, Sendable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
+
 public enum LibraryFolderMatch: Sendable, Equatable {
     case found(LibraryFolder)
     case notFound
@@ -167,6 +173,22 @@ public struct LibraryFolderTree: Sendable, Equatable {
             parent = first.id
         }
         return found.map(LibraryFolderMatch.found) ?? .notFound
+    }
+
+    /// The folder a path names, or an error that lists the folders there are.
+    public func resolve(path: String) throws -> LibraryFolder {
+        let all = paths().map(\.path).joined(separator: ", ")
+        switch folder(atPath: path) {
+        case .found(let folder):
+            return folder
+        case .notFound:
+            throw LibraryFolderPathError(message: isEmpty
+                ? "There is no folder “\(path)”: this library has no folders yet."
+                : "There is no folder “\(path)”. Folders: \(all).")
+        case .ambiguous(let matches):
+            let names = matches.compactMap { self.path(of: $0.id) }.joined(separator: ", ")
+            throw LibraryFolderPathError(message: "“\(path)” matches more than one folder: \(names). Rename one of them in Parola first.")
+        }
     }
 
     /// The one answer to "where is this entry filed": its folder when the list holds it, else nil.

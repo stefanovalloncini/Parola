@@ -81,8 +81,8 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_transcribe` | Transcribe an audio or video file on device. See the reference below. |
 | `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. |
 | `parola_list_engines` | Registered engines and whether each supports `translate` and `prompt`. |
-| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) and a snippet. Args: `query`, `limit`. |
-| `parola_list_recent` | Titles of the most recent stored transcripts. Arg: `limit`. |
+| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) a snippet and the folder an entry is filed in. Args: `query`, `limit`, `folder`. |
+| `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
 | `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID`. |
@@ -132,6 +132,7 @@ answers. The wire protocol and the bridge's own gating live in
 | `initial_prompt` | string | Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short. |
 | `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created, and an existing file there is overwritten. A path nothing can be written to is refused before the audio is touched. |
 | `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. |
+| `folder` | string | With `save`, the library folder to file the entry in, as a path such as `Clients/Acme`. The folder must exist; folders are made in the app. |
 | `skip_duplicates` | bool | Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default. |
 
 An example call:
@@ -183,7 +184,10 @@ it was made. The run still happens; `skip_duplicates: true` returns that block o
 its own and transcribes nothing.
 
 `save` adds a second text block naming the library entry, which
-`parola_search_library` and `parola_list_recent` can then find. The entry keeps
+`parola_search_library` and `parola_list_recent` can then find. A `folder` path
+files the entry in that library folder; `folder` on the two read tools narrows them to
+that folder and its subfolders. An unknown or ambiguous path is an error that lists the
+folders there are. The entry keeps
 a copy of the source audio or video, so saving a 2 GB recording puts another
 2 GB in the library. A failed save is reported in that block rather than
 failing the call — the transcript itself is still returned.

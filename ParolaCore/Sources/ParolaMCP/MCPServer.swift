@@ -9,6 +9,7 @@ public actor MCPServer {
     private let session: TranscriptionSession
     private let modelStore: ModelStore
     private let libraryStore: LibraryStore
+    private let folderStore: LibraryFolderStore
     private let bridge: any BridgeProtocol
     private let features: FeatureSet
     private(set) var shouldExit: Bool = false
@@ -25,6 +26,7 @@ public actor MCPServer {
         self.session = session
         self.modelStore = modelStore
         self.libraryStore = libraryStore
+        self.folderStore = LibraryFolderStore(libraryURL: libraryStore.libraryURL, role: .reader)
         self.bridge = bridge
         self.features = features
     }
@@ -133,7 +135,10 @@ public actor MCPServer {
         progress: ProgressSink?
     ) async throws -> MCPToolCallResult {
         // The app writes the library through its own store, and this server can outlive many of its saves.
-        if tool.readsLibrary { await libraryStore.reloadIfChangedElsewhere() }
+        if tool.readsLibrary {
+            await libraryStore.reloadIfChangedElsewhere()
+            await folderStore.reloadIfChangedElsewhere()
+        }
         switch tool {
         case .transcribe:    return try await transcribe(args: args, progress: progress)
         case .listModels:    return listModels()
@@ -148,6 +153,7 @@ public actor MCPServer {
 
     private func transcribe(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
         let request = try TranscribeRequest(args: args)
+        let folderID = try await existingFolder(request.folder)?.id
         let duplicate = await DuplicateNotice.lookup(for: request.sourceURL, in: libraryStore)
         if let existing = duplicate.entry, request.skipDuplicates {
             return MCPToolCallResult(text: DuplicateNotice.text(for: existing, skipping: true))
@@ -167,7 +173,7 @@ public actor MCPServer {
         }
         if request.save {
             blocks.append(await saveNote(
-                for: transcript, sourceURL: request.sourceURL, digest: duplicate.digest
+                for: transcript, sourceURL: request.sourceURL, digest: duplicate.digest, folderID: folderID
             ))
         }
         return MCPToolCallResult(texts: blocks)
@@ -193,10 +199,10 @@ public actor MCPServer {
 
     /// A failed library save is reported rather than thrown: the transcription itself succeeded and
     /// the caller still wants its text back.
-    func saveNote(for transcript: Transcript, sourceURL: URL, digest: String? = nil) async -> String {
+    func saveNote(for transcript: Transcript, sourceURL: URL, digest: String? = nil, folderID: UUID? = nil) async -> String {
         do {
             let entry = try await libraryStore.add(
-                transcript: transcript, audioSource: sourceURL, sourceDigest: digest
+                transcript: transcript, audioSource: sourceURL, sourceDigest: digest, folderID: folderID
             )
             return "Saved to the library as `\(entry.id)`."
         } catch {
@@ -266,19 +272,61 @@ public actor MCPServer {
     private func searchLibrary(args: [String: Any]) async -> MCPToolCallResult {
         let query = (args["query"] as? String) ?? ""
         let limit = max(0, args["limit"] as? Int ?? 10)
-        let matches = await libraryStore.search(query, snippetLimit: limit)
+        let entries: [LibraryEntry]
+        let scope: Set<UUID>?
+        do {
+            scope = try await folderScope(args["folder"])
+            entries = await libraryStore.list()
+        } catch {
+            return MCPToolCallResult(text: error.localizedDescription, isError: true)
+        }
+        let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var matches = await libraryStore.search(query, snippetLimit: limit)
+        if let scope { matches = matches.filter { byID[$0.entryID]?.folderID.map(scope.contains) ?? false } }
+        let tree = await folderStore.tree
         let lines = matches.prefix(limit).map { match in
             // A title, summary or speaker hit is not spoken anywhere, so it carries no time.
             let time = match.firstHit.map { ", at \(Timecode.format($0.seconds))" } ?? ""
-            return "- `\(match.entryID)` (score \(match.score)\(time)) \(match.snippet)"
+            let folder = byID[match.entryID].flatMap { folderNote(for: $0, in: tree) }
+            return "- `\(match.entryID)` (score \(match.score)\(time))\(folder ?? "") \(match.snippet)"
         }
         return MCPToolCallResult(text: lines.joined(separator: "\n"))
     }
 
     private func listRecent(args: [String: Any]) async -> MCPToolCallResult {
         let limit = max(0, args["limit"] as? Int ?? 10)
-        let entries = await libraryStore.list().prefix(limit)
-        return MCPToolCallResult(text: entries.map { "- \($0.title)" }.joined(separator: "\n"))
+        let scope: Set<UUID>?
+        do {
+            scope = try await folderScope(args["folder"])
+        } catch {
+            return MCPToolCallResult(text: error.localizedDescription, isError: true)
+        }
+        var entries = await libraryStore.list()
+        if let scope { entries = entries.filter { $0.folderID.map(scope.contains) ?? false } }
+        let tree = await folderStore.tree
+        return MCPToolCallResult(text: entries.prefix(limit).map { entry in
+            "- \(entry.title)\(folderNote(for: entry, in: tree).map { " —\($0)" } ?? "")"
+        }.joined(separator: "\n"))
+    }
+
+    /// The folder a call named, which must already exist: this server reads the folder list and never writes it.
+    private func existingFolder(_ value: Any?) async throws -> LibraryFolder? {
+        guard let path = TranscribeRequest.text(value) else { return nil }
+        do {
+            return try await folderStore.tree.resolve(path: path)
+        } catch {
+            throw MCPToolError(error.localizedDescription)
+        }
+    }
+
+    /// The folder and everything below it, or nil when the call named none.
+    private func folderScope(_ value: Any?) async throws -> Set<UUID>? {
+        guard let folder = try await existingFolder(value) else { return nil }
+        return await folderStore.tree.subtree(of: folder.id)
+    }
+
+    private func folderNote(for entry: LibraryEntry, in tree: LibraryFolderTree) -> String? {
+        tree.folderID(of: entry).flatMap { tree.path(of: $0) }.map { " in \($0)" }
     }
 
     private func libraryStats() async -> MCPToolCallResult {

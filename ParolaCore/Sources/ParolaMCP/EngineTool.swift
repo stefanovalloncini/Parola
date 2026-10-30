@@ -35,6 +35,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
                         "initial_prompt": ["type": "string", "description": "Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short."],
                         "output_path": ["type": "string", "description": "Absolute path to write the transcript to, in the chosen format. Missing parent directories are created, and an existing file at that path is overwritten. The result then carries a short report and a preview instead of the whole transcript."],
                         "save": ["type": "boolean", "default": false, "description": "Also store the transcript in Parola's library, where parola_search_library and parola_list_recent can find it. The entry keeps a copy of the source file, so a large recording is duplicated on disk."],
+                        "folder": ["type": "string", "description": "With save, the existing library folder to file the entry in, as a path such as Clients/Acme. Folders are made in the Parola app; an unknown path is an error that lists them."],
                         "skip_duplicates": ["type": "boolean", "default": false, "description": "Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default: the run proceeds and the result carries a note."],
                     ],
                     "required": ["path"],
@@ -55,12 +56,13 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .searchLibrary:
             return MCPTool(
                 name: rawValue,
-                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) and a snippet.",
+                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one.",
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [
                         "query": ["type": "string"],
                         "limit": ["type": "integer", "default": 10],
+                        "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
                     ],
                     "required": ["query"],
                 ] as [String: Any])
@@ -68,11 +70,12 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .listRecent:
             return MCPTool(
                 name: rawValue,
-                description: "List recent transcripts in Parola's library.",
+                description: "List recent transcripts in Parola's library, each with its folder when it is filed in one.",
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [
                         "limit": ["type": "integer", "default": 10],
+                        "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
                     ],
                 ] as [String: Any])
             )

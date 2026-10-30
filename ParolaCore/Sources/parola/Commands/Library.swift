@@ -6,7 +6,7 @@ struct Library: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "library",
         abstract: "Inspect and maintain the local Parola library.",
-        subcommands: [Verify.self, Stats.self]
+        subcommands: [Verify.self, Stats.self, Folders.self]
     )
 
     struct Stats: AsyncParsableCommand {
@@ -21,11 +21,25 @@ struct Library: AsyncParsableCommand {
         @Option(name: .long, help: "Library folder to read. Defaults to the app's library.")
         var library: String?
 
+        @Option(name: .long, help: "Only count transcripts in this library folder and its subfolders, as a path such as Clients/Acme.")
+        var folder: String?
+
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
             let store = libraryStore(at: library)
             let calendar = Calendar.current
-            let stats = LibraryStatistics.compute(entries: await store.list(), calendar: calendar)
+            var entries = await store.list()
+            if let folder {
+                let tree = await LibraryFolderStore(libraryURL: store.libraryURL, role: .reader).tree
+                let scope: Set<UUID>
+                do {
+                    scope = tree.subtree(of: try tree.resolve(path: folder).id)
+                } catch {
+                    throw ValidationError(error.localizedDescription)
+                }
+                entries = entries.filter { $0.folderID.map(scope.contains) ?? false }
+            }
+            let stats = LibraryStatistics.compute(entries: entries, calendar: calendar)
             print(json ? jsonOutput(stats, calendar: calendar) : LibraryStatsReport.text(stats))
         }
 
@@ -115,6 +129,52 @@ struct Library: AsyncParsableCommand {
             )
             let data = (try? JSONEncoder.pretty.encode(payload)) ?? Data()
             return String(decoding: data, as: UTF8.self)
+        }
+    }
+
+    struct Folders: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "folders",
+            abstract: "List the library's folders as a tree, with how many transcripts each holds."
+        )
+
+        @Flag(help: "Output as JSON.")
+        var json: Bool = false
+
+        @Option(name: .long, help: "Library folder to read. Defaults to the app's library.")
+        var library: String?
+
+        func run() async throws {
+            CLIDiagnostics.installIfWanted(alwaysOn: false)
+            let store = libraryStore(at: library)
+            let tree = await LibraryFolderStore(libraryURL: store.libraryURL, role: .reader).tree
+            let counts = tree.counts(for: await store.list())
+            let rows = tree.paths()
+            if json {
+                struct Row: Encodable {
+                    let id: String
+                    let name: String
+                    let path: String
+                    let parentID: String?
+                    let transcripts: Int
+                }
+                let payload = rows.map {
+                    Row(
+                        id: $0.folder.id.uuidString, name: $0.folder.name, path: $0.path,
+                        parentID: $0.folder.parentID?.uuidString, transcripts: counts[$0.folder.id] ?? 0
+                    )
+                }
+                print(String(decoding: (try? JSONEncoder.pretty.encode(payload)) ?? Data(), as: UTF8.self))
+                return
+            }
+            guard !rows.isEmpty else {
+                print("No folders yet.")
+                return
+            }
+            for row in rows {
+                let depth = row.path.split(separator: "/").count - 1
+                print("\(String(repeating: "  ", count: depth))\(row.folder.name) (\(counts[row.folder.id] ?? 0))")
+            }
         }
     }
 
