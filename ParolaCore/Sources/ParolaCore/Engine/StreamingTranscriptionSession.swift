@@ -43,6 +43,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public nonisolated let purpose: StreamingPurpose
     nonisolated var deviceUID: String? { source.deviceUID }
     public nonisolated let levelMeter = LevelMeter()
+    public nonisolated let backlog = LiveBacklog()
 
     private let modelCache: StreamingModelCache
     private let captureFor: @Sendable (CaptionSource) -> CaptionCapture
@@ -229,6 +230,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                     tick: { try await Task.sleep(nanoseconds: 100_000_000) }
                 ),
                 levelMeter: levelMeter,
+                backlog: backlog,
                 clock: clock,
                 onPartial: { sink.handlePartial(text: $0) },
                 onEnergy: { sink.handleEnergy(last: $0) },

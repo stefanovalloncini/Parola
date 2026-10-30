@@ -18,6 +18,8 @@ public protocol StreamingTranscriber: Sendable {
     func currentModel() async -> String?
     /// Written from the capture thread as buffers arrive; a meter reads it when it draws.
     var levelMeter: LevelMeter { get }
+    /// How far the session is behind the audio it heard, and whether it dropped any.
+    var backlog: LiveBacklog { get }
     /// The take's on-disk audio, when the transcriber persists one: the in-flight file
     /// while recording, or the file a failure left behind.
     func recordingAudioURL() async -> URL?
@@ -31,6 +33,7 @@ public extension StreamingTranscriber {
     func recordingAudioURL() async -> URL? { nil }
     func audioWasCutShort() async -> Bool { false }
     var levelMeter: LevelMeter { LevelMeter() }
+    var backlog: LiveBacklog { LiveBacklog() }
     func setPaused(_ paused: Bool) async {}
     func stopCapturing() async {}
     func restartCapture() async throws {}
@@ -67,6 +70,31 @@ public enum StreamingTranscriberFactory {
         return StreamingTranscriptionSession(
             modelStore: modelStore, persistAudio: persistAudio, source: source, waitsForModelOnStop: waitsForModelOnStop,
             purpose: purpose, decodeSerializer: decodeSerializer, captureMute: captureMute
+        )
+    }
+
+    /// A live session for a take, listening to the take's own audio through `feed` instead of opening a capture of its own.
+    public static func make(
+        feed: LiveTakeFeed,
+        source: CaptionSource,
+        model: String?,
+        modelStore: ModelStore = .shared,
+        clock: any Clock<Duration> = ContinuousClock(),
+        decodeSerializer: DecodeSerializer? = nil
+    ) -> any StreamingTranscriber {
+        if let response = MockStreamingTranscriberRegistry.shared.resolve() {
+            MockStreamingTranscriberRegistry.shared.recordMade(source: source)
+            return MockStreamingTranscriber(response: response, clock: clock, source: source)
+        }
+        if ModelCatalog.variant(id: model ?? ModelCatalog.fallbackModelID)?.engineID == .appleSpeech {
+            return AppleSpeechCaptionSession(
+                source: source, backend: offlineAppleSpeech.withLock { $0 } ? .offline : .live,
+                capture: { _ in .fed(by: feed) }, clock: clock
+            )
+        }
+        return StreamingTranscriptionSession(
+            modelStore: modelStore, source: source, purpose: .captions, modelCache: .shared,
+            decodeSlot: decodeSerializer?.slot, capture: { _ in .fed(by: feed) }, clock: clock
         )
     }
 

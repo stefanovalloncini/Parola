@@ -21,6 +21,7 @@ public actor SystemAudioSource: LiveAudioSource {
     private var endHandler: (@Sendable () -> Void)?
     private var endedByItself = false
     private let sink: (@Sendable ([Float]) -> Void)?
+    private let tee = CaptureTee()
 
     public init() {
         self.init(sink: nil)
@@ -90,7 +91,7 @@ public actor SystemAudioSource: LiveAudioSource {
                 settings: outputFormat.settings,
                 commonFormat: .pcmFormatFloat32,
                 interleaved: false
-            ))
+            ), tee: tee)
         } else {
             throw ParolaError.captureUnavailable("no file to record to")
         }
@@ -139,6 +140,10 @@ public actor SystemAudioSource: LiveAudioSource {
 
     public func setPaused(_ paused: Bool) async {
         handler?.setPaused(paused)
+    }
+
+    public func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {
+        self.tee.set(tee)
     }
 
     public func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {

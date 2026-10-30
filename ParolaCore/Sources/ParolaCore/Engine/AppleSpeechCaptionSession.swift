@@ -47,6 +47,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
 
     nonisolated let source: CaptionSource
     nonisolated let levelMeter = LevelMeter()
+    nonisolated let backlog = LiveBacklog()
 
     private enum Phase { case idle, preparing, running, ending, done }
     private enum PendingEnd { case stop, cancel }
@@ -192,7 +193,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
             return
         }
         analyzer = made
-        intake.open(analyzer: made, meter: levelMeter) { [weak self] in
+        intake.open(analyzer: made, meter: levelMeter, backlog: backlog) { [weak self] in
             Task { await self?.analyzerStalled() }
         }
         collector = Task { [weak self] in
@@ -440,6 +441,7 @@ private final class Intake: Sendable {
     private struct State {
         var analyzer: (any CaptionAnalyzing)?
         var meter: LevelMeter?
+        var backlog: LiveBacklog?
         var onStall: (@Sendable () -> Void)?
         var paused = false
         var stalled = false
@@ -447,10 +449,11 @@ private final class Intake: Sendable {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    func open(analyzer: any CaptionAnalyzing, meter: LevelMeter, onStall: @escaping @Sendable () -> Void) {
+    func open(analyzer: any CaptionAnalyzing, meter: LevelMeter, backlog: LiveBacklog, onStall: @escaping @Sendable () -> Void) {
         state.withLock {
             $0.analyzer = analyzer
             $0.meter = meter
+            $0.backlog = backlog
             $0.onStall = onStall
         }
     }
@@ -464,12 +467,13 @@ private final class Intake: Sendable {
     }
 
     func take(_ samples: [Float]) {
-        let (analyzer, meter, paused) = state.withLock { ($0.analyzer, $0.meter, $0.paused) }
+        let (analyzer, meter, backlog, paused) = state.withLock { ($0.analyzer, $0.meter, $0.backlog, $0.paused) }
         guard let analyzer, !paused, !samples.isEmpty else { return }
         var sumSquares: Float = 0
         for sample in samples { sumSquares += sample * sample }
         meter?.record(AudioLevel.normalised(rms: (sumSquares / Float(samples.count)).squareRoot()))
         let accepted = analyzer.feed(samples)
+        if !accepted { backlog?.markDropped() }
         let (first, onStall) = state.withLock { state -> (Bool, (@Sendable () -> Void)?) in
             let first = !accepted && !state.stalled
             state.stalled = !accepted

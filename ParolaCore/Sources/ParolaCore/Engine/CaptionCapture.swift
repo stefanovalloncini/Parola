@@ -46,6 +46,17 @@ struct CaptionCapture: Sendable {
         )
     }
 
+    /// A capture that listens to a take's own audio: the take already holds the permission and watches its own capture.
+    static func fed(by feed: LiveTakeFeed) -> CaptionCapture {
+        CaptionCapture(
+            requestPermission: { true },
+            deniedText: "",
+            start: { onBuffer in feed.attach(onBuffer) },
+            stop: { feed.detach() },
+            interruptStart: nil
+        )
+    }
+
     static func live(_ source: CaptionSource, clock: any Clock<Duration>, mute: CaptureMute? = nil) -> CaptionCapture {
         #if os(macOS)
         switch source {
@@ -245,35 +256,6 @@ extension CaptionCapture {
 }
 
 /// Regroups a capture's callback-sized buffers into the 100 ms ones the loop's voice detection counts in.
-private final class SampleRechunker: Sendable {
-    private let size: Int
-    private let downstream: @Sendable ([Float]) -> Void
-    private let pending = OSAllocatedUnfairLock<[Float]>(initialState: [])
-
-    init(size: Int, downstream: @escaping @Sendable ([Float]) -> Void) {
-        self.size = size
-        self.downstream = downstream
-    }
-
-    // Delivery stays under the lock so a flush can't overtake a chunk another thread has taken out; `downstream` never re-enters this class.
-    func append(_ samples: [Float]) {
-        pending.withLock { pending in
-            pending.append(contentsOf: samples)
-            while pending.count >= size {
-                downstream(Array(pending.prefix(size)))
-                pending.removeFirst(size)
-            }
-        }
-    }
-
-    func flush() {
-        pending.withLock { pending in
-            if !pending.isEmpty { downstream(pending) }
-            pending = []
-        }
-    }
-}
-
 /// One caption run's capture handles; `stop()` may arrive before, during or after `start`.
 private final class ExternalRun: Sendable {
     private struct State {

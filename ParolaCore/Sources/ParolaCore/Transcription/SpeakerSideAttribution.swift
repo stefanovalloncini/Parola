@@ -21,6 +21,18 @@ public enum SpeakerSideAttribution {
     /// The level your side must reach, in dBFS, so room noise under a silent stretch never counts as you.
     public static let floor: Double = -45
 
+    /// The side rule over two mean-square series on the same windows: the mic reaches the floor and beats the Mac side by the margin.
+    static func micDominates(mic: ArraySlice<Double>, mac: ArraySlice<Double>) -> Bool {
+        guard !mic.isEmpty, !mac.isEmpty else { return false }
+        let micLevel = decibels(mic)
+        return micLevel >= floor && micLevel - decibels(mac) >= dominance
+    }
+
+    private static func decibels(_ meanSquares: ArraySlice<Double>) -> Double {
+        let mean = meanSquares.reduce(0, +) / Double(meanSquares.count)
+        return 10 * log10(max(mean, 1e-12))
+    }
+
     public static func label(segments: [TranscriptSegment], stereo: URL, meLabel: String) throws -> [TranscriptSegment] {
         guard !segments.isEmpty, let sides = try SideLevels(reading: stereo) else { return segments }
         return segments.map { segment in
@@ -94,13 +106,6 @@ struct SideLevels {
         let first = max(0, Int(start / Self.window))
         let last = min(mac.count, Int((end / Self.window).rounded(.up)))
         guard last > first else { return false }
-        let micLevel = Self.decibels(mic[first..<last])
-        return micLevel >= SpeakerSideAttribution.floor
-            && micLevel - Self.decibels(mac[first..<last]) >= SpeakerSideAttribution.dominance
-    }
-
-    private static func decibels(_ meanSquares: ArraySlice<Double>) -> Double {
-        let mean = meanSquares.reduce(0, +) / Double(meanSquares.count)
-        return 10 * log10(max(mean, 1e-12))
+        return SpeakerSideAttribution.micDominates(mic: mic[first..<last], mac: mac[first..<last])
     }
 }

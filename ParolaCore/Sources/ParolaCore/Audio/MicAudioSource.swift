@@ -19,6 +19,7 @@ public actor MicAudioSource: LiveAudioSource {
     private let captureMute: CaptureMute?
     private var session: Session?
     private var outputScratch: AVAudioPCMBuffer?
+    private let tee = CaptureTee()
     public nonisolated let levelMeter = LevelMeter()
 
     private struct Session {
@@ -48,6 +49,10 @@ public actor MicAudioSource: LiveAudioSource {
         session?.converter.reset()
     }
 
+    public func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {
+        self.tee.set(tee)
+    }
+
     public func start() throws {
         guard session == nil else { return }
 
@@ -71,7 +76,7 @@ public actor MicAudioSource: LiveAudioSource {
             commonFormat: .pcmFormatFloat32,
             interleaved: false
         )
-        let writer = CaptureFileWriter(file: file)
+        let writer = CaptureFileWriter(file: file, tee: tee)
 
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)

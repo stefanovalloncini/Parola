@@ -25,6 +25,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private var handler: TapHandler?
     private var captureFailure: String?
     private let sink: (@Sendable ([Float]) -> Void)?
+    private let tee = CaptureTee()
     private var cancelled = false
     private var discarded = false
     private var starting = false
@@ -116,8 +117,9 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let queue = callbackQueue
         let sink = sink
         let meter = levelMeter
+        let tee = tee
         let build: @Sendable () throws -> TapParts = {
-            try Self.installTap(processObjects: objects, outputFormat: output, outputURL: url, sink: sink, queue: queue, levelMeter: meter)
+            try Self.installTap(processObjects: objects, outputFormat: output, outputURL: url, sink: sink, tee: tee, queue: queue, levelMeter: meter)
         }
         // A consent prompt parks AudioDeviceCreateIOProcIDWithBlock, which must not hold a cooperative thread.
         let parts: TapParts
@@ -161,6 +163,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         outputFormat: AVAudioFormat,
         outputURL: URL?,
         sink: (@Sendable ([Float]) -> Void)?,
+        tee: CaptureTee,
         queue: DispatchQueue,
         levelMeter: LevelMeter
     ) throws -> TapParts {
@@ -216,7 +219,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
                     settings: outputFormat.settings,
                     commonFormat: .pcmFormatFloat32,
                     interleaved: false
-                ))
+                ), tee: tee)
             } catch {
                 cleanUp()
                 throw error
@@ -308,6 +311,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     public func setPaused(_ paused: Bool) async {
         handler?.setPaused(paused)
+    }
+
+    public func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {
+        self.tee.set(tee)
     }
 
     public func whenTargetsGone(_ handler: @escaping @Sendable () -> Void) async {

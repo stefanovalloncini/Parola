@@ -1,6 +1,25 @@
 import AVFoundation
 import os
 
+/// Where a capture hands a copy of each chunk it wrote: one short lock and one array copy, never an await.
+final class CaptureTee: Sendable {
+    private struct State {
+        var consumer: (@Sendable ([Float]) -> Void)?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func set(_ consumer: (@Sendable ([Float]) -> Void)?) {
+        state.withLock { $0.consumer = consumer }
+    }
+
+    func forward(_ buffer: AVAudioPCMBuffer) {
+        guard let consumer = state.withLock({ $0.consumer }),
+              let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+        consumer(Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))))
+    }
+}
+
 /// Writes a live capture's converted chunks to its file, latching the first write failure so a
 /// take that stopped landing on disk is reported instead of read back as silence.
 // Unchecked Sendable: `writeChunk` runs only on the capture's own serialized callback path; the latches are lock-guarded so a tap thread can report a drop.
@@ -9,13 +28,20 @@ final class CaptureFileWriter: @unchecked Sendable {
     private let latchedFailure = OSAllocatedUnfairLock<String?>(initialState: nil)
     private let drops = OSAllocatedUnfairLock<Int>(initialState: 0)
     private let paused = OSAllocatedUnfairLock(initialState: false)
+    private let tee: CaptureTee
 
-    init(file: AVAudioFile) {
+    init(file: AVAudioFile, tee: CaptureTee = CaptureTee()) {
         self.writeChunk = { [file] buffer in try file.write(from: buffer) }
+        self.tee = tee
     }
 
-    init(writeChunk: @escaping (AVAudioPCMBuffer) throws -> Void) {
+    init(tee: CaptureTee = CaptureTee(), writeChunk: @escaping (AVAudioPCMBuffer) throws -> Void) {
         self.writeChunk = writeChunk
+        self.tee = tee
+    }
+
+    func setTee(_ consumer: (@Sendable ([Float]) -> Void)?) {
+        tee.set(consumer)
     }
 
     /// A writer with no file: each chunk's samples go to `sink`, copied before the capture reuses the buffer.
@@ -51,6 +77,7 @@ final class CaptureFileWriter: @unchecked Sendable {
         guard failure == nil, !isPaused else { return }
         do {
             try writeChunk(buffer)
+            tee.forward(buffer)
         } catch {
             ParolaLog.error(
                 .audioRecording,

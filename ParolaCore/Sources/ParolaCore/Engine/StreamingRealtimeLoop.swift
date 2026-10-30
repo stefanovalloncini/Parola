@@ -140,6 +140,7 @@ actor StreamingRealtimeLoop {
     private let onEnergy: @Sendable (Float) -> Void
     private let onConfirmed: @Sendable (ConfirmedAudioBatch) -> Void
     private let levelMeter: LevelMeter
+    private let backlog: LiveBacklog
     private let inbox: OSAllocatedUnfairLock<Inbox>
     private let paused = OSAllocatedUnfairLock(initialState: false)
     private let stopSignal = OSAllocatedUnfairLock(initialState: StopSignal())
@@ -176,6 +177,7 @@ actor StreamingRealtimeLoop {
         decodingOptions: DecodingOptions = DecodingOptions(),
         dependencies: Dependencies,
         levelMeter: LevelMeter = LevelMeter(),
+        backlog: LiveBacklog = LiveBacklog(),
         clock: any Clock<Duration> = ContinuousClock(),
         onPartial: @escaping @Sendable (String) -> Void,
         onEnergy: @escaping @Sendable (Float) -> Void,
@@ -189,6 +191,7 @@ actor StreamingRealtimeLoop {
         self.onEnergy = onEnergy
         self.onConfirmed = onConfirmed
         self.levelMeter = levelMeter
+        self.backlog = backlog
         var inbox = Inbox()
         if case .loading = dependencies.model {
             let sampleRate = Double(configuration.sampleRate)
@@ -506,6 +509,7 @@ actor StreamingRealtimeLoop {
         guard !buffer.isEmpty, !paused.withLock({ $0 }) else { return false }
         let avgEnergy = AudioProcessor.calculateEnergy(of: buffer).avg
         levelMeter.record(AudioLevel.normalised(rms: avgEnergy))
+        backlog.heard(buffer.count)
         let baseline = inbox.withLock { box -> Float in
             var lowest = Float.infinity
             for entry in box.energies.suffix(20) { lowest = min(lowest, entry.avg) }
@@ -518,6 +522,7 @@ actor StreamingRealtimeLoop {
                 let excess = box.pending.count - limit.keep
                 box.pending.removeFirst(excess)
                 box.dropped += excess
+                backlog.markDropped()
             }
             box.energies.append((rel: rel, avg: avgEnergy, samples: buffer.count))
             if box.energies.count > Self.maxEnergyEntries {
@@ -539,6 +544,7 @@ actor StreamingRealtimeLoop {
             return try await deps.tick()
         }
         if config.useVAD, !voiceDetected(inNext: newSeconds) {
+            backlog.decoded(through: totalSamples)
             markWaitingForSpeech()
             return try await deps.tick()
         }
@@ -548,6 +554,8 @@ actor StreamingRealtimeLoop {
             if try await transcribeWindow(with: decoder, yieldsToFinalFlush: true) {
                 interruptedTotal = totalSamples
                 lastTranscribedTotal = previousTotal
+            } else {
+                backlog.decoded(through: totalSamples)
             }
         } catch {
             if stopRequested { lastTranscribedTotal = previousTotal }
@@ -568,9 +576,12 @@ actor StreamingRealtimeLoop {
     private func enforceWindowCap() {
         let excess = window.count - Int(config.maxWindowSeconds * Double(config.sampleRate))
         guard excess > 0 else { return }
+        let newStart = Double(windowStartSample + excess) / Double(config.sampleRate)
+        if unconfirmedSegments.contains(where: { Double($0.start) < newStart }) { backlog.markDropped() }
         window.removeFirst(excess)
         windowStartSample += excess
         lastTranscribedTotal = max(lastTranscribedTotal, windowStartSample)
+        backlog.decoded(through: windowStartSample)
     }
 
     // The watermark can sit past a retained segment's start when timestamps regress; the next decode and the purge both have to stay behind whichever comes first.
