@@ -35,6 +35,7 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     public var wordCount: Int? { manifest.wordCount }
     public var sourceAppBundleID: String? { manifest.sourceAppBundleID }
     public var sourceLink: String? { manifest.sourceLink }
+    public var folderID: UUID? { manifest.folderID }
     public var aiTitle: String? { manifest.aiTitle }
     public var shortSummary: String? { manifest.shortSummary }
     public var deliveries: [DeliveryReceipt] { manifest.deliveries }

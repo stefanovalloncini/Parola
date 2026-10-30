@@ -51,6 +51,8 @@ public struct ParolaDocument: Sendable {
         public var sourceAppBundleID: String?
         /// The web address a link transcription came from. Absent on files, takes and bundles written before it was kept.
         public var sourceLink: String?
+        /// The library folder this transcript is filed in. Absent when unfiled; an ID the folder list doesn't hold also reads as unfiled.
+        public var folderID: UUID?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -80,7 +82,8 @@ public struct ParolaDocument: Sendable {
             speakerAssignments: [String: UUID] = [:],
             takeMarkers: [TimeInterval]? = nil,
             sourceAppBundleID: String? = nil,
-            sourceLink: String? = nil
+            sourceLink: String? = nil,
+            folderID: UUID? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -110,6 +113,7 @@ public struct ParolaDocument: Sendable {
             self.takeMarkers = takeMarkers
             self.sourceAppBundleID = sourceAppBundleID
             self.sourceLink = sourceLink
+            self.folderID = folderID
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -146,6 +150,7 @@ public struct ParolaDocument: Sendable {
             case takeMarkers
             case sourceAppBundleID
             case sourceLink
+            case folderID
         }
 
         public init(from decoder: any Decoder) throws {
@@ -179,6 +184,7 @@ public struct ParolaDocument: Sendable {
             takeMarkers = try c.decodeIfPresent([TimeInterval].self, forKey: .takeMarkers)
             sourceAppBundleID = try c.decodeIfPresent(String.self, forKey: .sourceAppBundleID)
             sourceLink = try c.decodeIfPresent(String.self, forKey: .sourceLink)
+            folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -223,6 +229,7 @@ public struct ParolaDocument: Sendable {
             try c.encodeIfPresent(takeMarkers, forKey: .takeMarkers)
             try c.encodeIfPresent(sourceAppBundleID, forKey: .sourceAppBundleID)
             try c.encodeIfPresent(sourceLink, forKey: .sourceLink)
+            try c.encodeIfPresent(folderID, forKey: .folderID)
         }
     }
 
@@ -251,7 +258,8 @@ public struct ParolaDocument: Sendable {
         entrySource: EntrySource? = nil,
         movesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
-        sourceAppBundleID: String? = nil
+        sourceAppBundleID: String? = nil,
+        folderID: UUID? = nil
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -301,7 +309,8 @@ public struct ParolaDocument: Sendable {
                 source: entrySource,
                 takeMarkers: markers,
                 sourceAppBundleID: sourceAppBundleID,
-                sourceLink: SourceLink.webAddress(of: transcript.sourceURL)
+                sourceLink: SourceLink.webAddress(of: transcript.sourceURL),
+                folderID: folderID
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
@@ -332,6 +341,24 @@ public struct ParolaDocument: Sendable {
         var manifest: Manifest = try readJSON(at: manifestURL)
         try transform(&manifest)
         try writeJSON(manifest, to: manifestURL)
+    }
+
+    /// Like `updateManifest`, but leaves the file alone when the transform changes nothing. True when it wrote.
+    @discardableResult
+    public static func updateManifestIfChanged(
+        at bundleURL: URL,
+        transform: (inout Manifest) throws -> Void
+    ) throws -> Bool {
+        let manifestURL = bundleURL.appendingPathComponent("manifest.json")
+        guard FileManager.default.fileExists(atPath: manifestURL.path) else {
+            throw ParolaError.ioError("Parola document does not exist: \(bundleURL.path)")
+        }
+        let original: Manifest = try readJSON(at: manifestURL)
+        var manifest = original
+        try transform(&manifest)
+        guard manifest != original else { return false }
+        try writeJSON(manifest, to: manifestURL)
+        return true
     }
 
     /// Reads a `.parola` bundle. `audioURL` is nil for transcript-only bundles.

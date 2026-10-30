@@ -683,7 +683,8 @@ public actor LibraryStore {
         source: EntrySource? = nil,
         consumesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
-        sourceAppBundleID: String? = nil
+        sourceAppBundleID: String? = nil,
+        folderID: UUID? = nil
     ) async throws -> LibraryEntry {
         let name = uniqueEntryName(at: Date())
         let bundleURL = libraryURL.appendingPathComponent(name)
@@ -706,7 +707,8 @@ public actor LibraryStore {
                     entrySource: source,
                     movesAudio: consumesAudio,
                     takeMarkers: takeMarkers,
-                    sourceAppBundleID: sourceAppBundleID
+                    sourceAppBundleID: sourceAppBundleID,
+                    folderID: folderID
                 )
                 didWriteBundle?()
             }
@@ -755,7 +757,8 @@ public actor LibraryStore {
         return await SourceDigest.digest(of: audioSource)
     }
 
-    public func adopt(parolaBundle url: URL) async throws -> LibraryEntry {
+    /// A bundle from outside carries a folder ID that means nothing here, so the copy is filed in `folderID` or nowhere.
+    public func adopt(parolaBundle url: URL, folderID: UUID? = nil) async throws -> LibraryEntry {
         let sourceTranscript = try await offActorThrowingIO { try ParolaDocument.read(at: url).transcript }
         let name = uniqueEntryName(at: Date())
         let target = libraryURL.appendingPathComponent("\(name).parola")
@@ -768,6 +771,7 @@ public actor LibraryStore {
             // Off the actor: bundle copies can be multi-GB and would stall every other library call.
             try await offActorThrowingIO {
                 try FileManager.default.copyItem(at: url, to: staging)
+                try ParolaDocument.updateManifest(at: staging) { $0.folderID = folderID }
                 try FileManager.default.moveItem(at: staging, to: target)
             }
         } catch is CancellationError {
@@ -1056,6 +1060,24 @@ public actor LibraryStore {
             manifest.category = category
         }
         try recacheEntry(at: bundleURL)
+    }
+
+    /// Files entries in a folder, or out of every folder with nil. One manifest write and recache per
+    /// entry that isn't already there, one announce for the call. Returns the IDs it changed; an ID the
+    /// library no longer holds is skipped.
+    @discardableResult
+    public func setFolder(_ folderID: UUID?, for ids: [LibraryEntry.ID]) throws -> [LibraryEntry.ID] {
+        var changed: [LibraryEntry.ID] = []
+        defer { if !changed.isEmpty { announceManifestEdit() } }
+        for id in ids {
+            let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+            guard FileManager.default.fileExists(atPath: bundleURL.path) else { continue }
+            let wrote = try ParolaDocument.updateManifestIfChanged(at: bundleURL) { $0.folderID = folderID }
+            guard wrote else { continue }
+            changed.append(id)
+            try recacheEntry(at: bundleURL, announcing: false)
+        }
+        return changed
     }
 
     /// Toggles or sets the pinned flag on an entry.

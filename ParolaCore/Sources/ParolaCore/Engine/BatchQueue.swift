@@ -22,6 +22,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
     public var segmentCount: Int?
     /// The file's digest as the duplicate check took it, for the library add to reuse.
     public var sourceDigest: String?
+    /// The library folder the result lands in, taken when the file was queued.
+    public var folderID: UUID?
 
     public init(
         id: UUID = UUID(),
@@ -32,7 +34,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         progress: Double = 0,
         entryID: String? = nil,
         segmentCount: Int? = nil,
-        sourceDigest: String? = nil
+        sourceDigest: String? = nil,
+        folderID: UUID? = nil
     ) {
         self.id = id
         self.url = url
@@ -43,6 +46,7 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         self.entryID = entryID
         self.segmentCount = segmentCount
         self.sourceDigest = sourceDigest
+        self.folderID = folderID
     }
 
     public var displayName: String { url.deletingPathExtension().lastPathComponent }
