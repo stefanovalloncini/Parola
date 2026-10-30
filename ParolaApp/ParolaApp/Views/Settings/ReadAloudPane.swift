@@ -94,7 +94,7 @@ struct ReadAloudPane: View {
     }
 
     private var creditsSection: some View {
-        Section {
+        SettingsSection("Credits") {
             Text(verbatim: ReadAloudVoices.creditLines.joined(separator: "\n"))
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)

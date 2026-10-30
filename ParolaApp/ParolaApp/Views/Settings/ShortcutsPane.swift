@@ -154,6 +154,7 @@ private struct ShortcutListRow: View {
                 Image(systemName: "minus.circle")
             }
             .buttonStyle(.borderless)
+            .foregroundStyle(DS.Color.secondaryText)
             .help("Remove")
             .accessibilityLabel(Text("Remove \(title)"))
             .axLeaf("Shortcuts.Button.Remove.\(shortcut.id)")

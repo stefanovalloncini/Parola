@@ -196,6 +196,17 @@
         }
       }
     },
+    "Credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crediti"
+          }
+        }
+      }
+    },
     "Current chapter": {
       "extractionState": "manual",
       "localizations": {
