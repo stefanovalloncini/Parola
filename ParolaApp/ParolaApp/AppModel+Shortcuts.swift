@@ -19,11 +19,11 @@ extension AppModel {
         case .recordApp:
             guard let bundleID = shortcut.bundleID else { return }
             startAppRecording(bundleID: bundleID, name: installedAppName(bundleID) ?? shortcut.appName ?? bundleID)
-        case .microphone: startRecording(source: .microphone)
-        case .systemAudio: startRecording(source: .systemAudio)
+        case .microphone: startRecordingFromWindow(source: .microphone)
+        case .systemAudio: startRecordingFromWindow(source: .systemAudio)
         case .liveCaptions: toggleLiveCaptions()
         case .scratchpad: scratchpad?.toggle()
-        case .openFiles: presentOpenPanel()
+        case .openFiles: presentOpenPanel(into: windowIntakeFolder)
         case .link: openLinkSheet(prefill: nil)
         case .batch: openBatch()
         }
@@ -58,6 +58,7 @@ extension AppModel {
     /// Return in the field and Transcribe on the link page run the link sheet's run, then clear the field.
     func transcribeSearchLink() {
         guard let link = searchLink else { return }
+        noteIntake(link: link.absoluteString, folder: windowIntakeFolder)
         transcribeYouTube(urlString: link.absoluteString)
         search("")
     }

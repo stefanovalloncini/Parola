@@ -69,8 +69,8 @@ enum RecordModesMenu {
     static func perform(_ mode: Mode, on model: AppModel) {
         switch mode {
         case .meeting(let app): model.startMeetingRecording(appName: app)
-        case .microphone: model.startRecording(source: .microphone)
-        case .systemAudio: model.startRecording(source: .systemAudio)
+        case .microphone: model.startRecordingFromWindow(source: .microphone)
+        case .systemAudio: model.startRecordingFromWindow(source: .systemAudio)
         case .liveCaptions: model.toggleLiveCaptions()
         case .dictation: model.startDictationFromIntent()
         }

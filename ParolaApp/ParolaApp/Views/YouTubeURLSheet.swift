@@ -119,6 +119,7 @@ struct YouTubeURLSheet: View {
     private func submit(prefersExistingSubs: Bool) {
         let trimmed = urlDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        model.noteIntake(link: trimmed, folder: model.windowIntakeFolder)
         if prefersExistingSubs {
             model.fetchYouTubeSubs(urlString: trimmed)
         } else {

@@ -50,7 +50,7 @@ struct RecordControl: View {
         RecordCapsuleFace(
             showsModes: showsModes,
             iconOnly: model.transcriptToolbarShows && model.toolbarFit.tier.iconRecord,
-            start: { model.startRecording(source: source) },
+            start: { model.startRecordingFromWindow(source: source) },
             showModes: { [model, anchor] in anchor.popUp(RecordModesMenu.menu(for: model)) }
         )
         .background(MenuAnchorView(anchor: anchor))

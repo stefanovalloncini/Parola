@@ -57,6 +57,8 @@ struct RecordingSession: Equatable, Sendable {
     let titleDate: Date
     var device: String?
     var sourceAppBundleID: String?
+    /// The library folder the take was started in; it lands there.
+    var folderID: UUID?
     var isStreaming: Bool
     var audioURL: URL?
     /// Set with a failure that kept audio, for its Retry; it lasts as long as the session.

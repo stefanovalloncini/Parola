@@ -98,6 +98,7 @@ final class AppModel {
         var typedTitle: String?
         var markers: [TimeInterval] = []
         var sourceAppBundleID: String?
+        var folderID: UUID?
 
         /// The name the take showed, or one stamped now for a take that never had a session to show it.
         func title(for category: EntryCategory) -> String {
@@ -2068,6 +2069,8 @@ final class AppModel {
     var pendingFolderDelete: PendingFolderDelete?
     var folderAlert: FolderAlert?
     @ObservationIgnored var folderWork: Task<Void, Never>?
+    /// The folder each item taken in from the main window should land in, keyed by file path or link; an entry lives until its run lands or is replaced by the next intake of the same item.
+    @ObservationIgnored var intakeFolders: [String: UUID] = [:]
     var collapsedFolderIDs: Set<UUID> = [] {
         didSet { saveCollapsedFolders() }
     }
@@ -3160,21 +3163,22 @@ final class AppModel {
 
     // MARK: - File transcription
 
-    func presentOpenPanel() {
+    func presentOpenPanel(into folder: UUID? = nil) {
         Task { [weak self] in
             guard let self else { return }
             let urls = await self.filePicker.chooseInputFiles(
                 allowedTypes: MediaFileKind.openPanelTypes + Self.subtitleContentTypes,
                 allowsMultiple: true
             )
-            self.receive(urls) { [weak self] in self?.handleIncomingFiles($0) }
+            self.receive(urls) { [weak self] in self?.handleIncomingFiles($0, folder: folder) }
         }
     }
 
     /// A batch runs on the global translate setting, so the override only reaches a single-file run.
-    func handleIncomingFiles(_ urls: [URL], translateOverride: Bool? = nil) {
+    func handleIncomingFiles(_ urls: [URL], folder: UUID? = nil, translateOverride: Bool? = nil) {
         let files = DroppedFiles.classify(urls)
         guard !files.isEmpty else { return }
+        noteIntake(urls, folder: folder)
         introduction.defer()
         for url in files.subtitles { importSubtitle(fileURL: url) }
         takeLinks(files.links, behindMedia: !files.media.isEmpty)
@@ -3275,7 +3279,10 @@ final class AppModel {
         tearDownPlayer()
         transcript = processed
         phase = .ready
-        land(RunLanding(kind: .subtitles, transcript: processed, title: fileURL.deletingPathExtension().lastPathComponent))
+        land(RunLanding(
+            kind: .subtitles, transcript: processed, title: fileURL.deletingPathExtension().lastPathComponent,
+            folderID: takeIntakeFolder(for: fileURL)
+        ))
     }
 
     nonisolated static func parseSubtitleFile(at url: URL) throws -> Transcript {
@@ -3429,6 +3436,7 @@ final class AppModel {
                     title: fetchedLink.map { _ in linkMetadataTitle ?? LibraryEntryDisplay.webVideoTitle(createdAt: Date()) },
                     titleSource: linkMetadataTitle == nil ? nil : .source,
                     sourceDigest: sourceDigest,
+                    folderID: arrival == nil ? takeIntakeFolder(fetchedLink?.link.absoluteString ?? Self.intakeKey(fileURL)) : nil,
                     consumesAudio: ownedDownload != nil,
                     watchedOptions: arrival.map { watchedOptions(for: $0) }
                 )
@@ -3867,6 +3875,7 @@ final class AppModel {
             return .rejected
         }
         guard let url = makeYouTubeURL(urlString) else { return .rejected }
+        moveIntake(from: urlString, to: url.absoluteString)
         if linkArrivalsDeferred {
             deferredLinks.append(.transcribe(url.absoluteString))
             if takeIsRunning { noteRunWaitsForTake() }
@@ -3967,6 +3976,7 @@ final class AppModel {
             return .rejected
         }
         guard let url = makeYouTubeURL(urlString) else { return .rejected }
+        moveIntake(from: urlString, to: url.absoluteString)
         if linkArrivalsDeferred {
             deferredLinks.append(.subtitles(url.absoluteString))
             if takeIsRunning { noteRunWaitsForTake() }
@@ -4000,7 +4010,8 @@ final class AppModel {
                     transcript: processed,
                     source: .web,
                     title: result.videoTitle ?? LibraryEntryDisplay.webVideoTitle(createdAt: Date()),
-                    titleSource: result.videoTitle == nil ? nil : .source
+                    titleSource: result.videoTitle == nil ? nil : .source,
+                    folderID: takeIntakeFolder(url.absoluteString)
                 ))
             } catch {
                 if !Task.isCancelled {
@@ -4183,7 +4194,12 @@ final class AppModel {
 
     // MARK: - Recording
 
-    func startRecording(source: RecordSource) {
+    /// A Record pressed in the main window files the take in the folder the page is.
+    func startRecordingFromWindow(source: RecordSource, menu: Bool = false) {
+        startRecording(source: source, folderID: menu ? menuIntakeFolder : windowIntakeFolder)
+    }
+
+    func startRecording(source: RecordSource, folderID: UUID? = nil) {
         introduction.defer()
         let needed = source.feature
         guard features.isEnabled(needed) else {
@@ -4212,7 +4228,8 @@ final class AppModel {
             captureTargets: pendingCaptureBundleIDs ?? [],
             sourceAppBundleID: sourceAppBundleID(for: source),
             callApp: source == .systemAudio ? pendingCallApp : nil,
-            autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil
+            autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil,
+            folderID: libraryFolders.resolved(folderID)
         )
         forgetTakeRequest()
         if countIn > 0, overlayVisible {
@@ -4232,6 +4249,7 @@ final class AppModel {
         let sourceAppBundleID: String?
         let callApp: String?
         let autoStartedFor: String?
+        let folderID: UUID?
     }
 
     /// The app a system-audio take is from: the meeting's own, or the one app its capture is limited to.
@@ -4544,6 +4562,7 @@ final class AppModel {
         )
         if let countIn, countIn.titleSource == .user { session.rename(countIn.title) }
         session.sourceAppBundleID = take.sourceAppBundleID
+        session.folderID = request.folderID
         beginSession(session)
         if showsStage { showStage() }
         if source == .microphone { nameTakeDevice(take) }
@@ -5848,7 +5867,8 @@ final class AppModel {
             title: annotations.typedTitle ?? title,
             titleSource: annotations.typedTitle == nil ? nil : .user,
             takeMarkers: annotations.markers,
-            sourceAppBundleID: annotations.sourceAppBundleID
+            sourceAppBundleID: annotations.sourceAppBundleID,
+            folderID: annotations.folderID
         ))
         if let recovery { recoveryHeldByTake.insert(recovery) }
         if let audio { takeFilesBeingSaved[audio, default: 0] += 1 }
@@ -5877,7 +5897,10 @@ final class AppModel {
             }
             self?.updateSession(of: take) { $0.land(entryID: entry?.id) }
             if kind == .recording, take != nil, let entry {
-                self?.takeSavedNotice = TakeSavedNotice(entryID: entry.id, title: LibraryEntryDisplay.title(for: entry), category: category)
+                self?.takeSavedNotice = TakeSavedNotice(
+                    entryID: entry.id, title: LibraryEntryDisplay.title(for: entry), category: category,
+                    folderName: self?.folderLeafName(of: entry)
+                )
             }
             var entryAudio: URL?
             if let entry, audio != nil { entryAudio = try? await library.load(entry.id).document.audioURL }
@@ -6057,7 +6080,8 @@ final class AppModel {
             generatedTitle: session.generatedTitle,
             typedTitle: session.titleSource == .user ? session.title : nil,
             markers: session.markers,
-            sourceAppBundleID: session.sourceAppBundleID
+            sourceAppBundleID: session.sourceAppBundleID,
+            folderID: session.folderID
         )
     }
 

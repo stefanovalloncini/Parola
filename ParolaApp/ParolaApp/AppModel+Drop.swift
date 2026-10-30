@@ -32,9 +32,12 @@ extension AppModel {
         let deliver: @MainActor () -> Void
     }
 
+    /// A drop on the window lands in the folder the page is, unless a folder row took it and says which.
     @discardableResult
-    func drop(_ urls: [URL], on half: DropHalf) -> Task<Void, Never> {
-        receive(urls) { [weak self] files in
+    func drop(_ urls: [URL], on half: DropHalf, into folder: UUID? = nil) -> Task<Void, Never> {
+        let folder = folder ?? windowIntakeFolder
+        return receive(urls) { [weak self] files in
+            self?.noteIntake(files, folder: folder)
             switch half {
             case .now: self?.transcribeNow(urls: files)
             case .queue: self?.addToQueue(urls: files)
@@ -45,7 +48,7 @@ extension AppModel {
     /// Files let go on a folder row: the Transcribe Now half, filed in that folder once it lands.
     @discardableResult
     func dropFiles(_ urls: [URL], into folderID: UUID) -> Task<Void, Never> {
-        receive(urls) { [weak self] files in self?.transcribeNow(urls: files) }
+        drop(urls, on: .now, into: folderID)
     }
 
     /// Walks any folders off the main thread, then hands on what they hold as if those files had been dropped.

@@ -736,7 +736,7 @@ private struct LibraryBrowseList: View, Equatable {
             message: "Drag transcripts here, or drop audio and video files to transcribe them into this folder."
         ) {
             Button {
-                model.presentOpenPanel()
+                model.presentOpenPanel(into: folder.id)
             } label: {
                 Label("Open Files…", systemImage: "folder")
             }

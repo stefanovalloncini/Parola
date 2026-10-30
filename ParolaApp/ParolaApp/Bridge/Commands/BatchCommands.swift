@@ -58,6 +58,7 @@ extension ParolaAutomationServer {
                         summary: "Answer Add Files for a drop over the large-drop limit",
                         defaultValue: .bool(false)
                     ),
+                    .init(name: "folderID", kind: .string(), required: false, summary: "Folder id from listFolders: a drop on that folder's sidebar row. Without it the files land as a drop on the page does"),
                 ],
                 asksFirst: { args, _ in .firstFile(of: "paths", in: args) },
                 handler: { args, ctx in
@@ -66,7 +67,8 @@ extension ParolaAutomationServer {
                     guard let half = AppModel.DropHalf(rawValue: raw) else {
                         throw AutomationError.invalidArgs(field: "half", reason: "unknown half: \(raw)")
                     }
-                    await ctx.model.drop(urls, on: half).value
+                    let folder = try Self.optionalFolderID(args, "folderID", in: ctx.model)
+                    await ctx.model.drop(urls, on: half, into: folder).value
                     if (try args.optionalBool("confirmLarge")) == true { ctx.model.confirmLargeDrop() }
                     return .object([
                         "half": .string(half.rawValue),

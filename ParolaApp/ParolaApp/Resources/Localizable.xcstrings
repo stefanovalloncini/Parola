@@ -17531,6 +17531,17 @@
         }
       }
     },
+    "Saved “%@” to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” salvata in %@"
+          }
+        }
+      }
+    },
     "Saved “%@” to Dictations": {
       "extractionState": "manual",
       "localizations": {

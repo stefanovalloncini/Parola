@@ -142,7 +142,10 @@ struct DropOverlay: ViewModifier {
             .overlay {
                 ZStack {
                     if model.dropZonePlan != .none || model.dropShowsUnsupported {
-                        DropCards(plan: model.dropZonePlan, unsupported: model.dropShowsUnsupported, highlight: model.dropHighlight, mix: mix)
+                        DropCards(
+                            plan: model.dropZonePlan, unsupported: model.dropShowsUnsupported, highlight: model.dropHighlight, mix: mix,
+                            folderName: model.windowIntakeFolder.flatMap { model.libraryFolders.folder(id: $0)?.name }
+                        )
                             .transition(.opacity)
                     }
                 }
@@ -157,6 +160,8 @@ private struct DropCards: View {
     let unsupported: Bool
     let highlight: AppModel.DropHalf?
     let mix: String?
+    /// The folder the drop lands in, named on the count line.
+    var folderName: String?
 
     private static let maxCardWidth: CGFloat = 640
 
@@ -169,13 +174,13 @@ private struct DropCards: View {
                     unsupportedCard.frame(width: width, height: 200)
                 } else if case .split = plan {
                     VStack(spacing: 0) {
-                        transcribeCard.frame(width: width, height: 200).counted(countLabel)
+                        transcribeCard.frame(width: width, height: 200).counted(countLabel, folder: folderName)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         queueCard.frame(width: width, height: 200)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
-                    singleCard.frame(width: width, height: 260).counted(countLabel)
+                    singleCard.frame(width: width, height: 260).counted(countLabel, folder: folderName)
                 }
             }
         }
@@ -249,12 +254,16 @@ private struct DropCards: View {
 
 private extension View {
     /// A quiet line over the card, so the card itself stays centred.
-    func counted(_ label: LocalizedStringKey?) -> some View {
+    func counted(_ label: LocalizedStringKey?, folder: String? = nil) -> some View {
         overlay(alignment: .top) {
             if let label {
                 HStack(spacing: DS.Spacing.snug) {
                     Image(systemName: "doc.on.doc").font(.system(size: 12))
-                    Text(label).font(DS.Font.caption)
+                    HStack(spacing: 0) {
+                        Text(label)
+                        if let folder { Text(verbatim: " · \(folder)") }
+                    }
+                    .font(DS.Font.caption)
                 }
                 .foregroundStyle(.secondary)
                 .offset(y: -DS.Spacing.xlarge + DS.Spacing.snug)

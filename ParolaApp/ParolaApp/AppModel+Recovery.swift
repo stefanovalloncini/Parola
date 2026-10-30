@@ -44,6 +44,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var typedTitle: String?
     /// The moments marked in the take, as its session holds them.
     var markers: [TimeInterval]?
+    /// The folder the take was started in, kept so a recovered take lands there too.
+    var folderID: UUID?
 
     init(
         kind: Kind,
@@ -84,6 +86,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.entryID = entryID
         self.typedTitle = annotations?.typedTitle
         self.markers = annotations.flatMap { $0.markers.isEmpty ? nil : $0.markers }
+        self.folderID = annotations?.folderID
     }
 
     init(from decoder: any Decoder) throws {
@@ -107,11 +110,12 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         entryID = try c.decodeIfPresent(String.self, forKey: .entryID)
         typedTitle = try c.decodeIfPresent(String.self, forKey: .typedTitle)
         markers = try c.decodeIfPresent([TimeInterval].self, forKey: .markers)
+        folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
     }
 
     /// What the take's session held for its entry, which a recovered take lands with as its own landing would have.
     var annotations: AppModel.TakeAnnotations {
-        AppModel.TakeAnnotations(typedTitle: typedTitle, markers: markers ?? [])
+        AppModel.TakeAnnotations(typedTitle: typedTitle, markers: markers ?? [], folderID: folderID)
     }
 
     /// A take by its title, a file by its name; a link by the video's title, or the link itself before the title was known.

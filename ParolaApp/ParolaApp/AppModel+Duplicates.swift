@@ -105,6 +105,7 @@ extension AppModel {
         // notice reading whichever hash finished last.
         let previous = batchImportTask
         let skipsDuplicates = duplicateImportPolicy.batchSkipsDuplicates
+        let folders = urls.map { takeIntakeFolder(for: $0) }
         if skipsDuplicates {
             batchFilesBeingChecked += urls.count
             if showsActivity, features.isEnabled(.batch), !transcribeTaskRunning { showBatchActivity() }
@@ -126,7 +127,7 @@ extension AppModel {
                     skipped += 1
                     continue
                 }
-                keep.append(BatchJob(url: url, sourceDigest: lookup?.digest))
+                keep.append(BatchJob(url: url, sourceDigest: lookup?.digest, folderID: folders[index]))
             }
             guard !Task.isCancelled else { return }
             self.batchDuplicatesSkipped = skipped

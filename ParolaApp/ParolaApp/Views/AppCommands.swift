@@ -107,7 +107,7 @@ struct FileCommands: View {
         if RecordControl.primarySource(features: model.features) != nil {
             Divider()
         }
-        Button(NewMenuCommand.openFiles.title) { model.presentOpenPanel() }
+        Button(NewMenuCommand.openFiles.title) { model.presentOpenPanel(into: model.menuIntakeFolder) }
             .keyboardShortcut("o")
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.OpenFiles")
@@ -155,7 +155,7 @@ struct FileCommands: View {
     /// From a viewer, Settings or with no window open, the take's Stop still has to be on screen.
     private func record(_ source: AppModel.RecordSource) {
         model.showMainWindow { openWindow(id: MainWindowScene.id) }
-        model.startRecording(source: source)
+        model.startRecordingFromWindow(source: source, menu: true)
     }
 }
 

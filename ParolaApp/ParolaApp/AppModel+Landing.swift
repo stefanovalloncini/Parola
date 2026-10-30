@@ -38,6 +38,8 @@ struct RunLanding {
     var takeMarkers: [TimeInterval] = []
     var sourceAppBundleID: String?
     var sourceDigest: String?
+    /// The library folder the entry is filed in, captured when the item was taken in; one that is gone by landing files nowhere.
+    var folderID: UUID?
     var consumesAudio = false
     /// The job a `.batchJob` landing finishes.
     var batchJobID: BatchJob.ID?
@@ -52,7 +54,7 @@ struct RunLanding {
     static func batchJob(_ job: BatchJob, transcript: Transcript) -> RunLanding {
         RunLanding(
             kind: .batchJob, transcript: transcript, audioSource: job.url,
-            sourceDigest: job.sourceDigest, batchJobID: job.id
+            sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id
         )
     }
 
@@ -206,6 +208,7 @@ extension AppModel {
     private func saveLanding(_ landing: RunLanding, navigation: Int) -> Task<LibraryEntry, any Error> {
         if let entryID = landing.rerunEntryID { return replaceEntry(entryID, with: landing) }
         let beforeSave = beforeLandingSave
+        let folderID = libraryFolders.resolved(landing.folderID)
         let saving = Task { [weak self, library] in
             do {
                 try await beforeSave?()
@@ -219,7 +222,8 @@ extension AppModel {
                     source: landing.source,
                     consumesAudio: landing.consumesAudio,
                     takeMarkers: landing.takeMarkers,
-                    sourceAppBundleID: landing.sourceAppBundleID
+                    sourceAppBundleID: landing.sourceAppBundleID,
+                    folderID: folderID
                 )
                 self?.place(entry, landing, navigation: navigation)
                 return entry

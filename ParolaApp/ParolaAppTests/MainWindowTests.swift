@@ -184,7 +184,7 @@ struct MainWindowTests {
         #expect(commands.contains(#"Button("New Recording") { record(.microphone) }"#))
         #expect(commands.contains(#"Button("New System Audio Recording") { record(.systemAudio) }"#))
         #expect(commands.contains(
-            "model.showMainWindow { openWindow(id: MainWindowScene.id) } model.startRecording(source: source)"
+            "model.showMainWindow { openWindow(id: MainWindowScene.id) } model.startRecordingFromWindow(source: source, menu: true)"
         ))
         #expect(try source("ParolaApp").contains("WindowGroup(id: MainWindowScene.id)"))
     }

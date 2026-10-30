@@ -91,7 +91,7 @@ struct NewMenuItems: View {
 
     var body: some View {
         Group {
-            Button { model.presentOpenPanel() } label: { NewMenuCommand.openFiles.label }
+            Button { model.presentOpenPanel(into: model.windowIntakeFolder) } label: { NewMenuCommand.openFiles.label }
                 .keyboardShortcut("o", modifiers: .command)
                 .axLeaf("Toolbar.MenuItem.NewOpenFile")
             if model.features.isEnabled(.youtube) {

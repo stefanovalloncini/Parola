@@ -81,6 +81,10 @@ extension AppModel {
         folderPathName(libraryFolders.folderID(of: entry))
     }
 
+    func folderLeafName(of entry: LibraryEntry) -> String? {
+        libraryFolders.folderID(of: entry).flatMap { libraryFolders.folder(id: $0)?.name }
+    }
+
     func rebuildFolderCounts() {
         guard !libraryFolders.isEmpty || !folderCounts.isEmpty else { return }
         let counts = libraryFolders.counts(for: libraryEntries)
@@ -358,6 +362,47 @@ extension AppModel {
             }
             await model.refreshLibraryAndWait()
         }
+    }
+
+    // MARK: - Where new transcripts land
+
+    /// The folder an action taken in the main window files into: the page's folder, or the one a transcript was opened from.
+    var windowIntakeFolder: UUID? {
+        guard route == .transcript else { return nil }
+        return libraryFolders.resolved(folderFilter)
+    }
+
+    /// `windowIntakeFolder` for a File menu item, which only means the main window while it is the key one.
+    var menuIntakeFolder: UUID? { mainWindowIsKey ? windowIntakeFolder : nil }
+
+    nonisolated static func intakeKey(_ url: URL) -> String {
+        url.isFileURL ? url.standardizedFileURL.path : url.absoluteString
+    }
+
+    /// Records where each item should land, or forgets an earlier answer when there is none, so the same file taken in again elsewhere isn't misfiled.
+    func noteIntake(_ urls: [URL], folder: UUID?) {
+        for url in urls {
+            intakeFolders[Self.intakeKey(url)] = folder.flatMap { libraryFolders.resolved($0) }
+        }
+    }
+
+    func noteIntake(link: String, folder: UUID?) {
+        intakeFolders[link] = folder.flatMap { libraryFolders.resolved($0) }
+    }
+
+    /// The answer for an item whose run is landing, forgotten as it is read.
+    func takeIntakeFolder(_ key: String) -> UUID? {
+        intakeFolders.removeValue(forKey: key)
+    }
+
+    func takeIntakeFolder(for url: URL) -> UUID? {
+        takeIntakeFolder(Self.intakeKey(url))
+    }
+
+    /// A link is addressed by what the user gave, then by the address the run keeps.
+    func moveIntake(from raw: String, to key: String) {
+        guard raw != key, let folder = intakeFolders.removeValue(forKey: raw) else { return }
+        intakeFolders[key] = folder
     }
 
     // MARK: - Browsing
