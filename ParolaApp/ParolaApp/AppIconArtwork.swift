@@ -74,10 +74,11 @@ enum AppIconArtwork {
         background: NSColor,
         foreground: NSColor,
         nib: NSColor? = nil,
-        mark: Mark = .pennino
+        mark: Mark = .pennino,
+        fullBleed: Bool = false
     ) {
-        // Apple's macOS icon grid insets the rounded square by 100/1024 of the canvas per side.
-        let inset = size * 100 / 1024
+        // Apple's macOS icon grid insets the rounded square by 100/1024 of the canvas per side; iOS masks a square that fills the canvas.
+        let inset = fullBleed ? 0 : size * 100 / 1024
         let artworkSide = size - inset * 2
         let rect = CGRect(x: inset, y: inset, width: artworkSide, height: artworkSide)
         context.saveGState()
@@ -86,7 +87,9 @@ enum AppIconArtwork {
 
         // Background with macOS-style continuous corner radius (~22% of side).
         let cornerRadius = artworkSide * 0.22
-        let path = CGPath(roundedRect: rect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+        let path = fullBleed
+            ? CGPath(rect: rect, transform: nil)
+            : CGPath(roundedRect: rect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
         fillBackground(path, in: rect, color: background, context: context)
 
         let layout = Layout(side: artworkSide, mark: mark)
@@ -235,7 +238,8 @@ enum AppIconArtwork {
         background: NSColor,
         foreground: NSColor,
         nib: NSColor? = nil,
-        mark: Mark = .pennino
+        mark: Mark = .pennino,
+        fullBleed: Bool = false
     ) -> CGImage? {
         guard let context = CGContext(
             data: nil,
@@ -244,7 +248,7 @@ enum AppIconArtwork {
             bitsPerComponent: 8,
             bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            bitmapInfo: (fullBleed ? CGImageAlphaInfo.noneSkipLast : CGImageAlphaInfo.premultipliedLast).rawValue
         ) else { return nil }
         draw(
             into: context,
@@ -252,7 +256,8 @@ enum AppIconArtwork {
             background: background,
             foreground: foreground,
             nib: nib,
-            mark: mark
+            mark: mark,
+            fullBleed: fullBleed
         )
         return context.makeImage()
     }

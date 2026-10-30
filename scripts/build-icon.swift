@@ -4,6 +4,8 @@ import Foundation
 
 // Generates the macOS AppIcon set for Parola. Run from the repo root: `scripts/build-icon.sh [--force]`.
 //
+// `--full-bleed <file.png>` renders one opaque 1024 px square with no inset, the source an iOS AppIcon takes.
+//
 // The PNGs are committed. Without --force, the script refuses to overwrite them — a stray run
 // would otherwise silently change the brand icon.
 //
@@ -21,13 +23,25 @@ struct BuildIcon {
         if args.contains("--help") || args.contains("-h") {
             print("""
             Usage: scripts/build-icon.sh [--force]
+                   scripts/build-icon.sh --full-bleed <file.png>
 
-              --force, -f   Overwrite committed AppIcon.appiconset PNGs.
+              --force, -f             Overwrite committed AppIcon.appiconset PNGs.
+              --full-bleed <file>     Write one opaque 1024 px square with no inset, for an iOS AppIcon.
 
             The generated icons are committed to the repo. Run this only when changing
             the brand icon, and commit the regenerated files together with whatever
             drove the change.
             """)
+            exit(0)
+        }
+
+        if let flag = args.firstIndex(of: "--full-bleed") {
+            guard args.indices.contains(flag + 1) else {
+                print("✘ --full-bleed needs an output file.")
+                exit(1)
+            }
+            try writePNG(at: URL(fileURLWithPath: args[flag + 1]), pixels: 1024, fullBleed: true)
+            print("wrote \(args[flag + 1]) (1024px, full bleed)")
             exit(0)
         }
 
@@ -51,12 +65,13 @@ struct BuildIcon {
         print("wrote Contents.json")
     }
 
-    static func writePNG(at url: URL, pixels: Int) throws {
+    static func writePNG(at url: URL, pixels: Int, fullBleed: Bool = false) throws {
         guard let image = AppIconArtwork.cgImage(
             pixels: pixels,
             background: AppIconArtwork.brandBackground,
             foreground: AppIconArtwork.brandForeground,
-            nib: AppIconArtwork.brandNib
+            nib: AppIconArtwork.brandNib,
+            fullBleed: fullBleed
         ) else {
             throw NSError(domain: "build-icon", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not render \(pixels)px"])
         }
