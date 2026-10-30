@@ -141,8 +141,8 @@ struct SettingsPaneScopeTests {
 
     @Test("no defaults key is claimed by more than one pane, except controls shown on two panes")
     func defaultsKeysAreDisjoint() {
-        // The dictation hotkey shows on Shortcuts and Dictation, and each pane's reset covers what it shows.
-        let sharedKeys: Set<String> = ["dictationKeyCode", "dictationKeyModifiers"]
+        // The dictation hotkey shows on Shortcuts and Dictation, the live text model on Live Captions and Record Meetings.
+        let sharedKeys: Set<String> = ["dictationKeyCode", "dictationKeyModifiers", "liveTextModel"]
         var seen: Set<String> = []
         for scope in SettingsPaneScope.allCases {
             for key in scope.defaultsKeys where !sharedKeys.contains(key) {

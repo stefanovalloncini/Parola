@@ -146,7 +146,8 @@ extension TranscriberMockSuites {
 
                 let landed = await waitUntil { (await model.library.list().count) == 2 }
                 #expect(landed)
-                let entry = try #require(await model.library.list().first { $0.id != other.id })
+                let live = await model.library.list().first { $0.id != other.id }
+                let entry = try #require(live)
                 _ = try await model.openEntry(other.id)
                 let running = await waitUntil { model.livePassStates[entry.id] != nil }
                 #expect(running)
