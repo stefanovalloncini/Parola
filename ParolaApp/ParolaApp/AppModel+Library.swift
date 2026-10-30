@@ -702,7 +702,7 @@ extension AppModel {
         // Read before the transcript takes the content area, which is what hides the list it came from.
         let origin = captureLibraryOrigin()
         let pageAtStart = route
-        let hit = searchRanking == nil ? nil : searchQuery.trimmingCharacters(in: .whitespaces)
+        let hit = searchRanking == nil ? nil : LibrarySearchQuery(searchQuery).findText
         let hitPosition = searchMatches[id]?.firstHit
         return Task { [weak self] in
             guard let self else { throw CancellationError() }

@@ -56,7 +56,7 @@ public enum EngineTool: String, CaseIterable, Sendable {
         case .searchLibrary:
             return MCPTool(
                 name: rawValue,
-                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one.",
+                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one. Double quotes around words, as in \"weekly sync\", match only that phrase in a title or transcript.",
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [

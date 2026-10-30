@@ -28,11 +28,13 @@ enum SearchSnippetText {
         return text
     }
 
-    /// A result's title with the query's terms in bold, as the snippet picks out its own hits; the index keeps no title ranges, so the terms are found here.
+    /// A result's title with the query's terms and quoted phrases in bold, as the snippet picks out its own hits; the index keeps no title ranges, so they are found here.
     static func attributedTitle(_ title: String, query: String) -> AttributedString {
         var text = AttributedString(title)
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        for term in query.split(whereSeparator: \.isWhitespace) {
+        let parsed = LibrarySearchQuery(query)
+        let terms = parsed.plain.split(whereSeparator: \.isWhitespace).map(String.init) + parsed.phrases
+        for term in terms {
             var cursor = title.startIndex
             while cursor < title.endIndex, let range = title.range(of: term, options: options, range: cursor..<title.endIndex) {
                 if let hit = Range(range, in: text) { text[hit].font = DS.Font.heading.weight(.bold) }

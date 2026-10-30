@@ -81,7 +81,7 @@ installed. App tools talk to a running Parola.app over a local bridge.
 | `parola_transcribe` | Transcribe an audio or video file on device. See the reference below. |
 | `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. |
 | `parola_list_engines` | Registered engines and whether each supports `translate` and `prompt`. |
-| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) a snippet and the folder an entry is filed in. Args: `query`, `limit`, `folder`. |
+| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match) a snippet and the folder an entry is filed in. Words in double quotes, such as `"weekly sync"`, match only as that phrase in a title or transcript, ignoring case and accents; words outside quotes search as before. Args: `query`, `limit`, `folder`. |
 | `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |
 | `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
 | `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
