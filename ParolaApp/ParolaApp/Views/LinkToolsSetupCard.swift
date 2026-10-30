@@ -5,8 +5,8 @@ import ParolaCore
 struct LinkToolsSetupCard: View {
     @Environment(AppModel.self) private var model
 
-    /// Both downloads together, rounded up to the next ten megabytes.
-    nonisolated static let downloadMegabytes = 80
+    /// Both downloads together, to the nearest megabyte.
+    nonisolated static let downloadMegabytes = 93
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {

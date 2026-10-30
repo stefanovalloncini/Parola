@@ -13,24 +13,33 @@ public enum LinkTool: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// The file's name inside the Tools folder.
-    var fileName: String { rawValue }
+    /// What sits in the Tools folder under this name: Deno's file, or yt-dlp's folder.
+    var unitName: String { rawValue }
+
+    /// yt-dlp ships as a folder: its program and an `_internal` folder beside it. Deno ships as one file.
+    var isFolder: Bool { self == .ytDlp }
+
+    /// The program that starts the tool.
+    var executableName: String {
+        switch self {
+        case .ytDlp: "yt-dlp_macos"
+        case .deno: "deno"
+        }
+    }
 
     var release: LinkToolRelease {
         switch self {
         case .ytDlp:
             LinkToolRelease(
                 repository: "yt-dlp/yt-dlp",
-                asset: "yt-dlp_macos",
-                checksumAsset: "SHA2-256SUMS",
-                isZip: false
+                asset: "yt-dlp_macos.zip",
+                checksumAsset: "SHA2-256SUMS"
             )
         case .deno:
             LinkToolRelease(
                 repository: "denoland/deno",
                 asset: "deno-aarch64-apple-darwin.zip",
-                checksumAsset: "deno-aarch64-apple-darwin.zip.sha256sum",
-                isZip: true
+                checksumAsset: "deno-aarch64-apple-darwin.zip.sha256sum"
             )
         }
     }
@@ -40,12 +49,11 @@ extension LinkTool: LogSafe {
     public var logToken: String { rawValue }
 }
 
-/// Where a tool's build and its checksum are published.
+/// Where a tool's build and its checksum are published. Both are zip archives.
 struct LinkToolRelease: Sendable, Equatable {
     let repository: String
     let asset: String
     let checksumAsset: String
-    let isZip: Bool
 
     func assetURL(tag: String) -> URL { downloadURL(tag: tag, name: asset) }
 

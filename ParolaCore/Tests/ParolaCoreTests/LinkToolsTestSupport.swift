@@ -28,20 +28,24 @@ final class FakeReleases: LinkToolsNetwork {
 
     /// Publishes a release whose checksum is that of `build`. `served` is what a download actually gets.
     func publish(_ tool: LinkTool, tag: String, build: Data, served: Data? = nil) throws {
+        let asset = try archive(of: tool, build: build)
+        try publish(tool, tag: tag, archive: asset, served: try served.map { try archive(of: tool, build: $0) })
+    }
+
+    /// Publishes `archive` as the release's download, whatever it holds.
+    func publish(_ tool: LinkTool, tag: String, archive asset: Data, served: Data? = nil) throws {
         let release = tool.release
-        let asset = tool == .deno ? try zip(deno: build) : build
         let sums: String
         switch tool {
         case .ytDlp:
             sums = "\(Self.sha256(Data("other".utf8)))  yt-dlp\n\(Self.sha256(asset))  \(release.asset)\n"
-                + "\(Self.sha256(Data("zip".utf8)))  yt-dlp_macos.zip\n"
+                + "\(Self.sha256(Data("onefile".utf8)))  yt-dlp_macos\n"
         case .deno:
             sums = "\(Self.sha256(asset))  \(release.asset)\n"
         }
-        let servedAsset = try served.map { tool == .deno ? try zip(deno: $0) : $0 } ?? asset
         state.withLock { state in
             state.tags[release.repository] = tag
-            state.files[release.assetURL(tag: tag)] = servedAsset
+            state.files[release.assetURL(tag: tag)] = served ?? asset
             state.files[release.checksumURL(tag: tag)] = Data(sums.utf8)
         }
     }
@@ -72,14 +76,20 @@ final class FakeReleases: LinkToolsNetwork {
         progress(Int64(data.count), Int64(data.count))
     }
 
-    /// A Deno archive: `deno` at the top with a sibling and a folder beside it, as the real one is laid out.
-    private func zip(deno: Data) throws -> Data {
+    /// yt-dlp's archive is the program with an `_internal` folder beside it, Deno's is `deno` with a sibling and a folder.
+    private func archive(of tool: LinkTool, build: Data) throws -> Data {
         let folder = scratch.appending(path: "zip-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        try deno.write(to: folder.appending(path: "deno"))
-        try Data("not the runtime".utf8).write(to: folder.appending(path: "denort"))
-        let archive = scratch.appending(path: "deno-\(UUID().uuidString).zip")
+        try build.write(to: folder.appending(path: tool.executableName))
+        if tool == .ytDlp {
+            let internals = folder.appending(path: "_internal", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: internals, withIntermediateDirectories: true)
+            try Data("a library".utf8).write(to: internals.appending(path: "library.so"))
+        } else {
+            try Data("not the runtime".utf8).write(to: folder.appending(path: "denort"))
+        }
+        let archive = scratch.appending(path: "\(tool.rawValue)-\(UUID().uuidString).zip")
         defer { try? FileManager.default.removeItem(at: archive) }
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
@@ -87,6 +97,46 @@ final class FakeReleases: LinkToolsNetwork {
         try ditto.run()
         ditto.waitUntilExit()
         return try Data(contentsOf: archive)
+    }
+
+    /// A zip written by hand, so it can hold what a real tool would never write: a name that climbs out, a symlink. Unix modes, no compression.
+    static func rawZip(_ entries: [(name: String, mode: UInt32, content: Data)]) -> Data {
+        var body = Data()
+        var directory = Data()
+        for entry in entries {
+            let name = Data(entry.name.utf8)
+            let size = UInt32(entry.content.count)
+            var local = Data()
+            local.append(le(0x0403_4B50, 4))
+            for (value, width) in [(20, 2), (0, 2), (0, 2), (0, 4), (0, 4)] as [(UInt32, Int)] { local.append(le(value, width)) }
+            for (value, width) in [(size, 4), (size, 4), (UInt32(name.count), 2), (0, 2)] { local.append(le(value, width)) }
+            directory.append(le(0x0201_4B50, 4))
+            for (value, width) in [(0x0314, 2), (20, 2), (0, 2), (0, 2), (0, 4), (0, 4)] as [(UInt32, Int)] {
+                directory.append(le(value, width))
+            }
+            for (value, width) in [(size, 4), (size, 4), (UInt32(name.count), 2), (0, 2), (0, 2), (0, 2), (0, 2)] {
+                directory.append(le(value, width))
+            }
+            directory.append(le(entry.mode << 16, 4))
+            directory.append(le(UInt32(body.count), 4))
+            directory.append(name)
+            body.append(local)
+            body.append(name)
+            body.append(entry.content)
+        }
+        var end = Data()
+        end.append(le(0x0605_4B50, 4))
+        for (value, width) in [(0, 2), (0, 2), (UInt32(entries.count), 2), (UInt32(entries.count), 2)] { end.append(le(value, width)) }
+        end.append(le(UInt32(directory.count), 4))
+        end.append(le(UInt32(body.count), 4))
+        end.append(le(0, 2))
+        return body + directory + end
+    }
+
+    private static func le(_ value: UInt32, _ width: Int) -> Data {
+        var bytes = [UInt8]()
+        for index in 0..<width { bytes.append(UInt8((value >> UInt32(8 * index)) & 0xFF)) }
+        return Data(bytes)
     }
 
     static func sha256(_ data: Data) -> String {

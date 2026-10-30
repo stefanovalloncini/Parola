@@ -35,9 +35,9 @@ public struct LinkToolsProgress: Sendable, Equatable {
 
 /// Downloads yt-dlp and Deno from their GitHub releases into the Tools folder, and keeps them current.
 ///
-/// Every file is checked against its release's published SHA-256 before anything else happens to it, and a tool
-/// replaces the old copy with one atomic rename only after it has started. A failure or a cancel leaves the old
-/// file and its `tools.json` entry as they were.
+/// Every download is checked against its release's published SHA-256 before anything else happens to it, and a tool
+/// replaces the old copy only after the new one has started: the old one is renamed aside, the new one renamed in and the
+/// old one deleted. A failure or a cancel leaves the old copy and its `tools.json` entry as they were.
 public actor LinkToolsInstaller {
     /// The tags worth installing over what is there.
     public struct Updates: Sendable, Equatable {
@@ -179,24 +179,22 @@ public actor LinkToolsInstaller {
             throw LinkToolsFailure.checksumMismatch(tool)
         }
 
-        let staged = staging.appending(path: tool.fileName, directoryHint: .notDirectory)
-        if release.isZip {
-            try await unpackDeno(downloaded, in: staging, to: staged)
+        let staged = staging.appending(path: tool.unitName, directoryHint: tool.isFolder ? .isDirectory : .notDirectory)
+        if tool.isFolder {
+            try await unpackFolder(downloaded, to: staged, tool: tool)
         } else {
-            try Self.move(downloaded, to: staged)
+            try await unpackDeno(downloaded, in: staging, to: staged)
         }
-        try Self.makeRunnable(staged)
-        guard try await runs(tool, at: staged) else {
+        let program = tool.isFolder ? staged.appending(path: tool.executableName, directoryHint: .notDirectory) : staged
+        try Self.makeRunnable(program)
+        guard try await runs(tool, at: program) else {
             ParolaLog.error(.youtube, "\(tool) downloaded but does not start")
             throw LinkToolsFailure.doesNotRun(tool)
         }
 
-        let installedHash = try Self.sha256(of: staged)
-        let size = (try? FileManager.default.attributesOfItem(atPath: staged.path)[.size] as? Int64) ?? 0
-        let target = folder.file(for: tool)
-        guard rename(staged.path, target.path) == 0 else {
-            throw LinkToolsFailure.cannotSave(detail: String(cString: strerror(errno)))
-        }
+        let installedHash = try Self.sha256(of: program)
+        let size = (try? FileManager.default.attributesOfItem(atPath: program.path)[.size] as? Int64) ?? 0
+        let swap = try Swap.begin(replacing: folder.unit(for: tool), with: staged, aside: staging.appending(path: "replaced"))
         var manifest = folder.manifest()
         manifest[tool] = LinkToolsManifest.Entry(
             tag: tag, asset: release.asset, sha256: installedHash, size: size, installedAt: now()
@@ -205,9 +203,30 @@ public actor LinkToolsInstaller {
         do {
             try folder.write(manifest)
         } catch {
+            swap.undo()
             throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
         }
+        swap.commit()
         ParolaLog.notice(.youtube, "installed \(tool)")
+    }
+
+    /// Unpacks yt-dlp's archive into `folder` and keeps it only if it holds nothing but regular files and folders.
+    private func unpackFolder(_ archive: URL, to folder: URL, tool: LinkTool) async throws {
+        guard ArchiveGuard.isSafe(archive) else {
+            ParolaLog.fault(.youtube, "the \(tool) archive holds more than files and folders inside its own folder, so it was refused")
+            throw LinkToolsFailure.doesNotRun(tool)
+        }
+        let result = try await ToolProcess.run(
+            "/usr/bin/ditto", ["-x", "-k", archive.path, folder.path], budget: .seconds(120), clock: clock
+        )
+        var info = stat()
+        let program = folder.appending(path: tool.executableName, directoryHint: .notDirectory)
+        guard result.ending == .exited(0), ArchiveGuard.holdsOnlyFilesAndFolders(in: folder),
+              lstat(program.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG
+        else {
+            ParolaLog.error(.youtube, "the \(tool) archive did not unpack to a folder with its program in it")
+            throw LinkToolsFailure.doesNotRun(tool)
+        }
     }
 
     /// Takes the one regular file named `deno` from the top of the archive and ignores everything else it holds.
@@ -223,6 +242,41 @@ public actor LinkToolsInstaller {
             throw LinkToolsFailure.doesNotRun(.deno)
         }
         try Self.move(candidate, to: staged)
+    }
+
+    /// A tool's new copy put in place of its old one, which waits aside until the swap is final.
+    private struct Swap {
+        let staged: URL
+        let target: URL
+        let aside: URL
+        let hadOld: Bool
+
+        static func begin(replacing target: URL, with staged: URL, aside: URL) throws -> Swap {
+            var info = stat()
+            let hadOld = lstat(target.path, &info) == 0
+            if hadOld, rename(target.path, aside.path) != 0 {
+                throw LinkToolsFailure.cannotSave(detail: String(cString: strerror(errno)))
+            }
+            guard rename(staged.path, target.path) == 0 else {
+                let detail = String(cString: strerror(errno))
+                if hadOld { rename(aside.path, target.path) }
+                throw LinkToolsFailure.cannotSave(detail: detail)
+            }
+            return Swap(staged: staged, target: target, aside: aside, hadOld: hadOld)
+        }
+
+        func undo() {
+            if hadOld {
+                rename(target.path, staged.path)
+                rename(aside.path, target.path)
+            } else {
+                try? FileManager.default.removeItem(at: target)
+            }
+        }
+
+        func commit() {
+            if hadOld { try? FileManager.default.removeItem(at: aside) }
+        }
     }
 
     private static func move(_ source: URL, to destination: URL) throws {
@@ -257,7 +311,7 @@ public actor LinkToolsInstaller {
 
     /// Recorded in `tools.json`, still the file that was recorded, and it starts.
     private func isIntact(_ tool: LinkTool) async throws -> Bool {
-        guard let entry = folder.manifest()[tool] else { return false }
+        guard let entry = folder.manifest()[tool], entry.asset == tool.release.asset else { return false }
         let file = folder.file(for: tool)
         guard FileManager.default.isExecutableFile(atPath: file.path),
               (try? HuggingFaceDownloader.sha256Hex(of: file)) == entry.sha256
@@ -281,7 +335,9 @@ public actor LinkToolsInstaller {
         var updates = Updates()
         for tool in LinkTool.allCases {
             let latest = try await latestTag(of: tool)
-            if let installed = manifest[tool], Self.isWorthInstalling(latest, over: installed.tag, for: tool) {
+            // A copy of another build (the single file yt-dlp used to ship as) is replaced whatever its tag.
+            if let installed = manifest[tool],
+               installed.asset != tool.release.asset || Self.isWorthInstalling(latest, over: installed.tag, for: tool) {
                 updates[tool] = latest
             }
         }

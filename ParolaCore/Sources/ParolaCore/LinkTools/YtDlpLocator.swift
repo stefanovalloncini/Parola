@@ -106,7 +106,7 @@ public struct YtDlpLocator: Sendable {
     private func candidates() -> [String] {
         var directories = systemDirectories ?? Self.defaultDirectories
         directories = directories.map { $0.hasSuffix("/") ? String($0.dropLast()) : $0 }
-        let paths = directories.map { "\($0)/yt-dlp" } + [folder.file(for: .ytDlp).path]
+        let paths = directories.map { "\($0)/yt-dlp" } + [folder.runnableFile(for: .ytDlp)?.path].compactMap { $0 }
         var seen = Set<String>()
         let isComplete = folder.isComplete()
         return paths.filter { path in
@@ -153,12 +153,6 @@ public struct YtDlpLocator: Sendable {
         return results.withLock { $0[key] }
     }
 
-    /// Parola's own copy is a PyInstaller build that takes about eight seconds to start on a busy Mac, so it gets the installer's allowance.
-    /// A copy that is only slow is not remembered as broken.
-    private static func probeBudget(for path: String, in folder: LinkToolsFolder) -> Duration {
-        folder.contains(path: path) ? .seconds(30) : .seconds(10)
-    }
-
     private func probe(_ path: String) async -> YtDlpVersion? {
         guard let key = Self.key(for: path) else { return nil }
         if let known = Self.results.withLock({ $0[key] }) { return known.version }
@@ -166,7 +160,7 @@ public struct YtDlpLocator: Sendable {
         let result: ToolProcess.Result
         do {
             result = try await ToolProcess.run(
-                path, ["--version"], environment: environment, budget: Self.probeBudget(for: path, in: folder),
+                path, ["--version"], environment: environment, budget: .seconds(10),
                 capturesFirstLine: true
             )
         } catch {

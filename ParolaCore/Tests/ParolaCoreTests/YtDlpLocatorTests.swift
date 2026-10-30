@@ -26,11 +26,11 @@ struct YtDlpLocatorTests {
 
         /// Parola's two tools as an install leaves them. `denoRecorded` and `denoOnDisk` take its Deno away.
         func installParolaCopy(denoRecorded: Bool = true, denoOnDisk: Bool = true) throws {
-            try FileManager.default.createDirectory(at: folder.root, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: folder.unit(for: .ytDlp), withIntermediateDirectories: true)
             try write(FakeReleases.script(printing: "2026.10.21"), to: folder.file(for: .ytDlp))
             if denoOnDisk { try write(FakeReleases.denoScript(version: "2.9.8"), to: folder.file(for: .deno)) }
             var manifest = LinkToolsManifest()
-            manifest[.ytDlp] = entry(tag: "2026.10.21", asset: "yt-dlp_macos")
+            manifest[.ytDlp] = entry(tag: "2026.10.21", asset: "yt-dlp_macos.zip")
             if denoRecorded { manifest[.deno] = entry(tag: "v2.9.8", asset: "deno-aarch64-apple-darwin.zip") }
             try folder.write(manifest)
         }

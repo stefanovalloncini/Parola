@@ -41,7 +41,7 @@ public struct LinkToolsStatus: Equatable, Sendable {
     public var lastCheck: Date?
     /// Both tools are in `tools.json` and both files exist and run. Parola's copy counts only as a pair.
     public var isComplete: Bool
-    /// What removing the tools frees: the two files and what they cached.
+    /// What removing the tools frees: the two tools and what they cached.
     public var bytesOnDisk: Int64
 
     public var hasAnything: Bool { ytDlpTag != nil || denoTag != nil || bytesOnDisk > 0 }
@@ -59,8 +59,25 @@ public struct LinkToolsFolder: Sendable, Equatable {
         LinkToolsFolder(root: URL.applicationSupportDirectory.appending(path: "Parola/Tools", directoryHint: .isDirectory))
     }
 
+    /// What an install swaps as one piece: Deno's file, or yt-dlp's folder.
+    func unit(for tool: LinkTool) -> URL {
+        root.appending(path: tool.unitName, directoryHint: tool.isFolder ? .isDirectory : .notDirectory)
+    }
+
+    /// The program that starts a tool.
     public func file(for tool: LinkTool) -> URL {
-        root.appending(path: tool.fileName, directoryHint: .notDirectory)
+        tool.isFolder ? unit(for: tool).appending(path: tool.executableName, directoryHint: .notDirectory) : unit(for: tool)
+    }
+
+    /// The program that starts a tool as it is on disk now. A yt-dlp installed before it became a folder is one file.
+    public func runnableFile(for tool: LinkTool) -> URL? {
+        let candidates = tool.isFolder ? [file(for: tool), unit(for: tool)] : [file(for: tool)]
+        return candidates.first { Self.isRunnableFile($0) }
+    }
+
+    private static func isRunnableFile(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG && access(url.path, X_OK) == 0
     }
 
     public var manifestFile: URL { root.appending(path: "tools.json", directoryHint: .notDirectory) }
@@ -113,15 +130,13 @@ public struct LinkToolsFolder: Sendable, Equatable {
         )
     }
 
-    /// Both tools are in `tools.json` and both files exist and are executable.
+    /// Both tools are in `tools.json` and both programs exist and are executable.
     public func isComplete() -> Bool {
         isComplete(manifest())
     }
 
     private func isComplete(_ manifest: LinkToolsManifest) -> Bool {
-        LinkTool.allCases.allSatisfy { tool in
-            manifest[tool] != nil && FileManager.default.isExecutableFile(atPath: file(for: tool).path)
-        }
+        LinkTool.allCases.allSatisfy { tool in manifest[tool] != nil && runnableFile(for: tool) != nil }
     }
 
     /// Whether `path` is one of this folder's files once symlinks are followed, however the caller came by it.
@@ -132,19 +147,19 @@ public struct LinkToolsFolder: Sendable, Equatable {
     }
 
     private func bytesOnDisk() -> Int64 {
-        let fm = FileManager.default
-        var total: Int64 = 0
-        for url in [file(for: .ytDlp), file(for: .deno)] {
-            total += Int64((try? fm.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0)
+        LinkTool.allCases.map(unit(for:)).reduce(0) { $0 + Self.bytes(under: $1) }
+            + [ytDlpCache, denoCache].reduce(0) { $0 + Self.bytes(under: $1) }
+    }
+
+    private static func bytes(under url: URL) -> Int64 {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
+        func size(of item: URL) -> Int64 {
+            let values = try? item.resourceValues(forKeys: keys)
+            return values?.isRegularFile == true ? Int64(values?.fileSize ?? 0) : 0
         }
-        for cache in [ytDlpCache, denoCache] {
-            guard let walker = fm.enumerator(at: cache, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) else {
-                continue
-            }
-            for case let item as URL in walker {
-                let values = try? item.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-                if values?.isRegularFile == true { total += Int64(values?.fileSize ?? 0) }
-            }
+        var total = size(of: url)
+        if let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys)) {
+            for case let item as URL in walker { total += size(of: item) }
         }
         return total
     }
@@ -152,7 +167,7 @@ public struct LinkToolsFolder: Sendable, Equatable {
     /// Deletes the names Parola puts here, one by one: never a recursive delete of whatever the folder resolves to.
     func removeEverything() throws {
         let fm = FileManager.default
-        let names = [file(for: .ytDlp), file(for: .deno), manifestFile, ytDlpCache, denoCache] + stagingFolders()
+        let names = LinkTool.allCases.map(unit(for:)) + [manifestFile, ytDlpCache, denoCache] + stagingFolders()
         for url in names {
             do {
                 try fm.removeItem(at: url)
