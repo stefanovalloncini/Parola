@@ -131,6 +131,7 @@ extension ParolaAutomationServer {
                     .init(name: "saveToLibrary", kind: .boolean, required: false, summary: "False exports the transcript and keeps nothing in the library"),
                     .init(name: "exportPresetIDs", kind: .stringArray, required: false, summary: "Export preset ids, in order; replaces the list"),
                     .init(name: "exportTo", kind: .string(), required: false, summary: "nextToFile or autoExportFolder"),
+                    .init(name: "libraryFolderID", kind: .string(), required: false, summary: "Folder id from listFolders that new transcripts are filed in; null clears it"),
                 ],
                 handler: { args, ctx in
                     guard let store = ctx.model.watchedFoldersIfWatching else {
@@ -162,6 +163,11 @@ extension ParolaAutomationServer {
                             options.exportsToAutoExportFolder = true
                         default: throw AutomationError.invalidArgs(field: "exportTo", reason: "must be nextToFile or autoExportFolder")
                         }
+                    }
+                    if let raw = args.rawValue("libraryFolderID") {
+                        options.libraryFolderID = raw == .null
+                            ? nil
+                            : try Self.folderID(args, "libraryFolderID", in: ctx.model)
                     }
                     store.setOptions(options, for: id)
                     return .object([

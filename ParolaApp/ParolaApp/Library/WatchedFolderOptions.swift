@@ -7,6 +7,8 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     var savesToLibrary = true
     var exportPresetIDs: [UUID] = []
     var exportsToAutoExportFolder = false
+    /// The library folder this watched folder's transcripts are filed in; one that no longer exists means none.
+    var libraryFolderID: UUID?
 
     static let `default` = WatchedFolderOptions()
 
@@ -19,6 +21,7 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         savesToLibrary = try container.decodeIfPresent(Bool.self, forKey: .savesToLibrary) ?? true
         exportPresetIDs = try container.decodeIfPresent([UUID].self, forKey: .exportPresetIDs) ?? []
         exportsToAutoExportFolder = try container.decodeIfPresent(Bool.self, forKey: .exportsToAutoExportFolder) ?? false
+        libraryFolderID = try container.decodeIfPresent(UUID.self, forKey: .libraryFolderID)
     }
 
     var isDefault: Bool { self == .default }
@@ -47,7 +50,7 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     }
 
     /// One line under the folder's name for anything that isn't a default; nil when everything is.
-    func summary(presets library: [ExportPreset], batchIsEnabled: Bool = true, bundle: Bundle = .main) -> String? {
+    func summary(presets library: [ExportPreset], batchIsEnabled: Bool = true, folderName: String? = nil, bundle: Bundle = .main) -> String? {
         var parts: [String] = []
         if !autoTranscribes, batchIsEnabled { parts.append(String(localized: "Waits in Batch", bundle: bundle)) }
         if !includesSubfolders { parts.append(String(localized: "Only this folder", bundle: bundle)) }
@@ -61,7 +64,11 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
                     : String(localized: "Exports \(list)", bundle: bundle)
             )
         }
-        if !keepsTranscriptInLibrary { parts.append(String(localized: "Not saved to Library", bundle: bundle)) }
+        if !keepsTranscriptInLibrary {
+            parts.append(String(localized: "Not saved to Library", bundle: bundle))
+        } else if let folderName {
+            parts.append(String(localized: "Into \(folderName)", bundle: bundle))
+        }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

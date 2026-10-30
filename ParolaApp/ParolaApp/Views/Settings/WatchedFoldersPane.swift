@@ -126,7 +126,10 @@ private struct WatchedFolderRow: View {
     }
 
     private var summary: String? {
-        folder.options.summary(presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch))
+        folder.options.summary(
+            presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch),
+            folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID))
+        )
     }
 }
 

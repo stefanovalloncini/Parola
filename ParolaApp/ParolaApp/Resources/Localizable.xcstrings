@@ -10939,6 +10939,17 @@
         }
       }
     },
+    "Into %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@"
+          }
+        }
+      }
+    },
     "Invalid language code: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -11654,6 +11665,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schede della libreria"
+          }
+        }
+      }
+    },
+    "Library Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartella della libreria"
           }
         }
       }
@@ -12997,6 +13019,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nuova sottocartella"
+          }
+        }
+      }
+    },
+    "New transcripts are filed in this folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nuove trascrizioni vengono archiviate in questa cartella."
           }
         }
       }

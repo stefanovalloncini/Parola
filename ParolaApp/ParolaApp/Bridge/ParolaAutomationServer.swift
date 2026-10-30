@@ -453,7 +453,10 @@ final class ParolaAutomationServer {
                 "path": .string(folder.displayPath),
                 "unavailable": .bool(store.isUnavailable(folder.id)),
                 "options": watchedFolderOptionsValue(folder.options),
-                "summary": folder.options.summary(presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch)).map { .string($0) } ?? .null,
+                "summary": folder.options.summary(
+                    presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch),
+                    folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID))
+                ).map { .string($0) } ?? .null,
             ])
         })
     }
@@ -465,6 +468,7 @@ final class ParolaAutomationServer {
             "saveToLibrary": .bool(options.savesToLibrary),
             "exportPresetIDs": .array(options.exportPresetIDs.map { .string($0.uuidString) }),
             "exportTo": .string(options.exportsToAutoExportFolder ? "autoExportFolder" : "nextToFile"),
+            "libraryFolderID": options.libraryFolderID.map { .string($0.uuidString) } ?? .null,
         ])
     }
 

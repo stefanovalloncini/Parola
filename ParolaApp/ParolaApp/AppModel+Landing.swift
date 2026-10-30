@@ -208,7 +208,7 @@ extension AppModel {
     private func saveLanding(_ landing: RunLanding, navigation: Int) -> Task<LibraryEntry, any Error> {
         if let entryID = landing.rerunEntryID { return replaceEntry(entryID, with: landing) }
         let beforeSave = beforeLandingSave
-        let folderID = libraryFolders.resolved(landing.folderID)
+        let folderID = libraryFolders.resolved(landing.folderID ?? landing.watchedOptions?.libraryFolderID)
         let saving = Task { [weak self, library] in
             do {
                 try await beforeSave?()

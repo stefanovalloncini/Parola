@@ -55,7 +55,34 @@ struct WatchedFolderOptionsSheet: View {
             ) {
                 libraryToggle
             }
+            if !model.libraryFolders.isEmpty || options.libraryFolderID != nil {
+                SettingRow("Library Folder", description: "New transcripts are filed in this folder.") {
+                    folderPicker
+                }
+            }
         }
+    }
+
+    private var folderPicker: some View {
+        let tree = model.libraryFolders
+        return Picker("", selection: Binding(
+            get: { tree.resolved(store.options(for: folder.id).libraryFolderID) },
+            set: { value in
+                var changed = store.options(for: folder.id)
+                changed.libraryFolderID = value
+                store.setOptions(changed, for: folder.id)
+            }
+        )) {
+            Text("None").tag(UUID?.none)
+            ForEach(tree.paths(), id: \.folder.id) { item in
+                Text(verbatim: item.path.replacingOccurrences(of: "/", with: " › ")).tag(Optional(item.folder.id))
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .frame(width: 200, alignment: .trailing)
+        .disabled(!options.keepsTranscriptInLibrary)
+        .axLeaf("WatchedFolders.Options.Picker.LibraryFolder")
     }
 
     @ViewBuilder private var libraryToggle: some View {
