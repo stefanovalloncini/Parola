@@ -242,13 +242,14 @@ extension AppModel {
         let generation = activeTake.map(\.recovery) ?? activeRecoveryGeneration
         let startedAt = activeTake.map(\.recoveryStartedAt) ?? recordingRecoveryStartedAt
         guard let generation, let startedAt else { return }
-        guard !liveSegments.isEmpty || liveRecordingAudioURL != nil else { return }
+        let segments = activeTakeHasLiveText ? [] : liveSegments
+        guard !segments.isEmpty || liveRecordingAudioURL != nil else { return }
         writeRecoveryFile(generation: generation, RecoveryCheckpoint(
             kind: .recording,
             startedAt: startedAt,
             modelName: selectedModel,
             language: selectedLanguage,
-            segments: liveSegments,
+            segments: segments,
             audioURL: liveRecordingAudioURL,
             source: activeTake?.source.entrySource ?? pendingRecordingSource,
             category: activeTake?.category,

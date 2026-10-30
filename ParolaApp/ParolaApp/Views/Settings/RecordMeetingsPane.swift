@@ -73,6 +73,13 @@ struct RecordMeetingsPane: View {
                         .accessibilityLabel("Record my microphone in meetings")
                         .axLeaf("RecordMeetings.Toggle.Microphone")
                 }
+                SettingRow("Show a live transcript while recording",
+                           description: "Shows what's said, and who said it, while a meeting or system audio records, in Parola's window and in a floating panel. When you stop, the full transcription runs and replaces it.") {
+                    Toggle("", isOn: $model.meetingLiveTranscript).labelsHidden()
+                        .accessibilityLabel("Show a live transcript while recording")
+                        .axLeaf("RecordMeetings.Toggle.LiveTranscript")
+                }
+                LiveTextModelRow(axID: "RecordMeetings.Picker.LiveModel")
             }
             if detector.isEnabled {
                 SettingsSection("Using the microphone now") {

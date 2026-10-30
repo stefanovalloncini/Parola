@@ -550,6 +550,7 @@ struct StageTape: Equatable {
 private struct StageLaneNames: View {
     let micState: MicTrackState?
     let macEnd: AppModel.MacAudioEnd?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         GeometryReader { proxy in
@@ -578,7 +579,7 @@ private struct StageLaneNames: View {
         if let lost = StageBand.lostMicNote(micState) {
             Label(lost, systemImage: "mic.slash")
         } else {
-            Text("You")
+            Text(verbatim: model.meetingMeLabel)
         }
     }
 

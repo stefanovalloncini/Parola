@@ -238,7 +238,7 @@ final class AppModel {
     @ObservationIgnored let find: TranscriptFinder
 
     var liveSegments: [TranscriptSegment] = []
-    @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
+    @ObservationIgnored var liveLineTidier = LiveLineTidier(language: nil)
     /// The take the surfaces show, from its count-in until the next take; it outlives the capture while the take finishes.
     private(set) var recording: RecordingSession? {
         didSet {
@@ -297,6 +297,9 @@ final class AppModel {
         return ProcessTapAudioSource.isRunningOutput(object)
     }
     @ObservationIgnored var takeEndSettle: Duration = .seconds(1)
+    @ObservationIgnored var liveMeeting: LiveMeetingTake?
+    /// Test seam: when set, stands in for the live session a Mac take starts over its feed.
+    @ObservationIgnored var liveTranscriberOverride: (@MainActor (LiveTakeFeed) -> any StreamingTranscriber)?
     /// Test seam: when set, stands in for the capture a take records to a file, so a test decides when it comes up and what it meters.
     @ObservationIgnored var takeCaptureOverride: (@MainActor (RecordSource) -> any LiveAudioSource)?
     /// Test seam: when set, answers the System Audio Recording consent an app-only take asks for before it taps.
@@ -924,11 +927,14 @@ final class AppModel {
     }
 
     /// Non-blocking advisory when the selected model rejects the explicitly chosen language; nil for Auto-detect, matching TranscriptionSession.validate.
-    var languageMismatchWarning: String? {
-        guard let language = selectedLanguage,
-              !selectedModelCapabilities.supportedLanguages.allows(language) else { return nil }
-        let label = AppModel.modelLabel(selectedModel)
-        if selectedModelCapabilities.supportedLanguages.isEnglishOnly {
+    var languageMismatchWarning: String? { languageMismatchWarning(for: selectedModel) }
+
+    func languageMismatchWarning(for model: String) -> String? {
+        let capabilities = model == selectedModel
+            ? selectedModelCapabilities : ModelCatalog.staticCapabilities(forID: model) ?? .whisperKitDefaults
+        guard let language = selectedLanguage, !capabilities.supportedLanguages.allows(language) else { return nil }
+        let label = AppModel.modelLabel(model)
+        if capabilities.supportedLanguages.isEnglishOnly {
             return String(localized: "\(label) is English-only. Pick a multilingual model (like Whisper) to transcribe other languages.")
         }
         let languageName = LanguageDisplay.name(for: language) ?? language
@@ -1227,7 +1233,7 @@ final class AppModel {
             }
             liveCaptions?.optionsProvider = { [weak self] in
                 guard let self else { return TranscriptionOptions() }
-                return makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage)
+                return makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage)
             }
             liveCaptions?.postProcessorProvider = { [weak self] in self?.transcriptPostProcessor ?? .orthographyOnly }
             liveCaptions?.unavailableReason = { [weak self] in self?.liveCaptionsUnavailableReason }
@@ -1255,7 +1261,7 @@ final class AppModel {
 
     /// Nil when the selected model can show live captions; otherwise the user-facing reason.
     var liveCaptionsUnavailableReason: String? {
-        if ModelCatalog.variant(id: selectedModel)?.engineID == .parakeet { return languageMismatchWarning }
+        if ModelCatalog.variant(id: liveTextModel)?.engineID == .parakeet { return languageMismatchWarning(for: liveTextModel) }
         return nil
     }
 
@@ -1277,7 +1283,7 @@ final class AppModel {
         let target = effectiveLiveCaptionsTranslation
         Task {
             await liveCaptions.setTarget(target)
-            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage), source: liveCaptionsSource)
+            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage), source: liveCaptionsSource)
         }
     }
 
@@ -1406,6 +1412,8 @@ final class AppModel {
         self.meetingAutoStop = defaults.bool(.meetingAutoStop)
         self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
+        self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
+        self.liveTextModelRaw = defaults.string(.liveTextModel)
         self.subtitleFPS = defaults.double(.subtitleFPS)
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)
         self.transcriptTextSizeStep = Self.storedTextSizeStep(in: defaults)
@@ -1762,6 +1770,10 @@ final class AppModel {
     var meetingCaptureAppOnly: Bool = SettingKey.meetingCaptureAppOnly.defaultBool { didSet { defaults.set(meetingCaptureAppOnly, for: .meetingCaptureAppOnly) } }
     /// A meeting take records your microphone too, as a second track beside the Mac audio.
     var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
+    /// A Mac take shows its transcript as it records and swaps in the full transcription when it stops.
+    var meetingLiveTranscript: Bool = SettingKey.meetingLiveTranscript.defaultBool { didSet { defaults.set(meetingLiveTranscript, for: .meetingLiveTranscript) } }
+    /// The model Live Captions and a recording's live transcript run on; empty is Automatic.
+    var liveTextModelRaw: String = SettingKey.liveTextModel.defaultString { didSet { defaults.set(liveTextModelRaw, for: .liveTextModel) } }
     /// The category the next take's Record asked for; nil files it by its source, through `defaultCategory(for:)`.
     @ObservationIgnored var pendingRecordingCategory: EntryCategory?
     /// Where the take in flight is listening, for the manifest a persist writes after the phase has moved on.
@@ -2352,6 +2364,7 @@ final class AppModel {
     }
 
     private func teardownActiveCapture(exitsMedia: Bool = true) {
+        cancelLiveMeeting()
         letLiveTakeFinishAlone()
         let takeRecovery = activeTake?.recovery
         endSession(of: activeTake?.id)
@@ -4638,6 +4651,7 @@ final class AppModel {
                 case .systemAudio:
                     let sys = await makeTakeCapture(.systemAudio, take: take)
                     tapsApps = sys is ProcessTapAudioSource
+                    await prepareLiveMeeting(on: sys, take: take)
                     await sys.whenCaptureEnds(macCaptureEndHandler(take: take.id))
                     if sys is any TargetsGoneReporting {
                         let allowed = await tapConsentAnswer()
@@ -4668,6 +4682,7 @@ final class AppModel {
                     if let tap = sys as? any TargetsGoneReporting {
                         await tap.whenTargetsGone(appTargetsGoneHandler(take: take, tap: tap))
                     }
+                    startLiveText(take: take)
                     startMicTrack(for: activeTake ?? take, pairedWith: liveRecordingAudioURL)
                 }
                 startRecordingWatch(checkpoints: false)
@@ -4677,6 +4692,7 @@ final class AppModel {
                 await mediaSession.exitRecording(holder: .take)
                 guard takeIsCurrent(take) else { return }
                 stopRecordingWatch()
+                cancelLiveMeeting()
                 clearTakeReadouts(of: take.id)
                 activeTake = nil
                 let screenRecordingGranted = screenRecordingCheck()
@@ -4722,6 +4738,7 @@ final class AppModel {
     }
 
     private func dropCaptureStoppedDuringStart(_ source: any LiveAudioSource, take: TakeContext) async -> Bool {
+        cancelLiveMeeting()
         clearTakeReadouts(of: take.id)
         endSession(of: take.id)
         stopRecordingWatch()
@@ -4903,6 +4920,7 @@ final class AppModel {
     }
 
     private func sampleTake(_ meter: LevelMeter, take: TakeContext) {
+        sampleLiveBehind(take: take)
         if recording?.isArming == true {
             if let first = meter.firstReadingAt {
                 markTakeCapturing(take, at: Self.date(of: first))
@@ -6197,6 +6215,7 @@ final class AppModel {
 
     /// A quit can't wait for a model, so a file take is saved as audio; a live take keeps what it transcribed.
     private func saveTakeForQuit() async {
+        cancelLiveMeeting(includingStopping: true)
         catchUpFirstBuffer()
         cancelRecordingAutoStop()
         if let arming = takeArming, activeTake?.captureRequested == true, !captureIsUp(arming) {

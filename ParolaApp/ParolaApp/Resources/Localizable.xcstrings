@@ -28436,6 +28436,127 @@
           }
         }
       }
+    },
+    "Show a live transcript while recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la trascrizione in tempo reale durante la registrazione"
+          }
+        }
+      }
+    },
+    "Shows what's said, and who said it, while a meeting or system audio records, in Parola's window and in a floating panel. When you stop, the full transcription runs and replaces it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra cosa viene detto, e da chi, mentre registri una riunione o l'audio di sistema, nella finestra di Parola e in un pannello mobile. Quando ti fermi parte la trascrizione completa, che la sostituisce."
+          }
+        }
+      }
+    },
+    "Live text model": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello per il testo in tempo reale"
+          }
+        }
+      }
+    },
+    "Used by Live Captions and by the live transcript of a recording. Automatic picks Parakeet when it's installed and knows the language, since it needs less power than Whisper.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo usano i sottotitoli in tempo reale e la trascrizione in tempo reale di una registrazione. Automatico sceglie Parakeet quando è installato e conosce la lingua, perché consuma meno di Whisper."
+          }
+        }
+      }
+    },
+    "Automatic (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatico (%@)"
+          }
+        }
+      }
+    },
+    "Whisper models use more power for live text, which can warm up the Mac during a long call.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I modelli Whisper consumano di più per il testo in tempo reale e, in una chiamata lunga, possono scaldare il Mac."
+          }
+        }
+      }
+    },
+    "Words appear here as people speak": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le parole compaiono qui mentre le persone parlano"
+          }
+        }
+      }
+    },
+    "Live text is running behind. The full transcript comes when you stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo in tempo reale è in ritardo. La trascrizione completa arriva quando ti fermi."
+          }
+        }
+      }
+    },
+    "No live text for this recording. The transcript comes when you stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niente testo in tempo reale per questa registrazione. La trascrizione arriva quando ti fermi."
+          }
+        }
+      }
+    },
+    "%@ isn't on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è su questo Mac."
+          }
+        }
+      }
+    },
+    "Live text stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo in tempo reale si è fermato."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

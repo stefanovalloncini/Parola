@@ -7,6 +7,46 @@ struct LiveParagraph: Identifiable, Equatable {
     var text: String
 }
 
+/// A speaker's name inside a settled string, set apart in the speaker's colour.
+struct LiveNameRun: Equatable {
+    var range: NSRange
+    var color: Color
+}
+
+enum LiveTurns {
+    static let separator = "\u{2003}"
+
+    /// The lines of the newest segments with each turn's name in front, and where those names sit.
+    static func styled(
+        _ segments: [TranscriptSegment], recent: Int, colorOf: (String) -> Color
+    ) -> (text: String, names: [LiveNameRun]) {
+        var text = ""
+        var names: [LiveNameRun] = []
+        for paragraph in LiveParagraphs.make(from: Array(segments.suffix(recent))) {
+            if !text.isEmpty { text += "\n" }
+            if let speaker = paragraph.speaker {
+                names.append(LiveNameRun(range: NSRange(location: text.utf16.count, length: speaker.utf16.count), color: colorOf(speaker)))
+                text += speaker + separator
+            }
+            text += paragraph.text
+        }
+        return (text, names)
+    }
+
+    /// Each label's colour, over the labels in the order they first appear; your label wears your person's colour so nothing recolours at the landing.
+    @MainActor
+    static func colors(for segments: [TranscriptSegment], in model: AppModel) -> (String) -> Color {
+        var order: [String] = []
+        for segment in segments {
+            guard let label = SegmentCard.speakerLabel(for: segment.speaker), !order.contains(label) else { continue }
+            order.append(label)
+        }
+        let assigned = model.mePerson.map { [$0.name: $0.colorIndex] } ?? [:]
+        let indices = SpeakerColorSlots.indices(labels: order, assigned: assigned)
+        return { DS.speakerColor(for: $0, colorIndex: indices[$0]) }
+    }
+}
+
 enum LiveParagraphs {
     /// The finished transcript's rule: a pause or a new speaker opens a paragraph.
     static func make(from segments: [TranscriptSegment]) -> [LiveParagraph] {
@@ -43,10 +83,15 @@ struct StageLiveText: View {
     private static let recentSegments = 16
 
     var body: some View {
+        let styled = LiveTurns.styled(
+            model.liveSegments, recent: Self.recentSegments, colorOf: LiveTurns.colors(for: model.liveSegments, in: model)
+        )
         StageTeleprompter(
-            settled: Self.settledText(model.liveSegments),
+            settled: styled.text,
+            names: styled.names,
             partial: model.livePartialText,
-            quietLine: "Your transcript appears here as you speak",
+            quietLine: model.recording?.hasLiveText == true
+                ? "Words appear here as people speak" : "Your transcript appears here as you speak",
             // The model's take, not the page's: a Stage on its way out keeps the take it was given, which is never over.
             isLive: model.takeIsRunning,
             caretBlinks: Self.caretBlinks(isOnScreen: isOnScreen, take: model.recording)
@@ -63,6 +108,19 @@ struct StageLiveText: View {
         LiveParagraphs.make(from: Array(segments.suffix(recentSegments)))
             .map(\.text)
             .joined(separator: "\n")
+    }
+}
+
+/// What a live take says under its words once its session has stopped; nothing while it runs.
+struct StageLiveNote: View {
+    let note: RecordingSession.LiveTextNote?
+
+    var body: some View {
+        if note == .stopped {
+            Text("Live text stopped.")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+        }
     }
 }
 
@@ -116,6 +174,7 @@ struct StageTakeText: View {
 /// Settled words, the unsettled tail and a caret, clipped to the newest lines with the older ones fading at the top.
 struct StageTeleprompter: View {
     let settled: String
+    var names: [LiveNameRun] = []
     let partial: String
     let quietLine: LocalizedStringKey
     /// While more words can come; after that the last ones stay rather than the quiet line.
@@ -132,6 +191,7 @@ struct StageTeleprompter: View {
     struct Words: Equatable {
         let settled: String
         let partial: String
+        var names: [LiveNameRun] = []
         var isEmpty: Bool { settled.isEmpty && partial.isEmpty }
     }
 
@@ -153,12 +213,13 @@ struct StageTeleprompter: View {
     }
 
     var body: some View {
-        let words = drawn.draw(Self.shown(Words(settled: settled, partial: partial), last: drawn.last, isLive: isLive))
+        let words = drawn.draw(Self.shown(Words(settled: settled, partial: partial, names: names), last: drawn.last, isLive: isLive))
         Group {
             if let words {
                 LiveTail(
                     settled: words.settled,
                     partial: words.partial,
+                    names: words.names,
                     font: DS.Font.liveTranscriptStage(serif: serif),
                     lineSpacing: StageLiveText.lineSpacing,
                     blinks: caretBlinks
@@ -197,12 +258,13 @@ struct StageTeleprompter: View {
 struct LiveTail: View {
     let settled: String
     let partial: String
+    var names: [LiveNameRun] = []
     let font: Font
     let lineSpacing: CGFloat
     var blinks = true
 
     var body: some View {
-        Text("\(Text(Self.attributed(settled: settled, partial: partial)))\(LiveCaret.placeholder)")
+        Text("\(Text(Self.attributed(settled: settled, partial: partial, names: names, nameFont: font.weight(.semibold))))\(LiveCaret.placeholder)")
             .font(font)
             .lineSpacing(lineSpacing)
             .contentTransition(.identity)
@@ -211,12 +273,29 @@ struct LiveTail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    static func attributed(settled: String, partial: String) -> AttributedString {
-        var text = AttributedString(settled.isEmpty || partial.isEmpty ? settled : settled + " ")
-        text.foregroundColor = DS.Color.primaryText
+    static func attributed(settled: String, partial: String, names: [LiveNameRun] = [], nameFont: Font? = nil) -> AttributedString {
+        var text = AttributedString()
+        let ns = settled as NSString
+        var cursor = 0
+        for run in names.sorted(by: { $0.range.location < $1.range.location }) where run.range.location >= cursor {
+            text.append(Self.body(ns.substring(with: NSRange(location: cursor, length: run.range.location - cursor))))
+            var name = AttributedString(ns.substring(with: run.range))
+            name.foregroundColor = run.color
+            if let nameFont { name.font = nameFont }
+            text.append(name)
+            cursor = NSMaxRange(run.range)
+        }
+        text.append(Self.body(ns.substring(from: cursor)))
+        if !settled.isEmpty, !partial.isEmpty { text.append(Self.body(" ")) }
         var tail = AttributedString(partial)
         tail.foregroundColor = DS.Color.liveTail
         text.append(tail)
+        return text
+    }
+
+    private static func body(_ string: String) -> AttributedString {
+        var text = AttributedString(string)
+        text.foregroundColor = DS.Color.primaryText
         return text
     }
 }

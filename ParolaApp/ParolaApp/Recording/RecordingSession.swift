@@ -2,6 +2,12 @@ import Foundation
 import ParolaCore
 
 struct RecordingSession: Equatable, Sendable {
+    /// Why a take's text zone has no live words: the transcript comes after Stop, or the session stopped partway.
+    enum LiveTextNote: Equatable, Sendable {
+        case unavailable(String)
+        case stopped
+    }
+
     enum Arming: Equatable, Sendable {
         case countIn(remaining: Int)
         case startingCapture
@@ -60,6 +66,11 @@ struct RecordingSession: Equatable, Sendable {
     /// The library folder the take was started in; it lands there.
     var folderID: UUID?
     var isStreaming: Bool
+    /// A Mac take shows its words as it records; its own flag, so `isStreaming` keeps meaning a take that streams from the mic.
+    var hasLiveText = false
+    var liveTextNote: LiveTextNote?
+    /// The live session has more than 20 s of heard audio it hasn't decoded yet.
+    var liveBehind = false
     var audioURL: URL?
     /// Set with a failure that kept audio, for its Retry; it lasts as long as the session.
     var failure: Failure?

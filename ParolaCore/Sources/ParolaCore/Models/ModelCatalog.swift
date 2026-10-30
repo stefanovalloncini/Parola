@@ -245,6 +245,36 @@ public enum ModelCatalog {
         return DictationModelChoice(model: chosen.id, replacedParakeet: true)
     }
 
+    /// The model live text runs on, for Live Captions and for a recording's live transcript. A picked model that is
+    /// installed and can caption wins, and one that has gone falls back to Automatic. Automatic keeps the transcription
+    /// model where only Whisper will do, then prefers Parakeet v3, then v2 for English, which cost far less than Whisper.
+    public static func liveTextModel(
+        picked: String,
+        transcriptionModel: String,
+        language: String?,
+        translatesToEnglish: Bool,
+        preferredLanguage: String? = Locale.preferredLanguages.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier },
+        configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
+    ) -> LiveTextModelChoice {
+        let allowed = configuration.filterAllowed(all)
+        func usable(_ id: String) -> Bool {
+            allowed.contains { $0.id == id } && isInstalled(id) && canStream(id: id, for: .captions)
+        }
+        var pickedWasGone = false
+        if !picked.isEmpty {
+            if usable(picked) { return LiveTextModelChoice(model: picked, pickedWasGone: false) }
+            pickedWasGone = true
+        }
+        func automatic(_ id: String) -> LiveTextModelChoice { LiveTextModelChoice(model: id, pickedWasGone: pickedWasGone) }
+        if translatesToEnglish || variant(id: transcriptionModel)?.engineID != .whisperKit { return automatic(transcriptionModel) }
+        let v3 = "nvidia_parakeet-tdt-0.6b-v3"
+        let v2 = "nvidia_parakeet-tdt-0.6b-v2"
+        if usable(v3), ParakeetTranscriber.accepts(language: language ?? preferredLanguage, forModel: v3) { return automatic(v3) }
+        if usable(v2), let language, ParakeetTranscriber.accepts(language: language, forModel: v2) { return automatic(v2) }
+        return automatic(transcriptionModel)
+    }
+
     /// Entries kept for people who already downloaded them; the pickers list them only when installed.
     public static let hiddenUnlessInstalled: Set<String> = ["nvidia_parakeet-tdt-0.6b-v2"]
 
@@ -328,6 +358,12 @@ public enum ModelCatalog {
                 return (category, sorted)
             }
     }
+}
+
+public struct LiveTextModelChoice: Equatable, Sendable {
+    public let model: String
+    /// The picked model was no longer installed or allowed, so Automatic chose.
+    public let pickedWasGone: Bool
 }
 
 public struct DictationModelChoice: Equatable, Sendable {

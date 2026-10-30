@@ -36,6 +36,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case meetingAutoStop
     case meetingCaptureAppOnly
     case meetingRecordsMicrophone
+    case meetingLiveTranscript
 
     // MARK: - Shortcuts and Dictation
     case micHotkeyEnabled
@@ -81,6 +82,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     // MARK: - Live Captions
     case liveCaptionsTranslateTarget
     case liveCaptionsSource
+    case liveTextModel
 
     // MARK: - Snippets, Corrections, Translation
     case snippets
@@ -256,6 +258,7 @@ extension SettingKey {
         case .meetingAutoStop: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoStop = try $1.settingBool() }
         case .meetingCaptureAppOnly: .bool(false, .pane(.recordMeetings))
         case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.meetingRecordsMicrophone = try $1.settingBool() }
+        case .meetingLiveTranscript: .bool(true, .pane(.recordMeetings)) { $0.meetingLiveTranscript = try $1.settingBool() }
 
         case .micHotkeyEnabled: .bool(false, .pane(.shortcuts))
         case .micHotkeyKeyCode: .int(15, .pane(.shortcuts))
@@ -311,6 +314,7 @@ extension SettingKey {
 
         case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.liveCaptionsTranslateTarget = try $1.settingString() }
         case .liveCaptionsSource: .string("microphone", .pane(.liveCaptions))
+        case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.liveTextModelRaw = try $1.settingString() }
 
         case .snippets: .owner(.pane(.snippets), survives: true)
         case .correctionRules: .owner(.pane(.corrections), survives: true)

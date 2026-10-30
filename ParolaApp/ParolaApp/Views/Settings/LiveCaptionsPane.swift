@@ -36,6 +36,7 @@ struct LiveCaptionsPane: View {
                     .disabled(!liveCaptions.isActive && model.liveCaptionsUnavailableReason != nil)
                     .axLeaf("LiveCaptions.Button.StartStop")
                 }
+                LiveTextModelRow(axID: "LiveCaptions.Picker.LiveModel")
                 SettingRow("Translate to", descriptionVerbatim: translateDescription) {
                     Picker("", selection: translateBinding) {
                         CaptionTranslateChoices(model: model)

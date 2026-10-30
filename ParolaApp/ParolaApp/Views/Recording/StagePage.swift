@@ -132,8 +132,18 @@ struct StagePage: View {
                 .padding(.horizontal, DS.Spacing.large)
                 .frame(maxHeight: .infinity, alignment: .top)
         default:
-            if take.isStreaming {
+            if take.isStreaming || take.hasLiveText || take.liveTextNote == .stopped {
                 StageLiveText(isOnScreen: isOnScreen)
+                    .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote) }
+            } else if case .unavailable(let reason) = take.liveTextNote {
+                VStack(spacing: DS.Spacing.snug) {
+                    Text("No live text for this recording. The transcript comes when you stop.")
+                    Text(verbatim: reason).font(DS.Font.secondary)
+                }
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 LiveQuietLine(text: "Transcript appears when you stop", alignment: .top)
             }
@@ -269,6 +279,9 @@ struct StageFacts: View {
     var body: some View {
         VStack(spacing: DS.Spacing.snug) {
             factsRow
+            if take.liveBehind {
+                Label("Live text is running behind. The full transcript comes when you stop.", systemImage: "hourglass")
+            }
             if let warning = TakeRemote.warning(for: take, in: model) {
                 Label(warning.message, systemImage: warning.symbol)
                     .foregroundStyle(DS.Color.warningText)
@@ -318,7 +331,7 @@ struct StageFacts: View {
                     separator
                     StageMarkerCount(count: take.markers.count)
                 }
-                if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming) {
+                if showsMode, let modeLine = Self.modeLine(isStreaming: take.isStreaming || take.hasLiveText) {
                     separator
                     Text(verbatim: modeLine)
                 }
