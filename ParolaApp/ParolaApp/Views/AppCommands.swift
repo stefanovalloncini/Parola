@@ -197,7 +197,8 @@ struct RecordingCommands: View {
 
     var body: some View {
         let menu = RecordingMenuState(
-            take: model.recording, showsRecording: model.stageHoldsTake, composerFocused: model.chatComposerHasFocus
+            take: model.recording, showsRecording: model.stageHoldsTake,
+            composerFocused: model.chatComposerHasFocus || model.quickSearch.isPresented
         )
         let _ = RecordingMenuRefresher.shared.menuDrew()
         Button(menu.cancels ? "Cancel Recording" : "Stop Recording") { TakeRemote.stopOrCancel(model, cancels: menu.cancels) }
@@ -308,6 +309,10 @@ struct EditCommands: View {
     let model: AppModel
 
     var body: some View {
+        Button("Search Everything…") { model.toggleQuickSearch() }
+            .keyboardShortcut("k", modifiers: [.command])
+            .disabled(model.introduction.isPresented)
+            .axLeaf("Menu.Edit.SearchEverything")
         Button("Find…") { model.beginFind() }
             .keyboardShortcut("f", modifiers: [.command])
             .disabled(!model.findCommandEnabled)

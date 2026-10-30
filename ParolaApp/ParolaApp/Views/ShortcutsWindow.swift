@@ -108,6 +108,7 @@ struct ShortcutCatalog {
                 Entry(label: text("Open Settings"),              keys: "⌘ ,"),
                 Entry(label: text("Open Files…"),                keys: "⌘ O"),
                 Entry(label: text("Search Library"),             keys: "⌘ ⌥ F"),
+                Entry(label: text("Search Everything"),          keys: "⌘ K"),
             ]),
             Section(title: text("Go"), entries: [
                 Entry(label: text("Library"),                    keys: "⌘ ⌥ 1"),

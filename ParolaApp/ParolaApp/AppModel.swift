@@ -1926,6 +1926,12 @@ final class AppModel {
     }
     /// Bumped by Edit › Search Library; the toolbar field watches the count rather than a flag the menu would have to clear.
     var librarySearchFocusRequests: Int = 0
+    @ObservationIgnored private(set) lazy var quickSearch = PaletteModel(
+        backend: self, recents: RecentSearchStore(defaults: defaults), clock: clock
+    )
+    /// Set by ⌥↩ in the palette; the Library page selects the entry and clears it.
+    var libraryReveal: LibraryReveal?
+    @ObservationIgnored var libraryRevealSerial = 0
     /// True while the content area shows a library list instead of the phase machine's panes.
     var isBrowsingLibrary: Bool {
         guard route == .transcript else { return false }

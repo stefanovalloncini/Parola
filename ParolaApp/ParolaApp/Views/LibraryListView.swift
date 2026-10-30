@@ -395,6 +395,7 @@ private struct LibraryBrowseList: View, Equatable {
 
     @State private var selection: Set<LibraryEntry.ID> = []
     @State private var pendingBulkDelete = false
+    @State private var revealTarget: LibraryEntry.ID?
     @State private var renamingEntry: LibraryEntry?
     @State private var renameDraft: String = ""
     @State private var rowItems: [LibraryListItem] = []
@@ -496,7 +497,21 @@ private struct LibraryBrowseList: View, Equatable {
             loaded: libraryLoaded
         )
         showsHero = LibraryEmptyState.showsHero(emptyKind, category: category, person: filters.person, folder: folder)
+        applyPendingReveal(in: computed, shelved: shelvedIDs)
         return computed
+    }
+
+    /// ⌥↩ in the palette: selects the entry and scrolls to it once a list that holds it is up.
+    private func applyPendingReveal(in computed: [LibraryEntry], shelved: Set<LibraryEntry.ID>) {
+        guard !isCovered, let request = model.libraryReveal else { return }
+        guard Date().timeIntervalSince(request.requestedAt) < 3 else {
+            model.libraryReveal = nil
+            return
+        }
+        guard computed.contains(where: { $0.id == request.entryID }) else { return }
+        selection = [request.entryID]
+        revealTarget = shelved.contains(request.entryID) ? LibraryListItem.pageTopID : request.entryID
+        model.libraryReveal = nil
     }
 
     var body: some View {
@@ -537,6 +552,7 @@ private struct LibraryBrowseList: View, Equatable {
                         }
                     }
                     .background { FailureScroll(proxy: proxy, titleScrolledAway: titleInToolbar) }
+                    .background { RevealScroll(proxy: proxy, target: $revealTarget) }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -560,6 +576,9 @@ private struct LibraryBrowseList: View, Equatable {
         // Later than onAppear's first fill, so the rows the route opens with don't animate in.
         .task { animatesRows = true }
         .onChange(of: model.libraryVersion) { _, _ in recomputeEntries() }
+        .onChange(of: model.libraryReveal) { _, request in
+            if request != nil { recomputeEntries() }
+        }
         .onChange(of: model.libraryFolders) { _, _ in recomputeEntries() }
         .onChange(of: model.labelFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.languageFilter) { _, _ in recomputeEntries() }
@@ -774,6 +793,20 @@ struct LibraryFailureBanner: View {
 }
 
 /// Brings a page's first row back on screen when a failure lands and the title has scrolled away, so its banner is seen; with the title in view the page stays put.
+private struct RevealScroll: View {
+    let proxy: ScrollViewProxy
+    @Binding var target: LibraryEntry.ID?
+
+    var body: some View {
+        Color.clear
+            .onChange(of: target) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id, anchor: id == LibraryListItem.pageTopID ? .top : .center)
+                target = nil
+            }
+    }
+}
+
 struct FailureScroll: View {
     @Environment(AppModel.self) private var model
     let proxy: ScrollViewProxy

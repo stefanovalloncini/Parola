@@ -26,6 +26,7 @@ final class EntryWindowSession {
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingHit: LibrarySearchHit?
     @ObservationIgnored private(set) var appliedUpdatedAt: Date?
     private var appliedDurationSeconds: Double?
     /// Counts the bundle reads, so a test can tell a skipped reload from a silent one.
@@ -169,6 +170,26 @@ final class EntryWindowSession {
         if keepingPlace, !playback.segments.contains(where: { $0.id == playback.currentSegmentID }) {
             playback.updateCurrentSegment(time: playback.currentTime)
         }
+        applyPendingHit()
+    }
+
+    /// Opens Find on a search hit, as soon as the transcript is here to hold it.
+    func open(at hit: LibrarySearchHit) {
+        pendingHit = hit
+        applyPendingHit()
+    }
+
+    private func applyPendingHit() {
+        guard let hit = pendingHit, let transcript else { return }
+        pendingHit = nil
+        let position = LibrarySearchIndex.Match.FirstHit(seconds: hit.seconds, segmentIndex: hit.segmentIndex, textOffset: hit.textOffset)
+        if let id = AppModel.revealTarget(for: position, in: transcript.segments) {
+            playback.currentSegmentID = id
+            playback.pendingRevealSegmentID = id
+        }
+        guard AppModel.transcriptHasMatch(hit.word, caseSensitive: find.caseSensitive, wholeWords: find.wholeWords, in: transcript.segments) else { return }
+        find.open()
+        if find.query == hit.word { find.scheduleRescan(startingOver: true) } else { find.query = hit.word }
     }
 
     private func markUnavailable() {

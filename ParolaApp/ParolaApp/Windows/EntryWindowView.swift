@@ -39,6 +39,7 @@ struct EntryWindowView: View {
         .onChange(of: model.libraryVersion) { _, _ in session?.reloadIfEntryChanged() }
         .onDisappear {
             hintTask?.cancel()
+            if let entryID { model.quickSearch.windowClosed(entryID) }
             guard let session else { return }
             model.releaseEntryWindow(session)
         }
@@ -70,6 +71,7 @@ struct EntryWindowView: View {
         }
         .animation(reduceMotion ? nil : DS.Motion.route, value: showsEditHint)
         .onChange(of: session.editHintRequests) { _, _ in flashEditHint() }
+        .overlay { QuickSearchOverlay(host: .entry(entryID)) }
         .navigationTitle(session.title)
         .navigationSubtitle(subtitle(session))
         .toolbar { toolbar(entryID: entryID, session: session) }

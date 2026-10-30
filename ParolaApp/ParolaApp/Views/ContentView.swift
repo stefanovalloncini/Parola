@@ -51,6 +51,7 @@ struct ContentView: View {
         .librarySelectionAlerts()
         .background { TranslationHostView() }
         .modifier(SplitDropZone())
+        .overlay { QuickSearchOverlay(host: .main) }
         .overlay {
             // The Stage counts in on its own clock; the overlay covers whoever left it during the count.
             if let count = model.recordingCountdown, model.route != .recording {
