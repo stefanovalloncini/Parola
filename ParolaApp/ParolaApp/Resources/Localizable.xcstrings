@@ -7369,6 +7369,17 @@
         }
       }
     },
+    "Couldn't open a mail message: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non riesco ad aprire un messaggio di posta: %@"
+          }
+        }
+      }
+    },
     "Couldn't open document: %@": {
       "extractionState": "manual",
       "localizations": {

@@ -253,15 +253,28 @@ extension AppModel {
         guard let transcript else { return }
         let title = currentTranscriptTitle
         guard let url = TranscriptMail.mailtoURL(title: title, transcript: transcript) else { return }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+            guard let error else { return }
+            Task { @MainActor in
+                ParolaLog.error(.export, "mail failed", [.error: .error(error)])
+                self?.exportNotice = .mailFailed(error)
+            }
+        }
     }
 
     func shareTranscriptAsTextFile() {
-        guard let transcript, let anchorView = NSApp.keyWindow?.contentView else { return }
+        guard let transcript, let anchorView = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
         let title = currentTranscriptTitle
         Task {
             let text = await Self.plainText(of: transcript)
-            guard let fileURL = try? TranscriptShareFile.write(title: title, text: text) else { return }
+            let fileURL: URL
+            do {
+                fileURL = try TranscriptShareFile.write(title: title, text: text)
+            } catch {
+                ParolaLog.error(.export, "share file failed", [.error: .error(error)])
+                exportNotice = .failed(error)
+                return
+            }
             let picker = NSSharingServicePicker(items: [fileURL])
             let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
             picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
@@ -291,15 +304,20 @@ extension AppModel {
         guard let transcript else { return }
         let favorites = favoriteSegmentIDs
         Task {
-            guard let text = try? await AppModel.offMainIO({
-                var source = transcript
-                if favoritesOnly {
-                    source.segments = source.segments.filter { favorites.contains($0.id) }
-                }
-                return withTimestamps ? TranscriptTimestampedText.render(source) : source.text
-            }) else { return }
-            pasteboard.clearContents()
-            pasteboard.setString(text, forType: .string)
+            do {
+                let text = try await AppModel.offMainIO({
+                    var source = transcript
+                    if favoritesOnly {
+                        source.segments = source.segments.filter { favorites.contains($0.id) }
+                    }
+                    return withTimestamps ? TranscriptTimestampedText.render(source) : source.text
+                })
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+            } catch {
+                ParolaLog.error(.export, "copy failed", [.error: .error(error)])
+                exportNotice = .failed(error)
+            }
         }
     }
 
@@ -307,12 +325,15 @@ extension AppModel {
         guard let transcript else { return }
         let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle)
         Task {
-            guard let data = try? await AppModel.offMainIO({ try exporter.render(transcript) }),
-                  let text = String(data: data, encoding: .utf8) else {
-                return
+            do {
+                let data = try await AppModel.offMainIO({ try exporter.render(transcript) })
+                guard let text = String(data: data, encoding: .utf8) else { return }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            } catch {
+                ParolaLog.error(.export, "copy failed as \(format)", [.error: .error(error)])
+                exportNotice = .failed(error)
             }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
         }
     }
 

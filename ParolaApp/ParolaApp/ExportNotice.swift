@@ -75,6 +75,13 @@ struct ExportNotice: Equatable, Identifiable {
         ExportNotice(message: AppModel.exportFailureMessage(for: error), failures: [], folder: nil, tone: .failure)
     }
 
+    static func mailFailed(_ error: Error) -> ExportNotice {
+        ExportNotice(
+            message: String(localized: "Couldn't open a mail message: \(FailureText.message(for: error))"),
+            failures: [], folder: nil, tone: .failure
+        )
+    }
+
     /// A failure to write the file: a folder that isn't there or won't take it, so Export As… is the way on.
     static func failed(_ error: Error, exporting spec: ExportSpec) -> ExportNotice {
         var notice = failed(error)

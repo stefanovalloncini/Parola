@@ -7,7 +7,7 @@ extension AppModel {
     }
 
     var canTranslateTranscript: Bool {
-        transcript != nil && selectedEntryID != nil && !translationCoordinator.isRunning
+        transcript != nil && !transcriptIsEmpty && selectedEntryID != nil && !translationCoordinator.isRunning
     }
 
     /// How a translation request ended, so a caller reports this run and not whatever state the coordinator holds.
