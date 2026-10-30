@@ -273,7 +273,12 @@ private struct ReadingFollower: View {
         metrics.settle?.force = false
         scrollNear(target)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
+            let deadline = ContinuousClock.now + .seconds(30)
+            while metrics.settle?.id == id, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard metrics.settle?.id == id, metrics.sentence == nil, model.readAloud.isFollowing, let target = metrics.target else { break }
+                scrollNear(target)
+            }
             guard metrics.settle?.id == id else { return }
             metrics.settle = nil
             if model.readAloud.revealPending { model.readingRevealConsumed() }

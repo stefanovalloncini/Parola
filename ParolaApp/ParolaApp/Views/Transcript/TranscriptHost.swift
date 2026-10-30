@@ -157,7 +157,7 @@ enum TranscriptHost {
 @MainActor
 enum PendingReveal {
     static func waitUntil(_ isReady: () -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(10)
+        let deadline = ContinuousClock.now + .seconds(60)
         repeat {
             try? await Task.sleep(for: .milliseconds(16))
         } while !isReady() && !Task.isCancelled && ContinuousClock.now < deadline
