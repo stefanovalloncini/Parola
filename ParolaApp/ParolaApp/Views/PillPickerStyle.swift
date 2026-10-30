@@ -347,9 +347,7 @@ struct PillProgressRing: View {
 struct PillPopoverSectionHeader: View {
     let title: String
     var body: some View {
-        Text(title.uppercased())
-            .font(DS.Font.caption)
-            .foregroundStyle(DS.Color.secondaryText)
+        SectionCaption(Text(verbatim: title))
             .padding(.horizontal, DS.Spacing.regular)
             .padding(.top, DS.Spacing.small)
             .padding(.bottom, DS.Spacing.hair)
