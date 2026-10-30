@@ -83,6 +83,7 @@ struct JobRow: View, Equatable {
     let segmentCount: Int
     let isSelected: Bool
     let cancel: JobCancelAction?
+    let folderID: UUID?
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -101,11 +102,13 @@ struct JobRow: View, Equatable {
         self.segmentCount = job.segmentCount ?? job.transcript?.segments.count ?? 0
         self.isSelected = isSelected
         self.cancel = cancel
+        self.folderID = job.folderID
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
+            && lhs.folderID == rhs.folderID
     }
 
     private var onAccent: Bool {
@@ -176,7 +179,20 @@ struct JobRow: View, Equatable {
                 progress: progressBox
             )
             .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
+            if let folder = destinationFolder {
+                HStack(spacing: 3) {
+                    Image(systemName: "folder").font(.system(size: 10))
+                    Text(verbatim: folder.name).lineLimit(1)
+                }
+                .font(DS.Font.secondary)
+                .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
+                .help(model?.libraryFolders.path(of: folder.id) ?? folder.name)
+            }
         }
+    }
+
+    private var destinationFolder: LibraryFolder? {
+        folderID.flatMap { model?.libraryFolders.folder(id: $0) }
     }
 
     /// The bar takes the place a finished row's hairline has, and the hairline steps aside for it, for a hover and for a selection.

@@ -399,6 +399,23 @@ extension AppModel {
         takeIntakeFolder(Self.intakeKey(url))
     }
 
+    /// A failed run keeps its folder with the failure, so Retry files where the first try would have; the table forgets it.
+    func setAsideIntakeFolder(_ key: String) {
+        failedIntake = intakeFolders.removeValue(forKey: key).map { (key, $0) }
+    }
+
+    func restoreFailedIntakeFolder(for key: String?) {
+        guard let failedIntake, failedIntake.key == key else { return }
+        self.failedIntake = nil
+        intakeFolders[failedIntake.key] = failedIntake.folder
+    }
+
+    /// Work the user stopped never lands, so its folders go; what still waits in line keeps its own.
+    func forgetIntakeFoldersOfStoppedWork() {
+        let waiting = Set(deferredArrivals.map(Self.intakeKey) + deferredLinks.map(\.address))
+        intakeFolders = intakeFolders.filter { waiting.contains($0.key) }
+    }
+
     /// A link is addressed by what the user gave, then by the address the run keeps.
     func moveIntake(from raw: String, to key: String) {
         guard raw != key, let folder = intakeFolders.removeValue(forKey: raw) else { return }

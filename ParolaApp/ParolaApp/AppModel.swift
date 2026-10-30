@@ -2133,6 +2133,7 @@ final class AppModel {
     @ObservationIgnored var folderWork: Task<Void, Never>?
     /// The folder each item taken in from the main window should land in, keyed by file path or link; an entry lives until its run lands or is replaced by the next intake of the same item.
     @ObservationIgnored var intakeFolders: [String: UUID] = [:]
+    @ObservationIgnored var failedIntake: (key: String, folder: UUID)?
     var collapsedFolderIDs: Set<UUID> = [] {
         didSet { saveCollapsedFolders() }
     }
@@ -2480,6 +2481,7 @@ final class AppModel {
             deferredArrivals = []
             deferredLinks = []
         }
+        forgetIntakeFoldersOfStoppedWork()
         cancelAndTrack(&downloadTask)
         cancelAndTrack(&fileTranscribeTask)
         retireCurrentFileRun()
@@ -3519,6 +3521,9 @@ final class AppModel {
                     filePartialText = ""
                     fileTranscribeFraction = nil
                     fileTranscribeStage = nil
+                    if arrival == nil, !Task.isCancelled {
+                        setAsideIntakeFolder(fetchedLink?.link.absoluteString ?? Self.intakeKey(fileURL))
+                    }
                     retireFileRun(runToken)
                 }
                 if !Task.isCancelled {
@@ -3886,6 +3891,12 @@ final class AppModel {
     enum DeferredLink: Hashable {
         case transcribe(String)
         case subtitles(String)
+
+        var address: String {
+            switch self {
+            case .transcribe(let address), .subtitles(let address): address
+            }
+        }
     }
 
     /// What Retry runs again for a run that failed after the user moved on: the file, or the link.
@@ -3981,6 +3992,7 @@ final class AppModel {
             } catch {
                 guard let self else { return }
                 self.endRecovery(recoveryToken)
+                if self.fileRunGeneration == runToken, !Task.isCancelled { self.setAsideIntakeFolder(url.absoluteString) }
                 self.retireFileRun(runToken)
                 guard !Task.isCancelled else { return }
                 if self.userMovedOn(since: windowGeneration) {
@@ -4080,6 +4092,7 @@ final class AppModel {
                 ))
             } catch {
                 if !Task.isCancelled {
+                    setAsideIntakeFolder(url.absoluteString)
                     if userMovedOn(since: windowGeneration) {
                         leaveRunPhase()
                         reportRunFailure(error, name: url.absoluteString, retry: .link(.subtitles(url.absoluteString)))
@@ -6402,6 +6415,7 @@ final class AppModel {
             retryTake(failedTakeRetry)
             return
         }
+        restoreFailedIntakeFolder(for: failedLink?.address ?? failedFileURL.map(Self.intakeKey))
         if let link = failedLink {
             switch link {
             case .transcribe(let urlString): transcribeYouTube(urlString: urlString)

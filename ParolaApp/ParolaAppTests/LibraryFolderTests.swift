@@ -60,3 +60,50 @@ struct LibraryFolderDeleteTests {
         #expect(model.libraryEntries.count == 2 && model.deletedEntries.count == 1)
     }
 }
+
+@MainActor
+@Suite("Folders noted for a run", .timeLimit(.minutes(1)))
+struct IntakeFolderLifetimeTests {
+    private func makeModel(_ label: String) async throws -> (AppModel, UUID) {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
+        let folder = try await model.folderStore.create(named: "Clients")
+        await model.reloadFolders()
+        return (model, folder.id)
+    }
+
+    @Test("Stopping work forgets the folders of what ran, and keeps those of what still waits")
+    func stoppedWorkForgetsItsFolders() async throws {
+        let (model, folder) = try await makeModel("intake-stop")
+        let running = URL(fileURLWithPath: "/tmp/intake-running.wav")
+        let waiting = URL(fileURLWithPath: "/tmp/intake-waiting.wav")
+        model.noteIntake([running, waiting], folder: folder)
+        model.noteIntake(link: "https://example.com/a", folder: folder)
+        model.noteIntake(link: "https://example.com/b", folder: folder)
+        model.deferredArrivals = [waiting]
+        model.deferredLinks = [.transcribe("https://example.com/b")]
+
+        model.forgetIntakeFoldersOfStoppedWork()
+
+        #expect(model.takeIntakeFolder(for: running) == nil)
+        #expect(model.takeIntakeFolder(for: waiting) == folder)
+        #expect(model.takeIntakeFolder("https://example.com/a") == nil)
+        #expect(model.takeIntakeFolder("https://example.com/b") == folder)
+    }
+
+    @Test("A failed run's folder waits for its Retry, and only for that item")
+    func failedRunKeepsItsFolderForRetry() async throws {
+        let (model, folder) = try await makeModel("intake-retry")
+        let failed = URL(fileURLWithPath: "/tmp/intake-failed.wav")
+        let key = AppModel.intakeKey(failed)
+        model.noteIntake([failed], folder: folder)
+
+        model.setAsideIntakeFolder(key)
+        #expect(model.takeIntakeFolder(for: failed) == nil)
+
+        model.restoreFailedIntakeFolder(for: AppModel.intakeKey(URL(fileURLWithPath: "/tmp/other.wav")))
+        #expect(model.takeIntakeFolder(for: failed) == nil)
+
+        model.restoreFailedIntakeFolder(for: key)
+        #expect(model.takeIntakeFolder(for: failed) == folder)
+    }
+}
