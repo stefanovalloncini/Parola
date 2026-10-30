@@ -152,6 +152,17 @@
         }
       }
     },
+    "Auto-detect lists more languages once the captions have heard enough to tell the spoken one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con il rilevamento automatico, le altre lingue compaiono quando i sottotitoli hanno sentito abbastanza per riconoscere quella parlata."
+          }
+        }
+      }
+    },
     "Back to playback": {
       "extractionState": "manual",
       "localizations": {
@@ -2554,17 +2565,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La ricerca guarda nei titoli e nel testo delle trascrizioni."
-          }
-        }
-      }
-    },
-    "Set the spoken language, instead of Auto-detect, to translate into more than English.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imposta la lingua parlata, al posto del rilevamento automatico, per tradurre anche in altre lingue oltre all'inglese."
           }
         }
       }

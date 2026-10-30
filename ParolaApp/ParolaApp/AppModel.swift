@@ -1263,6 +1263,10 @@ final class AppModel {
             liveCaptions?.translatorProvider = { [weak self] source, target in
                 await self?.captionTranslator(source: source, target: target)
             }
+            liveCaptions?.languageDetected = { [weak self] in
+                self?.applyLiveCaptionsTranslateChange()
+                Task { await self?.refreshCaptionTranslateLanguages() }
+            }
             readAloud.refocus()
         }
     }
@@ -2603,8 +2607,10 @@ final class AppModel {
 
     var liveCaptionsTranslation: CaptionTranslateTarget { CaptionTranslateTarget(setting: liveCaptionsTranslateTarget) }
 
-    /// The language the captions are spoken in, when one is set; Auto-detect gives none and a session reports none.
-    var captionSourceLanguage: String? { SpokenLanguage.realCode(selectedLanguage)?.lowercased() }
+    /// The language the captions are spoken in: the one set, or on Auto-detect the one the confirmed lines were detected in.
+    var captionSourceLanguage: String? {
+        SpokenLanguage.realCode(selectedLanguage)?.lowercased() ?? liveCaptions?.detectedLanguage
+    }
 
     /// What the controller is told: a target the model or the spoken language can't serve reads as off.
     var effectiveLiveCaptionsTranslation: CaptionTranslateTarget {

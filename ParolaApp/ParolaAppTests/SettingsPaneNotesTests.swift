@@ -38,7 +38,7 @@ struct SettingsPaneNotesTests {
     func liveCaptionsIntroIsAFooter() throws {
         let found = elements(LiveCaptionsPane(), model: makeModel())
         let intro = try #require(text(startingWith: "Live captions show the words", in: found))
-        let lastRow = try #require(text(startingWith: "Set the spoken language, instead of Auto-detect", in: found))
+        let lastRow = try #require(text(startingWith: "Auto-detect lists more languages", in: found))
         let start = try #require(leaf("LiveCaptions.Button.StartStop", in: found))
         #expect(intro.frame.maxY <= lastRow.frame.minY, "the intro sits above the rows")
         #expect(lastRow.frame.minY - intro.frame.maxY < 28, "the intro sits \(lastRow.frame.minY - intro.frame.maxY) pt under the box")
@@ -132,7 +132,7 @@ struct SettingsPaneNotesTests {
         model.translate = true
         let warning = model.translateMismatchWarning ?? "missing"
         let found = elements(LiveCaptionsPane(), model: model)
-        expectUnder(warning, row: "Set the spoken language, instead of Auto-detect", in: found)
+        expectUnder(warning, row: "Auto-detect lists more languages", in: found)
     }
 
     @Test("Dictation's model warning is part of the Model row, beside Change…")

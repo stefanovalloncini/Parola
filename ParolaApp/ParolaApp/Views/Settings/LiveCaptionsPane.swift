@@ -131,7 +131,7 @@ struct LiveCaptionsPane: View {
             return String(localized: "Downloading \(SupportedLanguages.displayName(for: code))…")
         }
         if model.captionSourceLanguage == nil {
-            return String(localized: "Set the spoken language, instead of Auto-detect, to translate into more than English.")
+            return String(localized: "Auto-detect lists more languages once the captions have heard enough to tell the spoken one.")
         }
         return String(localized: "Each line is translated into this language as it's confirmed, on your Mac.")
     }

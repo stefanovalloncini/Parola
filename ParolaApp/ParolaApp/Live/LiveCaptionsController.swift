@@ -50,6 +50,10 @@ final class LiveCaptionsController {
     /// The translator for a source and target language, or nil when this Mac can't run that pair.
     @ObservationIgnored var translatorProvider: (@Sendable (_ source: String, _ target: String) async -> (any TranscriptTranslating)?)?
     @ObservationIgnored private var lineTranslator: CaptionLineTranslator?
+    /// The language the confirmed lines are in when the session was started on Auto-detect, which reports none of its own.
+    private(set) var detectedLanguage: String?
+    @ObservationIgnored var languageDetected: (@MainActor () -> Void)?
+    private static let detectionMinimumLength = 40
 
     init(showsPanel: Bool = true) {
         self.showsPanel = showsPanel
@@ -66,6 +70,7 @@ final class LiveCaptionsController {
         if state.isActive {
             await stop()
         } else {
+            detectedLanguage = nil
             await start(options: optionsWithTranslate(options), source: source)
         }
     }
@@ -121,6 +126,7 @@ final class LiveCaptionsController {
         guard !state.isActive else { return }
         lastOptions = options
         self.source = source
+        if SpokenLanguage.realCode(options.language) != nil { detectedLanguage = nil }
         failurePermission = nil
         state.reset()
         translationNote = nil
@@ -180,6 +186,7 @@ final class LiveCaptionsController {
             if state.history.count > before, let line = state.history.last {
                 lineTranslator?.enqueue(index: state.history.count - 1, text: line)
             }
+            detectLanguageIfNeeded()
         default:
             state.apply(event)
         }
@@ -193,12 +200,21 @@ final class LiveCaptionsController {
         }
     }
 
+    private func detectLanguageIfNeeded() {
+        guard detectedLanguage == nil, SpokenLanguage.realCode(lastOptions?.language) == nil else { return }
+        let text = state.history.joined(separator: " ")
+        guard text.count >= Self.detectionMinimumLength, let code = TextLanguageGuess.dominantLanguage(of: text) else { return }
+        detectedLanguage = code
+        if translateTarget.appleLanguage != nil { beginTranslating(options: lastOptions) }
+        languageDetected?()
+    }
+
     /// Lines are translated once each, in order, as they confirm; a session already running keeps the lines it has.
     private func beginTranslating(options: TranscriptionOptions?) {
         lineTranslator?.cancel()
         lineTranslator = nil
         guard let code = translateTarget.appleLanguage, let provider = translatorProvider,
-              let source = SpokenLanguage.realCode(options?.language)?.lowercased() else { return }
+              let source = SpokenLanguage.realCode(options?.language)?.lowercased() ?? detectedLanguage else { return }
         lineTranslator = CaptionLineTranslator(
             source: source,
             target: code,
