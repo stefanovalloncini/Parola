@@ -51,6 +51,14 @@ struct SupertonicRendererTests {
         _ = await Task.detached { await signal.wait("the test to release the first piece") }.value
     }
 
+    /// Stays in the model call until the render's own task is cancelled, so the next piece can't start before the cancel lands.
+    private static func holdUntilCancelled() async {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !Task.isCancelled, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     private let italian = VoiceID.neural(pack: "supertonic-3", voice: "F1")!
 
     private func make(
@@ -138,15 +146,13 @@ struct SupertonicRendererTests {
 
     @Test("cancelling between pieces stops before the next piece and frees the lease")
     func cancelBetweenPieces() async throws {
-        let release = TestSignal()
-        let backend = Backend { index in if index == 1 { await Self.hold(until: release) } }
+        let backend = Backend { index in if index == 1 { await Self.holdUntilCancelled() } }
         let rig = make(backend: backend)
         let text = (1...40).map { "word\($0)" }.joined(separator: " ")
         let stream = try await rig.renderer.render(text: text, unitID: 0, voice: italian, language: "en")
         let reader = GuardedTask { try await self.collect(stream) }
         await backend.started.wait(atLeast: 1, "the first piece to start")
         let cancelling = GuardedTask { await rig.renderer.cancel() }
-        release.fire()
         _ = try await cancelling.value("cancel to return")
         await #expect(throws: CancellationError.self) { _ = try await reader.value("the stream to end") }
         #expect(backend.calls.count == 1)
@@ -155,8 +161,7 @@ struct SupertonicRendererTests {
 
     @Test("dropping the stream cancels the render")
     func droppedStream() async throws {
-        let release = TestSignal()
-        let backend = Backend { index in if index == 1 { await Self.hold(until: release) } }
+        let backend = Backend { index in if index == 1 { await Self.holdUntilCancelled() } }
         let rig = make(backend: backend)
         let text = (1...40).map { "word\($0)" }.joined(separator: " ")
         let reader = GuardedTask { () -> Int in
@@ -166,7 +171,6 @@ struct SupertonicRendererTests {
         }
         await backend.started.wait(atLeast: 1, "the first piece to start")
         reader.cancel()
-        release.fire()
         _ = try? await reader.value("the reader to end")
         await rig.renderer.cancel()
         #expect(backend.calls.count == 1)
