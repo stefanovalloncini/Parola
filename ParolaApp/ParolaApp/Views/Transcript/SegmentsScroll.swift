@@ -165,9 +165,15 @@ struct SegmentsScroll: View {
             // Synchronous so a short transcript commits in the same pass the key changed in, not a frame later.
             .onChange(of: derivedKey, initial: true) { _, key in recomputeDerived(for: key) }
             .onChange(of: qcKey, initial: true) { _, key in recomputeQC(for: key) }
+            .onChange(of: showsFocusRing ? focusedRow : nil) { _, id in host.playback.keyFocusedSegmentID = id }
             .onDisappear {
                 deriveTask?.cancel()
                 qcTask?.cancel()
+                host.playback.keyFocusedSegmentID = nil
+                let top = derived.visible.firstIndex { visible.ids.contains($0.id) }
+                host.playback.noteLayoutAnchor(
+                    top.flatMap { $0 > 0 ? derived.visible[$0].id : nil }, in: host.entryID
+                )
             }
         }
     }
@@ -475,10 +481,17 @@ private struct PlaybackFollower: View {
         }
     }
 
-    /// A layout switch brings you to the segment under the playhead, as the other layout had it.
+    /// A layout switch brings you to the segment under the playhead, or with nothing playing to the one at the top, as the other layout had it.
     private func landOnCurrentSegment() async {
         let playback = host.playback
-        guard playback.pendingRevealSegmentID == nil, let id = playback.currentSegmentID else { return }
+        guard playback.pendingRevealSegmentID == nil else { return }
+        guard let id = playback.currentSegmentID else {
+            await Task.yield()
+            guard let top = playback.takeLayoutAnchor(in: host.entryID),
+                  await PendingReveal.waitUntil({ isShown(top) }) else { return }
+            proxy.scrollTo(top, anchor: .top)
+            return
+        }
         guard await PendingReveal.waitUntil({ isShown(id) }) else { return }
         proxy.scrollTo(id, anchor: .center)
     }

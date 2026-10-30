@@ -34,6 +34,13 @@ final class TranscriptPlayback {
     @ObservationIgnored var timeObserver: Any?
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
+    @ObservationIgnored private var layoutAnchor: (entryID: LibraryEntry.ID?, segmentID: TranscriptSegment.ID)?
+
+    /// The row the arrow keys moved to, while its focus ring shows; nil once a click or another focus replaces it.
+    @ObservationIgnored var keyFocusedSegmentID: TranscriptSegment.ID? {
+        didSet { if hasKeyFocusedSegment != (keyFocusedSegmentID != nil) { hasKeyFocusedSegment = keyFocusedSegmentID != nil } }
+    }
+    private(set) var hasKeyFocusedSegment = false
 
     @ObservationIgnored var skipsSilences: @MainActor () -> Bool = { false }
     @ObservationIgnored var onStartedPlaying: (@MainActor () -> Void)?
@@ -163,6 +170,17 @@ final class TranscriptPlayback {
         resumeFollowing()
         currentSegmentID = segment.id
         seek(to: segment.start)
+    }
+
+    func noteLayoutAnchor(_ segmentID: TranscriptSegment.ID?, in entryID: LibraryEntry.ID?) {
+        layoutAnchor = segmentID.map { (entryID, $0) }
+    }
+
+    /// The first segment in view when the other layout went away, once, for the same entry.
+    func takeLayoutAnchor(in entryID: LibraryEntry.ID?) -> TranscriptSegment.ID? {
+        defer { layoutAnchor = nil }
+        guard let layoutAnchor, layoutAnchor.entryID == entryID else { return nil }
+        return layoutAnchor.segmentID
     }
 
     func chooseSegment(id: TranscriptSegment.ID) {

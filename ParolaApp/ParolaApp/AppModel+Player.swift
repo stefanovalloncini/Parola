@@ -62,6 +62,7 @@ extension AppModel {
 
     /// What the menus read, so a playing transcript's segment ticks don't redraw them.
     var hasCurrentSegment: Bool { playback.hasCurrentSegment }
+    var hasFavoriteTarget: Bool { playback.hasCurrentSegment || playback.hasKeyFocusedSegment }
 
     func togglePlayPause() { playback.togglePlayPause() }
 

@@ -151,6 +151,10 @@ struct ContinuousChunks: View {
             return .handled
         })
         .onAppear { rebuildChunks() }
+        .onDisappear {
+            let top = chunks.first { visible.ids.contains($0.id) }
+            host.playback.noteLayoutAnchor(top.flatMap { $0.id > 0 ? $0.firstSegmentID : nil }, in: host.entryID)
+        }
         .onChange(of: host.version) { _, _ in rebuildChunks() }
         .onChange(of: chunkIndexBySegment) { _, _ in
             scrollToPendingReveal()
@@ -387,12 +391,20 @@ struct ContinuousChunks: View {
         landOnCurrentSegment()
     }
 
-    /// A layout switch brings you to the segment under the playhead, as the other layout had it.
+    /// A layout switch brings you to the segment under the playhead, or with nothing playing to the one at the top, as the other layout had it.
     private func landOnCurrentSegment() {
         guard !hasLanded else { return }
         hasLanded = true
-        guard host.playback.pendingRevealSegmentID == nil,
-              let id = host.playback.currentSegmentID, let chunk = chunkIndexBySegment[id] else { return }
+        guard host.playback.pendingRevealSegmentID == nil else { return }
+        guard let id = host.playback.currentSegmentID else {
+            Task { @MainActor in
+                guard let top = host.playback.takeLayoutAnchor(in: host.entryID),
+                      let chunk = chunkIndexBySegment[top] else { return }
+                scrollProxy.scrollTo(chunk, anchor: .top)
+            }
+            return
+        }
+        guard let chunk = chunkIndexBySegment[id] else { return }
         Task { @MainActor in scrollProxy.scrollTo(chunk, anchor: .center) }
     }
 

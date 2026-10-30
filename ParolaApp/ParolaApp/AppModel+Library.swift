@@ -562,6 +562,11 @@ extension AppModel {
         transcript == nil ? nil : currentSegmentID
     }
 
+    /// What Favorite Segment acts on: the row the arrow keys moved to, else the highlighted one.
+    var favoriteTargetSegmentID: Int? {
+        transcript == nil ? nil : playback.keyFocusedSegmentID ?? currentSegmentID
+    }
+
     func deleteEntry(_ id: LibraryEntry.ID) {
         deleteEntries([id])
     }

@@ -481,7 +481,7 @@ struct TranscriptCommands: View {
 
     private var favoriteSegmentHelp: LocalizedStringKey {
         if model.selectedEntryID == nil { return "Save the transcript to the library first" }
-        return segmentHelp
+        return model.hasFavoriteTarget ? "" : "Click a segment or play the audio first"
     }
 
     private var segmentHelp: LocalizedStringKey {
@@ -532,11 +532,11 @@ struct TranscriptCommands: View {
             .help(favoriteSegmentHelp)
             .axLeaf("Menu.Transcript.AddNote")
         Button("Favorite Segment") {
-            guard let id = model.focusedSegmentIDForCommands else { return }
+            guard let id = model.favoriteTargetSegmentID else { return }
             model.toggleSegmentFavorite(id)
         }
         .keyboardShortcut("d", modifiers: [.command])
-        .disabled(segmentCommandsDisabled || model.selectedEntryID == nil)
+        .disabled(!model.mainTranscriptCommandsEnabled || !model.hasFavoriteTarget || model.selectedEntryID == nil)
         .help(favoriteSegmentHelp)
         Button("Split Segment") { model.splitFocusedSegment() }
             .disabled(segmentCommandsDisabled)
