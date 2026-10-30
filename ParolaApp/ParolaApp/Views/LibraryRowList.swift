@@ -473,11 +473,16 @@ struct LibraryListRow: View, Equatable {
             SearchResultRow(
                 display: row,
                 match: model?.searchMatches[row.id],
+                hits: model?.searchHits[row.id],
                 isSelected: isSelected,
                 showsTimestamp: showsTimestamp,
                 hovered: isHovered,
                 titleAccessory: AnyView(menuSlot),
-                titleQuery: query
+                titleQuery: query,
+                openHit: { hit in
+                    model?.openSearchHit(row.id, hit: hit, inNewWindow: NSEvent.modifierFlags.contains(.option))
+                },
+                loadAllHits: { model?.loadAllSearchHits(for: row.id) }
             )
             .onHover { inside in
                 if inside { hover?.enter(row.id) } else { hover?.leave(row.id) }

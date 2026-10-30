@@ -61,14 +61,19 @@ struct ContentRoutes: View {
                 .id(routeID)
                 .transition(.opacity)
         }
-        .toolbarSearch(text: pageSearch, for: .transcript)
+        .toolbarSearch(text: pageSearch, chips: pageChips, for: .transcript)
     }
 
     /// The Dictations page's History part keeps a query of its own.
     private var pageSearch: Binding<String> { model.showsDictationHistory ? historySearch : librarySearch }
 
     private var librarySearch: Binding<String> {
-        Binding(get: { model.searchQuery }, set: { model.search($0) })
+        Binding(get: { model.searchFieldText }, set: { model.typeInSearchField($0) })
+    }
+
+    private var pageChips: Binding<[SearchFieldChip]> {
+        guard !model.showsDictationHistory else { return .constant([]) }
+        return Binding(get: { model.searchFieldChips }, set: { model.setSearchFieldChips($0) })
     }
 
     private var historySearch: Binding<String> {

@@ -115,7 +115,7 @@ extension AppModel {
     func showAllResults(query: String) {
         bringMainWindowForward()
         leaveFailedPhase()
-        search(query)
+        search(SearchTokenInput.finished(query))
     }
 }
 

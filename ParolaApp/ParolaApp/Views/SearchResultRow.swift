@@ -1,10 +1,14 @@
 import SwiftUI
 import ParolaCore
 
-/// A library row whose detail line is the hit that matched, not the opening of the transcript.
+/// A library row whose detail lines are the hits that matched, not the opening of the transcript.
 struct SearchResultRow: View {
+    /// Hits a row lists once "+N more hits" has opened it; a transcript with hundreds keeps the rest for Find.
+    static let expandedLimit = 100
+
     let display: LibraryRowDisplay
     let match: LibrarySearchIndex.Match?
+    var hits: LibrarySearchEntryHits?
     var isSelected: Bool = false
     /// Set for the whole list, so a row without a time still lines its snippet up with the rows that have one.
     var showsTimestamp: Bool = true
@@ -12,22 +16,65 @@ struct SearchResultRow: View {
     var hovered: Bool?
     var titleAccessory: AnyView?
     var titleQuery: String?
+    var openHit: (LibrarySearchHit) -> Void = { _ in }
+    var loadAllHits: () -> Void = {}
+
+    @State private var expanded = false
 
     var body: some View {
         EntryRow(
             display: display,
-            detail: .snippet(
-                snippetText,
-                timecode: Self.timestamp(for: match),
-                reservesTimecode: showsTimestamp
-            ),
+            detail: detail,
             isSelected: isSelected,
             hovered: hovered,
             titleAccessory: titleAccessory,
             titleQuery: titleQuery,
-            accessory: { matchCount },
+            accessory: { accessory },
             trailingActions: { EmptyView() }
         )
+    }
+
+    private var listedHits: [LibrarySearchHit] {
+        guard let hits else { return [] }
+        return expanded ? Array(hits.hits.prefix(Self.expandedLimit)) : Array(hits.hits.prefix(AppModel.searchHitsShown))
+    }
+
+    private var detail: EntryRowDetail {
+        let listed = listedHits
+        guard let hits, !listed.isEmpty else { return legacyDetail }
+        return .hits(EntryHitLines(
+            lines: listed.map(line(for:)),
+            tags: Self.tags(titleMatch: match?.titleMatch == true, hitCount: hits.total),
+            moreHits: expanded ? 0 : max(0, hits.total - listed.count),
+            showMore: {
+                expanded = true
+                if hits.hits.count < hits.total { loadAllHits() }
+            }
+        ))
+    }
+
+    /// An entry with no transcript hit: its title matched, or its summary, notes or speakers did.
+    private var legacyDetail: EntryRowDetail {
+        if match?.titleMatch == true {
+            return .hits(EntryHitLines(lines: [], tags: Self.tags(titleMatch: true, hitCount: 0)))
+        }
+        return .snippet(snippetText, timecode: Self.timestamp(for: match), reservesTimecode: showsTimestamp)
+    }
+
+    private func line(for hit: LibrarySearchHit) -> EntryHitLine {
+        EntryHitLine(
+            id: hit.segmentIndex,
+            timecode: Timecode.format(hit.seconds),
+            text: SearchSnippetText.attributed(hit.snippet, highlights: hit.highlights, tinted: !isSelected),
+            open: { openHit(hit) }
+        )
+    }
+
+    static func tags(titleMatch: Bool, hitCount: Int) -> [String] {
+        var tags: [String] = []
+        if titleMatch { tags.append(String(localized: "Title match")) }
+        if hitCount > 1 { tags.append(String(localized: "\(hitCount) hits")) }
+        return tags
     }
 
     /// nil for an entry matched on its title, summary or speakers, none of which are spoken at a time.
@@ -42,8 +89,8 @@ struct SearchResultRow: View {
     }
 
     @ViewBuilder
-    private var matchCount: some View {
-        if let count = match?.matchCount, count > 0 {
+    private var accessory: some View {
+        if hits?.hits.isEmpty != false, match?.titleMatch != true, let count = match?.matchCount, count > 0 {
             LabelChip(title: LibraryListContent.matchesLabel(count), onAccent: isSelected)
         }
     }

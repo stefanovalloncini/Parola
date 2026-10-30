@@ -20,9 +20,10 @@ extension AppModel.Route {
     }
 }
 
-/// A page's search field at the toolbar's end; Edit ▸ Search (⌥⌘F) puts the caret in whichever page shows one.
+/// A page's search field at the toolbar's end; Edit ▸ Search (⌥⌘F) puts the caret in whichever page shows one. The Library's takes chips for its `key:value` words.
 struct ToolbarSearch: ViewModifier {
     @Binding var text: String
+    var chips: Binding<[SearchFieldChip]>?
     let route: AppModel.Route
 
     @Environment(AppModel.self) private var model
@@ -36,22 +37,104 @@ struct ToolbarSearch: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
-            .searchable(
-                text: $text, placement: .toolbar,
-                prompt: Text(verbatim: prompt)
-            )
-            .onSubmit(of: .search) { if !dictationHistory { model.submitSearchLink(on: route) } }
+        field(content)
+            .onSubmit(of: .search) { submit() }
             .searchFocused($focused)
             .background(SearchFieldWidthCap())
+            .background(SearchFieldKeys(isEnabled: chips != nil && !dictationHistory, onEscape: escape, onDown: { model.focusFirstResult() }))
             .onChange(of: model.librarySearchFocusRequests) { _, _ in focused = true }
             .onChange(of: focused) { _, active in model.toolbarFit.setSearchActive(active) }
+    }
+
+    @ViewBuilder
+    private func field(_ content: Content) -> some View {
+        if let chips {
+            content.searchable(text: $text, tokens: chips, placement: .toolbar, prompt: Text(verbatim: prompt)) { chip in
+                Text(verbatim: chip.token.text)
+            }
+        } else {
+            content.searchable(text: $text, placement: .toolbar, prompt: Text(verbatim: prompt))
+        }
+    }
+
+    private func submit() {
+        guard !dictationHistory else { return }
+        model.submitSearchLink(on: route)
+        if route == .transcript, model.searchLink == nil { model.submitSearchField() }
+    }
+
+    private func escape() -> Bool {
+        guard model.escapeSearchField() else { return false }
+        focused = false
+        return true
     }
 }
 
 extension View {
-    func toolbarSearch(text: Binding<String>, for route: AppModel.Route) -> some View {
-        modifier(ToolbarSearch(text: text, route: route))
+    func toolbarSearch(text: Binding<String>, chips: Binding<[SearchFieldChip]>? = nil, for route: AppModel.Route) -> some View {
+        modifier(ToolbarSearch(text: text, chips: chips, route: route))
+    }
+}
+
+/// Esc and the down arrow in the toolbar's search field, which the system field doesn't hand on: Esc clears the query and the arrow goes down to the results.
+private struct SearchFieldKeys: NSViewRepresentable {
+    let isEnabled: Bool
+    let onEscape: () -> Bool
+    let onDown: () -> Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.view = view
+        context.coordinator.install()
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        context.coordinator.isEnabled = isEnabled
+        context.coordinator.onEscape = onEscape
+        context.coordinator.onDown = onDown
+    }
+
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+        coordinator.remove()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        weak var view: NSView?
+        var isEnabled = false
+        var onEscape: () -> Bool = { false }
+        var onDown: () -> Bool = { false }
+        private var monitor: Any?
+
+        func install() {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, MainActor.assumeIsolated({ self.consumes(event) }) else { return event }
+                return nil
+            }
+        }
+
+        func remove() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        private func consumes(_ event: NSEvent) -> Bool {
+            guard isEnabled, let window = view?.window, event.window === window, fieldHasKeyboard(in: window),
+                  event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
+            switch event.keyCode {
+            case 53: return onEscape()
+            case 125: return onDown()
+            default: return false
+            }
+        }
+
+        private func fieldHasKeyboard(in window: NSWindow) -> Bool {
+            guard let editor = window.firstResponder as? NSTextView, editor.isFieldEditor, !editor.hasMarkedText() else { return false }
+            return window.toolbar?.items.contains { ($0 as? NSSearchToolbarItem)?.searchField === editor.delegate } == true
+        }
     }
 }
 

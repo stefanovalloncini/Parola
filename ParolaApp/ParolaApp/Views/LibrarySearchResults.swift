@@ -43,9 +43,16 @@ struct LibrarySearchResults: View {
         model.librarySearchDisplays = cache
         resultIDs = resolved.map(\.id)
         rows = displays
-        items = LibraryListItem.items(for: LibraryDateGroups.ungrouped(displays, id: "results"))
+        items = LibraryListItem.items(for: groups(of: displays))
         selection.formIntersection(resultIDs)
         model.fillSearchSnippets(for: displays.map(\.id))
+    }
+
+    /// When no recording holds every word, the page says these hold some of them.
+    private func groups(of displays: [LibraryRowDisplay]) -> [LibraryDateGroups.Group] {
+        guard !displays.isEmpty else { return [] }
+        let partial = model.searchMatches[displays[0].id]?.isPartial == true
+        return [LibraryDateGroups.Group(id: "results", title: partial ? String(localized: "Some of your words") : nil, rows: displays)]
     }
 
     /// Any row near the end counts, not one fixed row: a jump to the end can realise the last rows and skip the ones before.
@@ -138,6 +145,12 @@ struct LibrarySearchResults: View {
             recompute()
         }
         .onChange(of: model.libraryVersion) { _, _ in recompute() }
+        .onChange(of: model.searchResultsFocusRequests) { _, _ in
+            guard let first = rows.first else { return }
+            focus.wrappedValue = .results
+            selection = [first.id]
+        }
+        .onExitCommand { model.escapeSearchField() }
         // A row's time names its day, so midnight has to rewrite it.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in recompute() }
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
@@ -157,10 +170,6 @@ struct LibrarySearchResults: View {
         model.searchQuery.trimmingCharacters(in: .whitespaces)
     }
 
-    private var title: LocalizedStringKey {
-        queryText.isEmpty ? "Search results" : "Results for “\(queryText)”"
-    }
-
     private var compactTitle: String {
         queryText.isEmpty ? String(localized: "Search results") : String(localized: "Results for “\(queryText)”")
     }
@@ -175,12 +184,17 @@ struct LibrarySearchResults: View {
     }
 
     private var header: some View {
-        PageHeader(
-            title: title,
-            // Computed, not stored: the entry set can stay put while a query edit changes how often each one matches.
-            subtitle: LibraryListContent.searchTotalsLabel(for: resultIDs, matches: model.searchMatches),
-            leading: { EmptyView() },
-            trailing: { LibraryBulkActions(selection: $selection, pendingBulkDelete: $pendingBulkDelete) }
+        let total = LibraryListContent.searchHitTotal(
+            for: resultIDs, matches: model.searchMatches, hits: model.searchHits, requested: model.searchHitIDs
+        )
+        let query = LibrarySearchQuery(model.searchQuery)
+        return SearchResultsHeader(
+            recordings: resultIDs.count,
+            hits: query.hasText ? total.count : nil,
+            hitsAreExact: total.isExact,
+            words: query.freeText,
+            selection: $selection,
+            pendingBulkDelete: $pendingBulkDelete
         )
     }
 

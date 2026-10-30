@@ -52,9 +52,38 @@ enum SearchTokenInput {
     }
 
     private static func token(from word: String) -> LibrarySearchQuery.Token? {
+        guard word.filter(quotes.contains).count.isMultiple(of: 2) else { return nil }
         let parsed = LibrarySearchQuery(word)
         guard parsed.tokens.count == 1, !parsed.hasText else { return nil }
         return parsed.tokens.first
+    }
+
+    /// A field's string as its chips and the text after them. Only a word followed by a space counts as finished, so `person:an` stays text until it is.
+    static func split(_ query: String) -> (chips: [LibrarySearchQuery.Token], text: String) {
+        let all = words(of: query)
+        let finished = query.last?.isWhitespace == true ? all.count : max(all.count - 1, 0)
+        var chips: [LibrarySearchQuery.Token] = []
+        var kept: [String] = []
+        for (index, word) in all.enumerated() {
+            if index < finished, let token = token(from: word) {
+                if !chips.contains(token) { chips.append(token) }
+            } else {
+                kept.append(word)
+            }
+        }
+        guard !chips.isEmpty else { return ([], query) }
+        return (chips, kept.isEmpty ? "" : kept.joined(separator: " ") + (query.last?.isWhitespace == true ? " " : ""))
+    }
+
+    /// The field's string for chips and text: every chip ends with a space, so `split` reads it back as one.
+    static func join(chips: [LibrarySearchQuery.Token], text: String) -> String {
+        chips.map { $0.text + " " }.joined() + text
+    }
+
+    /// A query handed to the field from outside, with a space after a last word that is a whole token so it shows as a chip.
+    static func finished(_ query: String) -> String {
+        guard query.last?.isWhitespace != true, let last = words(of: query).last, token(from: last) != nil else { return query }
+        return query + " "
     }
 
     /// Drops the word under the caret, the one a completion replaces.

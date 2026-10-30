@@ -115,6 +115,26 @@ struct LibrarySearchListTests {
         #expect(browse.visibleRect.origin == scrolled)
     }
 
+    @Test("Esc leaves the browse list where it was")
+    func escapeKeepsTheBrowseList() async throws {
+        let hosted = await host(40)
+        defer { close(hosted) }
+        let browse = try #require(tables(hosted).first)
+        browse.scrollRowToVisible(browse.numberOfRows - 1)
+        _ = await settled(hosted)
+        let scrolled = browse.visibleRect.origin
+        let rows = browse.numberOfRows
+
+        search(Array(hosted.model.libraryEntries.map(\.id).prefix(5)), in: hosted.model)
+        _ = await settled(hosted) { tables(hosted).count == 2 }
+        #expect(hosted.model.escapeSearchField())
+
+        let oneTable = await settled(hosted) { tables(hosted).count == 1 }
+        #expect(oneTable)
+        #expect(tables(hosted).first === browse && browse.numberOfRows == rows)
+        #expect(browse.visibleRect.origin == scrolled)
+    }
+
     @Test("results come a page at a time, and the next page lands as the end scrolls into view")
     func resultsArePaged() async throws {
         let hosted = await host(130)
@@ -257,7 +277,7 @@ struct LibrarySearchListTests {
         #expect(firstResponderWait)
     }
 
-    @Test("a search that finds nothing names the query once, in the page title")
+    @Test("a search that finds nothing names the query once, in the count line")
     func emptyResultsSayTheQueryOnce() async throws {
         let hosted = await host(3)
         defer { close(hosted) }

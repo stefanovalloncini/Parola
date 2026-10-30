@@ -1987,6 +1987,13 @@ final class AppModel {
     @ObservationIgnored var searchSnippetIDs: Set<LibraryEntry.ID> = []
     /// The query the published results were run for.
     @ObservationIgnored var searchResultsQuery: String?
+    /// Where each shown result's words stand in its transcript: three hits to start with, every hit once "+N more" opens.
+    var searchHits: [LibraryEntry.ID: LibrarySearchEntryHits] = [:]
+    @ObservationIgnored var searchHitIDs: Set<LibraryEntry.ID> = []
+    /// Bumped by Return or the down arrow in the field; the results page puts the keyboard on its first row.
+    var searchResultsFocusRequests: Int = 0
+    /// The page a query was typed from when it was not the Library, so Esc can go back to it.
+    @ObservationIgnored var searchReturnRoute: Route?
     var selectedEntryID: LibraryEntry.ID? {
         didSet {
             guard oldValue != selectedEntryID else { return }

@@ -942,6 +942,7 @@ extension AppModel {
         searchTask?.cancel()
         // Only results can go stale on a new query; a list the transcript came from is still where it was.
         if isNewQuery, case .search = libraryOrigin { forgetLibraryOrigin() }
+        let startsHere = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         searchQuery = query
         if isNewQuery { updateSearchLink() }
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -949,10 +950,14 @@ extension AppModel {
             searchRanking = nil
             searchMatches = [:]
             searchSnippetIDs = []
+            searchHits = [:]
+            searchHitIDs = []
             searchResultsQuery = nil
+            searchReturnRoute = nil
             return
         }
         // Results land in the content area, so a query typed from Statistics or the trash has to leave the page.
+        if startsHere { searchReturnRoute = route == .transcript ? nil : route }
         route = .transcript
         runSearch(q)
     }
@@ -975,6 +980,10 @@ extension AppModel {
             }
             var published = matches
             var filled = Set(matches.prefix(LibrarySearchResults.pageSize).map(\.entryID))
+            var hitIDs = filled
+            if q == searchResultsQuery { hitIDs.formUnion(searchHitIDs.intersection(matches.map(\.entryID))) }
+            let hits = await transcriptHits(for: hitIDs, query: q)
+            guard !Task.isCancelled else { return }
             // The same query re-run after a library change keeps the snippets the list already asked for.
             if q == searchResultsQuery {
                 let shown = searchSnippetIDs.subtracting(filled)
@@ -990,14 +999,22 @@ extension AppModel {
             let askedMeanwhile = searchSnippetIDs.subtracting(filled)
             searchMatches = Dictionary(uniqueKeysWithValues: published.map { ($0.entryID, $0) })
             searchSnippetIDs = filled
+            searchHits = hits
+            searchHitIDs = hitIDs
             searchResultsQuery = q
             searchRanking = published.map(\.entryID)
             fillSearchSnippets(for: Array(askedMeanwhile))
         }
     }
 
+    private func transcriptHits(for ids: Set<LibraryEntry.ID>, query: String) async -> [LibraryEntry.ID: LibrarySearchEntryHits] {
+        guard !ids.isEmpty, LibrarySearchQuery(query).hasText else { return [:] }
+        return await library.hits(for: Array(ids), query: query, limit: Self.searchHitsShown)
+    }
+
     /// The results list asks as it shows a page: only the first one comes with its snippets.
     func fillSearchSnippets(for ids: [LibraryEntry.ID]) {
+        fillSearchHits(for: ids)
         let missing = ids.compactMap { id in searchSnippetIDs.contains(id) ? nil : searchMatches[id] }
         guard !missing.isEmpty else { return }
         searchSnippetIDs.formUnion(missing.map(\.entryID))

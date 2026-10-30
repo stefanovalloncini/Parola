@@ -8,11 +8,15 @@ enum SearchSnippetText {
 
     /// `tinted` is off on a selected row, where the accent is already the background: the weight carries the hit instead.
     static func attributed(_ match: LibrarySearchIndex.Match, tinted: Bool = true) -> AttributedString {
+        attributed(match.snippet, highlights: match.highlights, tinted: tinted)
+    }
+
+    static func attributed(_ snippet: String, highlights: [LibrarySearchIndex.Highlight], tinted: Bool = true) -> AttributedString {
         let tints = tinted && accentReadsAsTint
-        let characters = Array(match.snippet)
+        let characters = Array(snippet)
         var text = AttributedString()
         var cursor = 0
-        for range in markedRanges(match) where range.lowerBound >= cursor {
+        for range in markedRanges(snippet: snippet, highlights: highlights) where range.lowerBound >= cursor {
             if range.lowerBound > cursor {
                 text.append(AttributedString(String(characters[cursor..<range.lowerBound])))
             }
@@ -46,8 +50,12 @@ enum SearchSnippetText {
 
     /// The index counts in characters, so the ranges do too — clamped to what the snippet holds.
     static func markedRanges(_ match: LibrarySearchIndex.Match) -> [Range<Int>] {
-        let count = match.snippet.count
-        return match.highlights.compactMap { highlight in
+        markedRanges(snippet: match.snippet, highlights: match.highlights)
+    }
+
+    static func markedRanges(snippet: String, highlights: [LibrarySearchIndex.Highlight]) -> [Range<Int>] {
+        let count = snippet.count
+        return highlights.compactMap { highlight in
             guard highlight.length > 0, highlight.start >= 0, highlight.start < count else { return nil }
             return highlight.start..<min(highlight.start + highlight.length, count)
         }.sorted { $0.lowerBound < $1.lowerBound }

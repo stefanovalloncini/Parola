@@ -38,6 +38,11 @@ final class PaletteModel {
 
     var isPresented: Bool { host != nil }
 
+    /// The toolbar field shares the palette's list of recent searches.
+    func noteRecent(_ query: String) {
+        recents.note(query)
+    }
+
     var queryText: String { LibrarySearchQuery.compose(chips, text: draft) }
 
     var hasQuery: Bool { !queryText.isEmpty }

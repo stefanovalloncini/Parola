@@ -41,6 +41,8 @@ enum EntryRowMetrics {
     static let timecodeWidth: CGFloat = 52
     /// Wide enough for "23 h 59 min", so every row's time sits on the same column.
     static let durationWidth: CGFloat = 70
+    /// What each detail line past the first adds to a result's height: the line and its 3 pt gap.
+    static let detailLineStep: CGFloat = 20
 }
 
 /// The tinted square a row or a job leads with.
@@ -118,10 +120,27 @@ struct EntryTile: View {
     }
 }
 
+/// One place a search hit inside a transcript: its time and what is said there.
+struct EntryHitLine: Identifiable {
+    let id: Int
+    let timecode: String
+    let text: AttributedString
+    let open: () -> Void
+}
+
+/// A result's hits as lines under its title, with the tags that say why it matched and the "+N more hits" that opens the rest.
+struct EntryHitLines {
+    var lines: [EntryHitLine]
+    var tags: [String] = []
+    var moreHits = 0
+    var showMore: () -> Void = {}
+}
+
 /// The line under a row's title: what the entry says, or where a search hit it.
 enum EntryRowDetail {
     case excerpt(String?)
     case snippet(AttributedString, timecode: String?, reservesTimecode: Bool)
+    case hits(EntryHitLines)
 }
 
 /// The one row every list of entries draws: the library, search results and Recently Deleted.
@@ -182,6 +201,8 @@ struct EntryRow<Accessory: View, Actions: View>: View {
             return AttributedString(text)
         case .snippet(let snippet, _, _):
             return snippet
+        case .hits:
+            return nil
         }
     }
 
@@ -192,13 +213,21 @@ struct EntryRow<Accessory: View, Actions: View>: View {
 
     /// A search hit stays in the chrome's face, so its highlight reads as it always has.
     private var detailFont: Font {
-        if case .snippet = detail { return DS.Font.body }
-        return DS.Font.excerpt
+        switch detail {
+        case .snippet, .hits: return DS.Font.body
+        case .excerpt: return DS.Font.excerpt
+        }
     }
 
     /// Declaring the height keeps NSTableView off its uncached automatic-row-height path; accessibility sizes outgrow the constant, so they go back to measuring.
     private var rowHeight: CGFloat? {
-        typeSize.isAccessibilitySize ? nil : EntryRowMetrics.height
+        typeSize.isAccessibilitySize ? nil : EntryRowMetrics.height + extraDetailHeight
+    }
+
+    private var extraDetailHeight: CGFloat {
+        guard case .hits(let content) = detail else { return 0 }
+        let lines = max(content.lines.count, 1) + (content.moreHits > 0 ? 1 : 0)
+        return CGFloat(lines - 1) * EntryRowMetrics.detailLineStep
     }
 
     /// The system flips `.secondary` white regardless of what `onAccent` solved to, so the row sets its own ink — the same one the badge and chips already use.
@@ -209,7 +238,10 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     /// A search hit keeps the secondary ink its highlight was tuned on; an excerpt reads as body text.
     private var detailStyle: Color {
         if onAccent { return DS.Color.onAccentSecondary }
-        if case .snippet = detail { return DS.Color.secondaryText }
+        switch detail {
+        case .snippet, .hits: return DS.Color.secondaryText
+        case .excerpt: break
+        }
         if detailIsHint { return DS.Color.secondaryText }
         return DS.Color.primaryText.opacity(colorScheme == .dark ? 0.6 : 0.72)
     }
@@ -321,7 +353,61 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         return Text(SearchSnippetText.attributedTitle(display.displayTitle, query: titleQuery))
     }
 
+    @ViewBuilder
     private var detailLine: some View {
+        if case .hits(let content) = detail {
+            hitLines(content)
+        } else {
+            singleDetailLine
+        }
+    }
+
+    private func hitLines(_ content: EntryHitLines) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if content.lines.isEmpty {
+                HStack(spacing: DS.Spacing.small) {
+                    Text(verbatim: " ").font(detailFont)
+                    Spacer(minLength: 0)
+                    hitTags(content.tags)
+                }
+            }
+            ForEach(Array(content.lines.enumerated()), id: \.element.id) { index, line in
+                Button(action: line.open) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+                        Text(verbatim: line.timecode)
+                            .font(DS.Font.secondaryDigits)
+                            .foregroundStyle(secondaryStyle)
+                            .lineLimit(1)
+                            .frame(width: EntryRowMetrics.timecodeWidth, alignment: .leading)
+                        Text(line.text)
+                            .font(detailFont)
+                            .foregroundStyle(detailStyle)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if index == 0 { hitTags(content.tags) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if content.moreHits > 0 {
+                Button(action: content.showMore) {
+                    Text("+\(content.moreHits) more hits")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.accentInk)
+                        .padding(.leading, EntryRowMetrics.timecodeWidth + DS.Spacing.small)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func hitTags(_ tags: [String]) -> some View {
+        ForEach(tags, id: \.self) { LabelChip(title: $0, onAccent: onAccent) }
+    }
+
+    private var singleDetailLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if case .snippet(_, let timecode, let reserves) = detail, reserves {
                 // Hidden rather than empty: an empty Text sits on a different baseline and shifts the row.
