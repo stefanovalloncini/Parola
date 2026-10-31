@@ -79,6 +79,14 @@ struct RouteLayoutTests {
         host.layoutSubtreeIfNeeded()
     }
 
+    /// A collapsed split item keeps its view in the tree, so the model's own flag answers for the column being away.
+    private func inspectorIsAway(_ model: AppModel) -> Bool {
+        for _ in 0..<40 where model.transcriptInspectorShown {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return !model.transcriptInspectorShown
+    }
+
     private func hasInspectorColumn(_ host: NSView) -> Bool {
         var found = false
         func walk(_ view: NSView) {
@@ -147,7 +155,7 @@ struct RouteLayoutTests {
             let model = makeReadyModel(defaults)
             let host = NSHostingView(rootView: ContentView().environment(model))
             settle(host, width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight)
-            #expect(hasInspectorColumn(host) == false)
+            #expect(inspectorIsAway(model))
 
             settle(host, width: 1400, height: MainWindowLayout.minimumHeight)
             #expect(hasInspectorColumn(host), "widening must bring the inspector back with no user toggle")
@@ -162,7 +170,7 @@ struct RouteLayoutTests {
             let host = NSHostingView(rootView: ContentView().environment(model))
             settle(host, width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight)
             #expect(defaults.object(forKey: InspectorVisibility.preferenceKey) as? Bool == true)
-            #expect(hasInspectorColumn(host) == false)
+            #expect(inspectorIsAway(model))
         }
     }
 
@@ -172,7 +180,7 @@ struct RouteLayoutTests {
             let model = makeReadyModel(defaults)
             let host = NSHostingView(rootView: ContentView().environment(model))
             settle(host, width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight)
-            #expect(hasInspectorColumn(host) == false)
+            #expect(inspectorIsAway(model))
 
             InspectorVisibility.toggle(in: defaults, isNarrow: model.transcriptPaneIsNarrow)
             settle(host, width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight)

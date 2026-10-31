@@ -100,7 +100,7 @@ struct TranscriptToolbarTests {
     func controlsLiveInTheWindowToolbar() async {
         await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
-            let hosted = host(model)
+            let hosted = host(model, width: 1500)
             defer { hosted.close() }
             let drawn = await waitUntil { shows(Self.inspector, in: toolbarIDs(hosted)) }
             #expect(drawn)
@@ -296,7 +296,7 @@ struct TranscriptToolbarTests {
             let drawn = await waitUntil { element(Self.inspector, in: hosted) != nil }
             #expect(drawn)
             #expect(model.transcriptPaneIsNarrow == (width < 1100))
-            #expect(!hasInspectorColumn(hosted.host))
+            #expect(!model.transcriptInspectorShown)
             #expect(element(Self.inspector, in: hosted)?.name == "Show Inspector")
 
             #expect(HostedAccessibility.press(endingWith: Self.inspector, in: hosted.window))
@@ -306,7 +306,7 @@ struct TranscriptToolbarTests {
             #expect(renamed)
 
             #expect(HostedAccessibility.press(endingWith: Self.inspector, in: hosted.window))
-            let hidden = await waitUntil { !hasInspectorColumn(hosted.host) }
+            let hidden = await waitUntil { !model.transcriptInspectorShown }
             #expect(hidden)
         }
     }
@@ -328,7 +328,7 @@ struct TranscriptToolbarTests {
             let drawn = await waitUntil { shows(Self.format, in: toolbarIDs(hosted)) && shows(Self.inspector, in: toolbarIDs(hosted)) }
             #expect(drawn, "the inspector toggle stays in the toolbar at the minimum width")
             #expect(model.transcriptPaneIsNarrow)
-            #expect(!hasInspectorColumn(hosted.host))
+            #expect(!model.transcriptInspectorShown)
             #expect(command() == "Show Inspector")
 
             #expect(HostedAccessibility.press(endingWith: "Menu.View.Inspector", in: menu.host))
@@ -338,7 +338,7 @@ struct TranscriptToolbarTests {
             #expect(renamed)
 
             #expect(HostedAccessibility.press(endingWith: "Menu.View.Inspector", in: menu.host))
-            let hidden = await waitUntil { !hasInspectorColumn(hosted.host) }
+            let hidden = await waitUntil { !model.transcriptInspectorShown }
             #expect(hidden)
         }
     }

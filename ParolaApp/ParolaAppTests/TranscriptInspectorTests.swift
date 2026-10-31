@@ -629,8 +629,10 @@ struct TranslationStripTests {
             let run = Task { await model.translateTranscript(to: "en") }
             let running = await waitUntil { has(Self.strip, hosted) && has("Translation.Button.Cancel", hosted) }
             #expect(running)
-            let strip = HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix("Translation.Button.Cancel") == true }
-            let inspectorLeft = hosted.window.frame.maxX - MainWindowLayout.inspectorWidth
+            let elements = HostedAccessibility.elements(in: hosted.host)
+            let strip = elements.first { $0.identifier?.hasSuffix("Translation.Button.Cancel") == true }
+            let summary = elements.first { $0.role == "AXHeading" && $0.name == "Summary" }
+            let inspectorLeft = (summary?.frame.minX ?? -.infinity) - DS.Spacing.medium
             #expect((strip?.frame.maxX ?? .infinity) <= inspectorLeft, "the strip belongs to the text column")
 
             await gate.open()

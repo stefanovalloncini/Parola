@@ -217,6 +217,16 @@ struct ToolbarFitTests {
         #expect(table.threshold(.full) - table.threshold(.noNew) == cost)
     }
 
+    @Test("an open info column takes the toggle and the search field off the content section, so every tier asks for less", arguments: [FitFixtures.english, FitFixtures.italian])
+    func columnShownAsksForLess(key: ToolbarFitKey) {
+        var shown = key
+        shown.columnShown = true
+        let closed = Self.table(key), open = Self.table(shown)
+        for tier in ToolbarFit.allCases {
+            #expect(open.threshold(tier) < closed.threshold(tier), "\(tier)")
+        }
+    }
+
     @Test("the model follows the search field's focus")
     func searchFocusReachesTheKey() {
         let model = EntryWindowTestSupport.makeModel("toolbar-fit-search")

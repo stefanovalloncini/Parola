@@ -119,30 +119,33 @@ struct TranscriptPane: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Not an HSplitView: it lays its panes out at their combined minimum and overflows a narrow window.
-            HStack(spacing: 0) {
-                transcriptColumn
-                    .frame(minWidth: MainWindowLayout.transcriptMinWidth, maxWidth: .infinity)
-
-                if showsInspector {
-                    Divider()
-                    TranscriptInspector()
-                        .frame(width: MainWindowLayout.inspectorWidth)
-                }
+        transcriptColumn
+            .frame(minWidth: MainWindowLayout.transcriptMinWidth, maxWidth: .infinity)
+            .inspector(isPresented: inspectorPresented) {
+                TranscriptInspector()
+                    .headerBand()
+                    .toolbar {
+                        if showsInspector {
+                            ToolbarItem(placement: .primaryAction) {
+                                InspectorToolbarToggle()
+                            }
+                        }
+                    }
+                    .inspectorColumnWidth(MainWindowLayout.inspectorWidth)
             }
-            // Measured on the whole pane, not the reading column, so hiding the inspector can't re-widen it into a loop.
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
-            } action: { width in
-                applyPaneWidth(width)
+            } action: { columnWidth in
+                applyPaneWidth(columnWidth + (showsInspector ? MainWindowLayout.inspectorWidth : 0))
             }
-        }
-        .task {
-            model.refreshAIAvailability()
-            _ = await model.translationCoordinator.supportedTargets()
-        }
-        .axBranch("Transcript")
+            .onChange(of: showsInspector, initial: true) { _, shown in
+                model.transcriptInspectorShown = shown
+            }
+            .task {
+                model.refreshAIAvailability()
+                _ = await model.translationCoordinator.supportedTargets()
+            }
+            .axBranch("Transcript")
     }
 
     private var transcriptColumn: some View {
@@ -169,7 +172,8 @@ struct TranscriptPane: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
         .onPreferenceChange(TranscriptTitleAwayKey.self) { titleInToolbar = $0 }
         .toolbar {
-            if model.toolbarFit.titleFits {
+            // Only while it shows: an idle item beside the inspector's separator pulls the other items off the right edge.
+            if model.toolbarFit.titleFits, titleInToolbar {
                 ToolbarItem(placement: .principal) {
                     CompactPageTitle(
                         title: TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name,
@@ -247,6 +251,11 @@ struct TranscriptPane: View {
             forcedAtNarrowWidth: inspectorForcedAtNarrowWidth,
             isNarrow: paneIsNarrow
         )
+    }
+
+    private var inspectorPresented: Binding<Bool> {
+        // The split view reports false on its own at odd moments; only the toggle and View ▸ Hide Inspector may write the preference.
+        Binding(get: { showsInspector }, set: { _ in })
     }
 
     private func applyPaneWidth(_ width: CGFloat) {

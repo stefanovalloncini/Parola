@@ -15,7 +15,10 @@ struct ContentToolbar: ToolbarContent {
         if model.transcriptToolbarShows {
             TranscriptLeadingItems()
         }
-        ToolbarSpacer(.flexible)
+        // The inspector's separator already takes the free width; a flexible spacer beside it pushes items over the divider.
+        if !model.infoColumnShown {
+            ToolbarSpacer(.flexible)
+        }
         if model.transcriptToolbarShows {
             TranscriptActionItems()
             ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -44,7 +47,7 @@ struct ContentToolbar: ToolbarContent {
             }
             .foldsFirst()
         }
-        if model.routeInspector != nil {
+        if model.routeInspector != nil, !model.infoColumnShown {
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
                 InspectorToolbarToggle()

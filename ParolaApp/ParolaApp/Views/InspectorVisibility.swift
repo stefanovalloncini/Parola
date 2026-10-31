@@ -66,6 +66,12 @@ enum QueueInspectorVisibility {
     }
 }
 
+extension AppModel {
+    var infoColumnShown: Bool {
+        route == .transcript && transcriptToolbarShows && transcriptInspectorShown
+    }
+}
+
 /// A page's inspector as the toolbar sees it: whether it shows, and how to flip it.
 struct RouteInspector {
     let isShown: Bool

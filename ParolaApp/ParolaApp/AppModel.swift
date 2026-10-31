@@ -162,6 +162,8 @@ final class AppModel {
     var settingsRoutePreview = false  // test-mode only: renders SettingsView in the main window so the bridge can screenshot panes
     // Published by TranscriptPane so the Show/Hide Inspector command knows which of the two visibility keys to flip.
     var transcriptPaneIsNarrow = false
+    // Published by TranscriptPane so the toolbar knows whether the info column is up.
+    var transcriptInspectorShown = false
     var dropDragPayload: DroppedFiles.Kind?
     var dropHighlight: DropHalf?
     var dragOverComposer = false

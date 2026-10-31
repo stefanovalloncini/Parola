@@ -62,6 +62,8 @@ struct ToolbarFitKey: Hashable, Sendable {
     var reading: Reading
     /// The transcript's name when the toolbar may carry it once the page title has scrolled away.
     var compactTitle: String?
+    /// The info column is open: it takes its own width off the detail, and the search field sits over it.
+    var columnShown = false
 
     @MainActor
     static func current(for model: AppModel) -> ToolbarFitKey {
@@ -96,7 +98,8 @@ struct ToolbarFitKey: Hashable, Sendable {
             recordTitle: String(localized: "Record"),
             searchActive: model.toolbarFit.searchActive,
             reading: reading,
-            compactTitle: model.transcriptToolbarShows ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil
+            compactTitle: model.transcriptToolbarShows ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil,
+            columnShown: model.infoColumnShown
         )
     }
 }
@@ -105,7 +108,7 @@ struct ToolbarFitKey: Hashable, Sendable {
 enum ToolbarItemWidth {
     static let back: CGFloat = 44
     static let format: CGFloat = 40
-    static let readAloud: CGFloat = 91
+    static let readAloud: CGFloat = 70
     static let ask: CGFloat = 40
     static let share: CGFloat = 37
     static let more: CGFloat = 40
@@ -117,10 +120,10 @@ enum ToolbarItemWidth {
     static let breathingGap: CGFloat = 24
     static let recordNewGap: CGFloat = 7
     static let spacers: CGFloat = 9
-    static let edges: CGFloat = 5
-    static let segmentPadding: CGFloat = 22.5
-    static let segmentedFrame: CGFloat = 4.5
-    static let iconSegment: CGFloat = 36
+    static let edges: CGFloat = 15
+    static let segmentPadding: CGFloat = 21
+    static let segmentedFrame: CGFloat = 1
+    static let iconSegment: CGFloat = 44
     static let recordChrome: CGFloat = 72
     static let recordChevron: CGFloat = 16
     static let iconRecord: CGFloat = 62
@@ -164,7 +167,8 @@ struct ToolbarFitTable: Equatable, Sendable {
 
     static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
         typealias W = ToolbarItemWidth
-        var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + searchTerm(for: tier, key: key) + W.spacers + W.edges
+        var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + W.spacers + W.edges
+        if !key.columnShown { total += searchTerm(for: tier, key: key) }
 
         if !key.paneTitles.isEmpty {
             let segments = CGFloat(key.paneTitles.count)
@@ -266,7 +270,7 @@ struct ToolbarFitReading: Equatable {
     var titleFits: Bool
 }
 
-/// Reports the detail column's width as a tier and whether the compact title fits beside it; the callback runs only when either changes.
+/// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
 
@@ -276,10 +280,12 @@ struct ToolbarFitProbe: View {
         let key = ToolbarFitKey.current(for: model)
         let table = fit.table
         let current = fit.tier
+        let columnWidth = key.columnShown ? MainWindowLayout.inspectorWidth : 0
         Color.clear
             .onGeometryChange(for: ToolbarFitReading.self) { proxy in
-                let tier = table?.resolve(width: proxy.size.width, from: current) ?? current
-                return ToolbarFitReading(tier: tier, titleFits: table?.titleFits(width: proxy.size.width, tier: tier) ?? false)
+                let width = proxy.size.width - columnWidth
+                let tier = table?.resolve(width: width, from: current) ?? current
+                return ToolbarFitReading(tier: tier, titleFits: table?.titleFits(width: width, tier: tier) ?? false)
             } action: {
                 fit.setTier($0.tier)
                 fit.setTitleFits($0.titleFits)
