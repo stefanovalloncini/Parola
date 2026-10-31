@@ -39,6 +39,16 @@ struct InfoWindowsTests {
         #expect(window.sheetParent == nil)
     }
 
+    @Test("in the test host an app window is ordered in but clear or off every screen")
+    func hostWindowsStayClear() async throws {
+        let appMenu = try #require(await menu { $0.items.first?.submenu })
+        let window = try await open("About Parola", in: appMenu, expecting: String(localized: "About Parola"))
+        defer { window.close() }
+        func reachesAScreen() -> Bool { window.screen != nil && (window.alphaValue != 0 || !window.ignoresMouseEvents) }
+        await waitUntil { !reachesAScreen() }
+        #expect(!reachesAScreen(), "alpha \(window.alphaValue), screen \(String(describing: window.screen))")
+    }
+
     @Test("asking twice brings back the one window")
     func oneAboutWindow() async throws {
         let appMenu = try #require(await menu { $0.items.first?.submenu })

@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        if TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) { TestHostWindows.keepClear() }
         if CommandLine.arguments.contains("--headless") {
             NSApp.setActivationPolicy(.accessory)
         }

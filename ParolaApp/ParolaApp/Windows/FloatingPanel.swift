@@ -22,6 +22,11 @@ final class FloatingPanel: NSPanel {
 
     static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
+    /// A unit-test host orders its panels in, since the controllers read `isVisible`, but keeps them clear and click-through so none reaches the screen.
+    static let staysClear = TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment)
+
+    private static let shownAlpha: CGFloat = staysClear ? 0 : 1
+
     /// A localized `title` names the panel in the Window menu and to VoiceOver; `autosaveName` remembers where the user left it.
     init(kind: Kind, contentRect: NSRect, title: String = "", autosaveName: String? = nil) {
         self.kind = kind
@@ -31,6 +36,7 @@ final class FloatingPanel: NSPanel {
         level = .floating
         becomesKeyOnlyIfNeeded = true
         hidesOnDeactivate = false
+        ignoresMouseEvents = Self.staysClear
         collectionBehavior = kind == .utility
             ? [.canJoinAllSpaces, .stationary]
             : [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
@@ -69,7 +75,7 @@ final class FloatingPanel: NSPanel {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = reduce ? 0.12 : 0.18
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = 1
+            animator().alphaValue = Self.shownAlpha
         }
     }
 
@@ -84,7 +90,7 @@ final class FloatingPanel: NSPanel {
             MainActor.assumeIsolated {
                 guard let self, !self.presence.isShown else { return }
                 self.orderOut(nil)
-                self.alphaValue = 1
+                self.alphaValue = Self.shownAlpha
             }
         }
     }

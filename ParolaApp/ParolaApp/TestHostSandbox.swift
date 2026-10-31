@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 
@@ -53,5 +54,32 @@ struct TestHostSandbox: Sendable {
     private static func leftoverPID(_ name: String, suffix: String) -> Int32? {
         guard name.hasPrefix(namePrefix), name.hasSuffix(suffix) else { return nil }
         return Int32(name.dropFirst(namePrefix.count).dropLast(suffix.count))
+    }
+}
+
+/// A unit-test host's windows are ordered in for the tests but kept clear and click-through, so none shows.
+@MainActor
+enum TestHostWindows {
+    static func keepClear() {
+        let names: [Notification.Name] = [
+            NSWindow.didChangeScreenNotification, NSWindow.didExposeNotification,
+            NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification,
+        ]
+        for name in names {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
+                guard let window = note.object as? NSWindow else { return }
+                MainActor.assumeIsolated { clear(window) }
+            }
+        }
+        let sweep = Timer(timeInterval: 0.1, repeats: true) { _ in
+            MainActor.assumeIsolated { NSApp.windows.forEach(clear) }
+        }
+        RunLoop.main.add(sweep, forMode: .common)
+    }
+
+    static func clear(_ window: NSWindow) {
+        guard window.screen != nil, window.alphaValue != 0 || !window.ignoresMouseEvents else { return }
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
     }
 }

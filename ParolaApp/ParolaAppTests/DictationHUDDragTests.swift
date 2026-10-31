@@ -166,6 +166,18 @@ struct DictationHUDDragTests {
         #expect(screen.contains(panel.frame))
     }
 
+    @Test("in the test host a shown HUD or caption panel is ordered in but clear and click-through, so none reaches the screen")
+    func panelsStayClearInTheTestHost() {
+        for kind in [FloatingPanel.Kind.hud, .overlay] {
+            let panel = FloatingPanel(kind: kind, contentRect: NSRect(x: 0, y: 0, width: 100, height: 40))
+            panel.show()
+            #expect(panel.isVisible)
+            #expect(panel.alphaValue == 0)
+            #expect(panel.ignoresMouseEvents)
+            panel.orderOut(nil)
+        }
+    }
+
     @Test("the near-field HUD follows the field, so it can't be dragged; the others can")
     func nearFieldIsFixed() {
         let hud = positioner()
