@@ -237,7 +237,7 @@ extension AppModel {
         dictationHistory.setTranscribing(id, true)
         defer { dictationHistory.setTranscribing(id, false) }
         let language = record.language ?? dictationBaseLanguage()
-        let choice = ModelCatalog.dictationModel(picked: selectedModel, language: language)
+        let choice = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language)
         let options = TranscriptionOptions(
             model: choice.model, language: language, task: .transcribe, initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt
         )

@@ -9,7 +9,7 @@ struct TranscriptionDefaultsPane: View {
         return SettingsForm {
             Section {
                 SettingRow("Default model",
-                           description: "Applies to every new transcription and to dictation. The model picker on the Library page edits this same setting.") {
+                           description: "Applies to every new transcription. Dictation follows it too, unless you pick a model for dictation. The model picker on the Library page edits this same setting.") {
                     ModelPickerView(leaf: "TranscriptionDefaults.Picker.Model")
                 }
                 SettingRow("Default language",

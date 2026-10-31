@@ -4123,13 +4123,13 @@
         }
       }
     },
-    "Applies to every new transcription and to dictation. The model picker on the Library page edits this same setting.": {
+    "Applies to every new transcription. Dictation follows it too, unless you pick a model for dictation. The model picker on the Library page edits this same setting.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vale per ogni nuova trascrizione e per la dettatura. Il selettore del modello nella pagina Libreria modifica questa stessa impostazione."
+            "value": "Vale per ogni nuova trascrizione. Anche la dettatura lo segue, a meno che tu non ne scelga uno apposta. Il selettore del modello nella pagina Libreria modifica questa stessa impostazione."
           }
         }
       }
@@ -8399,13 +8399,13 @@
         }
       }
     },
-    "Dictation uses the model set in Transcription Defaults or on the Library page.": {
+    "Use a faster model for dictation and keep the most accurate one for files. “Same as transcription” follows the default model.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La dettatura usa il modello impostato in Predefiniti trascrizione o nella pagina Libreria."
+            "value": "Usa un modello più veloce per la dettatura e tieni il più accurato per i file. «Come la trascrizione» segue il modello predefinito."
           }
         }
       }
@@ -25129,6 +25129,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Come l'app"
+          }
+        }
+      }
+    },
+    "Same as transcription: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come la trascrizione: %@"
           }
         }
       }

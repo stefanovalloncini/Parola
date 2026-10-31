@@ -135,13 +135,13 @@ struct SettingsPaneNotesTests {
         expectUnder(warning, row: "Auto-detect lists more languages", in: found)
     }
 
-    @Test("Dictation's model warning is part of the Model row, beside Change…")
+    @Test("Dictation's model warning is part of the Model row, beside its picker")
     func dictationModelWarning() throws {
         let model = makeModel()
         let warning = try #require(model.dictationModelWarnings.first)
         let found = elements(DictationPane(), model: model, height: 2400)
-        expectUnder(warning, row: "Dictation uses the model set", in: found)
-        expectRow(note: warning, button: "Dictation.Button.ChangeModel", in: found)
+        expectUnder(warning, row: "Use a faster model for dictation", in: found)
+        expectRow(note: warning, button: "Dictation.Picker.Model", in: found)
     }
 
     @Test("Local Models' error sits under the Storage box, with its Dismiss")

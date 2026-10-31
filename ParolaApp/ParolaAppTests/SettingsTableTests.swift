@@ -35,7 +35,7 @@ struct SettingsTableTests {
         "micHotkeyEnabled", "micHotkeyKeyCode", "micHotkeyModifiers",
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
-        "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
+        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
@@ -105,7 +105,7 @@ struct SettingsTableTests {
         ],
         .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
         .dictation: [
-            "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
+            "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
             "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
@@ -140,7 +140,7 @@ struct SettingsTableTests {
     private static let resetKeysThatDiffer: [SettingsPaneScope: [String]] = [
         .watchedFolders: [],
         .dictation: [
-            "dictationEnabled", "dictationModeRaw", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
+            "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
             "dictationCleanupPromptID", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationPasteDelayMs",
             "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "dictationHUDSpots",
         ],
@@ -168,7 +168,7 @@ struct SettingsTableTests {
         "diarize", "removeHesitations", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
-        "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationKeyCode",
+        "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationModel", "dictationKeyCode",
         "dictationIndicatorStyleRaw",
         "transcriptDisplayMode", "transcriptTextSizeStep", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "appAccentColor",
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 134)
-        #expect(expected.count == 126)
+        #expect(Self.tableKeys.count == 135)
+        #expect(expected.count == 127)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -252,6 +252,7 @@ struct SettingsTableTests {
             "scratchpadHotkeyModifiers": .int(786432),
             "dictationEnabled": .bool(false),
             "dictationModeRaw": .string("pushToTalk"),
+            "dictationModel": .string(""),
             "dictationIndicatorStyleRaw": .string("nearField"),
             "dictationCleanupPromptID": .string(""),
             "dictationPerAppOverridesJSON": .string("{}"),

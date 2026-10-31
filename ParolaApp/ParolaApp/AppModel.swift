@@ -1331,6 +1331,13 @@ final class AppModel {
         }
     }
 
+    var dictationModelRaw: String = SettingKey.dictationModel.defaultString {
+        didSet {
+            defaults.set(dictationModelRaw, for: .dictationModel)
+            if !isReloadingSettings { applyDictationModelChange() }
+        }
+    }
+
     var dictationKeyCode: Int = SettingKey.dictationKeyCode.defaultInt {
         didSet {
             guard oldValue != dictationKeyCode else { return }
@@ -1412,6 +1419,7 @@ final class AppModel {
     private func readPersistedSettings() {
         self.dictationEnabled = defaults.bool(.dictationEnabled)
         self.dictationModeRaw = defaults.string(.dictationModeRaw)
+        self.dictationModelRaw = defaults.string(.dictationModel)
         self.dictationKeyCode = defaults.int(.dictationKeyCode)
         self.dictationKeyModifiers = defaults.int(.dictationKeyModifiers)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)

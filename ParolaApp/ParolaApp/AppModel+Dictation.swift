@@ -243,6 +243,11 @@ extension AppModel {
         startDictation()
     }
 
+    /// The model picked for dictation, else the transcription model; the Parakeet language swap comes after, in `ModelCatalog.dictationModel`.
+    var dictationPickedModel: String {
+        dictationModelRaw.isEmpty ? selectedModel : dictationModelRaw
+    }
+
     func applyDictationModelChange() {
         guard dictationEnabled, dictationController.isRunning else { return }
         prewarmDictationModel()
@@ -281,7 +286,7 @@ extension AppModel {
     }
 
     func dictationModelToRelease() -> String {
-        lastDictationModel ?? dictationController.configuration?.pipeline.modelName ?? selectedModel
+        lastDictationModel ?? dictationController.configuration?.pipeline.modelName ?? dictationPickedModel
     }
 
     /// Unlike a restart's stop, this drops a final still on its way: nothing is pasted once dictation is off.
@@ -327,12 +332,7 @@ extension AppModel {
     /// doesn't lose speech to the model load. Gated to real launches: test runs wire no hotkey.
     func prewarmDictationModel() {
         let residency = modelResidency
-        guard let name = AppModel.streamingPrewarmCandidate(
-            model: selectedModel,
-            language: selectedLanguage,
-            useStreaming: useStreaming,
-            isInstalled: { residency.isInstalled($0) }
-        ) else {
+        guard let name = dictationPrewarmCandidate() else {
             let epoch = residency.warmEpoch
             dictationController.afterTeardown { await residency.releaseStreamingModels(ifUnchangedSince: epoch) }
             return
@@ -340,8 +340,18 @@ extension AppModel {
         modelResidency.requestWarm(name, start: activeSideEffects.contains(.dictationHotkey))
     }
 
-    /// Non-blocking advisories for the Dictation pane: dictation follows the selected
-    /// model, and some choices degrade it (English-only, no streaming, not installed).
+    func dictationPrewarmCandidate() -> String? {
+        let residency = modelResidency
+        return AppModel.streamingPrewarmCandidate(
+            model: dictationPickedModel,
+            language: selectedLanguage,
+            useStreaming: useStreaming,
+            isInstalled: { residency.isInstalled($0) }
+        )
+    }
+
+    /// Non-blocking advisories for the Dictation pane: some choices of dictation model degrade it
+    /// (English-only, no streaming, not installed).
     nonisolated static func dictationModelWarnings(
         model: String,
         useStreaming: Bool,
@@ -376,14 +386,14 @@ extension AppModel {
     }
 
     var dictationModelWarnings: [String] {
-        let installed = availableModels.first(where: { $0.name == selectedModel })?.isInstalled ?? false
+        let installed = availableModels.first(where: { $0.name == dictationPickedModel })?.isInstalled ?? false
         return AppModel.dictationModelWarnings(
-            model: selectedModel,
+            model: dictationPickedModel,
             useStreaming: useStreaming,
             language: selectedLanguage,
             isInstalled: installed,
             whisperFallbackInstalled: ModelCatalog.dictationModel(
-                picked: selectedModel, language: selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
+                picked: dictationPickedModel, language: selectedLanguage, isInstalled: { [modelResidency] in modelResidency.isInstalled($0) }
             ).replacedParakeet
         )
     }
@@ -457,7 +467,7 @@ extension AppModel {
         let workflows = dictationWorkflows()
         let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
         return DictationPipelineConfiguration(
-            modelName: selectedModel,
+            modelName: dictationPickedModel,
             language: selectedLanguage,
             initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
             deviceUID: preferredInputDeviceUID,

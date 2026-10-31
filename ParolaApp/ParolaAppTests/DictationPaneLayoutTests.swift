@@ -77,16 +77,6 @@ struct DictationPaneLayoutTests {
         #expect(mode.isEnabled)
     }
 
-    @Test("Change… beside the model opens Transcription Defaults")
-    func changeModelOpensTranscriptionDefaults() {
-        let model = makeModel(enabled: true)
-        model.settingsPane = SettingsRoute.dictation.rawValue
-        let hosted = host(model)
-        defer { hosted.close() }
-        #expect(HostedAccessibility.press(endingWith: "Dictation.Button.ChangeModel", in: hosted.host))
-        #expect(model.settingsPane == SettingsRoute.transcriptionDefaults.rawValue)
-    }
-
     @Test("the pane doesn't repeat the Accessibility row in a helper")
     func noAccessibilityHelper() {
         let model = makeModel(enabled: false)

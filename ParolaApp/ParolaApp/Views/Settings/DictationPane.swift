@@ -59,26 +59,7 @@ struct DictationPane: View {
                 .frame(width: 200, alignment: .trailing)
                 .axLeaf("Dictation.Picker.Mode")
             }
-            LabeledContent {
-                HStack(spacing: 8) {
-                    Text(AppModel.modelLabel(model.selectedModel))
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .axLeaf("Dictation.Label.Model")
-                    Button("Change…") {
-                        model.settingsPane = SettingsRoute.transcriptionDefaults.rawValue
-                    }
-                    .axLeaf("Dictation.Button.ChangeModel")
-                }
-            } label: {
-                Text("Model")
-                Text("Dictation uses the model set in Transcription Defaults or on the Library page.")
-                ForEach(model.dictationModelWarnings, id: \.self) { warning in
-                    SettingsWarning(warning)
-                        .font(.subheadline)
-                        .axLeaf("Dictation.Label.ModelWarning")
-                }
-            }
+            DictationModelRow()
             SettingRow("Use the keyboard's language",
                        description: "Dictation uses the language of the keyboard layout you're typing with. A language set for the app or website still wins.") {
                 Toggle("", isOn: $model.dictationMatchesKeyboardLanguage).labelsHidden()

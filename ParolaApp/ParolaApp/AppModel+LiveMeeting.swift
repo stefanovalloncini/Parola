@@ -243,7 +243,7 @@ extension AppModel {
     }
 
     private func dictationUsesModel(_ id: String) -> Bool {
-        dictationEnabled && ModelCatalog.dictationModel(picked: selectedModel, language: selectedLanguage).model == id
+        dictationEnabled && ModelCatalog.dictationModel(picked: dictationPickedModel, language: selectedLanguage).model == id
     }
 
     /// A Whisper live model is dropped once the session ends, since the full pass loads its own copy; dictation and Live Captions keep theirs.

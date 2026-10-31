@@ -50,6 +50,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case scratchpadHotkeyModifiers
     case dictationEnabled
     case dictationModeRaw
+    case dictationModel
     case dictationKeyCode
     case dictationKeyModifiers
     case dictationIndicatorStyleRaw
@@ -274,6 +275,7 @@ extension SettingKey {
         case .scratchpadHotkeyModifiers: .int(786432, .pane(.shortcuts))
         case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.dictationEnabled = try $1.settingBool() }
         case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
+        case .dictationModel: .string("", .pane(.dictation)) { $0.dictationModelRaw = try $1.settingString() }
         case .dictationKeyCode: .int(54, .pane(.dictation, also: .shortcuts)) { model, value in
             let code = try value.settingInt()
             guard (0...Int(UInt16.max)).contains(code) else {
