@@ -65,6 +65,24 @@ struct CardMetadataServiceTests {
         #expect(CardMetadata.sanitizedSummary(String(repeating: "x", count: 200)).count == 160)
     }
 
+    @Test("reads a JSON reply, fenced or not, and a fenced two-line reply")
+    func readsJSONReply() {
+        let expected = CardMetadata(title: "Riunione fornitori", summary: "Distinta base e ordini al magazzino per i sensori.")
+        let plain = #"{"title": "Riunione fornitori", "summary": "Distinta base e ordini al magazzino per i sensori."}"#
+        #expect(CardMetadataService.parse(plain) == expected)
+        #expect(CardMetadataService.parse("```json\n{\n  \"Title\": \"Riunione fornitori\",\n  \"Summary\": \"Distinta base e ordini al magazzino per i sensori.\"\n}\n```") == expected)
+        #expect(CardMetadataService.parse("```\nRiunione fornitori\nDistinta base e ordini al magazzino per i sensori.\n```") == expected)
+    }
+
+    @Test("a reply with stray braces and fences keeps its words, and one that is only code stores nothing")
+    func stripsCodeFromBrokenReplies() {
+        let broken = CardMetadataService.parse("Gratitude\nThe recording is about expressing gratitude.}}```json: {")
+        #expect(broken == CardMetadata(title: "Gratitude", summary: "The recording is about expressing gratitude."))
+        #expect(CardMetadata.sanitizedSummary("The recording is about expressing gratitude.}}```json: {") == "The recording is about expressing gratitude.")
+        #expect(CardMetadataService.parse("}}```json: {") == CardMetadata(title: "", summary: ""))
+        #expect(CardMetadataService.parse(#"{"title": "Riunione", "summ"#) == CardMetadata(title: "", summary: ""))
+    }
+
     @Test("textInstructions folds in custom title and summary overrides, and falls back to the defaults when absent")
     func textInstructionsUsesOverrides() {
         let custom = CardMetadataService.textInstructions(

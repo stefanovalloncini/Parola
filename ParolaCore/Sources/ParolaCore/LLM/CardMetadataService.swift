@@ -14,17 +14,30 @@ public struct CardMetadata: Sendable, Equatable {
     }
 
     public static func sanitizedTitle(_ raw: String) -> String {
-        var title = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let newline = title.firstIndex(of: "\n") { title = String(title[..<newline]) }
-        title = title.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”.,;: "))
+        guard let line = firstPlainLine(of: raw) else { return "" }
+        let title = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”.,;: "))
         return String(title.prefix(80))
     }
 
     public static func sanitizedSummary(_ raw: String) -> String {
-        var summary = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let newline = summary.firstIndex(of: "\n") { summary = String(summary[..<newline]) }
-        summary = summary.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“” "))
+        guard let line = firstPlainLine(of: raw) else { return "" }
+        let summary = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“” "))
         return String(summary.prefix(160))
+    }
+
+    /// The non-empty lines of `raw` once code fences, braces and backticks are gone.
+    static func plainLines(_ raw: String) -> [String] {
+        let withoutFences = raw.replacingOccurrences(of: "```[A-Za-z]*", with: "", options: .regularExpression)
+        let withoutMarks = String(withoutFences.unicodeScalars.filter { !"{}`".unicodeScalars.contains($0) })
+        return withoutMarks
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ":,; \t")) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func firstPlainLine(of raw: String) -> String? {
+        guard let line = plainLines(raw).first, line.range(of: #"^"[^"]*"\s*:"#, options: .regularExpression) == nil else { return nil }
+        return line
     }
 }
 
@@ -78,10 +91,26 @@ public enum CardMetadataService {
     }
 
     static func parse(_ reply: String) -> CardMetadata {
-        let lines = reply.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let title = CardMetadata.sanitizedTitle(lines.first ?? "")
-        let summary = CardMetadata.sanitizedSummary(lines.dropFirst().first ?? "")
-        return CardMetadata(title: title, summary: summary)
+        if let fields = jsonFields(in: reply) {
+            return CardMetadata(
+                title: CardMetadata.sanitizedTitle(fields["title"] ?? ""),
+                summary: CardMetadata.sanitizedSummary(fields["summary"] ?? "")
+            )
+        }
+        let lines = CardMetadata.plainLines(reply)
+        return CardMetadata(
+            title: CardMetadata.sanitizedTitle(lines.first ?? ""),
+            summary: CardMetadata.sanitizedSummary(lines.dropFirst().first ?? "")
+        )
+    }
+
+    private static func jsonFields(in reply: String) -> [String: String]? {
+        guard let open = reply.firstIndex(of: "{"), let close = reply.lastIndex(of: "}"), open < close,
+              let object = try? JSONSerialization.jsonObject(with: Data(reply[open...close].utf8)) as? [String: Any]
+        else { return nil }
+        return object.reduce(into: [:]) { fields, pair in
+            if let text = pair.value as? String { fields[pair.key.lowercased()] = text }
+        }
     }
 
     static func textInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
