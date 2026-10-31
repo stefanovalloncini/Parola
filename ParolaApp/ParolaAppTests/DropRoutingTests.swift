@@ -588,6 +588,20 @@ struct DropRoutingTests {
         #expect(model.pendingOpenedFiles.isEmpty)
     }
 
+    @Test("the app delegate hands opened files to the collector and parola links to the link handler")
+    func delegateRoutesOpenedURLs() throws {
+        let model = makeModel()
+        #expect(!model.introduction.isDeferred)
+
+        AppDelegate.receive([try #require(URL(string: "parola://open?entry=missing"))], in: model)
+        #expect(model.introduction.isDeferred)
+        #expect(model.pendingOpenedFiles.isEmpty)
+
+        AppDelegate.receive([Self.media("one.wav"), Self.media("two.wav")], in: model)
+        #expect(model.pendingOpenedFiles.map(\.lastPathComponent) == ["one.wav", "two.wav"])
+        model.openedFilesFlushTask?.cancel()
+    }
+
     @Test("the Services pasteboard yields every file, not just the first")
     func servicesReadsEveryFile() {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("DropRoutingTests-\(UUID().uuidString)"))

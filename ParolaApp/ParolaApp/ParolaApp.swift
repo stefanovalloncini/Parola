@@ -13,6 +13,10 @@ private func applyAppAppearance(_ theme: String) {
     NSApp.appearance = appearance
 }
 
+func parolaLinkHost(_ url: URL) -> String {
+    (url.host ?? url.path.split(separator: "/").first.map(String.init) ?? "").lowercased()
+}
+
 @MainActor
 func handleParolaOpen(_ url: URL, model: AppModel) {
     model.introduction.defer()
@@ -21,7 +25,7 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
         return
     }
     guard url.scheme?.lowercased() == "parola" else { return }
-    let host = (url.host ?? url.path.split(separator: "/").first.map(String.init) ?? "").lowercased()
+    let host = parolaLinkHost(url)
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
         .queryItems?
         .reduce(into: [String: String]()) { dict, item in
@@ -107,13 +111,14 @@ struct ParolaApp: App {
                 .onChange(of: model.appTheme) { _, newValue in
                     applyAppAppearance(newValue)
                 }
-                .onOpenURL { url in handleParolaOpen(url, model: model) }
         }
         // .hiddenTitleBar draws no scroll edge effect under the toolbar; ContentView removes the title instead.
         .windowStyle(.automatic)
         .windowToolbarStyle(.unified(showsTitle: false))
         .windowResizability(.contentSize)
         .defaultSize(width: 1180, height: 760)
+        // AppDelegate takes every opened file and link; a scene that matched one would open a window of its own.
+        .handlesExternalEvents(matching: [])
         .commands {
             CommandGroup(replacing: .appInfo) {
                 AppInfoWindowCommands()
@@ -187,6 +192,7 @@ struct ParolaApp: App {
                 .bindsMainWindowOpening(to: model)
         }
         .defaultSize(width: 900, height: 640)
+        .handlesExternalEvents(matching: [])
 
         Window("About Parola", id: AboutWindowScene.id) {
             AboutWindow()
@@ -197,6 +203,7 @@ struct ParolaApp: App {
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .commandsRemoved()
+        .handlesExternalEvents(matching: [])
 
         Window("Acknowledgements", id: AcknowledgementsWindowScene.id) {
             AcknowledgementsWindow()
@@ -207,6 +214,7 @@ struct ParolaApp: App {
         .defaultSize(width: 620, height: 640)
         .restorationBehavior(.disabled)
         .commandsRemoved()
+        .handlesExternalEvents(matching: [])
 
         Window("Keyboard Shortcuts", id: ShortcutsWindowScene.id) {
             ShortcutsWindow()
@@ -217,6 +225,7 @@ struct ParolaApp: App {
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .commandsRemoved()
+        .handlesExternalEvents(matching: [])
 
         Window("Mini Player", id: "mini-player") {
             MiniPlayerWindow()
@@ -236,6 +245,7 @@ struct ParolaApp: App {
                 size: size
             )
         }
+        .handlesExternalEvents(matching: [])
     }
 }
 

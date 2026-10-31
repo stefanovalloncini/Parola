@@ -130,6 +130,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Open With, a Dock drop and `open -a` land here, before any window exists on a cold launch; the launch model stands in until one binds.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let model = model ?? Self.launchModel else { return }
+        Self.receive(urls, in: model)
+    }
+
+    static func receive(_ urls: [URL], in model: AppModel) {
+        for url in urls { handleParolaOpen(url, model: model) }
+        guard !urls.allSatisfy(Self.isDictationLink) else { return }
+        model.bringMainWindowForward(activate: {})
+    }
+
+    private static func isDictationLink(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "parola" && ["dictate", "stop"].contains(parolaLinkHost(url))
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let model = AppDelegate.launchModel {
             bind(model: model)
