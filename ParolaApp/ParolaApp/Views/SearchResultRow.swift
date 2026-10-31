@@ -14,6 +14,7 @@ struct SearchResultRow: View {
     var showsTimestamp: Bool = true
     /// The list's own hover and "…" slot, as a browse row has, so date and duration sit on the same columns on both pages.
     var hovered: Bool?
+    var hidesDivider = false
     var titleAccessory: AnyView?
     var titleQuery: String?
     var openHit: (LibrarySearchHit) -> Void = { _ in }
@@ -29,6 +30,7 @@ struct SearchResultRow: View {
             hovered: hovered,
             titleAccessory: titleAccessory,
             titleQuery: titleQuery,
+            hidesDivider: hidesDivider,
             accessory: { accessory },
             trailingActions: { EmptyView() }
         )

@@ -43,6 +43,8 @@ enum EntryRowMetrics {
     static let durationWidth: CGFloat = 70
     /// What each detail line past the first adds to a result's height: the line and its 3 pt gap.
     static let detailLineStep: CGFloat = 20
+    /// How far a list's own selection reaches past a row's cell on each side.
+    static let selectionBleed: CGFloat = 6
 }
 
 /// The tinted square a row or a job leads with.
@@ -157,6 +159,8 @@ struct EntryRow<Accessory: View, Actions: View>: View {
     var titleAccessory: AnyView?
     var showsPin = true
     var titleQuery: String?
+    /// Set when the row under this one is selected, so its hairline doesn't sit on the selection's top edge.
+    var hidesDivider = false
     let accessory: Accessory
     let trailingActions: Actions
 
@@ -176,6 +180,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         titleAccessory: AnyView? = nil,
         showsPin: Bool = true,
         titleQuery: String? = nil,
+        hidesDivider: Bool = false,
         @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder trailingActions: () -> Actions
     ) {
@@ -188,6 +193,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
         self.titleAccessory = titleAccessory
         self.showsPin = showsPin
         self.titleQuery = titleQuery
+        self.hidesDivider = hidesDivider
         self.accessory = accessory()
         self.trailingActions = trailingActions()
     }
@@ -288,7 +294,7 @@ struct EntryRow<Accessory: View, Actions: View>: View {
                 .padding(.horizontal, DS.Spacing.small)
                 .overlay(alignment: .bottom) {
                     Rectangle()
-                        .fill(DS.Palette.divider.opacity(isSelected || isHighlighted ? 0 : 1))
+                        .fill(DS.Palette.divider.opacity(isSelected || isHighlighted || hidesDivider ? 0 : 1))
                         .frame(height: 1 / displayScale)
                         .padding(.leading, DS.Spacing.small + EntryRowMetrics.rowTextInset)
                         .padding(.trailing, DS.Spacing.small)

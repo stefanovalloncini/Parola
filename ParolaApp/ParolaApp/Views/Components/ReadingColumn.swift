@@ -16,13 +16,14 @@ extension EntryRowMetrics {
 
 /// Keeps a list's rows to a centred reading column. The scroll view stays full width, so a pointer in the margins still scrolls.
 private struct ReadingColumn: ViewModifier {
+    let extraInset: CGFloat
     @State private var paneWidth: CGFloat = 0
     @State private var relayouts = 0
 
     /// A List that loses its side margins keeps the width it had with them and overflows the pane; a new identity makes it lay out again.
     func body(content: Content) -> some View {
         content
-            .safeAreaPadding(.horizontal, EntryRowMetrics.columnMargin(paneWidth: paneWidth))
+            .safeAreaPadding(.horizontal, EntryRowMetrics.columnMargin(paneWidth: paneWidth) + extraInset)
             .transaction(value: paneWidth) { $0.animation = nil }
             .id(relayouts)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -48,8 +49,9 @@ private struct ReadingColumnMargins: ViewModifier {
 }
 
 extension View {
-    func readingColumn() -> some View {
-        modifier(ReadingColumn())
+    /// `extraInset` narrows the table itself, for a list whose rows reach back out by the same amount.
+    func readingColumn(extraInset: CGFloat = 0) -> some View {
+        modifier(ReadingColumn(extraInset: extraInset))
     }
 
     func readingColumnMargins() -> some View {

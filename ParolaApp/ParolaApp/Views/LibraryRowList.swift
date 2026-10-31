@@ -184,18 +184,25 @@ struct LibraryRowList<Top: View>: View {
 
     /// List(.inset) indents its rows by 16 pt of its own; this lands a title on the 24 pt gutter.
     private static var titleInsets: EdgeInsets {
-        EdgeInsets(top: 0, leading: DS.Spacing.small, bottom: 0, trailing: DS.Spacing.small)
+        let side = DS.Spacing.small - EntryRowMetrics.selectionBleed
+        return EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side)
+    }
+
+    /// The table is narrowed by the selection's bleed, and a row reaches back out by it, so the selection ends where the row's cell does.
+    private static var rowInsets: EdgeInsets {
+        EdgeInsets(top: 0, leading: -EntryRowMetrics.selectionBleed, bottom: 0, trailing: -EntryRowMetrics.selectionBleed)
     }
 
     /// The page title is gone once the list has moved about as far as the title is tall.
     private static var titleScrollThreshold: CGFloat { 56 }
 
     private func rows(of section: LibraryListSection) -> some View {
-        ForEach(section.rows) { row in
+        ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
             LibraryListRow(
                 row: row,
                 detail: detail,
                 isSelected: selection.contains(row.id),
+                nextIsSelected: section.rows.indices.contains(index + 1) && selection.contains(section.rows[index + 1].id),
                 rename: rename,
                 delete: delete,
                 menuEntries: menuEntries
@@ -203,7 +210,7 @@ struct LibraryRowList<Top: View>: View {
             .equatable()
             .onAppear { rowAppeared?(row.id) }
             // On the element, not in the row's body: behind `.equatable()` the list doesn't read them.
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(Self.rowInsets)
             .listRowSeparator(.hidden)
         }
     }
@@ -264,7 +271,7 @@ struct LibraryRowList<Top: View>: View {
         } action: { _, scrolledAway in
             titleScrolledAway?.wrappedValue = scrolledAway
         }
-        .readingColumn()
+        .readingColumn(extraInset: EntryRowMetrics.selectionBleed)
         .headerBandSource(isActive: drivesBand)
         .tint(DS.Color.accentFill)
         .focused(focus, equals: focusKey)
@@ -398,7 +405,7 @@ struct LibraryGroupHeader: View {
         SectionCaption(Text(verbatim: title))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, DS.Spacing.large)
-            .padding(.leading, DS.Spacing.small)
+            .padding(.leading, DS.Spacing.small - EntryRowMetrics.selectionBleed)
             .background(DS.Palette.page)
     }
 }
@@ -415,6 +422,7 @@ struct LibraryListRow: View, Equatable {
     let row: LibraryRowDisplay
     let detail: Detail
     let isSelected: Bool
+    var nextIsSelected = false
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
     let menuEntries: (LibraryEntry) -> [LibraryEntry]
@@ -422,7 +430,7 @@ struct LibraryListRow: View, Equatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated static func == (lhs: LibraryListRow, rhs: LibraryListRow) -> Bool {
-        lhs.row == rhs.row && lhs.detail == rhs.detail && lhs.isSelected == rhs.isSelected
+        lhs.row == rhs.row && lhs.detail == rhs.detail && lhs.isSelected == rhs.isSelected && lhs.nextIsSelected == rhs.nextIsSelected
     }
 
     var body: some View {
@@ -463,6 +471,7 @@ struct LibraryListRow: View, Equatable {
                 display: row, detail: .excerpt(row.excerpt), isSelected: isSelected, hovered: isHovered,
                 titleAccessory: AnyView(menuSlot),
                 showsPin: false,
+                hidesDivider: nextIsSelected,
                 accessory: { EmptyView() },
                 trailingActions: { EmptyView() }
             )
@@ -477,6 +486,7 @@ struct LibraryListRow: View, Equatable {
                 isSelected: isSelected,
                 showsTimestamp: showsTimestamp,
                 hovered: isHovered,
+                hidesDivider: nextIsSelected,
                 titleAccessory: AnyView(menuSlot),
                 titleQuery: query,
                 openHit: { hit in
