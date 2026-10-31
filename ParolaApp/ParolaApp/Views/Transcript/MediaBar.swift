@@ -8,6 +8,10 @@ enum PlaybackSpeed {
     static func label(_ value: Double) -> String {
         value == value.rounded() ? "\(Int(value))×" : "\(value)×"
     }
+
+    static func step(from rate: Double, faster: Bool) -> Double? {
+        faster ? all.first { $0 > rate + 0.001 } : all.last { $0 < rate - 0.001 }
+    }
 }
 
 /// One skip step wherever a transport shows, the same the Playback menu and ⌘←/⌘→ take.

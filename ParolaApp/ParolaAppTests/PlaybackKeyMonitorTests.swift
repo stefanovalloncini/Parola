@@ -30,6 +30,32 @@ struct PlaybackKeyMonitorTests {
         #expect(skipForward == .skipForward)
     }
 
+    @Test("greater-than speeds up and less-than slows down, by what the key types, with or without Shift")
+    func angleBracketsChangeTheSpeed() {
+        func action(_ characters: String, _ modifiers: NSEvent.ModifierFlags, typing: Bool = false, player: Bool = true) -> PlaybackKeyAction? {
+            PlaybackKeyMonitor.action(
+                keyCode: 47, modifiers: modifiers, textInputActive: typing, hasPlayer: player, characters: characters
+            )
+        }
+        #expect(action(">", [.shift]) == .fasterPlayback)
+        #expect(action("<", [.shift]) == .slowerPlayback)
+        #expect(action("<", []) == .slowerPlayback)
+        #expect(action(">", [.command]) == nil)
+        #expect(action(">", [], typing: true) == nil)
+        #expect(action("<", [], typing: true) == nil)
+        #expect(action(">", [.shift], player: false) == nil)
+        #expect(PlaybackKeyMonitor.isMenuKey(keyCode: 47, modifiers: [.shift], characters: ">"))
+        #expect(!PlaybackKeyMonitor.isMenuKey(keyCode: 47, modifiers: [], characters: "."))
+    }
+
+    @Test("on the Stage the speed keys leave the hidden transcript's player alone")
+    func speedKeysStayOffTheStage() {
+        let action = PlaybackKeyMonitor.action(
+            keyCode: 47, modifiers: [.shift], textInputActive: false, hasPlayer: true, stageShowsTake: true, characters: ">"
+        )
+        #expect(action == nil)
+    }
+
     @Test("Plain arrows and modified space are ignored")
     func plainArrowsAndModifiedSpaceIgnored() {
         let plainLeft = PlaybackKeyMonitor.action(keyCode: 123, modifiers: [], textInputActive: false, hasPlayer: true)

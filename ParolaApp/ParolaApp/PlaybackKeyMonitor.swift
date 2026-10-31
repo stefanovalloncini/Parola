@@ -4,6 +4,8 @@ enum PlaybackKeyAction: Equatable {
     case togglePlayPause
     case skipBack
     case skipForward
+    case fasterPlayback
+    case slowerPlayback
     case toggleTakePause
     case toggleReading
     case previousSentence
@@ -25,7 +27,8 @@ final class PlaybackKeyMonitor {
         stageShowsTake: Bool = false,
         isRepeat: Bool = false,
         focusedControlTakesSpace: Bool = false,
-        readingOwnsKeys: Bool = false
+        readingOwnsKeys: Bool = false,
+        characters: String? = nil
     ) -> PlaybackKeyAction? {
         guard !textInputActive else { return nil }
         let relevant = modifiers.intersection([.command, .option, .control, .shift])
@@ -43,10 +46,21 @@ final class PlaybackKeyMonitor {
             }
         }
         guard hasPlayer else { return nil }
+        if !stageShowsTake, let speed = speedAction(characters: characters, modifiers: relevant) { return speed }
         switch (keyCode, relevant) {
         case (49, []): return .togglePlayPause
         case (123, [.command]): return .skipBack
         case (124, [.command]): return .skipForward
+        default: return nil
+        }
+    }
+
+    /// `<` and `>` by what they type, since the keys that make them differ between layouts.
+    nonisolated private static func speedAction(characters: String?, modifiers: NSEvent.ModifierFlags) -> PlaybackKeyAction? {
+        guard modifiers.subtracting(.shift).isEmpty else { return nil }
+        switch characters {
+        case ">": return .fasterPlayback
+        case "<": return .slowerPlayback
         default: return nil
         }
     }
@@ -56,6 +70,7 @@ final class PlaybackKeyMonitor {
         keyCode: UInt16,
         modifiers: NSEvent.ModifierFlags,
         isRepeat: Bool = false,
+        characters: String? = nil,
         firstResponder: NSResponder?,
         inMainWindow: Bool,
         model: AppModel
@@ -68,12 +83,15 @@ final class PlaybackKeyMonitor {
             stageShowsTake: inMainWindow && stageShowsTake(model),
             isRepeat: isRepeat,
             focusedControlTakesSpace: takesSpace(firstResponder),
-            readingOwnsKeys: model.readAloud.readingOwnsKeys
+            readingOwnsKeys: model.readAloud.readingOwnsKeys,
+            characters: characters
         ) else { return false }
         switch action {
         case .togglePlayPause: model.keyWindowPlayback.togglePlayPause()
         case .skipBack: model.keyWindowPlayback.skip(by: PlaybackSkip.back.seconds)
         case .skipForward: model.keyWindowPlayback.skip(by: PlaybackSkip.forward.seconds)
+        case .fasterPlayback: model.keyWindowPlayback.stepRate(faster: true)
+        case .slowerPlayback: model.keyWindowPlayback.stepRate(faster: false)
         case .toggleTakePause: StageControls.togglePause(model)
         case .toggleReading: Task { await model.toggleReading() }
         case .previousSentence: Task { await model.skipReading(by: -1) }
@@ -83,9 +101,11 @@ final class PlaybackKeyMonitor {
         return true
     }
 
-    /// The keys the Playback menu shows; the monitor owns them, so the menu's key equivalents never fire.
-    nonisolated static func isMenuKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
-        switch (keyCode, modifiers.intersection([.command, .option, .control, .shift])) {
+    /// The keys the Playback menu shows, Space, ⌘←, ⌘→, `<` and `>`; the monitor owns them, so the menu's key equivalents never fire.
+    nonisolated static func isMenuKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags, characters: String? = nil) -> Bool {
+        let relevant = modifiers.intersection([.command, .option, .control, .shift])
+        if speedAction(characters: characters, modifiers: relevant) != nil { return true }
+        switch (keyCode, relevant) {
         case (49, []), (123, [.command]), (124, [.command]): return true
         default: return false
         }
@@ -97,12 +117,13 @@ final class PlaybackKeyMonitor {
             keyCode: event.keyCode,
             modifiers: event.modifierFlags,
             isRepeat: event.isARepeat,
+            characters: event.characters,
             firstResponder: window?.firstResponder,
             inMainWindow: window != nil && window === model.mainWindow,
             model: model
         )
         if used { return nil }
-        guard let window, isMenuKey(keyCode: event.keyCode, modifiers: event.modifierFlags) else {
+        guard let window, isMenuKey(keyCode: event.keyCode, modifiers: event.modifierFlags, characters: event.characters) else {
             return event
         }
         window.sendEvent(event)

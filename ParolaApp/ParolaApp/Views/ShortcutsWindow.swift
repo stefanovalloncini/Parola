@@ -101,6 +101,8 @@ struct ShortcutCatalog {
                 Entry(label: text("Play / Pause"),               keys: space),
                 Entry(label: text("Skip Back 5 Seconds"),        keys: "⌘ ←"),
                 Entry(label: text("Skip Forward 5 Seconds"),     keys: "⌘ →"),
+                Entry(label: text("Faster"),                     keys: ">"),
+                Entry(label: text("Slower"),                     keys: "<"),
                 Entry(label: text("Show Mini Player"),           keys: "⌘ ⌥ M"),
                 Entry(label: text("Read Aloud"),                 keys: "⌘ ⌥ R"),
             ]),

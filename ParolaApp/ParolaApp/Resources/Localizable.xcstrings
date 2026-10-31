@@ -9420,6 +9420,17 @@
         }
       }
     },
+    "Faster": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più veloce"
+          }
+        }
+      }
+    },
     "Fastest run": {
       "extractionState": "manual",
       "localizations": {
@@ -19041,6 +19052,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ardesia"
+          }
+        }
+      }
+    },
+    "Slower": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più lento"
           }
         }
       }

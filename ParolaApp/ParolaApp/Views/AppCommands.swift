@@ -358,6 +358,14 @@ struct PlaybackCommands: View {
         }
         .disabled(playback.player == nil)
         .axLeaf("Menu.Playback.Speed")
+        Button("Faster") { playback.stepRate(faster: true) }
+            .keyboardShortcut(">", modifiers: [])
+            .disabled(playback.player == nil || PlaybackSpeed.step(from: playback.rate, faster: true) == nil)
+            .axLeaf("Menu.Playback.Faster")
+        Button("Slower") { playback.stepRate(faster: false) }
+            .keyboardShortcut("<", modifiers: [])
+            .disabled(playback.player == nil || PlaybackSpeed.step(from: playback.rate, faster: false) == nil)
+            .axLeaf("Menu.Playback.Slower")
         Toggle("Skip Silences", isOn: $model.skipSilences)
             .disabled(playback.player == nil)
             .axLeaf("Menu.Playback.SkipSilences")

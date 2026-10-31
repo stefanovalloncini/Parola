@@ -50,6 +50,36 @@ struct AppModelPlayerTests {
         #expect(PlaybackSpeed.label(3.0) == "3×")
     }
 
+    @Test("faster and slower walk the speed list in order and stop at its ends")
+    func speedStepsWalkTheList() {
+        var rate = PlaybackSpeed.all[0]
+        var visited = [rate]
+        while let next = PlaybackSpeed.step(from: rate, faster: true) {
+            rate = next
+            visited.append(rate)
+        }
+        #expect(visited == PlaybackSpeed.all)
+        #expect(PlaybackSpeed.step(from: PlaybackSpeed.all.last!, faster: true) == nil)
+        #expect(PlaybackSpeed.step(from: PlaybackSpeed.all.first!, faster: false) == nil)
+        #expect(PlaybackSpeed.step(from: 1.0, faster: false) == 0.75)
+        #expect(PlaybackSpeed.step(from: 1.1, faster: true) == 1.25)
+        #expect(PlaybackSpeed.step(from: 1.1, faster: false) == 1.0)
+    }
+
+    @Test("the speed keys set the rate of the player they act on, and do nothing past the ends")
+    func speedKeysChangeTheRate() {
+        let model = makeModel()
+        model.player = AVPlayer()
+        model.playback.stepRate(faster: true)
+        #expect(model.playback.rate == 1.25)
+        model.playback.stepRate(faster: false)
+        model.playback.stepRate(faster: false)
+        #expect(model.playback.rate == 0.75)
+        model.playback.setRate(PlaybackSpeed.all.last!)
+        model.playback.stepRate(faster: true)
+        #expect(model.playback.rate == PlaybackSpeed.all.last)
+    }
+
     @Test("next and previous segment step from the playing one, and start over from the first")
     func segmentStepsFollowTheTranscript() {
         let model = makeModel()

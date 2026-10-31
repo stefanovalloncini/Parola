@@ -214,6 +214,11 @@ final class TranscriptPlayback {
         onRateChanged?(value)
     }
 
+    func stepRate(faster: Bool) {
+        guard let next = PlaybackSpeed.step(from: rate, faster: faster) else { return }
+        setRate(next)
+    }
+
     /// The owner's own speed setting changed under the window; nothing is reported back.
     func adoptRate(_ value: Double) {
         guard value != rate else { return }
