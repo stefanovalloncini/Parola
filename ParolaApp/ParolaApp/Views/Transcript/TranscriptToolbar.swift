@@ -194,7 +194,7 @@ struct TranscriptFormatItems: View {
             .pickerStyle(.inline)
             .axLeaf("Toolbar.Transcript.Picker.Layout")
             Divider()
-            Toggle(isOn: $model.translationSideBySide) { Label("Show Translations Side by Side", systemImage: "rectangle.split.2x1") }
+            Toggle(isOn: model.translationSideBySideChecked) { Label("Show Translations Side by Side", systemImage: "rectangle.split.2x1") }
                 .disabled(!model.hasTranslation)
                 .axLeaf("Toolbar.Transcript.MenuItem.TranslationSideBySide")
             Picker("Text Size", selection: $model.transcriptTextSizeStep) {

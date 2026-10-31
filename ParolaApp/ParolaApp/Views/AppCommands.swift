@@ -263,7 +263,7 @@ struct ViewCommands: View {
             .disabled(!model.mainTranscriptCommandsEnabled)
             .axLeaf("Menu.View.Segments")
         Divider()
-        Toggle("Show Translations Side by Side", isOn: $model.translationSideBySide)
+        Toggle("Show Translations Side by Side", isOn: model.translationSideBySideChecked)
             .disabled(!model.hasTranslation)
             .axLeaf("Menu.View.TranslationSideBySide")
         Button("Bigger") { model.changeTranscriptTextSize(by: 1) }

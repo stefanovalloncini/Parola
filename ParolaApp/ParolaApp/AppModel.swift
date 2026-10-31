@@ -531,6 +531,10 @@ final class AppModel {
     var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
     var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
     var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
+    /// A menu's check: the stored choice, shown only while a translation exists.
+    var translationSideBySideChecked: Binding<Bool> {
+        Binding(get: { self.hasTranslation && self.translationSideBySide }, set: { self.translationSideBySide = $0 })
+    }
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
     var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
