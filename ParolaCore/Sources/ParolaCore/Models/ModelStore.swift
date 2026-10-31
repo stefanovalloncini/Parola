@@ -202,8 +202,12 @@ public final class ModelStore: Sendable {
             }
             .filter { url in
                 let path = Self.comparablePath(url)
-                return !livePaths.contains { $0 == path || $0.hasPrefix(path + "/") || path.hasPrefix($0 + "/") }
+                return !livePaths.contains { Self.overlap($0, path) }
             }
+    }
+
+    private static func overlap(_ a: String, _ b: String) -> Bool {
+        a == b || a.hasPrefix(b + "/") || b.hasPrefix(a + "/")
     }
 
     /// Lowercased because the default APFS volume ignores case, so two spellings can name one folder.
@@ -735,6 +739,33 @@ public final class ModelStore: Sendable {
         let superseded = catalog.first { $0.id == variant }
             .map { supersededURLs(for: $0.downloadSource, among: catalog) } ?? []
         try remove(superseded, describedBy: variant)
+    }
+
+    /// Clears the earlier copies of a variant once the folder it lives in now has loaded. A live folder, one in `inUse` and anything outside the store stay; a copy that won't delete is logged and left for the Delete button.
+    @discardableResult
+    func reclaimSupersededCopies(of variant: String, keeping inUse: [URL] = []) -> [URL] {
+        guard let entry = ModelCatalog.variant(id: variant), isInstalled(variant) else { return [] }
+        let storePath = Self.comparablePath(modelsDirectory)
+        let busyPaths = inUse.map(Self.comparablePath)
+        var removed: [URL] = []
+        for url in supersededURLs(for: entry.downloadSource) {
+            let path = Self.comparablePath(url)
+            guard path.hasPrefix(storePath + "/"),
+                  !busyPaths.contains(where: { Self.overlap($0, path) }),
+                  FileManager.default.fileExists(atPath: url.path)
+            else { continue }
+            do {
+                try FileManager.default.removeItem(at: url)
+                removed.append(url)
+            } catch {
+                ParolaLog.error(
+                    .models,
+                    "could not remove the earlier copy of \(ModelToken(variant))",
+                    [.error: .error(error)]
+                )
+            }
+        }
+        return removed
     }
 
     private func remove(_ urls: [URL], describedBy variant: String) throws {

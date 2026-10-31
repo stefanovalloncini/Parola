@@ -29,6 +29,8 @@ public actor TranscriptionSession {
     private var lastRunID = 0
     private var transcribeWaiters: [CheckedContinuation<Void, Never>] = []
     private var diarizeStep: DiarizeStep?
+    private var modelsWithEarlierCopiesHandled: Set<String> = []
+    private var earlierCopiesCleanup: Task<Void, Never>?
     private var readabilityProbe: ReadabilityProbe = { FileAudioSource(url: $0).synchronousDuration() }
 
     /// How long the readability probe waits before the file counts as out of reach.
@@ -145,7 +147,7 @@ public actor TranscriptionSession {
         // run no longer owns the slot, and its timers would outlive whatever took it over.
         defer { if activeRun == runID { scheduleIdleUnload() } }
         let activeTranscriber = try await ensureTranscriber(for: engineID, mock: mock)
-        try await activeTranscriber.load(model: modelName)
+        try await load(modelName, on: activeTranscriber, isMock: mock != nil)
         try Task.checkCancellation()
 
         let audioURL = try await source.prepare()
@@ -383,12 +385,33 @@ public actor TranscriptionSession {
             defer { scheduleIdleUnload() }
             let mock = await registry.mock(for: engineID)
             let active = try await ensureTranscriber(for: engineID, mock: mock)
-            try await active.load(model: modelName)
+            try await load(modelName, on: active, isMock: mock != nil)
         } catch {
             ParolaLog.debug(
                 .models, "prewarm failed for \(ModelToken(modelName))", [.error: .error(error)]
             )
         }
+    }
+
+    /// The one place a model loads for a run, so the app, the CLI and MCP all clear the copies it replaced once it works.
+    private func load(_ modelName: String, on active: any Transcriber, isMock: Bool) async throws {
+        try await active.load(model: modelName)
+        guard !isMock,
+              ModelCatalog.variant(id: modelName)?.downloadSource.supersededInstallDirectories.isEmpty == false,
+              modelsWithEarlierCopiesHandled.insert(modelName).inserted
+        else { return }
+        let store = modelStore
+        var inUse = [store.installedURL(for: modelName)]
+        if let loaded = await active.loadedModelName() { inUse.append(store.installedURL(for: loaded)) }
+        let previous = earlierCopiesCleanup
+        earlierCopiesCleanup = Task.detached(priority: .utility) {
+            await previous?.value
+            store.reclaimSupersededCopies(of: modelName, keeping: inUse)
+        }
+    }
+
+    func finishEarlierCopiesCleanup() async {
+        await earlierCopiesCleanup?.value
     }
 
     /// Unloads `name` if it is the loaded model and no run is active or queued.
