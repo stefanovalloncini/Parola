@@ -254,10 +254,13 @@ struct PlaybackProgressView: View {
             duration: playback.durationSeconds,
             chapters: chapters,
             style: style,
-            onScrub: { scrubbingTo = $0 },
+            glide: playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
+            onScrub: { target in
+                scrubbingTo = target
+                playback.scrub(to: target)
+            },
             onCommit: { target in
-                playback.resumeFollowing()
-                playback.seek(to: target, precise: false)
+                playback.finishScrub(at: target)
                 scrubbingTo = nil
             }
         )
@@ -343,12 +346,16 @@ struct ScrubberTrack: View {
         var knob: CGFloat { self == .band ? 14 : 10 }
         var knobLifted: CGFloat { self == .band ? 16 : 10 }
         var knobDragged: CGFloat { self == .band ? 18 : 10 }
+        /// The knob's centre stops this far from each end, so its biggest size stays inside the track.
+        var travelInset: CGFloat { knobDragged / 2 }
     }
 
     let progress: Double
     let duration: Double
     var chapters: [Chapter] = []
     var style: Style = .band
+    /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
+    var glide: Animation?
     let onScrub: (Double) -> Void
     let onCommit: (Double) -> Void
 
@@ -356,6 +363,16 @@ struct ScrubberTrack: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging: Bool = false
     @State private var hoverX: CGFloat?
+
+    static func knobCentre(ratio: Double, width: CGFloat, inset: CGFloat) -> CGFloat {
+        inset + CGFloat(min(max(0, ratio), 1)) * max(0, width - 2 * inset)
+    }
+
+    static func ratio(atX x: CGFloat, width: CGFloat, inset: CGFloat) -> Double {
+        let span = width - 2 * inset
+        guard span > 0 else { return 0 }
+        return Double(min(max(0, (x - inset) / span), 1))
+    }
 
     static func stepped(_ progress: Double, by delta: Double, duration: Double) -> Double {
         min(max(0, progress + delta), duration)
@@ -372,8 +389,9 @@ struct ScrubberTrack: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
+            let inset = style.travelInset
             let ratio = duration > 0 ? min(1, max(0, progress / duration)) : 0
-            let knobX = width * ratio
+            let knobX = Self.knobCentre(ratio: ratio, width: width, inset: inset)
             let isHovering = hoverX != nil
             let lifted = isDragging || isHovering
             let trackHeight = lifted ? style.trackLifted : style.track
@@ -383,10 +401,10 @@ struct ScrubberTrack: View {
             ZStack(alignment: .leading) {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
-                    Capsule().fill(DS.Color.accentFill).frame(width: knobX)
+                    Capsule().fill(DS.Color.accentFill).frame(width: ratio > 0 ? knobX : 0)
                 }
                 .frame(height: trackHeight)
-                .mask { ChapterGapMask(ratios: gapRatios).equatable() }
+                .mask { ChapterGapMask(ratios: gapFractions(width: width, inset: inset)).equatable() }
 
                 Circle()
                     .fill(.white)
@@ -396,6 +414,7 @@ struct ScrubberTrack: View {
                     .offset(x: knobX - knobSide / 2)
                     .opacity(showsKnob ? 1 : 0)
             }
+            .animation(reduceMotion ? nil : glide, value: progress)
             .frame(width: width, height: geo.size.height, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(
@@ -403,13 +422,11 @@ struct ScrubberTrack: View {
                     .onChanged { value in
                         guard duration > 0, width > 0 else { return }
                         isDragging = true
-                        let x = min(max(0, value.location.x), width)
-                        onScrub(Double(x / width) * duration)
+                        onScrub(Self.ratio(atX: value.location.x, width: width, inset: inset) * duration)
                     }
                     .onEnded { value in
                         guard duration > 0, width > 0 else { return }
-                        let x = min(max(0, value.location.x), width)
-                        onCommit(Double(x / width) * duration)
+                        onCommit(Self.ratio(atX: value.location.x, width: width, inset: inset) * duration)
                         isDragging = false
                     }
             )
@@ -421,7 +438,7 @@ struct ScrubberTrack: View {
             }
             .overlay(alignment: .topLeading) {
                 if let x = hoverX, style == .band, duration > 0, width > 0 {
-                    ScrubberBubble(text: bubbleText(at: x, width: width))
+                    ScrubberBubble(text: bubbleText(at: x, width: width, inset: inset))
                         .alignmentGuide(.leading) { d in -min(max(x - d.width / 2, 0), max(0, width - d.width)) }
                         .alignmentGuide(.top) { d in d.height - 2 }
                         .transition(.opacity)
@@ -448,13 +465,14 @@ struct ScrubberTrack: View {
         .onKeyPress(.rightArrow) { step(by: PlaybackSkip.forward.seconds) }
     }
 
-    private var gapRatios: [Double] {
-        guard style == .band, duration > 0 else { return [] }
+    private func gapFractions(width: CGFloat, inset: CGFloat) -> [Double] {
+        guard style == .band, duration > 0, width > 0 else { return [] }
         return chapters.map { $0.start / duration }.filter { $0 > 0.002 && $0 < 0.998 }.sorted()
+            .map { Double(Self.knobCentre(ratio: $0, width: width, inset: inset) / width) }
     }
 
-    private func bubbleText(at x: CGFloat, width: CGFloat) -> String {
-        let time = Double(min(max(0, x / width), 1)) * duration
+    private func bubbleText(at x: CGFloat, width: CGFloat, inset: CGFloat) -> String {
+        let time = Self.ratio(atX: x, width: width, inset: inset) * duration
         let stamp = PlaybackProgressView.format(time)
         guard let title = Self.chapterTitle(at: time, in: chapters) else { return stamp }
         return stamp + " \u{00B7} " + title

@@ -35,6 +35,13 @@ final class TranscriptPlayback {
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
     @ObservationIgnored private var layoutAnchor: (entryID: LibraryEntry.ID?, segmentID: TranscriptSegment.ID)?
+    @ObservationIgnored private var scrubState: Scrub?
+
+    private struct Scrub {
+        var resumes: Bool
+        var inFlight = false
+        var pending: Double?
+    }
 
     /// The row the arrow keys moved to, while its focus ring shows; nil once a click or another focus replaces it.
     @ObservationIgnored var keyFocusedSegmentID: TranscriptSegment.ID? {
@@ -61,10 +68,12 @@ final class TranscriptPlayback {
             let seconds = CMTimeGetSeconds(time)
             MainActor.assumeIsolated { self?.tick(to: seconds) }
         }
-        statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
-            let playing = player.timeControlStatus == .playing
+        statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
-                guard let self, self.isPlaying != playing else { return }
+                // A scrub holds the player still without the transport flipping to Play, and the status is read when this runs, not when it changed.
+                guard let self, self.scrubState == nil else { return }
+                let playing = self.player?.timeControlStatus == .playing
+                guard self.isPlaying != playing else { return }
                 self.isPlaying = playing
             }
         }
@@ -77,6 +86,7 @@ final class TranscriptPlayback {
         statusObserver = nil
         player?.pause()
         player = nil
+        scrubState = nil
         installedURL = nil
         isPlaying = false
     }
@@ -90,7 +100,7 @@ final class TranscriptPlayback {
     }
 
     private func tick(to seconds: Double) {
-        guard seconds.isFinite else { return }
+        guard seconds.isFinite, scrubState == nil else { return }
         currentTime = seconds
         updateCurrentSegment(time: seconds)
         maybeSkipSilence(currentTime: seconds)
@@ -119,11 +129,10 @@ final class TranscriptPlayback {
         player?.rate = Float(rate)
     }
 
-    /// Every seek lands here and ends a reveal first; the scrubber passes `precise: false` for AVPlayer's own tolerance.
+    /// Every seek lands here and ends a reveal first; `precise: false` leaves the landing spot to AVPlayer's own tolerance.
     func seek(to seconds: Double, precise: Bool = true) {
         guard seconds.isFinite else { return }
-        var target = max(0, seconds)
-        if durationSeconds > 0 { target = min(target, durationSeconds) }
+        let target = clamped(seconds)
         pendingRevealSegmentID = nil
         currentTime = target
         updateCurrentSegment(time: target)
@@ -134,6 +143,53 @@ final class TranscriptPlayback {
         } else {
             player.seek(to: time)
         }
+    }
+
+    /// A drag on the scrubber: loose seeks, one at a time, and no sound until `finishScrub`.
+    func scrub(to seconds: Double) {
+        guard let player, seconds.isFinite else { return }
+        if scrubState == nil {
+            scrubState = Scrub(resumes: player.timeControlStatus != .paused)
+            player.pause()
+            resumeFollowing()
+        }
+        let target = clamped(seconds)
+        pendingRevealSegmentID = nil
+        currentTime = target
+        updateCurrentSegment(time: target)
+        scrubState?.pending = target
+        chaseScrub()
+    }
+
+    /// The release, or a keyboard step: lands on the exact time and plays on if it was playing.
+    func finishScrub(at seconds: Double) {
+        let resumes = scrubState?.resumes ?? false
+        scrubState = nil
+        resumeFollowing()
+        seek(to: seconds)
+        if resumes { play() }
+    }
+
+    private func chaseScrub() {
+        guard let player, var state = scrubState, !state.inFlight, let target = state.pending else { return }
+        state.pending = nil
+        state.inFlight = true
+        scrubState = state
+        player.seek(
+            to: CMTime(seconds: target, preferredTimescale: 600),
+            toleranceBefore: .positiveInfinity,
+            toleranceAfter: .positiveInfinity
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.scrubState?.inFlight = false
+                self?.chaseScrub()
+            }
+        }
+    }
+
+    private func clamped(_ seconds: Double) -> Double {
+        let target = max(0, seconds)
+        return durationSeconds > 0 ? min(target, durationSeconds) : target
     }
 
     func seekAndPlay(seconds: Double) {
@@ -299,7 +355,7 @@ final class TranscriptPlayback {
     func selectionScroll(for id: TranscriptSegment.ID, findIsOpen: Bool) -> SelectionScroll {
         guard shouldScrollToCurrentSegment(id) else { return .none }
         if findIsOpen { return .reveal }
-        return player?.timeControlStatus == .playing ? .follow : .none
+        return scrubState != nil || player?.timeControlStatus == .playing ? .follow : .none
     }
 
     func suspendFollowing() {

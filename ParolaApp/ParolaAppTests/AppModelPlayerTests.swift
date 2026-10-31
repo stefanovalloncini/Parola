@@ -80,6 +80,39 @@ struct AppModelPlayerTests {
         #expect(model.playback.rate == PlaybackSpeed.all.last)
     }
 
+    @Test("a drag on the scrubber moves the highlight and the transcript with the knob, and the release ends it")
+    func scrubbingFollowsTheKnob() {
+        let model = makeModel()
+        model.player = AVPlayer()
+        model.playback.durationSeconds = 60
+        model.playback.segments = Self.makeSegments([(0, 0, 10), (1, 12, 20), (2, 30, 40)])
+        #expect(model.playback.selectionScroll(for: 1, findIsOpen: false) == .none)
+
+        model.playback.scrub(to: 33)
+        #expect(model.playback.currentTime == 33)
+        #expect(model.playback.currentSegmentID == 2)
+        #expect(model.playback.selectionScroll(for: 2, findIsOpen: false) == .follow)
+
+        model.playback.scrub(to: 14)
+        #expect(model.playback.currentSegmentID == 1)
+
+        model.playback.finishScrub(at: 14)
+        #expect(model.playback.currentTime == 14)
+        #expect(model.playback.selectionScroll(for: 1, findIsOpen: false) == .none)
+    }
+
+    @Test("the scrubber maps its ends to the start and the end, and a point back to the same time")
+    func scrubberTravelKeepsTheKnobInside() {
+        let width: CGFloat = 400
+        let inset = ScrubberTrack.Style.band.travelInset
+        #expect(ScrubberTrack.knobCentre(ratio: 0, width: width, inset: inset) == inset)
+        #expect(ScrubberTrack.knobCentre(ratio: 1, width: width, inset: inset) == width - inset)
+        #expect(ScrubberTrack.ratio(atX: 0, width: width, inset: inset) == 0)
+        #expect(ScrubberTrack.ratio(atX: width, width: width, inset: inset) == 1)
+        let x = ScrubberTrack.knobCentre(ratio: 0.3, width: width, inset: inset)
+        #expect(abs(ScrubberTrack.ratio(atX: x, width: width, inset: inset) - 0.3) < 1e-9)
+    }
+
     @Test("next and previous segment step from the playing one, and start over from the first")
     func segmentStepsFollowTheTranscript() {
         let model = makeModel()
