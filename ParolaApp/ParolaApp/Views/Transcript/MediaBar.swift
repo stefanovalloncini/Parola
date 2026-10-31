@@ -91,34 +91,42 @@ struct MediaBar: View {
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
     @State private var columnWidth: CGFloat = .infinity
+    @State private var preview = FramePreviewer()
     @AppStorage("mediaBarShowsRemaining", store: DefaultsStore.current) private var showsRemaining = false
 
     static let height = DS.Layout.mediaBand
     static let hidesTimesBelow: CGFloat = 460
     static let hidesSkipsBelow: CGFloat = 380
+    nonisolated static let bandSpace = "mediaBand"
+
+    private var previewSource: URL? {
+        _ = playback.player
+        return model.hasVideo ? playback.installedURL : nil
+    }
 
     var body: some View {
         GlassEffectContainer(spacing: 0) {
             HStack(spacing: 0) {
                 transport
+                PlaybackProgressView(
+                    playback: playback,
+                    scrubbingTo: $scrubbingTo,
+                    chapters: chapters,
+                    bandWidth: columnWidth,
+                    preview: model.hasVideo ? preview : nil
+                )
+                .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
-                    ElapsedTimeLabel(playback: playback, scrubbingTo: scrubbingTo)
-                        .padding(.leading, DS.Spacing.regular)
-                        .padding(.trailing, DS.Spacing.small)
-                }
-                PlaybackProgressView(playback: playback, scrubbingTo: $scrubbingTo, chapters: chapters)
-                    .padding(.leading, columnWidth >= Self.hidesTimesBelow ? 0 : DS.Spacing.regular)
-                    .padding(.trailing, columnWidth >= Self.hidesTimesBelow ? 0 : DS.Spacing.regular)
-                if columnWidth >= Self.hidesTimesBelow {
-                    DurationTimeLabel(playback: playback, showsRemaining: $showsRemaining)
-                        .padding(.leading, DS.Spacing.small)
+                    PlaybackReadout(playback: playback, scrubbingTo: scrubbingTo, showsRemaining: $showsRemaining)
                         .padding(.trailing, DS.Spacing.regular)
                 }
                 options
             }
             .frame(height: 36)
         }
+        .coordinateSpace(.named(Self.bandSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+        .task(id: previewSource) { preview.attach(url: previewSource) }
         .onReadingColumn(hasTranslation: hasTranslation)
         .frame(height: Self.height)
         .background(DS.Palette.band)
@@ -247,13 +255,18 @@ struct PlaybackProgressView: View {
     @Binding var scrubbingTo: Double?
     var chapters: [Chapter] = []
     var style: ScrubberTrack.Style = .band
+    var bandWidth: CGFloat?
+    var preview: FramePreviewer?
 
     var body: some View {
         ScrubberTrack(
             progress: scrubbingTo ?? playback.currentTime,
             duration: playback.durationSeconds,
             chapters: chapters,
+            segments: playback.segments,
             style: style,
+            bandWidth: bandWidth,
+            preview: preview,
             glide: playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
             onScrub: { target in
                 scrubbingTo = target
@@ -280,39 +293,39 @@ struct PlaybackProgressView: View {
     }
 }
 
-/// The playhead's time, left of the track.
-private struct ElapsedTimeLabel: View {
+/// "12:34 / 35:34": the playhead in primary ink, the length in secondary. A click swaps the length for the time left, and a landing take's clock shrinks into it.
+private struct PlaybackReadout: View {
     let playback: TranscriptPlayback
     let scrubbingTo: Double?
-
-    var body: some View {
-        Text(verbatim: PlaybackProgressView.format(scrubbingTo ?? playback.currentTime))
-            .font(DS.Font.secondaryDigits)
-            .foregroundStyle(DS.Color.secondaryText)
-            .frame(minWidth: 40, alignment: .trailing)
-            .accessibilityHidden(true)
-    }
-}
-
-/// The duration, or the time left when clicked; a landing take's clock shrinks into it.
-private struct DurationTimeLabel: View {
-    let playback: TranscriptPlayback
     @Binding var showsRemaining: Bool
 
     var body: some View {
         let total = playback.durationSeconds
-        let text = showsRemaining
-            ? "\u{2212}" + PlaybackProgressView.format(max(0, total - playback.currentTime))
+        let current = scrubbingTo ?? playback.currentTime
+        let length = showsRemaining
+            ? "\u{2212}" + PlaybackProgressView.format(max(0, total - current))
             : PlaybackProgressView.format(total)
-        Text(verbatim: text)
-            .font(DS.Font.secondaryDigits)
-            .foregroundStyle(DS.Color.secondaryText)
-            .frame(minWidth: 40, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { showsRemaining.toggle() }
-            .stageLandingDestination(.time)
-            .help(showsRemaining ? "Show the full length" : "Show the time left")
-            .accessibilityHidden(true)
+        ZStack(alignment: .trailing) {
+            Text(verbatim: Self.widest(total: total, showsRemaining: showsRemaining)).hidden()
+            HStack(spacing: 0) {
+                Text(verbatim: PlaybackProgressView.format(current)).foregroundStyle(DS.Color.primaryText)
+                Text(verbatim: " / " + length).foregroundStyle(DS.Color.secondaryText)
+            }
+        }
+        .font(DS.Font.secondaryDigits)
+        .lineLimit(1)
+        .fixedSize()
+        .contentShape(Rectangle())
+        .onTapGesture { showsRemaining.toggle() }
+        .stageLandingDestination(.time)
+        .help(showsRemaining ? "Show the full length" : "Show the time left")
+        .accessibilityHidden(true)
+    }
+
+    /// Every digit as wide as the next, so the readout keeps one width and the track doesn't shift as the time passes.
+    private static func widest(total: Double, showsRemaining: Bool) -> String {
+        let digits = String(PlaybackProgressView.format(total).map { $0.isNumber ? "8" : $0 })
+        return digits + " / " + (showsRemaining ? "\u{2212}" : "") + digits
     }
 }
 
@@ -342,18 +355,20 @@ struct ScrubberTrack: View {
 
         var hitHeight: CGFloat { self == .band ? 20 : 12 }
         var track: CGFloat { self == .band ? 4 : 3 }
-        var trackLifted: CGFloat { self == .band ? 6 : 3 }
         var knob: CGFloat { self == .band ? 14 : 10 }
-        var knobLifted: CGFloat { self == .band ? 16 : 10 }
-        var knobDragged: CGFloat { self == .band ? 18 : 10 }
-        /// The knob's centre stops this far from each end, so its biggest size stays inside the track.
-        var travelInset: CGFloat { knobDragged / 2 }
+        /// The knob's centre stops this far from each end, so the knob stays inside the track.
+        var travelInset: CGFloat { knob / 2 }
+        var hairlineHeight: CGFloat { self == .band ? 12 : 8 }
     }
 
     let progress: Double
     let duration: Double
     var chapters: [Chapter] = []
+    var segments: [TranscriptSegment] = []
     var style: Style = .band
+    /// The band the track sits in is this wide, so the bubble can stay inside it.
+    var bandWidth: CGFloat?
+    var preview: FramePreviewer?
     /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
     var glide: Animation?
     let onScrub: (Double) -> Void
@@ -363,6 +378,9 @@ struct ScrubberTrack: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging: Bool = false
     @State private var hoverX: CGFloat?
+    @State private var bandLeading: CGFloat = 0
+
+    static let bubbleMargin: CGFloat = 8
 
     static func knobCentre(ratio: Double, width: CGFloat, inset: CGFloat) -> CGFloat {
         inset + CGFloat(min(max(0, ratio), 1)) * max(0, width - 2 * inset)
@@ -382,7 +400,7 @@ struct ScrubberTrack: View {
         String(localized: "\(PlaybackProgressView.format(progress)) of \(PlaybackProgressView.format(duration))")
     }
 
-    static func chapterTitle(at time: Double, in chapters: [Chapter]) -> String? {
+    nonisolated static func chapterTitle(at time: Double, in chapters: [Chapter]) -> String? {
         chapters.filter { $0.start <= time }.max { $0.start < $1.start }?.title
     }
 
@@ -392,26 +410,35 @@ struct ScrubberTrack: View {
             let inset = style.travelInset
             let ratio = duration > 0 ? min(1, max(0, progress / duration)) : 0
             let knobX = Self.knobCentre(ratio: ratio, width: width, inset: inset)
-            let isHovering = hoverX != nil
-            let lifted = isDragging || isHovering
-            let trackHeight = lifted ? style.trackLifted : style.track
-            let knobSide = isDragging ? style.knobDragged : (isHovering ? style.knobLifted : style.knob)
-            let showsKnob = duration > 0 && (style == .band || lifted)
+            let hoverRatio = hoverX.map { Self.ratio(atX: $0, width: width, inset: inset) }
+            let hoverSpot = hoverRatio.map { Self.knobCentre(ratio: $0, width: width, inset: inset) }
+            let spot = isDragging ? knobX : hoverSpot
+            let bubbleTime = isDragging ? progress : hoverRatio.map { $0 * duration }
+            let showsBubble = style == .band && duration > 0 && width > 0 && spot != nil
+            let showsKnob = duration > 0 && (style == .band || isDragging || hoverX != nil)
 
             ZStack(alignment: .leading) {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
                     Capsule().fill(DS.Color.accentFill).frame(width: ratio > 0 ? knobX : 0)
                 }
-                .frame(height: trackHeight)
+                .frame(height: style.track)
                 .mask { ChapterGapMask(ratios: gapFractions(width: width, inset: inset)).equatable() }
+
+                if style == .band, !isDragging, duration > 0, let x = hoverSpot {
+                    Capsule()
+                        .fill(DS.Color.primaryText.opacity(0.55))
+                        .frame(width: 1.5, height: style.hairlineHeight)
+                        .offset(x: x - 0.75)
+                        .allowsHitTesting(false)
+                }
 
                 Circle()
                     .fill(.white)
                     .overlay(Circle().strokeBorder(contrast == .increased ? Color.primary.opacity(0.5) : Color.black.opacity(0.12), lineWidth: contrast == .increased ? 1 : 0.5))
-                    .frame(width: knobSide, height: knobSide)
+                    .frame(width: style.knob, height: style.knob)
                     .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
-                    .offset(x: knobX - knobSide / 2)
+                    .offset(x: knobX - style.knob / 2)
                     .opacity(showsKnob ? 1 : 0)
             }
             .animation(reduceMotion ? nil : glide, value: progress)
@@ -422,7 +449,9 @@ struct ScrubberTrack: View {
                     .onChanged { value in
                         guard duration > 0, width > 0 else { return }
                         isDragging = true
-                        onScrub(Self.ratio(atX: value.location.x, width: width, inset: inset) * duration)
+                        let target = Self.ratio(atX: value.location.x, width: width, inset: inset) * duration
+                        onScrub(target)
+                        preview?.request(at: target)
                     }
                     .onEnded { value in
                         guard duration > 0, width > 0 else { return }
@@ -432,22 +461,36 @@ struct ScrubberTrack: View {
             )
             .onContinuousHover { phase in
                 switch phase {
-                case .active(let point): hoverX = point.x
-                case .ended: hoverX = nil
+                case .active(let point):
+                    hoverX = point.x
+                    if duration > 0, width > 0 {
+                        preview?.request(at: Self.ratio(atX: point.x, width: width, inset: inset) * duration)
+                    }
+                case .ended:
+                    hoverX = nil
+                    preview?.release()
                 }
             }
             .overlay(alignment: .topLeading) {
-                if let x = hoverX, style == .band, duration > 0, width > 0 {
-                    ScrubberBubble(text: bubbleText(at: x, width: width, inset: inset))
-                        .alignmentGuide(.leading) { d in -min(max(x - d.width / 2, 0), max(0, width - d.width)) }
-                        .alignmentGuide(.top) { d in d.height - 2 }
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
+                if showsBubble, let spot, let bubbleTime {
+                    let hover = ScrubberHover(time: bubbleTime, chapters: chapters, segments: segments)
+                    let showsFrame = preview != nil
+                    let cardWidth = ScrubberBubble.width(for: hover, showsFrame: showsFrame)
+                    let room = bubbleRoom(width: width)
+                    let left = min(max(spot - cardWidth / 2, room.lowerBound), max(room.lowerBound, room.upperBound - cardWidth))
+                    BubblePlacement(left: left) {
+                        ScrubberBubble(hover: hover, frame: preview?.image, showsFrame: showsFrame, notchX: spot - left)
+                    }
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
                 }
             }
-            .animation(reduceMotion ? nil : DS.Motion.rowState, value: lifted)
-            .animation(reduceMotion ? nil : DS.Motion.rowState, value: isDragging)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: showsBubble)
+            .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsKnob)
         }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            bandWidth == nil ? 0 : proxy.frame(in: .named(MediaBar.bandSpace)).minX
+        } action: { bandLeading = $0 }
         .frame(height: style.hitHeight)
         .disabled(duration <= 0)
         .accessibilityElement()
@@ -471,11 +514,11 @@ struct ScrubberTrack: View {
             .map { Double(Self.knobCentre(ratio: $0, width: width, inset: inset) / width) }
     }
 
-    private func bubbleText(at x: CGFloat, width: CGFloat, inset: CGFloat) -> String {
-        let time = Self.ratio(atX: x, width: width, inset: inset) * duration
-        let stamp = PlaybackProgressView.format(time)
-        guard let title = Self.chapterTitle(at: time, in: chapters) else { return stamp }
-        return stamp + " \u{00B7} " + title
+    /// Where the bubble's left edge may sit, in the track's own coordinates: inside the band when it is known, else over the track.
+    private func bubbleRoom(width: CGFloat) -> ClosedRange<CGFloat> {
+        guard let bandWidth, bandWidth.isFinite else { return 0...max(0, width) }
+        let lower = Self.bubbleMargin - bandLeading
+        return lower...max(lower, bandWidth - bandLeading - Self.bubbleMargin)
     }
 
     private func step(by delta: Double) -> KeyPress.Result {
@@ -501,18 +544,17 @@ private struct ChapterGapMask: View, Equatable {
     }
 }
 
-private struct ScrubberBubble: View {
-    let text: String
+/// Puts its one child with its bottom-left corner `left` points along the track's top edge and a few points above it.
+private struct BubblePlacement: Layout {
+    let left: CGFloat
 
-    var body: some View {
-        Text(verbatim: text)
-            .font(.system(size: 11, weight: .medium))
-            .monospacedDigit()
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .padding(.horizontal, DS.Spacing.small)
-            .frame(height: 22)
-            .frame(maxWidth: 240)
-            .glassEffect(.regular, in: Capsule())
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let size = child.sizeThatFits(.unspecified)
+        child.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY - 4), anchor: .bottomLeading, proposal: ProposedViewSize(size))
     }
 }

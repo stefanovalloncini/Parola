@@ -101,6 +101,26 @@ struct AppModelPlayerTests {
         #expect(model.playback.selectionScroll(for: 1, findIsOpen: false) == .none)
     }
 
+    @Test("the bubble names the line spoken at a time: both edges count, a gap and the ends outside say nothing, the last line holds to its end")
+    func bubbleFindsTheSpokenLine() {
+        var lines = Self.makeSegments([(0, 1, 4), (1, 6, 9), (2, 9.5, 12)])
+        lines[1].speaker = "Giulia"
+        func id(_ time: Double) -> Int? { ScrubberHover.segment(at: time, in: lines)?.id }
+        #expect(id(0.5) == nil)
+        #expect(id(1) == 0 && id(4) == 0)
+        #expect(id(5) == nil && id(9.2) == nil)
+        #expect(id(6) == 1 && id(9) == 1)
+        #expect(id(12) == 2)
+        #expect(id(12.5) == nil)
+        #expect(ScrubberHover.segment(at: 3, in: []) == nil)
+
+        let chapters = [Chapter(title: "Intro", start: 0), Chapter(title: "Plan", start: 7)]
+        let spoken = ScrubberHover(time: 8, chapters: chapters, segments: lines)
+        #expect(spoken.speaker == "Giulia" && spoken.words == "seg-1" && spoken.chapter == "Plan")
+        let silent = ScrubberHover(time: 5, chapters: chapters, segments: lines)
+        #expect(silent.words == nil && silent.speaker == nil && silent.chapter == "Intro")
+    }
+
     @Test("the scrubber maps its ends to the start and the end, and a point back to the same time")
     func scrubberTravelKeepsTheKnobInside() {
         let width: CGFloat = 400
