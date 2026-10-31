@@ -90,6 +90,8 @@ final class AppModel {
         var askedForMeeting = false
         /// The watched app whose call the take records, so the end of that call can ask to finish it.
         var callApp: String?
+        /// Fixed when Record is pressed: the take records no live text and its Stop saves the audio without a transcript.
+        var savesAudioOnly = false
     }
 
     /// What a take's session holds for its entry: the name it showed, a title the user typed, and the moments they marked.
@@ -216,6 +218,7 @@ final class AppModel {
     var retranscribeRequest: RetranscribeRequest?
     /// The re-run waiting on the "Transcribe again?" alert.
     var pendingRetranscribe: RetranscribeAsk?
+    var firstTranscribePick: FirstTranscribePick?
     /// The bulk re-run waiting on its alert, and the entries a bulk New Label waits on.
     var pendingBulkRetranscribe: BulkRetranscribeAsk?
     var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
@@ -690,6 +693,13 @@ final class AppModel {
     /// Whether Parola is the app in front, which a count-in needs; a test model counts as such unless its test says otherwise.
     @ObservationIgnored var appIsActive: @MainActor () -> Bool = { NSApp.isActive }
     var recordingCountInSeconds: Int = SettingKey.recordingCountInSeconds.defaultInt { didSet { defaults.set(recordingCountInSeconds, for: .recordingCountInSeconds) } }
+    var recordingStopActionRaw: String = SettingKey.recordingStopAction.defaultString {
+        didSet { defaults.set(recordingStopActionRaw, for: .recordingStopAction) }
+    }
+    var recordingStopAction: RecordingStopAction {
+        get { RecordingStopAction(rawValue: recordingStopActionRaw) ?? .transcribe }
+        set { recordingStopActionRaw = newValue.rawValue }
+    }
     var autoMuteWhileRecording: Bool = SettingKey.autoMuteWhileRecording.defaultBool { didSet { defaults.set(autoMuteWhileRecording, for: .autoMuteWhileRecording) } }
     var autoPauseMediaWhileRecording: Bool = SettingKey.autoPauseMediaWhileRecording.defaultBool { didSet { defaults.set(autoPauseMediaWhileRecording, for: .autoPauseMediaWhileRecording) } }
     var showRecordingStatusItem: Bool = SettingKey.showRecordingStatusItem.defaultBool { didSet { defaults.set(showRecordingStatusItem, for: .showRecordingStatusItem) } }
@@ -1080,6 +1090,7 @@ final class AppModel {
     @ObservationIgnored var relabelRunID = 0
     @ObservationIgnored var speakerRelabelerOverride: SpeakerRelabeler?
     var showingTranscribeAgainLanguages: Bool = false
+    var languageSheetIsForFirstRun = false
     @ObservationIgnored var pickedTranscribeAgainLanguage: TranscribeAgainLanguagePick?
     var showingPeopleSheet: Bool = false {
         didSet { if !showingPeopleSheet { peopleSheetRequest = nil } }
@@ -1512,6 +1523,7 @@ final class AppModel {
         self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
         self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
+        self.recordingStopActionRaw = defaults.string(.recordingStopAction)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
         self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
         self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
@@ -4289,7 +4301,8 @@ final class AppModel {
         startRecording(source: source, folderID: menu ? menuIntakeFolder : windowIntakeFolder)
     }
 
-    func startRecording(source: RecordSource, folderID: UUID? = nil) {
+    /// `wantsTranscript` is for a caller that hands the words on, such as a Shortcut: it transcribes whatever "When a recording stops" says.
+    func startRecording(source: RecordSource, folderID: UUID? = nil, wantsTranscript: Bool = false) {
         introduction.defer()
         let needed = source.feature
         guard features.isEnabled(needed) else {
@@ -4319,11 +4332,12 @@ final class AppModel {
             sourceAppBundleID: sourceAppBundleID(for: source),
             callApp: source == .systemAudio ? pendingCallApp : nil,
             autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil,
-            folderID: libraryFolders.resolved(folderID)
+            folderID: libraryFolders.resolved(folderID),
+            savesAudioOnly: !wantsTranscript && recordingStopAction == .saveAudioOnly
         )
         forgetTakeRequest()
         if countIn > 0, overlayVisible {
-            beginCountIn(seconds: countIn, source: source, category: request.category) { [weak self] showsStage, counted in
+            beginCountIn(seconds: countIn, source: source, category: request.category, savesAudioOnly: request.savesAudioOnly) { [weak self] showsStage, counted in
                 self?.beginRecordingNow(source: source, request: request, diskCheck: diskCheck, showsStage: showsStage, countIn: counted)
             }
             refuseDuringCountIn(diskCheck)
@@ -4340,6 +4354,7 @@ final class AppModel {
         let callApp: String?
         let autoStartedFor: String?
         let folderID: UUID?
+        let savesAudioOnly: Bool
     }
 
     /// The app a system-audio take is from: the meeting's own, or the one app its capture is limited to.
@@ -4367,21 +4382,23 @@ final class AppModel {
     /// The count-in is the take's first arming, under the id the take will get.
     /// `then` learns whether the Stage is still up, so someone who left it during the count-in keeps their page, and what the count-in's session holds for the take.
     private func beginCountIn(
-        seconds: Int, source: RecordSource, category: EntryCategory,
+        seconds: Int, source: RecordSource, category: EntryCategory, savesAudioOnly: Bool,
         then: @escaping (_ showsStage: Bool, _ countIn: RecordingSession?) -> Void
     ) {
         countdownTask?.cancel()
         let takeID = takeCounter &+ 1
         let stamp = Date()
-        beginSession(RecordingSession(
+        var session = RecordingSession(
             takeID: takeID,
             source: source,
             category: category,
             title: Self.liveRecordingTitle(category: category, endedAt: stamp),
-            isStreaming: predictsLiveTake(source),
+            isStreaming: predictsLiveTake(source, savesAudioOnly: savesAudioOnly),
             arming: .countIn(remaining: seconds),
             titleDate: stamp
-        ))
+        )
+        session.savesAudioOnly = savesAudioOnly
+        beginSession(session)
         showStage()
         let clock = clock
         countdownTask = Task { @MainActor [weak self] in
@@ -4499,8 +4516,8 @@ final class AppModel {
     }
 
     /// What a take from `source` shows from Record on: a mic take streams when the setting and the model allow it; the start corrects it if it records to its file after all.
-    private func predictsLiveTake(_ source: RecordSource) -> Bool {
-        source == .microphone && streamsMicTakes
+    private func predictsLiveTake(_ source: RecordSource, savesAudioOnly: Bool) -> Bool {
+        source == .microphone && streamsMicTakes && !savesAudioOnly
     }
 
     private var streamsMicTakes: Bool {
@@ -4633,7 +4650,8 @@ final class AppModel {
             captureTargets: request.captureTargets,
             sourceAppBundleID: request.sourceAppBundleID,
             askedForMeeting: request.category == .meeting,
-            callApp: request.callApp
+            callApp: request.callApp,
+            savesAudioOnly: request.savesAudioOnly
         )
         activeTake = take
         if let callName = request.autoStartedFor { autoRecordedTake = AutoRecordedTake(takeID: take.id, callName: callName) }
@@ -4646,10 +4664,11 @@ final class AppModel {
             source: source,
             category: take.category,
             title: Self.liveRecordingTitle(category: take.category, endedAt: stamp),
-            isStreaming: predictsLiveTake(source),
+            isStreaming: predictsLiveTake(source, savesAudioOnly: take.savesAudioOnly),
             arming: .startingCapture,
             titleDate: stamp
         )
+        session.savesAudioOnly = take.savesAudioOnly
         if let countIn, countIn.titleSource == .user { session.rename(countIn.title) }
         session.sourceAppBundleID = take.sourceAppBundleID
         session.folderID = request.folderID
@@ -4696,7 +4715,7 @@ final class AppModel {
                 return
             }
             guard takeIsCurrent(take) else { return }
-            if source == .microphone, await shouldUseStreamingMic() {
+            if source == .microphone, !take.savesAudioOnly, await shouldUseStreamingMic() {
                 guard takeIsCurrent(take) else { return }
                 // The streaming path never reaches adoptLiveSource, so it has to honour the stop itself.
                 guard !stopRequestedDuringStart else {
@@ -5497,9 +5516,17 @@ final class AppModel {
                     return
                 }
                 let folded = await foldMicTrack(
-                    micFile, into: url, take: take, recovery: recovery, wantsEngineInput: engineNeedsMonoMix(), trimsOverrun: true
+                    micFile, into: url, take: take, recovery: recovery,
+                    wantsEngineInput: engineNeedsMonoMix() && take?.savesAudioOnly != true, trimsOverrun: true
                 )
                 if folded.stopped { return }
+                if take?.savesAudioOnly == true {
+                    saveAudioOnlyTake(
+                        url: folded.audio, title: title, source: takeSource, category: category,
+                        replacing: recovery, take: take?.id, annotations: given
+                    )
+                    return
+                }
                 if let live {
                     if let segments = await finishLiveMeeting(live) {
                         await landLiveTake(
@@ -5614,6 +5641,11 @@ final class AppModel {
         } else {
             cancelRecordingBeforeCapture()
         }
+    }
+
+    /// A caller that hands the words on, such as a Stop intent, turns a take that would save its audio only into one that transcribes.
+    func makeActiveTakeTranscribe() {
+        activeTake?.savesAudioOnly = false
     }
 
     /// Stop from anywhere but the Stage's own buttons: a take that has recorded nothing ends as Cancel ends it; a buffer that just came in counts, so that take is kept.
@@ -5792,6 +5824,43 @@ final class AppModel {
                 stoppedByUser: takeRunStoppedByStopTranscribing == run, take: take, annotations: annotations
             )
         }
+    }
+
+    /// A take set to save the audio only goes to the library without words and opens on its own page, where Transcribe waits.
+    private func saveAudioOnlyTake(
+        url: URL, title: String, source: EntrySource, category: EntryCategory, replacing recovery: Int?, take: Int?,
+        annotations: TakeAnnotations
+    ) {
+        liveRecordingAudioURL = nil
+        let transcript = Self.untranscribedTranscript(of: url, language: currentOptions.language)
+        let named = annotations.typedTitle ?? Self.takeTitle(title, suffix: .notTranscribed)
+        let opensHere = take.map { stageShows($0) } ?? true
+        if opensHere {
+            clearDerivedArtifacts()
+            selectedEntryID = nil
+            restorePlaybackSource(url)
+            self.transcript = transcript
+            adoptLoadedMediaDuration()
+            readyForLandedTake()
+            showLandedTake()
+            recordedTake = RecordedTake(file: url, title: named, takeID: take)
+            updateSession(of: take) { $0.land(entryID: nil) }
+        }
+        saveTake(
+            transcript, audio: url, title: Self.takeTitle(title, suffix: .notTranscribed), source: source, category: category,
+            landingAs: opensHere ? .audioOnlyTake : .salvagedTake, recovery: recovery, take: take, annotations: annotations
+        ) { [weak self] entry in
+            guard !opensHere else { return }
+            self?.exportNotice = ExportNotice(
+                message: String(localized: "Saved without a transcript."),
+                failures: [], folder: nil, tone: .info,
+                actions: [
+                    ExportNotice.Action(title: String(localized: "Open"), handler: .openEntry(entry.id)),
+                    ExportNotice.Action(title: String(localized: "Transcribe"), handler: .transcribeEntry(entry.id))
+                ]
+            )
+        }
+        resolveRecordingOutcome(.success(""), take: take)
     }
 
     /// A take whose transcription failed or was stopped goes to the library as audio; only a failure reports.

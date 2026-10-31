@@ -7,7 +7,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "startRecording",
                 area: .recording,
-                summary: "Starts recording from microphone or system audio.",
+                summary: "Starts recording from microphone or system audio. Stop transcribes the take, whatever the When a recording stops setting says.",
                 kind: .mutating,
                 args: [
                     .init(
@@ -39,7 +39,7 @@ extension ParolaAutomationServer {
                     let targets = try args.optionalStringArray("targetBundleIDs") ?? []
                     ctx.model.pendingRecordingCategory = category
                     if !targets.isEmpty { ctx.model.pendingCaptureBundleIDs = Set(targets) }
-                    ctx.model.startRecording(source: recordSource)
+                    ctx.model.startRecording(source: recordSource, wantsTranscript: true)
                     return .object([
                         "started": .bool(true),
                         "source": .string(source),

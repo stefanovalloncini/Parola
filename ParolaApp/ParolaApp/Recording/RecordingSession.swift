@@ -66,6 +66,8 @@ struct RecordingSession: Equatable, Sendable {
     /// The library folder the take was started in; it lands there.
     var folderID: UUID?
     var isStreaming: Bool
+    /// The take's Stop saves its audio without a transcript, so no words show while it records.
+    var savesAudioOnly = false
     /// A Mac take shows its words as it records; its own flag, so `isStreaming` keeps meaning a take that streams from the mic.
     var hasLiveText = false
     var liveTextNote: LiveTextNote?

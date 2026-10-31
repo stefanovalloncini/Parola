@@ -10,6 +10,15 @@ struct GeneralPane: View {
         features.isEnabled(.micRecording) || features.isEnabled(.dictation) || features.isEnabled(.liveCaptions)
     }
 
+    static func streamDescription(recordingStopAction: RecordingStopAction, bundle: Bundle = .main) -> String {
+        let base = String(
+            localized: "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.",
+            bundle: bundle
+        )
+        guard recordingStopAction == .saveAudioOnly else { return base }
+        return base + " " + String(localized: "Recordings ignore this while they save the audio only.", bundle: bundle)
+    }
+
     var body: some View {
         @Bindable var model = model
         return SettingsForm {
@@ -70,7 +79,7 @@ struct GeneralPane: View {
                 }
                 if Self.showsStreamMicrophoneRow(features: model.features) {
                     SettingRow("Stream microphone in real time",
-                               description: "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.") {
+                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.recordingStopAction)) {
                         Toggle("", isOn: $model.useStreaming).labelsHidden()
                             .axLeaf("General.Toggle.UseStreaming")
                     }

@@ -8,13 +8,15 @@ struct TranscribeAgainLanguageSheet: View {
 
     var body: some View {
         let variants = model.transcribeAgainModels
-        let runs = model.transcribeAgainModel(among: variants)
+        let firstRun = model.languageSheetIsForFirstRun
+        let runs = firstRun ? model.firstTranscribeModel : model.transcribeAgainModel(among: variants)
+        let current = firstRun ? model.firstTranscribeLanguage : model.transcriptLanguageCode
         let name = AppModel.modelLabel(runs)
         SheetFrame(title: "Choose a Language", onClose: { dismiss() }) {
             LanguageSearchList(
-                current: model.transcriptLanguageCode,
-                scope: model.transcribeAgainLanguages(among: variants),
-                leading: LanguageChoices.leading(first: model.transcriptLanguageCode, recent: model.recentLanguages),
+                current: current,
+                scope: model.transcribeAgainLanguages(among: variants, firstRun: firstRun),
+                leading: LanguageChoices.leading(first: current, recent: model.recentLanguages),
                 noLanguage: nil,
                 modelName: name,
                 allowsUnsupported: false,

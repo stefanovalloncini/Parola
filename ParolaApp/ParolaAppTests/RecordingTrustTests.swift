@@ -1561,6 +1561,36 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a take set to save its audio only is opened as it was saved when recovery finds it, not transcribed")
+        func acceptKeepsAnAudioOnlyTake() async throws {
+            let library = makeTempLibraryURL("accept-audio-only")
+            let inflight = library.appendingPathComponent("inflight", isDirectory: true)
+            try FileManager.default.createDirectory(at: inflight, withIntermediateDirectories: true)
+            let take = try settledTake("audio-only-then-crashed", in: inflight)
+            let seed = LibraryStore(libraryURL: library, extraIndexer: nil)
+            let existing = try await seed.add(
+                transcript: AppModel.untranscribedTranscript(of: take, language: nil), audioSource: take, title: "Recording 3 (not transcribed)"
+            )
+            try writeLegacyCheckpoint(RecoveryCheckpoint(
+                kind: .recording, startedAt: Date(), modelName: "m", audioURL: take, savesAudioOnly: true
+            ), library: library)
+            try await withMocksCleared(.transcriber) {
+                let log = MockTranscriberLog()
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "never asked for")], log: log
+                ))
+                let model = makeModel(libraryURL: library)
+
+                model.acceptPendingRecovery()
+
+                await pollUntil("the saved take to open") { model.selectedEntryID == existing.id && model.transcript != nil }
+                await settle()
+                #expect(model.transcriptIsUntranscribed)
+                #expect(model.fileTranscribeTask == nil)
+                #expect(await log.urls.isEmpty)
+            }
+        }
+
         @Test("only a confirmed Discard deletes a recovered take's audio")
         func discardDeletesTheTake() async throws {
             let library = makeTempLibraryURL("discard-take")

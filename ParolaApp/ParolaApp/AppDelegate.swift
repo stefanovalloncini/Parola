@@ -101,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The Start Recording intent's signal, heard by the app rather than a window, so a take starts with none open.
     static func observeStartRecording(for model: AppModel, on center: NotificationCenter = .default) -> any NSObjectProtocol {
         center.addObserver(forName: .parolaStartRecording, object: nil, queue: .main) { [weak model] _ in
-            MainActor.assumeIsolated { model?.startRecording(source: .microphone) }
+            MainActor.assumeIsolated { model?.startRecording(source: .microphone, wantsTranscript: true) }
         }
     }
 

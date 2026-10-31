@@ -144,6 +144,8 @@ struct StagePage: View {
                 .foregroundStyle(DS.Color.secondaryText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else if take.savesAudioOnly {
+                LiveQuietLine(text: "Recording audio only. You can transcribe it after you stop.", alignment: .top)
             } else {
                 LiveQuietLine(text: "Transcript appears when you stop", alignment: .top)
             }

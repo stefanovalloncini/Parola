@@ -53,7 +53,7 @@ struct MicrophonePane: View {
                         .frame(width: 220, height: 18)
                 }
                 SettingRow("Auto-stop after",
-                           description: "Stops a microphone or system-audio recording and transcribes it once this many minutes pass.") {
+                           description: "Stops a microphone or system-audio recording once this many minutes pass.") {
                     Picker("", selection: $model.recordingMaxMinutes) {
                         Text("Never").tag(0)
                         Text("5 min").tag(5)
@@ -79,6 +79,18 @@ struct MicrophonePane: View {
                     .pickerStyle(.menu)
                     .frame(width: 140, alignment: .trailing)
                     .axLeaf("Microphone.Picker.CountIn")
+                }
+                SettingRow("When a recording stops",
+                           description: "“Save the audio only” skips the transcript. Apple Shortcuts and MCP always transcribe.") {
+                    Picker("", selection: $model.recordingStopAction) {
+                        ForEach(RecordingStopAction.allCases) { action in
+                            Text(action.label).tag(action)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180, alignment: .trailing)
+                    .axLeaf("Microphone.Picker.WhenRecordingStops")
                 }
             } footer: {
                 if let startError {

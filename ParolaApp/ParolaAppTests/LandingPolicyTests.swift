@@ -128,6 +128,10 @@ struct LandingPolicyTests {
                 selection: .none, sound: false, card: false, summary: .never,
                 export: .none, autoSend: false, recents: false
             ),
+            .audioOnlyTake: LandingPolicy(
+                selection: .unlessNavigated, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            ),
             .subtitles: LandingPolicy(
                 selection: .unlessNavigated, sound: false, card: true, summary: .whenSelected,
                 export: .rules, autoSend: true, recents: true

@@ -75,6 +75,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case inputDeviceUID
     case recordingMaxMinutes
     case recordingCountInSeconds
+    case recordingStopAction
     case autoMuteWhileRecording
     case autoPauseMediaWhileRecording
     case showRecordingStatusItem
@@ -312,6 +313,8 @@ extension SettingKey {
         case .inputDeviceUID: .string("", .pane(.microphone))
         case .recordingMaxMinutes: .int(0, .pane(.microphone))
         case .recordingCountInSeconds: .int(0, .pane(.microphone))
+        case .recordingStopAction:
+            .string(RecordingStopAction.transcribe.rawValue, .pane(.microphone)) { $0.recordingStopAction = try $1.settingChoice(RecordingStopAction.self) }
         case .autoMuteWhileRecording: .bool(false, .pane(.microphone))
         case .autoPauseMediaWhileRecording: .bool(false, .pane(.microphone))
         case .showRecordingStatusItem: .bool(true, .pane(.microphone)) { $0.showRecordingStatusItem = try $1.settingBool() }

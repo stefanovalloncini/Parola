@@ -46,6 +46,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var markers: [TimeInterval]?
     /// The folder the take was started in, kept so a recovered take lands there too.
     var folderID: UUID?
+    /// The take saves its audio without a transcript, so an entry found untranscribed is left that way; nil in a file written before the field.
+    var savesAudioOnly: Bool?
 
     init(
         kind: Kind,
@@ -65,6 +67,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         companionFailedMixes: Int? = nil,
         entryID: String? = nil,
         annotations: AppModel.TakeAnnotations? = nil,
+        savesAudioOnly: Bool? = nil,
         id: UUID = UUID()
     ) {
         self.id = id
@@ -87,6 +90,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.typedTitle = annotations?.typedTitle
         self.markers = annotations.flatMap { $0.markers.isEmpty ? nil : $0.markers }
         self.folderID = annotations?.folderID
+        self.savesAudioOnly = savesAudioOnly
     }
 
     init(from decoder: any Decoder) throws {
@@ -111,6 +115,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         typedTitle = try c.decodeIfPresent(String.self, forKey: .typedTitle)
         markers = try c.decodeIfPresent([TimeInterval].self, forKey: .markers)
         folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
+        savesAudioOnly = try c.decodeIfPresent(Bool.self, forKey: .savesAudioOnly)
     }
 
     /// What the take's session held for its entry, which a recovered take lands with as its own landing would have.
@@ -256,7 +261,8 @@ extension AppModel {
             companionAudioURL: liveCompanionAudioURL,
             companionStartOffset: liveCompanionAudioURL == nil ? nil : liveCompanionStartOffset,
             companionStopped: liveCompanionAudioURL == nil ? nil : micTrack?.stoppedEarly,
-            annotations: annotations(of: activeTake?.id)
+            annotations: annotations(of: activeTake?.id),
+            savesAudioOnly: activeTake?.savesAudioOnly == true ? true : nil
         ))
     }
 
@@ -696,7 +702,7 @@ extension AppModel {
             guard let self else { return }
             if let audioURL, let entry = await self.entryHolding(audioURL) {
                 if await self.keepMicTrack(of: checkpoint, forEntry: entry.id) { self.removeRecoveryFile(of: checkpoint) }
-                await self.openRecoveredEntry(entry)
+                await self.openRecoveredEntry(entry, transcribes: checkpoint.savesAudioOnly != true)
                 return
             }
             let generation = self.adoptRecovery(checkpoint)
@@ -710,10 +716,10 @@ extension AppModel {
         }
     }
 
-    /// A recovered take that already has its entry opens that entry, and one saved as audio alone gets transcribed there.
-    private func openRecoveredEntry(_ entry: LibraryEntry) async {
+    /// A recovered take that already has its entry opens that entry, and one saved as audio alone gets transcribed there, unless it was set to wait.
+    private func openRecoveredEntry(_ entry: LibraryEntry, transcribes: Bool = true) async {
         guard (try? await openEntry(entry.id)) != nil else { return }
-        if transcriptIsUntranscribed { transcribeLoadedEntry() }
+        if transcribes, transcriptIsUntranscribed { transcribeLoadedEntry() }
     }
 
     /// A crash can leave the in-flight WAV with a stale header, so a take's audio is attached only when it still opens; probed off-main, since AVAudioFile can block.

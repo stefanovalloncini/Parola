@@ -132,6 +132,7 @@ extension AppModel {
 
     func stopRecordingFromIntent() async throws -> String {
         guard takeIsRunning, let take = recording?.takeID else { throw IntentActionError.notRecording }
+        makeActiveTakeTranscribe()
         stopTake()
         // A count-in, or a take that has captured nothing, ends on the spot: quietly, or with the reason on its session.
         guard let session = recording, session.takeID == take else { throw IntentActionError.cancelled }

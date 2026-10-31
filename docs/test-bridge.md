@@ -189,6 +189,7 @@ while that session has more than 20 s of heard audio it hasn't decoded. `getLive
 live lines with the speakers they carry, the unsettled tail, and the full passes (`waiting`, `running` with a 0–1
 `fraction`, `failed`) that will replace a landed take's live transcript. `setLiveTranscriptPanel {on}` shows or hides the
 floating panel. The `meetingLiveTranscript` and `liveTextModel` settings turn the live transcript on and pick its model.
+The `recordingStopAction` setting (`transcribe` / `saveAudioOnly`) decides what Stop does with a take started from the app: with `saveAudioOnly` it saves the audio without words and opens the entry. `startRecording` always transcribes; `simulateHotkey` with `mic.start` starts the take the Record button starts.
 `failure` is the failed state's message, `null` unless `state` is `failed`. `failedWhile` says what the take was
 doing when it failed — `starting` / `recording` / `transcribing` — or `null` while it hasn't failed.
 `phase` reads `recording` whenever that take is arming, recording or paused. Neither its capture nor its transcription

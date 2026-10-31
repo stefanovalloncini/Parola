@@ -13,6 +13,8 @@ struct RunLanding {
         case recording
         /// A take that failed or was cut short: saved so it survives, and nothing more.
         case salvagedTake
+        /// A take saved without words on purpose, watched on its Stage: it opens on its page, and nothing runs on a transcript it doesn't have.
+        case audioOnlyTake
         case subtitles
         case captions
         case batchJob
@@ -144,6 +146,11 @@ extension RunLanding.Kind {
         case .salvagedTake:
             LandingPolicy(
                 selection: .none, sound: false, card: false, summary: .never,
+                export: .none, autoSend: false, recents: false
+            )
+        case .audioOnlyTake:
+            LandingPolicy(
+                selection: .unlessNavigated, sound: false, card: false, summary: .never,
                 export: .none, autoSend: false, recents: false
             )
         case .batchJob:
@@ -372,6 +379,10 @@ extension AppModel {
         switch landing.kind {
         case .rerun, .retriedTake, .livePass:
             return String(localized: "The transcript ran again, but Parola couldn't save the result. \(reason)", bundle: bundle)
+        case .audioOnlyTake:
+            return String(
+                localized: "The recording is still open, but Parola couldn't save it to your library. \(reason)", bundle: bundle
+            )
         case .batchJob, .backgroundArrival, .backgroundTake, .backgroundRun:
             // A take goes by its title, its file being a working copy with a made-up name; a link goes by its video's.
             let name = (landing.kind == .backgroundTake ? landing.title : landing.title ?? landing.audioSource?.lastPathComponent) ?? ""

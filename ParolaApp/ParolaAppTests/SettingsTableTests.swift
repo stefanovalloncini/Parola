@@ -40,7 +40,7 @@ struct SettingsTableTests {
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
-        "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
+        "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "correctionRules",
@@ -100,7 +100,7 @@ struct SettingsTableTests {
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         ],
         .microphone: [
-            "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "autoMuteWhileRecording",
+            "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
             "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         ],
         .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
@@ -175,7 +175,7 @@ struct SettingsTableTests {
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
         "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
-        "duplicateImportPolicy", "libraryGroupsByDate",
+        "duplicateImportPolicy", "libraryGroupsByDate", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 135)
-        #expect(expected.count == 127)
+        #expect(Self.tableKeys.count == 136)
+        #expect(expected.count == 128)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -270,6 +270,7 @@ struct SettingsTableTests {
             "inputDeviceUID": .string(""),
             "recordingMaxMinutes": .int(0),
             "recordingCountInSeconds": .int(0),
+            "recordingStopAction": .string("transcribe"),
             "autoMuteWhileRecording": .bool(false),
             "autoPauseMediaWhileRecording": .bool(false),
             "showRecordingStatusItem": .bool(true),

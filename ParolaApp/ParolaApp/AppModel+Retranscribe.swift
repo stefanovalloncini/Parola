@@ -23,6 +23,14 @@ struct TranscribeAgainLanguagePick: Equatable, Sendable {
     let label: String
 }
 
+/// What the Not Transcribed page's menus picked for one entry; a nil field takes the selected model or language.
+struct FirstTranscribePick: Equatable, Sendable {
+    let entryID: LibraryEntry.ID
+    var modelName: String?
+    /// "" is Auto.
+    var language: String?
+}
+
 extension AppModel {
 
     /// Imported subtitles and fetched captions carry no audio, so there is nothing to run again.
@@ -40,6 +48,43 @@ extension AppModel {
     /// Transcribes the loaded entry's audio for the first time, with the selected model and language.
     func transcribeLoadedEntry() {
         retranscribeCurrentEntry(model: selectedModel, language: selectedLanguage)
+    }
+
+    /// The pick the Not Transcribed page holds for the open entry; one made on another entry is forgotten.
+    private var openEntryPick: FirstTranscribePick? {
+        guard let pick = firstTranscribePick, pick.entryID == selectedEntryID else { return nil }
+        return pick
+    }
+
+    /// The model the Not Transcribed page's Transcribe will run.
+    var firstTranscribeModel: String {
+        openEntryPick?.modelName ?? selectedModel
+    }
+
+    /// nil is Auto, the same thing it means in the language picker.
+    var firstTranscribeLanguage: String? {
+        guard let language = openEntryPick?.language else { return selectedLanguage }
+        return language.isEmpty ? nil : language
+    }
+
+    func pickFirstTranscribeModel(_ modelName: String) {
+        guard let entryID = selectedEntryID else { return }
+        var pick = openEntryPick ?? FirstTranscribePick(entryID: entryID)
+        pick.modelName = modelName
+        firstTranscribePick = pick
+    }
+
+    func pickFirstTranscribeLanguage(_ code: String?) {
+        guard let entryID = selectedEntryID else { return }
+        var pick = openEntryPick ?? FirstTranscribePick(entryID: entryID)
+        pick.language = code ?? ""
+        firstTranscribePick = pick
+    }
+
+    /// The Not Transcribed page's Transcribe: the model and language its menus show.
+    func transcribeLoadedEntryWithPick() {
+        retranscribeCurrentEntry(model: firstTranscribeModel, language: firstTranscribeLanguage)
+        firstTranscribePick = nil
     }
 
     /// Why the inspector's two menus are shut, or nil when they are open for business.
@@ -73,8 +118,8 @@ extension AppModel {
     }
 
     /// What that model can transcribe, so the language menus can shut the codes it would refuse: the engine's own scope, as the intake picker reads it.
-    func transcribeAgainLanguages(among variants: [ModelVariant]) -> ParolaCore.SupportedLanguages {
-        let runs = transcribeAgainModel(among: variants)
+    func transcribeAgainLanguages(among variants: [ModelVariant], firstRun: Bool = false) -> ParolaCore.SupportedLanguages {
+        let runs = firstRun ? firstTranscribeModel : transcribeAgainModel(among: variants)
         return LanguageChoices.scope(
             ModelCatalog.staticCapabilities(forID: runs)?.supportedLanguages ?? .all,
             engine: LanguageChoices.engine(of: runs),
@@ -89,9 +134,15 @@ extension AppModel {
     }
 
     func finishTranscribeAgainLanguageSheet() {
+        let firstRun = languageSheetIsForFirstRun
+        languageSheetIsForFirstRun = false
         guard let pick = pickedTranscribeAgainLanguage else { return }
         pickedTranscribeAgainLanguage = nil
-        askToTranscribeAgain(language: pick.code, label: pick.label)
+        if firstRun {
+            pickFirstTranscribeLanguage(pick.code)
+        } else {
+            askToTranscribeAgain(language: pick.code, label: pick.label)
+        }
     }
 
     /// The same model and language as before; the run still reads today's Settings, such as Detect speakers.
@@ -138,9 +189,10 @@ extension AppModel {
         runs == transcript?.modelName ? nil : Self.modelLabel(runs)
     }
 
-    /// Runs the loaded entry's own audio again and replaces what the entry holds; the one entry point. A take's Retry lands as the take would have.
-    func retranscribeCurrentEntry(model modelName: String, language: String?, landingAs kind: RunLanding.Kind = .rerun) {
+    /// Runs the loaded entry's own audio again and replaces what the entry holds; the one entry point. A take's Retry, and the first run on a take saved without words, land as the take would have.
+    func retranscribeCurrentEntry(model modelName: String, language: String?, landingAs requested: RunLanding.Kind? = nil) {
         guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil else { return }
+        let kind = requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)
         guard !takeIsRunning else {
             noteRunWaitsForTake()
             return

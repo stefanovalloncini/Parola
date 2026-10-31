@@ -19767,13 +19767,13 @@
         }
       }
     },
-    "Stops a microphone or system-audio recording and transcribes it once this many minutes pass.": {
+    "Stops a microphone or system-audio recording once this many minutes pass.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferma una registrazione da microfono o audio di sistema e la trascrive dopo questi minuti."
+            "value": "Ferma una registrazione da microfono o audio di sistema dopo questi minuti."
           }
         }
       }
@@ -29554,6 +29554,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessuna registrazione per “%@”"
+          }
+        }
+      }
+    },
+    "When a recording stops": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando una registrazione si ferma"
+          }
+        }
+      }
+    },
+    "Transcribe it": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrivila"
+          }
+        }
+      }
+    },
+    "Save the audio only": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva solo l'audio"
+          }
+        }
+      }
+    },
+    "“Save the audio only” skips the transcript. Apple Shortcuts and MCP always transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con “Salva solo l'audio” la trascrizione viene saltata. Comandi rapidi e MCP trascrivono sempre."
+          }
+        }
+      }
+    },
+    "Recordings ignore this while they save the audio only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le registrazioni lo ignorano finché salvano solo l'audio."
+          }
+        }
+      }
+    },
+    "Recording audio only. You can transcribe it after you stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione del solo audio. Potrai trascriverla dopo averla fermata."
+          }
+        }
+      }
+    },
+    "The recording is still open, but Parola couldn't save it to your library. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione è ancora aperta, ma Parola non è riuscita a salvarla nella libreria. %@"
           }
         }
       }
