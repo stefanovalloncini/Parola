@@ -403,6 +403,24 @@ struct StreamingTakeEndingTests {
         #expect(await cache.leaseCount(for: Self.tiny) == 0)
     }
 
+    @Test("a pause asked for before capture launches holds the audio back", .timeLimit(.minutes(1)))
+    func pauseBeforeLaunchIsApplied() async throws {
+        let session = StreamingTranscriptionSession(persistAudio: true)
+        let persister = try #require(StreamingAudioPersister(sampleRate: 16_000))
+        defer { try? FileManager.default.removeItem(at: persister.url) }
+        let harness = TakeHarness()
+        await session.setPaused(true)
+        let events = await launchTake(on: session, persister: persister, harness: harness)
+        await harness.captureStarted.wait("capture to start")
+        harness.push([Float](repeating: 0.5, count: 16_000))
+
+        await session.stop()
+        for await _ in events {}
+
+        let written = (try? AVAudioFile(forReading: persister.url).length) ?? 0
+        #expect(written == 0, "audio reached the file while the take was paused")
+    }
+
     @Test("a take stopped before capture finishes with an empty transcript and nothing else")
     func takeEndedBeforeCaptureOnlyFinishes() async {
         var events: [StreamingEvent] = []

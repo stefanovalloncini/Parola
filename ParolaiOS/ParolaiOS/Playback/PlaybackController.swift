@@ -70,6 +70,8 @@ final class PlaybackController {
         #endif
     }
 
+    var isOutputActive: Bool { player.map { $0.timeControlStatus != .paused } ?? false }
+
     func play() {
         guard let player else { return }
         configurePlaybackSession()
@@ -128,6 +130,7 @@ final class PlaybackController {
     }
 
     private func configurePlaybackSession() {
+        guard !RecordingAudioSession.isHeld else { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback)
         try? session.setActive(true)

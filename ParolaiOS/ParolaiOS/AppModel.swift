@@ -72,6 +72,7 @@ final class AppModel {
             self?.runAutoExports(for: entry)
         }
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
+        coordinator.isPlaybackRunning = { [weak self] in self?.playback.isOutputActive ?? false }
         loadAutoExportRules()
         loadIgnoredSegmentRules()
         loadFindReplaceRules()

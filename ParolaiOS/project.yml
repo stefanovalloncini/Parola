@@ -76,6 +76,8 @@ targets:
               public.filename-extension:
                 - parola
         LSSupportsOpeningDocumentsInPlace: NO
+        UIBackgroundModes:
+          - audio
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: ParolaiOS/ParolaiOS.entitlements

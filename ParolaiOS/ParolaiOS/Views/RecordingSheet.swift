@@ -133,19 +133,28 @@ struct RecordingSheet: View {
     @ViewBuilder
     private var statusLine: some View {
         if !isPreparing {
-            HStack(spacing: DS.Spacing.small) {
-                StatusDot(isPulsing: !coordinator.isPaused && !isFinishing && !reduceMotion)
-                    .opacity(coordinator.isPaused ? 0 : 1)
-                if isFinishing {
-                    Text("Finishing…").foregroundStyle(.secondary)
-                } else if coordinator.isPaused {
-                    Text("PAUSED").fontWeight(.bold).foregroundStyle(.secondary)
-                } else {
-                    Text("REC").fontWeight(.bold).foregroundStyle(DS.Color.recordingFill)
-                    Text("· \(Self.inputName)").foregroundStyle(.secondary)
+            VStack(spacing: DS.Spacing.snug) {
+                HStack(spacing: DS.Spacing.small) {
+                    StatusDot(isPulsing: !coordinator.isPaused && !isFinishing && !reduceMotion)
+                        .opacity(coordinator.isPaused ? 0 : 1)
+                    if isFinishing {
+                        Text("Finishing…").foregroundStyle(.secondary)
+                    } else if coordinator.isPaused {
+                        Text("PAUSED").fontWeight(.bold).foregroundStyle(.secondary)
+                    } else {
+                        Text("REC").fontWeight(.bold).foregroundStyle(DS.Color.recordingFill)
+                        Text("· \(Self.inputName)").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.footnote)
+                if let note = coordinator.interruptionNote, coordinator.isPaused {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, DS.Spacing.large)
                 }
             }
-            .font(.footnote)
         }
     }
 

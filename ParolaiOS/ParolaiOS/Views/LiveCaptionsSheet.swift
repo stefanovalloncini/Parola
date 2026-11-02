@@ -6,6 +6,7 @@ import ParolaCore
 struct LiveCaptionsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var state = LiveCaptionsState()
     @State private var tidier = LiveLineTidier(language: nil)
     @State private var session: StreamingTranscriptionSession?
@@ -64,6 +65,13 @@ struct LiveCaptionsSheet: View {
         .presentationDetents([.medium, .large])
         .task { await start() }
         .onDisappear { stop() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                stop()
+            } else if phase == .active, session == nil, state.error == nil {
+                Task { await start() }
+            }
+        }
     }
 
     private var sourceChip: some View {
@@ -128,6 +136,7 @@ struct LiveCaptionsSheet: View {
         consumer = Task { [weak session = s] in
             do {
                 guard let session else { return }
+                try RecordingAudioSession().activate()
                 let events = try await session.start(options: options, downloadProgress: { _ in })
                 await MainActor.run { state.isLoading = false }
                 for await event in events {
@@ -158,7 +167,7 @@ struct LiveCaptionsSheet: View {
         if let s = session {
             Task {
                 await s.stop()
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                if session == nil { RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive) }
             }
         }
         session = nil

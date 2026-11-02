@@ -1,6 +1,9 @@
 import Foundation
 import AVFoundation
 import os
+#if os(iOS)
+import CoreML
+#endif
 @preconcurrency import WhisperKit
 
 /// Labels a confirmed live-caption segment with a speaker.
@@ -72,6 +75,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var deniedText = FixedFailureText.microphoneNotStarted
     private var startedAt: ContinuousClock.Instant?
     private var isStarting = false
+    private var pauseRequested = false
     private var pendingEnd: PendingEnd?
     nonisolated let persistAudio: Bool
     nonisolated let decodeSlot: StreamingDecodeSlot?
@@ -352,8 +356,22 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         return StreamingRealtimeLoop.Decoder(options: decoding) { samples, decodeOptions, progress in
             // The decoder holds the lease too, so a session dropped mid-take can't let the shared encoder unload under a decode.
             defer { withExtendedLifetime(lease) {} }
-            return try await transcriber.run(audioArray: samples, decodeOptions: decodeOptions, callback: progress)
+            return try await Self.withLiveComputePolicy {
+                try await transcriber.run(audioArray: samples, decodeOptions: decodeOptions, callback: progress)
+            }
         }
+    }
+
+    /// The sampler runs its softmax and argmax as MLTensor ops, which use the GPU unless told otherwise; iOS refuses the GPU to a locked phone.
+    private static func withLiveComputePolicy<R>(_ body: () async throws -> R) async rethrows -> R {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            return try await withMLTensorComputePolicy(.cpuOnly, body)
+        }
+        return try await body()
+        #else
+        try await body()
+        #endif
     }
 
     /// A stop during the download yields nil and a cancel throws; either way capture never starts.
@@ -391,6 +409,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let (stream, cont) = AsyncStream<StreamingEvent>.makeStream(bufferingPolicy: .bufferingNewest(256))
         let (segStream, segCont) = AsyncStream<ConfirmedAudioBatch>.makeStream(bufferingPolicy: .bufferingNewest(64))
         let loop = makeLoop(EventSink(continuation: cont), segCont)
+        loop.setPaused(pauseRequested)
 
         self.modelLease = modelLease
         self.persister = persister
@@ -428,6 +447,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     /// The loop's intake decides for the file as well: what it takes is written, so the two never drift apart.
     public func setPaused(_ paused: Bool) async {
+        pauseRequested = paused
         loop?.setPaused(paused)
     }
 
@@ -667,6 +687,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         modelLease = nil
         persister = nil
         speakerLabeler = nil
+        pauseRequested = false
         await lease?.release()
     }
 

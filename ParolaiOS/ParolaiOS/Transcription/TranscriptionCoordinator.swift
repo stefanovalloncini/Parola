@@ -22,6 +22,14 @@ final class TranscriptionCoordinator {
     private(set) var isPaused = false
     @ObservationIgnored private var pausedTotal: Duration = .zero
     @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
+    private(set) var interruptionNote: String?
+    @ObservationIgnored private var captureNeedsRestart = false
+    @ObservationIgnored private var pausedByInterruption = false
+    @ObservationIgnored private var captureRestart: Task<Void, Never>?
+    @ObservationIgnored private var captureRestartToken = UUID()
+    @ObservationIgnored private var captureRestartAgain = false
+    @ObservationIgnored private var pauseEpoch = 0
+    @ObservationIgnored private var routeObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
     @ObservationIgnored var onComplete: (@MainActor (LibraryEntry) -> Void)?
@@ -37,6 +45,9 @@ final class TranscriptionCoordinator {
         await AVAudioApplication.requestRecordPermission()
     }
     @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
+    @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
+    @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
+    @ObservationIgnored var notificationCenter: NotificationCenter = .default
     @ObservationIgnored private let session = TranscriptionSession(idleTimeout: ModelResidencyPolicy.idleTimeoutSeconds)
     @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
     @ObservationIgnored private var streamingSession: (any StreamingTranscriber)?
@@ -71,6 +82,33 @@ final class TranscriptionCoordinator {
 
     func setPaused(_ paused: Bool) {
         guard paused != isPaused, let session = streamingSession else { return }
+        pauseEpoch &+= 1
+        applyPause(paused)
+        guard !paused else {
+            Task { await session.setPaused(true) }
+            return
+        }
+        pausedByInterruption = false
+        interruptionNote = nil
+        let restarts = captureNeedsRestart
+        let generation = recordingGeneration
+        let epoch = pauseEpoch
+        Task {
+            if restarts {
+                let reopened = await reopenCapture(of: session)
+                guard epoch == pauseEpoch, generation == recordingGeneration, streamingSession != nil else { return }
+                guard reopened else {
+                    applyPause(true)
+                    interruptionNote = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
+                    return
+                }
+                captureNeedsRestart = false
+            }
+            await session.setPaused(false)
+        }
+    }
+
+    private func applyPause(_ paused: Bool) {
         isPaused = paused
         let now = ContinuousClock.now
         if paused {
@@ -79,7 +117,17 @@ final class TranscriptionCoordinator {
             pausedTotal += now - since
             pausedSince = nil
         }
-        Task { await session.setPaused(paused) }
+    }
+
+    private func reopenCapture(of session: any StreamingTranscriber) async -> Bool {
+        do {
+            try audioSession.activate()
+            try await session.restartCapture()
+            return true
+        } catch {
+            ParolaLog.error(.audioCapture, "could not reopen the microphone", [.error: .error(error)])
+            return false
+        }
     }
 
     /// Seconds of a take that were not paused, from the first sound the meter heard; nil before capture is up.
@@ -92,6 +140,9 @@ final class TranscriptionCoordinator {
     }
 
     private func resetPause() {
+        pausedByInterruption = false
+        captureNeedsRestart = false
+        interruptionNote = nil
         isPaused = false
         pausedTotal = .zero
         pausedSince = nil
@@ -196,14 +247,18 @@ final class TranscriptionCoordinator {
         let session = makeStreamingSession()
         streamingSession = session
         phase = .recording
+        observeAudioSession()
 
         streamingTask = Task {
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
+                stopObservingAudioSession()
                 phase = .failed(message: "Microphone access is off. Turn it on in Settings to record.")
                 return
             }
+            guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return }
             do {
+                try audioSession.activate()
                 let events = try await session.start(
                     options: currentOptions,
                     speakerLabeler: nil,
@@ -224,6 +279,7 @@ final class TranscriptionCoordinator {
                 finishingSession = nil
                 if generation == cancelledGeneration {
                     if let audio = await session.recordingAudioURL() { try? FileManager.default.removeItem(at: audio) }
+                    deactivateAudioSessionIfIdle()
                     return
                 }
                 let message = await landInterruptedTake(from: session, reason: FailureText.message(for: error))
@@ -231,6 +287,113 @@ final class TranscriptionCoordinator {
                 deactivateAudioSessionIfIdle()
                 phase = .failed(message: message)
             }
+        }
+    }
+
+    // MARK: - Audio session events
+
+    private func observeAudioSession() {
+        stopObservingAudioSession()
+        let center = notificationCenter
+        func observe(
+            _ name: Notification.Name, _ keys: [String] = [],
+            handle: @escaping @MainActor ([UInt]) -> Void
+        ) -> any NSObjectProtocol {
+            center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let values = keys.map { note.userInfo?[$0] as? UInt ?? 0 }
+                MainActor.assumeIsolated { handle(values) }
+            }
+        }
+        routeObservers = [
+            observe(
+                AVAudioSession.interruptionNotification,
+                [AVAudioSessionInterruptionTypeKey, AVAudioSessionInterruptionOptionKey]
+            ) { [weak self] in self?.audioSessionInterrupted(type: $0[0], options: $0[1]) },
+            observe(
+                AVAudioSession.routeChangeNotification, [AVAudioSessionRouteChangeReasonKey]
+            ) { [weak self] in self?.audioRouteChanged(reason: $0[0]) },
+            observe(.AVAudioEngineConfigurationChange) { [weak self] _ in self?.restartCaptureOnNewRoute() },
+            observe(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in self?.audioServicesWereReset() }
+        ]
+    }
+
+    private func stopObservingAudioSession() {
+        for observer in routeObservers { notificationCenter.removeObserver(observer) }
+        routeObservers = []
+    }
+
+    private func audioSessionInterrupted(type raw: UInt, options rawOptions: UInt) {
+        guard streamingSession != nil, let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        switch type {
+        case .began:
+            ParolaLog.notice(.audioCapture, "audio session interrupted")
+            captureNeedsRestart = true
+            guard !isPaused else { return }
+            pausedByInterruption = true
+            interruptionNote = String(localized: "Paused by a call or another app. Tap play to go on.")
+            setPaused(true)
+        case .ended:
+            let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+            ParolaLog.notice(.audioCapture, "audio session interruption ended")
+            guard pausedByInterruption else { return }
+            if options.contains(.shouldResume) { setPaused(false) }
+        @unknown default:
+            break
+        }
+    }
+
+    private func audioRouteChanged(reason raw: UInt) {
+        guard let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+        switch reason {
+        case .newDeviceAvailable, .oldDeviceUnavailable:
+            ParolaLog.notice(.audioCapture, "audio route changed")
+            restartCaptureOnNewRoute()
+        default:
+            break
+        }
+    }
+
+    private func restartCaptureOnNewRoute() {
+        guard streamingSession != nil, !captureNeedsRestart else { return }
+        guard captureRestart == nil else {
+            captureRestartAgain = true
+            return
+        }
+        runCaptureRestart { session in try await session.restartCapture() }
+    }
+
+    private func audioServicesWereReset() {
+        guard streamingSession != nil, !captureNeedsRestart else { return }
+        ParolaLog.notice(.audioCapture, "audio services were reset")
+        captureRestart?.cancel()
+        captureRestart = nil
+        runCaptureRestart { [audioSession] session in
+            try audioSession.activate()
+            try await session.restartCapture()
+        }
+    }
+
+    /// One restart at a time; a change that lands mid-restart runs another when it ends. A failure ends the take, with its audio, unless an interruption or a newer restart has taken over.
+    private func runCaptureRestart(_ restart: @escaping (any StreamingTranscriber) async throws -> Void) {
+        let token = UUID()
+        captureRestartToken = token
+        captureRestartAgain = false
+        let generation = recordingGeneration
+        captureRestart = Task {
+            repeat {
+                captureRestartAgain = false
+                guard let session = streamingSession, generation == recordingGeneration else { break }
+                do {
+                    try await restart(session)
+                } catch {
+                    guard !Task.isCancelled, !captureNeedsRestart, token == captureRestartToken,
+                          generation == recordingGeneration else { break }
+                    ParolaLog.error(.audioCapture, "capture did not come back", [.error: .error(error)])
+                    stopRecording()
+                    break
+                }
+            } while captureRestartAgain && !Task.isCancelled && token == captureRestartToken
+            if token == captureRestartToken { captureRestart = nil }
         }
     }
 
@@ -292,13 +455,16 @@ final class TranscriptionCoordinator {
         case .warning:
             break
         case .failed(let msg):
+            if generation != 0, generation != recordingGeneration { return }
             // The session tore itself down before emitting .failed; keeping the reference
             // would leave startRecording's guard tripped and the Record button dead.
+            let failed = streamingSession ?? finishingSession
             streamingSession = nil
             finishingSession = nil
             streamingTask = nil
             deactivateAudioSessionIfIdle()
             phase = .failed(message: msg)
+            if let failed { salvageFailedTake(from: failed, reason: msg) }
         case .finished(let final):
             livePartialText = ""
             if generation == cancelledGeneration {
@@ -331,6 +497,15 @@ final class TranscriptionCoordinator {
         }
     }
 
+    private func salvageFailedTake(from session: any StreamingTranscriber, reason: String) {
+        let generation = recordingGeneration
+        Task {
+            let message = await landInterruptedTake(from: session, reason: reason)
+            guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
+            phase = .failed(message: message)
+        }
+    }
+
     /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words.
     private func landInterruptedTake(from session: any StreamingTranscriber, reason: String) async -> String {
         guard let audio = await session.recordingAudioURL() else { return reason }
@@ -359,7 +534,8 @@ final class TranscriptionCoordinator {
     }
 
     private func deactivateAudioSession() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        stopObservingAudioSession()
+        audioSession.deactivate(keepingPlayback: isPlaybackRunning())
     }
 
     private var currentOptions: TranscriptionOptions {

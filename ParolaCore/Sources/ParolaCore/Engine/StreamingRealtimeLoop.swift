@@ -221,10 +221,13 @@ actor StreamingRealtimeLoop {
             try await deps.startCapture { [weak self] buffer in self?.ingest(buffer) ?? false }
         } catch {
             startingCapture = false
+            let heldPaused = paused.withLock { $0 } && !stopRequested
             ParolaLog.error(.streaming, "streaming capture failed to start", [.error: .error(error)])
-            stopCapture()
-            guard !stopRequested else { return .stopped }
-            return .failed(error)
+            if !heldPaused {
+                stopCapture()
+                guard !stopRequested else { return .stopped }
+                return .failed(error)
+            }
         }
         startingCapture = false
         // A stop that landed during the start only interrupted it, so whatever came up is stopped now.

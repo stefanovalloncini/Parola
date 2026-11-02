@@ -3817,6 +3817,28 @@
         }
       }
     },
+    "Paused by a call or another app. Tap play to go on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In pausa per una chiamata o un’altra app. Tocca play per riprendere."
+          }
+        }
+      }
+    },
+    "Couldn’t turn the microphone back on. Tap play to try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile riattivare il microfono. Tocca play per riprovare."
+          }
+        }
+      }
+    },
     "REC": {
       "extractionState": "manual",
       "localizations": {

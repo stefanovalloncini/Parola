@@ -346,11 +346,21 @@ actor StreamingModelCache {
         pressureSource = source
     }
 
+    /// A phone take keeps decoding after the screen locks, and iOS refuses GPU work to a background app; the mel step is the only default stage on the GPU.
+    private static var liveComputeOptions: ModelComputeOptions? {
+        #if os(iOS)
+        ModelComputeOptions(melCompute: .cpuOnly)
+        #else
+        nil
+        #endif
+    }
+
     private static func loadKit(modelName: String, store: ModelStore) async throws -> SharedWhisperKit {
         let kit = try await WhisperKit(
             model: modelName,
             downloadBase: store.directory,
             modelFolder: store.installedURL(for: modelName).path,
+            computeOptions: Self.liveComputeOptions,
             verbose: false,
             logLevel: .none,
             prewarm: false,
