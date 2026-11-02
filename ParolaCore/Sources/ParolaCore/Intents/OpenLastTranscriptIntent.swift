@@ -4,6 +4,8 @@ import Foundation
 enum ParolaIntentError: LocalizedError, Equatable {
     case noTranscripts
     case unavailable
+    case transcriptNotFound
+    case noSummary(title: String)
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +13,10 @@ enum ParolaIntentError: LocalizedError, Equatable {
             return "There's nothing in your library yet."
         case .unavailable:
             return "Parola can't run this action here yet."
+        case .transcriptNotFound:
+            return "That transcript isn't in your library anymore."
+        case .noSummary(let title):
+            return "\"\(title)\" has no summary yet. Open it in Parola and summarize it first."
         }
     }
 }

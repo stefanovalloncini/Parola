@@ -55,6 +55,7 @@ struct FileRunFailure {
 extension AppModel {
 
     func registerIntentPerformers() {
+        IntentPerformers.library.withLock { $0 = library }
         IntentPerformers.transcribeFile = { [weak self] url in
             guard let self else { throw IntentActionError.cancelled }
             return try await self.transcribeFileFromIntent(url)
@@ -66,6 +67,10 @@ extension AppModel {
         IntentPerformers.openLatest = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
             return try await self.openLatestFromIntent()
+        }
+        IntentPerformers.openEntry = { [weak self] id in
+            guard let self else { throw IntentActionError.cancelled }
+            _ = try await self.openEntryForIntent(id)
         }
     }
 

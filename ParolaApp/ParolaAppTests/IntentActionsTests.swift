@@ -239,6 +239,8 @@ struct IntentActionsTests {
             IntentPerformers.stopRecording = nil
             IntentPerformers.transcribeFile = nil
             IntentPerformers.openLatest = nil
+            IntentPerformers.openEntry = nil
+            IntentPerformers.library.withLock { $0 = nil }
         }
         let model = makeModel()
         model.registerIntentPerformers()
@@ -246,6 +248,8 @@ struct IntentActionsTests {
         #expect(IntentPerformers.stopRecording != nil)
         #expect(IntentPerformers.transcribeFile != nil)
         #expect(IntentPerformers.openLatest != nil)
+        #expect(IntentPerformers.openEntry != nil)
+        #expect(IntentPerformers.library.withLock { $0 } != nil)
         await #expect(throws: IntentActionError.notRecording) {
             _ = try await IntentPerformers.stopRecording?()
         }

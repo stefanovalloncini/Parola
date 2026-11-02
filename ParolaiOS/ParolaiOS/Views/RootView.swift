@@ -73,13 +73,19 @@ struct RootView: View {
         } message: { error in
             Text(error)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .parolaOpenEntry)) { note in
-            if let id = note.userInfo?["id"] as? String {
-                selectedEntry = id
-            }
-        }
+        .onAppear { openPendingEntry() }
+        .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }
         .onReceive(NotificationCenter.default.publisher(for: .parolaStartRecording)) { _ in
             startRecording()
+        }
+    }
+
+    private func openPendingEntry() {
+        guard let id = model.pendingOpenEntryID else { return }
+        model.pendingOpenEntryID = nil
+        Task {
+            guard let loaded = try? await model.library.load(id), loaded.entry.deletedAt == nil else { return }
+            selectedEntry = id
         }
     }
 

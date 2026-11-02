@@ -36,6 +36,7 @@ final class AppModel {
         didSet { saveFindReplaceRules() }
     }
     var lastError: String?
+    var pendingOpenEntryID: LibraryEntry.ID?
     var promptOutput: PromptOutput?
     var isRunningPrompt: Bool = false
 

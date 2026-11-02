@@ -18,11 +18,11 @@ struct SpotlightIndexer: LibraryIndexer {
     }
 
     func index(id: String, title: String, text: String, createdAt: Date) async {
-        let item = CSSearchableItem(
-            uniqueIdentifier: id,
-            domainIdentifier: Self.domainID,
-            attributeSet: Self.attributes(title: title, text: text, createdAt: createdAt)
-        )
+        let attributes = Self.attributes(title: title, text: text, createdAt: createdAt)
+        if #available(macOS 26.0, iOS 26.0, *) {
+            attributes.associateAppEntity(TranscriptEntity(id: id, title: title, date: createdAt, durationSeconds: nil), priority: 1)
+        }
+        let item = CSSearchableItem(uniqueIdentifier: id, domainIdentifier: Self.domainID, attributeSet: attributes)
         do {
             try await CSSearchableIndex.default().indexSearchableItems([item])
         } catch {

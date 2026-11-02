@@ -3,12 +3,16 @@ import SwiftUI
 import ParolaCore
 
 extension AppModel {
-    /// RootView owns the selection, so the entry opens through the notification it listens for.
+    /// RootView owns the selection and may not exist yet, so an open waits in `pendingOpenEntryID` until it is up.
     func registerIntentPerformers() {
-        IntentPerformers.openLatest = { [library] in
+        IntentPerformers.library.withLock { $0 = library }
+        IntentPerformers.openLatest = { [library, weak self] in
             let latest = try await IntentTranscriptLookup.latestTranscriptText(in: library, rescan: false)
-            NotificationCenter.default.post(name: .parolaOpenEntry, object: nil, userInfo: ["id": latest.entryID])
+            self?.pendingOpenEntryID = latest.entryID
             return latest.text
+        }
+        IntentPerformers.openEntry = { [weak self] id in
+            self?.pendingOpenEntryID = id
         }
     }
 

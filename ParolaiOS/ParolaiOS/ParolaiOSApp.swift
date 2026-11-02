@@ -50,6 +50,18 @@ struct ParolaShortcuts: AppShortcutsProvider {
             shortTitle: "Summarize Last Transcript",
             systemImageName: "text.alignleft"
         )
+        AppShortcut(
+            intent: SearchTranscriptsIntent(),
+            phrases: ["Search \(.applicationName) transcripts"],
+            shortTitle: "Search Transcripts",
+            systemImageName: "magnifyingglass"
+        )
+        AppShortcut(
+            intent: GetTranscriptSummaryIntent(),
+            phrases: ["Get a \(.applicationName) summary"],
+            shortTitle: "Get Summary",
+            systemImageName: "text.quote"
+        )
     }
 }
 
