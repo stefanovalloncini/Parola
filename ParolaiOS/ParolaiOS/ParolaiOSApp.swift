@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 import AppIntents
 import ParolaCore
@@ -86,6 +87,13 @@ private struct AppRoot: View {
                 deferOnboarding = true
             }
             Task { await model.handleIncoming(url: url) }
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard let id = SpotlightOpenURL.entryID(from: activity) else { return }
+            if !model.settings.onboardingComplete {
+                deferOnboarding = true
+            }
+            model.pendingOpenEntryID = id
         }
         .onChange(of: model.settings.onboardingComplete) { _, completed in
             if !completed { deferOnboarding = false }

@@ -61,7 +61,7 @@ final class AppModel {
 
     init(libraryURL: URL = LibraryStore.defaultLibraryURL, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let store = LibraryStore(libraryURL: libraryURL)
+        let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store
         let userSettings = UserSettings(defaults: defaults)
         self.settings = userSettings
