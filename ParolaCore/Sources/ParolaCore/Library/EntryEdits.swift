@@ -17,7 +17,7 @@ public struct EntryEdits: Equatable, Sendable {
         self.speakerAssignments = speakerAssignments
     }
 
-    init(_ document: ParolaDocument) {
+    public init(_ document: ParolaDocument) {
         self.init(
             segments: document.transcript.segments, favorites: Set(document.manifest.favoriteSegments),
             notes: document.manifest.segmentNotes, speakerAssignments: document.manifest.speakerAssignments

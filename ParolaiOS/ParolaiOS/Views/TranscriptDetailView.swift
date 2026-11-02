@@ -122,6 +122,12 @@ struct TranscriptDetailView: View {
             },
             segments: filtered,
             isEmpty: transcriptIsEmpty,
+            offersTranscribe: Self.isUntranscribed(loaded.document),
+            isBusy: model.coordinator.isOccupied,
+            isTranscribing: model.coordinator.transcribingEntryID == loaded.entry.id,
+            failure: model.coordinator.entryTranscriptionFailure,
+            onTranscribe: { transcribe(loaded) },
+            onCancelTranscribe: { model.coordinator.cancelFileTranscription() },
             showSpeaker: showSpeaker,
             query: find.appliedQuery,
             matchingSet: find.matchSet,
@@ -133,6 +139,19 @@ struct TranscriptDetailView: View {
             onRenameSpeaker: { showingSpeakers = true }
         )
         .environment(\.speakerSlots, DS.speakerSlots(labels: speakers))
+        .safeAreaInset(edge: .top) {
+            if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
+                HStack(spacing: DS.Spacing.regular) {
+                    ProgressView().controlSize(.small)
+                    Text("Transcribing…").font(.subheadline)
+                    Button("Cancel") { model.coordinator.cancelFileTranscription() }
+                        .font(.subheadline.weight(.medium))
+                }
+                .padding(.horizontal, DS.Spacing.medium)
+                .padding(.vertical, DS.Spacing.regular)
+                .glassEffect(.regular, in: .capsule)
+            }
+        }
         .safeAreaBar(edge: .bottom) {
             if isFinding {
                 FindBar(query: $query, find: find, isPresented: $isFinding)
@@ -191,6 +210,10 @@ struct TranscriptDetailView: View {
             Button { isFinding = true } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
                 .disabled(transcriptIsEmpty)
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
+            if InflightRecovery.isRecoveredTitle(loaded.entry.title), loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
+                Button { transcribe(loaded) } label: { Label("Transcribe Again", systemImage: "waveform") }
+                    .disabled(model.coordinator.isOccupied)
+            }
             if playback.hasAudio {
                 Menu {
                     Picker("Playback Speed", selection: Binding(get: { playback.rate }, set: { playback.setRate($0) })) {
@@ -222,6 +245,25 @@ struct TranscriptDetailView: View {
 
     static func rateLabel(_ rate: Float) -> String {
         "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+    }
+
+    static func isUntranscribed(_ document: ParolaDocument) -> Bool {
+        let transcript = document.transcript
+        return transcript.segments.isEmpty && transcript.modelName.isEmpty && document.audioURL != nil
+    }
+
+    private func transcribe(_ loaded: LoadedEntry) {
+        guard let audio = loaded.document.audioURL else { return }
+        Task {
+            let replaced = await model.coordinator.transcribeEntry(
+                loaded.entry.id, audio: audio, replacing: EntryEdits(loaded.document)
+            )
+            guard replaced, self.loaded?.entry.id == loaded.entry.id,
+                  let reloaded = try? await model.library.load(loaded.entry.id) else { return }
+            install(reloaded)
+            recomputeFiltered()
+            playback.load(audioURL: reloaded.document.audioURL, transcript: reloaded.document.transcript)
+        }
     }
 
     private func toggleFavorite(_ segmentID: Int) {
@@ -400,6 +442,12 @@ private struct TranscriptScrollView<Header: View>: View {
     @ViewBuilder let header: () -> Header
     let segments: [TranscriptSegment]
     let isEmpty: Bool
+    let offersTranscribe: Bool
+    let isBusy: Bool
+    let isTranscribing: Bool
+    let failure: String?
+    let onTranscribe: () -> Void
+    let onCancelTranscribe: () -> Void
     let showSpeaker: Bool
     let query: String
     let matchingSet: Set<TranscriptSegment.ID>
@@ -417,7 +465,30 @@ private struct TranscriptScrollView<Header: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     header()
                         .padding(.bottom, DS.Spacing.large)
-                    if isEmpty {
+                    if isEmpty, offersTranscribe {
+                        ContentUnavailableView {
+                            Label("Not transcribed", systemImage: "waveform")
+                        } description: {
+                            if isTranscribing {
+                                Text("Transcribing…")
+                            } else if let failure {
+                                Text(failure)
+                            } else {
+                                Text("This recording hasn’t been transcribed yet.")
+                            }
+                        } actions: {
+                            if isTranscribing {
+                                ProgressView()
+                                Button("Cancel", role: .cancel, action: onCancelTranscribe)
+                                    .buttonStyle(.bordered)
+                            } else {
+                                Button("Transcribe", action: onTranscribe)
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(isBusy)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 280)
+                    } else if isEmpty {
                         ContentUnavailableView(
                             "No Speech Detected",
                             systemImage: "waveform.slash",

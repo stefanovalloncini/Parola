@@ -152,3 +152,25 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+    /// Points takes at a folder beside the library, then brings back the ones a kill left there. Runs once at launch, before any take.
+    func recoverInflightTakes() {
+        let folder = library.libraryURL.appendingPathComponent("inflight", isDirectory: true)
+        InflightRecovery.prepareFolder(folder)
+        RecordingScratch.setDirectory(folder)
+        Task(priority: .utility) { [library, coordinator, weak self] in
+            let outcome = await InflightRecovery.sweep(
+                folder: folder, library: library,
+                isInUse: { await coordinator.isWritingTake($0) },
+                finish: { await coordinator.postProcessed($0) }
+            )
+            if outcome.deleted > 0 {
+                ParolaLog.notice(.appRecovery, "stale in-flight takes deleted", [.count: .int(outcome.deleted)])
+            }
+            guard outcome.recovered > 0 else { return }
+            ParolaLog.notice(.appRecovery, "orphaned takes brought back", [.count: .int(outcome.recovered)])
+            self?.refreshLibrary()
+        }
+    }
+}

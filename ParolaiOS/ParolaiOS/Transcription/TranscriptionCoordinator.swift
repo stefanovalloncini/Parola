@@ -23,12 +23,15 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var pausedTotal: Duration = .zero
     @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
     private(set) var interruptionNote: String?
+    private(set) var transcribingEntryID: LibraryEntry.ID?
+    private(set) var entryTranscriptionFailure: String?
     @ObservationIgnored private var captureNeedsRestart = false
     @ObservationIgnored private var pausedByInterruption = false
     @ObservationIgnored private var captureRestart: Task<Void, Never>?
     @ObservationIgnored private var captureRestartToken = UUID()
     @ObservationIgnored private var captureRestartAgain = false
     @ObservationIgnored private var pauseEpoch = 0
+    @ObservationIgnored private var checkpointTask: Task<Void, Never>?
     @ObservationIgnored private var routeObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
@@ -48,6 +51,9 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
     @ObservationIgnored var notificationCenter: NotificationCenter = .default
+    @ObservationIgnored var transcribeFile: (URL, TranscriptionOptions, @escaping @Sendable (Double) -> Void) async throws -> Transcript = { _, _, _ in
+        throw CancellationError()
+    }
     @ObservationIgnored private let session = TranscriptionSession(idleTimeout: ModelResidencyPolicy.idleTimeoutSeconds)
     @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
     @ObservationIgnored private var streamingSession: (any StreamingTranscriber)?
@@ -62,6 +68,9 @@ final class TranscriptionCoordinator {
         self.library = library
         self.settings = settings
         modelResidency.attach(fileSession: session, dictationSession: { nil })
+        transcribeFile = { [session] audio, options, progress in
+            try await session.transcribe(source: FileAudioSource(url: audio), options: options, downloadProgress: progress)
+        }
         Task { await StreamingTranscriberFactory.setIdleTimeout(ModelResidencyPolicy.idleTimeout) }
     }
 
@@ -72,6 +81,8 @@ final class TranscriptionCoordinator {
     }
 
     func reset() {
+        checkpointTask?.cancel()
+        checkpointTask = nil
         phase = .idle
         liveSegments = []
         livePartialText = ""
@@ -193,7 +204,10 @@ final class TranscriptionCoordinator {
         transcribeGeneration += 1
         let generation = transcribeGeneration
         transcribeTask = Task {
-            defer { Self.removeImportCopy(audio) }
+            defer {
+                Self.removeImportCopy(audio)
+                if generation == transcribeGeneration { transcribeTask = nil }
+            }
             do {
                 phase = .loadingModel(name: settings.modelName)
                 if !ModelStore.shared.isInstalled(settings.modelName) {
@@ -202,14 +216,12 @@ final class TranscriptionCoordinator {
                 phase = .transcribing(file: audio)
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
-                let result = try await session.transcribe(
-                    source: FileAudioSource(url: audio),
-                    options: currentOptions,
-                    downloadProgress: makeDownloadProgressHandler(resumingTo: { .transcribing(file: audio) })
+                let result = try await transcribeFile(
+                    audio, currentOptions, makeDownloadProgressHandler(resumingTo: { .transcribing(file: audio) })
                 )
                 try Task.checkCancellation()
                 let entry = try await saveFileResult(result, audio: audio)
-                phase = .idle
+                endFileRun()
                 onComplete?(entry)
             } catch is CancellationError {
                 if generation == transcribeGeneration { phase = .idle }
@@ -229,6 +241,76 @@ final class TranscriptionCoordinator {
     func postProcessed(_ transcript: Transcript) async -> Transcript {
         guard let postProcessor else { return transcript }
         return await postProcessor().applyOffActor(transcript)
+    }
+
+    /// Any run that holds the model or the microphone; a finished failure doesn't count.
+    var isOccupied: Bool {
+        switch phase {
+        case .idle, .failed: false
+        default: true
+        }
+    }
+
+    /// Back to idle once a file run ends, unless a take has started meanwhile and owns the phase.
+    private func endFileRun() {
+        guard streamingSession == nil, finishingSession == nil else { return }
+        phase = .idle
+    }
+
+    /// Writes a transcript into an entry, keeping its title, date and audio. False when it was cancelled, refused or failed; a failure is left in `entryTranscriptionFailure`.
+    func transcribeEntry(_ id: LibraryEntry.ID, audio: URL, replacing expected: EntryEdits) async -> Bool {
+        guard transcribeTask == nil, !isOccupied else { return false }
+        if case .failed = phase { phase = .idle }
+        entryTranscriptionFailure = nil
+        transcribingEntryID = id
+        transcribeGeneration += 1
+        let generation = transcribeGeneration
+        let task = Task { () -> Bool in
+            defer { if generation == transcribeGeneration { transcribingEntryID = nil } }
+            do {
+                phase = .loadingModel(name: settings.modelName)
+                if !ModelStore.shared.isInstalled(settings.modelName) {
+                    phase = .downloadingModel(name: settings.modelName, progress: 0)
+                }
+                phase = .transcribing(file: audio)
+                modelResidency.sessionRunBegan()
+                defer { modelResidency.sessionRunEnded() }
+                let result = try await transcribeFile(
+                    audio, currentOptions, makeDownloadProgressHandler(resumingTo: { .transcribing(file: audio) })
+                )
+                try Task.checkCancellation()
+                let processed = await postProcessed(result)
+                try Task.checkCancellation()
+                let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected)
+                if replaced {
+                    try await library.setTranscriptionDetails(modelName: processed.modelName, language: processed.language, for: id)
+                    if let entry = try? await library.load(id).entry { onComplete?(entry) }
+                }
+                endFileRun()
+                return replaced
+            } catch is CancellationError {
+                if generation == transcribeGeneration { endFileRun() }
+                return false
+            } catch LibraryStore.LibraryError.notFound(_) {
+                if generation == transcribeGeneration { endFileRun() }
+                return false
+            } catch {
+                if generation == transcribeGeneration {
+                    entryTranscriptionFailure = FailureText.message(for: error)
+                    endFileRun()
+                }
+                return false
+            }
+        }
+        transcribeTask = Task { await withTaskCancellationHandler { _ = await task.value } onCancel: { task.cancel() } }
+        let replaced = await task.value
+        if generation == transcribeGeneration { transcribeTask = nil }
+        return replaced
+    }
+
+    func isWritingTake(_ url: URL) async -> Bool {
+        guard let session = streamingSession ?? finishingSession else { return false }
+        return await session.recordingAudioURL()?.standardizedFileURL == url.standardizedFileURL
     }
 
     func cancelFileTranscription() {
@@ -278,7 +360,7 @@ final class TranscriptionCoordinator {
                 streamingSession = nil
                 finishingSession = nil
                 if generation == cancelledGeneration {
-                    if let audio = await session.recordingAudioURL() { try? FileManager.default.removeItem(at: audio) }
+                    if let audio = await session.recordingAudioURL() { InflightRecovery.discard(audio) }
                     deactivateAudioSessionIfIdle()
                     return
                 }
@@ -287,6 +369,20 @@ final class TranscriptionCoordinator {
                 deactivateAudioSessionIfIdle()
                 phase = .failed(message: message)
             }
+        }
+    }
+
+    private func scheduleCheckpoint(generation: Int) {
+        guard checkpointTask == nil, let session = streamingSession else { return }
+        let language = settings.language
+        let modelName = settings.modelName
+        checkpointTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            checkpointTask = nil
+            guard !Task.isCancelled, generation == recordingGeneration || generation == 0 else { return }
+            let checkpoint = InflightRecovery.Checkpoint(segments: liveSegments, language: language, modelName: modelName)
+            guard let take = await session.recordingAudioURL() else { return }
+            await Task.detached(priority: .utility) { InflightRecovery.writeCheckpoint(checkpoint, for: take) }.value
         }
     }
 
@@ -401,6 +497,8 @@ final class TranscriptionCoordinator {
 
     func stopRecording() {
         guard let session = streamingSession else { return }
+        checkpointTask?.cancel()
+        checkpointTask = nil
         streamingSession = nil
         finishingSession = session
         let wasPaused = isPaused
@@ -414,6 +512,8 @@ final class TranscriptionCoordinator {
 
     func cancelRecording() {
         cancelledGeneration = recordingGeneration
+        checkpointTask?.cancel()
+        checkpointTask = nil
         resetPause()
         guard let session = streamingSession ?? finishingSession else { return }
         streamingSession = nil
@@ -422,7 +522,9 @@ final class TranscriptionCoordinator {
         streamingTask = nil
         let generation = recordingGeneration
         Task {
+            let take = await session.recordingAudioURL()
             await session.cancel()
+            if let take { InflightRecovery.discard(take) }
             if generation == recordingGeneration { deactivateAudioSessionIfIdle() }
         }
     }
@@ -448,7 +550,10 @@ final class TranscriptionCoordinator {
         case .confirmed(let segment):
             restoreRecordingPhaseIfDownloadStuck()
             // The tidier only decides which lines show; the live view keeps the engine's words.
-            if liveLineTidier.tidy(segment) != nil { liveSegments.append(segment) }
+            if liveLineTidier.tidy(segment) != nil {
+                liveSegments.append(segment)
+                scheduleCheckpoint(generation: generation)
+            }
             if !livePartialText.isEmpty { livePartialText = "" }
         case .voiceActivity:
             restoreRecordingPhaseIfDownloadStuck()
@@ -459,6 +564,8 @@ final class TranscriptionCoordinator {
             // The session tore itself down before emitting .failed; keeping the reference
             // would leave startRecording's guard tripped and the Record button dead.
             let failed = streamingSession ?? finishingSession
+            checkpointTask?.cancel()
+            checkpointTask = nil
             streamingSession = nil
             finishingSession = nil
             streamingTask = nil
@@ -468,7 +575,7 @@ final class TranscriptionCoordinator {
         case .finished(let final):
             livePartialText = ""
             if generation == cancelledGeneration {
-                if let audio = final.sourceURL { try? FileManager.default.removeItem(at: audio) }
+                if let audio = final.sourceURL { InflightRecovery.discard(audio) }
                 if generation == recordingGeneration { phase = .idle }
                 return
             }
@@ -483,7 +590,7 @@ final class TranscriptionCoordinator {
                     let entry = try await library.add(
                         transcript: processed, audioSource: final.sourceURL, source: .microphone
                     )
-                    if let audio = final.sourceURL { try? FileManager.default.removeItem(at: audio) }
+                    if let audio = final.sourceURL { InflightRecovery.discard(audio) }
                     guard generation != cancelledGeneration else {
                         if generation == recordingGeneration { phase = .idle }
                         return
@@ -511,7 +618,7 @@ final class TranscriptionCoordinator {
         guard let audio = await session.recordingAudioURL() else { return reason }
         let bytes = (try? audio.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard bytes > RecordingScratch.emptyTakeBytes else {
-            try? FileManager.default.removeItem(at: audio)
+            InflightRecovery.discard(audio)
             return reason
         }
         let transcript = await StreamingTranscriptionSession.finishedTake(
@@ -522,7 +629,7 @@ final class TranscriptionCoordinator {
         } catch {
             return reason
         }
-        try? FileManager.default.removeItem(at: audio)
+        InflightRecovery.discard(audio)
         onSalvage?()
         return reason + " The recording was saved to your library."
     }
