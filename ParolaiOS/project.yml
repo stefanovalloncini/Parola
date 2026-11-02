@@ -84,8 +84,6 @@ targets:
     dependencies:
       - package: ParolaCore
         product: ParolaCore
-      - target: ParolaiOSKeyboard
-        embed: true
       - target: ParolaiOSWidgets
         embed: true
 
@@ -163,6 +161,7 @@ schemes:
     build:
       targets:
         ParolaiOS: all
+        ParolaiOSKeyboard: all
         ParolaiOSTests: [test]
     test:
       targets:
