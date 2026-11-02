@@ -9,17 +9,30 @@ public extension Notification.Name {
 public struct StartRecordingIntent: AppIntent {
     public static let title: LocalizedStringResource = "Start Recording"
     public static let description = IntentDescription("Starts a microphone recording in Parola.")
+    /// On iPhone the intent is an AudioRecordingIntent, which starts a take without bringing the app forward.
+    #if os(iOS)
+    public static let openAppWhenRun: Bool = false
+    #else
     public static let openAppWhenRun: Bool = true
+    #endif
 
     public init() {}
 
+    @MainActor
     public func perform() async throws -> some IntentResult {
-        await MainActor.run {
+        if let startRecording = IntentPerformers.startRecording {
+            await startRecording()
+        } else {
             NotificationCenter.default.post(name: .parolaStartRecording, object: nil)
         }
         return .result()
     }
 }
+
+#if os(iOS)
+@available(iOS 18.0, *)
+extension StartRecordingIntent: AudioRecordingIntent {}
+#endif
 
 public struct StopRecordingIntent: AppIntent {
     public static let title: LocalizedStringResource = "Stop Recording"

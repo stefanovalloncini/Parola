@@ -32,6 +32,11 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var captureRestartAgain = false
     @ObservationIgnored private var pauseEpoch = 0
     @ObservationIgnored private var checkpointTask: Task<Void, Never>?
+    @ObservationIgnored private var activityTake: Int?
+    @ObservationIgnored private var activityStage = RecordingActivityPlan.Stage.starting
+    @ObservationIgnored private var lastActivityElapsed = 0.0
+    @ObservationIgnored private var textWaiters: [(take: Int, continuation: CheckedContinuation<String, Never>)] = []
+    @ObservationIgnored var activityChanged: (@MainActor (RecordingActivityEvent) -> Void)?
     @ObservationIgnored private var routeObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
@@ -96,6 +101,7 @@ final class TranscriptionCoordinator {
         pauseEpoch &+= 1
         applyPause(paused)
         guard !paused else {
+            publishActivity()
             Task { await session.setPaused(true) }
             return
         }
@@ -111,11 +117,14 @@ final class TranscriptionCoordinator {
                 guard reopened else {
                     applyPause(true)
                     interruptionNote = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
+                    publishActivity()
                     return
                 }
                 captureNeedsRestart = false
             }
             await session.setPaused(false)
+            guard generation == recordingGeneration else { return }
+            publishActivity()
         }
     }
 
@@ -326,16 +335,22 @@ final class TranscriptionCoordinator {
         livePartialText = ""
         recordingGeneration &+= 1
         let generation = recordingGeneration
+        wakeTextWaiters(otherThan: generation)
         let session = makeStreamingSession()
         streamingSession = session
         phase = .recording
         observeAudioSession()
+        activityTake = generation
+        activityStage = .starting
+        lastActivityElapsed = 0
+        publishActivity()
 
         streamingTask = Task {
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
                 phase = .failed(message: "Microphone access is off. Turn it on in Settings to record.")
+                endTake(generation, outcome: .discarded)
                 return
             }
             guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return }
@@ -348,6 +363,10 @@ final class TranscriptionCoordinator {
                         self.finishingSession == nil ? .recording : .finishing
                     })
                 )
+                if generation == recordingGeneration, streamingSession != nil {
+                    activityStage = .recording
+                    publishActivity()
+                }
                 for await event in events {
                     handleStreamingEvent(event, generation: generation)
                 }
@@ -357,6 +376,7 @@ final class TranscriptionCoordinator {
                 }
             } catch {
                 guard generation == recordingGeneration else { return }
+                let elapsed = elapsedSeconds()
                 streamingSession = nil
                 finishingSession = nil
                 if generation == cancelledGeneration {
@@ -364,12 +384,54 @@ final class TranscriptionCoordinator {
                     deactivateAudioSessionIfIdle()
                     return
                 }
-                let message = await landInterruptedTake(from: session, reason: FailureText.message(for: error))
+                activityStage = .saving
+                publishActivity(elapsed: elapsed)
+                let reason = FailureText.message(for: error)
+                let message = await landInterruptedTake(from: session, reason: reason)
+                endTake(generation, outcome: message != reason ? .saved : .stopped)
                 guard generation == recordingGeneration else { return }
                 deactivateAudioSessionIfIdle()
                 phase = .failed(message: message)
             }
         }
+    }
+
+    private func publishActivity(elapsed: Double? = nil) {
+        guard let take = activityTake else { return }
+        let shown = elapsed ?? elapsedSeconds() ?? lastActivityElapsed
+        lastActivityElapsed = shown
+        let state = RecordingActivityPlan.state(
+            stage: activityStage, isPaused: isPaused, elapsed: shown, note: interruptionNote, now: .now
+        )
+        activityChanged?(.state(take: take, state))
+    }
+
+    /// Ends a take's Lock Screen card and wakes whoever waits for its text. A take that isn't the latest one leaves the card alone.
+    private func endTake(_ take: Int, outcome: RecordingActivityPlan.Outcome, elapsed: Double? = nil, text: String = "") {
+        let waiting = textWaiters.filter { $0.take == take }
+        textWaiters.removeAll { $0.take == take }
+        for waiter in waiting { waiter.continuation.resume(returning: text) }
+        guard activityTake == take else { return }
+        activityTake = nil
+        let final = RecordingActivityPlan.final(outcome: outcome, elapsed: elapsed ?? lastActivityElapsed, now: .now)
+        activityChanged?(.end(take: take, final.state, immediately: final.immediately))
+    }
+
+    /// A new take only starts once the last one is gone, so anyone still waiting on an older take would wait forever.
+    private func wakeTextWaiters(otherThan take: Int) {
+        let stale = textWaiters.filter { $0.take != take }
+        textWaiters.removeAll { $0.take != take }
+        for waiter in stale { waiter.continuation.resume(returning: "") }
+    }
+
+    var hasTake: Bool { streamingSession != nil || finishingSession != nil }
+
+    /// Stops the take the way the sheet's Stop does and waits for it to land; empty when nothing was heard.
+    func stopAndWaitForText() async -> String {
+        guard hasTake else { return "" }
+        let take = recordingGeneration
+        stopRecording()
+        return await withCheckedContinuation { textWaiters.append((take, $0)) }
     }
 
     private func scheduleCheckpoint(generation: Int) {
@@ -502,8 +564,11 @@ final class TranscriptionCoordinator {
         streamingSession = nil
         finishingSession = session
         let wasPaused = isPaused
+        let elapsed = elapsedSeconds()
         resetPause()
         phase = .finishing
+        activityStage = .saving
+        publishActivity(elapsed: elapsed)
         Task {
             if wasPaused { await session.setPaused(false) }
             await session.stop()
@@ -511,6 +576,7 @@ final class TranscriptionCoordinator {
     }
 
     func cancelRecording() {
+        endTake(recordingGeneration, outcome: .discarded)
         cancelledGeneration = recordingGeneration
         checkpointTask?.cancel()
         checkpointTask = nil
@@ -561,6 +627,8 @@ final class TranscriptionCoordinator {
             break
         case .failed(let msg):
             if generation != 0, generation != recordingGeneration { return }
+            let take = generation == 0 ? recordingGeneration : generation
+            let elapsed = elapsedSeconds()
             // The session tore itself down before emitting .failed; keeping the reference
             // would leave startRecording's guard tripped and the Record button dead.
             let failed = streamingSession ?? finishingSession
@@ -571,12 +639,20 @@ final class TranscriptionCoordinator {
             streamingTask = nil
             deactivateAudioSessionIfIdle()
             phase = .failed(message: msg)
-            if let failed { salvageFailedTake(from: failed, reason: msg) }
+            if let failed {
+                activityStage = .saving
+                publishActivity(elapsed: elapsed)
+                salvageFailedTake(from: failed, reason: msg, take: take)
+            } else {
+                endTake(take, outcome: .stopped, elapsed: elapsed)
+            }
         case .finished(let final):
             livePartialText = ""
+            let take = generation == 0 ? recordingGeneration : generation
             if generation == cancelledGeneration {
                 if let audio = final.sourceURL { InflightRecovery.discard(audio) }
                 if generation == recordingGeneration { phase = .idle }
+                endTake(take, outcome: .discarded)
                 return
             }
             Task { [generation] in
@@ -584,6 +660,7 @@ final class TranscriptionCoordinator {
                 // A take stopped before capture came up (say, during the first model download) has nothing to keep.
                 guard !processed.segments.isEmpty || final.sourceURL != nil else {
                     if generation == recordingGeneration { phase = .idle }
+                    endTake(take, outcome: .discarded)
                     return
                 }
                 do {
@@ -593,21 +670,25 @@ final class TranscriptionCoordinator {
                     if let audio = final.sourceURL { InflightRecovery.discard(audio) }
                     guard generation != cancelledGeneration else {
                         if generation == recordingGeneration { phase = .idle }
+                        endTake(take, outcome: .discarded)
                         return
                     }
                     if generation == recordingGeneration { phase = .idle }
+                    endTake(take, outcome: .saved, text: processed.text)
                     onComplete?(entry)
                 } catch {
+                    endTake(take, outcome: .stopped)
                     if generation == recordingGeneration { phase = .failed(message: FailureText.message(for: error)) }
                 }
             }
         }
     }
 
-    private func salvageFailedTake(from session: any StreamingTranscriber, reason: String) {
+    private func salvageFailedTake(from session: any StreamingTranscriber, reason: String, take: Int) {
         let generation = recordingGeneration
         Task {
             let message = await landInterruptedTake(from: session, reason: reason)
+            endTake(take, outcome: message != reason ? .saved : .stopped)
             guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
             phase = .failed(message: message)
         }

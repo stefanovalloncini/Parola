@@ -5,6 +5,7 @@ import WidgetKit
 struct ParolaWidgetBundle: WidgetBundle {
     var body: some Widget {
         ParolaQuickActionsWidget()
+        RecordingLiveActivity()
     }
 }
 

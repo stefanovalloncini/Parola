@@ -27,6 +27,7 @@ targets:
     platform: iOS
     sources:
       - path: ../Shared
+      - path: SharediOS
       - path: ParolaiOS
     info:
       path: ParolaiOS/Info.plist
@@ -76,6 +77,7 @@ targets:
               public.filename-extension:
                 - parola
         LSSupportsOpeningDocumentsInPlace: NO
+        NSSupportsLiveActivities: YES
         UIBackgroundModes:
           - audio
     settings:
@@ -119,6 +121,7 @@ targets:
     platform: iOS
     sources:
       - path: ParolaiOSWidgets
+      - path: SharediOS
     info:
       path: ParolaiOSWidgets/Info.plist
       properties:

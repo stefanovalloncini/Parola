@@ -9,6 +9,7 @@ final class AppModel {
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let playback = PlaybackController()
+    @ObservationIgnored let recordingActivity = RecordingActivityOwner()
 
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []

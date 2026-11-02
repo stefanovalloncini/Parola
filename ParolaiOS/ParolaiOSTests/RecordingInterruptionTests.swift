@@ -54,6 +54,20 @@ private struct StubAudioSession: RecordingAudioSessioning {
     func deactivate(keepingPlayback: Bool) {}
 }
 
+private extension RecordingActivityEvent {
+    var content: RecordingActivityAttributes.ContentState {
+        switch self {
+        case .state(_, let state), .end(_, let state, _): state
+        }
+    }
+
+    var take: Int {
+        switch self {
+        case .state(let take, _), .end(let take, _, _): take
+        }
+    }
+}
+
 @Suite("Recording interruptions")
 @MainActor
 struct RecordingInterruptionTests {
@@ -88,7 +102,7 @@ struct RecordingInterruptionTests {
         }
     }
 
-    private func makeRig() throws -> Rig {
+    private func makeRig(activity: @escaping @MainActor (RecordingActivityEvent) -> Void = { _ in }) throws -> Rig {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-interruption-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
@@ -100,6 +114,7 @@ struct RecordingInterruptionTests {
         coordinator.requestMicrophonePermission = { true }
         coordinator.audioSession = StubAudioSession()
         coordinator.notificationCenter = center
+        coordinator.activityChanged = activity
         coordinator.startRecording()
         return Rig(coordinator: coordinator, session: session, center: center)
     }
@@ -188,5 +203,153 @@ struct RecordingInterruptionTests {
         #expect(rig.session.calls.withLock { $0.starts } == 1)
         #expect(!rig.coordinator.isPaused)
         #expect(rig.coordinator.isRecordingSessionActive)
+    }
+
+    @Test("The Lock Screen activity follows start, pause, resume and stop, and Stop twice saves once", .timeLimit(.minutes(1)))
+    func activityFollowsTheTake() async throws {
+        var events: [RecordingActivityEvent] = []
+        let rig = try makeRig { events.append($0) }
+        #expect(events.first?.content.phase == .starting)
+        try await pollUntil { events.count == 2 }
+        #expect(events[1].content.phase == .recording)
+        #expect(events.allSatisfy { $0.take == 1 })
+
+        rig.coordinator.setPaused(true)
+        try await pollUntil { events.count == 3 }
+        #expect(events[2].content.phase == .paused)
+
+        rig.coordinator.setPaused(false)
+        try await pollUntil { events.count == 4 }
+        #expect(events[3].content.phase == .recording)
+
+        var text = ""
+        let waiting = Task { text = await rig.coordinator.stopAndWaitForText() }
+        rig.coordinator.stopRecording()
+        try await pollUntil { rig.session.calls.withLock { $0.stops } == 1 }
+        #expect(events[4].content.phase == .saving)
+
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Hi.")], language: "en", modelName: "base"
+        )
+        rig.coordinator.handleStreamingEvent(.finished(transcript), generation: 1)
+        await waiting.value
+        guard case .end(1, let final, let immediately) = events[5] else {
+            Issue.record("the take did not end its activity")
+            return
+        }
+        #expect(final.phase == .saved)
+        #expect(!immediately)
+        #expect(text == "Hi.")
+        #expect(rig.session.calls.withLock { $0.stops } == 1)
+    }
+
+    @Test("A discarded take ends its activity at once")
+    func discardEndsAtOnce() async throws {
+        var events: [RecordingActivityEvent] = []
+        let rig = try makeRig { events.append($0) }
+        rig.coordinator.cancelRecording()
+        guard case .end(_, let final, let immediately)? = events.last else {
+            Issue.record("the cancelled take did not end its activity")
+            return
+        }
+        #expect(final.phase == .stopped)
+        #expect(immediately)
+    }
+
+    @Test("The activity state comes from the take's stage")
+    func activityPlan() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let starting = RecordingActivityPlan.state(stage: .starting, isPaused: false, elapsed: 0, note: nil, now: now)
+        #expect(starting.phase == .starting)
+
+        let recording = RecordingActivityPlan.state(stage: .recording, isPaused: false, elapsed: 30, note: "x", now: now)
+        #expect(recording.phase == .recording)
+        #expect(recording.timerStart == now.addingTimeInterval(-30))
+        #expect(recording.note == nil)
+
+        let paused = RecordingActivityPlan.state(stage: .recording, isPaused: true, elapsed: 30, note: "Call", now: now)
+        #expect(paused.phase == .paused)
+        #expect(paused.note == "Call")
+
+        #expect(RecordingActivityPlan.state(stage: .saving, isPaused: false, elapsed: 30, note: nil, now: now).phase == .saving)
+        #expect(RecordingActivityPlan.final(outcome: .stopped, elapsed: 5, now: now).state.phase == .stopped)
+        #expect(RecordingActivityPlan.final(outcome: .saved, elapsed: 5, now: now).immediately == false)
+    }
+}
+
+@MainActor
+private final class FakeHandle: RecordingActivityHandle {
+    let id: String
+    var updates = 0
+    var ended: Bool?
+
+    init(id: String) { self.id = id }
+
+    func update(_ state: RecordingActivityPlan.State) async { updates += 1 }
+    func end(_ state: RecordingActivityPlan.State, immediately: Bool) async { ended = immediately }
+}
+
+@MainActor
+private final class FakeBackend: RecordingActivityBackend {
+    var isEnabled = true
+    var handles: [FakeHandle] = []
+    var stale: [FakeHandle] = []
+    var published: [RecordingShared.Snapshot] = []
+
+    func request(_ state: RecordingActivityPlan.State) throws -> any RecordingActivityHandle {
+        let handle = FakeHandle(id: "live-\(handles.count)")
+        handles.append(handle)
+        return handle
+    }
+
+    func running() -> [any RecordingActivityHandle] { stale + handles.filter { $0.ended == nil } }
+    func publish(_ snapshot: RecordingShared.Snapshot) { published.append(snapshot) }
+}
+
+@Suite("Recording activity owner")
+@MainActor
+struct RecordingActivityOwnerTests {
+    private func state(_ phase: RecordingActivityAttributes.ContentState.Phase) -> RecordingActivityAttributes.ContentState {
+        .init(phase: phase, timerStart: .now, elapsed: 0, note: nil)
+    }
+
+    @Test("An old take's end leaves the new take's activity alone", .timeLimit(.minutes(1)))
+    func oldTakeEndIsIgnored() async throws {
+        let backend = FakeBackend()
+        let owner = RecordingActivityOwner(backend: backend)
+        owner.handle(.state(take: 1, state(.recording)))
+        owner.handle(.state(take: 2, state(.starting)))
+        owner.handle(.end(take: 1, state(.saved), immediately: false))
+        owner.handle(.state(take: 2, state(.recording)))
+
+        try await pollUntil { backend.handles[0].ended == true && backend.handles[1].updates == 1 }
+        #expect(backend.handles.count == 2)
+        #expect(backend.handles[1].ended == nil)
+        #expect(backend.published.last?.isRecording == true)
+
+        owner.handle(.end(take: 2, state(.saved), immediately: false))
+        try await pollUntil { backend.handles[1].ended == false }
+        #expect(backend.published.last == .idle)
+    }
+
+    @Test("Activities left by a dead take are ended when nothing is recording", .timeLimit(.minutes(1)))
+    func staleActivitiesEnd() async throws {
+        let backend = FakeBackend()
+        backend.stale = [FakeHandle(id: "old-1"), FakeHandle(id: "old-2")]
+        let owner = RecordingActivityOwner(backend: backend)
+        owner.endStale()
+        try await pollUntil { backend.stale.allSatisfy { $0.ended == true } }
+        #expect(backend.published == [.idle])
+    }
+
+    @Test("Activities off still tracks the take and never asks twice")
+    func disabledActivities() {
+        let backend = FakeBackend()
+        backend.isEnabled = false
+        let owner = RecordingActivityOwner(backend: backend)
+        owner.handle(.state(take: 1, state(.starting)))
+        owner.handle(.state(take: 1, state(.recording)))
+        #expect(backend.handles.isEmpty)
+        #expect(backend.published.last?.isRecording == true)
     }
 }

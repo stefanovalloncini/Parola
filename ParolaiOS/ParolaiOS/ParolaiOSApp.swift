@@ -12,6 +12,7 @@ struct ParolaiOSApp: App {
         let model = AppModel()
         model.registerIntentPerformers()
         if !LibraryStore.isTestProcess { model.recoverInflightTakes() }
+        model.endStaleRecordingActivities()
         _model = State(initialValue: model)
     }
 
@@ -21,7 +22,10 @@ struct ParolaiOSApp: App {
                 .environment(model)
                 .environment(model.playback)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.refreshLibraryIfChangedElsewhere() }
+                    if phase == .active {
+                        model.refreshLibraryIfChangedElsewhere()
+                        model.endStaleRecordingActivities()
+                    }
                     if phase == .background { Task { await model.coordinator.releaseModelsInBackground() } }
                 }
         }

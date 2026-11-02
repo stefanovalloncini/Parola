@@ -14,6 +14,36 @@ extension AppModel {
         IntentPerformers.openEntry = { [weak self] id in
             self?.pendingOpenEntryID = id
         }
+        registerRecordingPerformers()
+    }
+
+    private func registerRecordingPerformers() {
+        let start: @MainActor () async -> Void = { [weak self] in
+            self?.coordinator.startRecording()
+            NotificationCenter.default.post(name: .parolaStartRecording, object: nil)
+        }
+        let stop: @MainActor () async -> String = { [weak self] in
+            guard let self else { return "" }
+            guard coordinator.hasTake else {
+                recordingActivity.endStale()
+                return ""
+            }
+            return await coordinator.stopAndWaitForText()
+        }
+        IntentPerformers.startRecording = start
+        IntentPerformers.stopRecording = stop
+        RecordingPerformers.startTake = start
+        RecordingPerformers.stopTake = { _ = await stop() }
+        RecordingPerformers.pauseTake = { [weak self] in self?.coordinator.setPaused(true) }
+        RecordingPerformers.resumeTake = { [weak self] in self?.coordinator.setPaused(false) }
+        if !LibraryStore.isTestProcess {
+            coordinator.activityChanged = { [recordingActivity] in recordingActivity.handle($0) }
+        }
+    }
+
+    func endStaleRecordingActivities() {
+        guard !LibraryStore.isTestProcess, !coordinator.hasTake else { return }
+        recordingActivity.endStale()
     }
 
     func refreshLibrary() {

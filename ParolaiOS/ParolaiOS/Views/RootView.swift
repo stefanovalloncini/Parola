@@ -78,6 +78,9 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .parolaStartRecording)) { _ in
             startRecording()
         }
+        .onAppear {
+            if model.coordinator.isRecordingSessionActive { showingRecording = true }
+        }
     }
 
     private func openPendingEntry() {
