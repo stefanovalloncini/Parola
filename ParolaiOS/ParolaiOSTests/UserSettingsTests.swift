@@ -25,6 +25,41 @@ struct UserSettingsTests {
         #expect(id == turbo)
     }
 
+    @Test("a small phone is preselected Whisper Small on first run, a big one is left alone")
+    func firstRunMemoryRule() {
+        let config = ManagedConfiguration(plistOverride: [:])
+        let small = UserSettings(defaults: freshDefaults())
+        small.preselectFirstRunModel(configuration: config, physicalMemory: UInt64(5.7 * Double(1 << 30)))
+        let big = UserSettings(defaults: freshDefaults())
+        let before = big.modelName
+        big.preselectFirstRunModel(configuration: config, physicalMemory: UInt64(7.45 * Double(1 << 30)))
+        #expect(small.modelName == UserSettings.smallPhoneModelID)
+        #expect(ModelCatalog.canStream(id: small.modelName, for: .take))
+        #expect(big.modelName == before)
+    }
+
+    @Test("a stored pick is never changed by the memory rule")
+    func pickedModelStays() {
+        let defaults = freshDefaults()
+        defaults.set("openai_whisper-large-v3_turbo", forKey: "selectedModel")
+        let settings = UserSettings(defaults: defaults)
+        settings.preselectFirstRunModel(
+            configuration: ManagedConfiguration(plistOverride: [:]), physicalMemory: 4 << 30
+        )
+        #expect(settings.modelName == "openai_whisper-large-v3_turbo")
+    }
+
+    @Test("confirming the onboarding choice stores it")
+    func confirmStoresThePick() {
+        let defaults = freshDefaults()
+        let settings = UserSettings(defaults: defaults)
+        settings.preselectFirstRunModel(
+            configuration: ManagedConfiguration(plistOverride: [:]), physicalMemory: 4 << 30
+        )
+        settings.confirmModelChoice()
+        #expect(UserSettings(defaults: defaults).modelName == UserSettings.smallPhoneModelID)
+    }
+
     @Test("a default that cannot run a live take gives way to the smallest Whisper")
     func nonStreamingDefaultFallsBack() {
         let id = UserSettings.defaultModelID(

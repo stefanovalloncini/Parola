@@ -5386,6 +5386,39 @@
           }
         }
       }
+    },
+    "%@ used by models": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ usati dai modelli"
+          }
+        }
+      }
+    },
+    "On This Device": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su questo dispositivo"
+          }
+        }
+      }
+    },
+    "%@ used by models · %@ free on this device": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ usati dai modelli · %@ liberi su questo dispositivo"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

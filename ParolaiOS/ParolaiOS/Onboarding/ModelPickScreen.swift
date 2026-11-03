@@ -14,6 +14,7 @@ struct ModelPickScreen: View {
             body: ["onboarding.model.subhead"],
             primaryTitle: "onboarding.cta.continue",
             primaryAction: {
+                model.settings.confirmModelChoice()
                 applyDefaultLanguageIfNeeded(for: model.settings.modelName)
                 startDownload(for: model.settings.modelName)
                 onContinue()
@@ -25,6 +26,7 @@ struct ModelPickScreen: View {
                     .foregroundStyle(.secondary)
             }
         )
+        .onAppear { model.settings.preselectFirstRunModel() }
     }
 
     private var modelGroups: some View {

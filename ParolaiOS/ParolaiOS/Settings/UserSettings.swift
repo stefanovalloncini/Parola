@@ -61,6 +61,26 @@ final class UserSettings {
         return ModelCatalog.canStream(id: id, for: .take) ? id : ModelCatalog.fallbackModelID
     }
 
+    /// Midway between a 6 GB phone (about 5.7 GiB reported) and an 8 GB one (about 7.45 GiB).
+    static let smallPhoneMemoryBytes: UInt64 = 13 << 29
+    static let smallPhoneModelID = "openai_whisper-small"
+
+    var hasStoredModelPick: Bool { defaults.object(forKey: "selectedModel") != nil }
+
+    /// Preselects Whisper Small on a small phone, only while nothing is stored and no managed default applies.
+    func preselectFirstRunModel(
+        configuration: ManagedConfiguration = .shared,
+        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+    ) {
+        guard !hasStoredModelPick, configuration.defaultModel == nil,
+              physicalMemory < Self.smallPhoneMemoryBytes else { return }
+        modelName = Self.smallPhoneModelID
+    }
+
+    func confirmModelChoice() {
+        defaults.set(modelName, forKey: "selectedModel")
+    }
+
     var language: String? {
         get { languageRaw.isEmpty ? nil : languageRaw }
         set { languageRaw = newValue ?? "" }

@@ -14,6 +14,8 @@ final class AppModel {
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []
     var modelDownloads: [String: Double] = [:]
+    var modelDiskBytes: [String: Int] = [:]
+    var freeDiskBytes: Int64?
     @ObservationIgnored var modelDownloadTasks: [String: Task<Void, Never>] = [:]
     var libraryEntries: [LibraryEntry] = []
     var deletedEntries: [LibraryEntry] = []
@@ -48,6 +50,7 @@ final class AppModel {
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var modelListTask: Task<Void, Never>?
+    @ObservationIgnored var storageTask: Task<Void, Never>?
 
     static let trashRetentionDays = 30
 

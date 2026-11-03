@@ -17,6 +17,23 @@ extension AppModel {
         if !availableModels.contains(where: { $0.name == settings.modelName }) {
             settings.modelName = UserSettings.defaultModelID()
         }
+        refreshModelStorage(for: listed.filter(\.isInstalled).map(\.name))
+    }
+
+    private func refreshModelStorage(for installed: [String]) {
+        storageTask?.cancel()
+        storageTask = Task { [weak self] in
+            let (sizes, free) = await Task.detached(priority: .utility) { () -> ([String: Int], Int64?) in
+                var sizes: [String: Int] = [:]
+                for name in installed where ModelCatalog.variant(id: name)?.engineID != .appleSpeech {
+                    if let bytes = ModelStore.shared.sizeOnDisk(name) { sizes[name] = bytes }
+                }
+                return (sizes, ModelStore.shared.diskSpace()?.freeBytes)
+            }.value
+            guard !Task.isCancelled else { return }
+            self?.modelDiskBytes = sizes
+            self?.freeDiskBytes = free
+        }
     }
 
     func downloadModel(_ name: String) {

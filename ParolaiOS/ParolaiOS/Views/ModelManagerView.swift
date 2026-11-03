@@ -20,8 +20,12 @@ struct ModelManagerView: View {
                     .listRowBackground(Color.clear)
             }
             if !onDevice.isEmpty {
-                Section("On This iPhone") {
+                Section {
                     ForEach(onDevice) { entry in row(entry) }
+                } header: {
+                    Text("On This Device")
+                } footer: {
+                    storageFooter(onDevice)
                 }
             }
             if !available.isEmpty {
@@ -139,9 +143,23 @@ struct ModelManagerView: View {
         }
     }
 
+    @ViewBuilder
+    private func storageFooter(_ installed: [ModelInfo]) -> some View {
+        let used = installed.reduce(0) { $0 + (model.modelDiskBytes[$1.name] ?? 0) }
+        if used > 0 {
+            if let free = model.freeDiskBytes {
+                Text("\(AppFormat.byteSize(Int64(used))) used by models · \(AppFormat.byteSize(free)) free on this device")
+            } else {
+                Text("\(AppFormat.byteSize(Int64(used))) used by models")
+            }
+        }
+    }
+
     private func meta(_ entry: ModelInfo) -> String {
         let size: String
-        if let bytes = entry.approximateSizeBytes, bytes > 0 {
+        if let onDisk = model.modelDiskBytes[entry.name], entry.isInstalled {
+            size = AppFormat.byteSize(Int64(onDisk))
+        } else if let bytes = entry.approximateSizeBytes, bytes > 0 {
             size = AppFormat.byteSize(Int64(bytes))
         } else {
             size = String(localized: "Built in")
