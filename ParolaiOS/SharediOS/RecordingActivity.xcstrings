@@ -177,6 +177,17 @@
         }
       }
     },
+    "Paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In pausa"
+          }
+        }
+      }
+    },
     "Live captions can't run while you're recording.": {
       "extractionState": "manual",
       "localizations": {

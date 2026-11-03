@@ -39,40 +39,46 @@ struct ParolaWeekWidget: Widget {
 struct ParolaWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot
+    let recording: WidgetRecordingMode
 }
 
 struct ParolaTimelineProvider: TimelineProvider {
     private static let unreadableRetry: TimeInterval = 15 * 60
 
     func placeholder(in context: Context) -> ParolaWidgetEntry {
-        ParolaWidgetEntry(date: Date(), snapshot: .placeholder)
+        ParolaWidgetEntry(date: Date(), snapshot: .placeholder, recording: .idle)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (ParolaWidgetEntry) -> Void) {
         let now = Date()
         let snapshot = context.isPreview ? WidgetSnapshot.placeholder : (WidgetSnapshotStore.read() ?? .empty)
-        completion(entry(snapshot, at: now))
+        completion(entry(snapshot, at: now, recording: context.isPreview ? .idle : currentRecording()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ParolaWidgetEntry>) -> Void) {
         let now = Date()
+        let recording = currentRecording()
         guard let stored = WidgetSnapshotStore.read() else {
             let unreadable = WidgetSnapshotStore.exists()
             let policy: TimelineReloadPolicy = unreadable ? .after(now.addingTimeInterval(Self.unreadableRetry)) : .never
-            completion(Timeline(entries: [entry(.empty, at: now)], policy: policy))
+            completion(Timeline(entries: [entry(.empty, at: now, recording: recording)], policy: policy))
             return
         }
-        var entries = [entry(stored, at: now)]
+        var entries = [entry(stored, at: now, recording: recording)]
         var policy = TimelineReloadPolicy.never
         if let boundary = Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end {
-            entries.append(entry(stored, at: boundary))
+            entries.append(entry(stored, at: boundary, recording: recording))
             policy = .after(boundary)
         }
         completion(Timeline(entries: entries, policy: policy))
     }
 
-    private func entry(_ snapshot: WidgetSnapshot, at date: Date) -> ParolaWidgetEntry {
-        ParolaWidgetEntry(date: date, snapshot: snapshot.resolved(at: date))
+    private func currentRecording() -> WidgetRecordingMode {
+        WidgetRecordingMode(RecordingShared.snapshot)
+    }
+
+    private func entry(_ snapshot: WidgetSnapshot, at date: Date, recording: WidgetRecordingMode) -> ParolaWidgetEntry {
+        ParolaWidgetEntry(date: date, snapshot: snapshot.resolved(at: date), recording: recording)
     }
 }
 

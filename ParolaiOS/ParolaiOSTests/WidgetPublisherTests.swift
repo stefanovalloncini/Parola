@@ -71,3 +71,17 @@ struct WidgetPublisherTests {
         #expect(reloads == 1)
     }
 }
+
+@Suite("Widget recording mode")
+struct WidgetRecordingModeTests {
+    private let start = Date(timeIntervalSince1970: 1_000)
+
+    @Test("a widget shows a running take, a paused one, or nothing, from the shared recording state alone")
+    func decidesFromSharedState() {
+        #expect(WidgetRecordingMode(.idle) == .idle)
+        #expect(WidgetRecordingMode(.init(isRecording: false, timerStart: start, isPaused: false, elapsed: 9)) == .idle)
+        #expect(WidgetRecordingMode(.init(isRecording: true, timerStart: start, isPaused: false, elapsed: 9)) == .running(since: start))
+        #expect(WidgetRecordingMode(.init(isRecording: true, timerStart: nil, isPaused: true, elapsed: 42)) == .still(elapsed: 42, isPaused: true))
+        #expect(WidgetRecordingMode(.init(isRecording: true, timerStart: nil, isPaused: false, elapsed: 0)) == .still(elapsed: 0, isPaused: false))
+    }
+}

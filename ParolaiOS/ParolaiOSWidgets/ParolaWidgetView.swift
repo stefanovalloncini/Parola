@@ -11,12 +11,21 @@ struct ParolaWidgetView: View {
 
     var body: some View {
         content
-            .widgetURL(family == .accessoryCircular ? nil : snapshot.recents.first.map { ParolaWidgetLink.open($0.id) })
+            .widgetURL(family == .accessoryCircular || entry.recording != .idle ? nil : snapshot.recents.first.map { ParolaWidgetLink.open($0.id) })
             .containerBackground(.fill.tertiary, for: .widget)
     }
 
     @ViewBuilder
     private var content: some View {
+        if entry.recording != .idle {
+            ParolaRecordingView(mode: entry.recording)
+        } else {
+            idleContent
+        }
+    }
+
+    @ViewBuilder
+    private var idleContent: some View {
         switch family {
         case .accessoryCircular:
             circular
@@ -157,6 +166,17 @@ struct ParolaWeekView: View {
     private var snapshot: WidgetSnapshot { entry.snapshot }
 
     var body: some View {
+        Group {
+            if entry.recording != .idle {
+                ParolaRecordingView(mode: entry.recording)
+            } else {
+                content
+            }
+        }
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("This week", systemImage: "chart.bar.fill")
                 .font(.caption.weight(.semibold))
@@ -174,7 +194,6 @@ struct ParolaWeekView: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(.fill.tertiary, for: .widget)
     }
 }
 

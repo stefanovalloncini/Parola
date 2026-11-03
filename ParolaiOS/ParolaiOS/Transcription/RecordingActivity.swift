@@ -163,5 +163,6 @@ struct ActivityKitBackend: RecordingActivityBackend {
     func publish(_ snapshot: RecordingShared.Snapshot) {
         RecordingShared.write(snapshot)
         ControlCenter.shared.reloadControls(ofKind: RecordingShared.controlKind)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
