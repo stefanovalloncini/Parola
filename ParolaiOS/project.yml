@@ -98,6 +98,8 @@ targets:
         embed: true
       - target: ParolaiOSKeyboard
         embed: true
+      - target: ParolaiOSShare
+        embed: true
 
   ParolaiOSKeyboard:
     type: app-extension
@@ -154,6 +156,31 @@ targets:
       - package: ParolaCore
         product: ParolaCore
 
+  ParolaiOSShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ParolaiOSShare
+      - path: SharediOS/ShareInbox.swift
+    info:
+      path: ParolaiOSShare/Info.plist
+      properties:
+        CFBundleDisplayName: Parola
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $attachment, ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audio" OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.movie").@count >= 1).@count >= 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaiOS.Share
+        PRODUCT_NAME: ParolaShare
+        PRODUCT_MODULE_NAME: ParolaShare
+        CODE_SIGN_ENTITLEMENTS: ParolaiOSShare/ParolaiOSShare.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Parola
+
   ParolaiOSTests:
     type: bundle.unit-test
     platform: iOS
@@ -178,6 +205,7 @@ schemes:
       targets:
         ParolaiOS: all
         ParolaiOSKeyboard: all
+        ParolaiOSShare: all
         ParolaiOSTests: [test]
     test:
       targets:

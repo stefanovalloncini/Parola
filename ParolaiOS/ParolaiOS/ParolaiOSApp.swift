@@ -31,6 +31,7 @@ struct ParolaiOSApp: App {
                         model.dictation.resetStaleState()
                         model.endStaleRecordingActivities()
                         Task { await model.retryMissingCardMetadata() }
+                        Task { await model.importShareInbox() }
                     }
                     if phase == .background, !model.dictation.isActive {
                         Task { await model.coordinator.releaseModelsInBackground() }

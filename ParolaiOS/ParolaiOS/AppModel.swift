@@ -55,6 +55,7 @@ final class AppModel {
     let widgets = WidgetPublisher()
     let backgroundRuns = BackgroundRunController()
     @ObservationIgnored let runNotifier = SystemRunNotifier()
+    @ObservationIgnored let shareInboxImporter: ShareInboxImporter
     var crashReportOffer: CrashReport?
     var crashReportOfferFile: URL?
     var promptOutput: PromptOutput?
@@ -93,6 +94,7 @@ final class AppModel {
         self.settings = userSettings
         let coordinator = TranscriptionCoordinator(library: store, settings: userSettings)
         self.coordinator = coordinator
+        self.shareInboxImporter = ShareInboxImporter(library: store, coordinator: coordinator, background: backgroundRuns)
         coordinator.onComplete = { [weak self] entry in
             self?.refreshLibrary()
             // The run may have downloaded its model first.
@@ -106,6 +108,10 @@ final class AppModel {
         coordinator.endLiveCaptions = { [weak self] in
             await self?.dictation.endAndWait()
             await self?.endLiveCaptions()
+        }
+        shareInboxImporter.onExistingEntry = { [weak self] id in self?.pendingOpenEntryID = id }
+        shareInboxImporter.onGaveUp = { [weak self] name in
+            self?.lastError = String(localized: "Couldn't transcribe \(name). It's in your library: open it and tap Transcribe.")
         }
         coordinator.isPlaybackRunning = { [weak self] in self?.playback.isOutputActive ?? false }
         configureDictation()
