@@ -48,6 +48,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored weak var runObserver: (any FileRunObserving)?
     @ObservationIgnored private var activeRun: ActiveRun?
 
+    @TaskLocal nonisolated static var runToken = -1
+
     private struct ActiveRun {
         let token: Int
         var duration: Double?
@@ -87,7 +89,7 @@ final class TranscriptionCoordinator {
         self.settings = settings
         modelResidency.attach(fileSession: session, dictationSession: { nil })
         transcribeFile = { [session, weak self] audio, options, progress in
-            let token = await self?.activeRun?.token ?? -1
+            let token = TranscriptionCoordinator.runToken
             return try await session.transcribe(
                 source: FileAudioSource(url: audio),
                 options: options,
@@ -299,9 +301,9 @@ final class TranscriptionCoordinator {
             phase = .transcribing(file: audio)
             modelResidency.sessionRunBegan()
             defer { modelResidency.sessionRunEnded() }
-            let result = try await transcribeFile(
-                audio, currentOptions, fileDownloadHandler(token: generation, audio: audio)
-            )
+            let result = try await Self.$runToken.withValue(generation) {
+                try await transcribeFile(audio, currentOptions, fileDownloadHandler(token: generation, audio: audio))
+            }
             try Task.checkCancellation()
             let entry = try await saveFileResult(result, audio: audio, digest: digest)
             endFileRun()
@@ -452,9 +454,9 @@ final class TranscriptionCoordinator {
                 phase = .transcribing(file: audio)
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
-                let result = try await transcribeFile(
-                    audio, currentOptions, fileDownloadHandler(token: generation, audio: audio)
-                )
+                let result = try await Self.$runToken.withValue(generation) {
+                    try await transcribeFile(audio, currentOptions, fileDownloadHandler(token: generation, audio: audio))
+                }
                 try Task.checkCancellation()
                 let processed = await postProcessed(result)
                 try Task.checkCancellation()

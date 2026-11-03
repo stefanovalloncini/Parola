@@ -90,8 +90,8 @@ struct ShareInboxTests {
             throw CancellationError()
         })
         var item = try share(rig, samples: 20_000, name: "Lecture.wav")
-        item = ShareInbox.beginAttempt(item)
-        item = ShareInbox.beginAttempt(item)
+        item = try #require(ShareInbox.beginAttempt(item))
+        item = try #require(ShareInbox.beginAttempt(item))
         #expect(ShareInbox.pending(root: rig.inbox).first?.info.attempts == 2)
 
         await rig.importer.importPending(from: rig.inbox)

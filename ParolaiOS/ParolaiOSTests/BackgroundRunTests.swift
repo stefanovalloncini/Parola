@@ -14,6 +14,8 @@ private final class FakeProcessing: ContinuedProcessing {
         submitted.append((identifier, title))
         launches[identifier] = launch
     }
+    private(set) var cancelled: [String] = []
+    func cancel(identifier: String) { cancelled.append(identifier) }
     func start(_ handle: FakeHandle) { launches[handle.identifier]?(handle) }
 }
 
@@ -52,6 +54,7 @@ private final class FakeScheduler: ContinuedTaskScheduling {
         if !registered.contains(identifier) { submittedWithoutHandler.append(identifier) }
         submitted.append(identifier)
     }
+    func cancel(identifier: String) {}
 }
 
 @Suite("Background file runs")
@@ -132,6 +135,61 @@ struct BackgroundRunTests {
 
         #expect(second.completed == true)
         #expect(rig.notifier.posted.count == 1)
+    }
+
+    @Test("An Inbox batch that opens while a file run is in flight joins it, and the run keeps its task and notification")
+    func batchJoinsRunInFlight() throws {
+        let rig = ControllerRig(conditions: conditions())
+        runOnce(rig, id: 1, name: "Long")
+        let handle = FakeHandle(identifier: try #require(rig.processing.submitted.last).id)
+        rig.processing.start(handle)
+
+        rig.controller.beginBatch(count: 1)
+        rig.controller.skipItem()
+        rig.controller.endBatch()
+        #expect(handle.completed == nil)
+
+        rig.controller.fileRunEnded(runID: 1, end: .saved(entryID: "e1"))
+
+        #expect(handle.completed == true)
+        #expect(rig.notifier.posted.count == 1)
+        #expect(rig.notifier.posted.first?.entryID == "e1")
+        #expect(rig.processing.submitted.count == 1)
+    }
+
+    @Test("Open in Parola replacing an Inbox run leaves the new run its task and its notification")
+    func replacingAnInboxRun() throws {
+        let rig = ControllerRig(conditions: conditions())
+        rig.controller.beginBatch(count: 2)
+        runOnce(rig, id: 1, name: "Shared")
+        let handle = FakeHandle(identifier: try #require(rig.processing.submitted.last).id)
+        rig.processing.start(handle)
+        rig.controller.fileRunBegan(runID: 2, name: "Opened", onStop: { _ in })
+        rig.controller.fileRunReady(runID: 2, duration: nil)
+
+        rig.controller.fileRunEnded(runID: 1, end: .cancelled)
+        rig.controller.endBatch()
+        #expect(handle.completed == nil)
+        rig.controller.fileRunEnded(runID: 2, end: .saved(entryID: "e2"))
+
+        #expect(handle.completed != nil)
+        #expect(rig.notifier.posted.count == 1)
+        #expect(rig.notifier.posted.first?.entryID == "e2")
+        #expect(rig.processing.submitted.count == 1)
+    }
+
+    @Test("When the batch task expires between items the drain is told to stop")
+    func expiryBetweenItems() throws {
+        let rig = ControllerRig(conditions: conditions())
+        rig.controller.beginBatch(count: 2)
+        runOnce(rig, id: 1, name: "A")
+        let handle = FakeHandle(identifier: try #require(rig.processing.submitted.last).id)
+        rig.processing.start(handle)
+        rig.controller.fileRunEnded(runID: 1, end: .saved(entryID: "e1"))
+
+        rig.controller.expired(handle)
+
+        #expect(rig.controller.batchHasStopped)
     }
 
     @Test("An expiry completes the task it belongs to even when another batch is open")

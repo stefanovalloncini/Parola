@@ -1,10 +1,12 @@
 import Foundation
 import ParolaCore
+import os
 
 /// Brings what the share extension left in the App Group into the library, one file at a time.
 @MainActor
 final class ShareInboxImporter {
     static let maxAttempts = 2
+    private let logger = Logger(subsystem: "app.parola.ParolaiOS", category: "ShareInbox")
 
     private let library: LibraryStore
     private let coordinator: TranscriptionCoordinator
@@ -39,6 +41,7 @@ final class ShareInboxImporter {
         background?.beginBatch(count: items.count)
         defer { background?.endBatch() }
         for queued in items {
+            if background?.batchHasStopped == true { return }
             var item = queued
             if item.info.attempts >= Self.maxAttempts {
                 await giveUp(item)
@@ -55,7 +58,12 @@ final class ShareInboxImporter {
                 background?.skipItem()
                 continue
             }
-            item = ShareInbox.beginAttempt(item)
+            if background?.batchHasStopped == true { return }
+            guard let started = ShareInbox.beginAttempt(item) else {
+                logger.error("Could not record an attempt for a shared file; leaving it in the Inbox")
+                return
+            }
+            item = started
             switch await coordinator.transcribeImportedFile(at: item.audio, digest: digest) {
             case .saved:
                 ShareInbox.remove(item)

@@ -69,6 +69,7 @@ protocol ContinuedTaskHandle: AnyObject, Sendable {
 protocol ContinuedTaskScheduling: AnyObject {
     func register(identifier: String, launch: @escaping @MainActor (any ContinuedTaskHandle) -> Void) -> Bool
     func submit(identifier: String, title: String, subtitle: String) throws
+    func cancel(identifier: String)
 }
 
 @MainActor
@@ -77,6 +78,7 @@ protocol ContinuedProcessing: AnyObject {
         identifier: String, title: String, subtitle: String,
         launch: @escaping @MainActor (any ContinuedTaskHandle) -> Void
     ) throws
+    func cancel(identifier: String)
 }
 
 /// iOS raises an uncatchable exception when a task is submitted without a launch handler for its exact identifier, so registering and submitting only happen together here.
@@ -96,6 +98,10 @@ final class ContinuedProcessingSubmitter: ContinuedProcessing {
     ) throws {
         guard scheduler.register(identifier: identifier, launch: launch) else { throw NotRegistered() }
         try scheduler.submit(identifier: identifier, title: title, subtitle: subtitle)
+    }
+
+    func cancel(identifier: String) {
+        scheduler.cancel(identifier: identifier)
     }
 }
 
@@ -125,7 +131,7 @@ final class BackgroundRunController: FileRunObserving {
     private struct Batch {
         let id = identifierPrefix + UUID().uuidString
         var total: Int
-        let isExplicit: Bool
+        var isExplicit: Bool
         var done = 0
         var currentRun: Int?
         var currentName = ""
@@ -134,6 +140,7 @@ final class BackgroundRunController: FileRunObserving {
         var onStop: (@MainActor (FileRunStop) -> Void)?
         var handle: (any ContinuedTaskHandle)?
         var isSubmitted = false
+        var stopped = false
         var outcomes: [Outcome] = []
     }
 
@@ -160,7 +167,15 @@ final class BackgroundRunController: FileRunObserving {
         ]
     }
 
+    var batchHasStopped: Bool { batch?.stopped == true }
+
     func beginBatch(count: Int) {
+        if var running = batch, running.currentRun != nil {
+            running.total += max(count, 1)
+            running.isExplicit = true
+            batch = running
+            return
+        }
         closeBatch(notify: false)
         batch = Batch(total: max(count, 1), isExplicit: true)
     }
@@ -172,6 +187,10 @@ final class BackgroundRunController: FileRunObserving {
 
     func endBatch() {
         guard batch?.isExplicit == true else { return }
+        if batch?.currentRun != nil {
+            batch?.isExplicit = false
+            return
+        }
         closeBatch(notify: true)
     }
 
@@ -248,6 +267,7 @@ final class BackgroundRunController: FileRunObserving {
         handle.complete(success: false)
         guard batch?.id == handle.identifier else { return }
         batch?.handle = nil
+        batch?.stopped = true
         batch?.onStop?(.expired)
     }
 
@@ -261,6 +281,7 @@ final class BackgroundRunController: FileRunObserving {
               BackgroundRunPolicy.mustStop(thermalState: conditions().thermalState) else { return }
         current.handle?.complete(success: false)
         batch?.handle = nil
+        batch?.stopped = true
         current.onStop?(.tooHot)
     }
 
@@ -275,6 +296,7 @@ final class BackgroundRunController: FileRunObserving {
             }
         }
         finished.handle?.complete(success: succeeded)
+        if finished.isSubmitted, finished.handle == nil, !finished.stopped { processing.cancel(identifier: finished.id) }
         guard notify, !isForeground(), let note = Self.notification(for: finished.outcomes.map { ($0.name, $0.end) }) else { return }
         notifier?.post(note)
     }
@@ -347,6 +369,7 @@ private final class UnavailableProcessing: ContinuedProcessing {
         identifier: String, title: String, subtitle: String,
         launch: @escaping @MainActor (any ContinuedTaskHandle) -> Void
     ) throws { throw Unavailable() }
+    func cancel(identifier: String) {}
 }
 
 @MainActor
@@ -362,6 +385,10 @@ final class SystemTaskScheduler: ContinuedTaskScheduling {
         let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: subtitle)
         request.strategy = .fail
         try BGTaskScheduler.shared.submit(request)
+    }
+
+    func cancel(identifier: String) {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
     }
 }
 

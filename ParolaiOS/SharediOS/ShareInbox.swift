@@ -80,20 +80,22 @@ enum ShareInbox {
         try? FileManager.default.removeItem(at: item.folder)
     }
 
-    static func beginAttempt(_ item: ShareInboxItem) -> ShareInboxItem {
+    /// Nil when the new count could not be written, so a failing write can't hide a crashing item.
+    static func beginAttempt(_ item: ShareInboxItem) -> ShareInboxItem? {
         adjustingAttempts(of: item, by: 1)
     }
 
-    static func giveBackAttempt(_ item: ShareInboxItem) -> ShareInboxItem {
+    @discardableResult
+    static func giveBackAttempt(_ item: ShareInboxItem) -> ShareInboxItem? {
         adjustingAttempts(of: item, by: -1)
     }
 
-    private static func adjustingAttempts(of item: ShareInboxItem, by delta: Int) -> ShareInboxItem {
+    private static func adjustingAttempts(of item: ShareInboxItem, by delta: Int) -> ShareInboxItem? {
         var updated = item
         updated.info.attempts = max(0, item.info.attempts + delta)
-        if let data = try? JSONEncoder().encode(updated.info) {
-            try? data.write(to: item.folder.appendingPathComponent(infoFileName), options: .atomic)
-        }
+        guard let data = try? JSONEncoder().encode(updated.info),
+              (try? data.write(to: item.folder.appendingPathComponent(infoFileName), options: .atomic)) != nil
+        else { return nil }
         return updated
     }
 
