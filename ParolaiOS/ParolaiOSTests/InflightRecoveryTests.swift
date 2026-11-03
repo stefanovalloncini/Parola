@@ -101,6 +101,25 @@ struct InflightRecoveryTests {
         #expect(!FileManager.default.fileExists(atPath: InflightRecovery.checkpointURL(for: take).path))
     }
 
+    @Test("Marks saved beside a take come back as favorites", .timeLimit(.minutes(1)))
+    func marksKept() async throws {
+        let rig = try makeRig()
+        let take = try writeTake(in: rig.folder, samples: 20_000)
+        let words = [
+            TranscriptSegment(id: 0, start: 0, end: 1, text: "First."),
+            TranscriptSegment(id: 1, start: 1, end: 2, text: "Second.")
+        ]
+        InflightRecovery.writeCheckpoint(
+            .init(segments: words, language: "en", modelName: "base", takeMarkers: [1.5]), for: take
+        )
+
+        _ = await sweep(rig)
+
+        let entry = try #require(await rig.library.list().first)
+        #expect(entry.manifest.takeMarkers == [1.5])
+        #expect(entry.manifest.favoriteSegments == [1])
+    }
+
     @Test("A take the app is still writing is left alone", .timeLimit(.minutes(1)))
     func takeInUseStays() async throws {
         let rig = try makeRig()
@@ -153,6 +172,24 @@ struct InflightRecoveryTests {
         let after = try await rig.library.load(entry.id)
         #expect(after.document.transcript.segments.map(\.text) == ["Now with words."])
         #expect(coordinator.phase == .idle)
+    }
+
+    @Test("Transcribing an entry turns its marks into favorites", .timeLimit(.minutes(1)))
+    func transcribeAppliesMarks() async throws {
+        let rig = try makeRig()
+        let take = try writeTake(in: rig.folder, samples: 20_000)
+        let entry = try await rig.library.add(
+            transcript: Transcript(segments: [], language: "auto", modelName: ""),
+            audioSource: take, source: .microphone, takeMarkers: [0.5]
+        )
+        let loaded = try await rig.library.load(entry.id)
+        let coordinator = makeCoordinator(rig)
+        let audio = try #require(loaded.document.audioURL)
+
+        let replaced = await coordinator.transcribeEntry(entry.id, audio: audio, replacing: EntryEdits(loaded.document))
+
+        #expect(replaced)
+        #expect(try await rig.library.load(entry.id).entry.manifest.favoriteSegments == [0])
     }
 
     private func makeCoordinator(_ rig: Rig) -> TranscriptionCoordinator {

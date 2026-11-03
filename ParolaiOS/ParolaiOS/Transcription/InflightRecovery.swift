@@ -11,6 +11,7 @@ enum InflightRecovery {
         var segments: [TranscriptSegment]
         var language: String?
         var modelName: String
+        var takeMarkers: [TimeInterval]?
     }
 
     static func checkpointURL(for take: URL) -> URL {
@@ -105,7 +106,8 @@ enum InflightRecovery {
                 audioSource: take,
                 title: recoveredTitle(startedAt: startedAt),
                 sourceDigest: digest,
-                source: .microphone
+                source: .microphone,
+                takeMarkers: checkpoint?.takeMarkers
             )
         } catch {
             ParolaLog.error(.appRecovery, "an orphaned take could not be brought back", [.error: .error(error)])

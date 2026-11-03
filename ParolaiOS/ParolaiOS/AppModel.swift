@@ -13,6 +13,7 @@ final class AppModel {
     let downloadGate = CellularDownloadGate()
     @ObservationIgnored let crashReports: CrashReportStore
     @ObservationIgnored var crashCollector: CrashReportCollector?
+    @ObservationIgnored var liveCaptionsTeardown: (@MainActor () async -> Void)?
 
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []
@@ -89,6 +90,7 @@ final class AppModel {
         }
         coordinator.downloadGate = downloadGate
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
+        coordinator.endLiveCaptions = { [weak self] in await self?.endLiveCaptions() }
         coordinator.isPlaybackRunning = { [weak self] in self?.playback.isOutputActive ?? false }
         loadAutoExportRules()
         loadIgnoredSegmentRules()

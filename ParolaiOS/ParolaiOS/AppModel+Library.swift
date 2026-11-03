@@ -25,6 +25,13 @@ extension AppModel {
         registerRecordingPerformers()
     }
 
+    func endLiveCaptions() async {
+        guard widgets.liveCaptionsOpen else { return }
+        await liveCaptionsTeardown?()
+        widgets.liveCaptionsOpen = false
+        Task { await widgets.setLiveCaptions(false) }
+    }
+
     private func registerRecordingPerformers() {
         let start: @MainActor () async -> Void = { [weak self] in
             self?.coordinator.startRecording()
@@ -44,6 +51,7 @@ extension AppModel {
         RecordingPerformers.stopTake = { _ = await stop() }
         RecordingPerformers.pauseTake = { [weak self] in self?.coordinator.setPaused(true) }
         RecordingPerformers.resumeTake = { [weak self] in self?.coordinator.setPaused(false) }
+        RecordingPerformers.markMoment = { [weak self] in self?.coordinator.markMoment() }
         if !LibraryStore.isTestProcess {
             coordinator.activityChanged = { [recordingActivity] in recordingActivity.handle($0) }
         }

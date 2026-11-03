@@ -8,6 +8,7 @@ enum RecordingPerformers {
     static var stopTake: (() async -> Void)?
     static var pauseTake: (() -> Void)?
     static var resumeTake: (() -> Void)?
+    static var markMoment: (() -> Void)?
 
     static func installed<Hook>(_ hook: Hook?, named name: String) throws -> Hook {
         guard let hook else {
@@ -61,6 +62,17 @@ struct ResumeTakeIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         try RecordingPerformers.installed(RecordingPerformers.resumeTake, named: "resume")()
+        return .result()
+    }
+}
+
+struct MarkMomentIntent: LiveActivityIntent {
+    static let title = LocalizedStringResource("Mark Moment", table: "RecordingActivity")
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try RecordingPerformers.installed(RecordingPerformers.markMoment, named: "mark")()
         return .result()
     }
 }

@@ -81,6 +81,7 @@ struct RootView: View {
             showingLiveCaptions = model.widgets.liveCaptionsOpen
             openPendingEntry()
         }
+        .sensoryFeedback(.success, trigger: model.coordinator.savedTakes) { _, saved in saved > 0 }
         .onChange(of: model.widgets.liveCaptionsOpen) { _, open in showingLiveCaptions = open }
         .onChange(of: showingLiveCaptions) { _, open in model.widgets.liveCaptionsOpen = open }
         .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }

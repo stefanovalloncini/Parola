@@ -198,6 +198,28 @@
           }
         }
       }
+    },
+    "Mark": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segna"
+          }
+        }
+      }
+    },
+    "Mark Moment": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segna un momento"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

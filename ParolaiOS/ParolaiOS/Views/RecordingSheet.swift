@@ -99,8 +99,8 @@ struct RecordingSheet: View {
             controls
                 .padding(.vertical, DS.Spacing.large)
         }
-        .sensoryFeedback(.start, trigger: coordinator.phase == .recording)
-        .sensoryFeedback(.stop, trigger: isFinishing)
+        .sensoryFeedback(.impact(weight: .light), trigger: coordinator.captureIsUp) { _, up in up }
+        .sensoryFeedback(.selection, trigger: coordinator.takeMarkers.count) { _, count in count > 0 }
     }
 
     @ViewBuilder
@@ -223,7 +223,7 @@ struct RecordingSheet: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 40) {
+        HStack(spacing: 32) {
             Button { coordinator.setPaused(!coordinator.isPaused) } label: {
                 Image(systemName: coordinator.isPaused ? "play.fill" : "pause.fill")
                     .font(.system(size: 22))
@@ -247,6 +247,15 @@ struct RecordingSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Stop and transcribe"))
+
+            Button { coordinator.markMoment() } label: {
+                Image(systemName: "flag.fill")
+                    .font(.system(size: 22))
+                    .frame(width: 60, height: 60)
+                    .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Mark this moment"))
         }
         .disabled(isFinishing || isPreparing)
         .opacity(isFinishing ? DS.Opacity.disabled : 1)

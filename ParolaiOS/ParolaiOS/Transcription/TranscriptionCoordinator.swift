@@ -20,6 +20,9 @@ final class TranscriptionCoordinator {
     private(set) var liveSegments: [TranscriptSegment] = []
     private(set) var livePartialText: String = ""
     private(set) var isPaused = false
+    private(set) var takeMarkers: [TimeInterval] = []
+    private(set) var captureIsUp = false
+    private(set) var savedTakes = 0
     @ObservationIgnored private var pausedTotal: Duration = .zero
     @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
     private(set) var interruptionNote: String?
@@ -37,6 +40,7 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var lastActivityElapsed = 0.0
     @ObservationIgnored private var textWaiters: [(take: Int, continuation: CheckedContinuation<String, Never>)] = []
     @ObservationIgnored var activityChanged: (@MainActor (RecordingActivityEvent) -> Void)?
+    @ObservationIgnored var endLiveCaptions: (@MainActor () async -> Void)?
     @ObservationIgnored private var routeObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var liveLineTidier = LiveLineTidier(language: nil)
 
@@ -158,6 +162,18 @@ final class TranscriptionCoordinator {
         if let since = pausedSince { paused += now - since }
         let elapsed = now - first - paused
         return max(0, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+    }
+
+    private static let markerDedupeWindow: TimeInterval = 1
+
+    /// Marks the take's current time, which leaves out its paused stretches. False before capture is up, outside a take, or a second after the last mark.
+    @discardableResult
+    func markMoment(at now: ContinuousClock.Instant = .now) -> Bool {
+        guard streamingSession != nil, let mark = elapsedSeconds(at: now) else { return false }
+        if let last = takeMarkers.last, abs(mark - last) < Self.markerDedupeWindow { return false }
+        takeMarkers.append(mark)
+        scheduleCheckpoint(generation: recordingGeneration)
+        return true
     }
 
     private func resetPause() {
@@ -299,6 +315,7 @@ final class TranscriptionCoordinator {
                 let replaced = try await library.replaceTranscript(of: id, with: processed, ifStill: expected)
                 if replaced {
                     try await library.setTranscriptionDetails(modelName: processed.modelName, language: processed.language, for: id)
+                    try await library.replaceFavoritesWithTakeMarkers(in: processed.segments, for: id)
                     if let entry = try? await library.load(id).entry { onComplete?(entry) }
                 }
                 endFileRun()
@@ -336,6 +353,8 @@ final class TranscriptionCoordinator {
     func startRecording() {
         guard streamingSession == nil, finishingSession == nil else { return }
         resetPause()
+        takeMarkers = []
+        captureIsUp = false
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
         livePartialText = ""
@@ -352,6 +371,8 @@ final class TranscriptionCoordinator {
         publishActivity()
 
         streamingTask = Task {
+            await endLiveCaptions?()
+            guard takeIsStillStarting(generation) else { return }
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
@@ -359,7 +380,7 @@ final class TranscriptionCoordinator {
                 endTake(generation, outcome: .discarded)
                 return
             }
-            guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return }
+            guard takeIsStillStarting(generation) else { return }
             do {
                 if let downloadGate {
                     let allowed = await downloadGate.allowsDownload(of: settings.modelName)
@@ -371,6 +392,11 @@ final class TranscriptionCoordinator {
                     }
                 }
                 try audioSession.activate()
+                Task { [weak self] in
+                    await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
+                    guard let self, generation == recordingGeneration, streamingSession != nil else { return }
+                    captureIsUp = true
+                }
                 let events = try await session.start(
                     options: currentOptions,
                     speakerLabeler: nil,
@@ -403,13 +429,24 @@ final class TranscriptionCoordinator {
                 activityStage = .saving
                 publishActivity(elapsed: elapsed)
                 let reason = FailureText.message(for: error)
-                let message = await landInterruptedTake(from: session, reason: reason)
+                let message = await landInterruptedTake(from: session, reason: reason, markers: takeMarkers)
                 endTake(generation, outcome: message != reason ? .saved : .stopped)
                 guard generation == recordingGeneration else { return }
                 deactivateAudioSessionIfIdle()
                 phase = .failed(message: message)
             }
         }
+    }
+
+    /// False once the take was cancelled, replaced, or stopped before its capture came up; a stop in that window ends it here, since nothing will.
+    private func takeIsStillStarting(_ generation: Int) -> Bool {
+        guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return false }
+        guard streamingSession == nil else { return true }
+        finishingSession = nil
+        stopObservingAudioSession()
+        phase = .idle
+        endTake(generation, outcome: .discarded)
+        return false
     }
 
     private func publishActivity(elapsed: Double? = nil) {
@@ -458,7 +495,10 @@ final class TranscriptionCoordinator {
             try? await Task.sleep(for: .seconds(3))
             checkpointTask = nil
             guard !Task.isCancelled, generation == recordingGeneration || generation == 0 else { return }
-            let checkpoint = InflightRecovery.Checkpoint(segments: liveSegments, language: language, modelName: modelName)
+            let checkpoint = InflightRecovery.Checkpoint(
+                segments: liveSegments, language: language, modelName: modelName,
+                takeMarkers: takeMarkers.isEmpty ? nil : takeMarkers
+            )
             guard let take = await session.recordingAudioURL() else { return }
             await Task.detached(priority: .utility) { InflightRecovery.writeCheckpoint(checkpoint, for: take) }.value
         }
@@ -601,6 +641,7 @@ final class TranscriptionCoordinator {
         checkpointTask?.cancel()
         checkpointTask = nil
         resetPause()
+        takeMarkers = []
         guard let session = streamingSession ?? finishingSession else { return }
         streamingSession = nil
         finishingSession = nil
@@ -668,6 +709,7 @@ final class TranscriptionCoordinator {
             }
         case .finished(let final):
             livePartialText = ""
+            let markers = takeMarkers
             let take = generation == 0 ? recordingGeneration : generation
             if generation == cancelledGeneration {
                 if let audio = final.sourceURL { InflightRecovery.discard(audio) }
@@ -685,7 +727,8 @@ final class TranscriptionCoordinator {
                 }
                 do {
                     let entry = try await library.add(
-                        transcript: processed, audioSource: final.sourceURL, source: .microphone
+                        transcript: processed, audioSource: final.sourceURL, source: .microphone,
+                        takeMarkers: markers.isEmpty ? nil : markers
                     )
                     if let audio = final.sourceURL { InflightRecovery.discard(audio) }
                     guard generation != cancelledGeneration else {
@@ -695,6 +738,7 @@ final class TranscriptionCoordinator {
                     }
                     if generation == recordingGeneration { phase = .idle }
                     endTake(take, outcome: .saved, text: processed.text)
+                    savedTakes += 1
                     onComplete?(entry)
                 } catch {
                     endTake(take, outcome: .stopped)
@@ -706,8 +750,9 @@ final class TranscriptionCoordinator {
 
     private func salvageFailedTake(from session: any StreamingTranscriber, reason: String, take: Int) {
         let generation = recordingGeneration
+        let markers = takeMarkers
         Task {
-            let message = await landInterruptedTake(from: session, reason: reason)
+            let message = await landInterruptedTake(from: session, reason: reason, markers: markers)
             endTake(take, outcome: message != reason ? .saved : .stopped)
             guard message != reason, generation == recordingGeneration, phase == .failed(message: reason) else { return }
             phase = .failed(message: message)
@@ -715,7 +760,7 @@ final class TranscriptionCoordinator {
     }
 
     /// What a take that captured audio before its model failed to load keeps: an entry with the audio and no words.
-    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String) async -> String {
+    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, markers: [TimeInterval]) async -> String {
         guard let audio = await session.recordingAudioURL() else { return reason }
         let bytes = (try? audio.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard bytes > RecordingScratch.emptyTakeBytes else {
@@ -726,7 +771,9 @@ final class TranscriptionCoordinator {
             segments: [], options: currentOptions, modelName: "", audioURL: audio
         )
         do {
-            _ = try await library.add(transcript: transcript, audioSource: audio, source: .microphone)
+            _ = try await library.add(
+                transcript: transcript, audioSource: audio, source: .microphone, takeMarkers: markers.isEmpty ? nil : markers
+            )
         } catch {
             return reason
         }

@@ -64,8 +64,14 @@ struct LiveCaptionsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .cellularDownloadPrompt(model.downloadGate)
-        .task { await start() }
-        .onDisappear { stop() }
+        .task {
+            model.liveCaptionsTeardown = { await endForTake() }
+            await start()
+        }
+        .onDisappear {
+            model.liveCaptionsTeardown = nil
+            stop()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 stop()
@@ -121,7 +127,9 @@ struct LiveCaptionsSheet: View {
             dismiss()
             return
         }
-        guard await AVAudioApplication.requestRecordPermission() else {
+        let allowed = await AVAudioApplication.requestRecordPermission()
+        guard !Task.isCancelled, !model.coordinator.hasTake else { return }
+        guard allowed else {
             state.error = "Microphone access is off. Turn it on in Settings to use live captions."
             state.isActive = false
             state.isLoading = false
@@ -176,17 +184,30 @@ struct LiveCaptionsSheet: View {
     }
 
     private func stop() {
+        guard let ending = detach() else { return }
+        Task { await finish(ending, releasingAudio: !model.coordinator.hasTake, discarding: false) }
+    }
+
+    private func endForTake() async {
+        guard let ending = detach() else { return }
+        await finish(ending, releasingAudio: true, discarding: true)
+    }
+
+    private func detach() -> StreamingTranscriptionSession? {
         consumer?.cancel()
         consumer = nil
-        if let s = session {
-            Task {
-                await s.stop()
-                if session == nil { RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive) }
-            }
-        }
+        let ending = session
         session = nil
         state.isActive = false
         state.isLoading = false
+        return ending
+    }
+
+    private func finish(_ ending: StreamingTranscriptionSession, releasingAudio: Bool, discarding: Bool) async {
+        if discarding { await ending.cancel() } else { await ending.stop() }
+        if session == nil, releasingAudio {
+            RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive)
+        }
     }
 }
 

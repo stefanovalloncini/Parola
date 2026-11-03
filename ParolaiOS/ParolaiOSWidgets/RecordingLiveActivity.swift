@@ -110,6 +110,12 @@ private struct RecordingButtons: View {
                     }
                     .buttonStyle(.bordered)
                 }
+                if state.phase != .starting {
+                    Button(intent: MarkMomentIntent()) {
+                        Label { Text("Mark", tableName: "RecordingActivity") } icon: { Image(systemName: "flag.fill") }
+                    }
+                    .buttonStyle(.bordered)
+                }
                 Button(intent: StopTakeIntent()) {
                     Label { Text("Stop", tableName: "RecordingActivity") } icon: { Image(systemName: "stop.fill") }
                 }
