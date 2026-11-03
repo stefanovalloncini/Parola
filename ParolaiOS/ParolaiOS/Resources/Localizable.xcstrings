@@ -5419,6 +5419,39 @@
           }
         }
       }
+    },
+    "Download": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ora"
+          }
+        }
+      }
+    },
+    "%@ is %@. Download over a limited connection?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pesa %@. Vuoi scaricarlo con una connessione limitata?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

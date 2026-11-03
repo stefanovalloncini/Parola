@@ -10,6 +10,7 @@ final class AppModel {
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let playback = PlaybackController()
     @ObservationIgnored let recordingActivity = RecordingActivityOwner()
+    let downloadGate = CellularDownloadGate()
 
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []
@@ -77,6 +78,7 @@ final class AppModel {
             self?.refreshModelList()
             self?.runAutoExports(for: entry)
         }
+        coordinator.downloadGate = downloadGate
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
         coordinator.isPlaybackRunning = { [weak self] in self?.playback.isOutputActive ?? false }
         loadAutoExportRules()

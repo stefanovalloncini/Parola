@@ -52,6 +52,7 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var requestMicrophonePermission: () async -> Bool = {
         await AVAudioApplication.requestRecordPermission()
     }
+    @ObservationIgnored var downloadGate: CellularDownloadGate?
     @ObservationIgnored var onSalvage: (@MainActor () -> Void)?
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
@@ -219,6 +220,11 @@ final class TranscriptionCoordinator {
             }
             do {
                 phase = .loadingModel(name: settings.modelName)
+                if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) {
+                    if generation == transcribeGeneration { phase = .idle }
+                    return
+                }
+                try Task.checkCancellation()
                 if !ModelStore.shared.isInstalled(settings.modelName) {
                     phase = .downloadingModel(name: settings.modelName, progress: 0)
                 }
@@ -355,6 +361,15 @@ final class TranscriptionCoordinator {
             }
             guard generation == recordingGeneration, generation != cancelledGeneration, !Task.isCancelled else { return }
             do {
+                if let downloadGate {
+                    let allowed = await downloadGate.allowsDownload(of: settings.modelName)
+                    guard takeIsLive(generation), !Task.isCancelled else { return }
+                    if !allowed {
+                        cancelRecording()
+                        phase = .idle
+                        return
+                    }
+                }
                 try audioSession.activate()
                 let events = try await session.start(
                     options: currentOptions,
@@ -367,6 +382,7 @@ final class TranscriptionCoordinator {
                     activityStage = .recording
                     publishActivity()
                 }
+                if isPaused { await session.setPaused(true) }
                 for await event in events {
                     handleStreamingEvent(event, generation: generation)
                 }
@@ -446,6 +462,10 @@ final class TranscriptionCoordinator {
             guard let take = await session.recordingAudioURL() else { return }
             await Task.detached(priority: .utility) { InflightRecovery.writeCheckpoint(checkpoint, for: take) }.value
         }
+    }
+
+    private func takeIsLive(_ generation: Int) -> Bool {
+        generation == recordingGeneration && generation != cancelledGeneration && streamingSession != nil
     }
 
     // MARK: - Audio session events

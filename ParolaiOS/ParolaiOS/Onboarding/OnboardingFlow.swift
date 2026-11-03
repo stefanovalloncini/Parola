@@ -45,6 +45,7 @@ struct OnboardingFlow: View {
                 .padding(.top, 8)
         }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
+        .cellularDownloadPrompt(model.downloadGate)
         .sensoryFeedback(.success, trigger: finishToken)
     }
 

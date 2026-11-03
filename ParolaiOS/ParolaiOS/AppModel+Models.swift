@@ -41,6 +41,11 @@ extension AppModel {
         modelDownloads[name] = 0
         modelDownloadTasks[name] = Task { [weak self] in
             guard let self else { return }
+            guard await downloadGate.allowsDownload(of: name) else {
+                modelDownloads[name] = nil
+                modelDownloadTasks[name] = nil
+                return
+            }
             do {
                 _ = try await ModelStore.shared.download(variant: name, progress: { fraction in
                     Task { @MainActor in self.modelDownloads[name] = fraction }

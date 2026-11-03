@@ -63,6 +63,7 @@ struct LiveCaptionsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .cellularDownloadPrompt(model.downloadGate)
         .task { await start() }
         .onDisappear { stop() }
         .onChange(of: scenePhase) { _, phase in
@@ -141,6 +142,14 @@ struct LiveCaptionsSheet: View {
         consumer = Task { [weak session = s] in
             do {
                 guard let session else { return }
+                guard await model.downloadGate.allowsDownload(of: options.model ?? "") else {
+                    await MainActor.run {
+                        state.isActive = false
+                        state.isLoading = false
+                    }
+                    return
+                }
+                guard !Task.isCancelled else { return }
                 try RecordingAudioSession().activate()
                 let events = try await session.start(options: options, downloadProgress: { _ in })
                 await MainActor.run { state.isLoading = false }

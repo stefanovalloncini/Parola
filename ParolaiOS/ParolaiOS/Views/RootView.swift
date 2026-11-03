@@ -26,6 +26,10 @@ struct RootView: View {
                 stackView
             }
         }
+        .cellularDownloadPrompt(
+            model.downloadGate,
+            isEnabled: !(showingSettings || showingRecording || showingTrash || showingLiveCaptions)
+        )
         .sheet(isPresented: $showingSettings) {
             SettingsSheet()
                 .presentationDetents([.large])

@@ -75,6 +75,7 @@ struct ModelPickScreen: View {
     private func startDownload(for variant: String) {
         guard !ModelStore.shared.isInstalled(variant) else { return }
         Task {
+            guard await model.downloadGate.allowsDownload(of: variant) else { return }
             do {
                 _ = try await ModelStore.shared.download(variant: variant)
                 model.refreshModelList()

@@ -56,6 +56,7 @@ struct RecordingSheet: View {
             }
         }
         .interactiveDismissDisabled(isTakeInFlight)
+        .cellularDownloadPrompt(model.downloadGate)
     }
 
     private var isTakeInFlight: Bool {
