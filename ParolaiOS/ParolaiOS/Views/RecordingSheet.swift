@@ -22,6 +22,7 @@ struct RecordingSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var gate = RecordingDiscardGate()
+    @State private var showingPocketMode = false
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 56
 
     private var coordinator: TranscriptionCoordinator { model.coordinator }
@@ -53,6 +54,18 @@ struct RecordingSheet: View {
             }
             .onChange(of: coordinator.phase) { _, phase in
                 if phase == .idle { dismiss() }
+                if phase != .recording { showingPocketMode = false }
+            }
+            .fullScreenCover(isPresented: $showingPocketMode) {
+                PocketModeView(
+                    elapsed: { coordinator.elapsedSeconds() ?? 0 },
+                    isPaused: coordinator.isPaused,
+                    stop: {
+                        showingPocketMode = false
+                        coordinator.stopRecording()
+                    },
+                    leave: { showingPocketMode = false }
+                )
             }
         }
         .interactiveDismissDisabled(isTakeInFlight)
@@ -97,7 +110,9 @@ struct RecordingSheet: View {
             liveText
                 .padding(.top, DS.Spacing.large)
             controls
-                .padding(.vertical, DS.Spacing.large)
+                .padding(.top, DS.Spacing.large)
+            pocketModeButton
+                .padding(.vertical, DS.Spacing.regular)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: coordinator.captureIsUp) { _, up in up }
         .sensoryFeedback(.selection, trigger: coordinator.takeMarkers.count) { _, count in count > 0 }
@@ -257,6 +272,17 @@ struct RecordingSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Mark this moment"))
         }
+        .disabled(isFinishing || isPreparing)
+        .opacity(isFinishing ? DS.Opacity.disabled : 1)
+    }
+
+    private var pocketModeButton: some View {
+        Button { showingPocketMode = true } label: {
+            Label("Pocket mode", systemImage: "iphone.gen3")
+                .font(.subheadline)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
         .disabled(isFinishing || isPreparing)
         .opacity(isFinishing ? DS.Opacity.disabled : 1)
     }
