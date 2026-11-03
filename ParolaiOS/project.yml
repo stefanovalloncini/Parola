@@ -80,6 +80,8 @@ targets:
         NSSupportsLiveActivities: YES
         UIBackgroundModes:
           - audio
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.parola.ParolaiOS.transcribe.*
         CFBundleURLTypes:
           - CFBundleURLName: app.parola.ParolaiOS
             CFBundleURLSchemes:

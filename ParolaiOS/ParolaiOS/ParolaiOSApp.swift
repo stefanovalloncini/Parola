@@ -14,6 +14,7 @@ struct ParolaiOSApp: App {
         if !LibraryStore.isTestProcess {
             model.recoverInflightTakes()
             model.startWidgetPublishing()
+            model.startBackgroundRuns()
         }
         model.endStaleRecordingActivities()
         _model = State(initialValue: model)

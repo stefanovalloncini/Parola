@@ -363,7 +363,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     }
 
     /// The sampler runs its softmax and argmax as MLTensor ops, which use the GPU unless told otherwise; iOS refuses the GPU to a locked phone.
-    private static func withLiveComputePolicy<R>(_ body: () async throws -> R) async rethrows -> R {
+    nonisolated(nonsending) static func withLiveComputePolicy<R>(_ body: sending () async throws -> R) async rethrows -> R {
         #if os(iOS)
         if #available(iOS 18.0, *) {
             return try await withMLTensorComputePolicy(.cpuOnly, body)

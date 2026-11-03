@@ -346,8 +346,8 @@ actor StreamingModelCache {
         pressureSource = source
     }
 
-    /// A phone take keeps decoding after the screen locks, and iOS refuses GPU work to a background app; the mel step is the only default stage on the GPU.
-    private static var liveComputeOptions: ModelComputeOptions? {
+    /// A phone take or a file run keeps decoding after the screen locks, and iOS refuses GPU work to a background app; the mel step is the only default stage on the GPU.
+    static var liveComputeOptions: ModelComputeOptions? {
         #if os(iOS)
         ModelComputeOptions(melCompute: .cpuOnly)
         #else

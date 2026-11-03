@@ -53,6 +53,8 @@ final class AppModel {
     var lastError: String?
     var pendingOpenEntryID: LibraryEntry.ID?
     let widgets = WidgetPublisher()
+    let backgroundRuns = BackgroundRunController()
+    @ObservationIgnored let runNotifier = SystemRunNotifier()
     var crashReportOffer: CrashReport?
     var crashReportOfferFile: URL?
     var promptOutput: PromptOutput?
@@ -89,7 +91,8 @@ final class AppModel {
         self.library = store
         let userSettings = UserSettings(defaults: defaults)
         self.settings = userSettings
-        self.coordinator = TranscriptionCoordinator(library: store, settings: userSettings)
+        let coordinator = TranscriptionCoordinator(library: store, settings: userSettings)
+        self.coordinator = coordinator
         coordinator.onComplete = { [weak self] entry in
             self?.refreshLibrary()
             // The run may have downloaded its model first.
@@ -98,6 +101,7 @@ final class AppModel {
             self?.queueCardMetadata(for: entry.id)
         }
         coordinator.downloadGate = downloadGate
+        coordinator.runObserver = backgroundRuns
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
         coordinator.endLiveCaptions = { [weak self] in
             await self?.dictation.endAndWait()

@@ -111,6 +111,13 @@ struct RootView: View {
         VStack(spacing: 0) {
             StatusBanner(phase: model.coordinator.phase, dismiss: { model.coordinator.reset() })
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.coordinator.phase)
+            if let note = model.backgroundRuns.foregroundOnlyNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, DS.Layout.screenMargin)
+                    .padding(.top, DS.Spacing.small)
+            }
             LibraryListView(
                 selection: $selectedEntry,
                 category: $category,

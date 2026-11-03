@@ -5793,6 +5793,149 @@
           }
         }
       }
+    },
+    "Transcribing %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione di %@"
+          }
+        }
+      }
+    },
+    "Running in the background": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In esecuzione in background"
+          }
+        }
+      }
+    },
+    "The battery is low, so this won't keep going in the background. Keep Parola open until it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La batteria è quasi scarica, quindi la trascrizione non continua in background. Tieni Parola aperta finché non finisce."
+          }
+        }
+      }
+    },
+    "This won't keep going in the background. Keep Parola open until it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione non può continuare in background. Tieni Parola aperta finché non finisce."
+          }
+        }
+      }
+    },
+    "%@ is ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: la trascrizione è pronta"
+          }
+        }
+      }
+    },
+    "Open the transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri la trascrizione."
+          }
+        }
+      }
+    },
+    "Transcribing %lld recordings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione di %lld registrazioni"
+          }
+        }
+      }
+    },
+    "%lld recordings are ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld trascrizioni sono pronte"
+          }
+        }
+      }
+    },
+    "Open Parola to read them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Parola per leggerle."
+          }
+        }
+      }
+    },
+    "Couldn't transcribe %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile trascrivere %@."
+          }
+        }
+      }
+    },
+    "Transcription of %@ stopped. It's in your library: open it and tap Transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione di %@ interrotta. È nella libreria: aprila e tocca Trascrivi."
+          }
+        }
+      }
+    },
+    "Stopped to let the phone cool down. %@ is in your library: open it and tap Transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermata per far raffreddare il telefono. %@ è nella libreria: aprila e tocca Trascrivi."
+          }
+        }
+      }
+    },
+    "Couldn't transcribe %@. It's in your library: open it and tap Transcribe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile trascrivere %@. È nella libreria: aprila e tocca Trascrivi."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

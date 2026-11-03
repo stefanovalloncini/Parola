@@ -91,8 +91,8 @@ struct RecordingSheet: View {
     }
 
     private func discard() {
-        coordinator.cancel()
-        coordinator.reset()
+        coordinator.cancelRecording()
+        if !coordinator.isFileRunActive { coordinator.reset() }
         dismiss()
     }
 
