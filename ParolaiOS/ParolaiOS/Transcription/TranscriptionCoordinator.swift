@@ -408,7 +408,6 @@ final class TranscriptionCoordinator {
                     activityStage = .recording
                     publishActivity()
                 }
-                if isPaused { await session.setPaused(true) }
                 for await event in events {
                     handleStreamingEvent(event, generation: generation)
                 }
