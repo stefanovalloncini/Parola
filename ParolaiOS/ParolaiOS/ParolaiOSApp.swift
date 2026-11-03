@@ -27,10 +27,13 @@ struct ParolaiOSApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.refreshLibraryIfChangedElsewhere()
+                        model.dictation.resetStaleState()
                         model.endStaleRecordingActivities()
                         Task { await model.retryMissingCardMetadata() }
                     }
-                    if phase == .background { Task { await model.coordinator.releaseModelsInBackground() } }
+                    if phase == .background, !model.dictation.isActive {
+                        Task { await model.coordinator.releaseModelsInBackground() }
+                    }
                 }
         }
     }
@@ -98,6 +101,12 @@ private struct AppRoot: View {
                 dismiss: { model.crashReportOffer = nil }
             )
             .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { model.dictation.showsScreen },
+            set: { model.dictation.showsScreen = $0 }
+        )) {
+            DictationScreen().environment(model)
         }
         .onOpenURL { url in
             if !model.settings.onboardingComplete {

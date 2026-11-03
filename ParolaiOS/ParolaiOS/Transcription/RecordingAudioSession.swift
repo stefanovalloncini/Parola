@@ -4,7 +4,12 @@ import ParolaCore
 
 protocol RecordingAudioSessioning: Sendable {
     func activate() throws
+    func activate(mixingWithOthers: Bool) throws
     func deactivate(keepingPlayback: Bool)
+}
+
+extension RecordingAudioSessioning {
+    func activate(mixingWithOthers: Bool) throws { try activate() }
 }
 
 struct RecordingAudioSession: RecordingAudioSessioning {
@@ -14,8 +19,14 @@ struct RecordingAudioSession: RecordingAudioSessioning {
     static var isHeld: Bool { held.withLock { $0 } }
 
     func activate() throws {
+        try activate(mixingWithOthers: false)
+    }
+
+    func activate(mixingWithOthers: Bool) throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP, .defaultToSpeaker])
+        var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .defaultToSpeaker]
+        if mixingWithOthers { options.insert(.mixWithOthers) }
+        try session.setCategory(.playAndRecord, mode: .default, options: options)
         try session.setActive(true)
         Self.held.withLock { $0 = true }
     }

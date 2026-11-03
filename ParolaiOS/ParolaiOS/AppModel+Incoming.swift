@@ -31,6 +31,10 @@ extension AppModel {
     }
 
     private func openParolaLink(_ url: URL) {
+        if url.host?.lowercased() == "dictate" {
+            Task { await dictation.open() }
+            return
+        }
         guard url.host?.lowercased() == "open",
               let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "entry" })?.value
         else { return }

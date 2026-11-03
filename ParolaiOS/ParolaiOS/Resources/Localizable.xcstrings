@@ -5628,6 +5628,171 @@
           }
         }
       }
+    },
+    "Finish the recording first, then dictate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima termina la registrazione, poi detta."
+          }
+        }
+      }
+    },
+    "Microphone access is off. Turn it on in Settings to dictate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accesso al microfono è disattivato. Attivalo in Impostazioni per dettare."
+          }
+        }
+      }
+    },
+    "Parola couldn’t start the microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita ad attivare il microfono."
+          }
+        }
+      }
+    },
+    "Download a model in Parola before you dictate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica un modello in Parola prima di dettare."
+          }
+        }
+      }
+    },
+    "Open any app and tap the mic on the Parola keyboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri un’app qualsiasi e tocca il microfono sulla tastiera Parola."
+          }
+        }
+      }
+    },
+    "Listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ascolto"
+          }
+        }
+      }
+    },
+    "Writing it down": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sto scrivendo"
+          }
+        }
+      }
+    },
+    "Go back to your app": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla tua app"
+          }
+        }
+      }
+    },
+    "Stop dictating": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrompi la dettatura"
+          }
+        }
+      }
+    },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi"
+          }
+        }
+      }
+    },
+    "Go back to your app and talk. Tap Stop on the keyboard when you’re done.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla tua app e parla. Tocca Ferma sulla tastiera quando hai finito."
+          }
+        }
+      }
+    },
+    "Couldn’t write that down. Open Parola to see why.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile trascrivere. Apri Parola per vedere perché."
+          }
+        }
+      }
+    },
+    "Live captions can't run while you're dictating.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I sottotitoli live non funzionano mentre detti."
+          }
+        }
+      }
+    },
+    "Parola stopped dictating. Tap the mic to try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha smesso di ascoltare. Tocca il microfono per riprovare."
+          }
+        }
+      }
+    },
+    "Can’t dictate now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile dettare ora"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

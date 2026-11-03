@@ -9,6 +9,7 @@ final class AppModel {
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let playback = PlaybackController()
+    let dictation = DictationSession()
     @ObservationIgnored let recordingActivity = RecordingActivityOwner()
     let downloadGate = CellularDownloadGate()
     @ObservationIgnored let crashReports: CrashReportStore
@@ -98,8 +99,12 @@ final class AppModel {
         }
         coordinator.downloadGate = downloadGate
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
-        coordinator.endLiveCaptions = { [weak self] in await self?.endLiveCaptions() }
+        coordinator.endLiveCaptions = { [weak self] in
+            await self?.dictation.endAndWait()
+            await self?.endLiveCaptions()
+        }
         coordinator.isPlaybackRunning = { [weak self] in self?.playback.isOutputActive ?? false }
+        configureDictation()
         loadAutoExportRules()
         loadIgnoredSegmentRules()
         loadFindReplaceRules()

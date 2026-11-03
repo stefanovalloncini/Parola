@@ -17,6 +17,10 @@ extension AppModel {
                 await widgets.setLiveCaptions(false)
                 throw RecordingIntentError.captionsDuringTake
             }
+            if on, dictation.blocksCaptions {
+                await widgets.setLiveCaptions(false)
+                throw RecordingIntentError.captionsDuringDictation
+            }
             await widgets.setLiveCaptions(on)
         }
         IntentPerformers.openEntry = { [weak self] id in

@@ -90,7 +90,11 @@ targets:
     dependencies:
       - package: ParolaCore
         product: ParolaCore
+      - package: ParolaCore
+        product: ParolaDictation
       - target: ParolaiOSWidgets
+        embed: true
+      - target: ParolaiOSKeyboard
         embed: true
 
   ParolaiOSKeyboard:
@@ -98,6 +102,9 @@ targets:
     platform: iOS
     sources:
       - path: ParolaiOSKeyboard
+      - path: SharediOS
+        includes:
+          - DictationHandshake.swift
     info:
       path: ParolaiOSKeyboard/Info.plist
       properties:
@@ -110,7 +117,7 @@ targets:
           NSExtensionAttributes:
             IsASCIICapable: false
             PrefersRightToLeft: false
-            PrimaryLanguage: en-US
+            PrimaryLanguage: mul
             RequestsOpenAccess: true
     settings:
       base:

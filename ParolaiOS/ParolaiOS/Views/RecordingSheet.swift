@@ -52,6 +52,13 @@ struct RecordingSheet: View {
                 Button("Discard Recording", role: .destructive) { gate.confirm(discard: discard) }
                 Button("Keep Recording", role: .cancel) { gate.keep() }
             }
+            .alert(
+                "Can’t dictate now",
+                isPresented: Binding(get: { model.dictation.takeRefusal != nil }, set: { if !$0 { model.dictation.takeRefusal = nil } }),
+                presenting: model.dictation.takeRefusal
+            ) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0) }
             .onChange(of: coordinator.phase) { _, phase in
                 if phase == .idle { dismiss() }
                 if phase != .recording { showingPocketMode = false }

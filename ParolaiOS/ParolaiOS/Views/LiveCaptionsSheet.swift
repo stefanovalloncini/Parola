@@ -127,6 +127,12 @@ struct LiveCaptionsSheet: View {
             dismiss()
             return
         }
+        guard !model.dictation.blocksCaptions else {
+            model.lastError = String(localized: "Live captions can't run while you're dictating.")
+            dismiss()
+            return
+        }
+        await model.dictation.endAndWait()
         let allowed = await AVAudioApplication.requestRecordPermission()
         guard !Task.isCancelled, !model.coordinator.hasTake else { return }
         guard allowed else {
