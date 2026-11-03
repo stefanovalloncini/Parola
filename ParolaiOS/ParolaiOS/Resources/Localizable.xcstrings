@@ -623,6 +623,17 @@
         }
       }
     },
+    "Live captions can't run while you're recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I sottotitoli in tempo reale non funzionano durante una registrazione."
+          }
+        }
+      }
+    },
     "Meeting recording": {
       "extractionState": "manual",
       "localizations": {

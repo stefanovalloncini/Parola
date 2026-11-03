@@ -115,6 +115,11 @@ struct LiveCaptionsSheet: View {
 
     private func start() async {
         guard session == nil else { return }
+        guard !model.coordinator.hasTake else {
+            model.lastError = String(localized: "Live captions can't run while you're recording.")
+            dismiss()
+            return
+        }
         guard await AVAudioApplication.requestRecordPermission() else {
             state.error = "Microphone access is off. Turn it on in Settings to use live captions."
             state.isActive = false

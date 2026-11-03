@@ -73,7 +73,12 @@ struct RootView: View {
         } message: { error in
             Text(error)
         }
-        .onAppear { openPendingEntry() }
+        .onAppear {
+            showingLiveCaptions = model.widgets.liveCaptionsOpen
+            openPendingEntry()
+        }
+        .onChange(of: model.widgets.liveCaptionsOpen) { _, open in showingLiveCaptions = open }
+        .onChange(of: showingLiveCaptions) { _, open in model.widgets.liveCaptionsOpen = open }
         .onChange(of: model.pendingOpenEntryID) { _, _ in openPendingEntry() }
         .onReceive(NotificationCenter.default.publisher(for: .parolaStartRecording)) { _ in
             startRecording()

@@ -11,6 +11,14 @@ extension AppModel {
             self?.pendingOpenEntryID = latest.entryID
             return latest.text
         }
+        LiveCaptionsPerformer.set = { [weak self] on in
+            guard let self else { return }
+            if on, coordinator.hasTake {
+                await widgets.setLiveCaptions(false)
+                throw RecordingIntentError.captionsDuringTake
+            }
+            await widgets.setLiveCaptions(on)
+        }
         IntentPerformers.openEntry = { [weak self] id in
             self?.pendingOpenEntryID = id
         }
