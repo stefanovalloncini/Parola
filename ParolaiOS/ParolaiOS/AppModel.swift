@@ -38,6 +38,7 @@ final class AppModel {
     }
     var lastError: String?
     var pendingOpenEntryID: LibraryEntry.ID?
+    let widgets = WidgetPublisher()
     var promptOutput: PromptOutput?
     var isRunningPrompt: Bool = false
 

@@ -11,7 +11,10 @@ struct ParolaiOSApp: App {
     init() {
         let model = AppModel()
         model.registerIntentPerformers()
-        if !LibraryStore.isTestProcess { model.recoverInflightTakes() }
+        if !LibraryStore.isTestProcess {
+            model.recoverInflightTakes()
+            model.startWidgetPublishing()
+        }
         model.endStaleRecordingActivities()
         _model = State(initialValue: model)
     }

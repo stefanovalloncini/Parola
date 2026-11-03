@@ -80,6 +80,10 @@ targets:
         NSSupportsLiveActivities: YES
         UIBackgroundModes:
           - audio
+        CFBundleURLTypes:
+          - CFBundleURLName: app.parola.ParolaiOS
+            CFBundleURLSchemes:
+              - parola
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: ParolaiOS/ParolaiOS.entitlements

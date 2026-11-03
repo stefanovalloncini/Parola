@@ -4,6 +4,10 @@ import ParolaCore
 
 extension AppModel {
     func handleIncoming(url: URL) async {
+        if url.scheme?.lowercased() == "parola" {
+            openParolaLink(url)
+            return
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
@@ -24,5 +28,12 @@ extension AppModel {
         } catch {
             lastError = FailureText.message(for: error)
         }
+    }
+
+    private func openParolaLink(_ url: URL) {
+        guard url.host?.lowercased() == "open",
+              let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "entry" })?.value
+        else { return }
+        pendingOpenEntryID = id
     }
 }

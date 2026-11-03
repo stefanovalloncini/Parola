@@ -55,6 +55,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             self.libraryEntries = active
             self.deletedEntries = deleted
+            self.widgets.libraryLoaded()
         }
     }
 
