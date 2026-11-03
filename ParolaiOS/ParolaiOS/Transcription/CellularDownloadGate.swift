@@ -115,15 +115,18 @@ final class CellularDownloadGate {
 }
 
 private struct CellularDownloadPrompt: ViewModifier {
+    @Environment(AppModel.self) private var model
     let gate: CellularDownloadGate
     let isEnabled: Bool
+
+    private var isShown: Bool { isEnabled && model.crashReportOffer == nil }
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
             gate.pending?.title ?? "",
             isPresented: Binding(
-                get: { isEnabled && gate.pending != nil },
-                set: { if !$0, isEnabled { gate.answer(false) } }
+                get: { isShown && gate.pending != nil },
+                set: { if !$0, isShown { gate.answer(false) } }
             ),
             titleVisibility: .visible
         ) {

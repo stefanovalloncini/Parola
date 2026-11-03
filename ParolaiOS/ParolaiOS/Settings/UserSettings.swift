@@ -37,6 +37,7 @@ final class UserSettings {
     var wordTimestamps: Bool { didSet { defaults.set(wordTimestamps, forKey: "wordTimestamps") } }
     var initialPrompt: String { didSet { defaults.set(initialPrompt, forKey: "initialPrompt") } }
     var onboardingComplete: Bool { didSet { defaults.set(onboardingComplete, forKey: "onboardingComplete") } }
+    var offerCrashReports: Bool { didSet { defaults.set(offerCrashReports, forKey: "offerCrashReports") } }
     var appearance: AppTheme { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -47,6 +48,7 @@ final class UserSettings {
         wordTimestamps = defaults.object(forKey: "wordTimestamps") == nil ? true : defaults.bool(forKey: "wordTimestamps")
         initialPrompt = defaults.string(forKey: "initialPrompt") ?? ""
         onboardingComplete = defaults.bool(forKey: "onboardingComplete")
+        offerCrashReports = defaults.object(forKey: "offerCrashReports") == nil ? true : defaults.bool(forKey: "offerCrashReports")
         appearance = AppTheme(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
     }
 

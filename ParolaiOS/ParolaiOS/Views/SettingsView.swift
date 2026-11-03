@@ -218,8 +218,12 @@ struct SettingsSheet: View {
             LabeledContent("Version", value: appVersion)
             LabeledContent("Engine", value: activeModelLabel)
             LabeledContent("Models on device", value: modelsSummary)
+            @Bindable var settings = model.settings
+            Toggle("Offer crash reports", isOn: $settings.offerCrashReports)
         } header: {
             Text("About")
+        } footer: {
+            Text("After a crash, Parola asks before sharing anything.")
         }
     }
 

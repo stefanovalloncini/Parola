@@ -11,6 +11,8 @@ final class AppModel {
     let playback = PlaybackController()
     @ObservationIgnored let recordingActivity = RecordingActivityOwner()
     let downloadGate = CellularDownloadGate()
+    @ObservationIgnored let crashReports: CrashReportStore
+    @ObservationIgnored var crashCollector: CrashReportCollector?
 
     var availableModels: [ModelInfo] = []
     var modelsBeingDeleted: Set<String> = []
@@ -42,6 +44,8 @@ final class AppModel {
     var lastError: String?
     var pendingOpenEntryID: LibraryEntry.ID?
     let widgets = WidgetPublisher()
+    var crashReportOffer: CrashReport?
+    var crashReportOfferFile: URL?
     var promptOutput: PromptOutput?
     var isRunningPrompt: Bool = false
 
@@ -65,8 +69,13 @@ final class AppModel {
         let text: String
     }
 
-    init(libraryURL: URL = LibraryStore.defaultLibraryURL, defaults: UserDefaults = .standard) {
+    init(
+        libraryURL: URL = LibraryStore.defaultLibraryURL,
+        defaults: UserDefaults = .standard,
+        crashReportsDirectory: URL = CrashReportStore.defaultDirectory
+    ) {
         self.defaults = defaults
+        crashReports = CrashReportStore(directory: crashReportsDirectory)
         let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store
         let userSettings = UserSettings(defaults: defaults)

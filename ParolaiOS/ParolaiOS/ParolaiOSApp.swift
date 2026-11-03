@@ -89,6 +89,15 @@ private struct AppRoot: View {
         }
         .animation(.smooth(duration: 0.35), value: shouldShowOnboarding)
         .preferredColorScheme(model.settings.appearance.colorScheme)
+        .task { model.startCrashReporting() }
+        .sheet(item: Bindable(model).crashReportOffer) { report in
+            CrashReportSheet(
+                report: report,
+                file: model.crashReportOfferFile,
+                dismiss: { model.crashReportOffer = nil }
+            )
+            .presentationDetents([.medium, .large])
+        }
         .onOpenURL { url in
             if !model.settings.onboardingComplete {
                 deferOnboarding = true

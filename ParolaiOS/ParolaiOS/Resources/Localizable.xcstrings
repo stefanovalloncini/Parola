@@ -5452,6 +5452,72 @@
           }
         }
       }
+    },
+    "Parola quit unexpectedly last time. Send the report so it can be fixed?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola si è chiusa all’improvviso l’ultima volta. Vuoi inviare il rapporto per aiutare a correggere il problema?"
+          }
+        }
+      }
+    },
+    "Nothing is sent until you choose where it goes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non viene inviato nulla finché non scegli dove mandarlo."
+          }
+        }
+      }
+    },
+    "Show report": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra rapporto"
+          }
+        }
+      }
+    },
+    "Don’t Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non inviare"
+          }
+        }
+      }
+    },
+    "Offer crash reports": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proponi i rapporti sui crash"
+          }
+        }
+      }
+    },
+    "After a crash, Parola asks before sharing anything.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo un crash, Parola chiede prima di condividere qualsiasi cosa."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
