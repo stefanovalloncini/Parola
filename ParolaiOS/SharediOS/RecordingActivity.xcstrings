@@ -220,6 +220,50 @@
           }
         }
       }
+    },
+    "Dictate": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta"
+          }
+        }
+      }
+    },
+    "Dictating": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettatura attiva"
+          }
+        }
+      }
+    },
+    "Start dictating with the Parola keyboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia a dettare con la tastiera Parola."
+          }
+        }
+      }
+    },
+    "Live captions can't run while you're dictating.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I sottotitoli live non funzionano mentre detti."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

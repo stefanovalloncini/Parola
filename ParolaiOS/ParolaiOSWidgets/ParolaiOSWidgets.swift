@@ -8,6 +8,7 @@ struct ParolaWidgetBundle: WidgetBundle {
         ParolaQuickActionsWidget()
         RecordingLiveActivity()
         RecordControl()
+        DictateControl()
         ParolaWeekWidget()
         ParolaLiveCaptionsControl()
         ParolaOpenLastControl()
