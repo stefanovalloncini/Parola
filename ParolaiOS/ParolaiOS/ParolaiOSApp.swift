@@ -28,6 +28,7 @@ struct ParolaiOSApp: App {
                     if phase == .active {
                         model.refreshLibraryIfChangedElsewhere()
                         model.endStaleRecordingActivities()
+                        Task { await model.retryMissingCardMetadata() }
                     }
                     if phase == .background { Task { await model.coordinator.releaseModelsInBackground() } }
                 }

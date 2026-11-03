@@ -39,6 +39,7 @@ final class UserSettings {
     var onboardingComplete: Bool { didSet { defaults.set(onboardingComplete, forKey: "onboardingComplete") } }
     var offerCrashReports: Bool { didSet { defaults.set(offerCrashReports, forKey: "offerCrashReports") } }
     var appearance: AppTheme { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
+    var generatesCardMetadata: Bool { didSet { defaults.set(generatesCardMetadata, forKey: "generateCardMetadata") } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -50,6 +51,7 @@ final class UserSettings {
         onboardingComplete = defaults.bool(forKey: "onboardingComplete")
         offerCrashReports = defaults.object(forKey: "offerCrashReports") == nil ? true : defaults.bool(forKey: "offerCrashReports")
         appearance = AppTheme(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
+        generatesCardMetadata = defaults.object(forKey: "generateCardMetadata") == nil ? true : defaults.bool(forKey: "generateCardMetadata")
     }
 
     /// Core's default, as long as it can run a live take: iOS records only through the streaming session.

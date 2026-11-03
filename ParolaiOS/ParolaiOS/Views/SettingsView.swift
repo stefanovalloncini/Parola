@@ -38,6 +38,7 @@ struct SettingsSheet: View {
             if supportsInitialPrompt {
                 vocabularySection
             }
+            cardsSection
             modelsOnDeviceSection
             workflowsSection
             welcomeSection
@@ -107,6 +108,15 @@ struct SettingsSheet: View {
             .pickerStyle(.segmented)
         } header: {
             Text("Appearance")
+        }
+    }
+
+    private var cardsSection: some View {
+        @Bindable var settings = model.settings
+        return Section {
+            Toggle("Write a title and summary with Apple Intelligence", isOn: $settings.generatesCardMetadata)
+        } footer: {
+            Text("Adds a short title and a one-line summary to a transcript once it’s done. It runs on your iPhone and needs Apple Intelligence.")
         }
     }
 

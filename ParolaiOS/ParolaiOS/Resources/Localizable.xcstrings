@@ -5606,6 +5606,28 @@
           }
         }
       }
+    },
+    "Write a title and summary with Apple Intelligence": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi titolo e riassunto con Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Adds a short title and a one-line summary to a transcript once it’s done. It runs on your iPhone and needs Apple Intelligence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunge un titolo breve e un riassunto di una riga a una trascrizione quando è pronta. Funziona sul tuo iPhone e richiede Apple Intelligence."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

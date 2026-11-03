@@ -13,6 +13,13 @@ final class AppModel {
     let downloadGate = CellularDownloadGate()
     @ObservationIgnored let crashReports: CrashReportStore
     @ObservationIgnored var crashCollector: CrashReportCollector?
+    @ObservationIgnored var cardModelIsAvailable: () async -> Bool = {
+        guard !LibraryStore.isTestProcess else { return false }
+        return await LanguageModelFactory.onDeviceAvailability().isAvailable
+    }
+    @ObservationIgnored var generateCardMetadata: @Sendable (Transcript) async throws -> CardMetadata = { try await CardMetadataService.generate(for: $0) }
+    @ObservationIgnored var cardMetadataTail: Task<Void, Never>?
+    @ObservationIgnored var cardsSettled: Set<LibraryEntry.ID> = []
     @ObservationIgnored var liveCaptionsTeardown: (@MainActor () async -> Void)?
 
     var availableModels: [ModelInfo] = []
@@ -87,6 +94,7 @@ final class AppModel {
             // The run may have downloaded its model first.
             self?.refreshModelList()
             self?.runAutoExports(for: entry)
+            self?.queueCardMetadata(for: entry.id)
         }
         coordinator.downloadGate = downloadGate
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
