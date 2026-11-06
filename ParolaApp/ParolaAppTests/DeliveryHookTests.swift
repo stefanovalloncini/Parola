@@ -89,8 +89,8 @@ struct DeliveryHookTests {
         #expect(await recorder.recorded().isEmpty)
     }
 
-    @Test("a batch run never auto-sends")
-    func batchNeverSends() async {
+    @Test("a finished batch job reaches the auto-send destinations, like a file run")
+    func batchAutoSends() async {
         let model = makeModel()
         let recorder = MockDeliveryRecorder()
         installMock(on: model, recorder: recorder)
@@ -105,9 +105,11 @@ struct DeliveryHookTests {
 
         await model.handleBatchEvent(.completed(jobID: job.id, transcript: Self.transcript()))
 
-        let libraryHasOne = await waitUntil(timeoutMs: 10_000) { await model.library.list().count == 1 }
-        #expect(libraryHasOne, "the batch entry should be saved")
-        #expect(await recorder.recorded().isEmpty)
+        let recorderGotSomething = await waitUntil(timeoutMs: 10_000) { await !recorder.recorded().isEmpty }
+        #expect(recorderGotSomething, "the batch entry should have been sent")
+        let entries = await model.library.list()
+        #expect(entries.count == 1, "the batch entry should be saved")
+        #expect(await recorder.recorded().map(\.entryID) == entries.map(\.id))
     }
 
     @Test("with the feature off nothing is sent")
