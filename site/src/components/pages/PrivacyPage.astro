@@ -9,7 +9,7 @@ const copy = t({
     title: "Privacy – Parola",
     description: "What Parola and this website do with your data.",
     lead: "Parola is built to keep your recordings and transcripts on your Mac.",
-    updated: "Last updated 23 October 2026.",
+    updated: "Last updated 6 November 2026.",
     app: "The app",
     local:
       "Parola transcribes on your Mac. Your audio is never uploaded. There is no account, and Parola sends no analytics, crash reports or usage data anywhere.",
@@ -24,6 +24,13 @@ const copy = t({
     apple:
       "macOS may download language files for Apple Speech and Apple Translation. That exchange is between your Mac and Apple.",
     log: "Parola keeps a short diagnostics log on your Mac for 7 days, capped at 10 MB. It holds no transcript text, file names or paths, and it never leaves your Mac unless you attach the report to a bug report yourself.",
+    ios: "On iPhone and iPad",
+    iosText:
+      "The iPhone and iPad app works the same way: it records and transcribes on the device, with no account and no analytics. It goes online only to download speech models from Hugging Face. Titles, summaries and chat use Apple Intelligence on the device.",
+    iosCrash:
+      "If Parola crashes, the report stays on the device. Parola offers it to you at the next launch, and it leaves only if you share it yourself.",
+    iosKeyboard:
+      "The Parola keyboard needs Full Access to hand your dictation to the app and get the text back. It makes no network connections and doesn’t record what you type.",
     site: "This website",
     siteText:
       "This website sets no cookies and loads nothing from other servers. Its fonts and images come from this site too.",
@@ -35,7 +42,7 @@ const copy = t({
     title: "Privacy – Parola",
     description: "Cosa fanno Parola e questo sito con i tuoi dati.",
     lead: "Parola nasce per tenere le tue registrazioni e trascrizioni sul tuo Mac.",
-    updated: "Ultimo aggiornamento: 23 ottobre 2026.",
+    updated: "Ultimo aggiornamento: 6 novembre 2026.",
     app: "L’app",
     local:
       "Parola trascrive sul tuo Mac e il tuo audio non viene mai caricato online. Non serve un account e Parola non invia da nessuna parte statistiche, rapporti sugli arresti anomali o dati d’uso.",
@@ -50,6 +57,13 @@ const copy = t({
     apple:
       "macOS può scaricare i file delle lingue per Apple Speech e per le traduzioni di Apple. Questo scambio avviene tra il tuo Mac e Apple.",
     log: "Parola tiene sul tuo Mac un breve registro diagnostico per 7 giorni, fino a 10 MB. Non contiene il testo delle trascrizioni, nomi di file o percorsi, ed esce dal tuo Mac solo se sei tu ad allegare il rapporto a una segnalazione.",
+    ios: "Su iPhone e iPad",
+    iosText:
+      "L’app per iPhone e iPad funziona allo stesso modo: registra e trascrive sul dispositivo, senza account e senza statistiche. Si collega a internet solo per scaricare i modelli vocali da Hugging Face. Titoli, riassunti e chat usano Apple Intelligence sul dispositivo.",
+    iosCrash:
+      "Se Parola si chiude per un errore, il rapporto resta sul dispositivo. Al successivo avvio Parola te lo propone, ed esce solo se sei tu a condividerlo.",
+    iosKeyboard:
+      "La tastiera di Parola ha bisogno dell’accesso completo per passare la dettatura all’app e ricevere il testo. Non si collega a internet e non registra quello che scrivi.",
     site: "Questo sito",
     siteText:
       "Questo sito non usa cookie e non carica nulla da altri server. Anche i caratteri e le immagini arrivano da qui.",
@@ -77,6 +91,11 @@ const mail = `mailto:${links.feedbackEmail}?subject=${encodeURIComponent(copy.su
     </ul>
     <p>{copy.apple}</p>
     <p>{copy.log}</p>
+
+    <h2>{copy.ios}</h2>
+    <p>{copy.iosText}</p>
+    <p>{copy.iosCrash}</p>
+    <p>{copy.iosKeyboard}</p>
 
     <h2>{copy.site}</h2>
     <p>{copy.siteText}</p>
