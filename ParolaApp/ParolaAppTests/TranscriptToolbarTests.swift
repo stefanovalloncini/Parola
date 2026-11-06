@@ -286,6 +286,25 @@ struct TranscriptToolbarTests {
         }
     }
 
+    @Test("in a titled window narrowed step by step, an open inspector folds away below the collapse width and comes back when it widens")
+    func openInspectorFoldsWhileNarrowing() async {
+        await withIsolatedDefaults { defaults in
+            defaults.set(true, forKey: InspectorVisibility.preferenceKey)
+            let model = makeModel(defaults)
+            let hosted = host(model, width: 1400)
+            defer { hosted.close() }
+            let drawn = await waitUntil { element(Self.inspector, in: hosted) != nil }
+            #expect(drawn)
+            for width in [1400, 1300, 1200, 1100, 1040, 1000, 960, 930, 1000, 1100, 1300] as [CGFloat] {
+                hosted.window.setContentSize(NSSize(width: width, height: MainWindowLayout.minimumHeight))
+                hosted.host.layoutSubtreeIfNeeded()
+                let narrow = width < 1100
+                let settled = await waitUntil { model.transcriptPaneIsNarrow == narrow && model.transcriptInspectorShown == !narrow }
+                #expect(settled, "at \(width) pt: narrow \(model.transcriptPaneIsNarrow), inspector shown \(model.transcriptInspectorShown)")
+            }
+        }
+    }
+
     @Test("a hidden inspector comes back from the toolbar, wide and at 1040, the narrow width where its toggle still fits", arguments: [1400, 1040] as [CGFloat])
     func toolbarTogglesTheInspector(width: CGFloat) async {
         await withIsolatedDefaults { defaults in

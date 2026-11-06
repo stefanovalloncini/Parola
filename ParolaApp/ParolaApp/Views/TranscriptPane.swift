@@ -133,10 +133,11 @@ struct TranscriptPane: View {
                     }
                     .inspectorColumnWidth(MainWindowLayout.inspectorWidth)
             }
+            // Read after the inspector, this is the whole pane with the column open or not, so hiding it can't re-widen the pane into a loop.
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
-            } action: { columnWidth in
-                applyPaneWidth(columnWidth + (showsInspector ? MainWindowLayout.inspectorWidth : 0))
+            } action: { paneWidth in
+                applyPaneWidth(paneWidth)
             }
             .onChange(of: showsInspector, initial: true) { _, shown in
                 model.transcriptInspectorShown = shown
