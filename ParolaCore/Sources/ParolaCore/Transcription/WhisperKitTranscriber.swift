@@ -148,8 +148,10 @@ actor WhisperKitTranscriber: Transcriber {
         defer { kit.segmentDiscoveryCallback = nil }
 
         let decodeOptions = decoding
+        // WhisperKit predates Sendable; its own async calls already run this kit off the actor.
+        nonisolated(unsafe) let decoder = kit
         let results = await StreamingTranscriptionSession.withLiveComputePolicy {
-            await kit.transcribe(audioArrays: [samples], decodeOptions: decodeOptions, callback: nil)
+            await decoder.transcribe(audioArrays: [samples], decodeOptions: decodeOptions, callback: nil)
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.
         try Task.checkCancellation()
@@ -259,9 +261,10 @@ actor WhisperKitTranscriber: Transcriber {
         let windowSamples = kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
         let offsets = Self.probeWindowOffsets(in: probe, windowSamples: windowSamples)
         // Loudest window first, so a probe cut short by cancellation has read the best evidence.
+        nonisolated(unsafe) let detector = kit
         let readings = await WhisperLanguageVote.readings(windowCount: offsets.count) { index in
             let window = Array(probe[offsets[index]..<min(probe.count, offsets[index] + windowSamples)])
-            guard !window.isEmpty, let detected = try? await StreamingTranscriptionSession.withLiveComputePolicy({ try await kit.detectLangauge(audioArray: window) }) else { return nil }
+            guard !window.isEmpty, let detected = try? await StreamingTranscriptionSession.withLiveComputePolicy({ try await detector.detectLangauge(audioArray: window) }) else { return nil }
             return WhisperLanguageReading(
                 language: detected.language,
                 confidence: detected.langProbs[detected.language].map { exp(Double($0)) } ?? 0

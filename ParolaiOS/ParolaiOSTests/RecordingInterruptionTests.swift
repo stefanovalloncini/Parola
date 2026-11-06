@@ -83,15 +83,10 @@ struct RecordingInterruptionTests {
             ])
         }
 
+        /// The coordinator observes on the main queue, so an operation queued after a post runs after its delivery.
         func delivered() async {
-            let marker = Notification.Name("parola.test.marker.\(UUID().uuidString)")
             await withCheckedContinuation { continuation in
-                nonisolated(unsafe) var token: (any NSObjectProtocol)?
-                token = center.addObserver(forName: marker, object: nil, queue: .main) { _ in
-                    if let token { center.removeObserver(token) }
-                    continuation.resume()
-                }
-                center.post(name: marker, object: nil)
+                OperationQueue.main.addOperation { continuation.resume() }
             }
         }
 

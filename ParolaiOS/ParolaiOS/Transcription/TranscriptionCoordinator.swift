@@ -544,9 +544,9 @@ final class TranscriptionCoordinator {
                     }
                 }
                 try audioSession.activate()
-                Task { [weak self] in
+                Task {
                     await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
-                    guard let self, generation == recordingGeneration, streamingSession != nil else { return }
+                    guard generation == recordingGeneration, streamingSession != nil else { return }
                     captureIsUp = true
                 }
                 let events = try await session.start(
