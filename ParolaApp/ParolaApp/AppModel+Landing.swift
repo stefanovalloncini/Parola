@@ -156,8 +156,8 @@ extension RunLanding.Kind {
         case .batchJob:
             // The run rings once when it ends, not once per file.
             LandingPolicy(
-                selection: .batchCopy, sound: false, card: true, summary: .never,
-                export: .batchPresets, autoSend: false, recents: false
+                selection: .batchCopy, sound: false, card: true, summary: .always,
+                export: .batchPresets, autoSend: true, recents: false
             )
         case .rerun:
             LandingPolicy(

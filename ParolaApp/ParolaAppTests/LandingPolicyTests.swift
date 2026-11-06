@@ -141,8 +141,8 @@ struct LandingPolicyTests {
                 export: .rules, autoSend: true, recents: false
             ),
             .batchJob: LandingPolicy(
-                selection: .batchCopy, sound: false, card: true, summary: .never,
-                export: .batchPresets, autoSend: false, recents: false
+                selection: .batchCopy, sound: false, card: true, summary: .always,
+                export: .batchPresets, autoSend: true, recents: false
             ),
             .rerun: LandingPolicy(
                 selection: .keep, sound: true, card: true, summary: .never,
