@@ -19,8 +19,9 @@ private struct ReadingColumn: ViewModifier {
     let extraInset: CGFloat
     @State private var paneWidth: CGFloat = 0
     @State private var relayouts = 0
+    @State private var relayoutAfterResize = false
 
-    /// A List that loses its side margins keeps the width it had with them and overflows the pane; a new identity makes it lay out again.
+    /// A List that loses its side margins keeps the width it had with them and overflows the pane; a new identity makes it lay out again once no window is resizing, since a List torn down mid-resize traps.
     func body(content: Content) -> some View {
         content
             .safeAreaPadding(.horizontal, EntryRowMetrics.columnMargin(paneWidth: paneWidth) + extraInset)
@@ -28,9 +29,14 @@ private struct ReadingColumn: ViewModifier {
             .id(relayouts)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                 if EntryRowMetrics.columnMargin(paneWidth: paneWidth) > 0, EntryRowMetrics.columnMargin(paneWidth: width) == 0 {
-                    relayouts += 1
+                    if LiveResize.isActive { relayoutAfterResize = true } else { relayouts += 1 }
                 }
                 paneWidth = width
+            }
+            .onReceive(LiveResize.didEnd) { _ in
+                guard relayoutAfterResize else { return }
+                relayoutAfterResize = false
+                if EntryRowMetrics.columnMargin(paneWidth: paneWidth) == 0 { relayouts += 1 }
             }
     }
 }
