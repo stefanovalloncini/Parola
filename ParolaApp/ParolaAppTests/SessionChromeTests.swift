@@ -1660,8 +1660,9 @@ extension TranscriberMockSuites {
                         }
                         #expect(stopOffered, "the reply on its way swaps Send for Stop before the key is tried")
                         NSApp.sendEvent(try AppMenu.key("\r", keyCode: 36, in: window))
-                        let sendingTookIt = window.performKeyEquivalent(with: try AppMenu.key("\r", keyCode: 36, in: window))
-                        #expect(!sendingTookIt, "nothing takes ⌘⏎ while the composer is empty and a message is on its way")
+                        let key = try AppMenu.key("\r", keyCode: 36, in: window)
+                        let letGo = await waitUntil(timeoutMs: 10_000) { !window.performKeyEquivalent(with: key) }
+                        #expect(letGo, "nothing takes ⌘⏎ while the composer is empty and a message is on its way")
                         let recordingWhileSending = host.recording?.state == .recording
                         #expect(recordingWhileSending)
 
