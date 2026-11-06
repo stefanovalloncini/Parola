@@ -255,7 +255,7 @@ extension AppModel {
             // Post-processing is a suspension a cancel can land in, and past this line the old
             // transcript is gone: check rather than overwrite a take the user stopped.
             try Task.checkCancellation()
-            var rerun = RunLanding.rerun(of: entryID, transcript: processed, clearingNotes: loaded.entry.segmentNotes)
+            var rerun = RunLanding.rerun(of: loaded, transcript: processed, library: library.libraryURL)
             if kind == .retriedTake {
                 rerun = RunLanding(
                     kind: .retriedTake,

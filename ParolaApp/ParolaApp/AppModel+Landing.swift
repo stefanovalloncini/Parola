@@ -75,6 +75,28 @@ struct RunLanding {
         RunLanding(kind: .rerun, transcript: transcript, rerunEntryID: entryID, clearingNotes: clearingNotes)
     }
 
+    /// A re-run's exports go where the entry's first run put them: beside the file it came from while that is still there, else by the entry's own audio, which the rules send to the Auto-Export folder.
+    /// The new transcript keeps naming that file, so the next run finds it too.
+    static func rerun(of loaded: LoadedEntry, transcript: Transcript, library: URL) -> RunLanding {
+        var transcript = transcript
+        let imported = importedFile(of: loaded, library: library)
+        if let imported { transcript.sourceURL = imported }
+        var landing = rerun(of: loaded.entry.id, transcript: transcript, clearingNotes: loaded.entry.segmentNotes)
+        landing.source = loaded.entry.manifest.source
+        landing.category = loaded.entry.category
+        landing.title = loaded.entry.title
+        let stillThere = imported.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        landing.audioSource = stillThere ?? loaded.document.audioURL
+        return landing
+    }
+
+    /// The file an imported entry was transcribed from, as its stored transcript names it; never one inside the library.
+    static func importedFile(of loaded: LoadedEntry, library: URL) -> URL? {
+        guard loaded.entry.manifest.source == .file, let url = loaded.document.transcript.sourceURL, url.isFileURL,
+              !AppModel.isInside(url, anyOf: [library]) else { return nil }
+        return url
+    }
+
     static func livePass(of entryID: LibraryEntry.ID, transcript: Transcript, expecting: EntryEdits) -> RunLanding {
         RunLanding(kind: .livePass, transcript: transcript, rerunEntryID: entryID, expecting: expecting)
     }
@@ -104,6 +126,8 @@ struct LandingPolicy: Equatable, Sendable {
         case none
         /// The auto-export rules: beside a file, or in the chosen folder for takes and links.
         case rules
+        /// The rules for the transcript alone, over the files the entry's first run wrote; its recording went out then.
+        case transcriptRules
         /// The batch's presets beside the file, planned together with the rules.
         case batchPresets
     }
@@ -162,7 +186,7 @@ extension RunLanding.Kind {
         case .rerun:
             LandingPolicy(
                 selection: .keep, sound: true, card: true, summary: .never,
-                export: .none, autoSend: false, recents: false
+                export: .transcriptRules, autoSend: false, recents: false
             )
         case .retriedTake:
             LandingPolicy(
@@ -236,7 +260,7 @@ extension AppModel {
             guard let self else { return }
             // Exports read nothing the AI writes, so they don't wait for the card.
             var exports: Task<Void, Never>?
-            if policy.export == .rules {
+            if policy.export == .rules || policy.export == .transcriptRules {
                 exports = runAutoExports(
                     transcript: landing.transcript, audioSource: landing.audioSource,
                     source: landing.source, entry: entry, title: landing.title, folderOptions: landing.watchedOptions

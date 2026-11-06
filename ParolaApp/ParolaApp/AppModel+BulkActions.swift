@@ -95,7 +95,8 @@ extension AppModel {
         let loaded = try? await library.load(rerun.entryID)
         var landed = transcript
         if let page = loaded?.document.transcript.sourceURL, !page.isFileURL { landed.sourceURL = page }
-        var landing = RunLanding.rerun(of: rerun.entryID, transcript: landed, clearingNotes: loaded?.entry.segmentNotes ?? [:])
+        var landing = loaded.map { RunLanding.rerun(of: $0, transcript: landed, library: library.libraryURL) }
+            ?? RunLanding.rerun(of: rerun.entryID, transcript: landed, clearingNotes: [:])
         landing.batchJobID = job.id
         land(landing)
     }

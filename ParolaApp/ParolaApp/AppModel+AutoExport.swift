@@ -182,12 +182,13 @@ extension AppModel {
         case none
     }
 
-    /// A file in a folder that gets cleared, like a Shortcuts input, goes the folder route like a take.
+    /// A file in a folder that gets cleared, like a Shortcuts input, goes the folder route like a take, and so does the library's own copy of one.
     func sidecarRoute(audioSource: URL?, source: EntrySource) -> SidecarRoute {
         switch source {
         case .file:
             guard let audioSource else { return .none }
-            return Self.isInside(audioSource, anyOf: sweptFolders()) ? .autoExportFolder : .besideSource(audioSource)
+            let elsewhere = sweptFolders() + [library.libraryURL]
+            return Self.isInside(audioSource, anyOf: elsewhere) ? .autoExportFolder : .besideSource(audioSource)
         case .microphone, .systemAudio, .web:
             return .autoExportFolder
         }

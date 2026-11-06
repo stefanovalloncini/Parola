@@ -90,7 +90,9 @@ struct LandingPolicyTests {
                 language: "en",
                 modelName: "stub"
             ), audioSource: nil)
-            return .rerun(of: earlier.id, transcript: Self.transcript(), clearingNotes: [:])
+            var rerun = RunLanding.rerun(of: earlier.id, transcript: Self.transcript(), clearingNotes: [:])
+            rerun.audioSource = rig.source
+            return rerun
         case .retriedTake:
             let saved = try await rig.model.library.add(
                 transcript: Transcript(segments: [], language: "en", modelName: ""), audioSource: nil
@@ -104,7 +106,7 @@ struct LandingPolicyTests {
     private static func expectedExports(_ export: LandingPolicy.Export) -> Set<String> {
         switch export {
         case .none: []
-        case .rules: ["clip.txt"]
+        case .rules, .transcriptRules: ["clip.txt"]
         case .batchPresets: ["clip.srt", "clip.txt"]
         }
     }
@@ -146,7 +148,7 @@ struct LandingPolicyTests {
             ),
             .rerun: LandingPolicy(
                 selection: .keep, sound: true, card: true, summary: .never,
-                export: .none, autoSend: false, recents: false
+                export: .transcriptRules, autoSend: false, recents: false
             ),
             .retriedTake: LandingPolicy(
                 selection: .keep, sound: true, card: true, summary: .whenSelected,
@@ -313,5 +315,79 @@ extension LandingPolicyTests {
         )
         #expect(AppModel.landingFailureMessage(take, reason: "Disk full.")
             == "Recording 30 Sep 2026 at 13:39 was transcribed, but Parola couldn't save it to your library. Disk full.")
+    }
+}
+
+extension LandingPolicyTests {
+    private func landFirstRun(in rig: Rig) async throws -> LibraryEntry {
+        var first = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the first run")], language: "en", modelName: "stub"
+        )
+        first.sourceURL = rig.source
+        let entry = try await rig.model.land(RunLanding(kind: .file, transcript: first, audioSource: rig.source)).value
+        await rig.model.awaitLandingSteps()
+        return entry
+    }
+
+    private func landRerun(of entryID: LibraryEntry.ID, in rig: Rig) async throws {
+        let loaded = try await rig.model.library.load(entryID)
+        _ = try await rig.model.land(.rerun(of: loaded, transcript: Self.transcript(), library: rig.model.library.libraryURL)).value
+        await rig.model.awaitLandingSteps()
+    }
+
+    private func chosenFolder(_ rig: Rig) throws -> URL {
+        let chosen = rig.folder.appendingPathComponent("chosen", isDirectory: true)
+        try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
+        #expect(rig.model.setAutoExportFolder(chosen))
+        return chosen
+    }
+
+    @Test("Transcribe Again rewrites the export beside the file the entry came from, under the same name, every time")
+    func rerunRewritesBesideTheSource() async throws {
+        let rig = try makeRig("rerun-beside")
+        defer { try? FileManager.default.removeItem(at: rig.folder) }
+        let entry = try await landFirstRun(in: rig)
+        let beside = rig.folder.appendingPathComponent("clip.txt")
+        #expect(try String(contentsOf: beside, encoding: .utf8).contains("the first run"))
+
+        try await landRerun(of: entry.id, in: rig)
+        #expect(try exports(in: rig) == ["clip.txt"])
+        #expect(try String(contentsOf: beside, encoding: .utf8).contains(Self.text.prefix(20)))
+
+        try FileManager.default.removeItem(at: beside)
+        try await landRerun(of: entry.id, in: rig)
+        #expect(try exports(in: rig) == ["clip.txt"], "a second run still knows the file")
+    }
+
+    @Test("Transcribe Again on an entry whose file is gone writes to the Auto-Export folder and leaves the old folder alone")
+    func rerunWithTheSourceGone() async throws {
+        let rig = try makeRig("rerun-gone")
+        defer { try? FileManager.default.removeItem(at: rig.folder) }
+        let entry = try await landFirstRun(in: rig)
+        let chosen = try chosenFolder(rig)
+        try FileManager.default.removeItem(at: rig.source)
+
+        try await landRerun(of: entry.id, in: rig)
+        let written = try FileManager.default.contentsOfDirectory(at: chosen, includingPropertiesForKeys: nil)
+        #expect(written.map(\.pathExtension) == ["txt"])
+        #expect(try written.first.map { try String(contentsOf: $0, encoding: .utf8) }?.contains(Self.text.prefix(20)) == true)
+        #expect(try exports(in: rig).subtracting(["chosen"]) == ["clip.txt"])
+        #expect(try String(contentsOf: rig.folder.appendingPathComponent("clip.txt"), encoding: .utf8).contains("the first run"))
+    }
+
+    @Test("Transcribe Again on a take exports its transcript again, never its recording")
+    func rerunOfATakeSkipsTheRecording() async throws {
+        let rig = try makeRig("rerun-take")
+        defer { try? FileManager.default.removeItem(at: rig.folder) }
+        rig.model.autoExportRecording = true
+        let chosen = try chosenFolder(rig)
+        let take = try await rig.model.library.add(
+            transcript: Transcript(segments: [], language: "en", modelName: "stub"), audioSource: rig.source,
+            title: "Standup", source: .microphone
+        )
+
+        try await landRerun(of: take.id, in: rig)
+        let written = try FileManager.default.contentsOfDirectory(atPath: chosen.path)
+        #expect(written == ["Standup.txt"])
     }
 }
