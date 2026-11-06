@@ -12,7 +12,7 @@ struct ConfirmedAudioBatch: Sendable {
 actor StreamingRealtimeLoop {
     struct Configuration: Sendable {
         var requiredSegmentsForConfirmation = 2
-        var silenceThreshold: Float = 0.3
+        var silenceThreshold = VoiceActivity.silenceThreshold
         var compressionCheckWindow = 60
         var useVAD = true
         var purgePadSeconds: Double = 2
@@ -397,8 +397,6 @@ actor StreamingRealtimeLoop {
         return interrupts
     }
 
-    private static let minimumStopVoiceSeconds: Float = 0.2
-
     /// `wholeSpan` is for the stop: isVoiceDetected ignores the newest second of a span over two seconds, where a last word sits; it wants 0.2 s of unbroken voiced buffers so the Stop click alone does not count.
     nonisolated private func voiceDetected(inNext seconds: Float, wholeSpan: Bool = false) -> Bool {
         if wholeSpan { return voicedRunLongEnough(inLast: seconds) }
@@ -413,7 +411,7 @@ actor StreamingRealtimeLoop {
 
     nonisolated private func voicedRunLongEnough(inLast seconds: Float) -> Bool {
         let covered = Int((seconds * Float(config.sampleRate)).rounded(.up))
-        let needed = Int(Self.minimumStopVoiceSeconds * Float(config.sampleRate))
+        let needed = Int(VoiceActivity.minimumRunSeconds * Float(config.sampleRate))
         return inbox.withLock { box in
             var seen = 0
             var run = 0
@@ -515,7 +513,7 @@ actor StreamingRealtimeLoop {
         backlog.heard(buffer.count)
         let baseline = inbox.withLock { box -> Float in
             var lowest = Float.infinity
-            for entry in box.energies.suffix(20) { lowest = min(lowest, entry.avg) }
+            for entry in box.energies.suffix(VoiceActivity.baselineBuffers) { lowest = min(lowest, entry.avg) }
             return lowest
         }
         let rel = AudioProcessor.calculateRelativeEnergy(of: buffer, relativeTo: baseline)

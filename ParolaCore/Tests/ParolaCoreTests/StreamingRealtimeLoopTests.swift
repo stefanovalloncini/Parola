@@ -933,6 +933,29 @@ struct StreamingRealtimeLoopTests {
         #expect(await script.callCount == expectedCalls)
     }
 
+    @Test("quiet speech over a quiet room is decoded and lands at stop")
+    func quietSpeechIsHeard() async throws {
+        let (loop, capture, script, recorder) = makeLoop(
+            responses: Array(repeating: [segment(0, 3, "quiet words")], count: 8),
+            useVAD: true
+        )
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+
+        // −65 dB of room and −49 dB of voice: 0.25 on the relative scale, under WhisperKit's 0.3.
+        for _ in 0..<8 {
+            capture.pushBuffers(count: 1, secondsEach: 0.1, value: 0.000_56)
+            capture.pushBuffers(count: 3, secondsEach: 0.1, value: 0.003_55)
+        }
+        let decoded = await eventually { await script.callCount >= 1 }
+        #expect(decoded)
+        await loop.stop()
+        _ = await runTask.outcome()
+
+        #expect(recorder.batches.flatMap(\.segments).map(\.text) == ["quiet words"])
+    }
+
     @Test("cancelling the run releases the mic and skips the flush decode")
     func cancellationStopsCapture() async throws {
         let (loop, capture, script, recorder) = makeLoop(responses: [
