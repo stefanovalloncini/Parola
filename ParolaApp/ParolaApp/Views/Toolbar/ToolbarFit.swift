@@ -249,11 +249,28 @@ final class ToolbarFitModel {
     private(set) var titleFits = false
     private(set) var spare: CGFloat = 0
     @ObservationIgnored private(set) var tableBuilds = 0
+    @ObservationIgnored private(set) var held: ToolbarFitReading?
+    @ObservationIgnored private var tableIsNew = true
 
     func setKey(_ key: ToolbarFitKey) {
         guard table?.key != key else { return }
         tableBuilds += 1
         table = ToolbarFitTable.make(key: key, textWidth: Self.measure)
+        tableIsNew = true
+    }
+
+    /// While `holding`, what would add items (a richer tier, the compact title) waits for `settle()`, since each change rebuilds every toolbar item; folds land at once so nothing spills over, and so does a new table's first reading.
+    func apply(_ reading: ToolbarFitReading, holding: Bool) {
+        let waits = holding && !tableIsNew
+        tableIsNew = false
+        if !waits || reading.tier > tier { setTier(reading.tier) }
+        if !waits || !reading.titleFits { setTitleFits(reading.titleFits) }
+        setSpare(reading.spare)
+        held = reading.tier != tier || reading.titleFits != titleFits ? reading : nil
+    }
+
+    func settle() {
+        if let held { apply(held, holding: false) }
     }
 
     func setSearchActive(_ active: Bool) {
@@ -287,7 +304,7 @@ struct ToolbarFitReading: Equatable {
     var spare: CGFloat
 }
 
-/// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes.
+/// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes, and while a window is dragged to size only folds land before the drag ends.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
 
@@ -308,12 +325,11 @@ struct ToolbarFitProbe: View {
                     spare: table?.spare(width: width, tier: tier) ?? 0
                 )
             } action: {
-                fit.setTier($0.tier)
-                fit.setTitleFits($0.titleFits)
-                fit.setSpare($0.spare)
+                fit.apply($0, holding: LiveResize.isActive)
             }
             .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
+            .onReceive(LiveResize.didEnd) { _ in fit.settle() }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

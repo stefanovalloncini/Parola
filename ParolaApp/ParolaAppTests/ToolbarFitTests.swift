@@ -237,6 +237,30 @@ struct ToolbarFitTests {
         model.toolbarFit.setSearchActive(false)
         #expect(!ToolbarFitKey.current(for: model).searchActive)
     }
+
+    @Test("while the window is dragged to size a fold lands at once and an unfold waits for the drag to end; a new table's first reading lands at once")
+    func unfoldsWaitForTheResizeToEnd() {
+        let fit = ToolbarFitModel()
+        fit.setKey(FitFixtures.english)
+        fit.apply(ToolbarFitReading(tier: .noNew, titleFits: true, spare: 0), holding: true)
+        #expect(fit.tier == .noNew)
+        #expect(fit.titleFits)
+
+        fit.apply(ToolbarFitReading(tier: .more, titleFits: false, spare: 0), holding: true)
+        #expect(fit.tier == .more)
+        #expect(!fit.titleFits)
+        #expect(fit.held == nil)
+
+        fit.apply(ToolbarFitReading(tier: .full, titleFits: true, spare: 48), holding: true)
+        #expect(fit.tier == .more)
+        #expect(!fit.titleFits)
+        #expect(fit.spare == 48)
+
+        fit.settle()
+        #expect(fit.tier == .full)
+        #expect(fit.titleFits)
+        #expect(fit.held == nil)
+    }
 }
 
 @MainActor
