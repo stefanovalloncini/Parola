@@ -1069,6 +1069,7 @@ struct AppModelLibraryTests {
         await model.libraryRefreshTask?.value
         let refreshes = model.libraryRefreshes
 
+        try Data("[]".utf8).write(to: model.library.libraryURL.appendingPathComponent("batch-queue.json"))
         await model.refreshLibraryIfChangedElsewhere().value
         #expect(model.libraryRefreshes == refreshes)
 

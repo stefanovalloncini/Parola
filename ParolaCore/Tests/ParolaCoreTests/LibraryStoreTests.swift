@@ -684,7 +684,7 @@ struct LibraryStoreTests {
         #expect(await store.listDeleted().isEmpty)
     }
 
-    @Test("a bundle another process writes reads as a change; the store's own add and purge don't")
+    @Test("a bundle another process writes reads as a change; the store's own writes and other files don't")
     func folderChangeFromElsewhere() async throws {
         let (store, tmp) = try makeTempLibrary()
         defer { try? FileManager.default.removeItem(at: tmp) }
@@ -695,6 +695,8 @@ struct LibraryStoreTests {
 
         let second = try await store.add(transcript: makeTranscript(), audioSource: nil)
         try await store.purge(first.id)
+        try Data("[]".utf8).write(to: tmp.appendingPathComponent("batch-queue.json"))
+        try FileManager.default.createDirectory(at: tmp.appendingPathComponent("inflight"), withIntermediateDirectories: true)
         #expect(await store.folderChangedElsewhere() == false)
 
         let outside = LibraryStore(libraryURL: tmp, extraIndexer: nil)
@@ -703,6 +705,17 @@ struct LibraryStoreTests {
 
         await store.dropCaches()
         #expect(Set(await store.list().map(\.id)) == [second.id, written.id])
+        #expect(await store.folderChangedElsewhere() == false)
+
+        try await outside.purge(written.id)
+        #expect(await store.folderChangedElsewhere())
+        await store.dropCaches()
+        #expect(await store.list().map(\.id) == [second.id])
+
+        try FileManager.default.moveItem(at: second.bundleURL, to: tmp.appendingPathComponent("renamed.parola"))
+        #expect(await store.folderChangedElsewhere())
+        await store.dropCaches()
+        #expect(await store.list().map(\.id) == ["renamed"])
         #expect(await store.folderChangedElsewhere() == false)
     }
 

@@ -111,8 +111,12 @@ public actor LibraryStore {
     /// A key is a bundle whose turn is held; its value is the calls waiting for it, in order.
     private var mutationTurns: [LibraryEntry.ID: [CheckedContinuation<Void, Never>]] = [:]
     private var storeGeneration = 0
-    /// The library folder's modification date as of the last scan or this store's own last add or removal.
+    /// The library folder's modification date as of the last scan or this store's own last add or removal; a reader's change signal.
     private var folderStamp: Date?
+    /// The bundle names of the last scan, kept current with this store's own adds and removals; nil until a scan.
+    private var bundleNames: Set<String>?
+    /// The folder's date when `bundleNames` last matched the disk, so a check that finds it unmoved needs no listing.
+    private var bundleNamesStamp: Date?
     /// A reader's view of the owner's index snapshot as of its last `reloadIfChangedElsewhere`.
     private var seenSnapshotStamp: Date?
     private var indexReadyTask: Task<Void, Never>?
@@ -421,7 +425,7 @@ public actor LibraryStore {
         let scan = await offActorIO(qos: .utility) { [self] in indexScan(at: url) }
         guard let scan else { return false }
         // The list caches want the same scan; skip it if a mutation landed while it ran.
-        if cachedActive == nil, epoch == listCacheEpoch { applyScan(scan.entries, folderStamp: stamp) }
+        if cachedActive == nil, epoch == listCacheEpoch { applyScan(scan.folder, folderStamp: stamp) }
         if role == .owner {
             startSourceDigestBackfill(scan.entries)
             startSourceLinkBackfill(scan.entries)
@@ -568,9 +572,15 @@ public actor LibraryStore {
         await digestBackfillTask?.value
     }
 
-    private struct IndexScan: Sendable {
+    private struct FolderScan: Sendable {
         let entries: [LibraryEntry]
+        let bundleNames: Set<String>
+    }
+
+    private struct IndexScan: Sendable {
+        let folder: FolderScan
         let fingerprints: [String: String]
+        var entries: [LibraryEntry] { folder.entries }
     }
 
     /// Soft-deleted bundles stay on disk but leave the index, so the fingerprints the snapshot is
@@ -578,9 +588,9 @@ public actor LibraryStore {
     private nonisolated func indexScan(at libraryURL: URL) -> IndexScan? {
         guard let scanned = scanEntries(at: libraryURL) else { return nil }
         return IndexScan(
-            entries: scanned,
+            folder: scanned,
             fingerprints: Dictionary(
-                scanned.lazy
+                scanned.entries.lazy
                     .filter { $0.deletedAt == nil }
                     .map { ($0.id, Self.bundleFingerprint($0.bundleURL)) },
                 uniquingKeysWith: { first, _ in first }
@@ -605,14 +615,14 @@ public actor LibraryStore {
         for _ in 0..<8 {
             let epoch = listCacheEpoch
             let stamp = Self.folderStamp(of: url)
-            let entries = await offActorIO { [self] in scanEntries(at: url) }
+            let scan = await offActorIO { [self] in scanEntries(at: url) }
             if epoch == listCacheEpoch {
-                if let entries { applyScan(entries, folderStamp: stamp) }
+                if let scan { applyScan(scan, folderStamp: stamp) }
                 return
             }
         }
         let stamp = Self.folderStamp(of: url)
-        if let entries = scanEntries(at: url) { applyScan(entries, folderStamp: stamp) }
+        if let scan = scanEntries(at: url) { applyScan(scan, folderStamp: stamp) }
     }
 
     /// Read before the scan it belongs to, so a write landing during the scan still reads as a change.
@@ -620,11 +630,35 @@ public actor LibraryStore {
         modificationDate(of: url)
     }
 
-    /// Whether another process saved or removed a bundle since this store last listed the folder.
-    /// One stat; false before the first listing, which reads the folder anyway.
+    /// Whether another process added, removed or renamed a bundle since this store last listed the folder.
+    /// The store's own writes and anything else at the root don't count. One stat while the folder's date
+    /// stays put, one listing when it moved; false before the first listing, which reads the folder anyway.
     public func folderChangedElsewhere() -> Bool {
+        guard let bundleNames else { return false }
+        let stamp = Self.folderStamp(of: libraryURL)
+        if stamp != nil, stamp == bundleNamesStamp { return false }
+        guard let listed = Self.listedBundleNames(in: libraryURL) else { return false }
+        guard listed == bundleNames else { return true }
+        bundleNamesStamp = stamp
+        return false
+    }
+
+    private func folderDateMoved() -> Bool {
         guard let folderStamp else { return false }
         return Self.folderStamp(of: libraryURL) != folderStamp
+    }
+
+    /// nil when the folder is there but would not list.
+    private nonisolated static func listedBundleNames(in libraryURL: URL) -> Set<String>? {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: libraryURL.path) else {
+            return fm.fileExists(atPath: libraryURL.path) ? nil : []
+        }
+        return Set(names.lazy.filter(isBundleName))
+    }
+
+    private nonisolated static func isBundleName(_ name: String) -> Bool {
+        name.hasSuffix(".parola")
     }
 
     /// For a store beside the one that writes the library, such as the MCP server's: forgets what it
@@ -638,7 +672,7 @@ public actor LibraryStore {
             snapshotMoved = snapshot != seenSnapshotStamp
             seenSnapshotStamp = snapshot
         }
-        guard folderChangedElsewhere() || snapshotMoved else { return false }
+        guard folderDateMoved() || snapshotMoved else { return false }
         dropCaches()
         let index = searchIndex
         if snapshotMoved, indexReadyTask != nil, await !index.refreshFromSnapshot(), index === searchIndex {
@@ -667,22 +701,24 @@ public actor LibraryStore {
         folderStamp = Self.folderStamp(of: libraryURL)
     }
 
-    private func applyScan(_ entries: [LibraryEntry], folderStamp stamp: Date?) {
+    private func applyScan(_ scan: FolderScan, folderStamp stamp: Date?) {
         folderStamp = stamp
-        cachedActive = entries
+        bundleNames = scan.bundleNames
+        bundleNamesStamp = stamp
+        cachedActive = scan.entries
             .filter { $0.deletedAt == nil }
             .sorted { $0.createdAt > $1.createdAt }
-        cachedDeleted = entries
+        cachedDeleted = scan.entries
             .filter { $0.deletedAt != nil }
             .sorted { ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast) }
     }
 
     /// nil when the directory is there but its listing failed — a caller that writes an authoritative
     /// index off this scan must not read that as an empty library.
-    private nonisolated func scanEntries(at libraryURL: URL) -> [LibraryEntry]? {
+    private nonisolated func scanEntries(at libraryURL: URL) -> FolderScan? {
         let fm = FileManager.default
         guard let contents = try? fm.contentsOfDirectory(at: libraryURL, includingPropertiesForKeys: nil) else {
-            guard fm.fileExists(atPath: libraryURL.path) else { return [] }
+            guard fm.fileExists(atPath: libraryURL.path) else { return FolderScan(entries: [], bundleNames: []) }
             if !listingFailureLogged.withLock({ let seen = $0; $0 = true; return seen }) {
                 ParolaLog.error(.library, "library folder could not be listed")
             }
@@ -690,9 +726,11 @@ public actor LibraryStore {
         }
         listingFailureLogged.withLock { $0 = false }
         let decoder = Self.manifestDecoder()
-        return contents
-            .filter { $0.pathExtension == "parola" }
-            .compactMap { try? makeEntry(bundleURL: $0, decoder: decoder) }
+        let bundles = contents.filter { $0.pathExtension == "parola" }
+        return FolderScan(
+            entries: bundles.compactMap { try? makeEntry(bundleURL: $0, decoder: decoder) },
+            bundleNames: Set(contents.lazy.map(\.lastPathComponent).filter(Self.isBundleName))
+        )
     }
 
     public func load(_ id: LibraryEntry.ID) async throws -> LoadedEntry {
@@ -818,6 +856,7 @@ public actor LibraryStore {
             guard FileManager.default.fileExists(atPath: target.path) else { throw CancellationError() }
             cancelled = true
         }
+        bundleNames?.insert(target.lastPathComponent)
         if cancelled {
             invalidateListCaches()
             // Best effort from here: the caller matches on CancellationError, so a manifest read
@@ -884,6 +923,7 @@ public actor LibraryStore {
             try? fm.removeItem(at: target)
             throw error
         }
+        bundleNames?.insert(target.lastPathComponent)
         invalidateListCaches()
         let entry = try makeEntry(bundleURL: target)
         await indexEntry(entry, transcript: sourceTranscript)
@@ -1620,6 +1660,7 @@ public actor LibraryStore {
         }
         let stampBefore = Self.folderStamp(of: libraryURL)
         try FileManager.default.removeItem(at: bundleURL)
+        bundleNames?.remove(bundleURL.lastPathComponent)
         removeFromCaches(id: id)
         adoptFolderStamp(ifUnchangedFrom: stampBefore)
         await deindexEntry(id: id)
@@ -1741,6 +1782,7 @@ public actor LibraryStore {
         for entry in toPurge {
             do {
                 try FileManager.default.removeItem(at: entry.bundleURL)
+                bundleNames?.remove(entry.bundleURL.lastPathComponent)
                 removeFromCaches(id: entry.id)
                 await deindexEntry(id: entry.id)
                 purgedIDs.append(entry.id)
@@ -1776,6 +1818,8 @@ public actor LibraryStore {
         cachedActive = nil
         cachedDeleted = nil
         folderStamp = nil
+        bundleNames = nil
+        bundleNamesStamp = nil
         cachedLoaded.removeAll()
         listCacheEpoch &+= 1
         storeGeneration &+= 1
