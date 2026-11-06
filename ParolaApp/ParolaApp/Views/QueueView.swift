@@ -23,15 +23,23 @@ struct QueueView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            page
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if inspectorShown {
+        page
+            .frame(minWidth: MainWindowLayout.batchQueueMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+            .inspector(isPresented: inspectorPresented) {
                 QueueInspector()
-                    .frame(width: MainWindowLayout.batchExportPaneWidth)
+                    .headerBand()
+                    .toolbar {
+                        if inspectorShown {
+                            ToolbarItem(placement: .primaryAction) {
+                                InspectorToolbarToggle()
+                            }
+                        }
+                    }
+                    .inspectorColumnWidth(MainWindowLayout.batchExportPaneWidth)
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: inspectorShown, initial: true) { _, shown in
+                model.queueInspectorShown = shown
+            }
         .background(DS.Palette.page)
         .headerBandPage()
         .toolbar {
@@ -64,6 +72,10 @@ struct QueueView: View {
             if !selection.isSubset(of: live) { selection.formIntersection(live) }
         }
         .axBranch("Queue")
+    }
+
+    private var inspectorPresented: Binding<Bool> {
+        Binding(get: { inspectorShown }, set: { _ in })
     }
 
     private struct SizeProbe: Hashable {

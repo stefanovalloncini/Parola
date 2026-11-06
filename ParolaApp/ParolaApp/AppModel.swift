@@ -164,6 +164,7 @@ final class AppModel {
     var transcriptPaneIsNarrow = false
     // Published by TranscriptPane so the toolbar knows whether the info column is up.
     var transcriptInspectorShown = false
+    var queueInspectorShown = false
     var dropDragPayload: DroppedFiles.Kind?
     var dropHighlight: DropHalf?
     var dragOverComposer = false

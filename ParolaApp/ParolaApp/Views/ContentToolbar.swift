@@ -15,9 +15,17 @@ struct ContentToolbar: ToolbarContent {
         if model.transcriptToolbarShows {
             TranscriptLeadingItems()
         }
-        // The inspector's separator already takes the free width; a flexible spacer beside it pushes items over the divider.
-        if !model.infoColumnShown {
+        // The inspector's separator already takes the free width; a flexible spacer beside it pushes items over the divider, so a fixed one stands in.
+        if !model.routeColumnShown {
             ToolbarSpacer(.flexible)
+        } else if model.transcriptToolbarShows, model.toolbarFit.spare > 0 {
+            ToolbarItem {
+                Color.clear
+                    .frame(width: model.toolbarFit.spare, height: 1)
+                    .accessibilityHidden(true)
+            }
+            .sharedBackgroundVisibility(.hidden)
+            .keepsOutOfOverflow()
         }
         if model.transcriptToolbarShows {
             TranscriptActionItems()
@@ -47,7 +55,7 @@ struct ContentToolbar: ToolbarContent {
             }
             .foldsFirst()
         }
-        if model.routeInspector != nil, !model.infoColumnShown {
+        if model.routeInspector != nil, !model.routeColumnShown {
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
                 InspectorToolbarToggle()

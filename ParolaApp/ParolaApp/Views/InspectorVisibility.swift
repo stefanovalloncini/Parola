@@ -72,6 +72,16 @@ extension AppModel {
     }
 }
 
+extension AppModel {
+    var routeColumnShown: Bool {
+        switch route {
+        case .transcript: infoColumnShown
+        case .batch, .queue: queueInspectorShown
+        default: false
+        }
+    }
+}
+
 /// A page's inspector as the toolbar sees it: whether it shows, and how to flip it.
 struct RouteInspector {
     let isShown: Bool

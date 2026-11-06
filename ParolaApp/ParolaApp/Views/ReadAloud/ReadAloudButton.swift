@@ -114,12 +114,42 @@ struct ReadAloudButton: View {
     }
 
     private func perform(_ action: ReadAloudButtonStatus.Action, kind: ReadAloudRequest.Kind) {
+        Self.perform(action, kind: kind, model: model)
+    }
+
+    fileprivate static func perform(_ action: ReadAloudButtonStatus.Action, kind: ReadAloudRequest.Kind, model: AppModel) {
         switch action {
         case .start: Task { await model.readAloud(ReadAloudRequest(kind: kind)) }
         case .pause: Task { await model.pauseReading() }
         case .resume: Task { await model.resumeReading() }
         case .retry: Task { await model.retryReading() }
         case .none: break
+        }
+    }
+}
+
+/// The read button as a submenu of More, for the width where the toolbar has no room for it.
+struct ReadAloudMoreItem: View {
+    let source: AppModel.TranscriptPaneMode
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let kind = source.readKind {
+            let status = model.readButtonStatus(for: kind)
+            Menu {
+                Button {
+                    if status.isEnabled { ReadAloudButton.perform(status.action, kind: kind, model: model) }
+                } label: {
+                    Label(LocalizedStringKey(status.titleKey), systemImage: status.symbol)
+                }
+                .disabled(!status.isEnabled)
+                Divider()
+                ReadAloudMenuItems(kind: kind)
+            } label: {
+                Label("Read Aloud", systemImage: "speaker.wave.2")
+            }
+            .axLeaf("Toolbar.Transcript.Menu.ReadAloudMore")
         }
     }
 }

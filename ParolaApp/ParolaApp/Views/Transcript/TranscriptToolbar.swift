@@ -28,14 +28,14 @@ struct TranscriptActionItems: ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if model.readingIsOfShownEntry {
                 NowReadingControl(layout: model.nowReadingLayout)
-            } else {
+            } else if !fit.foldsReadAloud {
                 ReadAloudButton(source: model.transcriptPaneMode)
             }
             if !fit.foldsFormat {
                 TranscriptFormatMenu()
             }
             if fit.foldsAskAndShare {
-                TranscriptMoreMenu(includesFormat: fit.foldsFormat)
+                TranscriptMoreMenu(includesFormat: fit.foldsFormat, includesReadAloud: fit.foldsReadAloud && !model.readingIsOfShownEntry)
             } else {
                 if model.features.isEnabled(.ai) {
                     AskAIMenu()
@@ -49,6 +49,7 @@ struct TranscriptActionItems: ToolbarContent {
 /// Ask AI, Share and, when the window is narrower still, Format, as submenus of one button.
 struct TranscriptMoreMenu: View {
     let includesFormat: Bool
+    var includesReadAloud = false
 
     @Environment(AppModel.self) private var model
     @State private var userPrompts: [Prompt] = []
@@ -56,6 +57,9 @@ struct TranscriptMoreMenu: View {
     var body: some View {
         Menu {
             Group {
+                if includesReadAloud {
+                    ReadAloudMoreItem(source: model.transcriptPaneMode)
+                }
                 if includesFormat {
                     Menu {
                         TranscriptFormatItems()

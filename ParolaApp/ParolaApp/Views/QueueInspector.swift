@@ -41,9 +41,6 @@ struct QueueInspector: View {
         }
         .headerBandSource()
         .chromeSurface()
-        .overlay(alignment: .leading) {
-            DS.Palette.divider.frame(width: 1)
-        }
         .axBranch("Inspector")
     }
 }

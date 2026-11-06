@@ -13,6 +13,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     case moreWithFormat
     case iconPicker
     case iconRecord
+    case readFolded
 
     static func < (lhs: ToolbarFit, rhs: ToolbarFit) -> Bool { lhs.rawValue < rhs.rawValue }
 
@@ -32,6 +33,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     var foldsFormat: Bool { self >= .moreWithFormat }
     var iconPicker: Bool { self >= .iconPicker }
     var iconRecord: Bool { self >= .iconRecord }
+    var foldsReadAloud: Bool { self >= .readFolded }
     var showsMeter: Bool { self < .noMeter }
 }
 
@@ -136,6 +138,7 @@ enum ToolbarItemWidth {
     static let capsulePaused: CGFloat = 191
     static let leadingChrome: CGFloat = 132
     static let searchSpare: CGFloat = 125
+    static let columnCredit: CGFloat = 56
 }
 
 /// The detail-column width each tier needs, and the rule that turns a width into a tier.
@@ -143,6 +146,7 @@ struct ToolbarFitTable: Equatable, Sendable {
     static let hysteresis: CGFloat = 8
 
     static let compactTitleMaxWidth: CGFloat = 260
+    static let spareStep: CGFloat = 24
 
     let key: ToolbarFitKey
     let thresholds: [CGFloat]
@@ -177,7 +181,7 @@ struct ToolbarFitTable: Equatable, Sendable {
         }
         var readButton = key.readButtonDrawn
         if case .active(_, true) = key.reading { readButton = false }
-        if readButton { total += W.readAloud }
+        if readButton, !tier.foldsReadAloud { total += W.readAloud }
         if tier.foldsAskAndShare {
             total += W.more
         } else {
@@ -220,6 +224,13 @@ struct ToolbarFitTable: Equatable, Sendable {
 
     func threshold(_ tier: ToolbarFit) -> CGFloat { thresholds[tier.rawValue] }
 
+    /// What the content items leave over beside the info column, in steps and short of a gap, so the cluster ends before the divider without a flexible spacer.
+    func spare(width: CGFloat, tier: ToolbarFit) -> CGFloat {
+        guard key.columnShown, tier.poorer != nil else { return 0 }
+        let free = width - threshold(tier) - ToolbarItemWidth.breathingGap + ToolbarItemWidth.columnCredit
+        return max(0, (free / Self.spareStep).rounded(.down) * Self.spareStep)
+    }
+
     /// The tier for `width`, staying on `current` until the width clears a boundary by `hysteresis`.
     func resolve(width: CGFloat, from current: ToolbarFit) -> ToolbarFit {
         var tier = current
@@ -236,6 +247,7 @@ final class ToolbarFitModel {
     private(set) var table: ToolbarFitTable?
     private(set) var searchActive = false
     private(set) var titleFits = false
+    private(set) var spare: CGFloat = 0
     @ObservationIgnored private(set) var tableBuilds = 0
 
     func setKey(_ key: ToolbarFitKey) {
@@ -250,6 +262,10 @@ final class ToolbarFitModel {
 
     func setTier(_ newValue: ToolbarFit) {
         if tier != newValue { tier = newValue }
+    }
+
+    func setSpare(_ newValue: CGFloat) {
+        if spare != newValue { spare = newValue }
     }
 
     func setTitleFits(_ newValue: Bool) {
@@ -268,6 +284,7 @@ final class ToolbarFitModel {
 struct ToolbarFitReading: Equatable {
     var tier: ToolbarFit
     var titleFits: Bool
+    var spare: CGFloat
 }
 
 /// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes.
@@ -285,10 +302,15 @@ struct ToolbarFitProbe: View {
             .onGeometryChange(for: ToolbarFitReading.self) { proxy in
                 let width = proxy.size.width - columnWidth
                 let tier = table?.resolve(width: width, from: current) ?? current
-                return ToolbarFitReading(tier: tier, titleFits: table?.titleFits(width: width, tier: tier) ?? false)
+                return ToolbarFitReading(
+                    tier: tier,
+                    titleFits: table?.titleFits(width: width, tier: tier) ?? false,
+                    spare: table?.spare(width: width, tier: tier) ?? 0
+                )
             } action: {
                 fit.setTier($0.tier)
                 fit.setTitleFits($0.titleFits)
+                fit.setSpare($0.spare)
             }
             .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
