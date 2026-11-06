@@ -61,7 +61,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
+        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
@@ -157,7 +157,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource",
+        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
     ]
 
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 136)
-        #expect(expected.count == 128)
+        #expect(Self.tableKeys.count == 137)
+        #expect(expected.count == 129)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -314,6 +314,7 @@ struct SettingsTableTests {
             "autostartSummary": .bool(false),
             "libraryGroupsByDate": .bool(true),
             "lastRecordSource": .string("microphone"),
+            "queueSaveToFolder": .string(""),
             "lastFindQuery": .string(""),
             "recentFiles": .string("[]"),
         ]

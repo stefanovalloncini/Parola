@@ -304,6 +304,7 @@ extension AppModel {
             if let folder = entry.folderID, subtree.contains(folder) { held[entry.id] = folder }
         }
         registerUndoStep(actionName: actionName) { $0.reinstateFolders(records, filings: held, actionName: actionName) }
+        releaseQueueFolders(in: subtree)
         enqueueFolderWork { model in
             do {
                 try await model.folderStore.delete(id)
@@ -422,6 +423,46 @@ extension AppModel {
         intakeFolders[key] = folder
     }
 
+    // MARK: - Queue
+
+    /// Where an item added to the Queue lands when its intake names no folder.
+    var queueDefaultFolder: UUID? { libraryFolders.resolved(queueSaveToFolder) }
+
+    /// A waiting or running row lands in the folder it shows, so this is the whole change; a finished row's entry is already filed.
+    func setBatchJobsFolder(_ ids: Set<BatchJob.ID>, to folderID: UUID?) {
+        let target = libraryFolders.resolved(folderID)
+        if folderID != nil, target == nil { return }
+        for id in ids where batchJobCanChangeFolder(id) {
+            mutateBatchJob(id) { $0.folderID = target }
+        }
+    }
+
+    func batchJobCanChangeFolder(_ id: BatchJob.ID) -> Bool {
+        guard let status = batchJobs.first(where: { $0.id == id })?.status else { return false }
+        return BatchJob.canChangeFolder(status: status, isRerun: batchReruns[id] != nil)
+    }
+
+    func newFolderForBatchJobs(_ ids: Set<BatchJob.ID>) {
+        Task { [weak self] in
+            guard let self, let folder = await self.newFolder(editing: false).value else { return }
+            self.setBatchJobsFolder(ids, to: folder.id)
+        }
+    }
+
+    func newFolderForQueueDefault() {
+        Task { [weak self] in
+            guard let self, let folder = await self.newFolder(editing: false).value else { return }
+            self.queueSaveToFolder = folder.id
+        }
+    }
+
+    private func releaseQueueFolders(in subtree: Set<UUID>) {
+        for index in batchJobs.indices where batchJobs[index].folderID.map(subtree.contains) == true {
+            batchJobs[index].folderID = nil
+        }
+        if let chosen = queueSaveToFolder, subtree.contains(chosen) { queueSaveToFolder = nil }
+    }
+
     // MARK: - Browsing
 
     func browseFolder(_ id: UUID) {
@@ -432,5 +473,11 @@ extension AppModel {
         folderFilter = id
         expandAncestors(of: id)
         showList()
+    }
+}
+
+extension BatchJob {
+    static func canChangeFolder(status: Status, isRerun: Bool) -> Bool {
+        !isRerun && (status == .pending || status == .transcribing || status == .failed)
     }
 }

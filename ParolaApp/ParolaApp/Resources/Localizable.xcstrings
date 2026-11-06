@@ -13136,6 +13136,17 @@
         }
       }
     },
+    "New Folder…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova cartella…"
+          }
+        }
+      }
+    },
     "New Folder": {
       "extractionState": "manual",
       "localizations": {
@@ -17590,6 +17601,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stesso modello e lingua"
+          }
+        }
+      }
+    },
+    "Save to": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva in"
           }
         }
       }

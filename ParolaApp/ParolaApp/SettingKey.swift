@@ -164,6 +164,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autostartSummary
     case libraryGroupsByDate
     case lastRecordSource
+    case queueSaveToFolder
     case shortcutsSidebarCollapsed
 
     // MARK: - Drag spots
@@ -421,6 +422,7 @@ extension SettingKey {
         case .autostartSummary: .bool(false, .noPane) { $0.autostartSummary = try $1.settingBool() }
         case .libraryGroupsByDate: .bool(true, .noPane) { $0.libraryGroupsByDate = try $1.settingBool() }
         case .lastRecordSource: .string(AppModel.RecordSource.microphone.rawValue, .noPane)
+        case .queueSaveToFolder: .string("", .noPane)
         case .shortcutsSidebarCollapsed: .owner(.noPane)
 
         case .recordingPillOrigin: .owner(.dragSpot(resetBy: nil))

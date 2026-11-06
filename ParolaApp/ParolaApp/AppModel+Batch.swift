@@ -401,7 +401,7 @@ extension AppModel {
         batchJobs.first(where: { $0.id == id })?.status == .cancelled
     }
 
-    private func mutateBatchJob(_ id: BatchJob.ID, _ change: (inout BatchJob) -> Void) {
+    func mutateBatchJob(_ id: BatchJob.ID, _ change: (inout BatchJob) -> Void) {
         guard let idx = batchJobs.firstIndex(where: { $0.id == id }) else { return }
         change(&batchJobs[idx])
     }

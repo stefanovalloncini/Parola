@@ -179,16 +179,41 @@ struct JobRow: View, Equatable {
                 progress: progressBox
             )
             .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
-            if let folder = destinationFolder {
-                HStack(spacing: 3) {
-                    Image(systemName: "folder").font(.system(size: 10))
-                    Text(verbatim: folder.name).lineLimit(1)
-                }
-                .font(DS.Font.secondary)
-                .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
-                .help(model?.libraryFolders.path(of: folder.id) ?? folder.name)
-            }
+            destinationTag
         }
+    }
+
+    @ViewBuilder
+    private var destinationTag: some View {
+        if let model, BatchJob.canChangeFolder(status: status, isRerun: model.batchReruns[id] != nil) {
+            Menu {
+                QueueFolderChoices(
+                    model: model, current: .some(destinationFolder?.id),
+                    choose: { model.setBatchJobsFolder([id], to: $0) },
+                    createFolder: { model.newFolderForBatchJobs([id]) }
+                )
+            } label: {
+                destinationLabel(destinationFolder?.name ?? String(localized: "Library"))
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(destinationFolder.flatMap { model.libraryFolders.path(of: $0.id) } ?? String(localized: "Save to"))
+            .axLeaf("Row.Menu.SaveTo")
+        } else if let folder = destinationFolder {
+            destinationLabel(folder.name)
+                .help(model?.libraryFolders.path(of: folder.id) ?? folder.name)
+        }
+    }
+
+    private func destinationLabel(_ name: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "folder").font(.system(size: 10))
+            Text(verbatim: name).lineLimit(1)
+        }
+        .font(DS.Font.secondary)
+        .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
     }
 
     private var destinationFolder: LibraryFolder? {

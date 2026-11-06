@@ -105,7 +105,7 @@ extension AppModel {
         // notice reading whichever hash finished last.
         let previous = batchImportTask
         let skipsDuplicates = duplicateImportPolicy.batchSkipsDuplicates
-        let folders = urls.map { takeIntakeFolder(for: $0) }
+        let folders = urls.map { takeIntakeFolder(for: $0) ?? queueDefaultFolder }
         if skipsDuplicates {
             batchFilesBeingChecked += urls.count
             if showsActivity, features.isEnabled(.batch), !transcribeTaskRunning { showBatchActivity() }

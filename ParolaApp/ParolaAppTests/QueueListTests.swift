@@ -37,7 +37,7 @@ struct QueueListTests {
         var asked = false
         let rowMenu = menu([running], in: model) { asked = true }
 
-        #expect(titles(rowMenu) == ["Cancel", "|", "Cancel All…"])
+        #expect(titles(rowMenu) == ["Save to", "Cancel", "|", "Cancel All…"])
         let cancelAll = try #require(rowMenu.items.firstIndex { $0.title == "Cancel All…" })
         rowMenu.performActionForItem(at: cancelAll)
         #expect(asked)
@@ -56,8 +56,8 @@ struct QueueListTests {
         let next = Self.job("next", .pending)
         model.batchJobs = [running, waiting, next]
 
-        #expect(titles(menu([waiting], in: model)) == ["Remove", "|", "Cancel All…"])
-        #expect(titles(menu([running, waiting], in: model)) == ["Remove", "Cancel", "|", "Cancel All…"])
+        #expect(titles(menu([waiting], in: model)) == ["Save to", "Remove", "|", "Cancel All…"])
+        #expect(titles(menu([running, waiting], in: model)) == ["Save to", "Remove", "Cancel", "|", "Cancel All…"])
         #expect(JobCancelAction.oneJob(status: .pending).help == "Remove")
 
         let rowMenu = menu([waiting], in: model)
@@ -83,7 +83,7 @@ struct QueueListTests {
         model.batchJobs = [done, otherDone, failed]
 
         #expect(titles(menu([done], in: model)) == ["Open", "Reveal in Finder"])
-        #expect(titles(menu([done, otherDone, failed], in: model)) == ["Reveal in Finder", "Retry"])
+        #expect(titles(menu([done, otherDone, failed], in: model)) == ["Reveal in Finder", "Retry", "Save to"])
     }
 
     @Test("Delete on finished rows takes them off the list; on a running one it cancels it")

@@ -1550,6 +1550,7 @@ final class AppModel {
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
+        self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
         introduction.reloadFromDefaults()
     }
 
@@ -2180,6 +2181,7 @@ final class AppModel {
     var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }
     /// The empty library's Microphone | System Audio choice.
     var lastRecordSource: RecordSource = .microphone { didSet { defaults.set(lastRecordSource.rawValue, for: .lastRecordSource) } }
+    var queueSaveToFolder: UUID? { didSet { defaults.set(queueSaveToFolder?.uuidString ?? "", for: .queueSaveToFolder) } }
     // Observed on purpose: the settings pane reads these, and refreshBundleSizes fills them asynchronously, so the assignment must re-render.
     var libraryBundleSizes: [String: Int64] = [:] {
         didSet { libraryBundleSizesVersion &+= 1 }

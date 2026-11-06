@@ -175,6 +175,7 @@ struct QueueView: View {
     private func controls(showsControls: Bool) -> some View {
         if showsControls {
             addFilesChip
+            saveToMenu
             sortMenu
             clearFinishedChip
             if model.batchBuckets.hasInFlight {
@@ -193,6 +194,26 @@ struct QueueView: View {
         .buttonStyle(FilterChipStyle(showsChevron: false))
         .fixedSize()
         .axLeaf("Toolbar.Button.AddFiles")
+    }
+
+    private var saveToMenu: some View {
+        Menu {
+            QueueFolderChoices(
+                model: model, current: .some(model.queueDefaultFolder),
+                choose: { model.queueSaveToFolder = $0 },
+                createFolder: { model.newFolderForQueueDefault() }
+            )
+        } label: {
+            Label(
+                model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name } ?? String(localized: "Library"),
+                systemImage: "folder"
+            )
+        }
+        .labelStyle(.titleAndIcon)
+        .filterChip()
+        .help("Save to")
+        .accessibilityLabel("Save to")
+        .axLeaf("Toolbar.Menu.SaveTo")
     }
 
     private var clearFinishedChip: some View {
@@ -264,6 +285,33 @@ struct QueueMoreItems: View {
     }
 }
 
+/// Library, the folders in sidebar order with nesting as indent, then New Folder…; the check marks the one shared choice.
+struct QueueFolderChoices: View {
+    let model: AppModel
+    /// `.some(nil)` is the Library; `nil` means the rows disagree, so nothing is checked.
+    let current: UUID??
+    let choose: (UUID?) -> Void
+    let createFolder: () -> Void
+
+    static func flattened(_ tree: LibraryFolderTree, under parent: UUID? = nil, depth: Int = 0) -> [(folder: LibraryFolder, depth: Int)] {
+        tree.children(of: parent).flatMap { [($0, depth)] + flattened(tree, under: $0.id, depth: depth + 1) }
+    }
+
+    var body: some View {
+        Picker("Save to", selection: Binding(get: { current }, set: { if let choice = $0 { choose(choice) } })) {
+            Text("Library").tag(UUID??.some(nil))
+            ForEach(Self.flattened(model.libraryFolders), id: \.folder.id) { item in
+                Text(verbatim: String(repeating: "\u{2003}", count: item.depth) + item.folder.name).tag(UUID??.some(item.folder.id))
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        Divider()
+        Button("New Folder…", action: createFolder)
+            .axLeaf("MenuItem.NewFolder")
+    }
+}
+
 /// The right-click menu for the rows it was opened on: the selection when the clicked row is in it.
 struct QueueRowMenu: View {
     let model: AppModel
@@ -297,6 +345,19 @@ struct QueueRowMenu: View {
         if Self.offersMoveToTop(selected: waiting, queue: model.batchBuckets.rows(.pending)) {
             Button("Move to Top") { model.moveBatchJobsToTop(Set(waiting.map(\.id))) }
                 .axLeaf("Row.ContextMenuItem.MoveToTop")
+        }
+        let filable = jobs.filter { model.batchJobCanChangeFolder($0.id) }
+        if !filable.isEmpty {
+            let filableIDs = Set(filable.map(\.id))
+            let homes = Set(filable.map(\.folderID))
+            Menu("Save to") {
+                QueueFolderChoices(
+                    model: model, current: homes.count == 1 ? homes.first : nil,
+                    choose: { model.setBatchJobsFolder(filableIDs, to: $0) },
+                    createFolder: { model.newFolderForBatchJobs(filableIDs) }
+                )
+            }
+            .axLeaf("Row.ContextMenuItem.SaveTo")
         }
         if !waiting.isEmpty {
             Button("Remove", role: .destructive) { model.deleteBatchJobs(Set(waiting.map(\.id))) }
