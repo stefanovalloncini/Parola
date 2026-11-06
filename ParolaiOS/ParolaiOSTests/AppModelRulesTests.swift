@@ -7,7 +7,7 @@ import ParolaCore
 @MainActor
 struct AppModelRulesTests {
     private func freshDefaults() -> UserDefaults {
-        UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        temporaryDefaults()
     }
 
     private func makeModel(defaults: UserDefaults) throws -> AppModel {

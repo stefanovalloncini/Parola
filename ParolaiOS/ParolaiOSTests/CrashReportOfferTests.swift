@@ -7,7 +7,7 @@ import ParolaCore
 @MainActor
 struct CrashReportOfferTests {
     private func makeModel(offer: Bool) throws -> AppModel {
-        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        let defaults = temporaryDefaults()
         defaults.set(offer, forKey: "offerCrashReports")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("parola-crash-\(UUID().uuidString)")
         let model = AppModel(

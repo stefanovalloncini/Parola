@@ -7,7 +7,7 @@ import ParolaCore
 @MainActor
 struct UserSettingsTests {
     private func freshDefaults() -> UserDefaults {
-        UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        temporaryDefaults()
     }
 
     @Test("a managed default model is the first-launch pick")

@@ -52,7 +52,7 @@ struct ModelDeleteResidencyTests {
     private static let name = "openai_whisper-tiny"
 
     private func makeModel() throws -> AppModel {
-        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        let defaults = temporaryDefaults()
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-model-delete-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)

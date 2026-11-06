@@ -11,7 +11,7 @@ struct TranscriptionCoordinatorTests {
             .appendingPathComponent("parola-coord-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         let library = LibraryStore(libraryURL: tmp)
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         return (TranscriptionCoordinator(library: library, settings: settings), library)
     }
 
@@ -154,7 +154,7 @@ struct TranscriptionCoordinatorTests {
             .appendingPathComponent("parola-coord-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         let library = LibraryStore(libraryURL: tmp.appendingPathComponent("Library", isDirectory: true))
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         settings.modelName = "apple-speech-analyzer"
         let coord = TranscriptionCoordinator(library: library, settings: settings)
         let name = "Interview \(UUID().uuidString.prefix(8))"
@@ -201,7 +201,7 @@ struct TranscriptionCoordinatorTests {
             .appendingPathComponent("parola-coord-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         let library = LibraryStore(libraryURL: tmp.appendingPathComponent("Library", isDirectory: true))
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         settings.modelName = "apple-speech-analyzer"
         let coord = TranscriptionCoordinator(library: library, settings: settings)
         #expect(coord.modelResidency.hasFileSession, "the residency knows the coordinator's session")

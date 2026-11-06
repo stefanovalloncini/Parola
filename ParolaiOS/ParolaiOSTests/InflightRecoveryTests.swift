@@ -152,7 +152,7 @@ struct InflightRecoveryTests {
             audioSource: take, title: "Kept title", source: .microphone
         )
         let loaded = try await rig.library.load(entry.id)
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         let coordinator = TranscriptionCoordinator(library: rig.library, settings: settings)
         coordinator.transcribeFile = { _, _, _ in
             Transcript(
@@ -193,7 +193,7 @@ struct InflightRecoveryTests {
     }
 
     private func makeCoordinator(_ rig: Rig) -> TranscriptionCoordinator {
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         let coordinator = TranscriptionCoordinator(library: rig.library, settings: settings)
         coordinator.transcribeFile = { _, _, _ in
             Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Words.")], language: "en", modelName: "base")

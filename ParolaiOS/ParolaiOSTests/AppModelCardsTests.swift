@@ -11,7 +11,7 @@ struct AppModelCardsTests {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-cards-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return AppModel(libraryURL: folder, defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        return AppModel(libraryURL: folder, defaults: temporaryDefaults())
     }
 
     private func addEntry(to model: AppModel, title: String? = nil, titleSource: TitleSource? = nil) async throws -> LibraryEntry {

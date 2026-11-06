@@ -88,7 +88,7 @@ struct TakeMarkTests {
             .appendingPathComponent("parola-take-marks-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = LibraryStore(libraryURL: folder)
-        let settings = UserSettings(defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let settings = UserSettings(defaults: temporaryDefaults())
         let coordinator = TranscriptionCoordinator(library: library, settings: settings)
         let log = CallLog()
         let session = MeteredSession(log: log)
