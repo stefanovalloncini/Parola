@@ -37,7 +37,7 @@ struct SegmentsScroll: View {
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
     @State private var playhead = ReadingFollowMetrics()
-    @State private var viewWidth: CGFloat = 0
+    @State private var readingWidth = ReadingWidth()
     @State private var visible = VisibleTargets()
     @State private var selection = SegmentSelection()
     @State private var showsFocusRing = false
@@ -54,11 +54,7 @@ struct SegmentsScroll: View {
     var body: some View {
         let speakers = host.speakers
         let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
-        let layout = ReadingLayout(
-            step: textStep,
-            sideBySide: sideBySide,
-            available: viewWidth > 0 ? viewWidth - 2 * DS.Spacing.large - 2 * DS.Spacing.medium : .infinity
-        )
+        let layout = readingWidth.layout(step: textStep, sideBySide: sideBySide)
         ScrollViewReader { proxy in
             let _ = BodyProbe.hit("SegmentsScroll", model)
             ScrollView {
@@ -120,7 +116,9 @@ struct SegmentsScroll: View {
             .headerBandPage()
             .headerBandSource()
             .reportsTitleScroll(isActive: host.showsTitleHeading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                readingWidth.measured($0, inset: 2 * DS.Spacing.large + 2 * DS.Spacing.medium, step: textStep, sideBySide: sideBySide)
+            }
             .onChange(of: textStep) { _, _ in keepPlace(proxy: proxy) }
             .safeAreaInset(edge: .bottom) {
                 if !selection.isEmpty, host.isEditable {

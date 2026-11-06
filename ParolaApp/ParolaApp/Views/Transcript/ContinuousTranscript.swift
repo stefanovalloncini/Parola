@@ -10,15 +10,12 @@ struct ContinuousTranscriptView: View {
     @State private var scrollPosition = ScrollPosition()
     @State private var follow = ReadingFollowMetrics()
     @State private var playhead = ReadingFollowMetrics()
-    @State private var viewWidth: CGFloat = 0
+    @State private var readingWidth = ReadingWidth()
     @State private var visible = VisibleTargets()
 
     var body: some View {
-        let layout = ReadingLayout(
-            step: textStep,
-            sideBySide: model.translationSideBySide && host.transcript?.translation != nil,
-            available: viewWidth > 0 ? viewWidth - 2 * DS.Spacing.large : .infinity
-        )
+        let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
+        let layout = readingWidth.layout(step: textStep, sideBySide: sideBySide)
         ScrollViewReader { proxy in
             ScrollView {
                 ContinuousChunks(host: host, scrollProxy: proxy, pairColumn: layout.pairColumn, visible: visible)
@@ -31,7 +28,9 @@ struct ContinuousTranscriptView: View {
             .headerBandPage()
             .headerBandSource()
             .reportsTitleScroll(isActive: host.showsTitleHeading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: textStep, sideBySide: sideBySide)
+            }
             .scrollPosition($scrollPosition)
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {

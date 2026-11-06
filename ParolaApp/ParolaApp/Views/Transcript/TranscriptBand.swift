@@ -17,19 +17,18 @@ private struct ReadingColumnAlignment: ViewModifier {
 
     @Environment(AppModel.self) private var model
     @Environment(\.transcriptTextStep) private var step
-    @State private var width: CGFloat = 0
+    @State private var readingWidth = ReadingWidth()
 
     func body(content: Content) -> some View {
-        let layout = ReadingLayout(
-            step: step,
-            sideBySide: model.translationSideBySide && hasTranslation,
-            available: width > 0 ? width - 2 * DS.Spacing.large : .infinity
-        )
+        let sideBySide = model.translationSideBySide && hasTranslation
+        let layout = readingWidth.layout(step: step, sideBySide: sideBySide)
         content
             .frame(maxWidth: layout.width)
             .padding(.horizontal, DS.Spacing.large)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: step, sideBySide: sideBySide)
+            }
     }
 }
 
