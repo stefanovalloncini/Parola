@@ -353,13 +353,14 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             textDecoder: textDecoder,
             tokenizer: tokenizer
         )
-        return StreamingRealtimeLoop.Decoder(options: decoding) { samples, decodeOptions, progress in
+        let transcribe: StreamingRealtimeLoop.Transcribe = { samples, decodeOptions, progress in
             // The decoder holds the lease too, so a session dropped mid-take can't let the shared encoder unload under a decode.
             defer { withExtendedLifetime(lease) {} }
             return try await Self.withLiveComputePolicy {
                 try await transcriber.run(audioArray: samples, decodeOptions: decodeOptions, callback: progress)
             }
         }
+        return StreamingRealtimeLoop.Decoder(options: decoding, transcribe: BlankFallbackRescue.rescuing(transcribe))
     }
 
     /// The sampler runs its softmax and argmax as MLTensor ops, which use the GPU unless told otherwise; iOS refuses the GPU to a locked phone.

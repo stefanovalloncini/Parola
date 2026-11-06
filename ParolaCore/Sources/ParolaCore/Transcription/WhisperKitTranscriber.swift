@@ -171,14 +171,16 @@ actor WhisperKitTranscriber: Transcriber {
             throw ParolaError.transcriptionFailed(FixedFailureText.emptyResultSet)
         }
 
-        var segments: [TranscriptSegment] = []
-        var detectedLanguage = options.language ?? "auto"
-        for result in outcomes {
-            detectedLanguage = result.language
-            for seg in result.segments {
-                segments.append(WhisperSegmentMapping.segment(seg, id: segments.count))
+        // The rescue decodes a window on its own, whose offsets would read as the run's progress.
+        kit.segmentDiscoveryCallback = nil
+        let segments = try await Self.segments(of: outcomes, in: samples, options: decodeOptions, energies: energies) { window, greedy in
+            let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
+                await decoder.transcribe(audioArrays: [window], decodeOptions: greedy, callback: nil)
             }
+            return (redecoded.first ?? nil)?.flatMap(\.segments) ?? []
         }
+        try Task.checkCancellation()
+        let detectedLanguage = outcomes.last?.language ?? options.language ?? "auto"
 
         // durationSeconds comes from the source asset, not the engine: TranscriptionSession fills it in.
         return Transcript(
@@ -193,6 +195,27 @@ actor WhisperKitTranscriber: Transcriber {
                 canDetect: kit.textDecoder.isModelMultilingual
             )
         )
+    }
+
+    /// `energies` measure the whole recording, so a blank window is decoded again only where it is loud for this file.
+    static func segments(
+        of outcomes: [TranscriptionResult],
+        in samples: [Float],
+        options: DecodingOptions,
+        energies: [ProbeWindowEnergy],
+        redecode: BlankFallbackRescue.Decode
+    ) async throws -> [TranscriptSegment] {
+        let floor = SilentRepetitions.floor(forWindows: energies.map(\.energy))
+        var segments: [TranscriptSegment] = []
+        for result in outcomes {
+            let rescued = try await BlankFallbackRescue.rescued(
+                result.segments, in: samples, options: options, speechFloor: floor, decode: redecode
+            )
+            for seg in rescued {
+                segments.append(WhisperSegmentMapping.segment(seg, id: segments.count))
+            }
+        }
+        return segments
     }
 
     /// Leans on WhisperKit's own silence/fallback defaults rather than restating them here — see

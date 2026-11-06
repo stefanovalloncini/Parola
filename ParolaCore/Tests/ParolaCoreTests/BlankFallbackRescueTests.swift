@@ -1,0 +1,143 @@
+import AVFoundation
+import Foundation
+import Testing
+import os
+@preconcurrency import WhisperKit
+@testable import ParolaCore
+
+private let rate = WhisperKit.sampleRate
+private let folded = "Point, good point."
+
+/// Whisper on a line it loops on: greedy, it repeats the phrase; allowed retries, the last one comes back empty.
+private final class LoopingWhisper: Sendable {
+    static let loop = " Point, good point, good point, good point, good point, good point, good point."
+    let greedyDecodes = Awaitable(0)
+    let decodes = Awaitable(0)
+
+    func segments(_ samples: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        decodes.increment()
+        let start = options.clipTimestamps.first ?? 0
+        let end = Float(samples.count) / Float(rate)
+        guard options.temperatureFallbackCount == 0 else {
+            return [TranscriptionSegment(start: start, end: end, text: "", temperature: 0.4)]
+        }
+        greedyDecodes.increment()
+        return [TranscriptionSegment(start: start, end: end, text: Self.loop, temperature: 0, avgLogprob: -0.3, compressionRatio: 3.81)]
+    }
+
+    func decoder(_ lease: StreamingModelLease, _ options: TranscriptionOptions) -> StreamingRealtimeLoop.Decoder {
+        .init(options: DecodingOptions(), transcribe: BlankFallbackRescue.rescuing { [self] samples, options, _ in
+            TranscriptionResult(text: "", segments: segments(samples, options), language: "en", timings: TranscriptionTimings())
+        })
+    }
+}
+
+enum BlankFallbackFixture: String, CaseIterable, Sendable {
+    case speech, quietSpeech, roomTone, digitalSilence
+
+    /// Buffers of 100 ms: speech is a breath of room, then 300 ms of voice, over and over.
+    func samples(seconds: Double) -> [Float] {
+        let buffers = Int(seconds * 10)
+        let (room, voice): (Float, Float) = switch self {
+        case .speech: (0.001, 0.05)
+        case .quietSpeech: (0.000_56, 0.003_55)
+        case .roomTone: (0.000_56, 0.000_56)
+        case .digitalSilence: (0, 0)
+        }
+        return (0..<buffers).flatMap { index in
+            [Float](repeating: index.isMultiple(of: 4) ? room : voice, count: rate / 10)
+        }
+    }
+
+    var holdsSpeech: Bool { self == .speech || self == .quietSpeech }
+}
+
+private func wav(_ samples: [Float]) throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-blank-fallback-\(UUID().uuidString).wav")
+    let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(rate), channels: 1, interleaved: false))
+    let file = try AVAudioFile(forWriting: url, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)))
+    buffer.frameLength = AVAudioFrameCount(samples.count)
+    let channel = try #require(buffer.floatChannelData?[0])
+    for (index, sample) in samples.enumerated() { channel[index] = sample }
+    try file.write(from: buffer)
+    return url
+}
+
+@Suite("Blank windows after a temperature fallback")
+struct BlankFallbackRescueTests {
+    @Test("a loop folds to one copy, words and all")
+    func loopFoldsToOneCopy() {
+        let plain = RepetitionLoop.collapsed([TranscriptionSegment(text: LoopingWhisper.loop)])
+        #expect(plain.map(\.text) == [folded])
+
+        var looped = TranscriptionSegment(text: LoopingWhisper.loop)
+        looped.words = LoopingWhisper.loop.split(separator: " ").enumerated().map { index, word in
+            .init(word: " \(word)", tokens: [], start: Float(index) * 0.4, end: Float(index) * 0.4 + 0.3, probability: 0.9)
+        }
+        let timed = RepetitionLoop.collapsed([looped])
+        #expect(timed.map { $0.text.trimmingCharacters(in: .whitespaces) } == [folded])
+        #expect(timed.first?.words?.map(\.start) == [0, 0.4, 0.8])
+    }
+
+    @Test("a file run lands the line its retries left blank, and only over speech", arguments: BlankFallbackFixture.allCases)
+    func fileRun(_ fixture: BlankFallbackFixture) async throws {
+        let samples = fixture.samples(seconds: 5.6)
+        let whisper = LoopingWhisper()
+        let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
+        let blank = TranscriptionResult(
+            text: "", segments: whisper.segments(samples, options), language: "en", timings: TranscriptionTimings()
+        )
+        let segments = try await WhisperKitTranscriber.segments(
+            of: [blank], in: samples, options: options,
+            energies: ProbeAudioExtractor.measure(samples: samples, sampleRate: Double(rate))
+        ) { window, greedy in whisper.segments(window, greedy) }
+
+        let url = try wav(samples)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let landed = await TranscriptFinisher.finish(
+            Transcript(segments: segments, language: "en", modelName: "test", sourceURL: url, durationSeconds: 5.6),
+            engine: .whisperKit, options: TranscriptionOptions(), audioURL: url
+        )
+        #expect(landed.segments.map(\.text) == (fixture.holdsSpeech ? [folded] : []))
+        #expect(whisper.greedyDecodes.value == (fixture.holdsSpeech ? 1 : 0))
+    }
+
+    @Test("a live take and a dictation land the line, and a silent take stays empty", arguments: [
+        (StreamingPurpose.take, BlankFallbackFixture.speech), (.dictation, .speech), (.take, .quietSpeech), (.dictation, .roomTone),
+    ])
+    func streamingRun(_ purpose: StreamingPurpose, _ fixture: BlankFallbackFixture) async throws {
+        let model = "openai_whisper-tiny"
+        let store = ModelStore(modelsDirectory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-blank-fallback-\(UUID().uuidString)"))
+        try store.seedInstalledModel(model)
+        let whisper = LoopingWhisper()
+        let onBuffer = OSAllocatedUnfairLock<(@Sendable ([Float]) -> Void)?>(initialState: nil)
+        let session = StreamingTranscriptionSession(
+            modelStore: store, purpose: purpose, modelCache: StreamingModelCache.probing(CacheProbe()),
+            capture: { _ in
+                CaptionCapture(
+                    requestPermission: { true }, deniedText: FixedFailureText.microphoneNotStarted,
+                    start: { callback in onBuffer.withLock { $0 = callback } }, stop: {}
+                )
+            },
+            makeDecoder: whisper.decoder
+        )
+        let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: model)) }
+        let events = try #require(try await starting.value("the take to start"))
+
+        let samples = fixture.samples(seconds: 3)
+        let push = try #require(onBuffer.withLock { $0 })
+        for start in stride(from: 0, to: samples.count, by: rate / 10) {
+            push(Array(samples[start..<min(samples.count, start + rate / 10)]))
+        }
+        if fixture.holdsSpeech { await whisper.decodes.wait(atLeast: 1, "the take's audio to decode") }
+        await session.stop()
+
+        var finished: Transcript?
+        for await event in events {
+            if case .finished(let transcript) = event { finished = transcript }
+        }
+        #expect(finished?.segments.map(\.text) == (fixture.holdsSpeech ? [folded] : []))
+    }
+}

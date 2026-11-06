@@ -1,4 +1,5 @@
 import Foundation
+@preconcurrency import WhisperKit
 
 /// When the live loop counts audio as voice: each buffer is read against the quietest of the `baselineBuffers` before it.
 enum VoiceActivity {
@@ -7,4 +8,24 @@ enum VoiceActivity {
     /// A stop click fills one buffer; a word runs longer.
     static let minimumRunSeconds: Float = 0.2
     static let baselineBuffers = 20
+
+    /// The loop's stop rule over audio already in hand, cut into the 100 ms buffers a microphone delivers.
+    static func hasVoicedRun(in samples: ArraySlice<Float>, sampleRate: Int) -> Bool {
+        let length = max(1, sampleRate / 10)
+        let needed = Int(minimumRunSeconds * Float(sampleRate))
+        var averages: [Float] = []
+        var run = 0
+        for start in stride(from: samples.startIndex, to: samples.endIndex, by: length) {
+            let buffer = Array(samples[start..<min(samples.endIndex, start + length)])
+            if let baseline = averages.suffix(baselineBuffers).min(),
+               AudioProcessor.calculateRelativeEnergy(of: buffer, relativeTo: baseline) > silenceThreshold {
+                run += buffer.count
+                if run >= needed { return true }
+            } else {
+                run = 0
+            }
+            averages.append(AudioProcessor.calculateAverageEnergy(of: buffer))
+        }
+        return false
+    }
 }
