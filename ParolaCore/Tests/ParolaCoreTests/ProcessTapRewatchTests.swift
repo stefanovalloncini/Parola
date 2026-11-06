@@ -64,6 +64,44 @@ struct ProcessTapRewatchTests {
         #expect(list.active == 0, "nothing is watched again after a stop")
     }
 
+    @Test("a new audio object for the watched app wakes the watch once; one for another app, or one already seen, doesn't")
+    @available(macOS 14.2, *)
+    func arrivals() async {
+        let list = CountingList([1])
+        let bundles = OSAllocatedUnfairLock<[UInt32: String]>(initialState: [1: "com.example.app"])
+        let ofApp: @Sendable () -> [UInt32] = {
+            let known = bundles.withLock { $0 }
+            return list.current.filter {
+                known[$0].map { ProcessTapAudioSource.matchesTarget(bundleID: $0, targets: ["com.example.app"]) } ?? false
+            }
+        }
+        func arrive(_ object: UInt32, from bundleID: String) {
+            bundles.withLock { $0[object] = bundleID }
+            list.set(list.current + [object])
+        }
+        let tap = ProcessTapAudioSource(
+            processObjects: [1], samples: { _ in }, processList: { list.current }, subscribeToProcessList: list.subscribe
+        )
+        let fired = Awaitable(0)
+        await tap.followArrivals(from: ofApp)
+        await tap.whenTargetsGone { fired.increment() }
+
+        arrive(2, from: "com.example.other")
+        #expect(fired.value == 0)
+        arrive(3, from: "com.example.app.helper")
+        #expect(fired.value == 1)
+        #expect(list.active == 0)
+        arrive(4, from: "com.example.app.helper")
+        #expect(fired.value == 1, "the watch fires once")
+
+        await tap.rewatchTargets([1, 3, 4]) { fired.increment() }
+        list.set(list.current)
+        #expect(fired.value == 1, "objects watched again are not new")
+        list.set([2, 3, 4])
+        #expect(fired.value == 2, "a departure still ends the watch")
+        await tap.cancel()
+    }
+
     @Test("a re-arm whose survivor already left fires at once")
     @available(macOS 14.2, *)
     func rearmFiresAtOnce() async {

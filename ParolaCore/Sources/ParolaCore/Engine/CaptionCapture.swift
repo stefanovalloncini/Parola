@@ -188,6 +188,7 @@ extension CaptionCapture {
                     return
                 }
                 if let tap, let bundleID {
+                    await tap.followArrivals { env.processObjects(bundleID) }
                     await tap.whenTargetsGone(run.tapEndReporter(tap, bundleID: bundleID, environment: env))
                 } else {
                     await live.whenCaptureEnds(run.endReporter { FixedFailureText.systemAudioStopped })

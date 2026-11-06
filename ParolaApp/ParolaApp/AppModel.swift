@@ -4775,6 +4775,9 @@ final class AppModel {
                     }
                     guard await adoptLiveSource(sys, take: take) else { return }
                     if let tap = sys as? any TargetsGoneReporting {
+                        let objects = takeAppProcessObjects
+                        let targets = take.captureTargets
+                        await tap.followArrivals { objects(targets) }
                         await tap.whenTargetsGone(appTargetsGoneHandler(take: take, tap: tap))
                     }
                     startLiveText(take: take)

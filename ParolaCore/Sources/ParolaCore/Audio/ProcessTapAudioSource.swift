@@ -32,6 +32,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private let processList: @Sendable () -> [AudioObjectID]
     private let subscribeToProcessList: @Sendable (@escaping @Sendable () -> Void) -> ProcessEndWatch.Unsubscribe
     private var endWatch: ProcessEndWatch?
+    private var arrivals: (@Sendable () -> [AudioObjectID])?
+    private var rebuilding = false
 
     /// Audio process objects whose bundle ID matches a target (or a helper under it).
     /// Only processes currently registered with the audio system appear; an app that
@@ -119,7 +121,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let meter = levelMeter
         let tee = tee
         let build: @Sendable () throws -> TapParts = {
-            try Self.installTap(processObjects: objects, outputFormat: output, outputURL: url, sink: sink, tee: tee, queue: queue, levelMeter: meter)
+            let parts = try Self.installTap(processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter) {
+                try Self.makeWriter(outputFormat: output, outputURL: url, sink: sink, tee: tee)
+            }
+            guard Self.startDevice(parts) else {
+                Self.tearDown(parts)
+                throw ParolaError.captureUnavailable("could not start the tap aggregate device")
+            }
+            return parts
         }
         // A consent prompt parks AudioDeviceCreateIOProcIDWithBlock, which must not hold a cooperative thread.
         let parts: TapParts
@@ -158,14 +167,26 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
     }
 
+    private static func makeWriter(
+        outputFormat: AVAudioFormat, outputURL: URL?, sink: (@Sendable ([Float]) -> Void)?, tee: CaptureTee
+    ) throws -> CaptureFileWriter {
+        if let sink { return .forwarding(to: sink) }
+        guard let outputURL else { throw ParolaError.captureUnavailable("no file to record to") }
+        return CaptureFileWriter(file: try AVAudioFile(
+            forWriting: outputURL,
+            settings: outputFormat.settings,
+            commonFormat: .pcmFormatFloat32,
+            interleaved: false
+        ), tee: tee)
+    }
+
+    /// Builds the tap, its aggregate device and the IO proc, stopped; `writer` is asked once the tap's format is known.
     private static func installTap(
         processObjects: [AudioObjectID],
         outputFormat: AVAudioFormat,
-        outputURL: URL?,
-        sink: (@Sendable ([Float]) -> Void)?,
-        tee: CaptureTee,
         queue: DispatchQueue,
-        levelMeter: LevelMeter
+        levelMeter: LevelMeter,
+        writer makeWriter: () throws -> CaptureFileWriter
     ) throws -> TapParts {
         let description = CATapDescription(stereoMixdownOfProcesses: processObjects)
         description.isPrivate = true
@@ -210,22 +231,11 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw fail("could not create audio converter")
         }
         let writer: CaptureFileWriter
-        if let sink {
-            writer = .forwarding(to: sink)
-        } else if let outputURL {
-            do {
-                writer = CaptureFileWriter(file: try AVAudioFile(
-                    forWriting: outputURL,
-                    settings: outputFormat.settings,
-                    commonFormat: .pcmFormatFloat32,
-                    interleaved: false
-                ), tee: tee)
-            } catch {
-                cleanUp()
-                throw error
-            }
-        } else {
-            throw fail("no file to record to")
+        do {
+            writer = try makeWriter()
+        } catch {
+            cleanUp()
+            throw error
         }
 
         let handler = TapHandler(
@@ -243,12 +253,15 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard status == noErr, let procID else {
             throw fail("could not install the tap IO proc")
         }
-        guard AudioDeviceStart(aggregateID, procID) == noErr else {
-            ParolaLog.error(.audioCapture, "tap aggregate device failed to start")
-            AudioDeviceDestroyIOProcID(aggregateID, procID)
-            throw fail("could not start the tap aggregate device")
-        }
         return TapParts(tapID: tap, description: description, aggregateID: aggregateID, ioProcID: procID, handler: handler)
+    }
+
+    private static func startDevice(_ parts: TapParts) -> Bool {
+        guard AudioDeviceStart(parts.aggregateID, parts.ioProcID) == noErr else {
+            ParolaLog.error(.audioCapture, "tap aggregate device failed to start")
+            return false
+        }
+        return true
     }
 
     /// With process restore on, the system puts an app's helper back into the tap when it starts again; a creation that fails with it on is tried once without.
@@ -328,10 +341,18 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     public func retarget(to objects: [UInt32]) async -> Bool {
-        guard !objects.isEmpty, !cancelled, ioProcID != nil, let description = tapDescription else {
+        guard !objects.isEmpty, !cancelled, !rebuilding, ioProcID != nil, let description = tapDescription else {
             ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")
             return false
         }
+        if retargetInPlace(description, to: objects) {
+            ParolaLog.notice(.audioCapture, "app audio tap follows a new audio process", [.count: .int(objects.count)])
+            return true
+        }
+        return await rebuild(on: objects)
+    }
+
+    private func retargetInPlace(_ description: CATapDescription, to objects: [AudioObjectID]) -> Bool {
         let previous = description.processes
         func putBack() {
             description.processes = previous
@@ -351,10 +372,47 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
         guard after.mSampleRate == before.mSampleRate, after.mChannelsPerFrame == before.mChannelsPerFrame else {
             putBack()
-            ParolaLog.notice(.audioCapture, "app audio tap changed format when retargeted, kept the old processes")
+            ParolaLog.notice(.audioCapture, "app audio tap changed format when retargeted, building a new one")
             return false
         }
-        ParolaLog.notice(.audioCapture, "app audio tap follows a new audio process", [.count: .int(objects.count)])
+        return true
+    }
+
+    /// A new tap on `objects` takes over the running one's writer, so the take goes on in the same file; the old one stops only once the new one is built.
+    private func rebuild(on objects: [AudioObjectID]) async -> Bool {
+        guard let writer = handler?.writer else { return false }
+        rebuilding = true
+        defer { rebuilding = false }
+        let output = outputFormat
+        let queue = callbackQueue
+        let meter = levelMeter
+        let parts: TapParts
+        do {
+            parts = try await Self.offCooperativePool {
+                try Self.installTap(processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter) { writer }
+            }
+        } catch {
+            ParolaLog.error(.audioCapture, "could not rebuild the app audio tap", [.error: .error(error)])
+            return false
+        }
+        guard !cancelled, let oldProc = ioProcID, aggregateID != kAudioObjectUnknown else {
+            Self.tearDown(parts)
+            return false
+        }
+        AudioDeviceStop(aggregateID, oldProc)
+        guard Self.startDevice(parts) else {
+            AudioDeviceStart(aggregateID, oldProc)
+            Self.tearDown(parts)
+            return false
+        }
+        AudioDeviceDestroyIOProcID(aggregateID, oldProc)
+        teardownAll()
+        tapID = parts.tapID
+        tapDescription = parts.description
+        aggregateID = parts.aggregateID
+        ioProcID = parts.ioProcID
+        handler = parts.handler
+        ParolaLog.notice(.audioCapture, "app audio tap rebuilt on a new audio process", [.count: .int(objects.count)])
         return true
     }
 
@@ -363,12 +421,16 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         return false
     }
 
+    public func followArrivals(from targets: @escaping @Sendable () -> [UInt32]) async {
+        arrivals = targets
+    }
+
     private func watch(_ objects: [AudioObjectID], _ handler: @escaping @Sendable () -> Void) async {
         endWatch?.cancel()
         guard !cancelled else { return }
         watchedObjects = objects
         endWatch = ProcessEndWatch(
-            objects: objects, currentObjects: processList, subscribe: subscribeToProcessList, onGone: handler
+            objects: objects, currentObjects: processList, arrivals: arrivals, subscribe: subscribeToProcessList, onGone: handler
         )
     }
 
@@ -421,7 +483,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 }
 
-/// Calls `onGone` once, when any watched process object has left the process list; a running but silent process keeps its object.
+/// Calls `onGone` once, when any watched process object has left the process list, or when `arrivals` lists one not there at the start; a running but silent process keeps its object.
 final class ProcessEndWatch: Sendable {
     typealias Unsubscribe = @Sendable () -> Void
 
@@ -432,17 +494,22 @@ final class ProcessEndWatch: Sendable {
 
     private let objects: Set<AudioObjectID>
     private let currentObjects: @Sendable () -> [AudioObjectID]
+    private let arrivals: (@Sendable () -> [AudioObjectID])?
+    private let seen: Set<AudioObjectID>
     private let onGone: @Sendable () -> Void
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     init(
         objects: [AudioObjectID],
         currentObjects: @escaping @Sendable () -> [AudioObjectID],
+        arrivals: (@Sendable () -> [AudioObjectID])? = nil,
         subscribe: @Sendable (@escaping @Sendable () -> Void) -> Unsubscribe,
         onGone: @escaping @Sendable () -> Void
     ) {
         self.objects = Set(objects)
         self.currentObjects = currentObjects
+        self.arrivals = arrivals
+        seen = self.objects.union(arrivals?() ?? [])
         self.onGone = onGone
         let unsubscribe = subscribe { [weak self] in self?.check() }
         let cancelledAlready = state.withLock { state -> Bool in
@@ -454,10 +521,14 @@ final class ProcessEndWatch: Sendable {
     }
 
     func check() {
-        guard !state.withLock({ $0.finished }), !objects.isSubset(of: currentObjects()) else { return }
+        guard !state.withLock({ $0.finished }), !objects.isSubset(of: currentObjects()) || hasArrival() else { return }
         guard let unsubscribe = finish() else { return }
         unsubscribe()
         onGone()
+    }
+
+    private func hasArrival() -> Bool {
+        arrivals?().contains { !seen.contains($0) } ?? false
     }
 
     func cancel() {
@@ -482,7 +553,7 @@ final class ProcessEndWatch: Sendable {
 @available(macOS 14.2, *)
 private final class TapHandler: @unchecked Sendable {
     private let converter: AVAudioConverter
-    private let writer: CaptureFileWriter
+    let writer: CaptureFileWriter
     private let outputFormat: AVAudioFormat
     private let srcFormat: AVAudioFormat
     private let onLevel: @Sendable (Float) -> Void

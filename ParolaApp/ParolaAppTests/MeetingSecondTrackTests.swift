@@ -2624,6 +2624,7 @@ private actor ScriptedAppTap: LiveAudioSource, TargetsGoneReporting {
     nonisolated var levelMeter: LevelMeter { track.levelMeter }
     private var gone: (@Sendable () -> Void)?
     private var left = false
+    private var follows = false
     private(set) var watched: [UInt32] = [7, 8]
     private(set) var rewatches: [[UInt32]] = []
 
@@ -2647,6 +2648,10 @@ private actor ScriptedAppTap: LiveAudioSource, TargetsGoneReporting {
         rewatches.append(survivors)
         gone = handler
     }
+
+    func retarget(to objects: [UInt32]) async -> Bool { follows }
+
+    func letFollow() { follows = true }
 
     func targetsLeave() {
         left = true
@@ -2749,7 +2754,7 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
         }
     }
 
-    @Test("an app that is still running after its audio objects changed keeps a microphone take going")
+    @Test("an app that is still running after its audio objects changed keeps a microphone take going, until a new helper is followed")
     func helperRespawnWithMic() async throws {
         try await withMocksCleared([.audioSource, .transcriber]) {
             let model = makeModel()
@@ -2762,6 +2767,13 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
             }
             #expect(said)
             #expect(model.recording?.state == .recording)
+
+            await tap.letFollow()
+            model.takeAppProcessObjects = { _ in [10] }
+            await tap.targetsLeave()
+            let back = await waitUntil { !model.takeMacAudioStopped }
+            #expect(back, "a helper the tap follows later brings the app's side back")
+            #expect(model.exportNotice == nil)
             await model.discardTake()
         }
     }

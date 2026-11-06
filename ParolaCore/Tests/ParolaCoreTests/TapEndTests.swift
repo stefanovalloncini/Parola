@@ -34,9 +34,11 @@ private func probe(_ objects: [UInt32], outputting: Set<UInt32> = []) -> TapEnd.
     TapEnd.Probe(objects: { objects }, isRunningOutput: { outputting.contains($0) })
 }
 
-private func resolved(_ tap: FakeTap, probe: TapEnd.Probe) async -> TapEnd? {
+private func resolved(_ tap: FakeTap, probe: TapEnd.Probe, followed: Awaitable<Int> = Awaitable(0)) async -> TapEnd? {
     let clock = TestClock()
-    let task = Task { await TapEnd.resolve(tap, after: .seconds(1), on: clock, probe: probe, rearm: {}) }
+    let task = Task {
+        await TapEnd.resolve(tap, after: .seconds(1), on: clock, probe: probe, followed: { followed.increment() }, rearm: {})
+    }
     await clock.waitForSleeper()
     clock.advance(by: .seconds(1))
     return await task.value
@@ -127,20 +129,24 @@ struct TapEndTests {
         #expect(await tap.rewatched.isEmpty)
     }
 
-    @Test("a respawn the tap follows is no end, and every current object is watched", .timeLimit(.minutes(1)))
+    @Test("a respawn the tap follows is no end, says so once, and every current object is watched", .timeLimit(.minutes(1)))
     func respawnFollowed() async {
         let tap = FakeTap(watched: [1, 2], retargetResult: true)
-        #expect(await resolved(tap, probe: probe([1, 3])) == nil)
+        let followed = Awaitable(0)
+        #expect(await resolved(tap, probe: probe([1, 3]), followed: followed) == nil)
         #expect(await tap.retargeted == [[1, 3]])
         #expect(await tap.rewatched == [[1, 3]])
+        #expect(followed.value == 1)
     }
 
-    @Test("a respawn the tap can't follow still reads as stopped sending", .timeLimit(.minutes(1)))
+    @Test("a respawn the tap can't follow still reads as stopped sending, and the app is watched for the next one", .timeLimit(.minutes(1)))
     func respawnNotFollowed() async {
         let tap = FakeTap(watched: [2], retargetResult: false)
-        #expect(await resolved(tap, probe: probe([5])) == .stoppedSending)
+        let followed = Awaitable(0)
+        #expect(await resolved(tap, probe: probe([5]), followed: followed) == .stoppedSending)
         #expect(await tap.retargeted == [[5]])
-        #expect(await tap.rewatched.isEmpty)
+        #expect(await tap.rewatched == [[5]])
+        #expect(followed.value == 0)
     }
 
     @Test("a playing survivor with a new object beside it is followed too", .timeLimit(.minutes(1)))

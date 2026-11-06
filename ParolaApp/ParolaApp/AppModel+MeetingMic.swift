@@ -766,6 +766,15 @@ extension AppModel {
         keepCovered(covered, take: takeID)
     }
 
+    /// The app that stopped sending audio has a new audio process the tap now records: the take has both sides again.
+    func macAudioCameBack(take takeID: Int) {
+        guard activeTake?.id == takeID, recording?.takeID == takeID, recording?.isRunning == true,
+              case .appStoppedSending(let name)? = takeMacAudioEnd else { return }
+        ParolaLog.notice(.audioRecording, "a take's app audio came back")
+        takeMacAudioEnd = nil
+        if exportNotice?.message == MacAudioEnd.appStoppedSending(name).stillRecordingMessage() { dismissExportNotice() }
+    }
+
     /// What a take's Mac capture calls if it ends by itself.
     func macCaptureEndHandler(take takeID: Int) -> @Sendable () -> Void {
         { [weak self] in Task { @MainActor in self?.macCaptureEnded(take: takeID) } }
@@ -782,7 +791,12 @@ extension AppModel {
                 let playing = self.takeAppIsRunningOutput
                 let probe = TapEnd.Probe(objects: { objects(targets).map { UInt32($0) } }, isRunningOutput: playing)
                 let again = self.appTargetsGoneHandler(take: take, tap: tap)
-                guard let end = await TapEnd.resolve(tap, after: self.takeEndSettle, on: self.clock, probe: probe, rearm: again) else { return }
+                let followed: @Sendable () -> Void = { [weak self] in
+                    Task { @MainActor in self?.macAudioCameBack(take: take.id) }
+                }
+                guard let end = await TapEnd.resolve(
+                    tap, after: self.takeEndSettle, on: self.clock, probe: probe, followed: followed, rearm: again
+                ) else { return }
                 let name = CaptionAppList.installedName(forBundleID: appBundleID) ?? appBundleID
                 self.macCaptureEnded(take: take.id, ending: end == .quit ? .appQuit(name) : .appStoppedSending(name))
             }
