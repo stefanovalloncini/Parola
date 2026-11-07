@@ -46,12 +46,12 @@ enum CaptionFailure {
         return name.isEmpty || name.contains(where: \.isWhitespace) ? nil : name
     }
 
+    /// The privacy pane a failure sentence from Core points at; every microphone failure points at the microphone's.
     nonisolated static func permission(for text: String) -> RecordingSession.Permission? {
         switch text {
         case FixedFailureText.systemAudioNotAllowed: .screenRecording
         case FixedFailureText.appAudioNotAllowed: .systemAudioRecording
-        case FixedFailureText.microphoneNotStarted, FixedFailureText.microphoneUnavailable: .microphone
-        default: nil
+        default: MicInputProblem.isMicrophoneFailure(text) ? .microphone : nil
         }
     }
 }

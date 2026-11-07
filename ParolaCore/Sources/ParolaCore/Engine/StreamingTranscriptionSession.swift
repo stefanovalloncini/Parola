@@ -231,7 +231,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                         }
                         return try await self.decoder(holding: lease, options: options)
                     },
-                    tick: { try await Task.sleep(nanoseconds: 100_000_000) }
+                    tick: { try await Task.sleep(nanoseconds: 100_000_000) },
+                    restartCapture: capture.restart
                 ),
                 levelMeter: levelMeter,
                 backlog: backlog,

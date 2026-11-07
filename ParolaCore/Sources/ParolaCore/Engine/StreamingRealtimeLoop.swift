@@ -61,6 +61,8 @@ actor StreamingRealtimeLoop {
         var whenCaptureEnds: (@Sendable (_ handler: @escaping @Sendable (any Error) -> Void) -> Void)?
         var model: Model
         var tick: @Sendable () async throws -> Void
+        /// Brings the running capture back up in place; nil restarts it with `stopCapture` and `startCapture`.
+        var restartCapture: (@Sendable () async throws -> Void)?
 
         init(
             requestPermission: @escaping @Sendable () async -> Bool,
@@ -84,8 +86,10 @@ actor StreamingRealtimeLoop {
             interruptStart: (@Sendable () -> Void)? = nil,
             whenCaptureEnds: (@Sendable (_ handler: @escaping @Sendable (any Error) -> Void) -> Void)? = nil,
             model: Model,
-            tick: @escaping @Sendable () async throws -> Void
+            tick: @escaping @Sendable () async throws -> Void,
+            restartCapture: (@Sendable () async throws -> Void)? = nil
         ) {
+            self.restartCapture = restartCapture
             self.requestPermission = requestPermission
             self.startCapture = startCapture
             self.stopCapture = stopCapture
@@ -481,12 +485,16 @@ actor StreamingRealtimeLoop {
     func restartCapture() async throws {
         guard isRunning, !stopRequested, !startingCapture, !didStopCapture else { return }
         startingCapture = true
-        deps.stopCapture()
         defer {
             startingCapture = false
             // A stop that landed during the start only interrupted it, so whatever came up is stopped now.
             if stopRequested { stopCapture() }
         }
+        if let restart = deps.restartCapture {
+            try await restart()
+            return
+        }
+        deps.stopCapture()
         try await deps.startCapture { [weak self] buffer in self?.ingest(buffer) ?? false }
     }
 

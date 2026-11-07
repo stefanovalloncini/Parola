@@ -24,9 +24,16 @@ struct CaptionCapture: Sendable {
     var interruptStart: (@Sendable () -> Void)?
     /// Registers the handler called with the sentence to show if the capture ends by itself; set before `start`, never called after `stop`.
     var whenEnded: (@Sendable (_ handler: @escaping @Sendable (String) -> Void) -> Void)?
+    /// Brings a running capture back up in place on the input there is now; nil restarts it with `stop` and `start`.
+    var restart: (@Sendable () async throws -> Void)?
 
     /// The device is looked up from its UID at each start, since an `AudioDeviceID` can change across a sleep.
     static func microphone(deviceUID: String?, mute: CaptureMute? = nil) -> CaptionCapture {
+        #if os(macOS)
+        microphone(requestPermission: { await AudioProcessor.requestRecordPermission() }) { sink in
+            MicAudioSource(deviceUID: deviceUID, samples: sink, captureMute: mute)
+        }
+        #else
         // Capture must not share the cached kit's AudioProcessor: its AVAudioEngine and sample
         // buffer are per-recording state, and another session could be borrowing the same kit.
         nonisolated(unsafe) let processor = AudioProcessor()
@@ -44,7 +51,32 @@ struct CaptionCapture: Sendable {
             stop: { processor.stopRecording() },
             interruptStart: nil
         )
+        #endif
     }
+
+    #if os(macOS)
+    /// The Mac's microphone runs on `MicAudioSource`, as file takes and a meeting's own track do, so all of them check the input the same way before they tap it.
+    static func microphone(
+        requestPermission: @escaping @Sendable () async -> Bool,
+        source makeSource: @escaping @Sendable (_ sink: @escaping @Sendable ([Float]) -> Void) -> any LiveAudioSource
+    ) -> CaptionCapture {
+        let run = ExternalRun()
+        return CaptionCapture(
+            requestPermission: requestPermission,
+            deniedText: FixedFailureText.microphoneNotStarted,
+            start: { onBuffer in
+                let chunker = SampleRechunker(size: WhisperKit.sampleRate / 10, downstream: onBuffer)
+                let source = makeSource { chunker.append($0) }
+                guard run.adopt(source: source, chunker: chunker) else { return }
+                try await source.start()
+                if run.isStopped { await source.cancel() }
+            },
+            stop: { run.stop() },
+            interruptStart: { run.stop() },
+            restart: { try await run.source?.restartCapture() }
+        )
+    }
+    #endif
 
     /// A capture that listens to a take's own audio: the take already holds the permission and watches its own capture.
     static func fed(by feed: LiveTakeFeed) -> CaptionCapture {
@@ -278,6 +310,7 @@ private final class ExternalRun: Sendable {
 
     var fixtureURL: URL? { state.withLock { $0.fixtureURL } }
     var isStopped: Bool { state.withLock { $0.stopped } }
+    var source: (any LiveAudioSource)? { state.withLock { $0.stopped ? nil : $0.source } }
 
     func useFixture(_ url: URL) {
         state.withLock { $0.fixtureURL = url }

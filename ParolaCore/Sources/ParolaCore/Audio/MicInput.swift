@@ -1,0 +1,145 @@
+import Foundation
+import AVFoundation
+
+#if canImport(CoreAudio)
+import CoreAudio
+#endif
+
+/// Why a microphone can't record, each with the one sentence front ends show for it.
+public enum MicInputProblem: Sendable, Equatable, CaseIterable {
+    /// The Mac has no input device: a desktop with no mic, or a closed lid that cuts the built-in one.
+    case noInput
+    /// An input is there but macOS hands it over at 0 Hz or with no channels, as it does for a grant it no longer honours.
+    case noSignal
+    /// The input's format can't be converted to what transcription reads.
+    case unusableFormat
+    /// The audio engine refused to start on the input.
+    case didNotStart
+    /// The start, or the restart after a wake, didn't come back in time.
+    case noResponse
+    /// The input stopped sending mid-take and couldn't be brought back.
+    case stoppedSending
+
+    public var text: String {
+        switch self {
+        case .noInput: FixedFailureText.microphoneMissing
+        case .noSignal: FixedFailureText.microphoneSilent
+        case .unusableFormat: FixedFailureText.microphoneFormatUnusable
+        case .didNotStart: FixedFailureText.microphoneNotStarted
+        case .noResponse: FixedFailureText.microphoneNoResponse
+        case .stoppedSending: FixedFailureText.microphoneStoppedSending
+        }
+    }
+
+    /// Whether `text` is one of these sentences, or one of the older microphone ones, so a front end can point at the microphone's settings.
+    public static func isMicrophoneFailure(_ text: String) -> Bool {
+        text == FixedFailureText.microphoneUnavailable || allCases.contains { $0.text == text }
+    }
+}
+
+extension MicInputProblem: LogSafe {
+    public var logToken: String { String(describing: self) }
+}
+
+/// A microphone that can't record; its description is the problem's fixed sentence.
+public struct MicrophoneUnavailable: LocalizedError, Equatable, Sendable {
+    public let problem: MicInputProblem
+
+    public init(_ problem: MicInputProblem) {
+        self.problem = problem
+    }
+
+    public var errorDescription: String? { problem.text }
+}
+
+/// What a capture checks on its input before it taps it: a tap on a 0 Hz or zero-channel format raises an exception no `catch` sees.
+enum MicInputCheck {
+    /// Nil when the format can be tapped and converted; more than two channels are mixed down, so they pass. `hasInput` is read only for a format that fails.
+    static func problem(of format: AVAudioFormat, hasInput: () -> Bool) -> MicInputProblem? {
+        problem(
+            sampleRate: format.sampleRate, channels: format.channelCount,
+            isFloat: format.commonFormat == .pcmFormatFloat32, isInterleaved: format.isInterleaved && format.channelCount > 1,
+            hasInput: hasInput
+        )
+    }
+
+    static func problem(
+        sampleRate: Double, channels: AVAudioChannelCount, isFloat: Bool, isInterleaved: Bool, hasInput: () -> Bool
+    ) -> MicInputProblem? {
+        guard sampleRate > 0, sampleRate.isFinite, channels > 0 else { return hasInput() ? .noSignal : .noInput }
+        guard isFloat, !isInterleaved else { return .unusableFormat }
+        return nil
+    }
+}
+
+/// The input side of an audio engine, as a microphone capture drives it; tests stand in for the hardware.
+protocol MicInputEngine: AnyObject {
+    /// The tap bus's own format, once the device is chosen.
+    var tapFormat: AVAudioFormat { get }
+    var isRunning: Bool { get }
+    /// The object the engine posts `AVAudioEngineConfigurationChange` from.
+    var changeObject: AnyObject { get }
+    func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void)
+    func removeTap()
+    func start() throws
+    func stop()
+}
+
+/// The microphone hardware a capture opens: `live` is CoreAudio and AVAudioEngine.
+struct MicHardware: Sendable {
+    /// An engine on the input `deviceUID` names, or on the default input when it is nil or gone.
+    var openInput: @Sendable (_ deviceUID: String?) throws -> any MicInputEngine
+    /// Whether there is an input to record from: the one `deviceUID` names, or a default one.
+    var hasInput: @Sendable (_ deviceUID: String?) -> Bool
+    /// The name of the input a capture on `deviceUID` records from.
+    var inputName: @Sendable (_ deviceUID: String?) -> String?
+
+    static let live = MicHardware(
+        openInput: { try AudioEngineInput(deviceUID: $0) },
+        hasInput: { uid in
+            #if canImport(CoreAudio) && os(macOS)
+            if let uid, !uid.isEmpty, AudioDevices.deviceID(forUID: uid) != nil { return true }
+            guard let id = AudioDevices.defaultInputDeviceID() else { return false }
+            return id != AudioObjectID(kAudioObjectUnknown)
+            #else
+            return true
+            #endif
+        },
+        inputName: { uid in
+            let devices = AudioDevices.inputDevices()
+            return AudioDevices.name(forUID: uid, in: devices) ?? AudioDevices.name(forUID: nil, in: devices)
+        }
+    )
+}
+
+/// An AVAudioEngine whose input node is the capture's; one per start, since a restart builds a fresh one.
+final class AudioEngineInput: MicInputEngine {
+    private let engine = AVAudioEngine()
+
+    init(deviceUID: String?) throws {
+        if let uid = deviceUID, !uid.isEmpty {
+            try MicAudioSource.applyInputDevice(uid: uid, to: engine.inputNode)
+        }
+    }
+
+    var tapFormat: AVAudioFormat { engine.inputNode.outputFormat(forBus: 0) }
+    var isRunning: Bool { engine.isRunning }
+    var changeObject: AnyObject { engine }
+
+    func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {
+        engine.inputNode.installTap(onBus: 0, bufferSize: bufferSize, format: format, block: block)
+    }
+
+    func removeTap() {
+        engine.inputNode.removeTap(onBus: 0)
+    }
+
+    func start() throws {
+        engine.prepare()
+        try engine.start()
+    }
+
+    func stop() {
+        engine.stop()
+    }
+}

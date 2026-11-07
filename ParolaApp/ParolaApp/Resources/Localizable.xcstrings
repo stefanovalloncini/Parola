@@ -29722,6 +29722,61 @@
           }
         }
       }
+    },
+    "There's no microphone connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non c'è nessun microfono collegato."
+          }
+        }
+      }
+    },
+    "macOS isn't sending Parola any sound from the microphone. If Parola is already on in System Settings → Privacy & Security → Microphone, turn it off and on again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non passa a Parola l'audio del microfono. Se Parola è già attivo in Impostazioni di Sistema → Privacy e sicurezza → Microfono, disattivalo e riattivalo."
+          }
+        }
+      }
+    },
+    "Parola can't read this microphone's audio format. Pick another microphone in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non riesce a leggere il formato audio di questo microfono. Scegli un altro microfono nelle Impostazioni."
+          }
+        }
+      }
+    },
+    "The microphone didn't respond. Try again, or pick another microphone in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono non ha risposto. Riprova o scegli un altro microfono nelle Impostazioni."
+          }
+        }
+      }
+    },
+    "The microphone stopped sending audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono ha smesso di inviare audio."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

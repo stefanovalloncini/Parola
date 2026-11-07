@@ -4248,6 +4248,7 @@ final class AppModel {
     nonisolated static func missingPermission(
         for error: Error, source: RecordSource, screenRecordingGranted: Bool, hasCaptureTargets: Bool = false
     ) -> RecordingSession.Permission? {
+        if error is MicrophoneUnavailable { return .microphone }
         guard source == .systemAudio else { return nil }
         if error is SystemAudioDidNotStart { return .systemAudioRecording }
         guard case ParolaError.captureUnavailable = error else { return nil }
@@ -5315,6 +5316,7 @@ final class AppModel {
 
     /// A live take that failed keeps what it heard: its confirmed words and its audio, as an interrupted entry.
     private func keepFailedLiveTake(_ reason: String, take: TakeContext?, session: (any StreamingTranscriber)?) async {
+        let permission = CaptionFailure.permission(for: reason)
         let reason = FailureText.reason(reason)
         let recovery = recoveryGeneration(of: take)
         // Held first, so the teardown below leaves the checkpoint for the save to end.
@@ -5362,7 +5364,7 @@ final class AppModel {
                 annotations: given
             )
         }
-        reportTakeFailure(message, take: take?.id, retry: retry)
+        reportTakeFailure(message, take: take?.id, retry: retry, permission: permission)
         resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take?.id)
     }
 

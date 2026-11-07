@@ -5,17 +5,20 @@ import AVFoundation
 import CoreAudio
 #endif
 
-/// Records microphone input to a temporary WAV file (16 kHz mono Float32 — Whisper's expected format).
+/// Records microphone input to a temporary WAV file (16 kHz mono Float32 — Whisper's expected format), or hands the
+/// same samples to a sink. Every microphone capture comes through here, so its input check runs before every tap.
 ///
 /// Lifecycle: `start()` to begin, `prepare()` to stop and return the file URL,
 /// or `cancel()` to stop and discard.
 public actor MicAudioSource: LiveAudioSource {
     private static let tapChunksPerMinuteAt48kHz = 700
     private static let maxBufferedTapChunks = 3 * tapChunksPerMinuteAt48kHz
-    private var engine = AVAudioEngine()
+    private var engine: (any MicInputEngine)?
+    private let hardware: MicHardware
     private let preferredDeviceUID: String?
     private let filePrefix: String
     private let fileURL: URL?
+    private let sink: (@Sendable ([Float]) -> Void)?
     private let captureMute: CaptureMute?
     private var session: Session?
     private var outputScratch: AVAudioPCMBuffer?
@@ -23,7 +26,7 @@ public actor MicAudioSource: LiveAudioSource {
     public nonisolated let levelMeter = LevelMeter()
 
     private struct Session {
-        var outputURL: URL
+        var outputURL: URL?
         var converter: AVAudioConverter
         var outputFormat: AVAudioFormat
         var writer: CaptureFileWriter
@@ -35,10 +38,24 @@ public actor MicAudioSource: LiveAudioSource {
     /// `fileURL`, when given, is the file itself, as for a meeting's microphone track named after its take.
     /// `captureMute`, when given, silences the audio it names before it reaches the file.
     public init(deviceUID: String? = nil, filePrefix: String = "parola-mic", fileURL: URL? = nil, captureMute: CaptureMute? = nil) {
+        self.init(deviceUID: deviceUID, filePrefix: filePrefix, fileURL: fileURL, sink: nil, captureMute: captureMute, hardware: .live)
+    }
+
+    /// Hands the converted samples to `sink` instead of writing a file, as a live take's or a caption's microphone does; there is nothing to prepare or keep.
+    public init(deviceUID: String? = nil, samples sink: @escaping @Sendable ([Float]) -> Void, captureMute: CaptureMute? = nil) {
+        self.init(deviceUID: deviceUID, filePrefix: "", fileURL: nil, sink: sink, captureMute: captureMute, hardware: .live)
+    }
+
+    init(
+        deviceUID: String?, filePrefix: String, fileURL: URL?, sink: (@Sendable ([Float]) -> Void)?, captureMute: CaptureMute?,
+        hardware: MicHardware
+    ) {
         self.preferredDeviceUID = deviceUID
         self.filePrefix = filePrefix
         self.fileURL = fileURL
+        self.sink = sink
         self.captureMute = captureMute
+        self.hardware = hardware
     }
 
     public func inFlightURL() async -> URL? { session?.outputURL }
@@ -66,17 +83,24 @@ public actor MicAudioSource: LiveAudioSource {
             throw ParolaError.captureUnavailable("could not create 16 kHz mono Float32 format")
         }
 
-        let url = try fileURL.map { requested in
-            try FileManager.default.createDirectory(at: requested.deletingLastPathComponent(), withIntermediateDirectories: true)
-            return requested
-        } ?? RecordingScratch.fileURL(prefix: filePrefix)
-        let file = try AVAudioFile(
-            forWriting: url,
-            settings: outFormat.settings,
-            commonFormat: .pcmFormatFloat32,
-            interleaved: false
-        )
-        let writer = CaptureFileWriter(file: file, tee: tee)
+        let url: URL?
+        let writer: CaptureFileWriter
+        if let sink {
+            url = nil
+            writer = .forwarding(to: sink)
+        } else {
+            let file = try fileURL.map { requested in
+                try FileManager.default.createDirectory(at: requested.deletingLastPathComponent(), withIntermediateDirectories: true)
+                return requested
+            } ?? RecordingScratch.fileURL(prefix: filePrefix)
+            url = file
+            writer = CaptureFileWriter(file: try AVAudioFile(
+                forWriting: file,
+                settings: outFormat.settings,
+                commonFormat: .pcmFormatFloat32,
+                interleaved: false
+            ), tee: tee)
+        }
 
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
@@ -86,7 +110,7 @@ public actor MicAudioSource: LiveAudioSource {
             converter = try startEngine(writing: writer, into: cont, converting: outFormat)
         } catch {
             cont.finish()
-            try? FileManager.default.removeItem(at: url)
+            if let url { try? FileManager.default.removeItem(at: url) }
             throw error
         }
         let consumer = Task { [weak self] in
@@ -107,51 +131,83 @@ public actor MicAudioSource: LiveAudioSource {
     /// Brings the engine back after the system stopped it, on whatever input is there now; the session's file, writer, stream and consumer stay.
     public func restartCapture() async throws {
         guard let current = session else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        engine?.removeTap()
+        engine?.stop()
         let converter = try startEngine(writing: current.writer, into: current.bufferContinuation, converting: current.outputFormat)
         session?.converter = converter
     }
 
-    /// Builds an engine on the current input, taps it into `continuation` and starts it. A first start and a restart both come here, so the code that runs after a sleep is the code every Record runs.
+    /// Builds an engine on the current input, checks its format, taps it into `continuation` and starts it. A first start and a restart both come here, so the code that runs after a sleep is the code every Record runs.
     private func startEngine(
         writing writer: CaptureFileWriter,
         into continuation: AsyncStream<BufferBox>.Continuation,
         converting outFormat: AVAudioFormat
     ) throws -> AVAudioConverter {
-        let fresh = AVAudioEngine()
-        let inputNode = fresh.inputNode
-        if let uid = preferredDeviceUID, !uid.isEmpty {
-            try Self.applyInputDevice(uid: uid, to: inputNode)
+        let fresh: any MicInputEngine
+        do {
+            fresh = try hardware.openInput(preferredDeviceUID)
+        } catch let unavailable as MicrophoneUnavailable {
+            throw unavailable
+        } catch {
+            ParolaLog.error(.audioCapture, "could not open the microphone input", [.error: .error(error)])
+            throw MicrophoneUnavailable(.didNotStart)
         }
-        let tapFormat = inputNode.outputFormat(forBus: 0)
-        guard tapFormat.sampleRate > 0 else {
-            ParolaLog.error(.audioCapture, "microphone input format is invalid")
-            throw ParolaError.captureUnavailable(FixedFailureText.microphoneUnavailable)
+        let tapFormat = fresh.tapFormat
+        let hardware = hardware, uid = preferredDeviceUID
+        if let problem = MicInputCheck.problem(of: tapFormat, hasInput: { hardware.hasInput(uid) }) {
+            ParolaLog.error(
+                .audioCapture, "microphone input can't be tapped",
+                [.count: .int(Int(tapFormat.channelCount)), .stage: .safe(problem)]
+            )
+            throw MicrophoneUnavailable(problem)
         }
-        guard let converter = AVAudioConverter(from: tapFormat, to: outFormat) else {
+        // A converter drops every channel past the second, so a wider input is summed to one at its own rate first.
+        let mixFormat: AVAudioFormat? = tapFormat.channelCount > 2
+            ? AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: tapFormat.sampleRate, channels: 1, interleaved: false)
+            : nil
+        guard let converter = AVAudioConverter(from: mixFormat ?? tapFormat, to: outFormat) else {
             ParolaLog.fault(.audioCapture, "could not create the audio converter")
-            throw ParolaError.captureUnavailable("could not create audio converter \(tapFormat) → \(outFormat)")
+            throw MicrophoneUnavailable(.unusableFormat)
         }
+        converter.downmix = true
 
-        inputNode.installTap(onBus: 0, bufferSize: 4096, format: tapFormat) { buffer, time in
-            guard !writer.isPaused, let copy = Self.copy(buffer) else { return }
+        fresh.installTap(bufferSize: 4096, format: tapFormat) { buffer, time in
+            guard !writer.isPaused else { return }
+            let copied = if let mixFormat { Self.mixedDown(buffer, into: mixFormat) } else { Self.copy(buffer) }
+            guard let copy = copied else { return }
             let capturedAt = time.isHostTimeValid ? Self.instant(ofHostTime: time.hostTime) : nil
             if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt)) {
                 writer.noteDrop()
             }
         }
 
-        fresh.prepare()
         do {
             try fresh.start()
         } catch {
             ParolaLog.error(.audioCapture, "audio engine failed to start", [.error: .error(error)])
-            inputNode.removeTap(onBus: 0)
-            throw error
+            fresh.removeTap()
+            throw MicrophoneUnavailable(.didNotStart)
         }
         engine = fresh
         return converter
+    }
+
+    /// Every channel summed into one, clipped to full scale: an interface's mic can sit on any of its inputs.
+    static func mixedDown(_ buffer: AVAudioPCMBuffer, into mono: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard
+            buffer.frameLength > 0,
+            let src = buffer.floatChannelData,
+            let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength),
+            let dst = out.floatChannelData?[0]
+        else { return nil }
+        out.frameLength = buffer.frameLength
+        let channels = Int(buffer.format.channelCount)
+        for frame in 0..<Int(buffer.frameLength) {
+            var sum: Float = 0
+            for channel in 0..<channels { sum += src[channel][frame] }
+            dst[frame] = min(1, max(-1, sum))
+        }
+        return out
     }
 
     private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
@@ -202,7 +258,10 @@ public actor MicAudioSource: LiveAudioSource {
         guard let current = session else {
             throw ParolaError.captureUnavailable("recording was not started")
         }
-        let url = current.outputURL
+        guard let url = current.outputURL else {
+            await stop()
+            throw ParolaError.captureUnavailable("a sample capture keeps no file")
+        }
         let writer = current.writer
         await stop()
         if let failure = writer.failure {
@@ -225,8 +284,9 @@ public actor MicAudioSource: LiveAudioSource {
     private func stop() async {
         guard let current = session else { return }
         // removeTap runs first, while the engine's render cycle still serialises with it: a tap block in flight has yielded its buffer before finish() closes the stream, and the consumer drains it before the file is released.
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        engine?.removeTap()
+        engine?.stop()
+        engine = nil
         current.bufferContinuation.finish()
         await current.consumerTask.value
         session = nil
@@ -261,7 +321,8 @@ extension MicAudioSource {
             UInt32(MemoryLayout<AudioDeviceID>.size)
         )
         if status != noErr {
-            throw ParolaError.captureUnavailable("could not set input device (\(status))")
+            ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])
+            throw MicrophoneUnavailable(.didNotStart)
         }
     }
     #else

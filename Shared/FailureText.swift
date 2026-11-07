@@ -39,6 +39,7 @@ enum FailureText {
             }
         case let error as LibraryStore.LibraryError: return library(error, bundle: bundle)
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
+        case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
         default: return error.localizedDescription
         }
     }
@@ -292,6 +293,20 @@ enum FailureText {
             #else
             return String(localized: "The microphone isn't available. Check that Parola can use it in Settings → Privacy & Security → Microphone.", bundle: bundle)
             #endif
+        case FixedFailureText.microphoneMissing:
+            return String(localized: "There's no microphone connected.", bundle: bundle)
+        case FixedFailureText.microphoneSilent:
+            #if os(macOS)
+            return String(localized: "macOS isn't sending Parola any sound from the microphone. If Parola is already on in System Settings → Privacy & Security → Microphone, turn it off and on again.", bundle: bundle)
+            #else
+            return String(localized: "iOS isn't sending Parola any sound from the microphone. If Parola is already on in Settings → Privacy & Security → Microphone, turn it off and on again.", bundle: bundle)
+            #endif
+        case FixedFailureText.microphoneFormatUnusable:
+            return String(localized: "Parola can't read this microphone's audio format. Pick another microphone in Settings.", bundle: bundle)
+        case FixedFailureText.microphoneNoResponse:
+            return String(localized: "The microphone didn't respond. Try again, or pick another microphone in Settings.", bundle: bundle)
+        case FixedFailureText.microphoneStoppedSending:
+            return String(localized: "The microphone stopped sending audio.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
             return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:
