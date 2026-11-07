@@ -25,6 +25,8 @@ final class CaptureTee: Sendable {
 // Unchecked Sendable: `writeChunk` runs only on the capture's own serialized callback path; the latches are lock-guarded so a tap thread can report a drop.
 final class CaptureFileWriter: @unchecked Sendable {
     private let writeChunk: (AVAudioPCMBuffer) throws -> Void
+    private let closeFile: () -> Void
+    private let closed = OSAllocatedUnfairLock(initialState: false)
     private let latchedFailure = OSAllocatedUnfairLock<String?>(initialState: nil)
     private let drops = OSAllocatedUnfairLock<Int>(initialState: 0)
     private let paused = OSAllocatedUnfairLock(initialState: false)
@@ -32,11 +34,15 @@ final class CaptureFileWriter: @unchecked Sendable {
 
     init(file: AVAudioFile, tee: CaptureTee = CaptureTee()) {
         self.writeChunk = { [file] buffer in try file.write(from: buffer) }
+        self.closeFile = { [file] in
+            if #available(macOS 15.0, iOS 18.0, *) { file.close() }
+        }
         self.tee = tee
     }
 
     init(tee: CaptureTee = CaptureTee(), writeChunk: @escaping (AVAudioPCMBuffer) throws -> Void) {
         self.writeChunk = writeChunk
+        self.closeFile = {}
         self.tee = tee
     }
 
@@ -73,8 +79,17 @@ final class CaptureFileWriter: @unchecked Sendable {
         drops.withLock { $0 += 1 }
     }
 
+    /// Writes the header and lets the file go, even while an engine that never stopped still holds this writer.
+    func close() {
+        let first = closed.withLock { closed in
+            defer { closed = true }
+            return !closed
+        }
+        if first { closeFile() }
+    }
+
     func write(_ buffer: AVAudioPCMBuffer) {
-        guard failure == nil, !isPaused else { return }
+        guard failure == nil, !isPaused, !closed.withLock({ $0 }) else { return }
         do {
             try writeChunk(buffer)
             tee.forward(buffer)

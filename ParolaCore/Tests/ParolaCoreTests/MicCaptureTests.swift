@@ -14,12 +14,21 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     let failsToStart: Bool
     /// When set, a start blocks on it, as a HAL call into a wedged coreaudiod does.
     let hangsOn: DispatchSemaphore?
+    /// A start that returns with the engine already stopped, as one an HFP switch stops at once.
+    let diesOnStart: Bool
+    /// When set, a stop blocks on it.
+    let stopHangsOn: DispatchSemaphore?
     let changeObject: AnyObject = NSObject()
 
-    init(format: AVAudioFormat, failsToStart: Bool = false, hangsOn: DispatchSemaphore? = nil) {
+    init(
+        format: AVAudioFormat, failsToStart: Bool = false, hangsOn: DispatchSemaphore? = nil, diesOnStart: Bool = false,
+        stopHangsOn: DispatchSemaphore? = nil
+    ) {
         self.hardwareFormat = format
         self.failsToStart = failsToStart
         self.hangsOn = hangsOn
+        self.diesOnStart = diesOnStart
+        self.stopHangsOn = stopHangsOn
     }
 
     var isRunning: Bool { lock.withLock { running } }
@@ -59,10 +68,11 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     func start() throws {
         hangsOn?.wait()
         if failsToStart { throw NSError(domain: NSOSStatusErrorDomain, code: -10868) }
-        lock.withLock { running = true }
+        lock.withLock { running = !diesOnStart }
     }
 
     func stop() {
+        stopHangsOn?.wait()
         lock.withLock { running = false }
     }
 
@@ -103,6 +113,8 @@ final class FakeMicHardware: @unchecked Sendable {
     private var failingStarts = 0
     private var hangingStarts = 0
     private var hang: DispatchSemaphore?
+    private var dyingStarts = 0
+    private var stopHang: DispatchSemaphore?
 
     init(formats: [AVAudioFormat], names: [String] = ["MacBook Pro Microphone"]) {
         self.formats = formats
@@ -116,6 +128,8 @@ final class FakeMicHardware: @unchecked Sendable {
     func setFormats(_ value: [AVAudioFormat]) { lock.withLock { formats = value } }
     func setNames(_ value: [String]) { lock.withLock { names = value } }
     func failNextStarts(_ count: Int) { lock.withLock { failingStarts = count } }
+    func dieNextStarts(_ count: Int) { lock.withLock { dyingStarts = count } }
+    func hangStops(on gate: DispatchSemaphore) { lock.withLock { stopHang = gate } }
     func hangNextStarts(_ count: Int, on gate: DispatchSemaphore) {
         lock.withLock {
             hangingStarts = count
@@ -145,7 +159,11 @@ final class FakeMicHardware: @unchecked Sendable {
             if fails { failingStarts -= 1 }
             let hangs = hangingStarts > 0
             if hangs { hangingStarts -= 1 }
-            let engine = FakeMicEngine(format: format, failsToStart: fails, hangsOn: hangs ? hang : nil)
+            let dies = dyingStarts > 0
+            if dies { dyingStarts -= 1 }
+            let engine = FakeMicEngine(
+                format: format, failsToStart: fails, hangsOn: hangs ? hang : nil, diesOnStart: dies, stopHangsOn: stopHang
+            )
             opened.append(engine)
             return engine
         }
@@ -236,7 +254,8 @@ struct MicCaptureTests {
             for (index, amplitude) in channels.enumerated() {
                 for frame in 0..<4_800 { buffer.floatChannelData![index][frame] = sinf(Float(frame) * 0.05) * amplitude }
             }
-            let out = try #require(MicAudioSource.mixedDown(buffer, into: mono))
+            let mixer = ChannelMixer(channels: Int(format.channelCount), sampleRate: 48_000, into: mono)
+            let out = try #require(mixer.mix(buffer))
             return (0..<Int(out.frameLength)).map { abs(out.floatChannelData![0][$0]) }.max() ?? 0
         }
         let stereo = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
@@ -245,6 +264,35 @@ struct MicCaptureTests {
         #expect(abs(try mixed([0.5, 0.5], on: stereo) - 0.5) < 0.01, "two identical channels don't double")
         let hot = try mixed([0.9, 0.9, 0.9, 0.9], on: .discrete(4))
         #expect(hot < 0.95 && hot > 0.85, "four hot inputs stay at their level instead of clipping")
+    }
+
+    @Test("a second input hovering at the floor never steps the speaker's level, and one that joins is ramped in")
+    func hoveringInputDoesNotPump() throws {
+        let stereo = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+        let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false)!
+        let mixer = ChannelMixer(channels: 2, sampleRate: 48_000, into: mono)
+        let frames = 4_096
+        var mixedOut: [Float] = []
+        var peaks: [Float] = []
+        for index in 0..<30 {
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: stereo, frameCapacity: AVAudioFrameCount(frames)))
+            buffer.frameLength = AVAudioFrameCount(frames)
+            // −58 and −62 dBFS in turn, either side of the old hard line; from buffer 20 a second voice as loud as the first.
+            let second: Float = index >= 20 ? 0.5 : (index.isMultiple(of: 2) ? 0.001_78 : 0.001_12)
+            for frame in 0..<frames {
+                let time = Float(index * frames + frame)
+                buffer.floatChannelData![0][frame] = sinf(time * 0.05) * 0.5
+                buffer.floatChannelData![1][frame] = sinf(time * 0.031) * second
+            }
+            let out = try #require(mixer.mix(buffer))
+            let samples = Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength)))
+            mixedOut += samples
+            peaks.append(samples.map(abs).max() ?? 0)
+        }
+
+        #expect(peaks[0..<20].allSatisfy { $0 > 0.48 && $0 < 0.52 }, "no ×1/×½ steps while the second input hovers at the floor")
+        let steps = zip(mixedOut, mixedOut.dropFirst()).map { abs($1 - $0) }
+        #expect((steps.max() ?? 0) < 0.06, "no jump at a buffer edge, even when the second voice joins")
     }
 }
 
@@ -630,6 +678,73 @@ struct MicCaptureWatchTests {
         #expect(reports.ends.value == 1)
         _ = try await mic.prepare()
         for _ in 0..<10 { gate.signal() }
+        await mic.engineQueueDrained()
+        #expect(hardware.engines.count == 2, "restarts still queued after their deadline never open the mic")
+        #expect(!hardware.engines[1].isRunning, "the one that answered late is stopped where it opened")
+    }
+
+    @Test("a restarted engine that already stopped is a failed restart at once, not a wait for its first buffer", .timeLimit(.minutes(1)))
+    func deadEngineAtAdoptRetries() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        first.deliver(first.tone())
+        await look(clock)
+        hardware.dieNextStarts(1)
+
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the retry") { hardware.engines.count == 3 && hardware.latest?.isRunning == true }
+        #expect(clock.now.offset < MicWatch(clock: clock).tick * MicWatch(clock: clock).firstBufferTicks)
+        await mic.cancel()
+    }
+
+    @Test("an engine that won't stop doesn't hold the take: Stop finishes the file at its deadline", .timeLimit(.minutes(1)))
+    func wedgedStopStillFinishesTheFile() async throws {
+        let clock = TestClock()
+        let deadlines = TestClock()
+        let gate = DispatchSemaphore(value: 0)
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.hangStops(on: gate)
+        var watch = MicWatch(clock: clock)
+        watch.restartClock = deadlines
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: nil, hardware: hardware.hardware, watch: watch
+        )
+        try await mic.start()
+        let engine = try #require(hardware.latest)
+        for _ in 0..<5 { engine.deliver(engine.tone()) }
+        await pollUntil("the audio to be written") { mic.levelMeter.lastReadingAt != nil }
+
+        let preparing = GuardedTask { try await mic.prepare() }
+        await deadlines.waitForSleeper()
+        deadlines.advance(by: watch.stopLimit)
+        let url = try #require(try await preparing.value("Stop to finish without the engine"))
+        #expect(url == file)
+        #expect(try frames(in: file) >= 6_400, "the header was written although the engine still holds the file's writer")
+        gate.signal()
+    }
+
+    @Test("a first start that hangs leaves the capture free, and a cancel meanwhile leaves nothing open", .timeLimit(.minutes(1)))
+    func hungFirstStartIsCancellable() async throws {
+        let clock = TestClock()
+        let gate = DispatchSemaphore(value: 0)
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.hangNextStarts(1, on: gate)
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        let starting = GuardedTask { try await mic.start() }
+        await pollUntil("the start to reach the hardware") { hardware.engines.count == 1 }
+
+        #expect(await mic.inFlightURL() == nil, "the actor answers while the first start hangs")
+        await mic.cancel()
+        gate.signal()
+
+        await #expect(throws: CancellationError.self) { try await starting.value("the start to give up") }
+        let engine = try #require(hardware.latest)
+        await pollUntil("the late engine to be torn down") { !engine.hasTap && !engine.isRunning }
     }
 }
 

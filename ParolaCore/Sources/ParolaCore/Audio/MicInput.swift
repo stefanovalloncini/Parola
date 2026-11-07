@@ -45,6 +45,8 @@ extension MicInputProblem: LogSafe {
 public enum MicDeadline {
     public static let start: Duration = .seconds(10)
     public static let restart: Duration = .seconds(10)
+    /// Stop waits this long for the engine to let go; past it the take finishes without it.
+    public static let stop: Duration = .seconds(3)
 }
 
 public extension LiveAudioSource {
@@ -96,7 +98,10 @@ struct MicWatch: Sendable {
     var backoff: [Duration] = [.milliseconds(500), .seconds(1)]
     /// How long a restart's engine build and start get before it counts as failed; the build runs off the capture's actor.
     var restartLimit: Duration = MicDeadline.restart
-    /// What `restartLimit` is timed on: the real clock, so a test's clock for the watch never fires a deadline.
+    /// The same for the first start, and for Stop's teardown.
+    var startLimit: Duration = MicDeadline.start
+    var stopLimit: Duration = MicDeadline.stop
+    /// What the engine deadlines are timed on: the real clock, so a test's clock for the watch never fires one.
     var restartClock: any Clock<Duration> = ContinuousClock()
 
     func backoff(after failures: Int) -> Duration {
