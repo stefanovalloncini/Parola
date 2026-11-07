@@ -7,15 +7,9 @@ struct AskAIMenu: View {
     @State private var userPrompts: [Prompt] = []
 
     var body: some View {
-        Menu {
+        ToolbarMenuButton(title: String(localized: "Ask AI"), leaf: "Toolbar.Transcript.Menu.AskAI", prepare: loadPrompts) {
             AskAIItems(userPrompts: userPrompts)
-                // The toolbar keeps this view alive, so .task runs once; re-read on every
-                // open or prompts added/renamed/deleted in Settings never show up here.
-                .onAppear {
-                    Task { userPrompts = await model.promptLibrary.userPrompts }
-                    model.refreshAIAvailability()
-                }
-        } label: {
+        } face: {
             Label {
                 Text("Ask AI")
             } icon: {
@@ -26,16 +20,17 @@ struct AskAIMenu: View {
                 }
             }
         }
-        .menuIndicator(.hidden)
         .modifier(AskAIMenuHelp(
             isRunning: model.isRunningPrompt,
             unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
         ))
-        .axLeaf("Toolbar.Transcript.Menu.AskAI")
-        .task {
-            userPrompts = await model.promptLibrary.userPrompts
-            model.refreshAIAvailability()
-        }
+        .task { model.refreshAIAvailability() }
+    }
+
+    /// Read on every press, so prompts added or renamed in Settings show up.
+    private func loadPrompts() async {
+        model.refreshAIAvailability()
+        userPrompts = await model.promptLibrary.userPrompts
     }
 }
 

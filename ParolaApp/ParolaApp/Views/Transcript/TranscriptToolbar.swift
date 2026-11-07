@@ -55,64 +55,69 @@ struct TranscriptMoreMenu: View {
     @State private var userPrompts: [Prompt] = []
 
     var body: some View {
-        Menu {
-            Group {
-                if includesReadAloud {
-                    ReadAloudMoreItem(source: model.transcriptPaneMode)
-                }
-                if includesFormat {
-                    Menu {
-                        TranscriptFormatItems()
-                    } label: {
-                        Label("Format", systemImage: "textformat")
-                    }
-                    .disabled(model.transcriptPaneMode != .transcript)
-                    .axLeaf("Toolbar.Transcript.Menu.Format")
-                }
-                if model.features.isEnabled(.ai) {
-                    Menu {
-                        AskAIItems(userPrompts: userPrompts)
-                            // The toolbar keeps this view alive, so .task runs once; re-read on every open.
-                            .onAppear {
-                                Task { userPrompts = await model.promptLibrary.userPrompts }
-                                model.refreshAIAvailability()
-                            }
-                    } label: {
-                        Label("Ask AI", systemImage: "sparkles")
-                    }
-                    .modifier(AskAIMenuHelp(
-                        isRunning: model.isRunningPrompt,
-                        unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
-                    ))
-                    .axLeaf("Toolbar.Transcript.Menu.AskAI")
-                }
-                Menu {
-                    TranscriptShareItems()
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                .disabled(!model.hasTranscript)
-                .axLeaf("Toolbar.Transcript.Menu.Share")
-                if let entry = model.selectedEntryID.flatMap({ model.libraryEntry(id: $0) }) {
-                    Menu {
-                        EntryFolderMenuItems(model: model, entries: [entry])
-                    } label: {
-                        Label("Move to Folder", systemImage: "folder")
-                    }
-                    .axLeaf("Toolbar.Transcript.Menu.MoveToFolder")
-                }
-            }
-            .menuIcons()
-        } label: {
-            Label("More", systemImage: "ellipsis")
+        ToolbarMenuButton(title: String(localized: "More"), symbol: "ellipsis", leaf: "Toolbar.Menu.More", prepare: loadPrompts) {
+            TranscriptMoreItems(includesFormat: includesFormat, includesReadAloud: includesReadAloud, userPrompts: userPrompts)
         }
-        .menuIndicator(.hidden)
         .help("More")
-        .axLeaf("Toolbar.Menu.More")
-        .task {
-            userPrompts = await model.promptLibrary.userPrompts
-            model.refreshAIAvailability()
+    }
+
+    private func loadPrompts() async {
+        model.refreshAIAvailability()
+        userPrompts = await model.promptLibrary.userPrompts
+    }
+}
+
+/// More's items: Read Aloud and Format when they fold in, then Ask AI, Share and Move to Folder.
+struct TranscriptMoreItems: View {
+    let includesFormat: Bool
+    let includesReadAloud: Bool
+    let userPrompts: [Prompt]
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if includesReadAloud {
+                ReadAloudMoreItem(source: model.transcriptPaneMode)
+            }
+            if includesFormat {
+                Menu {
+                    TranscriptFormatItems()
+                } label: {
+                    Label("Format", systemImage: "textformat")
+                }
+                .disabled(model.transcriptPaneMode != .transcript)
+                .axLeaf("Toolbar.Transcript.Menu.Format")
+            }
+            if model.features.isEnabled(.ai) {
+                Menu {
+                    AskAIItems(userPrompts: userPrompts)
+                } label: {
+                    Label("Ask AI", systemImage: "sparkles")
+                }
+                .modifier(AskAIMenuHelp(
+                    isRunning: model.isRunningPrompt,
+                    unavailableReason: model.isAIAvailable(for: .prompts) ? nil : model.aiUnavailableReason
+                ))
+                .axLeaf("Toolbar.Transcript.Menu.AskAI")
+            }
+            Menu {
+                TranscriptShareItems()
+            } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .disabled(!model.hasTranscript)
+            .axLeaf("Toolbar.Transcript.Menu.Share")
+            if let entry = model.selectedEntryID.flatMap({ model.libraryEntry(id: $0) }) {
+                Menu {
+                    EntryFolderMenuItems(model: model, entries: [entry])
+                } label: {
+                    Label("Move to Folder", systemImage: "folder")
+                }
+                .axLeaf("Toolbar.Transcript.Menu.MoveToFolder")
+            }
         }
+        .menuIcons()
     }
 }
 
@@ -172,15 +177,11 @@ struct TranscriptFormatMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Menu {
+        ToolbarMenuButton(title: String(localized: "Format"), symbol: "textformat", leaf: "Toolbar.Transcript.Menu.Format") {
             TranscriptFormatItems()
-        } label: {
-            Label("Format", systemImage: "textformat")
         }
-        .menuIndicator(.hidden)
         .disabled(model.transcriptPaneMode != .transcript)
         .help("Layout and display options")
-        .axLeaf("Toolbar.Transcript.Menu.Format")
     }
 }
 
@@ -231,15 +232,11 @@ struct TranscriptShareMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Menu {
+        ToolbarMenuButton(title: String(localized: "Share"), symbol: "square.and.arrow.up", leaf: "Toolbar.Transcript.Menu.Share") {
             TranscriptShareItems()
-        } label: {
-            Label("Share", systemImage: "square.and.arrow.up")
         }
-        .menuIndicator(.hidden)
         .disabled(!model.hasTranscript)
         .help("Export and share")
-        .axLeaf("Toolbar.Transcript.Menu.Share")
     }
 }
 
