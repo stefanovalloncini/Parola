@@ -66,6 +66,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
     private var collector: Task<Void, Never>?
     private var analyzer: (any CaptionAnalyzing)?
     private var capture: CaptionCapture?
+    private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var startingCapture = false
     private var didStopCapture = false
     private var creatingAnalyzer = false
@@ -92,6 +93,11 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
         self.backend = backend
         self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock) }
         self.settleGate = settleGate
+    }
+
+    /// The capture tells it when the microphone came back on another input; set before `start`.
+    func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {
+        inputHandler = handler
     }
 
     static func admit(_ options: TranscriptionOptions) throws {
@@ -152,6 +158,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
         self.continuation = continuation
         let capture = captureFor(source)
         self.capture = capture
+        if let inputHandler { capture.whenInputChanges?(inputHandler) }
         phase = .running
         runTask = Task { await self.run(capture: capture) }
         return stream

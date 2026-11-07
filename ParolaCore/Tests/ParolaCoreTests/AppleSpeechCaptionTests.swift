@@ -130,6 +130,7 @@ private final class StandInCapture: Sendable {
     private struct State {
         var onBuffer: (@Sendable ([Float]) -> Void)?
         var onEnded: (@Sendable (String) -> Void)?
+        var onInput: (@Sendable (MicInputChange) -> Void)?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -159,8 +160,13 @@ private final class StandInCapture: Sendable {
             },
             stop: { [self] in stopped.fire() },
             interruptStart: nil,
-            whenEnded: { [self] handler in state.withLock { $0.onEnded = handler } }
+            whenEnded: { [self] handler in state.withLock { $0.onEnded = handler } },
+            whenInputChanges: { [self] handler in state.withLock { $0.onInput = handler } }
         )
+    }
+
+    func switchInput(_ change: MicInputChange) {
+        state.withLock { $0.onInput }?(change)
     }
 
     func push(seconds: Double = 0.1) {
@@ -322,6 +328,23 @@ struct AppleSpeechCaptionTests {
         #expect(events.texts() == ["confirmed:held", "failed:\(FixedFailureText.systemAudioStopped)"])
         #expect(fake.analyzer.finalized.fired)
         #expect(capture.stopped.fired)
+    }
+
+    @Test("a microphone that switched input reaches the captions' own handler")
+    func inputChangeReachesTheSession() async throws {
+        let capture = StandInCapture()
+        let live = session(FakeBackend(), capture)
+        let changes = Awaitable<[MicInputChange]>([])
+        await live.whenInputChanges { change in changes.update { $0.append(change) } }
+        let events = Events()
+        events.collect(try await live.start(options: options()))
+        await capture.started.wait("capture to start")
+
+        capture.switchInput(.switched(to: "AirPods"))
+
+        await changes.wait(until: { !$0.isEmpty }, "the switch")
+        #expect(changes.value == [.switched(to: "AirPods")])
+        await live.stop()
     }
 
     @Test("a denied capture fails with its own sentence and never builds an analyzer")
