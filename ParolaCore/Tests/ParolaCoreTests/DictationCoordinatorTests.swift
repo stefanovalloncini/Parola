@@ -230,6 +230,36 @@ struct DictationCoordinatorTests {
         }))
     }
 
+    @Test("a press whose microphone never starts fails at once and is never shown as listening")
+    func failedStartNeverListens() async throws {
+        let recorder = StartFailingRecorder()
+        let inserter = MockInserter()
+        let stateRecorder = StateRecorder()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter) { state in
+            await stateRecorder.record(state)
+        }
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+
+        await #expect(coord.state == .failed("There's no microphone connected."))
+        let captured = await stateRecorder.captured
+        #expect(!captured.contains(.listening))
+        #expect(await recorder.stopCalls == 0)
+        #expect(await inserter.inserted.isEmpty)
+    }
+
+    private actor StartFailingRecorder: DictationRecorder {
+        var stopCalls = 0
+        func start() async throws { throw MicrophoneUnavailable(.noInput) }
+        func stopAndTranscribe() async throws -> String {
+            stopCalls += 1
+            return ""
+        }
+        func stopAndDiscard() async {}
+    }
+
     @Test("a press after a failure recovers and starts listening again")
     func recoversFromFailedState() async throws {
         let hotkey = MockHotkey()

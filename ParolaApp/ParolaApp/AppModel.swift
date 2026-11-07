@@ -5209,6 +5209,11 @@ final class AppModel {
                 }
                 return
             }
+            // A capture that never came up fails the take as a .failed event would, with its way to the microphone's settings.
+            if let failed = error as? StreamingCaptureFailed {
+                await keepFailedLiveTake(failed.text, take: take, session: s)
+                return
+            }
             if heard != nil {
                 await keepFailedLiveTake(message, take: take, session: s)
                 return

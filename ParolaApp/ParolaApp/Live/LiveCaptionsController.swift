@@ -154,6 +154,8 @@ final class LiveCaptionsController {
                 }
             } catch is CancellationError {
                 return
+            } catch let failed as StreamingCaptureFailed {
+                self?.handle(.failed(failed.text))
             } catch {
                 self?.handleError(FailureText.message(for: error))
             }

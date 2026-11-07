@@ -275,7 +275,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         return configuration
     }
 
-    /// Hands the stream over once decodes can run or the take ends first; a cancel or a failed load throws instead.
+    /// Hands the stream over once decodes can run or a stop ends the take first; a cancel, a failed load, or a capture that ended before any decode throws instead, so a caller never shows a take that isn't listening.
     private func streamOnceDecoding(_ stream: AsyncStream<StreamingEvent>) async throws -> AsyncStream<StreamingEvent> {
         guard let loop, let streamerTask else { return stream }
         var decoding = false
@@ -290,7 +290,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         case .modelFailed(let error):
             await stopFinished()
             throw error
-        case .stopped, .stoppedWithoutModel, .permissionDenied, .failed: return stream
+        case .stopped, .stoppedWithoutModel: return stream
+        case .permissionDenied: throw StreamingCaptureFailed(text: deniedText)
+        case .failed(let error): throw StreamingCaptureFailed(text: error.localizedDescription)
         }
     }
 

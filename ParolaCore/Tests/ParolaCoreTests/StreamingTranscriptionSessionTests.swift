@@ -742,13 +742,10 @@ struct StreamingCaptureFirstTests {
         let session = try Self.session(cache: cache, mic: mic)
 
         let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
-        let events = try #require(try await starting.value("the start to return"))
-        var failed = false
-        for await event in events {
-            if case .failed = event { failed = true }
+        await #expect(throws: StreamingCaptureFailed(text: FixedFailureText.microphoneNotStarted), "the denial fails the start itself") {
+            _ = try await starting.value("the start to return")
         }
 
-        #expect(failed, "the denial still reaches the stream")
         #expect(probe.loads.value == 0)
         #expect(!mic.captureStarted.fired)
         #expect(await cache.leaseCount(for: Self.tiny) == 0)
@@ -1517,15 +1514,28 @@ struct StreamingSessionSourceTests {
         let scripted = ScriptedCapture(granted: false, deniedText: FixedFailureText.systemAudioNotAllowed)
         let cache = StreamingModelCache.probing(CacheProbe())
         let session = try Self.session(source: .systemAudio, capture: scripted.capture, cache: cache)
-        let events = try #require(try await GuardedTask {
-            try await session.start(options: TranscriptionOptions(model: Self.tiny))
-        }.value("the start to return"))
-        var failure: String?
-        for await event in events {
-            if case .failed(let text) = event { failure = text }
+        await #expect(throws: StreamingCaptureFailed(text: FixedFailureText.systemAudioNotAllowed)) {
+            _ = try await GuardedTask {
+                try await session.start(options: TranscriptionOptions(model: Self.tiny))
+            }.value("the start to return")
         }
-        #expect(failure == FixedFailureText.systemAudioNotAllowed)
         #expect(scripted.startCalls == 0)
+    }
+
+    @Test("a microphone that never comes up fails the start itself with its sentence, so nothing shows it as listening")
+    func captureThatNeverStartsFailsTheStart() async throws {
+        let failing = CaptionCapture(
+            requestPermission: { true }, deniedText: FixedFailureText.microphoneNotStarted,
+            start: { _ in throw MicrophoneUnavailable(.noSignal) }, stop: {}
+        )
+        let cache = StreamingModelCache.probing(CacheProbe())
+        let session = try Self.session(source: .microphone(deviceUID: nil), capture: { _ in failing }, cache: cache)
+        await #expect(throws: StreamingCaptureFailed(text: FixedFailureText.microphoneSilent)) {
+            _ = try await GuardedTask {
+                try await session.start(options: TranscriptionOptions(model: Self.tiny))
+            }.value("the start to return")
+        }
+        #expect(await cache.leaseCount(for: Self.tiny) == 0)
     }
 
     @Test("a stop that lands while the capture is starting leaves nothing running")
@@ -1658,14 +1668,11 @@ struct StreamingSessionSourceTests {
             source: .app(bundleID: "us.zoom.xos"),
             capture: { CaptionCapture.external($0, environment: fake.environment) }, cache: cache
         )
-        let events = try #require(try await GuardedTask {
-            try await session.start(options: TranscriptionOptions(model: Self.tiny))
-        }.value("the start to return"))
-        var failure: String?
-        for await event in events {
-            if case .failed(let text) = event { failure = text }
+        await #expect(throws: StreamingCaptureFailed(text: FixedFailureText.appAudioNotAllowed)) {
+            _ = try await GuardedTask {
+                try await session.start(options: TranscriptionOptions(model: Self.tiny))
+            }.value("the start to return")
         }
-        #expect(failure == FixedFailureText.appAudioNotAllowed)
         #expect(fake.sourcesMade == 0)
         #expect(fake.probes == 0)
     }

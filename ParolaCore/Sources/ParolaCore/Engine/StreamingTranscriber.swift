@@ -31,6 +31,17 @@ public protocol StreamingTranscriber: Sendable {
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
 }
 
+/// A start that ended before anything was decoded, because the capture never came up or its permission was refused; `text` is the sentence a `.failed` event carries.
+public struct StreamingCaptureFailed: LocalizedError, Equatable, Sendable {
+    public let text: String
+
+    public init(text: String) {
+        self.text = text
+    }
+
+    public var errorDescription: String? { text }
+}
+
 public extension StreamingTranscriber {
     func recordingAudioURL() async -> URL? { nil }
     func audioWasCutShort() async -> Bool { false }

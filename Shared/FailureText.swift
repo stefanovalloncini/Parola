@@ -40,6 +40,7 @@ enum FailureText {
         case let error as LibraryStore.LibraryError: return library(error, bundle: bundle)
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
         case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
+        case let error as StreamingCaptureFailed: return reason(error.text, bundle: bundle)
         default: return error.localizedDescription
         }
     }
