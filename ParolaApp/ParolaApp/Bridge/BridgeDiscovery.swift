@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import ParolaCore
 
 struct BridgeDiscovery: Sendable {
     struct Record: Codable, Sendable {
@@ -19,7 +20,7 @@ struct BridgeDiscovery: Sendable {
             let caches = (try? FileManager.default.url(
                 for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
             )) ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches", isDirectory: true)
-            self.directory = caches.appendingPathComponent("Parola", isDirectory: true)
+            self.directory = caches.appendingPathComponent(AppVariant.current.name, isDirectory: true)
         }
     }
 

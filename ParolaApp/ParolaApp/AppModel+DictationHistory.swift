@@ -36,7 +36,7 @@ extension AppModel {
         if let library = bootstrap.library {
             folder = library.appendingPathComponent("Dictation History", isDirectory: true)
         } else if bootstrap.mode == .normal, !bootstrap.sideEffects.isEmpty {
-            folder = URL.applicationSupportDirectory.appending(path: "Parola/Dictation History", directoryHint: .isDirectory)
+            folder = AppVariant.current.applicationSupport.appending(path: "Dictation History", directoryHint: .isDirectory)
         } else {
             return nil
         }

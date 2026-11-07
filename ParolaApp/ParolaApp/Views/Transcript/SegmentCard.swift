@@ -734,7 +734,7 @@ struct SegmentCard: View {
     private func copyDeeplink() {
         guard let entryID else { return }
         var components = URLComponents()
-        components.scheme = "parola"
+        components.scheme = AppVariant.current.urlScheme
         components.host = "open"
         components.queryItems = [
             URLQueryItem(name: "entry", value: entryID),

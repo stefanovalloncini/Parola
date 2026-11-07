@@ -144,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func isDictationLink(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "parola" && ["dictate", "stop"].contains(parolaLinkHost(url))
+        url.scheme?.lowercased() == AppVariant.current.urlScheme && ["dictate", "stop"].contains(parolaLinkHost(url))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

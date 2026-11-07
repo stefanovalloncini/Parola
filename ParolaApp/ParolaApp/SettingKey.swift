@@ -256,7 +256,7 @@ extension SettingKey {
 
         case .watchedFolders: .owner(.pane(.watchedFolders), survives: true)
 
-        case .meetingDetectorEnabled: .bool(true, .pane(.recordMeetings)) { model, value in
+        case .meetingDetectorEnabled: .bool(AppVariant.current == .standard, .pane(.recordMeetings)) { model, value in
             model.defaults.set(try value.settingBool(), for: .meetingDetectorEnabled)
             if model.activeSideEffects.contains(.meetingDetector) { model.meetingDetector.reloadFromDefaults() }
         }

@@ -21,7 +21,7 @@ extension APIKeyStore {
 public actor KeychainAPIKeyStore: APIKeyStore {
     private let service: String
 
-    public init(service: String = "app.parola.cloudllm") {
+    public init(service: String = AppVariant.current.keychainService("app.parola.cloudllm")) {
         self.service = service
     }
 

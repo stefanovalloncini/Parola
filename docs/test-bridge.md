@@ -14,6 +14,8 @@ A setting-gated local IPC that lets the `parola-mcp` server drive a running Paro
 | Discovery record | `~/Library/Caches/Parola/bridge.json` | port, token, pid, startedAt, serverVersion |
 | Wire-up | `.mcp.json` at repo root | committed |
 
+Parola Dev, the `Dev` build configuration (bundle id `app.parola.ParolaApp.dev`, bridge on by default), keeps its discovery files, audit log and screenshots in `~/Library/Caches/Parola Dev/` instead, next to its own Application Support folder, defaults domain, keychain services and `parola-dev://` scheme. `parola-mcp` reads `~/Library/Caches/Parola/` only, so it drives Parola, not Parola Dev.
+
 ## How it talks
 
 The bridge listens on TCP loopback. On startup it asks the kernel for any free port, writes that port to `~/Library/Caches/Parola/bridge.port`, and starts accepting connections.

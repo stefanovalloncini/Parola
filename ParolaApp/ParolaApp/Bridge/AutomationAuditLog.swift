@@ -29,7 +29,7 @@ actor AutomationAuditLog {
             let caches = (try? FileManager.default.url(
                 for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
             )) ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches")
-            resolved = caches.appendingPathComponent("Parola", isDirectory: true)
+            resolved = caches.appendingPathComponent(AppVariant.current.name, isDirectory: true)
         }
         self.directory = resolved
         self.retentionDays = retentionDays

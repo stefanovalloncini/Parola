@@ -25,7 +25,7 @@ public actor KeychainSecretStore: SecretStore {
 
     private let service: String
 
-    public init(service: String = "app.parola.delivery") {
+    public init(service: String = AppVariant.current.keychainService("app.parola.delivery")) {
         self.service = service
     }
 

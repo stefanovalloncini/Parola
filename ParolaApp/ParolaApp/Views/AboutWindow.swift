@@ -38,7 +38,7 @@ struct AboutInfoView: View {
                     .interpolation(.high)
                     .frame(width: iconSize, height: iconSize)
                     .accessibilityHidden(true)
-                Text(verbatim: "Parola")
+                Text(verbatim: AppVariant.current.name)
                     .font(DS.Font.display)
                     .tracking(DS.Tracking.display)
                     .accessibilityAddTraits(.isHeader)

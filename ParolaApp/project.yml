@@ -6,8 +6,22 @@ options:
     macOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+configs:
+  Debug: debug
+  Dev: debug
+  Release: release
 settings:
+  configs:
+    Dev:
+      PAROLA_VARIANT: dev
+      PAROLA_APP_NAME: Parola Dev
+      PAROLA_URL_SCHEME: parola-dev
+      PAROLA_QUICKLOOK_TYPE: app.parola.dev.document
   base:
+    PAROLA_VARIANT: standard
+    PAROLA_APP_NAME: Parola
+    PAROLA_URL_SCHEME: parola
+    PAROLA_QUICKLOOK_TYPE: app.parola.document
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "26.0"
     ARCHS: arm64
@@ -41,9 +55,10 @@ targets:
     info:
       path: ParolaApp/Info.plist
       properties:
-        CFBundleName: Parola
-        CFBundleDisplayName: Parola
-        CFBundleIdentifier: app.parola.ParolaApp
+        CFBundleName: $(PAROLA_APP_NAME)
+        CFBundleDisplayName: $(PAROLA_APP_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        ParolaVariant: $(PAROLA_VARIANT)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHumanReadableCopyright: © 2026 Stefano Valloncini
@@ -142,7 +157,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: app.parola.url
             CFBundleURLSchemes:
-              - parola
+              - $(PAROLA_URL_SCHEME)
     entitlements:
       path: ParolaApp/Parola.entitlements
       properties:
@@ -154,6 +169,20 @@ targets:
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: ParolaApp/Bridge/ObjCExceptionCatcher.h
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-Dev
+    postBuildScripts:
+      - name: Keep Parola Dev off Parola's document types and services
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: |
+          [ "$PAROLA_VARIANT" = dev ] || exit 0
+          for key in NSServices CFBundleDocumentTypes UTExportedTypeDeclarations UTImportedTypeDeclarations; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          done
     dependencies:
       - package: ParolaCore
         product: ParolaCore
@@ -182,13 +211,16 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ParolaPreviewProvider
           NSExtensionAttributes:
             QLSupportedContentTypes:
-              - app.parola.document
+              - $(PAROLA_QUICKLOOK_TYPE)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.QuickLook
         PRODUCT_NAME: ParolaQuickLook
         PRODUCT_MODULE_NAME: ParolaQuickLook
         CODE_SIGN_ENTITLEMENTS: ParolaQuickLook/ParolaQuickLook.entitlements
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.QuickLook
     dependencies:
       - package: ParolaCore
         product: ParolaCore

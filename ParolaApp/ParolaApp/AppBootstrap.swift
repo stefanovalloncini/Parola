@@ -82,7 +82,7 @@ struct AppBootstrap: @unchecked Sendable {
 
     static let normal: AppBootstrap = AppBootstrap(
         mode: .normal,
-        sideEffects: BootstrapSideEffect.all,
+        sideEffects: AppVariant.current == .dev ? BootstrapSideEffect.dev : BootstrapSideEffect.all,
         filePicker: SystemFilePicker()
     )
 

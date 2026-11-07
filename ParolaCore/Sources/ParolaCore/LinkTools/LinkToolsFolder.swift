@@ -56,7 +56,7 @@ public struct LinkToolsFolder: Sendable, Equatable {
     }
 
     public static var standard: LinkToolsFolder {
-        LinkToolsFolder(root: URL.applicationSupportDirectory.appending(path: "Parola/Tools", directoryHint: .isDirectory))
+        LinkToolsFolder(root: AppVariant.current.applicationSupport.appending(path: "Tools", directoryHint: .isDirectory))
     }
 
     /// What an install swaps as one piece: Deno's file, or yt-dlp's folder.

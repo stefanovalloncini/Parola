@@ -2,7 +2,7 @@ import Foundation
 
 actor VoicePrintStore {
     static var defaultStorageURL: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/VoicePrints.json")
+        AppVariant.current.applicationSupport.appending(path: "VoicePrints.json")
     }
 
     private let storageURL: URL

@@ -161,7 +161,7 @@ public struct DeliveryQueueStore: Sendable {
     }
 
     public static var defaultDirectory: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/Delivery", directoryHint: .isDirectory)
+        AppVariant.current.applicationSupport.appending(path: "Delivery", directoryHint: .isDirectory)
     }
 
     public var queueURL: URL { directory.appendingPathComponent("queue.json") }

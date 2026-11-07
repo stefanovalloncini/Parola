@@ -9,7 +9,7 @@ public final class DiagnosticsBootstrap: Sendable {
         let caches = (try? FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )) ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches")
-        return caches.appendingPathComponent("Parola/diagnostics", isDirectory: true)
+        return caches.appendingPathComponent(AppVariant.current.name, isDirectory: true).appendingPathComponent("diagnostics", isDirectory: true)
     }
 
     /// The file sink's floor. `PAROLA_LOG_LEVEL=debug` sends debug records to the file too.

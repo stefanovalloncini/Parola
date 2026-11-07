@@ -94,7 +94,7 @@ public actor LibraryStore {
     }
 
     public static var defaultLibraryURL: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/Library", directoryHint: .isDirectory)
+        AppVariant.current.applicationSupport.appending(path: "Library", directoryHint: .isDirectory)
     }
 
     public nonisolated let libraryURL: URL

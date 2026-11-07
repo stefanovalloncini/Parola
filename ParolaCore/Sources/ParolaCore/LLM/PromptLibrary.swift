@@ -2,7 +2,7 @@ import Foundation
 
 public actor PromptLibrary {
     public static var defaultStorageURL: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/Prompts.json")
+        AppVariant.current.applicationSupport.appending(path: "Prompts.json")
     }
 
     public struct OutdatedBuiltIn: Sendable, Hashable {

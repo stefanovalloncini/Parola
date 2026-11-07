@@ -350,7 +350,7 @@ final class MenuBarController: NSObject {
         button.imagePosition = app == nil ? .imageOnly : .imageLeading
         button.imageHugsTitle = true
         button.attributedTitle = app == nil ? NSAttributedString() : Self.meetingCue()
-        button.setAccessibilityLabel("Parola")
+        button.setAccessibilityLabel(AppVariant.current.name)
         button.setAccessibilityValue(app.map(Self.meetingCueSpokenValue))
         cuedMeetingApp = app
     }

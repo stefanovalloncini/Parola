@@ -1261,7 +1261,7 @@ final class AppModel {
     /// A `--library` override keeps the watchers' baselines next to that library, like the delivery queue.
     var watchedFoldersDirectory: URL {
         library.libraryURL == LibraryStore.defaultLibraryURL
-            ? URL.applicationSupportDirectory.appending(path: "Parola/Watched Folders", directoryHint: .isDirectory)
+            ? AppVariant.current.applicationSupport.appending(path: "Watched Folders", directoryHint: .isDirectory)
             : library.libraryURL.appendingPathComponent("Watched Folders", isDirectory: true)
     }
 

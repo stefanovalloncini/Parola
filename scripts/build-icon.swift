@@ -6,6 +6,8 @@ import Foundation
 //
 // `--full-bleed <file.png>` renders one opaque 1024 px square with no inset, the source an iOS AppIcon takes.
 //
+// `--dev` renders Parola Dev's icon set, AppIcon-Dev, on a rust background so it can't be taken for Parola.
+//
 // The PNGs are committed. Without --force, the script refuses to overwrite them — a stray run
 // would otherwise silently change the brand icon.
 //
@@ -15,16 +17,20 @@ import Foundation
 
 @main
 struct BuildIcon {
-    static let outDir = URL(fileURLWithPath: "ParolaApp/ParolaApp/Resources/Assets.xcassets/AppIcon.appiconset")
+    static let dev = CommandLine.arguments.contains("--dev")
+    static let outDir = URL(
+        fileURLWithPath: "ParolaApp/ParolaApp/Resources/Assets.xcassets/\(dev ? "AppIcon-Dev" : "AppIcon").appiconset"
+    )
 
     static func main() throws {
         let args = CommandLine.arguments
 
         if args.contains("--help") || args.contains("-h") {
             print("""
-            Usage: scripts/build-icon.sh [--force]
+            Usage: scripts/build-icon.sh [--dev] [--force]
                    scripts/build-icon.sh --full-bleed <file.png>
 
+              --dev                   Write Parola Dev's AppIcon-Dev.appiconset instead.
               --force, -f             Overwrite committed AppIcon.appiconset PNGs.
               --full-bleed <file>     Write one opaque 1024 px square with no inset, for an iOS AppIcon.
 
@@ -68,9 +74,9 @@ struct BuildIcon {
     static func writePNG(at url: URL, pixels: Int, fullBleed: Bool = false) throws {
         guard let image = AppIconArtwork.cgImage(
             pixels: pixels,
-            background: AppIconArtwork.brandBackground,
+            background: dev ? NSColor(srgbRed: 0.74, green: 0.30, blue: 0.22, alpha: 1) : AppIconArtwork.brandBackground,
             foreground: AppIconArtwork.brandForeground,
-            nib: AppIconArtwork.brandNib,
+            nib: dev ? NSColor(srgbRed: 0.18, green: 0.18, blue: 0.20, alpha: 1) : AppIconArtwork.brandNib,
             fullBleed: fullBleed
         ) else {
             throw NSError(domain: "build-icon", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not render \(pixels)px"])

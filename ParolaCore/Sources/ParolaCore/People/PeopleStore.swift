@@ -2,7 +2,7 @@ import Foundation
 
 public actor PeopleStore {
     public static var defaultStorageURL: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/People.json")
+        AppVariant.current.applicationSupport.appending(path: "People.json")
     }
 
     /// How many colours a person can take. Matches the app's speaker palette.

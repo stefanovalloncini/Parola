@@ -24,7 +24,7 @@ func handleParolaOpen(_ url: URL, model: AppModel) {
         model.collectOpenedFile(url)
         return
     }
-    guard url.scheme?.lowercased() == "parola" else { return }
+    guard url.scheme?.lowercased() == AppVariant.current.urlScheme else { return }
     let host = parolaLinkHost(url)
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
         .queryItems?

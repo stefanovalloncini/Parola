@@ -40,4 +40,7 @@ enum BootstrapSideEffect: Sendable, Hashable {
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]
+
+    /// Parola Dev runs beside Parola, so it never checks for updates or adds its takes to Spotlight.
+    static let dev: Set<BootstrapSideEffect> = all.subtracting([.sparkle, .spotlight])
 }

@@ -12,7 +12,7 @@ public struct CrashReportStore: Sendable {
     public static let defaultLimit = 5
 
     public static var defaultDirectory: URL {
-        URL.applicationSupportDirectory.appending(path: "Parola/CrashReports", directoryHint: .isDirectory)
+        AppVariant.current.applicationSupport.appending(path: "CrashReports", directoryHint: .isDirectory)
     }
 
     private let directory: URL

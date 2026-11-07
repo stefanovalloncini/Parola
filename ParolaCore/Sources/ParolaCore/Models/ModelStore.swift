@@ -114,7 +114,7 @@ public final class ModelStore: Sendable {
         FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first!
-            .appendingPathComponent("Parola", isDirectory: true)
+            .appendingPathComponent(AppVariant.current.name, isDirectory: true)
             .appendingPathComponent("models-path.txt", isDirectory: false)
     }
 
@@ -156,7 +156,7 @@ public final class ModelStore: Sendable {
         FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first!
-            .appendingPathComponent("Parola", isDirectory: true)
+            .appendingPathComponent(AppVariant.current.name, isDirectory: true)
             .appendingPathComponent("Models", isDirectory: true)
     }
 

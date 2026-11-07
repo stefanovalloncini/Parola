@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Parola</string>
+	<string>$(PAROLA_APP_NAME)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -75,11 +75,11 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>app.parola.ParolaApp</string>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Parola</string>
+	<string>$(PAROLA_APP_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -91,7 +91,7 @@
 			<string>app.parola.url</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>parola</string>
+				<string>$(PAROLA_URL_SCHEME)</string>
 			</array>
 		</dict>
 	</array>
@@ -157,6 +157,8 @@
 	<string>Parola uses Apple Speech to transcribe audio locally when you pick the Apple Speech engine.</string>
 	<key>NSSystemAudioCaptureUsageDescription</key>
 	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
+	<key>ParolaVariant</key>
+	<string>$(PAROLA_VARIANT)</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>

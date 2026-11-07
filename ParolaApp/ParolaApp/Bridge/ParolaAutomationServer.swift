@@ -55,7 +55,7 @@ final class ParolaAutomationServer {
             let caches = try FileManager.default.url(
                 for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
             )
-            dir = caches.appendingPathComponent("Parola", isDirectory: true)
+            dir = caches.appendingPathComponent(AppVariant.current.name, isDirectory: true)
         }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         self.portFileURL = dir.appendingPathComponent("bridge.port")
@@ -481,7 +481,7 @@ final class ParolaAutomationServer {
         let caches = try FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
-        let dir = caches.appendingPathComponent("Parola/Screenshots", isDirectory: true)
+        let dir = caches.appendingPathComponent(AppVariant.current.name, isDirectory: true).appendingPathComponent("Screenshots", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         guard let requested else {
             let name = "screenshot-\(Int(Date().timeIntervalSince1970)).png"
