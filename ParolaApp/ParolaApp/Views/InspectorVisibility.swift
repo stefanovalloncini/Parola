@@ -67,6 +67,13 @@ enum QueueInspectorVisibility {
 }
 
 extension AppModel {
+    /// Whether a frame in the main window's coordinates ends inside it. While an inspector column slides in or out, the pages
+    /// beside it are laid out up to its width past the window's edge, and that width would read as a wide window.
+    func fitsMainWindow(_ frame: CGRect) -> Bool {
+        guard let content = mainWindow?.contentView else { return true }
+        return frame.maxX <= content.bounds.width + 0.5
+    }
+
     var infoColumnShown: Bool {
         route == .transcript && transcriptToolbarShows && transcriptInspectorShown
     }

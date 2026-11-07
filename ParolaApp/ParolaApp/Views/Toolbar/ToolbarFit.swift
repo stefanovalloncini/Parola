@@ -316,7 +316,8 @@ struct ToolbarFitProbe: View {
         let current = fit.tier
         let columnWidth = key.columnShown ? MainWindowLayout.inspectorWidth : 0
         Color.clear
-            .onGeometryChange(for: ToolbarFitReading.self) { proxy in
+            .onGeometryChange(for: ToolbarFitReading?.self) { proxy in
+                guard model.fitsMainWindow(proxy.frame(in: .global)) else { return nil }
                 let width = proxy.size.width - columnWidth
                 let tier = table?.resolve(width: width, from: current) ?? current
                 return ToolbarFitReading(
@@ -324,8 +325,8 @@ struct ToolbarFitProbe: View {
                     titleFits: table?.titleFits(width: width, tier: tier) ?? false,
                     spare: table?.spare(width: width, tier: tier) ?? 0
                 )
-            } action: {
-                fit.apply($0, holding: LiveResize.isActive)
+            } action: { reading in
+                if let reading { fit.apply(reading, holding: LiveResize.isActive) }
             }
             .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
