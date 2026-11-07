@@ -311,6 +311,12 @@ struct ToolbarFitReading: Equatable {
     var spare: CGFloat
 }
 
+/// A reading with the frame it came from, so the main actor can drop frames laid out past the window mid-slide.
+struct ToolbarFitSample: Equatable {
+    var reading: ToolbarFitReading
+    var frame: CGRect
+}
+
 /// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes, and while a window is dragged to size only folds land before the drag ends.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
@@ -323,17 +329,19 @@ struct ToolbarFitProbe: View {
         let current = fit.tier
         let columnWidth = key.columnShown ? MainWindowLayout.inspectorWidth : 0
         Color.clear
-            .onGeometryChange(for: ToolbarFitReading?.self) { proxy in
-                guard model.fitsMainWindow(proxy.frame(in: .global)) else { return nil }
+            .onGeometryChange(for: ToolbarFitSample.self) { proxy in
                 let width = proxy.size.width - columnWidth
                 let tier = table?.resolve(width: width, from: current) ?? current
-                return ToolbarFitReading(
-                    tier: tier,
-                    titleFits: table?.titleFits(width: width, tier: tier) ?? false,
-                    spare: table?.spare(width: width, tier: tier) ?? 0
+                return ToolbarFitSample(
+                    reading: ToolbarFitReading(
+                        tier: tier,
+                        titleFits: table?.titleFits(width: width, tier: tier) ?? false,
+                        spare: table?.spare(width: width, tier: tier) ?? 0
+                    ),
+                    frame: proxy.frame(in: .global)
                 )
-            } action: { reading in
-                if let reading { fit.apply(reading, holding: LiveResize.isActive) }
+            } action: { sample in
+                if model.fitsMainWindow(sample.frame) { fit.apply(sample.reading, holding: LiveResize.isActive) }
             }
             .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
