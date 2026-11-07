@@ -14,6 +14,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     case iconPicker
     case iconRecord
     case readFolded
+    case menuPicker
 
     static func < (lhs: ToolbarFit, rhs: ToolbarFit) -> Bool { lhs.rawValue < rhs.rawValue }
 
@@ -34,6 +35,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     var iconPicker: Bool { self >= .iconPicker }
     var iconRecord: Bool { self >= .iconRecord }
     var foldsReadAloud: Bool { self >= .readFolded }
+    var menuPicker: Bool { self >= .menuPicker }
     var showsMeter: Bool { self < .noMeter }
 }
 
@@ -126,6 +128,7 @@ enum ToolbarItemWidth {
     static let segmentPadding: CGFloat = 21
     static let segmentedFrame: CGFloat = 1
     static let iconSegment: CGFloat = 44
+    static let menuPicker: CGFloat = 46
     static let recordChrome: CGFloat = 72
     static let recordChevron: CGFloat = 16
     static let iconRecord: CGFloat = 62
@@ -138,7 +141,7 @@ enum ToolbarItemWidth {
     static let capsulePaused: CGFloat = 191
     static let leadingChrome: CGFloat = 132
     static let searchSpare: CGFloat = 125
-    static let columnCredit: CGFloat = 56
+    static let columnCredit: CGFloat = 8
 }
 
 /// The detail-column width each tier needs, and the rule that turns a width into a tier.
@@ -177,7 +180,11 @@ struct ToolbarFitTable: Equatable, Sendable {
         if !key.paneTitles.isEmpty {
             let segments = CGFloat(key.paneTitles.count)
             let widest = (key.paneTitles.map(textWidth).max() ?? 0).rounded(.up)
-            total += W.segmentedFrame + segments * (tier.iconPicker ? W.iconSegment : widest + W.segmentPadding)
+            if tier.menuPicker {
+                total += W.menuPicker
+            } else {
+                total += W.segmentedFrame + segments * (tier.iconPicker ? W.iconSegment : widest + W.segmentPadding)
+            }
         }
         var readButton = key.readButtonDrawn
         if case .active(_, true) = key.reading { readButton = false }

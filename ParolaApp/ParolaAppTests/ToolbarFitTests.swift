@@ -31,7 +31,7 @@ struct ToolbarFitTests {
     @Test("each fold asks for less width than the one before, from the minimal reading down", arguments: [FitFixtures.english, FitFixtures.italian])
     func foldOrder(key: ToolbarFitKey) {
         let table = Self.table(key)
-        let folds: [ToolbarFit] = [.minimalReading, .noNew, .more, .moreWithFormat, .iconPicker, .iconRecord, .readFolded]
+        let folds: [ToolbarFit] = [.minimalReading, .noNew, .more, .moreWithFormat, .iconPicker, .iconRecord, .readFolded, .menuPicker]
         for (richer, poorer) in zip(folds, folds.dropFirst()) {
             #expect(table.threshold(poorer) < table.threshold(richer), "\(poorer) needs \(table.threshold(poorer)), \(richer) needs \(table.threshold(richer))")
         }
@@ -66,7 +66,7 @@ struct ToolbarFitTests {
             #expect(landed == ToolbarFit.allCases.first { table.threshold($0) <= table.threshold(tier) })
         }
         #expect(table.resolve(width: 2400, from: .iconRecord) == .full)
-        #expect(table.resolve(width: 100, from: .full) == .readFolded)
+        #expect(table.resolve(width: 100, from: .full) == .menuPicker)
     }
 
     @Test("a tier is left only when the width clears its boundary by the margin, and a narrower one is taken at once")
@@ -162,6 +162,7 @@ struct ToolbarFitTests {
         #expect(!ToolbarFit.moreWithFormat.iconPicker && ToolbarFit.iconPicker.iconPicker)
         #expect(!ToolbarFit.iconPicker.iconRecord && ToolbarFit.iconRecord.iconRecord)
         #expect(!ToolbarFit.iconRecord.foldsReadAloud && ToolbarFit.readFolded.foldsReadAloud)
+        #expect(!ToolbarFit.readFolded.menuPicker && ToolbarFit.menuPicker.menuPicker && ToolbarFit.menuPicker.iconPicker)
     }
 
     @Test("a reading of the shown entry takes the read button's place, so it asks for less than both together", arguments: [FitFixtures.english, FitFixtures.italian])

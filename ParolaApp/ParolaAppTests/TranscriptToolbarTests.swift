@@ -330,6 +330,49 @@ struct TranscriptToolbarTests {
         }
     }
 
+    @Test(
+        "at the narrowest window with the sidebar shown, a column opened from the toolbar leaves every toolbar item before its divider",
+        arguments: ["idle", "reading"]
+    )
+    func forcedOpenColumnLeavesTheDividerClear(state: String) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            if state == "reading" {
+                model.readAloud.mockVoice?.install(msPerUnit: 60_000, failAtUnit: nil)
+                await model.readAloud(ReadAloudRequest(kind: .transcript))
+                let reading = await waitUntil { model.readAloud.state == .reading }
+                try #require(reading)
+            }
+            let hosted = HostedWindow(
+                ContentView().environment(model),
+                width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight, toolbar: true, fullSizeContent: true
+            )
+            defer { hosted.close() }
+            let drawn = await waitUntil { element(Self.inspector, in: hosted) != nil }
+            try #require(drawn)
+            #expect(model.mainSidebar.visibility != .detailOnly)
+            #expect(!model.transcriptInspectorShown)
+
+            #expect(HostedAccessibility.press(endingWith: Self.inspector, in: hosted.window))
+            let shown = await waitUntil { hasInspectorColumn(hosted.host) && model.infoColumnShown }
+            try #require(shown)
+            for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+            let divider = hosted.window.frame.maxX - MainWindowLayout.inspectorWidth
+            let clear = await waitUntil {
+                hosted.host.layoutSubtreeIfNeeded()
+                return model.infoColumnShown && Self.crossing(divider, in: hosted.window).isEmpty
+            }
+            #expect(clear, "over the divider at \(divider): \(Self.crossing(divider, in: hosted.window)), tier \(model.toolbarFit.tier)")
+            await model.stopReading()
+        }
+    }
+
+    private static func crossing(_ divider: CGFloat, in window: NSWindow) -> [String] {
+        HostedAccessibility.elements(in: window)
+            .filter { ($0.identifier?.contains("Toolbar.") ?? false) && $0.frame.minX < divider && $0.frame.maxX > divider }
+            .map { "\($0.identifier ?? "?") \(Int($0.frame.minX))–\(Int($0.frame.maxX))" }
+    }
+
     @Test("at the narrowest window, View ▸ Show Inspector brings a hidden inspector back and the toolbar toggle follows")
     func viewMenuTogglesTheInspectorAtTheMinimumWidth() async {
         await withIsolatedDefaults { defaults in

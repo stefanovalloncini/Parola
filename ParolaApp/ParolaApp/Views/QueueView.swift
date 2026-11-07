@@ -43,15 +43,18 @@ struct QueueView: View {
         .background(DS.Palette.page)
         .headerBandPage()
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                CompactPageTitle(
-                    title: String(localized: "Queue"),
-                    count: QueueCount.count(for: model.batchBuckets.allRows).nonZero,
-                    isShown: $titleInToolbar,
-                    hidden: false
-                )
+            // A centred title beside the export column's separator pushes Record, + and the toggle over the column.
+            if !inspectorShown {
+                ToolbarItem(placement: .principal) {
+                    CompactPageTitle(
+                        title: String(localized: "Queue"),
+                        count: QueueCount.count(for: model.batchBuckets.allRows).nonZero,
+                        isShown: $titleInToolbar,
+                        hidden: false
+                    )
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
-            .sharedBackgroundVisibility(.hidden)
         }
         .toolbarSearch(text: $searchText, for: .queue)
         .background(QueueListMenusPublisher(sort: $sortOption))

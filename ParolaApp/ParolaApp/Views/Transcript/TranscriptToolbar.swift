@@ -12,7 +12,11 @@ struct TranscriptLeadingItems: ToolbarContent {
         }
         if model.features.isEnabled(.ai) {
             ToolbarItem {
-                TranscriptPanePicker(iconOnly: model.toolbarFit.tier.iconPicker)
+                if model.toolbarFit.tier.menuPicker {
+                    TranscriptPaneMenu()
+                } else {
+                    TranscriptPanePicker(iconOnly: model.toolbarFit.tier.iconPicker)
+                }
             }
         }
     }
@@ -169,6 +173,29 @@ struct TranscriptPanePicker: View {
         case .summary: return String(localized: "Summary")
         case .chat: return String(localized: "Chat")
         }
+    }
+}
+
+/// The pane switch as one button showing the current pane, for the narrowest toolbar.
+struct TranscriptPaneMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let current = model.transcriptPaneMode
+        Menu {
+            Picker("View", selection: Binding(get: { model.transcriptPaneMode }, set: { model.setTranscriptPaneMode($0) })) {
+                ForEach(AppModel.TranscriptPaneMode.allCases.filter { model.canShow($0) }, id: \.self) { mode in
+                    Label(TranscriptPanePicker.label(mode), systemImage: TranscriptPanePicker.symbol(mode)).tag(mode)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .menuIcons()
+        } label: {
+            Label(TranscriptPanePicker.label(current), systemImage: TranscriptPanePicker.symbol(current))
+        }
+        .help("Switch between Transcript, Summary and Chat")
+        .axLeaf("Toolbar.Transcript.Picker.PaneMode")
     }
 }
 
