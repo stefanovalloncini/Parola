@@ -199,7 +199,9 @@ struct ParolaApp: App {
                 .tint(DS.Color.accent)
                 .environment(model)
                 .preferredColorScheme(model.preferredColorScheme)
+                .windowMinimizeBehavior(.disabled)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .commandsRemoved()
