@@ -78,6 +78,7 @@ public enum LogField: String, Sendable, CaseIterable, Comparable {
     case cancelled
     case completed
     case count
+    case device
     case elapsed
     case energy
     case engine
@@ -93,6 +94,7 @@ public enum LogField: String, Sendable, CaseIterable, Comparable {
     case model
     case offset
     case rotations
+    case running
     case stage
 
     public static func < (lhs: LogField, rhs: LogField) -> Bool {

@@ -36,6 +36,8 @@ public actor MicAudioSource: LiveAudioSource {
     private var stopping = false
     private var ended = false
     private var restarting = false
+    /// The device and format the engine the capture owns opened on, so a configuration change can be checked against them.
+    private var openedSignature: MicInputSignature?
     /// Counts starts, so a restart that answers after its session was stopped and another started is not adopted into it.
     private var generation = 0
     private var observer: (any NSObjectProtocol)?
@@ -251,6 +253,7 @@ public actor MicAudioSource: LiveAudioSource {
     /// The engine a start or a restart brought up becomes the capture's; counting for its first buffer starts now.
     private func adopt(_ opened: OpenedInput) {
         engine = opened.engine
+        openedSignature = opened.signature
         session?.converter = opened.converter
         inputName = opened.name
         observe(opened.engine)
@@ -258,7 +261,10 @@ public actor MicAudioSource: LiveAudioSource {
         quietTicks = 0
         waitingTicks = 0
         lastPulse = pulse.beats
-        ParolaLog.notice(.audioCapture, "the microphone is open", [.count: .int(opened.channels), .format: .int(opened.rate)])
+        ParolaLog.notice(
+            .audioCapture, "the microphone is open",
+            [.device: .int(Int(opened.signature.deviceID ?? 0)), .count: .int(opened.channels), .format: .int(opened.rate)]
+        )
     }
 
     /// Runs `openInput` on the engine queue after tearing `old` down there, and gives up after the restart limit; a build that
@@ -346,7 +352,8 @@ public actor MicAudioSource: LiveAudioSource {
             fresh.removeTap()
             throw MicrophoneUnavailable(.didNotStart)
         }
-        return OpenedInput(
+        let signature = fresh.signature
+        return OpenedInput(signature: signature,
             engine: fresh, converter: converter, name: namesInput ? hardware.inputName(deviceUID) : nil, gate: gate,
             channels: Int(tapFormat.channelCount), rate: Int(tapFormat.sampleRate)
         )
@@ -379,8 +386,25 @@ public actor MicAudioSource: LiveAudioSource {
         }
     }
 
+    /// An engine posts a change for its own start, and for things that leave its input as it was: those restart nothing. Only a
+    /// change of device, sample rate or channel count, or an engine that stopped after it was hearing, brings a restart.
     private func settled() async {
         settling = nil
+        guard let engine, let opened = openedSignature else {
+            await recover(.inputChanged)
+            return
+        }
+        let now = engine.signature
+        let running = engine.isRunning
+        let fields: [LogField: LogValue] = [
+            .device: .int(Int(now.deviceID ?? 0)), .count: .int(Int(now.channels)), .format: .int(Int(now.sampleRate)),
+            .running: .flag(running),
+        ]
+        if now == opened, running || awaitingFirstBuffer {
+            ParolaLog.notice(.audioCapture, "configuration change ignored: same input", fields)
+            return
+        }
+        ParolaLog.notice(.audioCapture, "configuration change: the input is different or stopped", fields)
         await recover(.inputChanged)
     }
 
@@ -721,8 +745,13 @@ private final class OpenedInput: @unchecked Sendable {
     let gate: TapGate
     let channels: Int
     let rate: Int
+    let signature: MicInputSignature
 
-    init(engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate, channels: Int, rate: Int) {
+    init(
+        signature: MicInputSignature, engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate,
+        channels: Int, rate: Int
+    ) {
+        self.signature = signature
         self.engine = engine
         self.converter = converter
         self.name = name
@@ -786,3 +815,4 @@ extension MicAudioSource {
     static func applyInputDevice(uid: String, to inputNode: AVAudioInputNode) throws {}
     #endif
 }
+

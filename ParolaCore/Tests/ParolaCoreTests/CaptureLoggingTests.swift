@@ -112,7 +112,9 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "audio engine failed to start", [.error: .error(error)])"#,
             #"ParolaLog.error( .audioRecording, "take cut short by a write failure", [.count: .int(writer.droppedChunks)] )"#,
             #"ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])"#,
-            #"ParolaLog.notice(.audioCapture, "the microphone is open", [.count: .int(opened.channels), .format: .int(opened.rate)])"#,
+            #"ParolaLog.notice( .audioCapture, "the microphone is open", [.device: .int(Int(opened.signature.deviceID ?? 0)), .count: .int(opened.channels), .format: .int(opened.rate)] )"#,
+            #"ParolaLog.notice(.audioCapture, "configuration change ignored: same input", fields)"#,
+            #"ParolaLog.notice(.audioCapture, "configuration change: the input is different or stopped", fields)"#,
             #"ParolaLog.notice(.audioCapture, "the microphone's input changed")"#,
             #"ParolaLog.notice(.audioCapture, "the microphone sent no first buffer in time")"#,
             #"ParolaLog.notice(.audioCapture, "the microphone stopped sending buffers")"#,
@@ -126,7 +128,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "the microphone gave up after restarts that failed", [.error: .error(error), .attempt: .int(restartsWithoutAudio)])"#,
             #"ParolaLog.error(.audioCapture, "the microphone stopped sending audio")"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 20)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 22)
     }
 
     @Test("the system audio source logs availability, start and cut-short failures, and a capture that stops on its own")

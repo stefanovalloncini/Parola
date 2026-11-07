@@ -143,10 +143,20 @@ enum MicInputCheck {
     }
 }
 
+/// What an engine's input is: the device under it and the hardware format. A configuration change that leaves all three as
+/// they were changed nothing a capture needs to restart for.
+struct MicInputSignature: Equatable, Sendable {
+    var deviceID: UInt32?
+    var sampleRate: Double
+    var channels: UInt32
+}
+
 /// The input side of an audio engine, as a microphone capture drives it; tests stand in for the hardware.
 protocol MicInputEngine: AnyObject {
     /// The tap bus's own format, once the device is chosen.
     var tapFormat: AVAudioFormat { get }
+    /// The device and hardware format the input is on now.
+    var signature: MicInputSignature { get }
     var isRunning: Bool { get }
     /// The object the engine posts `AVAudioEngineConfigurationChange` from.
     var changeObject: AnyObject { get }
@@ -195,6 +205,23 @@ final class AudioEngineInput: MicInputEngine {
 
     var tapFormat: AVAudioFormat { engine.inputNode.outputFormat(forBus: 0) }
     var isRunning: Bool { engine.isRunning }
+
+    var signature: MicInputSignature {
+        let hardware = engine.inputNode.inputFormat(forBus: 0)
+        return MicInputSignature(deviceID: currentDevice, sampleRate: hardware.sampleRate, channels: hardware.channelCount)
+    }
+
+    private var currentDevice: UInt32? {
+        #if canImport(CoreAudio) && os(macOS)
+        guard let unit = engine.inputNode.audioUnit else { return nil }
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, &size)
+        return status == noErr ? device : nil
+        #else
+        return nil
+        #endif
+    }
     var changeObject: AnyObject { engine }
 
     func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {

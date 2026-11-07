@@ -23,6 +23,21 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
 
     var isRunning: Bool { lock.withLock { running } }
     var tapCount: Int { lock.withLock { taps } }
+    private var inputSignature: MicInputSignature?
+    var signature: MicInputSignature {
+        lock.withLock { inputSignature }
+            ?? MicInputSignature(deviceID: 41, sampleRate: tapFormat.sampleRate, channels: tapFormat.channelCount)
+    }
+
+    /// The input moves to another device or hardware format, as an aggregate being torn down or a rate change does.
+    func move(to signature: MicInputSignature) {
+        lock.withLock { inputSignature = signature }
+    }
+
+    /// Stops by itself, as an engine does when its hardware changes under it.
+    func stopByItself() {
+        lock.withLock { running = false }
+    }
     var hasTap: Bool { lock.withLock { block != nil } }
 
     func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {
@@ -295,6 +310,7 @@ struct MicCaptureWatchTests {
         for _ in 0..<3 { first.deliver(first.tone()) }
         await look(clock)
 
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await drive(clock, "the restart on the new input") { hardware.engines.count == 2 }
         await drive(clock, feed: { hardware.latest?.deliver(hardware.latest!.tone()) }, "the note") { !reports.notes.value.isEmpty }
@@ -308,6 +324,63 @@ struct MicCaptureWatchTests {
         #expect(url == file)
         #expect(try frames(in: file) >= 9_000, "both inputs' audio is in the take's one file, the 24 kHz one converted to 16 kHz")
         #expect(reports.ends.value == 0)
+    }
+
+    @Test("a configuration change that leaves the input as it was restarts nothing, before or after the first buffer", .timeLimit(.minutes(1)))
+    func changeWithNothingDifferentIsIgnored() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        try await mic.start()
+        let engine = try #require(hardware.latest)
+
+        // As the engine posts about its own start, before any buffer.
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine.changeObject)
+        await clock.waitForSleeper(count: 2)
+        clock.advance(by: MicWatch(clock: clock).settle)
+        for _ in 0..<3 {
+            engine.deliver(engine.tone())
+            await look(clock)
+        }
+        // And again once it hears; audio keeps coming before every look, so no look can read as a stall.
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine.changeObject)
+        await clock.waitForSleeper(count: 2)
+        engine.deliver(engine.tone())
+        clock.advance(by: MicWatch(clock: clock).settle)
+        for _ in 0..<3 {
+            engine.deliver(engine.tone())
+            await look(clock)
+        }
+
+        #expect(hardware.engines.count == 1, "no restart for a change that changed nothing")
+        #expect(engine.isRunning)
+        await mic.cancel()
+    }
+
+    @Test("a configuration change to another device, another rate, or an engine that stopped restarts once each", .timeLimit(.minutes(1)))
+    func realChangesRestartOnce() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        try await mic.start()
+        let moves: [(FakeMicEngine) -> Void] = [
+            { $0.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1)) },
+            { $0.move(to: MicInputSignature(deviceID: 41, sampleRate: 44_100, channels: 1)) },
+            { $0.stopByItself() },
+        ]
+        for (index, move) in moves.enumerated() {
+            let engine = try #require(hardware.latest)
+            for _ in 0..<4 {
+                engine.deliver(engine.tone())
+                await look(clock)
+            }
+            move(engine)
+            NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine.changeObject)
+            await drive(clock, "the restart for change \(index + 1)") { hardware.engines.count == index + 2 }
+            await look(clock, 2)
+            #expect(hardware.engines.count == index + 2, "one restart, not a loop")
+        }
+        await mic.cancel()
     }
 
     @Test("an input that stops sending comes back with the gap kept as silence, and one that stays silent ends the capture once its budget is spent", .timeLimit(.minutes(1)))
@@ -348,6 +421,7 @@ struct MicCaptureWatchTests {
         let first = try #require(hardware.latest)
         await mic.setPaused(true)
 
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await clock.waitForSleeper(count: 2)
         clock.advance(by: MicWatch(clock: clock).settle)
@@ -373,6 +447,7 @@ struct MicCaptureWatchTests {
         await look(clock)
         hardware.failNextStarts(1)
 
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await drive(clock, "the retry") { hardware.engines.count == 3 && hardware.latest?.isRunning == true }
         hardware.latest?.deliver(hardware.latest!.tone())
@@ -395,6 +470,7 @@ struct MicCaptureWatchTests {
         hardware.setFormats([AVAudioFormat()])
         hardware.setHasInput(false)
 
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await drive(clock, "the end") { reports.ends.value == 1 }
         #expect(hardware.engines.count == 2, "no retries against a Mac with no microphone")
@@ -442,6 +518,7 @@ struct MicCaptureWatchTests {
         let first = try #require(opening.latest)
         first.deliver(first.tone())
         opening.hangNextStarts(1, on: gate)
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await drive(clock, "the restart to begin opening") { opening.engines.count == 2 }
 
@@ -473,6 +550,7 @@ struct MicCaptureWatchTests {
         await look(clock)
         hardware.hangNextStarts(10, on: gate)
 
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
         NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
         await drive(clock, "the restart to hang") { hardware.engines.count == 2 }
         #expect(await mic.inFlightURL() != nil, "the capture's actor still answers while its engine hangs")
@@ -519,3 +597,4 @@ struct MicDeadlineTests {
         await capture.cancelled.wait("the hung start to be cancelled once it returns")
     }
 }
+
