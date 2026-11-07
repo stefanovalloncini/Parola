@@ -115,6 +115,29 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "setInputDevice",
+                area: .settings,
+                summary: "Picks the microphone takes record from, as the Microphone pane's picker does: an input device's UID, or an empty uid for the system default. A UID CoreAudio doesn't list is INVALID_ARGS. Replies with the saved uid and the input devices CoreAudio lists.",
+                kind: .mutating,
+                args: [
+                    .init(name: "uid", kind: .string(), required: false, summary: "Input device UID; empty or absent for the system default"),
+                ],
+                handler: { args, ctx in
+                    let uid = try args.optionalString("uid") ?? ""
+                    let lookup = ctx.model.inputDevicesLookup
+                    let devices = await AppModel.askCoreAudio { lookup() }
+                    guard uid.isEmpty || devices.contains(where: { $0.uid == uid }) else {
+                        throw AutomationError.invalidArgs(field: "uid", reason: "no input device has the UID '\(uid)'")
+                    }
+                    ctx.model.inputDeviceUID = uid
+                    return .object([
+                        "uid": .string(uid),
+                        "devices": .array(devices.map { .object(["uid": .string($0.uid), "name": .string($0.name), "isDefault": .bool($0.isDefault)]) }),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "setRoute",
                 area: .settings,
                 summary: "Switches the main app route.",

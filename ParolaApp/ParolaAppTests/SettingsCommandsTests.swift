@@ -260,4 +260,30 @@ struct SettingsCommandsTests {
         }
         withExtendedLifetime(server) {}
     }
+
+    @Test("setInputDevice saves a listed microphone, the system default, and refuses a UID that isn't there")
+    func setInputDevice() async throws {
+        let (model, server, context, commands) = try makeRig()
+        model.inputDevicesLookup = {
+            [AudioInputDevice(uid: "BuiltIn", name: "MacBook Pro Microphone", isDefault: true),
+             AudioInputDevice(uid: "BlackHole2ch_UID", name: "BlackHole 2ch", isDefault: false)]
+        }
+
+        let picked = try await run(commands, "setInputDevice", ["uid": .string("BlackHole2ch_UID")], context)
+        #expect(model.inputDeviceUID == "BlackHole2ch_UID")
+        guard case .object(let reply) = picked, case .array(let devices) = reply["devices"] else {
+            Issue.record("setInputDevice should reply with the devices")
+            return
+        }
+        #expect(devices.count == 2)
+
+        await #expect(throws: AutomationError.self) {
+            _ = try await run(commands, "setInputDevice", ["uid": .string("Unplugged_UID")], context)
+        }
+        #expect(model.inputDeviceUID == "BlackHole2ch_UID")
+
+        _ = try await run(commands, "setInputDevice", ["uid": .string("")], context)
+        #expect(model.inputDeviceUID == "")
+        withExtendedLifetime(server) {}
+    }
 }
