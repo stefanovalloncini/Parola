@@ -21,6 +21,8 @@ actor MicDictationRecorder: DictationRecorder {
     private let fallbackSession: TranscriptionSession
     private let clock: any Clock<Duration>
     private let makeStreamingSession: (@Sendable (_ deviceUID: String?, _ serializer: DecodeSerializer) -> any StreamingTranscriber)?
+    /// Test seam: the microphone the streaming-off path records from; nil opens the real one, or a fixture.
+    private let makeFallbackSource: (@Sendable (_ deviceUID: String?) async -> any LiveAudioSource)?
     private let decodeSerializer = DecodeSerializer()
     private let warmFallbackModel: @Sendable (String) async -> Void
     private let chooseModel: @Sendable (_ picked: String, _ language: String?) -> DictationModelChoice
@@ -28,6 +30,7 @@ actor MicDictationRecorder: DictationRecorder {
     private let captureMute: CaptureMute?
 
     private var capturing: (id: UUID, take: MicTake)?
+    private var takeEndHandler: (@Sendable (String) -> Void)?
     private var newestReleased: UUID?
 
     init(
@@ -46,8 +49,10 @@ actor MicDictationRecorder: DictationRecorder {
         makeSerializedSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)? = nil,
         warmFallbackModel: (@Sendable (String) async -> Void)? = nil,
         chooseModel: (@Sendable (String, String?) -> DictationModelChoice)? = nil,
-        captureMute: CaptureMute? = nil
+        captureMute: CaptureMute? = nil,
+        makeFallbackSource: (@Sendable (_ deviceUID: String?) async -> any LiveAudioSource)? = nil
     ) {
+        self.makeFallbackSource = makeFallbackSource
         defaults = Settings(
             model: model, language: language, initialPrompt: initialPrompt, deviceUID: deviceUID,
             streamingEnabled: streamingEnabled, workflows: workflows
@@ -96,12 +101,14 @@ actor MicDictationRecorder: DictationRecorder {
             fallbackSession: fallbackSession,
             clock: clock,
             makeStreamingSession: makeStreamingSession,
+            makeFallbackSource: makeFallbackSource,
             decodeSerializer: decodeSerializer,
             warmFallbackModel: warmFallbackModel,
             chooseModel: chooseModel,
             onRunEnded: onRunEnded,
             captureMute: captureMute,
-            onPartial: { [weak self] text in await self?.broadcastPartial(text, from: id) }
+            onPartial: { [weak self] text in await self?.broadcastPartial(text, from: id) },
+            onEnded: { [weak self] reason in await self?.takeEnded(id, because: reason) }
         )
         capturing = (id, take)
         do {
@@ -110,6 +117,17 @@ actor MicDictationRecorder: DictationRecorder {
             if capturing?.id == id { capturing = nil }
             throw presented(error)
         }
+    }
+
+    func whenTakeEnds(_ handler: @escaping @Sendable (String) -> Void) async {
+        takeEndHandler = handler
+    }
+
+    /// Only the take still capturing tells the coordinator; one already released ends with its own stop.
+    private func takeEnded(_ id: UUID, because reason: String) {
+        guard capturing?.id == id else { return }
+        ParolaLog.notice(.dictation, "a dictation take's capture ended by itself")
+        takeEndHandler?(reason)
     }
 
     private func presented(_ error: any Error) -> any Error {
@@ -199,12 +217,14 @@ private actor MicTake {
     private let fallbackSession: TranscriptionSession
     private let clock: any Clock<Duration>
     private let makeStreamingSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)?
+    private let makeFallbackSource: (@Sendable (String?) async -> any LiveAudioSource)?
     private let decodeSerializer: DecodeSerializer
     private let warmFallbackModel: @Sendable (String) async -> Void
     private let chooseModel: @Sendable (String, String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
     private let captureMute: CaptureMute?
     private let onPartial: @Sendable (String) async -> Void
+    private let onEnded: @Sendable (String) async -> Void
 
     private var effectiveLanguage: String?
     private var effectiveModel: String?
@@ -228,12 +248,14 @@ private actor MicTake {
         fallbackSession: TranscriptionSession,
         clock: any Clock<Duration>,
         makeStreamingSession: (@Sendable (String?, DecodeSerializer) -> any StreamingTranscriber)?,
+        makeFallbackSource: (@Sendable (String?) async -> any LiveAudioSource)?,
         decodeSerializer: DecodeSerializer,
         warmFallbackModel: @escaping @Sendable (String) async -> Void,
         chooseModel: @escaping @Sendable (String, String?) -> DictationModelChoice,
         onRunEnded: (@Sendable () -> Void)?,
         captureMute: CaptureMute?,
-        onPartial: @escaping @Sendable (String) async -> Void
+        onPartial: @escaping @Sendable (String) async -> Void,
+        onEnded: @escaping @Sendable (String) async -> Void
     ) {
         self.settings = settings
         self.effectiveLanguage = settings.language
@@ -244,11 +266,13 @@ private actor MicTake {
         self.fallbackSession = fallbackSession
         self.clock = clock
         self.makeStreamingSession = makeStreamingSession
+        self.makeFallbackSource = makeFallbackSource
         self.decodeSerializer = decodeSerializer
         self.warmFallbackModel = warmFallbackModel
         self.onRunEnded = onRunEnded
         self.captureMute = captureMute
         self.onPartial = onPartial
+        self.onEnded = onEnded
     }
 
     static func options(for settings: MicDictationRecorder.Settings, language: String?) -> TranscriptionOptions {
@@ -422,8 +446,9 @@ private actor MicTake {
             if keptAudio == nil, failure != nil { keepAudio(await session.recordingAudioURL()) }
         }
         let text = combinedText().trimmingCharacters(in: .whitespacesAndNewlines)
-        // Keep whatever was confirmed before a mid-stream failure; throw only when it ate everything.
-        if let failure, text.isEmpty {
+        // Keep whatever was confirmed before a mid-stream failure; throw only when it ate everything. A microphone that went
+        // away with nothing heard lands as an empty take, which the coordinator words itself.
+        if let failure, text.isEmpty, failure != FixedFailureText.microphoneStoppedSending {
             throw ParolaError.transcriptionFailed(failure)
         }
         return text
@@ -440,6 +465,7 @@ private actor MicTake {
             await onPartial(combinedText())
         case .failed(let message):
             streamingFailure = message
+            await onEnded(message)
         case .finished(let transcript):
             finishedTranscript = transcript
         case .voiceActivity, .warning:
@@ -470,10 +496,17 @@ private actor MicTake {
             let warm = warmFallbackModel
             Task { await warm(model) }
         }
-        let mic = await LiveAudioSourceFactory.makeMicrophone(
-            deviceUID: settings.deviceUID, clock: clock, filePrefix: RecordingScratch.dictationPrefix, captureMute: captureMute
-        )
+        let mic: any LiveAudioSource
+        if let makeFallbackSource {
+            mic = await makeFallbackSource(settings.deviceUID)
+        } else {
+            mic = await LiveAudioSourceFactory.makeMicrophone(
+                deviceUID: settings.deviceUID, clock: clock, filePrefix: RecordingScratch.dictationPrefix, captureMute: captureMute
+            )
+        }
         if discardRequested { throw CancellationError() }
+        let onEnded = onEnded
+        await mic.whenCaptureEnds { Task { await onEnded(FixedFailureText.microphoneStoppedSending) } }
         try await mic.start(within: MicDeadline.start)
         if discardRequested {
             await mic.cancel()

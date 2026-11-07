@@ -5991,6 +5991,17 @@
           }
         }
       }
+    },
+    "The microphone stopped; what you said before it was inserted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono si è fermato; quello che hai detto prima è stato inserito."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

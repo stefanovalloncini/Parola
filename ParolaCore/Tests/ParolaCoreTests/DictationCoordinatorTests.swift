@@ -250,6 +250,41 @@ struct DictationCoordinatorTests {
         #expect(await inserter.inserted.isEmpty)
     }
 
+    @Test("a take whose microphone goes away mid-take finishes as a stop, inserts what was heard, and says so", .timeLimit(.minutes(1)))
+    func lostMicFinishesTheTake() async throws {
+        for (heard, line) in [("what came before", FixedFailureText.dictationMicStoppedInserted), ("", FixedFailureText.microphoneStoppedSending)] {
+            let recorder = EndingRecorder(text: heard)
+            let inserter = MockInserter()
+            let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter)
+            await coord.startMonitoring()
+            await coord.handle(.press)
+            #expect(await coord.state == .listening)
+
+            await recorder.endByItself(FixedFailureText.microphoneStoppedSending)
+
+            await pollUntil("the take to land and say why") { await coord.state == .failed(line) }
+            #expect(await recorder.stopCalls == 1)
+            #expect(await inserter.inserted.isEmpty == heard.isEmpty)
+        }
+    }
+
+    private actor EndingRecorder: DictationRecorder {
+        let text: String
+        private(set) var stopCalls = 0
+        private var ends: (@Sendable (String) -> Void)?
+
+        init(text: String) { self.text = text }
+
+        func whenTakeEnds(_ handler: @escaping @Sendable (String) -> Void) async { ends = handler }
+        func start() async throws {}
+        func stopAndTranscribe() async throws -> String {
+            stopCalls += 1
+            return text
+        }
+        func stopAndDiscard() async {}
+        func endByItself(_ reason: String) { ends?(reason) }
+    }
+
     private actor StartFailingRecorder: DictationRecorder {
         var stopCalls = 0
         func start() async throws { throw MicrophoneUnavailable(.noInput) }

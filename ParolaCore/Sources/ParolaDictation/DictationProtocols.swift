@@ -67,9 +67,14 @@ public protocol DictationRecorder: Sendable {
     /// Emits partial transcription text as the recorder receives confidence-rising guesses.
     /// May emit nothing for non-streaming backends.
     func partials() async -> AsyncStream<String>
+    /// Calls `handler` with the reason if the take in progress ends by itself, as when its microphone is gone; the coordinator
+    /// then finishes it as a stop. Set before `start`. A recorder that can't tell never calls it.
+    func whenTakeEnds(_ handler: @escaping @Sendable (String) -> Void) async
 }
 
 public extension DictationRecorder {
+    func whenTakeEnds(_ handler: @escaping @Sendable (String) -> Void) async {}
+
     func start(configuration: DictationPipelineConfiguration) async throws {
         try await start()
     }

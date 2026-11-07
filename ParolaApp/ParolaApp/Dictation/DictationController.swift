@@ -401,6 +401,12 @@ final class DictationController {
 
     var isRunning: Bool { coordinator != nil }
 
+    /// The coordinator rests on Core's fixed sentences for what it words itself, as a microphone that stopped mid-take; the HUD shows them in the user's language.
+    nonisolated static func worded(_ state: DictationCoordinator.State, bundle: Bundle = .main) -> DictationCoordinator.State {
+        guard case .failed(let message) = state else { return state }
+        return .failed(FailureText.reason(message, bundle: bundle))
+    }
+
     /// A first-ever dictation press downloads the model while the coordinator is still `.idle`
     /// and the HUD hidden; showing it here is the only feedback the user gets during that wait.
     /// `ModelStore.download` calls it once per whole percent.
@@ -416,6 +422,7 @@ final class DictationController {
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
         guard generation == coordinatorGeneration else { return }
+        let state = Self.worded(state)
         let previous = self.state
         if case .idle = state {} else { dismissBeat() }
         if let line = Self.announcement(from: previous, to: state) {

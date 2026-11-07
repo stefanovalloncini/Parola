@@ -20,6 +20,7 @@ public enum FixedFailureText {
     public static let microphoneFormatUnusable = "Parola can't read this microphone's audio format. Pick another microphone in Settings."
     public static let microphoneNoResponse = "The microphone didn't respond. Try again, or pick another microphone in Settings."
     public static let microphoneStoppedSending = "The microphone stopped sending audio."
+    public static let dictationMicStoppedInserted = "The microphone stopped; what you said before it was inserted."
     public static let systemAudioNotAllowed = "Couldn't capture system audio. Allow Parola in System Settings › Privacy & Security › Screen & System Audio Recording."
     public static let appAudioNotAllowed = "Couldn't capture that app's audio. Allow Parola in System Settings › Privacy & Security › Screen & System Audio Recording › System Audio Recording Only."
     public static let videoMissing = "video file does not exist"

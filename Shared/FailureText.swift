@@ -308,6 +308,8 @@ enum FailureText {
             return String(localized: "The microphone didn't respond. Try again, or pick another microphone in Settings.", bundle: bundle)
         case FixedFailureText.microphoneStoppedSending:
             return String(localized: "The microphone stopped sending audio.", bundle: bundle)
+        case FixedFailureText.dictationMicStoppedInserted:
+            return String(localized: "The microphone stopped; what you said before it was inserted.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
             return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:

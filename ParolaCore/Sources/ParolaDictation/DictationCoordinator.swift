@@ -59,7 +59,12 @@ public actor DictationCoordinator {
         let settle: AsyncStream<Void>.Continuation
         var take: DictationTake?
         var finalizing: Task<String, any Error>?
+        /// Why the take ended by itself, when it did; its line shows once what was heard has landed.
+        var endedBecause: String?
     }
+
+    /// The reason the take being finished now ended by itself.
+    private var endedBecause: String?
 
     /// True from the moment a capture ends until the recorder is free and the state is published; a press in between is replayed after.
     private var endInFlight = false
@@ -459,6 +464,7 @@ public actor DictationCoordinator {
 
     private func beginListening() async {
         guard !isListening else { return }
+        endedBecause = nil
         if case .failed = state { resting = .idle }
         generation &+= 1
         let myGeneration = generation
@@ -467,6 +473,9 @@ public actor DictationCoordinator {
         releaseDuringStart = false
         stopRequestedDuringStart = false
         let configuration = await configurationProvider?()
+        await recorder.whenTakeEnds { [weak self] reason in
+            Task { await self?.takeEndedByItself(reason, generation: myGeneration) }
+        }
         // After startInFlight: a press during this await must hit handle's start-in-flight guard.
         await willListen?()
         guard myGeneration == generation else {
@@ -530,6 +539,20 @@ public actor DictationCoordinator {
         }
     }
 
+    /// The take's capture ended by itself, as a microphone that is gone does: it finishes as a stop would, and what it heard lands.
+    private func takeEndedByItself(_ reason: String, generation taken: UInt64) async {
+        guard taken == generation, !shutDown else { return }
+        if startInFlight {
+            endedBecause = reason
+            stopRequestedDuringStart = true
+            return
+        }
+        guard isListening else { return }
+        ParolaLog.notice(.dictation, "dictation's take ended by itself in \(mode)")
+        endedBecause = reason
+        await finishListening()
+    }
+
     private func finishListening() async {
         guard isListening else { return }
         generation &+= 1
@@ -544,7 +567,8 @@ public actor DictationCoordinator {
         let (settled, settle) = AsyncStream<Void>.makeStream()
         let previous = lastSettled
         lastSettled = settled
-        jobs[id] = Job(settle: settle)
+        jobs[id] = Job(settle: settle, endedBecause: endedBecause)
+        endedBecause = nil
         let binding = Task { await bindTake(configuration) }
         let startedAt = ContinuousClock.now
         let endedAt = Date()
@@ -644,6 +668,13 @@ public actor DictationCoordinator {
         guard let job = jobs.removeValue(forKey: id) else { return }
         processing -= 1
         job.settle.finish()
+        if job.endedBecause == FixedFailureText.microphoneStoppedSending {
+            switch outcome {
+            case .inserted: resting = .failed(FixedFailureText.dictationMicStoppedInserted)
+            case .empty: resting = .failed(FixedFailureText.microphoneStoppedSending)
+            default: break
+            }
+        }
         if dropped {
             await take.discard()
         } else if let onTakeFinished {
