@@ -67,7 +67,7 @@ struct PageCommandsTests {
         #expect(model.librarySearchFocusRequests == before &+ 1)
     }
 
-    @Test("⌘P, ⌘E, ⌘1–3 and ⇧⌘I wait for a transcript on screen: not on the Queue or results over it")
+    @Test("⌘P, ⌘E, ⌥⌘1–3 and ⇧⌘I wait for a transcript on screen: not on the Queue or results over it")
     func transcriptCommandsNeedTheTranscriptInFront() {
         openTranscript()
         #expect(model.mainTranscriptCommandsEnabled)
@@ -103,7 +103,7 @@ struct PageCommandsTests {
         return NSApp.mainMenu?.items.first { $0.title == "View" }?.submenu
     }
 
-    @Test("View ▸ Go reaches every sidebar page and Statistics on ⌥⌘1–7, and View shows or hides the sidebar")
+    @Test("View ▸ Go reaches every sidebar page and Statistics on ⌘1–7, and View shows or hides the sidebar")
     func goSectionInTheViewMenu() async throws {
         let view = try #require(await viewMenu())
         let titles = view.items.map(\.title)
@@ -114,7 +114,7 @@ struct PageCommandsTests {
             let item = view.items[go + 1 + offset]
             #expect(item.title == page)
             #expect(item.keyEquivalent == String(offset + 1))
-            #expect(item.keyEquivalentModifierMask == [.command, .option])
+            #expect(item.keyEquivalentModifierMask == [.command])
         }
         let sidebar = titles.contains("Show Sidebar") || titles.contains("Hide Sidebar")
         #expect(sidebar)

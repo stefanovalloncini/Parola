@@ -245,13 +245,13 @@ struct ViewCommands: View {
 
     var body: some View {
         Button("Show Transcript") { model.setTranscriptPaneMode(.transcript) }
-            .keyboardShortcut("1", modifiers: [.command])
+            .keyboardShortcut("1", modifiers: [.command, .option])
             .disabled(!model.canShow(.transcript) || model.keyWindowIsViewer)
         Button("Show Summary") { model.setTranscriptPaneMode(.summary) }
-            .keyboardShortcut("2", modifiers: [.command])
+            .keyboardShortcut("2", modifiers: [.command, .option])
             .disabled(!model.canShow(.summary) || model.keyWindowIsViewer)
         Button("Show Chat") { model.setTranscriptPaneMode(.chat) }
-            .keyboardShortcut("3", modifiers: [.command])
+            .keyboardShortcut("3", modifiers: [.command, .option])
             .disabled(!model.canShow(.chat) || model.keyWindowIsViewer)
         Divider()
         Toggle("Paragraphs", isOn: layoutBinding(.transcript))
