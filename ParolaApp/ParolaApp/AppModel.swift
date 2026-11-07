@@ -2165,6 +2165,7 @@ final class AppModel {
     var renamingFolderID: UUID?
     var pendingFolderDelete: PendingFolderDelete?
     var folderAlert: FolderAlert?
+    var newFolderPrompt: NewFolderPrompt?
     @ObservationIgnored var folderWork: Task<Void, Never>?
     /// The folder each item taken in from the main window should land in, keyed by file path or link; an entry lives until its run lands or is replaced by the next intake of the same item.
     @ObservationIgnored var intakeFolders: [String: UUID] = [:]

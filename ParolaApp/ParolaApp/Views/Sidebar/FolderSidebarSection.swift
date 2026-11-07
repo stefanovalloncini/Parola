@@ -212,7 +212,7 @@ struct FolderTreeMenuItems: View {
     }
 }
 
-/// New Folder, the tree and Remove from Folder, for the rows or the transcript they act on.
+/// Every Move to Folder menu: the tree with the rows' folder checked, then New Folder…, then Remove from Folder when they are filed.
 struct EntryFolderMenuItems: View {
     let model: AppModel
     let entries: [LibraryEntry]
@@ -221,16 +221,15 @@ struct EntryFolderMenuItems: View {
         let tree = model.libraryFolders
         let ids = entries.map(\.id)
         let homes = Set(entries.map { tree.folderID(of: $0) })
-        Button("New Folder") { model.fileEntriesInNewFolder(ids) }
-            .axLeaf("MenuItem.NewFolder")
         if !tree.isEmpty {
-            Divider()
             FolderTreeMenuItems(
                 tree: tree, parentID: nil, checked: homes.count == 1 ? Set(homes.compactMap { $0 }) : []
             ) { model.fileEntries(ids, in: $0) }
-        }
-        if homes != [nil] {
             Divider()
+        }
+        Button("New Folder…") { model.askForNewFolder(.entries(ids)) }
+            .axLeaf("MenuItem.NewFolder")
+        if homes != [nil] {
             Button("Remove from Folder") { model.fileEntries(ids, in: nil) }
                 .axLeaf("MenuItem.RemoveFromFolder")
         }

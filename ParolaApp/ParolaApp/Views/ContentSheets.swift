@@ -36,6 +36,9 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(isPresented: $model.showingPeopleSheet) { ManagePeopleSheet() }
             .sheet(isPresented: $model.exportSheetOpen) { ExportSheet() }
             .sheet(isPresented: $model.burnSheetOpen) { BurnStyleSheet() }
+            .sheet(item: $model.newFolderPrompt) { prompt in
+                NewFolderSheet(prompt: prompt)
+            }
             .alert(
                 recoveryTitle,
                 isPresented: recoveryBinding,

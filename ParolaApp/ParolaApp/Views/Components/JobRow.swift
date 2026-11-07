@@ -190,7 +190,7 @@ struct JobRow: View, Equatable {
                 QueueFolderChoices(
                     model: model, current: .some(destinationFolder?.id),
                     choose: { model.setBatchJobsFolder([id], to: $0) },
-                    createFolder: { model.newFolderForBatchJobs([id]) }
+                    createFolder: { model.askForNewFolder(.batchJobs([id])) }
                 )
             } label: {
                 destinationLabel(destinationFolder?.name ?? String(localized: "Library"))

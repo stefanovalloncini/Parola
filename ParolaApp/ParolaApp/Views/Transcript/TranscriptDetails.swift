@@ -68,7 +68,7 @@ struct TranscriptDetails: View {
                     icon: "folder",
                     label: "Folder",
                     value: model.folderPathName(of: entry) ?? String(localized: "None"),
-                    help: nil,
+                    help: model.folderPathName(of: entry),
                     isEnabled: true,
                     leaf: "Info.Menu.Folder"
                 ) {
@@ -265,14 +265,16 @@ struct InfoMenuRow<Content: View>: View {
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             Text(label)
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
-            Spacer()
+                .fixedSize()
+            Spacer(minLength: DS.Spacing.small)
+            // Not fixed: a long folder path or model name shortens instead of pushing the row out of the column.
             Menu(value) { content }
                 .menuStyle(.button)
                 .controlSize(.small)
-                .fixedSize()
                 .tint(DS.Color.accentInk)
                 .disabled(!isEnabled)
                 .help(help ?? "")

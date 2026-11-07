@@ -216,7 +216,7 @@ struct QueueView: View {
             QueueFolderChoices(
                 model: model, current: .some(model.queueDefaultFolder),
                 choose: { model.queueSaveToFolder = $0 },
-                createFolder: { model.newFolderForQueueDefault() }
+                createFolder: { model.askForNewFolder(.queueDefault) }
             )
         } label: {
             Label(
@@ -369,7 +369,7 @@ struct QueueRowMenu: View {
                 QueueFolderChoices(
                     model: model, current: homes.count == 1 ? homes.first : nil,
                     choose: { model.setBatchJobsFolder(filableIDs, to: $0) },
-                    createFolder: { model.newFolderForBatchJobs(filableIDs) }
+                    createFolder: { model.askForNewFolder(.batchJobs(filableIDs)) }
                 )
             }
             .axLeaf("Row.ContextMenuItem.SaveTo")

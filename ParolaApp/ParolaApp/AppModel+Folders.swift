@@ -46,6 +46,18 @@ struct FolderAlert: Equatable, Identifiable {
     }
 }
 
+/// What a folder menu's New Folder… files into the folder once the user has named it.
+enum NewFolderPurpose: Equatable {
+    case entries([LibraryEntry.ID])
+    case batchJobs(Set<BatchJob.ID>)
+    case queueDefault
+}
+
+struct NewFolderPrompt: Identifiable, Equatable {
+    let id = UUID()
+    let purpose: NewFolderPurpose
+}
+
 extension AppModel {
     nonisolated static let collapsedFoldersKey = "libraryCollapsedFolders"
 
@@ -179,21 +191,54 @@ extension AppModel {
         }
     }
 
-    /// Creates a top-level folder, files the rows into it and opens its name, as one undo step.
+    // MARK: - New Folder… from a folder menu
+
+    /// The name comes first: a menu's New Folder… asks for it, so no folder is left behind called "New Folder".
+    func askForNewFolder(_ purpose: NewFolderPurpose) {
+        newFolderPrompt = NewFolderPrompt(purpose: purpose)
+    }
+
+    func cancelNewFolderPrompt(_ prompt: NewFolderPrompt) {
+        if newFolderPrompt?.id == prompt.id { newFolderPrompt = nil }
+    }
+
+    /// Why the prompt can't take this name, nil when it can or while the field is still empty.
+    func newFolderNameClash(_ name: String) -> String? {
+        let cleaned = LibraryFolder.cleanedName(name)
+        guard !cleaned.isEmpty, libraryFolders.isNameTaken(cleaned, under: nil) else { return nil }
+        return String(localized: "There is already a folder named “\(cleaned)” at the top level.")
+    }
+
+    /// Makes the top-level folder and files what the prompt was opened for into it; false keeps the prompt open.
     @discardableResult
-    func fileEntriesInNewFolder(_ ids: [LibraryEntry.ID]) -> Task<Void, Never> {
+    func createPromptedFolder(named name: String, for prompt: NewFolderPrompt) -> Bool {
+        let cleaned = LibraryFolder.cleanedName(name)
+        guard newFolderPrompt?.id == prompt.id, !cleaned.isEmpty, newFolderNameClash(cleaned) == nil else { return false }
+        newFolderPrompt = nil
+        switch prompt.purpose {
+        case .entries(let ids): fileEntriesInNewFolder(ids, named: cleaned)
+        case .batchJobs(let ids): newFolderForBatchJobs(ids, named: cleaned)
+        case .queueDefault: newFolderForQueueDefault(named: cleaned)
+        }
+        return true
+    }
+
+    /// Creates a top-level folder and files the rows into it, as one undo step.
+    @discardableResult
+    func fileEntriesInNewFolder(_ ids: [LibraryEntry.ID], named name: String) -> Task<Void, Never> {
         let previous = knownValues(of: ids) { $0.folderID }
         return enqueueFolderWork { model in
             do {
-                let folder = try await model.folderStore.create(named: String(localized: "New Folder"), uniquing: true)
+                let folder = try await model.folderStore.create(named: name)
                 model.applyFolderTree(await model.folderStore.tree)
-                let filed = Dictionary(ids.map { ($0, Optional(folder.id)) }) { first, _ in first }
-                model.registerUndoStep(actionName: String(localized: "Move to Folder")) { model in
-                    model.applyFolderFilings(previous, replacing: filed, actionName: String(localized: "Move to Folder"))
-                    model.removeFolders(folder.id, actionName: String(localized: "Move to Folder"))
+                let filed = Dictionary(uniqueKeysWithValues: previous.keys.map { ($0, Optional(folder.id)) })
+                let actionName = String(localized: "Move to Folder")
+                // Taking the folder away unfiles what it holds, so it goes before the rows go back where they were.
+                model.registerUndoStep(actionName: actionName) { model in
+                    model.removeFolders(folder.id, actionName: actionName)
+                    model.applyFolderFilings(previous, replacing: filed, actionName: actionName)
                 }
                 model.applyFolderFilings(filed, replacing: previous, actionName: nil)
-                model.beginFolderRename(folder.id)
             } catch {
                 model.noteFolderFailure(String(localized: "Couldn't create the folder"), error)
             }
@@ -442,16 +487,16 @@ extension AppModel {
         return BatchJob.canChangeFolder(status: status, isRerun: batchReruns[id] != nil)
     }
 
-    func newFolderForBatchJobs(_ ids: Set<BatchJob.ID>) {
+    func newFolderForBatchJobs(_ ids: Set<BatchJob.ID>, named name: String) {
         Task { [weak self] in
-            guard let self, let folder = await self.newFolder(editing: false).value else { return }
+            guard let self, let folder = await self.newFolder(named: name, editing: false).value else { return }
             self.setBatchJobsFolder(ids, to: folder.id)
         }
     }
 
-    func newFolderForQueueDefault() {
+    func newFolderForQueueDefault(named name: String) {
         Task { [weak self] in
-            guard let self, let folder = await self.newFolder(editing: false).value else { return }
+            guard let self, let folder = await self.newFolder(named: name, editing: false).value else { return }
             self.queueSaveToFolder = folder.id
         }
     }
