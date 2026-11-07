@@ -253,6 +253,7 @@ public actor MicAudioSource: LiveAudioSource {
     /// The engine a start or a restart brought up becomes the capture's; counting for its first buffer starts now.
     private func adopt(_ opened: OpenedInput) {
         engine = opened.engine
+        outputScratch = nil
         openedSignature = opened.signature
         session?.converter = opened.converter
         inputName = opened.name
@@ -315,13 +316,18 @@ public actor MicAudioSource: LiveAudioSource {
             ParolaLog.error(.audioCapture, "could not open the microphone input", [.error: .error(error)])
             throw MicrophoneUnavailable(.didNotStart)
         }
-        let tapFormat = fresh.tapFormat
-        if let problem = MicInputCheck.problem(of: tapFormat, hasInput: { hardware.hasInput(deviceUID) }) {
+        // Read after the device is set, so nothing about the previous input carries over into this engine's tap, mix or converter.
+        let hardwareFormat = fresh.hardwareFormat
+        if let problem = MicInputCheck.problem(of: hardwareFormat, hasInput: { hardware.hasInput(deviceUID) }) {
             ParolaLog.error(
                 .audioCapture, "microphone input can't be tapped",
-                [.count: .int(Int(tapFormat.channelCount)), .stage: .safe(problem)]
+                [.count: .int(Int(hardwareFormat.channelCount)), .stage: .safe(problem)]
             )
             throw MicrophoneUnavailable(problem)
+        }
+        guard let tapFormat = MicInputCheck.tapFormat(for: hardwareFormat) else {
+            ParolaLog.error(.audioCapture, "no tap format for the microphone input", [.count: .int(Int(hardwareFormat.channelCount))])
+            throw MicrophoneUnavailable(.unusableFormat)
         }
         // Every input with more than one channel goes through one mix, so a mic on any input keeps its level.
         let mixFormat: AVAudioFormat? = tapFormat.channelCount > 1
@@ -333,14 +339,16 @@ public actor MicAudioSource: LiveAudioSource {
         }
 
         let gate = TapGate()
+        let now = hardware.now
         fresh.installTap(bufferSize: 4096, format: tapFormat) { buffer, time in
             guard gate.isOpen else { return }
+            let arrivedAt = now()
             pulse.beat()
             guard !writer.isPaused else { return }
             let copied = if let mixFormat { Self.mixedDown(buffer, into: mixFormat) } else { Self.copy(buffer) }
             guard let copy = copied else { return }
             let capturedAt = time.isHostTimeValid ? Self.instant(ofHostTime: time.hostTime) : nil
-            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt)) {
+            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt, arrivedAt: arrivedAt)) {
                 writer.noteDrop()
             }
         }
@@ -619,12 +627,14 @@ public actor MicAudioSource: LiveAudioSource {
         guard let current = session else { return }
         // A buffer queued before a restart came from another input; a converter built for a different format isn't safe with it.
         guard box.buffer.format == current.converter.inputFormat, !current.writer.isPaused else { return }
-        let heardAt = box.capturedAt ?? .now
+        // A buffer arrives as its last sample is heard, so the gap a restart left is the time between the last buffer that
+        // landed and this one, less this one's own length; device host times aren't trusted across inputs.
+        let length = Duration.seconds(Double(box.buffer.frameLength) / box.buffer.format.sampleRate)
         if let from = fillFrom {
             fillFrom = nil
-            writeSilence(lasting: from.duration(to: heardAt), into: current)
+            writeSilence(lasting: from.duration(to: box.arrivedAt) - length, into: current)
         }
-        lastWrittenEnd = heardAt + .seconds(Double(box.buffer.frameLength) / box.buffer.format.sampleRate)
+        lastWrittenEnd = box.arrivedAt
         guard let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
             with: current.converter,
@@ -645,6 +655,7 @@ public actor MicAudioSource: LiveAudioSource {
     /// The stretch a restart lost is written as silence, so what follows stays where it was said on the take's clock and against a meeting's other side.
     private func writeSilence(lasting gap: Duration, into current: Session) {
         guard gap > .milliseconds(50), gap < Self.longestFilledGap else { return }
+        ParolaLog.notice(.audioCapture, "filled the microphone's restart gap with silence", [.elapsed: .duration(gap)])
         let frames = AVAudioFrameCount(gap / .seconds(1) * current.outputFormat.sampleRate)
         guard let silence = AVAudioPCMBuffer(pcmFormat: current.outputFormat, frameCapacity: frames),
               let channel = silence.floatChannelData?[0] else { return }
@@ -785,7 +796,10 @@ private final class EngineBox: @unchecked Sendable {
 private final class BufferBox: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     let capturedAt: ContinuousClock.Instant?
-    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?) {
+    /// When the tap handed it over, on the capture's own clock.
+    let arrivedAt: ContinuousClock.Instant
+    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?, arrivedAt: ContinuousClock.Instant) {
+        self.arrivedAt = arrivedAt
         self.buffer = buffer
         self.capturedAt = capturedAt
     }

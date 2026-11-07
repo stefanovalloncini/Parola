@@ -9,14 +9,15 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     private var block: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
     private var running = false
     private var taps = 0
-    let tapFormat: AVAudioFormat
+    private var installed: AVAudioFormat?
+    let hardwareFormat: AVAudioFormat
     let failsToStart: Bool
     /// When set, a start blocks on it, as a HAL call into a wedged coreaudiod does.
     let hangsOn: DispatchSemaphore?
     let changeObject: AnyObject = NSObject()
 
     init(format: AVAudioFormat, failsToStart: Bool = false, hangsOn: DispatchSemaphore? = nil) {
-        self.tapFormat = format
+        self.hardwareFormat = format
         self.failsToStart = failsToStart
         self.hangsOn = hangsOn
     }
@@ -26,7 +27,7 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     private var inputSignature: MicInputSignature?
     var signature: MicInputSignature {
         lock.withLock { inputSignature }
-            ?? MicInputSignature(deviceID: 41, sampleRate: tapFormat.sampleRate, channels: tapFormat.channelCount)
+            ?? MicInputSignature(deviceID: 41, sampleRate: hardwareFormat.sampleRate, channels: hardwareFormat.channelCount)
     }
 
     /// The input moves to another device or hardware format, as an aggregate being torn down or a rate change does.
@@ -43,9 +44,13 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {
         lock.withLock {
             self.block = block
+            installed = format
             taps += 1
         }
     }
+
+    /// The format the capture tapped with.
+    var tapFormat: AVAudioFormat? { lock.withLock { installed } }
 
     func removeTap() {
         lock.withLock { block = nil }
@@ -65,18 +70,22 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     @discardableResult
     func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64 = mach_absolute_time()) -> Bool {
         guard let block = lock.withLock({ block }) else { return false }
+        // A tap asked for anything but the hardware's own rate and channel count gets nothing, as a real input node gives it.
+        guard let tapped = tapFormat, tapped.sampleRate == hardwareFormat.sampleRate,
+              tapped.channelCount == hardwareFormat.channelCount else { return false }
         block(buffer, AVAudioTime(hostTime: hostTime))
         return true
     }
 
     /// A tenth of a second at the tap's format, with a tone on `channel` and silence on the others.
-    func tone(on channel: Int = 0) -> AVAudioPCMBuffer {
-        let frames = AVAudioFrameCount(tapFormat.sampleRate / 10)
-        let buffer = AVAudioPCMBuffer(pcmFormat: tapFormat, frameCapacity: frames)!
+    func tone(on channel: Int = 0, amplitude: Float = 0.5) -> AVAudioPCMBuffer {
+        let format = tapFormat ?? hardwareFormat
+        let frames = AVAudioFrameCount(format.sampleRate / 10)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
         buffer.frameLength = frames
-        for ch in 0..<Int(tapFormat.channelCount) {
+        for ch in 0..<Int(format.channelCount) {
             for frame in 0..<Int(frames) {
-                buffer.floatChannelData![ch][frame] = ch == channel ? sinf(Float(frame) * 0.05) * 0.5 : 0
+                buffer.floatChannelData![ch][frame] = ch == channel ? sinf(Float(frame) * 0.05) * amplitude : 0
             }
         }
         return buffer
@@ -114,11 +123,17 @@ final class FakeMicHardware: @unchecked Sendable {
         }
     }
 
+    private var arrivalOffset = Duration.zero
+
+    /// Buffers from now on arrive `duration` later than the real clock says, as after a gap nothing was heard in.
+    func skipAhead(_ duration: Duration) { lock.withLock { arrivalOffset += duration } }
+
     var hardware: MicHardware {
         MicHardware(
             openInput: { [self] _ in open() },
             hasInput: { [self] _ in lock.withLock { input } },
-            inputName: { [self] _ in lock.withLock { names.first } }
+            inputName: { [self] _ in lock.withLock { names.first } },
+            now: { [self] in ContinuousClock.now + lock.withLock { arrivalOffset } }
         )
     }
 
@@ -178,8 +193,10 @@ struct MicCaptureTests {
         #expect(hardware.engines.allSatisfy { $0.tapCount == 0 }, "a tap on a 0 Hz format raises an exception nothing catches")
 
         #expect(MicInputCheck.problem(of: .discrete(4), hasInput: { true }) == nil, "a wide input is mixed down, not refused")
-        let int16 = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 1, interleaved: false)!
-        #expect(MicInputCheck.problem(of: int16, hasInput: { true }) == .unusableFormat)
+        let int16 = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 2, interleaved: true)!
+        #expect(MicInputCheck.problem(of: int16, hasInput: { true }) == nil, "the hardware's own sample format never matters")
+        let tapped = try #require(MicInputCheck.tapFormat(for: int16))
+        #expect(tapped.commonFormat == .pcmFormatFloat32 && !tapped.isInterleaved && tapped.sampleRate == 48_000)
     }
 
     @Test("an engine that won't start fails with the fixed sentence, not its OSStatus")
@@ -253,11 +270,12 @@ extension MicAudioSource {
     }
 }
 
-extension FakeMicEngine {
-    /// A buffer whose first sample was heard `ago` before now, as the hardware stamps it.
-    func deliver(_ buffer: AVAudioPCMBuffer, heard ago: Duration) {
-        deliver(buffer, hostTime: mach_absolute_time() - AVAudioTime.hostTime(forSeconds: ago / .seconds(1)))
-    }
+
+private func samples(in file: URL) throws -> [Float] {
+    let audio = try AVAudioFile(forReading: file)
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)))
+    try audio.read(into: buffer)
+    return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
 }
 
 private func frames(in file: URL) throws -> AVAudioFramePosition {
@@ -324,6 +342,58 @@ struct MicCaptureWatchTests {
         #expect(url == file)
         #expect(try frames(in: file) >= 9_000, "both inputs' audio is in the take's one file, the 24 kHz one converted to 16 kHz")
         #expect(reports.ends.value == 0)
+    }
+
+    @Test("a restart onto another sample rate taps and converts at the new rate, and the audio after it lands", .timeLimit(.minutes(1)))
+    func restartOntoNewRateRebuildsTheChain() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic, AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!])
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource.watched(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        for _ in 0..<5 { first.deliver(first.tone(on: 0, amplitude: 0)) }
+        await look(clock)
+
+        first.move(to: MicInputSignature(deviceID: 41, sampleRate: 44_100, channels: 1))
+        first.stopByItself()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the restart") { hardware.engines.count == 2 }
+        let second = try #require(hardware.latest)
+        await drive(clock, feed: { second.deliver(second.tone()) }, "audio at the new rate") { second.tapCount == 1 && mic.levelMeter.lastSound != nil }
+        #expect(second.tapFormat?.sampleRate == 44_100, "the tap asks for the rate the hardware runs at now")
+        for _ in 0..<5 { second.deliver(second.tone()) }
+        _ = try await mic.prepare()
+
+        let samples = try samples(in: file)
+        let after = samples.dropFirst(8_000)
+        #expect((after.map(abs).max() ?? 0) > 0.2, "the input's audio after the restart is in the file, not silence")
+    }
+
+    @Test("a restart from two channels onto sixteen mixes all sixteen, and the file stays as long as the take", .timeLimit(.minutes(1)))
+    func restartOntoMoreChannelsRebuildsTheMix() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!, .discrete(16)])
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource.watched(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        for _ in 0..<5 { first.deliver(first.tone(on: 0, amplitude: 0)) }
+        await look(clock)
+
+        first.move(to: MicInputSignature(deviceID: 52, sampleRate: 48_000, channels: 16))
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the restart") { hardware.engines.count == 2 }
+        let second = try #require(hardware.latest)
+        await drive(clock, feed: { second.deliver(second.tone(on: 5)) }, "audio on input 6 of 16") { mic.levelMeter.lastSound != nil }
+        #expect(second.tapFormat?.channelCount == 16)
+        _ = try await mic.prepare()
+
+        let samples = try samples(in: file)
+        #expect((samples.dropFirst(8_000).map(abs).max() ?? 0) > 0.2, "a mic on input 6 is heard after the switch")
+        #expect(samples.count < 16_000 * 10, "no made-up stretch: the file is as long as what was delivered")
     }
 
     @Test("a configuration change that leaves the input as it was restarts nothing, before or after the first buffer", .timeLimit(.minutes(1)))
@@ -394,11 +464,12 @@ struct MicCaptureWatchTests {
         await reports.attach(to: mic)
         try await mic.start()
         let first = try #require(hardware.latest)
-        first.deliver(first.tone(), heard: .seconds(3))
+        first.deliver(first.tone())
         await pollUntil("the first buffer to be written") { mic.levelMeter.firstReadingAt != nil }
 
         await drive(clock, "the restart after the stall") { hardware.engines.count == 2 }
-        await drive(clock, feed: { hardware.latest?.deliver(hardware.latest!.tone(), heard: .zero) }, "the note") {
+        hardware.skipAhead(.seconds(3))
+        await drive(clock, feed: { hardware.latest?.deliver(hardware.latest!.tone()) }, "the note") {
             !reports.notes.value.isEmpty
         }
         #expect(reports.notes.value == [.resumed(on: "MacBook Pro Microphone")])

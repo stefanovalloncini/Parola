@@ -125,13 +125,20 @@ public struct MicrophoneUnavailable: LocalizedError, Equatable, Sendable {
 
 /// What a capture checks on its input before it taps it: a tap on a 0 Hz or zero-channel format raises an exception no `catch` sees.
 enum MicInputCheck {
-    /// Nil when the format can be tapped and converted; more than two channels are mixed down, so they pass. `hasInput` is read only for a format that fails.
-    static func problem(of format: AVAudioFormat, hasInput: () -> Bool) -> MicInputProblem? {
-        problem(
-            sampleRate: format.sampleRate, channels: format.channelCount,
-            isFloat: format.commonFormat == .pcmFormatFloat32, isInterleaved: format.isInterleaved && format.channelCount > 1,
-            hasInput: hasInput
-        )
+    /// Nil when the hardware format can be tapped: any rate and any number of channels, in any sample format, since the tap asks
+    /// for float at the hardware's own rate and channel count. `hasInput` is read only for a format that fails.
+    static func problem(of hardware: AVAudioFormat, hasInput: () -> Bool) -> MicInputProblem? {
+        problem(sampleRate: hardware.sampleRate, channels: hardware.channelCount, isFloat: true, isInterleaved: false, hasInput: hasInput)
+    }
+
+    /// Standard deinterleaved float at the hardware's own rate and channel count: what a tap asks the input node for, so a node
+    /// whose client format was left over from the previous device is set straight. Nil for a format no tap can take.
+    static func tapFormat(for hardware: AVAudioFormat) -> AVAudioFormat? {
+        let channels = hardware.channelCount
+        guard hardware.sampleRate > 0, hardware.sampleRate.isFinite, channels > 0 else { return nil }
+        if channels <= 2 { return AVAudioFormat(standardFormatWithSampleRate: hardware.sampleRate, channels: channels) }
+        guard let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | channels) else { return nil }
+        return AVAudioFormat(standardFormatWithSampleRate: hardware.sampleRate, channelLayout: layout)
     }
 
     static func problem(
@@ -153,8 +160,9 @@ struct MicInputSignature: Equatable, Sendable {
 
 /// The input side of an audio engine, as a microphone capture drives it; tests stand in for the hardware.
 protocol MicInputEngine: AnyObject {
-    /// The tap bus's own format, once the device is chosen.
-    var tapFormat: AVAudioFormat { get }
+    /// The input's format on the hardware side, read after the device is set. Every start builds its tap, mix and converter
+    /// from it: the node's client format can still be the previous device's.
+    var hardwareFormat: AVAudioFormat { get }
     /// The device and hardware format the input is on now.
     var signature: MicInputSignature { get }
     var isRunning: Bool { get }
@@ -174,6 +182,8 @@ struct MicHardware: Sendable {
     var hasInput: @Sendable (_ deviceUID: String?) -> Bool
     /// The name of the input a capture on `deviceUID` records from.
     var inputName: @Sendable (_ deviceUID: String?) -> String?
+    /// When a tap's buffer arrived, read on the tap's own thread; a restart's gap is measured on it, not on device host times.
+    var now: @Sendable () -> ContinuousClock.Instant = { .now }
 
     static let live = MicHardware(
         openInput: { try AudioEngineInput(deviceUID: $0) },
@@ -203,11 +213,11 @@ final class AudioEngineInput: MicInputEngine {
         }
     }
 
-    var tapFormat: AVAudioFormat { engine.inputNode.outputFormat(forBus: 0) }
+    var hardwareFormat: AVAudioFormat { engine.inputNode.inputFormat(forBus: 0) }
     var isRunning: Bool { engine.isRunning }
 
     var signature: MicInputSignature {
-        let hardware = engine.inputNode.inputFormat(forBus: 0)
+        let hardware = hardwareFormat
         return MicInputSignature(deviceID: currentDevice, sampleRate: hardware.sampleRate, channels: hardware.channelCount)
     }
 
