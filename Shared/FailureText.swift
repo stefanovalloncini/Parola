@@ -305,11 +305,17 @@ enum FailureText {
         case FixedFailureText.microphoneFormatUnusable:
             return String(localized: "Parola can't read this microphone's audio format. Pick another microphone in Settings.", bundle: bundle)
         case FixedFailureText.microphoneNoResponse:
-            return String(localized: "The microphone didn't respond. Try again, or pick another microphone in Settings.", bundle: bundle)
+            #if os(macOS)
+            return String(localized: "The microphone didn't respond. Reconnect it or restart your Mac, then record again.", bundle: bundle)
+            #else
+            return String(localized: "The microphone didn't respond. Reconnect it or restart your device, then record again.", bundle: bundle)
+            #endif
         case FixedFailureText.microphoneStoppedSending:
             return String(localized: "The microphone stopped sending audio.", bundle: bundle)
         case FixedFailureText.dictationMicStoppedInserted:
             return String(localized: "The microphone stopped; what you said before it was inserted.", bundle: bundle)
+        case FixedFailureText.dictationStoppedInserted:
+            return String(localized: "Dictation stopped early; what you said before it was inserted.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
             return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:

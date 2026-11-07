@@ -250,9 +250,14 @@ struct DictationCoordinatorTests {
         #expect(await inserter.inserted.isEmpty)
     }
 
-    @Test("a take whose microphone goes away mid-take finishes as a stop, inserts what was heard, and says so", .timeLimit(.minutes(1)))
+    @Test("a take that ends by itself mid-take, its microphone gone or not, finishes as a stop, inserts what was heard, and says so", .timeLimit(.minutes(1)))
     func lostMicFinishesTheTake() async throws {
-        for (heard, line) in [("what came before", FixedFailureText.dictationMicStoppedInserted), ("", FixedFailureText.microphoneStoppedSending)] {
+        let cases = [
+            ("what came before", FixedFailureText.microphoneStoppedSending, FixedFailureText.dictationMicStoppedInserted),
+            ("", FixedFailureText.microphoneStoppedSending, FixedFailureText.microphoneStoppedSending),
+            ("what came before", "the decoder gave up", FixedFailureText.dictationStoppedInserted),
+        ]
+        for (heard, reason, line) in cases {
             let recorder = EndingRecorder(text: heard)
             let inserter = MockInserter()
             let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter)
@@ -260,7 +265,7 @@ struct DictationCoordinatorTests {
             await coord.handle(.press)
             #expect(await coord.state == .listening)
 
-            await recorder.endByItself(FixedFailureText.microphoneStoppedSending)
+            await recorder.endByItself(reason)
 
             await pollUntil("the take to land and say why") { await coord.state == .failed(line) }
             #expect(await recorder.stopCalls == 1)

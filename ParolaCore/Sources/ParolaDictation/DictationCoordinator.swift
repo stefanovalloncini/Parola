@@ -668,11 +668,16 @@ public actor DictationCoordinator {
         guard let job = jobs.removeValue(forKey: id) else { return }
         processing -= 1
         job.settle.finish()
-        if job.endedBecause == FixedFailureText.microphoneStoppedSending {
+        // A take that ended by itself says so once what it heard landed; one that landed nothing already rests on its failure.
+        if let reason = job.endedBecause {
+            let micGone = reason == FixedFailureText.microphoneStoppedSending
             switch outcome {
-            case .inserted: resting = .failed(FixedFailureText.dictationMicStoppedInserted)
-            case .empty: resting = .failed(FixedFailureText.microphoneStoppedSending)
-            default: break
+            case .inserted:
+                resting = .failed(micGone ? FixedFailureText.dictationMicStoppedInserted : FixedFailureText.dictationStoppedInserted)
+            case .empty where micGone:
+                resting = .failed(FixedFailureText.microphoneStoppedSending)
+            default:
+                break
             }
         }
         if dropped {

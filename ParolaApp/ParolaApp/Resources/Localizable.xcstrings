@@ -29767,17 +29767,6 @@
         }
       }
     },
-    "The microphone didn't respond. Try again, or pick another microphone in Settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il microfono non ha risposto. Riprova o scegli un altro microfono nelle Impostazioni."
-          }
-        }
-      }
-    },
     "The microphone stopped sending audio.": {
       "extractionState": "manual",
       "localizations": {
@@ -29840,6 +29829,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il microfono si è fermato; quello che hai detto prima è stato inserito."
+          }
+        }
+      }
+    },
+    "The microphone didn't respond. Reconnect it or restart your Mac, then record again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono non ha risposto. Ricollegalo o riavvia il Mac, poi registra di nuovo."
+          }
+        }
+      }
+    },
+    "Dictation stopped early; what you said before it was inserted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dettatura si è interrotta prima; quello che hai detto fin lì è stato inserito."
           }
         }
       }
