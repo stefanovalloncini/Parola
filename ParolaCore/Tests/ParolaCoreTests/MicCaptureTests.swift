@@ -23,6 +23,7 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
 
     var isRunning: Bool { lock.withLock { running } }
     var tapCount: Int { lock.withLock { taps } }
+    var hasTap: Bool { lock.withLock { block != nil } }
 
     func installTap(bufferSize: AVAudioFrameCount, format: AVAudioFormat, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {
         lock.withLock {
@@ -446,9 +447,10 @@ struct MicCaptureWatchTests {
 
         await mic.cancel()
         gate.signal()
-        await pollUntil("the late engine to be stopped where it opened") { opening.engines.allSatisfy { !$0.isRunning } }
-        #expect(opening.engines[1].tapCount == 1)
-        #expect(!opening.engines[1].deliver(opening.engines[1].tone()), "its tap is gone")
+        let late = opening.engines[1]
+        await pollUntil("the late engine to be torn down where it opened") { !late.hasTap && !late.isRunning }
+        #expect(late.tapCount == 1)
+        #expect(!opening.engines[0].isRunning)
     }
 
     @Test("a restart whose engine never answers leaves the capture free, counts against the budget and ends it", .timeLimit(.minutes(1)))
