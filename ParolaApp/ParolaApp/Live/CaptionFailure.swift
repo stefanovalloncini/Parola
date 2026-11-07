@@ -35,6 +35,7 @@ enum CaptionFailure {
     /// A capture that ended by itself, as opposed to one that failed to start or an engine error.
     nonisolated static func isCaptureEnd(_ text: String) -> Bool {
         text == FixedFailureText.systemAudioStopped
+            || text == FixedFailureText.microphoneStoppedSending
             || appBundleID(in: text, before: FixedFailureText.appQuitSuffix) != nil
             || appBundleID(in: text, before: FixedFailureText.appStoppedSendingSuffix) != nil
     }
@@ -46,11 +47,13 @@ enum CaptionFailure {
         return name.isEmpty || name.contains(where: \.isWhitespace) ? nil : name
     }
 
-    /// The privacy pane a failure sentence from Core points at; every microphone failure points at the microphone's.
+    /// The privacy pane a failure sentence from Core points at; every microphone failure points at the microphone's, except a
+    /// microphone that went away mid-take, which no setting brings back.
     nonisolated static func permission(for text: String) -> RecordingSession.Permission? {
         switch text {
         case FixedFailureText.systemAudioNotAllowed: .screenRecording
         case FixedFailureText.appAudioNotAllowed: .systemAudioRecording
+        case FixedFailureText.microphoneStoppedSending: nil
         default: MicInputProblem.isMicrophoneFailure(text) ? .microphone : nil
         }
     }

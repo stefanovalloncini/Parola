@@ -125,6 +125,7 @@ extension AppModel {
         guard micTrack?.takeID == take.id, takeIsCurrent(take) else { return }
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
         await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
+        await capture.whenCaptureEnds(micTrackEndHandler(take: take.id))
         do {
             try await capture.start(within: MicDeadline.start)
         } catch {
@@ -197,7 +198,7 @@ extension AppModel {
             let macReading = macMeter.lastReadingAt
             if micReading != track.lastMicReading {
                 track.quietTicks = 0
-                if track.stalled { takeMicTrackState = .recording }
+                if track.stalled { micTrackCameBack(&track, take: take.id) }
                 track.stalled = false
             } else if macReading != track.lastMacReading || takeMacAudioStopped {
                 track.quietTicks += 1
@@ -227,6 +228,36 @@ extension AppModel {
         }
         noteMicTrackMissing(takeID, stopped: heard)
         return false
+    }
+
+    /// What the microphone track's own capture calls once it gave up on its input; the lane says so at once.
+    func micTrackEndHandler(take takeID: Int) -> @Sendable () -> Void {
+        { [weak self] in
+            Task { @MainActor in self?.micTrackEnded(take: takeID) }
+        }
+    }
+
+    func micTrackEnded(take takeID: Int) {
+        guard var track = micTrack, track.takeID == takeID, track.capture != nil, !track.stalled,
+              recording?.takeID == takeID, recording?.isCapturing == true else { return }
+        ParolaLog.notice(.audioRecording, "a meeting's microphone track gave up on its input")
+        _ = micTrackStalled(&track, take: takeID, heard: track.capture?.levelMeter.lastReadingAt != nil)
+    }
+
+    /// Readings came back after the stall check fired, as they do once the capture restarted on an input: the capture filled
+    /// the gap with silence, so the track lines up as a whole one again, and the notice that said it stopped goes.
+    private func micTrackCameBack(_ track: inout MicTrack, take takeID: Int) {
+        ParolaLog.notice(.audioRecording, "a meeting's microphone track came back")
+        takeMicTrackState = .recording
+        track.stoppedEarly = false
+        noteMicTrackStart(track)
+        if exportNotice?.forTake == takeID,
+           [Self.micTrackStoppedMessage(), Self.micTrackMissingMessage()].contains(exportNotice?.message) {
+            dismissExportNotice()
+        }
+        micTrackNoticeTake = nil
+        micTrack = track
+        writeRecordingCheckpoint()
     }
 
     /// Whether a take's silence counts your microphone as one of its sides: only while a meeting records it.

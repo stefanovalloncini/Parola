@@ -56,15 +56,20 @@ struct LiveCaptionsView: View {
 
     @ViewBuilder
     private var translateIndicator: some View {
-        if controller.translateTarget != .off || controller.translationNote != nil {
+        if controller.translateTarget != .off || controller.translationNote != nil || controller.inputNote != nil {
             HStack(spacing: DS.Spacing.snug) {
-                if let note = controller.translationNote {
+                if let note = controller.inputNote {
+                    Text(note)
+                        .font(DS.Font.caption)
+                        .lineLimit(1)
+                        .axLeaf("Label.InputNote")
+                } else if let note = controller.translationNote {
                     Text(note)
                         .font(DS.Font.caption)
                         .lineLimit(1)
                         .axLeaf("Label.TranslationNote")
                 }
-                Image(systemName: "character.bubble")
+                Image(systemName: controller.inputNote == nil ? "character.bubble" : "mic")
                     .font(.system(size: 12))
             }
             .foregroundStyle(.white.opacity(0.55))

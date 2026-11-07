@@ -1764,9 +1764,13 @@ final class AppModel {
     @ObservationIgnored private(set) var recordingLevelTrace: LevelTrace?
     static let takeLevelHistoryCapacity = 48
     var recordingIsSilent: Bool = false
-    /// The take's microphone has sent nothing for longer than `micStallLimit`: a capture that stopped, not a quiet room.
+    /// The take's microphone has sent nothing for longer than `micStallLimit`, or nothing at all `micFirstBufferLimit` after it
+    /// came up: a capture that stopped, not a quiet room.
     var recordingMicStopped: Bool = false
     @ObservationIgnored var micStallLimit: Duration = .milliseconds(1500)
+    @ObservationIgnored var micFirstBufferLimit: Duration = .seconds(5)
+    /// How long the wake restart of a take's capture gets before the take gives up on it.
+    @ObservationIgnored var micRestartLimit: Duration = MicDeadline.restart
     @ObservationIgnored var silenceDetector: SilenceDetector = SilenceDetector(threshold: 8)
     @ObservationIgnored var silenceRule = SilenceRule()
     /// The take's silence watch runs on the sampler's tick from its capture's start until it pauses or ends.
@@ -5113,8 +5117,14 @@ final class AppModel {
         }
         silenceDetector.note(active: heard)
         updateSilenceFlag()
-        let stopped = activeTake?.source == .microphone
-            && recordingLevelMeter?.lastReadingAt.map { $0.duration(to: .now) > micStallLimit } == true
+        var stopped = false
+        if activeTake?.source == .microphone, let meter = recordingLevelMeter {
+            if let last = meter.lastReadingAt {
+                stopped = last.duration(to: .now) > micStallLimit
+            } else if let start = captureStart, start.takeID == activeTake?.id {
+                stopped = start.at.duration(to: .now) > micFirstBufferLimit
+            }
+        }
         if recordingMicStopped != stopped { recordingMicStopped = stopped }
     }
 

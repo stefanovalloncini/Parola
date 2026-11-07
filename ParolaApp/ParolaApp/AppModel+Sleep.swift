@@ -81,10 +81,11 @@ extension AppModel {
         let capture = liveSource as? any LiveAudioSource
         let stream = streamingSession
         let earlier = takePauseWrites
+        let limit = micRestartLimit
         let own = Task { () -> Bool in
             await earlier?.value
             // A wedged input never answers, so the take gives up on it rather than staying paused for good.
-            let back = await AsyncTimeout.run(MicDeadline.restart) { () -> Bool in
+            let back = await AsyncTimeout.run(limit) { () -> Bool in
                 do {
                     try await capture?.restartCapture()
                     try await stream?.restartCapture()
@@ -102,7 +103,7 @@ extension AppModel {
         let micEarlier = micTrackPauseWrites
         let micRestart = Task { () -> Bool in
             await micEarlier?.value
-            let back = await AsyncTimeout.run(MicDeadline.restart) { () -> Bool in
+            let back = await AsyncTimeout.run(limit) { () -> Bool in
                 do {
                     try await mic.restartCapture()
                     return true

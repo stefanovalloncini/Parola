@@ -24,6 +24,9 @@ final class LiveCaptionsController {
     private(set) var translateTarget: CaptionTranslateTarget = .off
     /// One quiet line for the panel when a line couldn't be translated; the next one that is clears it.
     private(set) var translationNote: String?
+    /// One quiet line for a few seconds when the microphone came back on another input or after a stall.
+    private(set) var inputNote: String?
+    @ObservationIgnored private var inputNoteExpiry: Task<Void, Never>?
     /// What the panel's chip names: the session's source, or the one picked since while captions are off.
     private(set) var source: CaptionSource = .microphone(deviceUID: nil)
     /// The privacy pane a failed session needs opened, when its reason is a missing permission.
@@ -140,6 +143,9 @@ final class LiveCaptionsController {
         showWindow()
 
         consumer = Task { [weak self] in
+            await s.whenInputChanges { [weak self] change in
+                Task { @MainActor [weak self] in self?.showInputNote(change) }
+            }
             do {
                 let events = try await s.start(options: options, speakerLabeler: nil, downloadProgress: { fraction in
                     Task { @MainActor in
@@ -173,6 +179,8 @@ final class LiveCaptionsController {
         consumer?.cancel()
         await consumer?.value
         consumer = nil
+        inputNoteExpiry?.cancel()
+        inputNote = nil
         await settleTranslation()
         state.partial = ""
         hideWindow()
@@ -243,6 +251,17 @@ final class LiveCaptionsController {
         lineTranslator = nil
         let finished: Void? = await AsyncTimeout.run(.seconds(2)) { await translator.finish() }
         if finished == nil { translator.cancel() }
+    }
+
+    private func showInputNote(_ change: MicInputChange) {
+        guard state.isActive else { return }
+        inputNote = AppModel.micInputMessage(for: change)
+        inputNoteExpiry?.cancel()
+        inputNoteExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            self?.inputNote = nil
+        }
     }
 
     private func handleError(_ message: String) {
