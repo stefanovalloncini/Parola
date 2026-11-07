@@ -84,12 +84,24 @@ struct MicWatch: Sendable {
     var clock: any Clock<Duration>
     /// How often it looks at the tap.
     var tick: Duration = .milliseconds(500)
-    /// Looks in a row with no buffer, while recording, before the capture counts as stalled.
+    /// Looks in a row with no buffer, once audio has flowed since the last start, before the capture counts as stalled.
     var stallTicks = 3
+    /// Looks a fresh start gets for its first buffer, as a Bluetooth input can take seconds to switch profiles.
+    var firstBufferTicks = 9
     /// How long a configuration change settles before the restart, as AirPods take a moment to switch profiles.
     var settle: Duration = .milliseconds(500)
-    /// Restarts after a stall that bring no audio back before the capture gives up.
-    var attempts = 2
+    /// Restarts in a row that bring no audio back, whatever set them off, before the capture gives up.
+    var attempts = 3
+    /// The waits before retrying a restart that failed: the first retry, then every later one.
+    var backoff: [Duration] = [.milliseconds(500), .seconds(1)]
+    /// How long a restart's engine build and start get before it counts as failed; the build runs off the capture's actor.
+    var restartLimit: Duration = MicDeadline.restart
+    /// What `restartLimit` is timed on: the real clock, so a test's clock for the watch never fires a deadline.
+    var restartClock: any Clock<Duration> = ContinuousClock()
+
+    func backoff(after failures: Int) -> Duration {
+        backoff.isEmpty ? .zero : backoff[min(max(failures - 1, 0), backoff.count - 1)]
+    }
 
     static var live: MicWatch? {
         #if os(macOS)

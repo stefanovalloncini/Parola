@@ -1577,17 +1577,17 @@ struct StreamingSessionSourceTests {
             try await session.start(options: TranscriptionOptions(model: Self.tiny))
         }.value("the start to return"))
 
-        let watch = MicWatch(clock: clock)
-        for _ in 0..<((watch.attempts + 1) * watch.stallTicks) {
-            await clock.waitForSleeper()
-            clock.advance(by: watch.tick)
+        let failure = Awaitable<String?>(nil)
+        let reading = Task {
+            for await event in events {
+                if case .failed(let text) = event { failure.update { $0 = text } }
+            }
         }
-        var failure: String?
-        for await event in events {
-            if case .failed(let text) = event { failure = text }
-        }
-        #expect(failure == FixedFailureText.microphoneStoppedSending)
-        #expect(hardware.engines.allSatisfy { !$0.isRunning })
+        // A mic that never sends gets a first-buffer wait per start and the restart budget before the take fails.
+        await drive(clock, "the take to fail") { failure.value != nil }
+        await reading.value
+        #expect(failure.value == FixedFailureText.microphoneStoppedSending)
+        await pollUntil("every engine to be stopped") { hardware.engines.allSatisfy { !$0.isRunning } }
     }
     #endif
 

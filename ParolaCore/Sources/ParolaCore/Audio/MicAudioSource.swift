@@ -14,6 +14,9 @@ import CoreAudio
 public actor MicAudioSource: LiveAudioSource {
     private static let tapChunksPerMinuteAt48kHz = 700
     private static let maxBufferedTapChunks = 3 * tapChunksPerMinuteAt48kHz
+    private static let longestFilledGap: Duration = .seconds(30)
+    /// −60 dBFS: an input quieter than this over a whole buffer carries nothing worth mixing in.
+    static let signalFloor: Float = 0.001
     private var engine: (any MicInputEngine)?
     private let hardware: MicHardware
     private let preferredDeviceUID: String?
@@ -21,28 +24,37 @@ public actor MicAudioSource: LiveAudioSource {
     private let fileURL: URL?
     private let sink: (@Sendable ([Float]) -> Void)?
     private let captureMute: CaptureMute?
+    private let watch: MicWatch?
+    /// Restarts build, start and tear down their engines here, so a HAL call that never returns holds this queue, not the actor.
+    private let engineQueue = DispatchQueue(label: "app.parola.mic-engine")
     private var session: Session?
     private var outputScratch: AVAudioPCMBuffer?
     private let tee = CaptureTee()
     public nonisolated let levelMeter = LevelMeter()
-    private let watch: MicWatch?
     private let pulse = TapPulse()
     private var paused = false
+    private var stopping = false
+    private var ended = false
+    private var restarting = false
+    /// Counts starts, so a restart that answers after its session was stopped and another started is not adopted into it.
+    private var generation = 0
     private var observer: (any NSObjectProtocol)?
     private var watching: Task<Void, Never>?
     private var settling: Task<Void, Never>?
+    private var retrying: Task<Void, Never>?
     private var lastPulse = 0
     private var quietTicks = 0
-    private var stallRestarts = 0
+    private var waitingTicks = 0
+    private var awaitingFirstBuffer = true
+    private var restartsWithoutAudio = 0
+    private var sequence: RecoverySequence?
     private var restartWhenResumed = false
     private var pendingNote: MicInputChange?
     private var inputName: String?
-    private var ended = false
     private var endHandler: (@Sendable () -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var lastWrittenEnd: ContinuousClock.Instant?
     private var fillFrom: ContinuousClock.Instant?
-    private static let longestFilledGap: Duration = .seconds(30)
 
     private struct Session {
         var outputURL: URL?
@@ -51,6 +63,20 @@ public actor MicAudioSource: LiveAudioSource {
         var writer: CaptureFileWriter
         var bufferContinuation: AsyncStream<BufferBox>.Continuation
         var consumerTask: Task<Void, Never>
+    }
+
+    private enum Cause: String, LogSafe {
+        case inputChanged, stalled, noFirstBuffer
+
+        var logToken: String { rawValue }
+    }
+
+    /// What set off a run of restarts, so the note at its end says the right thing however many restarts it took.
+    private struct RecoverySequence {
+        let cause: Cause
+        let name: String?
+        /// Audio had flowed since the last start when the run began.
+        let heard: Bool
     }
 
     /// `filePrefix` names the file after its purpose, which is how a sweep tells a take from dictation scratch;
@@ -93,13 +119,15 @@ public actor MicAudioSource: LiveAudioSource {
             lastWrittenEnd = nil
             fillFrom = nil
             quietTicks = 0
+            waitingTicks = 0
             return
         }
         session?.converter.reset()
+        guard session != nil, !stopping, !ended, !restarting else { return }
         // An input that changed or died during the pause comes back with the take.
-        if restartWhenResumed || engine?.isRunning == false {
+        if restartWhenResumed || engine?.isRunning != true {
             restartWhenResumed = false
-            recover(.inputChanged)
+            await recover(.inputChanged)
         }
     }
 
@@ -120,14 +148,9 @@ public actor MicAudioSource: LiveAudioSource {
     }
 
     public func start() throws {
-        guard session == nil else { return }
+        guard session == nil, !stopping else { return }
 
-        guard let outFormat = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: 16_000,
-            channels: 1,
-            interleaved: false
-        ) else {
+        guard let outFormat = Self.captureFormat() else {
             ParolaLog.fault(.audioCapture, "could not build the capture format")
             throw ParolaError.captureUnavailable("could not create 16 kHz mono Float32 format")
         }
@@ -151,17 +174,23 @@ public actor MicAudioSource: LiveAudioSource {
             ), tee: tee)
         }
 
+        generation &+= 1
         ended = false
-        stallRestarts = 0
+        restarting = false
+        restartsWithoutAudio = 0
+        sequence = nil
         pendingNote = nil
         lastWrittenEnd = nil
         fillFrom = nil
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
         )
-        let converter: AVAudioConverter
+        let opened: OpenedInput
         do {
-            converter = try startEngine(writing: writer, into: cont, converting: outFormat)
+            opened = try Self.openInput(
+                hardware: hardware, deviceUID: preferredDeviceUID, namesInput: watch != nil, writer: writer, continuation: cont,
+                pulse: pulse
+            )
         } catch {
             cont.finish()
             if let url { try? FileManager.default.removeItem(at: url) }
@@ -174,43 +203,106 @@ public actor MicAudioSource: LiveAudioSource {
         }
         session = Session(
             outputURL: url,
-            converter: converter,
+            converter: opened.converter,
             outputFormat: outFormat,
             writer: writer,
             bufferContinuation: cont,
             consumerTask: consumer
         )
+        adopt(opened)
         startWatching()
     }
 
     /// Brings the engine back after the system stopped it, on whatever input is there now; the session's file, writer, stream and consumer stay.
     public func restartCapture() async throws {
-        guard !ended else { return }
+        guard session != nil, !ended, !stopping else { return }
+        settling?.cancel()
+        settling = nil
+        retrying?.cancel()
+        retrying = nil
         restartWhenResumed = false
-        try restartEngine()
+        guard !restarting else { return }
+        ParolaLog.notice(.audioCapture, "restarting the microphone on request")
+        restarting = true
+        defer { restarting = false }
+        try await restartEngine()
     }
 
-    private func restartEngine() throws {
-        guard let current = session else { return }
-        engine?.removeTap()
-        engine?.stop()
+    /// Tears the engine down and builds a fresh one on the input there is now, off the actor and within the restart limit.
+    private func restartEngine() async throws {
+        guard let current = session, !stopping else { return }
+        let started = generation
+        let old = engine.map(EngineBox.init)
+        engine = nil
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
         quietTicks = 0
+        waitingTicks = 0
         // Only a take that records through the restart has a gap to fill; one restarted while paused resumes at a cut.
         if !paused { fillFrom = lastWrittenEnd }
-        let converter = try startEngine(writing: current.writer, into: current.bufferContinuation, converting: current.outputFormat)
-        session?.converter = converter
-        lastPulse = pulse.beats
+        let opened = try await openOffActor(writer: current.writer, continuation: current.bufferContinuation, replacing: old)
+        guard session != nil, !stopping, !ended, generation == started else {
+            engineQueue.async { opened.abandon() }
+            throw CancellationError()
+        }
+        adopt(opened)
     }
 
-    /// Builds an engine on the current input, checks its format, taps it into `continuation` and starts it. A first start and a restart both come here, so the code that runs after a sleep is the code every Record runs.
-    private func startEngine(
-        writing writer: CaptureFileWriter,
-        into continuation: AsyncStream<BufferBox>.Continuation,
-        converting outFormat: AVAudioFormat
-    ) throws -> AVAudioConverter {
+    /// The engine a start or a restart brought up becomes the capture's; counting for its first buffer starts now.
+    private func adopt(_ opened: OpenedInput) {
+        engine = opened.engine
+        session?.converter = opened.converter
+        inputName = opened.name
+        observe(opened.engine)
+        awaitingFirstBuffer = true
+        quietTicks = 0
+        waitingTicks = 0
+        lastPulse = pulse.beats
+        ParolaLog.notice(.audioCapture, "the microphone is open", [.count: .int(opened.channels), .format: .int(opened.rate)])
+    }
+
+    /// Runs `openInput` on the engine queue after tearing `old` down there, and gives up after the restart limit; a build that
+    /// answers after that is stopped where it ran, and one that never answers keeps only the queue.
+    private func openOffActor(
+        writer: CaptureFileWriter, continuation: AsyncStream<BufferBox>.Continuation, replacing old: EngineBox?
+    ) async throws -> OpenedInput {
+        let hardware = hardware, uid = preferredDeviceUID, names = watch != nil, pulse = pulse, queue = engineQueue
+        let limit = watch?.restartLimit ?? MicDeadline.restart
+        let clock: any Clock<Duration> = watch?.restartClock ?? ContinuousClock()
+        let claim = Claim()
+        return try await withCheckedThrowingContinuation { (waiting: CheckedContinuation<OpenedInput, any Error>) in
+            let deadline = Task {
+                guard (try? await clock.sleep(for: limit)) != nil, claim.take() else { return }
+                ParolaLog.error(.audioCapture, "the microphone's restart did not answer in time")
+                waiting.resume(throwing: MicrophoneUnavailable(.noResponse))
+            }
+            queue.async {
+                old?.tearDown()
+                let result = Result {
+                    try Self.openInput(
+                        hardware: hardware, deviceUID: uid, namesInput: names, writer: writer, continuation: continuation, pulse: pulse
+                    )
+                }
+                guard claim.take() else {
+                    if case .success(let opened) = result { opened.abandon() }
+                    return
+                }
+                deadline.cancel()
+                waiting.resume(with: result)
+            }
+        }
+    }
+
+    /// Builds an engine on the current input, checks its format, taps it into `continuation` and starts it. A first start runs
+    /// it on the actor and a restart on the engine queue, so the code that runs after a sleep is the code every Record runs.
+    private static func openInput(
+        hardware: MicHardware, deviceUID: String?, namesInput: Bool, writer: CaptureFileWriter,
+        continuation: AsyncStream<BufferBox>.Continuation, pulse: TapPulse
+    ) throws -> OpenedInput {
+        guard let outFormat = captureFormat() else { throw MicrophoneUnavailable(.unusableFormat) }
         let fresh: any MicInputEngine
         do {
-            fresh = try hardware.openInput(preferredDeviceUID)
+            fresh = try hardware.openInput(deviceUID)
         } catch let unavailable as MicrophoneUnavailable {
             throw unavailable
         } catch {
@@ -218,26 +310,25 @@ public actor MicAudioSource: LiveAudioSource {
             throw MicrophoneUnavailable(.didNotStart)
         }
         let tapFormat = fresh.tapFormat
-        let hardware = hardware, uid = preferredDeviceUID
-        if let problem = MicInputCheck.problem(of: tapFormat, hasInput: { hardware.hasInput(uid) }) {
+        if let problem = MicInputCheck.problem(of: tapFormat, hasInput: { hardware.hasInput(deviceUID) }) {
             ParolaLog.error(
                 .audioCapture, "microphone input can't be tapped",
                 [.count: .int(Int(tapFormat.channelCount)), .stage: .safe(problem)]
             )
             throw MicrophoneUnavailable(problem)
         }
-        // A converter drops every channel past the second, so a wider input is summed to one at its own rate first.
-        let mixFormat: AVAudioFormat? = tapFormat.channelCount > 2
+        // Every input with more than one channel goes through one mix, so a mic on any input keeps its level.
+        let mixFormat: AVAudioFormat? = tapFormat.channelCount > 1
             ? AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: tapFormat.sampleRate, channels: 1, interleaved: false)
             : nil
         guard let converter = AVAudioConverter(from: mixFormat ?? tapFormat, to: outFormat) else {
             ParolaLog.fault(.audioCapture, "could not create the audio converter")
             throw MicrophoneUnavailable(.unusableFormat)
         }
-        converter.downmix = true
 
-        let pulse = pulse
+        let gate = TapGate()
         fresh.installTap(bufferSize: 4096, format: tapFormat) { buffer, time in
+            guard gate.isOpen else { return }
             pulse.beat()
             guard !writer.isPaused else { return }
             let copied = if let mixFormat { Self.mixedDown(buffer, into: mixFormat) } else { Self.copy(buffer) }
@@ -255,14 +346,14 @@ public actor MicAudioSource: LiveAudioSource {
             fresh.removeTap()
             throw MicrophoneUnavailable(.didNotStart)
         }
-        engine = fresh
-        observe(fresh)
-        if watch != nil { inputName = hardware.inputName(preferredDeviceUID) }
-        return converter
+        return OpenedInput(
+            engine: fresh, converter: converter, name: namesInput ? hardware.inputName(deviceUID) : nil, gate: gate,
+            channels: Int(tapFormat.channelCount), rate: Int(tapFormat.sampleRate)
+        )
     }
 
-    private enum Cause {
-        case inputChanged, stalled
+    private static func captureFormat() -> AVAudioFormat? {
+        AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
     }
 
     /// The engine posts a configuration change when it stops itself for a new input, sample rate or channel count.
@@ -279,18 +370,22 @@ public actor MicAudioSource: LiveAudioSource {
 
     /// Once the change settles, as AirPods take a moment to switch profiles, the capture comes back on the input there is now.
     private func inputChanged() {
-        guard let watch, session != nil, !ended else { return }
+        guard let watch, session != nil, !ended, !stopping else { return }
         ParolaLog.notice(.audioCapture, "the microphone's input changed")
         settling?.cancel()
         settling = Task { [weak self] in
             guard (try? await watch.clock.sleep(for: watch.settle)) != nil else { return }
-            await self?.recover(.inputChanged)
+            await self?.settled()
         }
+    }
+
+    private func settled() async {
+        settling = nil
+        await recover(.inputChanged)
     }
 
     private func startWatching() {
         guard let watch, watching == nil else { return }
-        lastPulse = pulse.beats
         watching = Task { [weak self] in
             while !Task.isCancelled {
                 guard (try? await watch.clock.sleep(for: watch.tick)) != nil else { return }
@@ -299,57 +394,118 @@ public actor MicAudioSource: LiveAudioSource {
         }
     }
 
-    /// One look at the tap: audio since the last look clears the stall count and tells any note a restart left; a recording capture with none for `stallTicks` looks comes back once more. False once there is nothing left to watch.
-    private func watchTick() -> Bool {
-        guard let watch, session != nil, !ended else { return false }
+    /// One look at the tap. Audio since the last look clears the counts and tells any note a restart left. Until a start's
+    /// first buffer, the look counts toward `firstBufferTicks`; after it, a recording capture with none for `stallTicks` looks
+    /// comes back once more. False once there is nothing left to watch.
+    private func watchTick() async -> Bool {
+        guard let watch, session != nil, !ended, !stopping else { return false }
         let beats = pulse.beats
         guard beats == lastPulse else {
             lastPulse = beats
-            quietTicks = 0
-            stallRestarts = 0
-            if let note = pendingNote {
-                pendingNote = nil
-                inputHandler?(note)
-            }
+            heardAudio()
             return true
         }
-        guard !paused else {
+        guard !paused, !restarting, retrying == nil else {
             quietTicks = 0
+            waitingTicks = 0
+            return true
+        }
+        if awaitingFirstBuffer {
+            waitingTicks += 1
+            guard waitingTicks >= watch.firstBufferTicks else { return true }
+            waitingTicks = 0
+            ParolaLog.notice(.audioCapture, "the microphone sent no first buffer in time")
+            await recover(.noFirstBuffer)
             return true
         }
         quietTicks += 1
         guard quietTicks >= watch.stallTicks else { return true }
+        quietTicks = 0
         ParolaLog.notice(.audioCapture, "the microphone stopped sending buffers")
-        recover(.stalled)
+        await recover(.stalled)
         return true
     }
 
-    /// Restarts the engine on whatever input is there now and keeps the take; an input that can't come back, or that stays silent through `attempts` restarts, ends the capture.
-    private func recover(_ cause: Cause) {
-        guard let watch, session != nil, !ended else { return }
+    /// Any buffer resets the restart budget and ends a run of restarts, whose note is told now.
+    private func heardAudio() {
+        quietTicks = 0
+        waitingTicks = 0
+        awaitingFirstBuffer = false
+        if restartsWithoutAudio > 0 {
+            ParolaLog.notice(.audioCapture, "the microphone is sending again", [.attempt: .int(restartsWithoutAudio)])
+        }
+        restartsWithoutAudio = 0
+        sequence = nil
+        if let note = pendingNote {
+            pendingNote = nil
+            inputHandler?(note)
+        }
+    }
+
+    /// Restarts the engine on the input there is now and keeps the take. Every restart that brings no audio back draws on one
+    /// budget, whatever set it off; a restart that fails is retried after a backoff. The capture ends once the budget is spent,
+    /// or at once when there is no input left at all.
+    private func recover(_ cause: Cause) async {
+        guard let watch, session != nil, !ended, !stopping, !restarting else { return }
         guard !paused else {
             restartWhenResumed = true
             return
         }
-        if cause == .stalled {
-            stallRestarts += 1
-            guard stallRestarts <= watch.attempts else {
-                captureEnded()
-                return
-            }
-        }
-        let before = inputName
-        do {
-            try restartEngine()
-        } catch {
-            ParolaLog.error(.audioCapture, "the microphone did not come back", [.error: .error(error)])
+        retrying?.cancel()
+        retrying = nil
+        if sequence == nil { sequence = RecoverySequence(cause: cause, name: inputName, heard: !awaitingFirstBuffer) }
+        guard restartsWithoutAudio < watch.attempts else {
+            ParolaLog.error(.audioCapture, "the microphone gave up after restarts that brought no audio", [.attempt: .int(restartsWithoutAudio)])
             captureEnded()
             return
         }
-        switch cause {
-        case .inputChanged:
-            pendingNote = inputName != before ? inputName.map { .switched(to: $0) } : nil
-        case .stalled:
+        restartsWithoutAudio += 1
+        ParolaLog.notice(.audioCapture, "restarting the microphone", [.stage: .safe(cause), .attempt: .int(restartsWithoutAudio)])
+        restarting = true
+        do {
+            try await restartEngine()
+        } catch is CancellationError {
+            restarting = false
+            return
+        } catch {
+            restarting = false
+            if (error as? MicrophoneUnavailable)?.problem == .noInput {
+                ParolaLog.error(.audioCapture, "no microphone is left to restart on")
+                captureEnded()
+                return
+            }
+            guard restartsWithoutAudio < watch.attempts else {
+                ParolaLog.error(.audioCapture, "the microphone gave up after restarts that failed", [.error: .error(error), .attempt: .int(restartsWithoutAudio)])
+                captureEnded()
+                return
+            }
+            let wait = watch.backoff(after: restartsWithoutAudio)
+            ParolaLog.error(
+                .audioCapture, "the microphone restart failed and will be tried again",
+                [.error: .error(error), .attempt: .int(restartsWithoutAudio), .elapsed: .duration(wait)]
+            )
+            retrying = Task { [weak self] in
+                guard (try? await watch.clock.sleep(for: wait)) != nil else { return }
+                await self?.retry(cause)
+            }
+            return
+        }
+        restarting = false
+        noteRestart()
+    }
+
+    private func retry(_ cause: Cause) async {
+        retrying = nil
+        await recover(cause)
+    }
+
+    /// The note a run of restarts leaves for when audio flows: the new input's name when it changed, or where the capture
+    /// carries on after a stall in a take that had been hearing. A note still waiting is kept.
+    private func noteRestart() {
+        guard let sequence else { return }
+        if let name = inputName, name != sequence.name {
+            pendingNote = .switched(to: name)
+        } else if sequence.cause == .stalled, sequence.heard {
             pendingNote = .resumed(on: inputName)
         }
     }
@@ -359,9 +515,13 @@ public actor MicAudioSource: LiveAudioSource {
         guard !ended else { return }
         ended = true
         pendingNote = nil
+        sequence = nil
         ParolaLog.error(.audioCapture, "the microphone stopped sending audio")
-        engine?.removeTap()
-        engine?.stop()
+        if let engine {
+            let box = EngineBox(engine)
+            engineQueue.async { box.tearDown() }
+        }
+        engine = nil
         stopWatching()
         let handler = endHandler
         endHandler = nil
@@ -373,11 +533,14 @@ public actor MicAudioSource: LiveAudioSource {
         watching = nil
         settling?.cancel()
         settling = nil
+        retrying?.cancel()
+        retrying = nil
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
     }
 
-    /// Every channel summed into one, clipped to full scale: an interface's mic can sit on any of its inputs.
+    /// One channel out of several: the mean of the channels that carry sound in this buffer, or of all of them when none
+    /// does, clamped only for safety. A mic on any one input keeps its level, a stereo pair keeps its own, and nothing doubles.
     static func mixedDown(_ buffer: AVAudioPCMBuffer, into mono: AVAudioFormat) -> AVAudioPCMBuffer? {
         guard
             buffer.frameLength > 0,
@@ -386,11 +549,21 @@ public actor MicAudioSource: LiveAudioSource {
             let dst = out.floatChannelData?[0]
         else { return nil }
         out.frameLength = buffer.frameLength
+        let frames = Int(buffer.frameLength)
         let channels = Int(buffer.format.channelCount)
-        for frame in 0..<Int(buffer.frameLength) {
+        let floor = signalFloor * signalFloor * Float(frames)
+        var carrying: [Int] = []
+        for channel in 0..<channels {
+            var energy: Float = 0
+            for frame in 0..<frames { energy += src[channel][frame] * src[channel][frame] }
+            if energy > floor { carrying.append(channel) }
+        }
+        let used = carrying.isEmpty ? Array(0..<channels) : carrying
+        let scale = 1 / Float(used.count)
+        for frame in 0..<frames {
             var sum: Float = 0
-            for channel in 0..<channels { sum += src[channel][frame] }
-            dst[frame] = min(1, max(-1, sum))
+            for channel in used { sum += src[channel][frame] }
+            dst[frame] = min(1, max(-1, sum * scale))
         }
         return out
     }
@@ -483,10 +656,16 @@ public actor MicAudioSource: LiveAudioSource {
         if let url { try? FileManager.default.removeItem(at: url) }
     }
 
+    /// `stopping` is set before the first await, so a restart, a settle or a watch look that lands during the drain brings nothing up.
     private func stop() async {
         guard let current = session else { return }
-        // removeTap runs first, while the engine's render cycle still serialises with it: a tap block in flight has yielded its buffer before finish() closes the stream, and the consumer drains it before the file is released.
+        guard !stopping else {
+            await current.consumerTask.value
+            return
+        }
+        stopping = true
         stopWatching()
+        // removeTap runs first, while the engine's render cycle still serialises with it: a tap block in flight has yielded its buffer before finish() closes the stream, and the consumer drains it before the file is released.
         engine?.removeTap()
         engine?.stop()
         engine = nil
@@ -496,6 +675,7 @@ public actor MicAudioSource: LiveAudioSource {
         session = nil
         outputScratch = nil
         levelMeter.reset()
+        stopping = false
     }
 }
 
@@ -508,6 +688,68 @@ final class TapPulse: Sendable {
     }
 
     var beats: Int { count.withLock { $0 } }
+}
+
+/// Lets a tap's buffers through until its engine is abandoned, so a restart that answered too late adds nothing to the take.
+final class TapGate: Sendable {
+    private let open = OSAllocatedUnfairLock(initialState: true)
+
+    var isOpen: Bool { open.withLock { $0 } }
+
+    func close() {
+        open.withLock { $0 = false }
+    }
+}
+
+/// The first of two racers to call `take()` wins.
+private final class Claim: Sendable {
+    private let taken = OSAllocatedUnfairLock(initialState: false)
+
+    func take() -> Bool {
+        taken.withLock { taken in
+            defer { taken = true }
+            return !taken
+        }
+    }
+}
+
+/// Unchecked Sendable: built on the engine queue and handed to the actor once, or abandoned on that queue; never touched from both.
+private final class OpenedInput: @unchecked Sendable {
+    let engine: any MicInputEngine
+    let converter: AVAudioConverter
+    let name: String?
+    let gate: TapGate
+    let channels: Int
+    let rate: Int
+
+    init(engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate, channels: Int, rate: Int) {
+        self.engine = engine
+        self.converter = converter
+        self.name = name
+        self.gate = gate
+        self.channels = channels
+        self.rate = rate
+    }
+
+    func abandon() {
+        gate.close()
+        engine.removeTap()
+        engine.stop()
+    }
+}
+
+/// Unchecked Sendable: the actor lets go of the engine before handing it over, and only the engine queue tears it down.
+private final class EngineBox: @unchecked Sendable {
+    let engine: any MicInputEngine
+
+    init(_ engine: any MicInputEngine) {
+        self.engine = engine
+    }
+
+    func tearDown() {
+        engine.removeTap()
+        engine.stop()
+    }
 }
 
 /// Unchecked Sendable: each box owns a freshly-copied PCM buffer, handed off once to a single consumer.

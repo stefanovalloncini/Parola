@@ -101,7 +101,7 @@ struct CaptureLoggingTests {
         }
     }
 
-    @Test("the microphone source logs input, format, converter, engine and cut-short failures, and a restart or loss mid-take")
+    @Test("the microphone source logs input, format, converter, engine and cut-short failures, and every step of a restart")
     func micSites() throws {
         let source = try audioSource("MicAudioSource")
         expectCalls([
@@ -112,12 +112,21 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "audio engine failed to start", [.error: .error(error)])"#,
             #"ParolaLog.error( .audioRecording, "take cut short by a write failure", [.count: .int(writer.droppedChunks)] )"#,
             #"ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone is open", [.count: .int(opened.channels), .format: .int(opened.rate)])"#,
             #"ParolaLog.notice(.audioCapture, "the microphone's input changed")"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone sent no first buffer in time")"#,
             #"ParolaLog.notice(.audioCapture, "the microphone stopped sending buffers")"#,
-            #"ParolaLog.error(.audioCapture, "the microphone did not come back", [.error: .error(error)])"#,
+            #"ParolaLog.notice(.audioCapture, "restarting the microphone", [.stage: .safe(cause), .attempt: .int(restartsWithoutAudio)])"#,
+            #"ParolaLog.notice(.audioCapture, "restarting the microphone on request")"#,
+            #"ParolaLog.error(.audioCapture, "the microphone's restart did not answer in time")"#,
+            #"ParolaLog.error( .audioCapture, "the microphone restart failed and will be tried again", [.error: .error(error), .attempt: .int(restartsWithoutAudio), .elapsed: .duration(wait)] )"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone is sending again", [.attempt: .int(restartsWithoutAudio)])"#,
+            #"ParolaLog.error(.audioCapture, "no microphone is left to restart on")"#,
+            #"ParolaLog.error(.audioCapture, "the microphone gave up after restarts that brought no audio", [.attempt: .int(restartsWithoutAudio)])"#,
+            #"ParolaLog.error(.audioCapture, "the microphone gave up after restarts that failed", [.error: .error(error), .attempt: .int(restartsWithoutAudio)])"#,
             #"ParolaLog.error(.audioCapture, "the microphone stopped sending audio")"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 11)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 20)
     }
 
     @Test("the system audio source logs availability, start and cut-short failures, and a capture that stops on its own")
