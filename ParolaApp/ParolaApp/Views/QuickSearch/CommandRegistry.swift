@@ -125,18 +125,18 @@ enum CommandRegistry {
         var commands = [
             AppCommand(id: "go.library", title: String(localized: "Go to Library"), symbol: "books.vertical",
                        shortcut: CommandShortcut("1", option), isEnabled: idle) { model.goHome() },
-            AppCommand(id: "go.transcriptions", title: String(localized: "Go to Transcriptions"), symbol: "text.alignleft",
+            AppCommand(id: "go.transcriptions", title: String(localized: "Go to Transcriptions"), symbol: DS.categorySymbol(for: .transcription),
                        shortcut: CommandShortcut("2", option), isEnabled: idle) { model.browseCategory(.transcription) },
         ]
         if model.features.isEnabled(.meetings) {
             commands.append(AppCommand(
-                id: "go.meetings", title: String(localized: "Go to Meetings"), symbol: "video.bubble",
+                id: "go.meetings", title: String(localized: "Go to Meetings"), symbol: DS.categorySymbol(for: .meeting),
                 shortcut: CommandShortcut("3", option), isEnabled: idle
             ) { model.browseCategory(.meeting) })
         }
         if model.features.isEnabled(.dictation) {
             commands.append(AppCommand(
-                id: "go.dictations", title: String(localized: "Go to Dictations"), symbol: "text.bubble",
+                id: "go.dictations", title: String(localized: "Go to Dictations"), symbol: DS.categorySymbol(for: .dictation),
                 shortcut: CommandShortcut("4", option), isEnabled: idle
             ) { model.browseCategory(.dictation) })
         }
