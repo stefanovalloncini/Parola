@@ -55,7 +55,10 @@ public actor SystemAudioSource: LiveAudioSource {
                 onScreenWindowsOnly: false
             )
         } catch {
-            ParolaLog.error(.audioCapture, "screencapturekit unavailable", [.error: .error(error)])
+            ParolaLog.error(
+                .audioCapture, "screencapturekit unavailable, screen recording granted \(CGPreflightScreenCaptureAccess())",
+                [.error: .error(error)]
+            )
             throw ParolaError.captureUnavailable("ScreenCaptureKit unavailable: \(error.localizedDescription)")
         }
         guard let display = content.displays.first else {
@@ -111,7 +114,7 @@ public actor SystemAudioSource: LiveAudioSource {
         } catch {
             ParolaLog.error(
                 .audioCapture,
-                "system audio capture failed to start",
+                "system audio capture failed to start, screen recording granted \(CGPreflightScreenCaptureAccess())",
                 [.error: .error(error)]
             )
             try? await stream.stopCapture()

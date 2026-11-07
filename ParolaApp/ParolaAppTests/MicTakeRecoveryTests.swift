@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -65,8 +66,38 @@ struct MicTakeRecoveryTests {
         }
         #expect(failed)
         #expect(model.recording?.missingPermission == .microphone)
+        #expect(model.recording?.permissionMayBeStale == true)
         guard case .failed(let message)? = model.recording?.state else { return }
         #expect(message == FailureText.reason(FixedFailureText.microphoneSilent))
+
+        let runs = OSAllocatedUnfairLock<[[String]]>(initialState: [])
+        var asked: [PrivacyService] = []
+        model.privacyReset = PrivacyReset(bundleID: "app.parola.ParolaApp.dev") { arguments in
+            runs.withLock { $0.append(arguments) }
+            return true
+        }
+        model.privacyAsk = { asked.append($0) }
+        await model.resetAndAskAgain(.microphone)
+        #expect(runs.withLock { $0 } == [["reset", "Microphone", "app.parola.ParolaApp.dev"]])
+        #expect(asked == [.microphone])
+    }
+
+    @Test("a mic with no input at all fails without offering to reset the permission")
+    func missingInputOffersNoReset() async throws {
+        let model = makeRecordingModel("mic-no-input")
+        model.useStreaming = false
+        let file = try makeTakeWAV("no-input", in: FileManager.default.temporaryDirectory, prefix: "parola-test")
+        defer { try? FileManager.default.removeItem(at: file) }
+        model.takeCaptureOverride = { _ in LosingCapture(file: file, startFailure: MicrophoneUnavailable(.noInput)) }
+
+        model.startRecording(source: .microphone)
+
+        let failed = await waitUntil {
+            guard case .failed = model.recording?.state else { return false }
+            return true
+        }
+        #expect(failed)
+        #expect(model.recording?.permissionMayBeStale == false)
     }
 
     @Test("a mic take whose input is gone for good stops, lands what it recorded, and says why")

@@ -35,6 +35,13 @@ struct ErrorBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .help(AppModel.errorDetail(from: message))
+                if take?.permissionMayBeStale == true, !message.hasSuffix(FailureText.staleGrant()) {
+                    Text(verbatim: FailureText.staleGrant())
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Error.Text.PermissionMayBeStale")
+                }
                 ytDlpStatus(offer)
                 toolsSetUp
                 HStack(spacing: DS.Spacing.small) {
@@ -45,6 +52,11 @@ struct ErrorBanner: View {
                         Button("Open System Settings…") { permission.openSettings() }
                             .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
                             .axLeaf("Error.Button.OpenSystemSettings")
+                        if take?.permissionMayBeStale == true {
+                            Button("Reset and ask again") { Task { await model?.resetAndAskAgain(permission.privacyService) } }
+                                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                                .axLeaf("Error.Button.ResetPermission")
+                        }
                     }
                     if canRetry, !showsSetupCard {
                         Button("Retry") { retry() }

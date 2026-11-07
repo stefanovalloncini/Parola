@@ -1756,6 +1756,9 @@ final class AppModel {
     @ObservationIgnored var lastDictationModel: String?
     @ObservationIgnored let dictationPermissions = DictationPermissions(readsAtLaunch: false)
     @ObservationIgnored let capturePermissions: SystemCapturePermissions
+    @ObservationIgnored var privacyReset: PrivacyReset = .inert
+    /// What Reset and ask again raises once the answer is cleared; nil asks macOS itself.
+    @ObservationIgnored var privacyAsk: (@MainActor (PrivacyService) async -> Void)?
 
     var dictationState: DictationCoordinator.State = .idle
     /// The meter the take in progress writes; set once per take, never per buffer.
@@ -2842,6 +2845,7 @@ final class AppModel {
         )
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
+        self.privacyReset = PrivacyReset.forLaunch(sideEffects: bootstrap.sideEffects)
         // Takes must outlive a failed transcription, a crash, and the OS temp purge.
         RecordingScratch.setDirectory(library.libraryURL.appendingPathComponent("inflight", isDirectory: true))
         self.recoveryOwner = RecoveryOwner(
@@ -4581,8 +4585,10 @@ final class AppModel {
 
     /// A take's failure shows on its Stage, and in a notice when the Stage isn't on screen; with no take to hold it, the page's banner says it.
     private func reportTakeFailure(
-        _ message: String, take takeID: Int?, retry: RecordingSession.Failure? = nil, permission: RecordingSession.Permission? = nil
+        _ message: String, take takeID: Int?, retry: RecordingSession.Failure? = nil, permission: RecordingSession.Permission? = nil,
+        mayBeStale: Bool = false
     ) {
+        if let permission { logPermissionAnswer(permission) }
         guard let takeID else {
             phase = .failed(message: message)
             if let retry { armTakeRetry(retry) }
@@ -4598,6 +4604,7 @@ final class AppModel {
             guard case .failed = session.state else { return }
             session.failure = retry
             session.missingPermission = permission
+            session.permissionMayBeStale = permission != nil && mayBeStale
             failed = true
         }
         if failed, let retry { takeFailedOutOfSight(retry) }
@@ -4724,7 +4731,7 @@ final class AppModel {
                 ParolaLog.notice(.appPermissions, "microphone access request was denied")
                 activeTake = nil
                 let message = Self.microphoneAccessOffMessage()
-                reportTakeFailure(message, take: take.id, permission: .microphone)
+                reportTakeFailure(message, take: take.id, permission: .microphone, mayBeStale: true)
                 resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take.id)
                 return
             }
@@ -4812,7 +4819,10 @@ final class AppModel {
                 let permission = Self.missingPermission(
                     for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets
                 )
-                reportTakeFailure(message, take: take.id, permission: permission)
+                reportTakeFailure(
+                    message, take: take.id, permission: permission,
+                    mayBeStale: RecordingSession.Permission.mayBeStale(permission, coreText: (error as? MicrophoneUnavailable)?.problem.text)
+                )
                 recordingStartInFlight = false
                 resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take.id)
             }
@@ -5343,6 +5353,7 @@ final class AppModel {
     /// A live take that failed keeps what it heard: its confirmed words and its audio, as an interrupted entry.
     private func keepFailedLiveTake(_ reason: String, take: TakeContext?, session: (any StreamingTranscriber)?) async {
         let permission = CaptionFailure.permission(for: reason)
+        let coreReason = reason
         let reason = FailureText.reason(reason)
         let recovery = recoveryGeneration(of: take)
         // Held first, so the teardown below leaves the checkpoint for the save to end.
@@ -5390,7 +5401,10 @@ final class AppModel {
                 annotations: given
             )
         }
-        reportTakeFailure(message, take: take?.id, retry: retry, permission: permission)
+        reportTakeFailure(
+            message, take: take?.id, retry: retry, permission: permission,
+            mayBeStale: RecordingSession.Permission.mayBeStale(permission, coreText: coreReason)
+        )
         resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take?.id)
     }
 

@@ -9,9 +9,21 @@ struct PermissionRow: View {
     let actionLabel: String
     /// Off when the current settings don't use this permission: no dot, no warning, nothing to allow.
     var needed: Bool = true
+    /// Reset and ask again, for a switch that is on in System Settings but belongs to another build of Parola.
+    var reset: (() -> Void)?
+
+    private var offersReset: Bool { needed && reset != nil }
+
+    private var description: String {
+        guard offersReset else { return detail }
+        let stale = granted
+            ? String(localized: "Granted, but recordings stay silent? Parola's permission may be out of date.")
+            : FailureText.staleGrant()
+        return detail + " " + stale
+    }
 
     var body: some View {
-        SettingRow(titleVerbatim: title, descriptionVerbatim: detail) {
+        SettingRow(titleVerbatim: title, descriptionVerbatim: description) {
             HStack(spacing: 8) {
                 if needed {
                     status
@@ -35,6 +47,10 @@ struct PermissionRow: View {
         if !granted {
             Button(actionLabel, action: action)
                 .axLeaf(axID)
+        }
+        if offersReset, let reset {
+            Button("Reset and ask again", action: reset)
+                .axLeaf(axID + ".Reset")
         }
     }
 }

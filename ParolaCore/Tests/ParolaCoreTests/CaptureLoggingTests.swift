@@ -141,9 +141,9 @@ struct CaptureLoggingTests {
     func systemAudioSites() throws {
         let source = try audioSource("SystemAudioSource")
         expectCalls([
-            #"ParolaLog.error(.audioCapture, "screencapturekit unavailable", [.error: .error(error)])"#,
+            #"ParolaLog.error( .audioCapture, "screencapturekit unavailable, screen recording granted \(CGPreflightScreenCaptureAccess())", [.error: .error(error)] )"#,
             #"ParolaLog.error(.audioCapture, "no display available for system audio")"#,
-            #"ParolaLog.error( .audioCapture, "system audio capture failed to start", [.error: .error(error)] )"#,
+            #"ParolaLog.error( .audioCapture, "system audio capture failed to start, screen recording granted \(CGPreflightScreenCaptureAccess())", [.error: .error(error)] )"#,
             #"ParolaLog.error(.audioRecording, "system audio take cut short by a write failure")"#,
             #"ParolaLog.error(.audioCapture, "system audio capture stopped on its own", [.error: .error(error)])"#,
         ], in: source)
@@ -156,6 +156,7 @@ struct CaptureLoggingTests {
         expectCalls([
             #"ParolaLog.error( .audioCapture, "could not create the audio process tap", [.count: .int(processObjects.count)] )"#,
             #"ParolaLog.notice(.audioCapture, "could not create the audio process tap with process restore on, trying without it")"#,
+            #"ParolaLog.notice( .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.current())", [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))] )"#,
             #"ParolaLog.error(.audioCapture, "tap aggregate device failed to start")"#,
             #"ParolaLog.error(.audioRecording, "app audio take cut short by a write failure")"#,
             #"ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")"#,
@@ -165,7 +166,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "could not rebuild the app audio tap", [.error: .error(error)])"#,
             #"ParolaLog.notice(.audioCapture, "app audio tap rebuilt on a new audio process", [.count: .int(objects.count)])"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 10)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 11)
     }
 
     // The pinned counts are also what rules out a per-buffer record appearing later.

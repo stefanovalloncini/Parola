@@ -29854,6 +29854,39 @@
           }
         }
       }
+    },
+    "Already on? Parola's permission may be out of date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già attivo? Il permesso di Parola potrebbe non essere più valido."
+          }
+        }
+      }
+    },
+    "Reset and ask again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripristina e chiedi di nuovo"
+          }
+        }
+      }
+    },
+    "Granted, but recordings stay silent? Parola's permission may be out of date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concesso, ma le registrazioni restano mute? Il permesso di Parola potrebbe non essere più valido."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

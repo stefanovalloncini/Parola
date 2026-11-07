@@ -64,6 +64,11 @@ enum FailureText {
         }
     }
 
+    /// The line beside a permission failure whose switch may already be on, for a grant that belongs to another build of Parola.
+    nonisolated static func staleGrant(bundle: Bundle = .main) -> String {
+        String(localized: "Already on? Parola's permission may be out of date.", bundle: bundle)
+    }
+
     /// A reason Core already folded into a string: the fixed sentences it can carry are translated, anything else passes through.
     nonisolated static func reason(_ text: String, bundle: Bundle = .main) -> String {
         if let fixed = fixedReason(text, bundle: bundle) { return fixed }

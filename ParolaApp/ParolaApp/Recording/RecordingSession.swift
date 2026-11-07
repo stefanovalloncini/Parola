@@ -77,6 +77,8 @@ struct RecordingSession: Equatable, Sendable {
     /// Set with a failure that kept audio, for its Retry; it lasts as long as the session.
     var failure: Failure?
     var missingPermission: Permission?
+    /// The refusal may be a grant macOS shows as on but no longer honours, so the banner offers Reset and ask again.
+    var permissionMayBeStale = false
     private(set) var state: State
     private(set) var startedAt: Date?
     private(set) var pausedTotal: TimeInterval
@@ -101,6 +103,7 @@ struct RecordingSession: Equatable, Sendable {
         self.audioURL = nil
         self.failure = nil
         self.missingPermission = nil
+        self.permissionMayBeStale = false
         self.state = .arming(arming)
         self.startedAt = nil
         self.pausedTotal = 0

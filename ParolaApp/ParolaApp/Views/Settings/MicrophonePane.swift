@@ -16,6 +16,7 @@ struct MicrophonePane: View {
     @State private var preview: MicPreviewController?
     @State private var previewMeter: LevelMeter?
     @State private var startError: String?
+    @State private var startErrorMayBeStale = false
     @State private var micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
 
     var body: some View {
@@ -23,7 +24,7 @@ struct MicrophonePane: View {
         return SettingsForm {
             Section {
                 if micStatus == .denied || micStatus == .restricted {
-                    MicrophoneAccessRow()
+                    MicrophoneAccessRow { resetMicrophone() }
                 }
                 SettingRow("Input device",
                            description: savedDeviceDisconnected
@@ -94,7 +95,7 @@ struct MicrophonePane: View {
                 }
             } footer: {
                 if let startError {
-                    MicErrorBanner(message: startError, status: micStatus)
+                    MicErrorBanner(message: startError, status: micStatus, reset: startErrorReset)
                 }
             }
 
@@ -150,6 +151,7 @@ struct MicrophonePane: View {
     private func startPreview() {
         stopPreview()
         startError = nil
+        startErrorMayBeStale = false
         guard Self.opensPreview() else { return }
         let controller = MicPreviewController(deviceUID: model.preferredInputDeviceUID)
         preview = controller
@@ -159,6 +161,9 @@ struct MicrophonePane: View {
                 if preview === controller { previewMeter = meter }
             } catch {
                 startError = FailureText.message(for: error)
+                startErrorMayBeStale = (error as? MicrophoneUnavailable).map {
+                    RecordingSession.Permission.mayBeStale(.microphone, coreText: $0.problem.text)
+                } ?? false
             }
         }
     }
@@ -172,14 +177,32 @@ struct MicrophonePane: View {
         previewMeter = nil
     }
 
+    private var startErrorReset: (() -> Void)? {
+        guard startErrorMayBeStale else { return nil }
+        return { resetMicrophone() }
+    }
+
+    private func resetMicrophone() {
+        Task {
+            await model.resetAndAskAgain(.microphone)
+            micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+            startPreview()
+        }
+    }
 }
 
-/// Shown while the microphone is denied: what is wrong, and the way to fix it.
+/// Shown while the microphone is denied: what is wrong, and the ways to fix it.
 struct MicrophoneAccessRow: View {
+    var reset: () -> Void = {}
+
     var body: some View {
         LabeledContent {
-            Button("Open System Settings…") { openMicrophonePrivacySettings() }
-                .axLeaf("Microphone.Button.OpenAccessSettings")
+            HStack(spacing: 8) {
+                Button("Open System Settings…") { openMicrophonePrivacySettings() }
+                    .axLeaf("Microphone.Button.OpenAccessSettings")
+                Button("Reset and ask again", action: reset)
+                    .axLeaf("Microphone.Button.ResetAccess")
+            }
         } label: {
             Label {
                 Text("Microphone access is off")
@@ -188,6 +211,7 @@ struct MicrophoneAccessRow: View {
                     .foregroundStyle(DS.Palette.warning)
             }
             Text("Parola needs the microphone to record and dictate.")
+            Text(verbatim: FailureText.staleGrant())
         }
     }
 }
@@ -218,6 +242,8 @@ private final class MicPreviewController {
 struct MicErrorBanner: View {
     let message: String
     let status: AVAuthorizationStatus
+    /// Set when the failure can be a grant macOS shows as on but no longer honours.
+    var reset: (() -> Void)?
 
     static func offersSystemSettings(for status: AVAuthorizationStatus) -> Bool {
         status == .denied || status == .restricted
@@ -236,11 +262,20 @@ struct MicErrorBanner: View {
             Text(message)
                 .textSelection(.enabled)
             Text(hint)
-            if Self.offersSystemSettings(for: status) {
-                Button("Open System Settings…") { openMicrophonePrivacySettings() }
-                    .controlSize(.small)
-                    .axLeaf("Microphone.Button.OpenSystemSettings")
+            if reset != nil, !message.hasSuffix(FailureText.staleGrant()) {
+                Text(verbatim: FailureText.staleGrant())
             }
+            HStack(spacing: 8) {
+                if Self.offersSystemSettings(for: status) || reset != nil {
+                    Button("Open System Settings…") { openMicrophonePrivacySettings() }
+                        .axLeaf("Microphone.Button.OpenSystemSettings")
+                }
+                if let reset {
+                    Button("Reset and ask again", action: reset)
+                        .axLeaf("Microphone.Button.ResetPermission")
+                }
+            }
+            .controlSize(.small)
         }
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)

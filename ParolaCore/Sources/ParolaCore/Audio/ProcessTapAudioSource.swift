@@ -227,6 +227,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard var asbd = try? tapFormat(of: tap), let srcFormat = AVAudioFormat(streamDescription: &asbd) else {
             throw fail("could not read the tap stream format")
         }
+        ParolaLog.notice(
+            .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.current())",
+            [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))]
+        )
         guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
             throw fail("could not create audio converter")
         }

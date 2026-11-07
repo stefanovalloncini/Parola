@@ -32,7 +32,8 @@ struct RecordMeetingsPane: View {
                     axID: "RecordMeetings.Button.GrantScreenRecording",
                     action: { model.capturePermissions.requestScreenRecording() },
                     actionLabel: String(localized: "Allow…"),
-                    needed: needed.screenRecording
+                    needed: needed.screenRecording,
+                    reset: { Task { await model.resetAndAskAgain(.screenCapture) } }
                 )
                 PermissionRow(
                     title: String(localized: "System Audio Recording Only"),
@@ -41,7 +42,8 @@ struct RecordMeetingsPane: View {
                     axID: "RecordMeetings.Button.GrantSystemAudio",
                     action: { model.capturePermissions.requestSystemAudio() },
                     actionLabel: String(localized: "Allow…"),
-                    needed: needed.systemAudio
+                    needed: needed.systemAudio,
+                    reset: { Task { await model.resetAndAskAgain(.audioCapture) } }
                 )
             }
             SettingsSection {
