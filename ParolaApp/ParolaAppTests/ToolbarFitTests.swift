@@ -262,6 +262,24 @@ struct ToolbarFitTests {
         #expect(fit.titleFits)
         #expect(fit.held == nil)
     }
+
+    @Test("a new key reads the last width against its own table, so a table that counted the info column can't leave the tier too rich")
+    func newKeyRereadsTheLastWidth() {
+        var open = FitFixtures.english
+        open.columnShown = true
+        var closed = FitFixtures.english
+        closed.searchActive = true
+        #expect(Self.table(open).reading(detailWidth: 680, from: .full).tier == Self.table(open).resolve(width: 380, from: .full))
+
+        let fit = ToolbarFitModel()
+        fit.setKey(open)
+        fit.measure(detailWidth: 680, holding: true)
+        let withColumn = fit.tier
+        fit.setKey(closed)
+        let table = Self.table(closed)
+        #expect(table.threshold(fit.tier) <= 680, "\(fit.tier) needs \(table.threshold(fit.tier)) at 680, from \(withColumn)")
+        #expect(fit.tier == table.resolve(width: 680, from: withColumn))
+    }
 }
 
 @MainActor

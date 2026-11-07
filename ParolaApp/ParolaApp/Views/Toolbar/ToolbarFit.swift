@@ -238,6 +238,13 @@ struct ToolbarFitTable: Equatable, Sendable {
         return max(0, (free / Self.spareStep).rounded(.down) * Self.spareStep)
     }
 
+    /// The reading for the whole detail column's width; an info column this table counts takes its share first.
+    func reading(detailWidth: CGFloat, from current: ToolbarFit) -> ToolbarFitReading {
+        let width = detailWidth - (key.columnShown ? MainWindowLayout.inspectorWidth : 0)
+        let tier = resolve(width: width, from: current)
+        return ToolbarFitReading(tier: tier, titleFits: titleFits(width: width, tier: tier), spare: spare(width: width, tier: tier))
+    }
+
     /// The tier for `width`, staying on `current` until the width clears a boundary by `hysteresis`.
     func resolve(width: CGFloat, from current: ToolbarFit) -> ToolbarFit {
         var tier = current
@@ -258,12 +265,21 @@ final class ToolbarFitModel {
     @ObservationIgnored private(set) var tableBuilds = 0
     @ObservationIgnored private(set) var held: ToolbarFitReading?
     @ObservationIgnored private var tableIsNew = true
+    @ObservationIgnored private var detailWidth: CGFloat?
 
+    /// A new table reads the last width at once, against itself: a reading the old table made would count the info column as the old key did.
     func setKey(_ key: ToolbarFitKey) {
         guard table?.key != key else { return }
         tableBuilds += 1
-        table = ToolbarFitTable.make(key: key, textWidth: Self.measure)
+        let table = ToolbarFitTable.make(key: key, textWidth: Self.measure)
+        self.table = table
         tableIsNew = true
+        if let detailWidth { apply(table.reading(detailWidth: detailWidth, from: tier), holding: false) }
+    }
+
+    func measure(detailWidth: CGFloat, holding: Bool) {
+        self.detailWidth = detailWidth
+        if let table { apply(table.reading(detailWidth: detailWidth, from: tier), holding: holding) }
     }
 
     /// While `holding`, what would add items (a richer tier, the compact title) waits for `settle()`, since each change rebuilds every toolbar item; folds land at once so nothing spills over, and so does a new table's first reading.
@@ -311,13 +327,7 @@ struct ToolbarFitReading: Equatable {
     var spare: CGFloat
 }
 
-/// A reading with the frame it came from, so the main actor can drop frames laid out past the window mid-slide.
-struct ToolbarFitSample: Equatable {
-    var reading: ToolbarFitReading
-    var frame: CGRect
-}
-
-/// Reports the width left for the toolbar's content section as a tier and whether the compact title fits beside it; the callback runs only when either changes, and while a window is dragged to size only folds land before the drag ends.
+/// Reports the detail column's width to the fit model, which turns it into a tier and whether the compact title fits; while a window is dragged to size only folds land before the drag ends.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
 
@@ -325,25 +335,12 @@ struct ToolbarFitProbe: View {
         let _ = BodyProbe.hit("ToolbarFitProbe", model)
         let fit = model.toolbarFit
         let key = ToolbarFitKey.current(for: model)
-        let table = fit.table
-        let current = fit.tier
-        let columnWidth = key.columnShown ? MainWindowLayout.inspectorWidth : 0
         Color.clear
-            .onGeometryChange(for: ToolbarFitSample.self) { proxy in
-                let width = proxy.size.width - columnWidth
-                let tier = table?.resolve(width: width, from: current) ?? current
-                return ToolbarFitSample(
-                    reading: ToolbarFitReading(
-                        tier: tier,
-                        titleFits: table?.titleFits(width: width, tier: tier) ?? false,
-                        spare: table?.spare(width: width, tier: tier) ?? 0
-                    ),
-                    frame: proxy.frame(in: .global)
-                )
-            } action: { sample in
-                if model.fitsMainWindow(sample.frame) { fit.apply(sample.reading, holding: LiveResize.isActive) }
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                if model.fitsMainWindow(frame) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) }
             }
-            .id(table?.key)
             .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
             .onReceive(LiveResize.didEnd) { _ in fit.settle() }
             .allowsHitTesting(false)
