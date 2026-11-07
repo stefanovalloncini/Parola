@@ -126,7 +126,7 @@ extension AppModel {
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
         await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
         do {
-            try await capture.start()
+            try await capture.start(within: MicDeadline.start)
         } catch {
             ParolaLog.error(.audioCapture, "a meeting's microphone track did not start", [.error: .error(error)])
             micTrackUnavailable(take.id)

@@ -4747,7 +4747,7 @@ final class AppModel {
                     let mic = await makeTakeCapture(.microphone, take: take)
                     await mic.whenCaptureEnds(micCaptureEndHandler(take: take.id))
                     await mic.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
-                    try await mic.start()
+                    try await mic.start(within: MicDeadline.start)
                     guard await adoptLiveSource(mic, take: take) else { return }
                 case .systemAudio:
                     let sys = await makeTakeCapture(.systemAudio, take: take)

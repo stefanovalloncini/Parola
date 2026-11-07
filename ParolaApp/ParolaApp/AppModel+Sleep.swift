@@ -83,27 +83,35 @@ extension AppModel {
         let earlier = takePauseWrites
         let own = Task { () -> Bool in
             await earlier?.value
-            do {
-                try await capture?.restartCapture()
-                try await stream?.restartCapture()
-                return true
-            } catch {
-                ParolaLog.error(.audioCapture, "a take's capture did not come back after the Mac slept", [.error: .error(error)])
-                return false
+            // A wedged input never answers, so the take gives up on it rather than staying paused for good.
+            let back = await AsyncTimeout.run(MicDeadline.restart) { () -> Bool in
+                do {
+                    try await capture?.restartCapture()
+                    try await stream?.restartCapture()
+                    return true
+                } catch {
+                    ParolaLog.error(.audioCapture, "a take's capture did not come back after the Mac slept", [.error: .error(error)])
+                    return false
+                }
             }
+            if back == nil { ParolaLog.error(.audioCapture, "a take's capture did not answer after the Mac slept") }
+            return back ?? false
         }
         takePauseWrites = Task { _ = await own.value }
         guard let mic = micTrack?.capture, micTrack?.takeID == take.id else { return CaptureRestarts(own: own, micTrack: nil) }
         let micEarlier = micTrackPauseWrites
         let micRestart = Task { () -> Bool in
             await micEarlier?.value
-            do {
-                try await mic.restartCapture()
-                return true
-            } catch {
-                ParolaLog.error(.audioCapture, "a meeting's microphone track did not come back after the Mac slept", [.error: .error(error)])
-                return false
+            let back = await AsyncTimeout.run(MicDeadline.restart) { () -> Bool in
+                do {
+                    try await mic.restartCapture()
+                    return true
+                } catch {
+                    ParolaLog.error(.audioCapture, "a meeting's microphone track did not come back after the Mac slept", [.error: .error(error)])
+                    return false
+                }
             }
+            return back ?? false
         }
         micTrackPauseWrites = Task { _ = await micRestart.value }
         return CaptureRestarts(own: own, micTrack: micRestart)

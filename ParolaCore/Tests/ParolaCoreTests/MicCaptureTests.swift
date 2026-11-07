@@ -311,3 +311,39 @@ struct MicCaptureWatchTests {
         await mic.cancel()
     }
 }
+
+/// A capture whose start never returns, as a HAL call into a wedged coreaudiod doesn't.
+private actor HangingCapture: LiveAudioSource {
+    let entered = Awaitable(false)
+    let cancelled = Awaitable(false)
+    private var hung: CheckedContinuation<Void, Never>?
+
+    func start() async throws {
+        await withCheckedContinuation { hung = $0; entered.fire() }
+    }
+
+    func prepare() async throws -> URL { URL(fileURLWithPath: "/dev/null") }
+
+    /// Lets the hung start return, as the HAL call finally does.
+    func cancel() async {
+        hung?.resume()
+        hung = nil
+        cancelled.fire()
+    }
+}
+
+@Suite("Microphone deadlines")
+struct MicDeadlineTests {
+    @Test("a start that never returns gives up at its deadline with the fixed sentence", .timeLimit(.minutes(1)))
+    func hungStartGivesUp() async throws {
+        let clock = TestClock()
+        let capture = HangingCapture()
+        let starting = GuardedTask { try await capture.start(within: MicDeadline.start, clock: clock) }
+        await capture.entered.wait("the start to begin")
+        await clock.waitForSleeper()
+        clock.advance(by: MicDeadline.start)
+
+        await #expect(throws: MicrophoneUnavailable(.noResponse)) { try await starting.value("the start to give up") }
+        await capture.cancelled.wait("the hung start to be cancelled once it returns")
+    }
+}

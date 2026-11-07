@@ -41,6 +41,36 @@ extension MicInputProblem: LogSafe {
     public var logToken: String { String(describing: self) }
 }
 
+/// How long a microphone gets to come up, or to come back after a wake, before the take gives up on it: a HAL call can hang.
+public enum MicDeadline {
+    public static let start: Duration = .seconds(10)
+    public static let restart: Duration = .seconds(10)
+}
+
+public extension LiveAudioSource {
+    /// Starts the capture, or gives up after `limit` with `MicrophoneUnavailable(.noResponse)`; a start still hanging then is cancelled once it returns.
+    func start(within limit: Duration, clock: any Clock<Duration> = ContinuousClock()) async throws {
+        let started: Result<Void, any Error>? = await AsyncTimeout.run(limit, clock: clock) {
+            do {
+                try await self.start()
+                return .success(())
+            } catch {
+                return .failure(error)
+            }
+        }
+        switch started {
+        case .success?:
+            return
+        case .failure(let error)?:
+            throw error
+        case nil:
+            ParolaLog.error(.audioCapture, "the microphone did not start in time")
+            Task { await self.cancel() }
+            throw MicrophoneUnavailable(.noResponse)
+        }
+    }
+}
+
 /// What a capture that brought itself back tells the person, once audio flows again.
 public enum MicInputChange: Sendable, Equatable {
     /// The input changed under the capture, as when AirPods connect, and it carries on from this one.

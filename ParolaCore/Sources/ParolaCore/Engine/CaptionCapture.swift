@@ -75,7 +75,7 @@ struct CaptionCapture: Sendable {
                 await source.whenCaptureEnds(run.endReporter { FixedFailureText.microphoneStoppedSending })
                 await source.whenInputChanges { run.inputChanged($0) }
                 if run.isPaused { await source.setPaused(true) }
-                try await source.start()
+                try await source.start(within: MicDeadline.start)
                 if run.isStopped { await source.cancel() }
             },
             stop: { run.stop() },

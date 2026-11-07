@@ -474,7 +474,7 @@ private actor MicTake {
             deviceUID: settings.deviceUID, clock: clock, filePrefix: RecordingScratch.dictationPrefix, captureMute: captureMute
         )
         if discardRequested { throw CancellationError() }
-        try await mic.start()
+        try await mic.start(within: MicDeadline.start)
         if discardRequested {
             await mic.cancel()
             throw CancellationError()
