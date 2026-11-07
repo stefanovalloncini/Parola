@@ -22,6 +22,9 @@ public protocol LiveAudioSource: AudioSource {
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async
     /// Brings a capture the system stopped, as a sleep does, back up in place; the file and the meter stay. A source that doesn't run on the audio engine does nothing.
     func restartCapture() async throws
+    /// Calls `handler` each time the capture brought itself back on another input or after a stall, once audio flows again.
+    /// A source that can't tell never calls it.
+    func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
     /// Hands `tee` a copy of each chunk after it is written to the file. Never while paused, never after a write failed,
     /// and never for a chunk whose write threw. Works before or after `start()`; nil removes it.
     func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async
@@ -33,6 +36,7 @@ public extension LiveAudioSource {
     func setPaused(_ paused: Bool) async {}
     func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
     func restartCapture() async throws {}
+    func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
     func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {}
 }
 

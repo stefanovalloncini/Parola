@@ -76,6 +76,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var startedAt: ContinuousClock.Instant?
     private var isStarting = false
     private var pauseRequested = false
+    private var capturePause: (@Sendable (Bool) async -> Void)?
+    private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var pendingEnd: PendingEnd?
     nonisolated let persistAudio: Bool
     nonisolated let decodeSlot: StreamingDecodeSlot?
@@ -198,6 +200,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
         let capture = captureFor(source)
         deniedText = capture.deniedText
+        capturePause = capture.setPaused
+        if let inputHandler { capture.whenInputChanges?(inputHandler) }
+        if pauseRequested { await capture.setPaused?(true) }
         let persister = persistAudio
             ? StreamingAudioPersister(sampleRate: Double(WhisperKit.sampleRate), filePrefix: Self.persistedAudioPrefix(for: purpose))
             : nil
@@ -451,6 +456,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     public func setPaused(_ paused: Bool) async {
         pauseRequested = paused
         loop?.setPaused(paused)
+        await capturePause?(paused)
+    }
+
+    public func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {
+        inputHandler = handler
     }
 
     /// Only a microphone take restarts: Mac audio carries on over a sleep and one that ended by itself is told as it is today.
@@ -690,6 +700,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         persister = nil
         speakerLabeler = nil
         pauseRequested = false
+        capturePause = nil
         await lease?.release()
     }
 

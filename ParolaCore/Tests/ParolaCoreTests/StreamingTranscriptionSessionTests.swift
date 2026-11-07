@@ -1550,6 +1550,38 @@ struct StreamingSessionSourceTests {
     }
 
     #if os(macOS)
+    @Test("a microphone that stops for good mid-take fails the live take with its sentence", .timeLimit(.minutes(1)))
+    func lostMicrophoneFailsTheTake() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let capture = CaptionCapture.microphone(requestPermission: { true }) { sink in
+            MicAudioSource(
+                deviceUID: nil, filePrefix: "", fileURL: nil, sink: sink, captureMute: nil, hardware: hardware.hardware,
+                watch: MicWatch(clock: clock)
+            )
+        }
+        let session = try Self.session(
+            source: .microphone(deviceUID: nil), capture: { _ in capture }, cache: StreamingModelCache.probing(CacheProbe())
+        )
+        let events = try #require(try await GuardedTask {
+            try await session.start(options: TranscriptionOptions(model: Self.tiny))
+        }.value("the start to return"))
+
+        let watch = MicWatch(clock: clock)
+        for _ in 0..<((watch.attempts + 1) * watch.stallTicks) {
+            await clock.waitForSleeper()
+            clock.advance(by: watch.tick)
+        }
+        var failure: String?
+        for await event in events {
+            if case .failed(let text) = event { failure = text }
+        }
+        #expect(failure == FixedFailureText.microphoneStoppedSending)
+        #expect(hardware.engines.allSatisfy { !$0.isRunning })
+    }
+    #endif
+
+    #if os(macOS)
     @Test("speech heard in 10 ms buffers still gets its tail decoded after it ends")
     func tenMillisecondBuffersDecodeTheTail() async throws {
         let pushable = PushableSource()

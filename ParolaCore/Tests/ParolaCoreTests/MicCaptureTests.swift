@@ -43,9 +43,9 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
 
     /// Feeds one buffer through the tap, as the hardware would; false once no tap is installed.
     @discardableResult
-    func deliver(_ buffer: AVAudioPCMBuffer) -> Bool {
+    func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64 = mach_absolute_time()) -> Bool {
         guard let block = lock.withLock({ block }) else { return false }
-        block(buffer, AVAudioTime(hostTime: mach_absolute_time()))
+        block(buffer, AVAudioTime(hostTime: hostTime))
         return true
     }
 
@@ -131,7 +131,7 @@ extension AVAudioFormat {
 
 extension MicAudioSource {
     static func sampling(into sink: @escaping @Sendable ([Float]) -> Void, on hardware: FakeMicHardware) -> MicAudioSource {
-        MicAudioSource(deviceUID: nil, filePrefix: "", fileURL: nil, sink: sink, captureMute: nil, hardware: hardware.hardware)
+        MicAudioSource(deviceUID: nil, filePrefix: "", fileURL: nil, sink: sink, captureMute: nil, hardware: hardware.hardware, watch: nil)
     }
 }
 
@@ -178,5 +178,136 @@ struct MicCaptureTests {
         await mic.cancel()
 
         #expect(record.peak > 0.2)
+    }
+}
+
+/// What a watched capture reported: its notes, and whether and how often it ended.
+final class CaptureReports: Sendable {
+    let notes = Awaitable<[MicInputChange]>([])
+    let ends = Awaitable(0)
+
+    func attach(to mic: MicAudioSource) async {
+        await mic.whenInputChanges { [notes] change in notes.update { $0.append(change) } }
+        await mic.whenCaptureEnds { [ends] in ends.increment() }
+    }
+}
+
+extension MicAudioSource {
+    static func watched(
+        file: URL, on hardware: FakeMicHardware, clock: TestClock
+    ) -> MicAudioSource {
+        MicAudioSource(
+            deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: nil, hardware: hardware.hardware,
+            watch: MicWatch(clock: clock)
+        )
+    }
+}
+
+extension FakeMicEngine {
+    /// A buffer whose first sample was heard `ago` before now, as the hardware stamps it.
+    func deliver(_ buffer: AVAudioPCMBuffer, heard ago: Duration) {
+        deliver(buffer, hostTime: mach_absolute_time() - AVAudioTime.hostTime(forSeconds: ago / .seconds(1)))
+    }
+}
+
+private func frames(in file: URL) throws -> AVAudioFramePosition {
+    try AVAudioFile(forReading: file).length
+}
+
+private func scratchWAV() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("parola-mic-watch-\(UUID().uuidString).wav")
+}
+
+@Suite("Microphone capture mid-take")
+struct MicCaptureWatchTests {
+    /// Lets the watch take one look: it is parked on the clock, then the clock moves one tick.
+    private static func tick(_ clock: TestClock, sleepers: Int = 1) async {
+        await clock.waitForSleeper(count: sleepers)
+        clock.advance(by: MicWatch(clock: clock).tick)
+    }
+
+    @Test("a new input mid-take brings the capture back on it in the same file, and says so once audio flows", .timeLimit(.minutes(1)))
+    func inputChangeRestartsInPlace() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(
+            formats: [.builtInMic, AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!],
+            names: ["MacBook Pro Microphone", "AirPods"]
+        )
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource.watched(file: file, on: hardware, clock: clock)
+        let reports = CaptureReports()
+        await reports.attach(to: mic)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        for _ in 0..<3 { first.deliver(first.tone()) }
+
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await Self.tick(clock, sleepers: 2)
+        await pollUntil("the restart on the new input") { hardware.engines.count == 2 }
+        let second = try #require(hardware.latest)
+        for _ in 0..<3 { second.deliver(second.tone()) }
+        await Self.tick(clock)
+
+        await reports.notes.wait(until: { !$0.isEmpty }, "the note")
+        #expect(reports.notes.value == [.switched(to: "AirPods")])
+        #expect(!first.isRunning)
+        #expect(second.isRunning)
+        let url = try await mic.prepare()
+        #expect(url == file)
+        #expect(try frames(in: file) >= 8_000, "both inputs' audio is in the take's one file")
+        #expect(reports.ends.value == 0)
+    }
+
+    @Test("an input that stops sending comes back once with the gap kept as silence, and one that stays silent ends the capture once", .timeLimit(.minutes(1)))
+    func stallRestartsThenEnds() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource.watched(file: file, on: hardware, clock: clock)
+        let reports = CaptureReports()
+        await reports.attach(to: mic)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        first.deliver(first.tone(), heard: .seconds(3))
+        await Self.tick(clock)
+
+        for _ in 0..<MicWatch(clock: clock).stallTicks { await Self.tick(clock) }
+        await pollUntil("the restart after the stall") { hardware.engines.count == 2 }
+        let second = try #require(hardware.latest)
+        second.deliver(second.tone(), heard: .zero)
+        await Self.tick(clock)
+        await reports.notes.wait(until: { !$0.isEmpty }, "the note")
+        #expect(reports.notes.value == [.resumed(on: "MacBook Pro Microphone")])
+
+        let watch = MicWatch(clock: clock)
+        for _ in 0..<((watch.attempts + 1) * watch.stallTicks) { await Self.tick(clock) }
+        await reports.ends.wait(atLeast: 1, "the end")
+        #expect(hardware.engines.count == 2 + watch.attempts)
+        #expect(hardware.engines.allSatisfy { !$0.isRunning })
+        _ = try await mic.prepare()
+        #expect(reports.ends.value == 1)
+        #expect(try frames(in: file) >= 16_000 * 2 + 3_200, "the three seconds between the two buffers are in the file")
+    }
+
+    @Test("an input that changes during a pause comes back when the take resumes, not before", .timeLimit(.minutes(1)))
+    func changeInPauseWaitsForResume() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        await mic.setPaused(true)
+
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await Self.tick(clock, sleepers: 2)
+        for _ in 0..<5 { await Self.tick(clock) }
+        #expect(hardware.engines.count == 1, "nothing restarts in a pause, as across a sleep")
+
+        await mic.setPaused(false)
+        #expect(hardware.engines.count == 2)
+        #expect(hardware.latest?.isRunning == true)
+        await mic.cancel()
     }
 }

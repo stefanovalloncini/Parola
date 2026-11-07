@@ -51,4 +51,30 @@ struct MicTakeRecoveryTests {
         guard case .failed(let message)? = model.recording?.state else { return }
         #expect(message == FailureText.reason(FixedFailureText.microphoneSilent))
     }
+
+    @Test("a mic take whose input is gone for good stops, lands what it recorded, and says why")
+    func lostInputLandsTheTake() async throws {
+        try await withMocksCleared([.audioSource, .transcriber]) {
+            await installMockTranscriber(segments: [(0, 1, "what was said before")])
+            let model = makeRecordingModel("mic-lost")
+            model.useStreaming = false
+            try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
+            let file = try makeTakeWAV("lost", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-mic")
+            let capture = LosingCapture(file: file)
+            model.takeCaptureOverride = { _ in capture }
+            model.startRecording(source: .microphone)
+            let recording = await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
+            try #require(recording)
+
+            await capture.endByItself()
+
+            let notice = await waitForNotice(model)
+            #expect(notice?.message == AppModel.micStoppedTakeMessage())
+            #expect(model.takeStoppedOnItsOwn)
+            let entry = try #require(await landedEntry(model))
+            let audio = try await model.library.load(entry.id).document.audioURL
+            #expect(audio != nil, "the audio up to the loss is kept")
+            #expect(!model.recordingActive)
+        }
+    }
 }

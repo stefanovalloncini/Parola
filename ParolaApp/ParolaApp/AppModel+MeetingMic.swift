@@ -124,6 +124,7 @@ extension AppModel {
         // The permission prompt can outlast the take: a late Allow must not switch the microphone on.
         guard micTrack?.takeID == take.id, takeIsCurrent(take) else { return }
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
+        await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
         do {
             try await capture.start()
         } catch {

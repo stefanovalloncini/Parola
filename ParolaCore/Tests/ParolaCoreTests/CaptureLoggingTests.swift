@@ -101,7 +101,7 @@ struct CaptureLoggingTests {
         }
     }
 
-    @Test("the microphone source logs input, format, converter, engine and cut-short failures")
+    @Test("the microphone source logs input, format, converter, engine and cut-short failures, and a restart or loss mid-take")
     func micSites() throws {
         let source = try audioSource("MicAudioSource")
         expectCalls([
@@ -112,8 +112,12 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "audio engine failed to start", [.error: .error(error)])"#,
             #"ParolaLog.error( .audioRecording, "take cut short by a write failure", [.count: .int(writer.droppedChunks)] )"#,
             #"ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone's input changed")"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone stopped sending buffers")"#,
+            #"ParolaLog.error(.audioCapture, "the microphone did not come back", [.error: .error(error)])"#,
+            #"ParolaLog.error(.audioCapture, "the microphone stopped sending audio")"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 11)
     }
 
     @Test("the system audio source logs availability, start and cut-short failures, and a capture that stops on its own")

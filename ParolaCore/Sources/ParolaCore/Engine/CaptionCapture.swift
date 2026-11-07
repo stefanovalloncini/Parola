@@ -26,6 +26,10 @@ struct CaptionCapture: Sendable {
     var whenEnded: (@Sendable (_ handler: @escaping @Sendable (String) -> Void) -> Void)?
     /// Brings a running capture back up in place on the input there is now; nil restarts it with `stop` and `start`.
     var restart: (@Sendable () async throws -> Void)?
+    /// Registers the handler told when the capture brought itself back on another input; set before `start`.
+    var whenInputChanges: (@Sendable (_ handler: @escaping @Sendable (MicInputChange) -> Void) -> Void)?
+    /// Pauses the capture with its take, so it never restarts an input in a pause, as across a sleep; works before `start`.
+    var setPaused: (@Sendable (Bool) async -> Void)?
 
     /// The device is looked up from its UID at each start, since an `AudioDeviceID` can change across a sleep.
     static func microphone(deviceUID: String?, mute: CaptureMute? = nil) -> CaptionCapture {
@@ -68,12 +72,18 @@ struct CaptionCapture: Sendable {
                 let chunker = SampleRechunker(size: WhisperKit.sampleRate / 10, downstream: onBuffer)
                 let source = makeSource { chunker.append($0) }
                 guard run.adopt(source: source, chunker: chunker) else { return }
+                await source.whenCaptureEnds(run.endReporter { FixedFailureText.microphoneStoppedSending })
+                await source.whenInputChanges { run.inputChanged($0) }
+                if run.isPaused { await source.setPaused(true) }
                 try await source.start()
                 if run.isStopped { await source.cancel() }
             },
             stop: { run.stop() },
             interruptStart: { run.stop() },
-            restart: { try await run.source?.restartCapture() }
+            whenEnded: { run.onEnded($0) },
+            restart: { try await run.source?.restartCapture() },
+            whenInputChanges: { run.onInputChange($0) },
+            setPaused: { paused in await run.setPaused(paused)?.setPaused(paused) }
         )
     }
     #endif
@@ -304,6 +314,8 @@ private final class ExternalRun: Sendable {
         var settleToken = 0
         var settleCount = 0
         var ended = false
+        var inputHandler: (@Sendable (MicInputChange) -> Void)?
+        var paused = false
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -311,6 +323,23 @@ private final class ExternalRun: Sendable {
     var fixtureURL: URL? { state.withLock { $0.fixtureURL } }
     var isStopped: Bool { state.withLock { $0.stopped } }
     var source: (any LiveAudioSource)? { state.withLock { $0.stopped ? nil : $0.source } }
+    var isPaused: Bool { state.withLock { $0.paused } }
+
+    /// Notes the pause for a source not adopted yet, and hands back the one that is, to pause it.
+    func setPaused(_ paused: Bool) -> (any LiveAudioSource)? {
+        state.withLock { state in
+            state.paused = paused
+            return state.stopped ? nil : state.source
+        }
+    }
+
+    func onInputChange(_ handler: @escaping @Sendable (MicInputChange) -> Void) {
+        state.withLock { if !$0.stopped { $0.inputHandler = handler } }
+    }
+
+    func inputChanged(_ change: MicInputChange) {
+        state.withLock { $0.stopped ? nil : $0.inputHandler }?(change)
+    }
 
     func useFixture(_ url: URL) {
         state.withLock { $0.fixtureURL = url }
@@ -410,6 +439,7 @@ private final class ExternalRun: Sendable {
         let (fixture, source, chunker, waiters) = state.withLock { state in
             state.stopped = true
             state.endHandler = nil
+            state.inputHandler = nil
             state.settling?.cancel()
             defer { state.stopWaiters = [] }
             return (state.fixture, state.source, state.chunker, state.stopWaiters)

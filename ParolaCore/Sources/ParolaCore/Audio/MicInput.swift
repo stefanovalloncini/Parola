@@ -41,6 +41,35 @@ extension MicInputProblem: LogSafe {
     public var logToken: String { String(describing: self) }
 }
 
+/// What a capture that brought itself back tells the person, once audio flows again.
+public enum MicInputChange: Sendable, Equatable {
+    /// The input changed under the capture, as when AirPods connect, and it carries on from this one.
+    case switched(to: String)
+    /// The input stopped sending, and the capture carries on from this one.
+    case resumed(on: String?)
+}
+
+/// How a capture keeps watch on its input mid-take; none on iOS, where the system's own interruptions decide.
+struct MicWatch: Sendable {
+    var clock: any Clock<Duration>
+    /// How often it looks at the tap.
+    var tick: Duration = .milliseconds(500)
+    /// Looks in a row with no buffer, while recording, before the capture counts as stalled.
+    var stallTicks = 3
+    /// How long a configuration change settles before the restart, as AirPods take a moment to switch profiles.
+    var settle: Duration = .milliseconds(500)
+    /// Restarts after a stall that bring no audio back before the capture gives up.
+    var attempts = 2
+
+    static var live: MicWatch? {
+        #if os(macOS)
+        MicWatch(clock: ContinuousClock())
+        #else
+        nil
+        #endif
+    }
+}
+
 /// A microphone that can't record; its description is the problem's fixed sentence.
 public struct MicrophoneUnavailable: LocalizedError, Equatable, Sendable {
     public let problem: MicInputProblem

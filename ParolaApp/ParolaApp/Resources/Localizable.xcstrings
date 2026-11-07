@@ -29777,6 +29777,50 @@
           }
         }
       }
+    },
+    "Switched to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora registra da %@."
+          }
+        }
+      }
+    },
+    "The microphone stopped; recording continues on %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono si è fermato; la registrazione continua su %@."
+          }
+        }
+      }
+    },
+    "The microphone stopped for a moment; recording continues.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono si è fermato per un attimo; la registrazione continua."
+          }
+        }
+      }
+    },
+    "The microphone stopped sending audio, so Parola stopped the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono ha smesso di inviare audio, quindi Parola ha fermato la registrazione."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

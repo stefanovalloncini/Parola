@@ -1764,6 +1764,9 @@ final class AppModel {
     @ObservationIgnored private(set) var recordingLevelTrace: LevelTrace?
     static let takeLevelHistoryCapacity = 48
     var recordingIsSilent: Bool = false
+    /// The take's microphone has sent nothing for longer than `micStallLimit`: a capture that stopped, not a quiet room.
+    var recordingMicStopped: Bool = false
+    @ObservationIgnored var micStallLimit: Duration = .milliseconds(1500)
     @ObservationIgnored var silenceDetector: SilenceDetector = SilenceDetector(threshold: 8)
     @ObservationIgnored var silenceRule = SilenceRule()
     /// The take's silence watch runs on the sampler's tick from its capture's start until it pauses or ends.
@@ -4742,6 +4745,8 @@ final class AppModel {
                 switch source {
                 case .microphone:
                     let mic = await makeTakeCapture(.microphone, take: take)
+                    await mic.whenCaptureEnds(micCaptureEndHandler(take: take.id))
+                    await mic.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
                     try await mic.start()
                     guard await adoptLiveSource(mic, take: take) else { return }
                 case .systemAudio:
@@ -5108,6 +5113,9 @@ final class AppModel {
         }
         silenceDetector.note(active: heard)
         updateSilenceFlag()
+        let stopped = activeTake?.source == .microphone
+            && recordingLevelMeter?.lastReadingAt.map { $0.duration(to: .now) > micStallLimit } == true
+        if recordingMicStopped != stopped { recordingMicStopped = stopped }
     }
 
     private func stopSilenceWatch() {
@@ -5115,6 +5123,7 @@ final class AppModel {
         silenceTicks = 0
         silenceDetector.reset()
         recordingIsSilent = false
+        recordingMicStopped = false
     }
 
     private func startStreamingMic(_ take: TakeContext) {
@@ -5154,6 +5163,7 @@ final class AppModel {
         downloadProgress: @escaping @Sendable (Double) -> Void
     ) async {
         let labeler = streamingSpeakerLabeler()
+        await s.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
         do {
             let events = try await s.start(options: options, speakerLabeler: labeler, downloadProgress: downloadProgress)
             guard takeIsCurrent(take) else {
