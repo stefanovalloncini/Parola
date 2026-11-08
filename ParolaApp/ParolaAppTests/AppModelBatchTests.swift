@@ -889,6 +889,26 @@ struct AppModelBatchTests {
         model.batchTask = nil
     }
 
+    @Test("a model that won't download holds the queue for Resume and says so once, instead of failing every file")
+    func modelFailureHoldsTheQueue() async {
+        let model = makeModel()
+        let jobs = [Self.makeJob("a"), Self.makeJob("b"), Self.makeJob("c")]
+        model.batchJobs = jobs
+        model.batchTask = Task {}
+        model.noteBatchModelDownload("openai_whisper-tiny", fraction: 0.4)
+        #expect(model.batchModelDownload?.fraction == 0.4)
+
+        await model.handleBatchEvent(.started(jobID: jobs[0].id))
+        let offline = ParolaError.modelDownloadFailed("openai_whisper-tiny", underlying: "The Internet connection appears to be offline.")
+        await model.handleBatchEvent(.failed(jobID: jobs[0].id, reason: "offline", error: offline))
+
+        #expect(model.batchJobs.allSatisfy { $0.status == .pending })
+        #expect(model.batchTask == nil)
+        #expect(model.canResumeBatch)
+        #expect(model.batchModelDownload == nil)
+        #expect(model.exportNotice?.tone == .failure)
+    }
+
     @Test("cancelCurrentWork marks all in-flight batch jobs cancelled and returns phase to idle")
     func cancelCurrentWorkMarksBatchJobsCancelled() async {
         let model = makeModel()

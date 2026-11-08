@@ -844,6 +844,8 @@ final class AppModel {
     /// Mirrors of `batchJobs` that change only on a status transition, so a progress tick reaches none of their readers.
     private(set) var batchIsEmpty = true
     private(set) var batchIsRunning = false
+    /// The model the batch's first job is downloading for the rest, while it downloads.
+    var batchModelDownload: BatchModelDownload?
     private(set) var sidebarActivity: SidebarActivity?
     var sidebarShowsActivity: Bool { sidebarActivity != nil }
     /// When each failed job failed, so the Activity row lets a failure go a day later.

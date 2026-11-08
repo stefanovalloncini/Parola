@@ -11,7 +11,14 @@ struct QueueNotices: View {
 
     var body: some View {
         let hasNotices = waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
+            || model.batchModelDownload != nil
         VStack(spacing: DS.Spacing.small) {
+            if let download = model.batchModelDownload {
+                notice(
+                    String(localized: "Downloading \(download.name) \(Int((download.fraction * 100).rounded())) %"),
+                    symbol: nil, axID: "Batch.Text.DownloadingModel"
+                ) { EmptyView() }
+            }
             if let waiting {
                 notice(QueueCopy.waiting(waiting), symbol: "pause.circle", axID: "Batch.Text.Waiting") {
                     Button {

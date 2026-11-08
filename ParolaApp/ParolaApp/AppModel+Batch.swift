@@ -3,6 +3,11 @@ import SwiftUI
 import AppKit
 import ParolaCore
 
+struct BatchModelDownload: Equatable {
+    let name: String
+    let fraction: Double
+}
+
 extension AppModel {
 
     private static let batchQueueDecoder = JSONDecoder()
@@ -68,6 +73,7 @@ extension AppModel {
             phase = .transcribing(file: file)
         case .progress(let id, let fraction):
             guard !isCancelled(id) else { return }
+            if batchModelDownload != nil { batchModelDownload = nil }
             batchProgress.advance(id, to: fraction)
         case .completed(let id, let transcript):
             guard !isCancelled(id) else { return }
@@ -92,12 +98,17 @@ extension AppModel {
         case .failed(let id, let reason, let error):
             guard !isCancelled(id) else { return }
             let message = error.map { FailureText.message(for: $0) } ?? FailureText.reason(reason)
+            if let error, Self.stopsWatchedLane(error) {
+                holdBatch(after: id, saying: Self.offlineMessage(for: error) ?? message)
+                return
+            }
             mutateBatchJob(id) { $0.status = .failed; $0.error = message }
             batchRunOutcomes[id] = false
         case .cancelled(let id):
             mutateBatchJob(id) { $0.status = .cancelled }
             batchRunOutcomes[id] = nil
         case .finished:
+            batchModelDownload = nil
             postFailureBeforeBatchPhase()
             phase = .ready
             batchPhaseFile = nil
@@ -120,10 +131,31 @@ extension AppModel {
         if case .failed(let message) = phase { postFailureNotice(message) }
     }
 
+    /// The first job downloads the model for the rest; the Queue shows it, since the job's own row would sit at 0 %.
+    func noteBatchModelDownload(_ model: String, fraction: Double) {
+        guard batchTask != nil, fraction < 1 else {
+            batchModelDownload = nil
+            return
+        }
+        batchModelDownload = BatchModelDownload(name: ModelCatalog.variant(id: model)?.displayName ?? model, fraction: fraction)
+    }
+
+    /// A model, download or network failure would fail every file in turn, so the files wait for Resume and it is said once.
+    private func holdBatch(after id: BatchJob.ID, saying message: String) {
+        mutateBatchJob(id) {
+            $0.status = .pending
+            $0.error = nil
+        }
+        batchRunOutcomes[id] = nil
+        stopBatchRun()
+        postFailureNotice(message)
+    }
+
     /// Every way a run ends short of its .finished: the refresh and the phase that event would have settled happen here.
     private func stopBatchRun() {
         batchTask?.cancel()
         batchTask = nil
+        batchModelDownload = nil
         discardBatchScratch()
         if batchOwnsPhase { phase = transcript == nil ? .idle : .ready }
         batchPhaseFile = nil
@@ -217,12 +249,16 @@ extension AppModel {
         // A re-run keeps what the transcript already says; translating would replace it.
         let opts = jobs.allSatisfy({ batchReruns[$0.id] != nil })
             ? makeOptions(task: .transcribe, model: selectedModel, language: selectedLanguage) : currentOptions
+        let model = opts.model ?? selectedModel
         batchTask = Task { @MainActor [weak self] in
             let events = await queue.process(
                 jobs: jobs, options: opts,
                 stillQueued: { [weak self] id in await self?.batchJobIsNextToRun(id) ?? false },
                 inputFor: { [weak self] job, options in
                     try await self?.batchJobInput(for: job, options: options) ?? BatchJobInput(source: job.url, options: options)
+                },
+                downloadProgress: { [weak self] fraction in
+                    Task { @MainActor [weak self] in self?.noteBatchModelDownload(model, fraction: fraction) }
                 }
             )
             for await event in events {

@@ -115,7 +115,8 @@ public actor BatchQueue {
         jobs: [BatchJob],
         options: TranscriptionOptions,
         stillQueued: @escaping @Sendable (UUID) async -> Bool = { _ in true },
-        inputFor: (@Sendable (BatchJob, TranscriptionOptions) async throws -> BatchJobInput)? = nil
+        inputFor: (@Sendable (BatchJob, TranscriptionOptions) async throws -> BatchJobInput)? = nil,
+        downloadProgress: (@Sendable (Double) -> Void)? = nil
     ) -> AsyncStream<BatchEvent> {
         guard features.isEnabled(.batch) else {
             ParolaLog.notice(
@@ -131,7 +132,10 @@ public actor BatchQueue {
         }
         return AsyncStream { continuation in
             let processingTask = Task {
-                await self.run(jobs: jobs, options: options, stillQueued: stillQueued, inputFor: inputFor, continuation: continuation)
+                await self.run(
+                    jobs: jobs, options: options, stillQueued: stillQueued, inputFor: inputFor,
+                    downloadProgress: downloadProgress, continuation: continuation
+                )
             }
             continuation.onTermination = { _ in
                 processingTask.cancel()
@@ -145,6 +149,7 @@ public actor BatchQueue {
         options: TranscriptionOptions,
         stillQueued: @Sendable (UUID) async -> Bool,
         inputFor: (@Sendable (BatchJob, TranscriptionOptions) async throws -> BatchJobInput)?,
+        downloadProgress: (@Sendable (Double) -> Void)?,
         continuation: AsyncStream<BatchEvent>.Continuation
     ) async {
         ParolaLog.info(.batch, "batch starting", [.count: .int(jobs.count)])
@@ -182,6 +187,7 @@ public actor BatchQueue {
                 var transcript = try await session.transcribe(
                     source: source,
                     options: input.options,
+                    downloadProgress: downloadProgress,
                     progressHandler: forwarder
                 )
                 if input.source != job.url { transcript.sourceURL = job.url }

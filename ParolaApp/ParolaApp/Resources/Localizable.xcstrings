@@ -350,6 +350,17 @@
         }
       }
     },
+    "Downloading %@ %lld %%": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %@ %lld %%"
+          }
+        }
+      }
+    },
     "Edit note": {
       "extractionState": "manual",
       "localizations": {
