@@ -16,7 +16,10 @@ public enum ParolaCoreBootstrap {
             capabilities: WhisperKitTranscriber.capabilities,
             factory: { store in WhisperKitTranscriber(modelStore: store) },
             downloader: { variant, store, progress in
-                try await WhisperKitTranscriber.download(
+                if let source = ModelStore.whisperKitSource(named: variant) {
+                    return try await store.fetchFiles(of: source, model: variant, progress: progress)
+                }
+                return try await WhisperKitTranscriber.download(
                     variant: variant,
                     downloadBase: store.directory,
                     progress: progress
@@ -28,7 +31,8 @@ public enum ParolaCoreBootstrap {
             capabilities: ParakeetTranscriber.capabilities,
             factory: { store in ParakeetTranscriber(modelStore: store) },
             downloader: { variant, store, progress in
-                try await ParakeetTranscriber.download(
+                try await store.prefetchParakeetFiles(of: variant, progress: progress)
+                return try await ParakeetTranscriber.download(
                     model: variant,
                     to: store.installedURL(for: variant),
                     progress: progress

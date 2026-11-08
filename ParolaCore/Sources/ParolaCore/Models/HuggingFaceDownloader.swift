@@ -10,15 +10,25 @@ package enum HuggingFaceDownloader {
     package static let sidecarFilename = ".parola-download.json"
     static let revisionFilename = ".parola-revision"
 
+    /// `include` keeps the files it names, relative to `subpath`: a folder when an entry ends in "/", else one file.
     package static func snapshot(
         repo: String,
         subpath: String?,
+        include: [String]? = nil,
         destination: URL,
         revision: String = "main",
         urlSession: URLSession = .shared,
         progress: (@Sendable (Double) -> Void)?
     ) async throws {
-        let files = try await listFiles(repo: repo, path: subpath, revision: revision, urlSession: urlSession)
+        var files = try await listFiles(repo: repo, path: subpath, revision: revision, urlSession: urlSession)
+        if let include {
+            let named = try included(
+                files.map { ListedFile(path: $0.relativeName, relativeName: $0.relativeName, size: $0.size, expectedSHA256: nil) },
+                by: include, repo: repo, revision: revision
+            )
+            let kept = Set(named.map(\.relativeName))
+            files = files.filter { kept.contains($0.relativeName) }
+        }
         guard !files.isEmpty else {
             ParolaLog.error(.models, "repo listing was empty")
             throw ParolaError.modelDownloadFailed(repo, underlying: "No files listed for repo")
@@ -146,22 +156,20 @@ package enum HuggingFaceDownloader {
             )
 
             let baseDone = downloadedBytes
-            let delegate = ProgressTrackingDelegate { written in
-                guard totalBytes > 0 else { return }
-                let total = baseDone + written
-                progress?(min(1.0, Double(total) / Double(totalBytes)))
-            }
-
             let fileURL = try resolveURL(repo: repo, path: entry.path, revision: revision)
             let (tmp, response): (URL, URLResponse)
             do {
-                (tmp, response) = try await urlSession.download(from: fileURL, delegate: delegate)
+                (tmp, response) = try await CountedDownload.run(URLRequest(url: fileURL), session: urlSession) { written in
+                    guard totalBytes > 0 else { return }
+                    progress?(min(1.0, Double(baseDone + written) / Double(totalBytes)))
+                }
             } catch let error where isCancellation(error) {
                 try? sidecar.write(to: sidecarURL)
                 throw CancellationError()
             }
             let httpStatus = (response as? HTTPURLResponse)?.statusCode
             guard let httpStatus, (200..<300).contains(httpStatus) else {
+                try? FileManager.default.removeItem(at: tmp)
                 ParolaLog.error(
                     .models,
                     "file download returned HTTP \(httpStatus ?? -1)",
@@ -445,11 +453,6 @@ private extension String {
 final class ProgressTrackingDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let onProgress: @Sendable (_ written: Int64, _ expected: Int64) -> Void
     private let allowsRedirect: @Sendable (URL) -> Bool
-
-    init(onWritten: @escaping @Sendable (Int64) -> Void) {
-        onProgress = { written, _ in onWritten(written) }
-        allowsRedirect = { _ in true }
-    }
 
     /// A redirect `allowsRedirect` refuses is not followed: the task ends with the redirect's own response.
     init(
