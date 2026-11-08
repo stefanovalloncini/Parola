@@ -826,6 +826,8 @@ final class AppModel {
     var failedTranslateOverride: Bool?
     var failedLink: DeferredLink?
     var failedLinkDownload: LinkDownloadFailure?
+    /// The model a failed run couldn't load; the error card offers to download it again.
+    var failedModelLoad: String?
 
     var recordingDiskSpaceLow: Bool = false
     @ObservationIgnored var freeDiskSpaceProvider: @Sendable () -> Int64? = { AppModel.systemFreeDiskSpace() }
@@ -3185,6 +3187,23 @@ final class AppModel {
         }
     }
 
+    nonisolated static func modelThatFailedToLoad(_ error: any Error) -> String? {
+        if case ParolaError.modelLoadFailed(let name, _) = error { return name }
+        return nil
+    }
+
+    /// A model that didn't load leaves the disk and comes back through the usual download; one that can't be deleted isn't fetched over.
+    @discardableResult
+    func downloadModelAgain(_ name: String, in store: ModelStore? = nil) -> Task<Void, Never> {
+        failedModelLoad = nil
+        let store = store ?? self.store
+        return Task { [weak self] in
+            await self?.beginDeletingModel(name, in: store)?.value
+            guard let self, !FileManager.default.fileExists(atPath: store.installedURL(for: name).path) else { return }
+            self.downloadModel(name)
+        }
+    }
+
     // Freeing the superseded copy alone still frees the disk, so only both removals failing is a failure.
     nonisolated static func removeModelCopies(_ name: String, using store: ModelStore) throws {
         let freedLeftovers = (try? store.deleteLeftovers(variant: name)) != nil
@@ -4184,6 +4203,7 @@ final class AppModel {
             failedFileURL = source
             failedTranslateOverride = translateOverride
             failedLink = link
+            failedModelLoad = Self.modelThatFailedToLoad(error)
             if case ParolaError.linkDownloadFailed(let failure) = error {
                 if !failure.isWorthRetrying { failedLink = nil }
                 failedLinkDownload = failure
@@ -4601,12 +4621,13 @@ final class AppModel {
     /// A take's failure shows on its Stage, and in a notice when the Stage isn't on screen; with no take to hold it, the page's banner says it.
     private func reportTakeFailure(
         _ message: String, take takeID: Int?, retry: RecordingSession.Failure? = nil, permission: RecordingSession.Permission? = nil,
-        mayBeStale: Bool = false
+        mayBeStale: Bool = false, brokenModel: String? = nil
     ) {
         if let permission { logPermissionAnswer(permission) }
         guard let takeID else {
             phase = .failed(message: message)
             if let retry { armTakeRetry(retry) }
+            failedModelLoad = brokenModel
             return
         }
         guard recording?.takeID == takeID else {
@@ -4620,6 +4641,7 @@ final class AppModel {
             session.failure = retry
             session.missingPermission = permission
             session.permissionMayBeStale = permission != nil && mayBeStale
+            session.brokenModel = brokenModel
             failed = true
         }
         if failed, let retry { takeFailedOutOfSight(retry) }
@@ -5981,7 +6003,7 @@ final class AppModel {
                 url: url, title: title, source: source, category: category, save: saving, recovery: recovery,
                 annotations: annotations
             )
-            reportTakeFailure(message, take: take, retry: retry)
+            reportTakeFailure(message, take: take, retry: retry, brokenModel: Self.modelThatFailedToLoad(error))
         }
         resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take)
     }
@@ -6550,6 +6572,7 @@ final class AppModel {
         if failedTranslateOverride != nil { failedTranslateOverride = nil }
         if failedLink != nil { failedLink = nil }
         if failedLinkDownload != nil { failedLinkDownload = nil }
+        if failedModelLoad != nil { failedModelLoad = nil }
         if ytDlpUpdatedTo != nil { ytDlpUpdatedTo = nil }
         if failedTakeRetry != nil { failedTakeRetry = nil }
     }

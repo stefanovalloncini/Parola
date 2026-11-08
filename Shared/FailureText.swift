@@ -123,6 +123,8 @@ enum FailureText {
             return String(localized: "Parola couldn't find \(url.lastPathComponent).", bundle: bundle)
         case .transcriptionFailed(let text), .engineLoadFailed(let text):
             return String(localized: "Transcription failed: \(reason(text, bundle: bundle))", bundle: bundle)
+        case .modelLoadFailed(let name, _):
+            return String(localized: "Parola couldn't load \(modelDisplayName(name)). Its files may be damaged, so download it again.", bundle: bundle)
         case .unreadableFile(let name, let text):
             let lead = String(localized: "Parola couldn't read \(name).", bundle: bundle)
             guard let text else { return lead }

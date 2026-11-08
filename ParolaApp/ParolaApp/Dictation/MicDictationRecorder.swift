@@ -27,6 +27,7 @@ actor MicDictationRecorder: DictationRecorder {
     private let warmFallbackModel: @Sendable (String) async -> Void
     private let chooseModel: @Sendable (_ picked: String, _ language: String?) -> DictationModelChoice
     private let onRunEnded: (@Sendable () -> Void)?
+    private let onModelBroken: (@Sendable (String) -> Void)?
     private let captureMute: CaptureMute?
 
     private var capturing: (id: UUID, take: MicTake)?
@@ -42,6 +43,7 @@ actor MicDictationRecorder: DictationRecorder {
         workflows: [String: [DictationWorkflow]] = [:],
         session: TranscriptionSession? = nil,
         onRunEnded: (@Sendable () -> Void)? = nil,
+        onModelBroken: (@Sendable (String) -> Void)? = nil,
         workflowResolver: (@Sendable ([String: [DictationWorkflow]]) async -> ResolvedWorkflow?)? = nil,
         downloadProgress: (@Sendable (Double) -> Void)? = nil,
         clock: any Clock<Duration> = ContinuousClock(),
@@ -60,6 +62,7 @@ actor MicDictationRecorder: DictationRecorder {
         let fallbackSession = session ?? TranscriptionSession()
         self.fallbackSession = fallbackSession
         self.onRunEnded = onRunEnded
+        self.onModelBroken = onModelBroken
         self.warmFallbackModel = warmFallbackModel ?? { await fallbackSession.prewarm(modelName: $0) }
         self.chooseModel = chooseModel ?? { ModelCatalog.dictationModel(picked: $0, language: $1) }
         self.workflowResolver = workflowResolver
@@ -134,6 +137,7 @@ actor MicDictationRecorder: DictationRecorder {
         if !(error is CancellationError) {
             ParolaLog.error(.dictation, "dictation recorder failed", [.error: .error(error)])
         }
+        if let broken = AppModel.modelThatFailedToLoad(error) { onModelBroken?(broken) }
         return FailureText.presented(error)
     }
 

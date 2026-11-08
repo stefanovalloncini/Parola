@@ -51,6 +51,8 @@ public struct MockTranscriberFailure: Sendable {
         case modelChecksumMismatch
         case unsupportedForEngine
         case engineNotRegistered
+        /// `message` is the model that didn't load.
+        case modelLoadFailed
     }
 
     public var code: Code
@@ -73,6 +75,8 @@ public struct MockTranscriberFailure: Sendable {
             return ParolaError.unsupportedForEngine(message)
         case .engineNotRegistered:
             return ParolaError.engineNotRegistered(message)
+        case .modelLoadFailed:
+            return ParolaError.modelLoadFailed(message, underlying: "The model files are damaged.")
         }
     }
 }

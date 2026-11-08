@@ -79,6 +79,8 @@ struct RecordingSession: Equatable, Sendable {
     var missingPermission: Permission?
     /// The refusal may be a grant macOS shows as on but no longer honours, so the banner offers Reset and ask again.
     var permissionMayBeStale = false
+    /// The model that didn't load, so the banner offers to download it again.
+    var brokenModel: String?
     private(set) var state: State
     private(set) var startedAt: Date?
     private(set) var pausedTotal: TimeInterval

@@ -13,6 +13,11 @@ struct ErrorBanner: View {
         return take.failure != nil
     }
 
+    private var brokenModel: String? {
+        guard let take else { return model?.failedModelLoad }
+        return take.brokenModel
+    }
+
     private var failedName: String? {
         guard let take else { return model?.failedSourceName }
         return take.failure?.title
@@ -58,9 +63,14 @@ struct ErrorBanner: View {
                                 .axLeaf("Error.Button.ResetPermission")
                         }
                     }
+                    if let brokenModel {
+                        Button("Download Again") { downloadAgain(brokenModel) }
+                            .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
+                            .axLeaf("Error.Button.DownloadAgain")
+                    }
                     if canRetry, !showsSetupCard {
                         Button("Retry") { retry() }
-                            .buttonStyle(DSPillButtonStyle(kind: updateLeads ? .secondary : .primary, size: .compact))
+                            .buttonStyle(DSPillButtonStyle(kind: updateLeads || brokenModel != nil ? .secondary : .primary, size: .compact))
                             .disabled(offer == .updating)
                             .axLeaf("Error.Button.Retry")
                     }
@@ -203,6 +213,12 @@ struct ErrorBanner: View {
 
     private func dismiss() {
         if take == nil { model?.dismissError() } else { model?.dismissTakeFailure() }
+    }
+
+    /// A take's audio is already in the library, so its Stage gives way to the download.
+    private func downloadAgain(_ name: String) {
+        if take != nil { model?.dismissTakeFailure() }
+        model?.downloadModelAgain(name)
     }
 }
 

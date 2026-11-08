@@ -33,6 +33,7 @@ struct DictationHUDFace: View {
     var onCancel: (() -> Void)?
     var onDismiss: (() -> Void)?
     var onShowHistory: (() -> Void)?
+    var onDownloadAgain: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -202,7 +203,13 @@ struct DictationHUDFace: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if let onShowHistory {
+            if let onDownloadAgain {
+                Button("Download Again", action: onDownloadAgain)
+                    .buttonStyle(.plain)
+                    .font(DS.Font.caption.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .axLeaf("HUD.Button.DownloadAgain")
+            } else if let onShowHistory {
                 Button("Show in History", action: onShowHistory)
                     .buttonStyle(.plain)
                     .font(DS.Font.caption.weight(.semibold))

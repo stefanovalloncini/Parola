@@ -30206,6 +30206,28 @@
           }
         }
       }
+    },
+    "Parola couldn't load %@. Its files may be damaged, so download it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a caricare %@. I suoi file potrebbero essere danneggiati, quindi scaricalo di nuovo."
+          }
+        }
+      }
+    },
+    "Download Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica di nuovo"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -26,7 +26,8 @@ struct DictationView: View {
             onStop: onStop,
             onCancel: cancelOffered || controller.modelDownloadProgress != nil ? onCancel : nil,
             onDismiss: onDismiss,
-            onShowHistory: showInHistory
+            onShowHistory: showInHistory,
+            onDownloadAgain: downloadAgain
         )
         .padding(DS.Spacing.tight)
         .floatingFace(anchor: growthEdge)
@@ -53,6 +54,15 @@ struct DictationView: View {
             if controller.failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) { return .copied(message) }
             if DictationController.isNotice(message) { return .notice(message) }
             return .failed(message.isEmpty ? String(localized: "Failed") : message)
+        }
+    }
+
+    /// Offered on the failure of a take whose model didn't load.
+    private var downloadAgain: (() -> Void)? {
+        guard case .failed = state, case .failed = phase, let name = controller.brokenModel else { return nil }
+        return {
+            model.downloadModelAgain(name)
+            onDismiss?()
         }
     }
 

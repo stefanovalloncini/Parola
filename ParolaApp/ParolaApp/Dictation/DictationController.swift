@@ -22,6 +22,8 @@ final class DictationController {
     private(set) var hudIsUp = false
     private(set) var lastOutcome: DictationOutcome?
     private(set) var lastRecordID: UUID?
+    /// The model the failed take couldn't load; the HUD offers to download it again.
+    private(set) var brokenModel: String?
     private(set) var beat: DictationBeat?
     @ObservationIgnored private var beatTask: Task<Void, Never>?
 
@@ -158,6 +160,9 @@ final class DictationController {
             session: fallbackSession,
             onRunEnded: { [weak self] in
                 Task { @MainActor in self?.appModel?.modelResidency.retryPendingUnloads() }
+            },
+            onModelBroken: { [weak self] name in
+                Task { @MainActor in self?.brokenModel = name }
             },
             workflowResolver: { @Sendable workflows in
                 guard let target = await reader(workflows) else { return nil }
@@ -490,6 +495,7 @@ final class DictationController {
             lastOutcome = nil
             lastRecordID = nil
         case .listening:
+            brokenModel = nil
             if previous != .listening { playSound(.start) }
             watchEscape()
             showHUD()

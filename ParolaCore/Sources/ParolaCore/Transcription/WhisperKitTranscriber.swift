@@ -48,7 +48,8 @@ actor WhisperKitTranscriber: Transcriber {
                 .engineWhisperKit, "model \(ModelToken(model)) failed to load",
                 [.error: .error(error)]
             )
-            throw ParolaError.engineLoadFailed("model load failed: \(error.localizedDescription)")
+            if isCancellation(error) { throw CancellationError() }
+            throw ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
         }
     }
 

@@ -355,19 +355,25 @@ actor StreamingModelCache {
         #endif
     }
 
+    /// A model whose files didn't load is named, so the front end can offer to download it again.
     private static func loadKit(modelName: String, store: ModelStore) async throws -> SharedWhisperKit {
-        let kit = try await WhisperKit(
-            model: modelName,
-            downloadBase: store.directory,
-            modelFolder: store.installedURL(for: modelName).path,
-            computeOptions: Self.liveComputeOptions,
-            verbose: false,
-            logLevel: .none,
-            prewarm: false,
-            load: true,
-            download: false
-        )
-        return SharedWhisperKit(kit: kit)
+        do {
+            let kit = try await WhisperKit(
+                model: modelName,
+                downloadBase: store.directory,
+                modelFolder: store.installedURL(for: modelName).path,
+                computeOptions: Self.liveComputeOptions,
+                verbose: false,
+                logLevel: .none,
+                prewarm: false,
+                load: true,
+                download: false
+            )
+            return SharedWhisperKit(kit: kit)
+        } catch {
+            if isCancellation(error) { throw CancellationError() }
+            throw ParolaError.modelLoadFailed(modelName, underlying: error.localizedDescription)
+        }
     }
 
     private static func loadParakeet(modelName: String, store: ModelStore) async throws -> AsrModels {
