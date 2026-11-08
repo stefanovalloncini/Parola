@@ -227,6 +227,7 @@ struct Transcribe: AsyncParsableCommand {
             }
         }
         warnIfLanguageAssumed(transcript)
+        warnIfSpeakersSkipped(transcript)
         reportTiming(transcript)
         try emitTranscript(
             transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title, emitter: emitter
@@ -246,6 +247,11 @@ struct Transcribe: AsyncParsableCommand {
     private func warnIfLanguageAssumed(_ transcript: Transcript) {
         guard !mcp, let detection = transcript.languageDetection, detection.isAssumed else { return }
         stderr("note: couldn't detect the language — assumed \(detection.code). Re-run with --language to set it.")
+    }
+
+    private func warnIfSpeakersSkipped(_ transcript: Transcript) {
+        guard !mcp, transcript.speakersSkipped == .tookTooLong else { return }
+        stderr("note: speaker detection took too long, so the transcript has no speakers.")
     }
 
     private func emitTranscript(
@@ -308,6 +314,7 @@ struct Transcribe: AsyncParsableCommand {
                 try rendered.write(to: target, options: .atomic)
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
                 warnIfLanguageAssumed(transcript)
+                warnIfSpeakersSkipped(transcript)
                 reportTiming(transcript)
             case .failed(let id, let reason, _):
                 if let job = jobByID[id] { stderr("✘ \(job.url.lastPathComponent): \(reason)") }

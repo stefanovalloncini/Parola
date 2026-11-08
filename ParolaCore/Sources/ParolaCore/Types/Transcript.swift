@@ -90,6 +90,9 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// Action items found on their own, apart from the summary's; nil when none were ever looked for.
     public var actionItems: [ActionItem]?
 
+    /// Why a run that asked for speakers came back without them; nil when it labelled them or never asked.
+    public var speakersSkipped: SpeakersSkipped?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -103,7 +106,8 @@ public struct Transcript: Codable, Hashable, Sendable {
         chatHistory: [ChatMessage]? = nil,
         languageDetection: LanguageDetection? = nil,
         translation: TranscriptTranslation? = nil,
-        actionItems: [ActionItem]? = nil
+        actionItems: [ActionItem]? = nil,
+        speakersSkipped: SpeakersSkipped? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.segments = segments
@@ -118,6 +122,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         self.languageDetection = languageDetection
         self.translation = translation
         self.actionItems = actionItems
+        self.speakersSkipped = speakersSkipped
     }
 
     public init(from decoder: any Decoder) throws {
@@ -135,6 +140,8 @@ public struct Transcript: Codable, Hashable, Sendable {
         languageDetection = try c.decodeIfPresent(LanguageDetection.self, forKey: .languageDetection)
         translation = try c.decodeIfPresent(TranscriptTranslation.self, forKey: .translation)
         actionItems = try c.decodeIfPresent([ActionItem].self, forKey: .actionItems)
+        // A reason a later release adds reads as none, rather than failing the whole transcript.
+        speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)
     }
 
     public var text: String {

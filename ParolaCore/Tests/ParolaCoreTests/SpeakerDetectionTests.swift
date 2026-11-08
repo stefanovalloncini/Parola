@@ -1,4 +1,5 @@
 import ArgmaxCore
+import Clocks
 import Foundation
 import os
 import Testing
@@ -55,5 +56,84 @@ struct SpeakerDetectionTests {
             _ = try await DiarizationService(store: roomy, loadKit: loader).diarize(transcript: oneSegment, audioURL: audio)
         }
         #expect(bases.withLock { $0 } == [roomy.directory])
+    }
+
+    @Test("a diarizer that stops moving on lands the transcript without speakers, marked, after its own stage")
+    func stalledDiarizerKeepsTheTranscript() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (session, audioURL) = try await makeSession(in: dir)
+        let clock = TestClock()
+        await session.useSpeakerDeadline(quietFor: .seconds(180), clock: clock)
+        let wedge = UninterruptibleGate()
+        defer { wedge.open() }
+        await session.useDiarization { transcript, _, _ in
+            await wedge.wait()
+            return transcript
+        }
+        let stages = OSAllocatedUnfairLock(initialState: [TranscribeStage]())
+
+        let run = Task {
+            try await session.transcribe(
+                source: FileAudioSource(url: audioURL),
+                options: TranscriptionOptions(model: "openai_whisper-tiny", diarize: true),
+                stageHandler: { stage in stages.withLock { $0.append(stage) } }
+            )
+        }
+        await wedge.arrivals.wait(atLeast: 1, "the diarizer to start")
+        await clock.waitForSleeper()
+        clock.advance(by: .seconds(180))
+        let transcript = try await run.value
+        await session.unloadModel()
+
+        #expect(transcript.segments.map(\.text) == ["Hello there."])
+        #expect(transcript.segments.allSatisfy { $0.speaker == nil })
+        #expect(transcript.speakersSkipped == .tookTooLong)
+        #expect(stages.withLock { $0 }.last == .detectingSpeakers)
+    }
+
+    @Test("each beat starts the quiet wait over, so work that keeps reporting is never cut off")
+    func beatsPushTheDeadlineBack() async throws {
+        let clock = TestClock()
+        let started = UninterruptibleGate()
+        let beaten = UninterruptibleGate()
+        let finish = UninterruptibleGate()
+        defer { started.open(); finish.open() }
+
+        let run = Task {
+            try await StallDeadline.run(quietFor: .seconds(10), clock: clock) { beat in
+                await started.wait()
+                beat()
+                beaten.open()
+                await finish.wait()
+                return "done"
+            }
+        }
+        await clock.waitForSleeper()
+        started.open()
+        await beaten.wait()
+        clock.advance(by: .seconds(10))
+        await clock.waitForSleeper()
+        finish.open()
+
+        #expect(try await run.value == "done")
+    }
+
+    private func makeSession(in dir: URL) async throws -> (TranscriptionSession, URL) {
+        let registry = EngineRegistry()
+        let response = MockTranscriberResponse(
+            segments: [TranscriptSegmentSeed(start: 0, end: 1.5, text: "Hello there.")],
+            language: "en", modelName: "mock"
+        )
+        await registry.register(
+            engineID: .whisperKit,
+            capabilities: .whisperKitDefaults,
+            factory: { _ in MockTranscriber.make(response: response, clock: ImmediateClock()) }
+        )
+        let audioURL = dir.appendingPathComponent("input.wav")
+        try Data("RIFFstub".utf8).write(to: audioURL)
+        let store = ModelStore(modelsDirectory: dir)
+        try store.seedInstalledModel("openai_whisper-tiny")
+        return (TranscriptionSession(modelStore: store, registry: registry, observesMemoryPressure: false), audioURL)
     }
 }

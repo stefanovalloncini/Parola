@@ -49,6 +49,7 @@ struct LogSafeTests {
         arguments: [
             (TranscribeStage.preparingAudio, "preparingAudio"),
             (TranscribeStage.transcribing, "transcribing"),
+            (TranscribeStage.detectingSpeakers, "detectingSpeakers"),
         ]
     )
     func transcribeStageTokens(stage: TranscribeStage, expected: String) {

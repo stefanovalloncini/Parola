@@ -859,6 +859,7 @@ final class ParolaAutomationServer {
         switch stage {
         case .preparingAudio: return "preparingAudio"
         case .transcribing: return "transcribing"
+        case .detectingSpeakers: return "detectingSpeakers"
         }
     }
 }

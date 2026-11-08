@@ -359,10 +359,11 @@ struct StageFacts: View {
         isStreaming ? String(localized: "Live transcript", bundle: bundle) : nil
     }
 
-    /// "Transcribing… · 42% · 12 min left" as the run reads the take; "Preparing audio…" while the engine has nothing to count yet.
+    /// "Transcribing… · 42% · 12 min left" as the run reads the take; "Preparing audio…" while the engine has nothing to count yet, "Detecting speakers…" after it.
     nonisolated static func transcribingLine(
         stage: TranscribeStage?, progress: Double?, remaining: TimeInterval? = nil, bundle: Bundle = .main
     ) -> String {
+        if stage == .detectingSpeakers { return String(localized: "Detecting speakers…", bundle: bundle) }
         if progress == nil, stage == .preparingAudio { return String(localized: "Preparing audio…", bundle: bundle) }
         var line = String(localized: "Transcribing…", bundle: bundle)
         guard let progress else { return line }

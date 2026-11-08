@@ -40,6 +40,8 @@ struct VideoPanel: View {
 struct AssumedLanguageNote: View {
     let text: String
     var hasTranslation = false
+    var icon = "globe.badge.chevron.backward"
+    var axID = "Transcript.Label.AssumedLanguage"
 
     var body: some View {
         TranscriptBand(height: nil, minHeight: DS.Layout.transcriptBand, hasTranslation: hasTranslation) {
@@ -48,13 +50,13 @@ struct AssumedLanguageNote: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             } icon: {
-                Image(systemName: "globe.badge.chevron.backward")
+                Image(systemName: icon)
                     .font(.system(size: 13))
             }
             .font(DS.Font.secondary)
             .foregroundStyle(DS.Color.secondaryText)
             .padding(.vertical, DS.Spacing.small)
-            .axLeaf("Transcript.Label.AssumedLanguage")
+            .axLeaf(axID)
         }
     }
 }
@@ -94,6 +96,7 @@ private struct BandKinds: Equatable {
     var favorites: Bool
     var translation: Bool
     var language: Bool
+    var speakers = false
 }
 
 enum TranscriptDisplayMode: String, CaseIterable, Identifiable {
@@ -196,7 +199,8 @@ struct TranscriptPane: View {
             find: model.transcriptFindBarShows,
             favorites: model.favoritesOnly && model.transcriptPaneMode == .transcript,
             translation: TranslationStrip.shows(model.translationState),
-            language: model.assumedLanguageNotice != nil
+            language: model.assumedLanguageNotice != nil,
+            speakers: model.speakersSkippedNotice != nil
         )
         return VStack(spacing: 0) {
             if kinds.find {
@@ -218,6 +222,13 @@ struct TranscriptPane: View {
             if let notice = model.assumedLanguageNotice {
                 AssumedLanguageNote(text: notice, hasTranslation: hasTranslation)
                     .bandTransition(reduceMotion: reduceMotion)
+            }
+            if let notice = model.speakersSkippedNotice {
+                AssumedLanguageNote(
+                    text: notice, hasTranslation: hasTranslation,
+                    icon: "person.2.slash", axID: "Transcript.Label.SpeakersSkipped"
+                )
+                .bandTransition(reduceMotion: reduceMotion)
             }
         }
         .animation(reduceMotion ? nil : DS.Motion.route, value: kinds)

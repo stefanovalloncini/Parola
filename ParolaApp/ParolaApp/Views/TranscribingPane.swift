@@ -130,13 +130,18 @@ struct TranscribingPane: View {
                         .axLeaf("Transcribing.Button.Cancel")
                 }
             }
-            DSProgressBar(value: isFinishing ? nil : progress)
+            DSProgressBar(value: isFinishing || detectsSpeakers ? nil : progress)
         }
     }
 
+    private var detectsSpeakers: Bool { stage == .detectingSpeakers }
+
     @ViewBuilder
     private var readout: some View {
-        if isFinishing {
+        if detectsSpeakers {
+            Text("Detecting speakers…")
+                .transition(.opacity)
+        } else if isFinishing {
             Text("Finishing…")
                 .transition(.opacity)
         } else if let progress {

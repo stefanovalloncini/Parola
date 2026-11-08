@@ -384,6 +384,7 @@ final class TranscriptionCoordinator {
         switch stage {
         case .preparingAudio: reportProgress(Self.loadedStep, token: token)
         case .transcribing: reportProgress(Self.decodeStart, token: token)
+        case .detectingSpeakers: break
         }
     }
 

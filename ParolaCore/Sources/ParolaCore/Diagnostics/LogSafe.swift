@@ -76,6 +76,7 @@ extension TranscribeStage: LogSafe {
         switch self {
         case .preparingAudio: return "preparingAudio"
         case .transcribing: return "transcribing"
+        case .detectingSpeakers: return "detectingSpeakers"
         }
     }
 }

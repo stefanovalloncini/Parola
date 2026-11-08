@@ -1,5 +1,11 @@
 import Foundation
 
+/// Why a transcript that should have speakers has none.
+public enum SpeakersSkipped: String, Codable, Hashable, Sendable {
+    /// Speaker detection stopped moving on, and the run kept its transcript without it.
+    case tookTooLong
+}
+
 public extension Transcript {
     /// Unique speaker labels in first-seen order.
     var uniqueSpeakers: [String] {

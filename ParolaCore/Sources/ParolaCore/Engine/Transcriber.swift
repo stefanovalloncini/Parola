@@ -1,10 +1,12 @@
 import Foundation
 
 /// Coarse phase of a transcribe call: `preparingAudio` covers the engine's internal decode and
-/// chunking before inference, `transcribing` starts with its first output.
+/// chunking before inference, `transcribing` starts with its first output, and
+/// `detectingSpeakers` follows the engine when the run asked for speakers.
 public enum TranscribeStage: Sendable {
     case preparingAudio
     case transcribing
+    case detectingSpeakers
 }
 
 /// Observation hooks for a transcribe run. Engines call whichever hooks they can honor;

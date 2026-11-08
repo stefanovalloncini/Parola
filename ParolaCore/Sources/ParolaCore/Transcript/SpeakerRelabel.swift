@@ -5,6 +5,7 @@ public extension Transcript {
     func takingSpeakers(from labelled: Transcript) -> Transcript {
         let speakers = Dictionary(labelled.segments.map { ($0.id, $0.speaker) }, uniquingKeysWith: { first, _ in first })
         var out = self
+        out.speakersSkipped = nil
         out.segments = segments.map { segment in
             guard let speaker = speakers[segment.id] else { return segment }
             var relabelled = segment

@@ -29,6 +29,9 @@ public actor TranscriptionSession {
     private var lastRunID = 0
     private var transcribeWaiters: [CheckedContinuation<Void, Never>] = []
     private var diarizeStep: DiarizeStep?
+    /// How long speaker detection may go without moving on before the run lands with no speakers.
+    private var speakerQuietLimit: Duration = .seconds(180)
+    private var speakerClock: any Clock<Duration> = ContinuousClock()
     private var modelsWithEarlierCopiesHandled: Set<String> = []
     private var earlierCopiesCleanup: Task<Void, Never>?
     private var readabilityProbe: ReadabilityProbe = { FileAudioSource(url: $0).synchronousDuration() }
@@ -242,7 +245,8 @@ public actor TranscriptionSession {
             var labelled = tidied
             if options.diarize {
                 try Task.checkCancellation()
-                labelled = try await self.diarize(
+                stageHandler?(.detectingSpeakers)
+                labelled = try await self.diarizeUnlessStalled(
                     transcript: tidied,
                     audioURL: audioURL,
                     numberOfSpeakers: options.expectedSpeakers
@@ -305,6 +309,11 @@ public actor TranscriptionSession {
         diarizeStep = step
     }
 
+    func useSpeakerDeadline(quietFor limit: Duration, clock: any Clock<Duration>) {
+        speakerQuietLimit = limit
+        speakerClock = clock
+    }
+
     /// Stands in for the header read that proves a file opens. Internal, like `useDiarization`.
     func useReadabilityProbe(_ probe: @escaping ReadabilityProbe) {
         readabilityProbe = probe
@@ -331,7 +340,8 @@ public actor TranscriptionSession {
     private func diarize(
         transcript: Transcript,
         audioURL: URL,
-        numberOfSpeakers: Int?
+        numberOfSpeakers: Int?,
+        onActivity: @escaping @Sendable () -> Void = {}
     ) async throws -> Transcript {
         if let diarizeStep {
             return try await diarizeStep(transcript, audioURL, numberOfSpeakers)
@@ -339,8 +349,30 @@ public actor TranscriptionSession {
         return try await diarizer.diarize(
             transcript: transcript,
             audioURL: audioURL,
-            numberOfSpeakers: numberOfSpeakers
+            numberOfSpeakers: numberOfSpeakers,
+            onActivity: onActivity
         )
+    }
+
+    /// A diarizer that stops moving on leaves the transcript as it is, marked, rather than holding the run at its last percent.
+    private func diarizeUnlessStalled(
+        transcript: Transcript,
+        audioURL: URL,
+        numberOfSpeakers: Int?
+    ) async throws -> Transcript {
+        let labelled = try await StallDeadline.run(quietFor: speakerQuietLimit, clock: speakerClock) { beat in
+            try await self.diarize(
+                transcript: transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: beat
+            )
+        }
+        if let labelled { return labelled }
+        ParolaLog.notice(
+            .models, "speaker detection stalled; the transcript keeps no speakers",
+            [.elapsed: .duration(speakerQuietLimit)]
+        )
+        var unlabelled = transcript
+        unlabelled.speakersSkipped = .tookTooLong
+        return unlabelled
     }
 
     private func acquireTranscribeSlot() async throws -> Int {

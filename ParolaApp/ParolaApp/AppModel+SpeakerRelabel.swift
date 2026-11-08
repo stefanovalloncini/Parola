@@ -35,6 +35,12 @@ extension AppModel {
 
     var detectSpeakersClearsNames: Bool { !speakerAssignments.isEmpty }
 
+    /// Gone once any segment has a speaker, from Detect Speakers Again or by hand.
+    var speakersSkippedNotice: String? {
+        guard let transcript, transcript.speakersSkipped == .tookTooLong, transcript.uniqueSpeakers.isEmpty else { return nil }
+        return String(localized: "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.")
+    }
+
     func openDetectSpeakersAgain() {
         guard canDetectSpeakersAgain else { return }
         relabelState = .idle
