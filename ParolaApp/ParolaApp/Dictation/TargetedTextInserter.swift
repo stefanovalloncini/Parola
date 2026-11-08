@@ -11,6 +11,10 @@ struct TargetedTextInserter: TextInserter {
     }
     var sleep: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     var pasteboardName: NSPasteboard.Name = .general
+    var historyKeepsText = false
+    var focusRefusesText: @Sendable (DictationTarget) async -> Bool = {
+        await FocusedFieldLocator.focusedElementRefusesText(bundleID: $0.bundleID)
+    }
 
     func insert(_ text: String) async throws {
         if pasteDelayMs > 0 { await sleep(.milliseconds(pasteDelayMs)) }
@@ -24,12 +28,22 @@ struct TargetedTextInserter: TextInserter {
     }
 
     private func verifyTarget(copying text: String) async throws {
-        guard let target, let current = await frontmostProcessID(), current != target.processID else { return }
+        guard let target else { return }
+        if let current = await frontmostProcessID(), current != target.processID {
+            await copy(text)
+            throw TextInsertionError.targetChanged
+        }
+        if await focusRefusesText(target) {
+            await copy(text)
+            throw TextInsertionError.noTextField(inHistory: historyKeepsText)
+        }
+    }
+
+    private func copy(_ text: String) async {
         await MainActor.run {
             let pasteboard = NSPasteboard(name: pasteboardName)
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
         }
-        throw TextInsertionError.targetChanged
     }
 }

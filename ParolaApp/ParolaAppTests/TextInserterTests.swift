@@ -2,6 +2,8 @@ import AppKit
 import Foundation
 import Testing
 @testable import Parola
+import ParolaDictation
+import os
 
 @Suite("Text inserters", .serialized)
 struct TextInserterTests {
@@ -78,5 +80,29 @@ struct TextInserterTests {
         #expect(batches.flatMap(\.self) == Array(emoji.utf16))
 
         #expect(KeystrokeTextInserter.utf16Batches(of: "", maxUnits: 8).isEmpty)
+    }
+
+    @MainActor
+    @Test("with no text field focused, nothing is pasted and the text stays on the clipboard")
+    func noTextFieldKeepsTheClipboard() async throws {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let posts = OSAllocatedUnfairLock(initialState: 0)
+        var inserter = TargetedTextInserter(
+            base: ClipboardPasteInserter(trustCheck: { true }, pasteboardName: pasteboard.name, postPaste: { posts.withLock { $0 += 1 } }),
+            target: DictationTarget(processID: 41, bundleID: "com.apple.finder"),
+            historyKeepsText: true
+        )
+        inserter.frontmostProcessID = { 41 }
+        inserter.focusRefusesText = { _ in true }
+        inserter.pasteboardName = pasteboard.name
+
+        await #expect(throws: TextInsertionError.noTextField(inHistory: true)) { try await inserter.insert("dictated text") }
+
+        #expect(posts.withLock { $0 } == 0)
+        #expect(PendingPasteRestores.takeReusablePrior(on: pasteboard.name) == nil)
+        #expect(pasteboard.string(forType: .string) == "dictated text")
+        let message = try #require(TextInsertionError.noTextField(inHistory: true).errorDescription)
+        #expect(TextInsertionError.leavesTextOnClipboard(message))
     }
 }

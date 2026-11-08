@@ -107,6 +107,43 @@ struct FocusedFieldLocator: FieldAnchorProviding {
         return subrole == kAXSecureTextFieldSubrole as String
     }
 
+    /// True only when Accessibility names a focused element that can't take text, like a Finder list or a button.
+    /// An app that tells Accessibility nothing (Electron, terminals) or no focus at all reads as false, so the paste still goes.
+    static func focusedElementRefusesText(bundleID: String?) async -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { continuation in
+            secureProbeQueue.async { continuation.resume(returning: focusedElementRefusesTextNow(bundleID: bundleID)) }
+        }
+    }
+
+    private static let textRoles: Set<String> = [
+        kAXTextFieldRole as String, kAXTextAreaRole as String, kAXComboBoxRole as String,
+    ]
+
+    private static let nonTextRoles: Set<String> = [
+        kAXListRole as String, kAXOutlineRole as String, kAXTableRole as String, kAXBrowserRole as String,
+        kAXButtonRole as String, kAXImageRole as String, kAXCheckBoxRole as String, kAXRadioButtonRole as String,
+        kAXPopUpButtonRole as String, kAXMenuButtonRole as String, kAXSliderRole as String, kAXTabGroupRole as String,
+        kAXDisclosureTriangleRole as String,
+    ]
+
+    nonisolated static func refusesText(role: String, editable: Bool, bundleID: String?) -> Bool {
+        if editable || textRoles.contains(role) { return false }
+        if bundleID == "com.apple.finder" { return true }
+        return nonTextRoles.contains(role)
+    }
+
+    private static func focusedElementRefusesTextNow(bundleID: String?) -> Bool {
+        guard let element = focusedElement() else { return false }
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &ref) == .success,
+              let role = ref as? String else { return false }
+        var settable: DarwinBoolean = false
+        let editable = AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success
+            && settable.boolValue
+        return refusesText(role: role, editable: editable, bundleID: bundleID)
+    }
+
     /// The default AX messaging timeout is 6 s per call; a beachballing frontmost app would hold the probe queue that long.
     static let messagingTimeout: Float = 0.25
 

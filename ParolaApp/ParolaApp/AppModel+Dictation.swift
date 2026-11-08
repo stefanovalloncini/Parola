@@ -477,6 +477,7 @@ extension AppModel {
         let pieces = dictationProcessorPieces()
         let workflows = dictationWorkflows()
         let pasteDelay = max(0, min(2000, dictationPasteDelayMs))
+        let keepsHistory = dictationHistoryIsOn
         return DictationPipelineConfiguration(
             modelName: dictationPickedModel,
             language: selectedLanguage,
@@ -494,7 +495,10 @@ extension AppModel {
                     : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
                 return DictationTakeBinding(
                     postProcessor: Self.dictationProcessor(for: target, pieces: pieces),
-                    inserter: TargetedTextInserter(base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay)
+                    inserter: TargetedTextInserter(
+                        base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay,
+                        historyKeepsText: keepsHistory && target?.isSecure != true
+                    )
                 )
             }
         )

@@ -864,6 +864,28 @@
         }
       }
     },
+    "No text field to type in. It's on the clipboard and in History.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun campo di testo in cui scrivere. È negli appunti e nella Cronologia."
+          }
+        }
+      }
+    },
+    "No text field to type in. It's on the clipboard.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun campo di testo in cui scrivere. È negli appunti."
+          }
+        }
+      }
+    },
     "Open a transcript to play it here": {
       "extractionState": "manual",
       "localizations": {
