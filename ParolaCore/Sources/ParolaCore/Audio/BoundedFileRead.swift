@@ -31,6 +31,24 @@ public enum FileReadDeadline {
         guard seconds.isFinite else { return ceiling }
         return max(header, min(ceiling, .seconds(seconds)))
     }
+
+    /// Slower than any Apple silicon Mac decodes and resamples compressed audio, in seconds of audio per second.
+    static let slowestTolerableDecodeSpeed = 50.0
+
+    /// A decode is bound by the CPU, not the disk: hours of low-bitrate audio weigh little and still take minutes.
+    public static func forDecoding(_ url: URL, durationSeconds: Double?) -> Duration {
+        budget(forBytes: fileSize(url) ?? 0, durationSeconds: durationSeconds)
+    }
+
+    static func budget(forBytes bytes: UInt64, durationSeconds: Double?) -> Duration {
+        let read = budget(forBytes: bytes)
+        guard let durationSeconds, durationSeconds.isFinite, durationSeconds > 0 else { return read }
+        return max(read, min(ceiling, .seconds(durationSeconds / slowestTolerableDecodeSpeed)))
+    }
+
+    private static func fileSize(_ url: URL) -> UInt64? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64) ?? nil
+    }
 }
 
 /// Runs blocking file I/O off the caller's executor and stops waiting at the deadline. The parked

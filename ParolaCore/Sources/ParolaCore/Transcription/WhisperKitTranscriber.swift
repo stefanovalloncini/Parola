@@ -95,10 +95,12 @@ actor WhisperKitTranscriber: Transcriber {
         let interval = signposter.beginInterval("transcribe", "model=\(modelName, privacy: .public)")
         defer { signposter.endInterval("transcribe", interval) }
         handlers.onStage?(.preparingAudio)
+        let header = await BoundedFileRead.run(deadline: FileReadDeadline.header) { FileAudioSource(url: url).synchronousDuration() }
+        let duration: Double? = if case .done(let seconds) = header { seconds } else { nil }
         let samples = try await Self.loadSamples(
             url: url,
             channelMode: kit.audioInputConfig.channelMode,
-            deadline: FileReadDeadline.forReading(url)
+            deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration)
         )
         try Task.checkCancellation()
         let energies = ProbeAudioExtractor.measure(samples: samples, sampleRate: Double(WhisperKit.sampleRate))
@@ -244,12 +246,17 @@ actor WhisperKitTranscriber: Transcriber {
         deadline: Duration
     ) async throws -> [Float] {
         let read = await BoundedFileRead.run(deadline: deadline) {
-            try? AudioProcessor.loadAudioAsFloatArray(fromPath: url.path, channelMode: channelMode)
+            Result { try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path, channelMode: channelMode) }
         }
         guard case .done(let loaded) = read else {
             throw ParolaError.fileReadTimedOut(name: url.lastPathComponent)
         }
-        guard let samples = loaded, !samples.isEmpty else {
+        let samples: [Float]
+        switch loaded {
+        case .success(let decoded): samples = decoded
+        case .failure(let error): throw ParolaError.audioLoadFailed(url, underlying: String(describing: error))
+        }
+        guard !samples.isEmpty else {
             throw ParolaError.audioLoadFailed(url, underlying: "the decoder returned no samples")
         }
         return samples

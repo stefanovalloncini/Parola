@@ -44,6 +44,13 @@ struct BoundedFileReadTests {
         #expect(FileReadDeadline.budget(forBytes: .max) == FileReadDeadline.ceiling)
     }
 
+    @Test("five hours of 64 kbps audio get time to decode, not only to be read")
+    func decodeBudgetScalesWithDuration() {
+        let fiveHours: UInt64 = 144_000_000
+        #expect(FileReadDeadline.budget(forBytes: fiveHours, durationSeconds: 5 * 3600) == .seconds(360))
+        #expect(FileReadDeadline.budget(forBytes: fiveHours, durationSeconds: nil) == FileReadDeadline.header)
+    }
+
     @Test("an unstattable path falls back to the header budget")
     func missingFileGetsHeaderBudget() {
         let url = URL(fileURLWithPath: "/does/not/exist-\(UUID().uuidString)")
