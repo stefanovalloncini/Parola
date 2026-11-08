@@ -37,10 +37,41 @@ enum ClosingHallucinations {
         return segments.enumerated().filter { !closing.contains($0.offset) }.map(\.element)
     }
 
+    /// The sign-offs Whisper closes a decode window with when the window ends in a pause, wherever that is in the file.
+    static let stockLines: Set<String> = Set([
+        "Thank you.", "Thank you very much.", "Thanks for watching!", "Thank you for watching.", "Thanks for listening.",
+        "You", "Bye.", "Grazie.", "Grazie a tutti.", "Grazie mille.", "Grazie per la visione.", "Grazie per l'ascolto.",
+        "Gracias.", "Merci.", "Danke.",
+    ].map(SilentRepetitions.normalized))
+
+    /// A line someone said runs straight into the next one; a window's sign-off is followed by a pause or a new decode.
+    static let continuationTolerance = 0.05
+
+    /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
+    static func droppedStockLines(from segments: [TranscriptSegment], probe: SegmentEnergyProbe) -> [TranscriptSegment] {
+        guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }),
+              let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies()) else { return segments }
+        let order = chronologicalOrder(segments)
+        var stock: Set<Int> = []
+        for (position, index) in order.enumerated() {
+            let segment = segments[index]
+            guard stockLines.contains(SilentRepetitions.normalized(segment.text)) else { continue }
+            let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
+            if let next, abs(next.start - segment.end) <= continuationTolerance { continue }
+            let end = min(PaddedSegmentSpan.clamped(segment).end, next?.start ?? .infinity)
+            guard let energy = probe.energy(from: segment.start, to: end), energy < floor * silentShareOfFloor else { continue }
+            stock.insert(index)
+        }
+        guard !stock.isEmpty else { return segments }
+        ParolaLog.info(.engineWhisperKit, "dropped sign-off lines over silence", [.count: .int(stock.count)])
+        return segments.enumerated().filter { !stock.contains($0.offset) }.map(\.element)
+    }
+
     /// A short phrase claiming everything left of the recording comes from a decode that never found a word to time.
     private static func isInventedClosing(
         _ segment: TranscriptSegment, probe: SegmentEnergyProbe, floor: Double, duration: Double?
     ) -> Bool {
+        if segment.end <= segment.start { return true }
         if let duration, segment.end >= duration - endTolerance,
            segment.end - segment.start > PaddedSegmentSpan.longestUnpaddedSpan,
            PaddedSegmentSpan.isPadding(segment.text) {

@@ -37,6 +37,7 @@ public enum TranscriptCleanup {
             if let energy {
                 segments = SilentRepetitions.dropped(from: segments, probe: energy)
                 segments = ClosingHallucinations.dropped(from: segments, probe: energy, duration: transcript.durationSeconds)
+                segments = ClosingHallucinations.droppedStockLines(from: segments, probe: energy)
             }
             segments = IgnoredSegments.applyBuiltInDefaults(to: segments)
         }

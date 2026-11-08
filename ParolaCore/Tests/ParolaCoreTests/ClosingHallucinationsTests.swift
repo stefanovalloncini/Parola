@@ -46,6 +46,36 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.dropped(from: pause, probe: Probe(silent: 6..<7), duration: 12) == pause)
     }
 
+    /// Loudness by stretch: the first that holds the asked span's start answers.
+    private struct Room: SegmentEnergyProbe {
+        var levels: [(Range<Double>, Double)]
+
+        func windowEnergies() -> [Double] { [0.25, 0.2, 0.18, 0.22] }
+
+        func energy(from start: Double, to end: Double) -> Double? {
+            levels.first { $0.0.contains(start) }?.1 ?? 0.2
+        }
+    }
+
+    @Test("a sign-off over a pause in the middle goes; one said, or running into the next line, stays")
+    func dropsSignOffsInPauses() {
+        // en-long-50m 0:24 (a padded line over the pause, the next chunk's line starting inside it), it-fl-2 0:23
+        // (the tail of a clip, then a gap), AMI ES2004d 28:51 (quiet, said, running into the next line).
+        let segments = [
+            TranscriptSegment(id: 0, start: 14.0, end: 24.8, text: "the expense of preserving them with sugar"),
+            TranscriptSegment(id: 1, start: 24.8, end: 48.2, text: "Thank you."),
+            TranscriptSegment(id: 2, start: 26.4, end: 35.0, text: "he felt what the earth may possibly feel"),
+            TranscriptSegment(id: 3, start: 35.0, end: 36.0, text: "Grazie."),
+            TranscriptSegment(id: 4, start: 37.9, end: 44.0, text: "La lava del vulcano distrusse Goma."),
+            TranscriptSegment(id: 5, start: 44.0, end: 45.1, text: "- Thank you."),
+            TranscriptSegment(id: 6, start: 45.1, end: 47.9, text: "How did you find it?"),
+            TranscriptSegment(id: 7, start: 50.0, end: 51.0, text: "Thank you."),
+            TranscriptSegment(id: 8, start: 52.0, end: 58.0, text: "Next item on the agenda."),
+        ]
+        let probe = Room(levels: [(24.8..<26.4, 0), (35.0..<37.9, 0.004), (44.0..<45.1, 0.022), (50..<52, 0.12)])
+        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: probe).map(\.id) == [0, 2, 4, 5, 6, 7, 8])
+    }
+
     @Test("a closing line someone said is kept")
     func keepsARealClosingLine() {
         let spoken = speech + [TranscriptSegment(id: 2, start: 11, end: 12.5, text: "Grazie a tutti.")]
