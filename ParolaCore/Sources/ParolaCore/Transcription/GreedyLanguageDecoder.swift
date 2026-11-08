@@ -163,7 +163,10 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
     private static func value(of logits: MLMultiArray, at index: Int) -> Float {
         guard index < logits.count else { return -.infinity }
         switch logits.dataType {
+        // Float16 has no Intel Mac form; there a half-precision array reads through `floatValue` below.
+        #if arch(arm64)
         case .float16: return Float(logits.dataPointer.bindMemory(to: Float16.self, capacity: logits.count)[index])
+        #endif
         case .float32: return logits.dataPointer.bindMemory(to: Float.self, capacity: logits.count)[index]
         default: return logits[index].floatValue
         }
