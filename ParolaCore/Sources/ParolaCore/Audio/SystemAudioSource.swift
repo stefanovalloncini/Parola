@@ -313,6 +313,13 @@ enum SystemAudioSampleCopy {
 struct SourceFormatCache {
     private var current: (description: AudioStreamBasicDescription, format: AVAudioFormat)?
 
+    init() {}
+
+    /// Starts from a format already in use, so the description it was made from hands back that very instance.
+    init(seeded format: AVAudioFormat, madeFrom description: AudioStreamBasicDescription) {
+        current = (description, format)
+    }
+
     mutating func format(for description: AudioStreamBasicDescription) -> AVAudioFormat? {
         if let current, sameDescription(current.description, description) { return current.format }
         var copy = description

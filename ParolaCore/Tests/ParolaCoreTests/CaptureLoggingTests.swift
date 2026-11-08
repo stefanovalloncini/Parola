@@ -165,8 +165,11 @@ struct CaptureLoggingTests {
             #"ParolaLog.notice(.audioCapture, "app audio tap follows a new audio process", [.count: .int(objects.count)])"#,
             #"ParolaLog.error(.audioCapture, "could not rebuild the app audio tap", [.error: .error(error)])"#,
             #"ParolaLog.notice(.audioCapture, "app audio tap rebuilt on a new audio process", [.count: .int(objects.count)])"#,
+            #"ParolaLog.error(.audioCapture, "could not listen for the app audio tap's format", [.count: .int(Int(status))])"#,
+            #"ParolaLog.notice(.audioCapture, "app audio tap changed format mid-take, building a new one")"#,
+            #"ParolaLog.notice( .audioCapture, "app audio tap format changed", [.count: .int(Int(format.channelCount)), .format: .int(Int(format.sampleRate))] )"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 11)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 14)
     }
 
     // The pinned counts are also what rules out a per-buffer record appearing later.
