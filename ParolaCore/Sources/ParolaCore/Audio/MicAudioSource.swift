@@ -443,8 +443,9 @@ public actor MicAudioSource: LiveAudioSource {
         }
     }
 
-    /// An engine posts a change for its own start, and for things that leave its input as it was: those restart nothing. Only a
-    /// change of device, sample rate or channel count, or an engine that stopped after it was hearing, brings a restart.
+    /// An engine posts a change for its own start, and for things that leave its input as it was: those restart nothing. A
+    /// change of device, sample rate or channel count, or an engine that stopped, brings a restart; one that stopped before its
+    /// first buffer would otherwise sit silent until the first-buffer wait runs out.
     private func settled() async {
         settling = nil
         guard let engine, let opened = openedSignature else {
@@ -457,7 +458,7 @@ public actor MicAudioSource: LiveAudioSource {
             .device: .int(Int(now.deviceID ?? 0)), .count: .int(Int(now.channels)), .format: .int(Int(now.sampleRate)),
             .running: .flag(running),
         ]
-        if now == opened, running || awaitingFirstBuffer {
+        if now == opened, running {
             ParolaLog.notice(.audioCapture, "configuration change ignored: same input", fields)
             return
         }

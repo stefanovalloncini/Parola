@@ -475,6 +475,21 @@ struct MicCaptureWatchTests {
         await mic.cancel()
     }
 
+    @Test("an engine that stops with the change it posts for its own start restarts once that settles, not after the first-buffer wait", .timeLimit(.minutes(1)))
+    func stoppedBeforeFirstBufferRestartsAtOnce() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let mic = MicAudioSource.watched(file: scratchWAV(), on: hardware, clock: clock)
+        try await mic.start()
+        let engine = try #require(hardware.latest)
+
+        engine.stopByItself()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine.changeObject)
+        await drive(clock, "the restart") { hardware.engines.count == 2 && hardware.latest?.isRunning == true }
+        #expect(clock.now.offset < MicWatch(clock: clock).tick * MicWatch(clock: clock).firstBufferTicks)
+        await mic.cancel()
+    }
+
     @Test("a configuration change to another device, another rate, or an engine that stopped restarts once each", .timeLimit(.minutes(1)))
     func realChangesRestartOnce() async throws {
         let clock = TestClock()
