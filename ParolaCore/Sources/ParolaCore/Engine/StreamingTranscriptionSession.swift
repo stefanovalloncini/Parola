@@ -545,11 +545,17 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             language: finalLanguage(for: segments, options: options),
             modelName: modelName,
             sourceURL: audioURL,
-            durationSeconds: segments.last?.end
+            durationSeconds: audioURL.flatMap(audioLength(of:)) ?? segments.last?.end
         )
         return await TranscriptFinisher.finish(
             raw, engine: engine, options: options ?? TranscriptionOptions(), audioURL: audioURL
         )
+    }
+
+    /// How long the take's file runs: a live take ends after its last words, often well after.
+    static func audioLength(of url: URL) -> Double? {
+        guard let file = try? AVAudioFile(forReading: url), file.length > 0, file.fileFormat.sampleRate > 0 else { return nil }
+        return Double(file.length) / file.fileFormat.sampleRate
     }
 
     /// Ends the take without the final decode and deletes its audio; no `.finished` is sent.

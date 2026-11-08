@@ -634,6 +634,20 @@ struct StreamingCaptureFirstTests {
         try? FileManager.default.removeItem(at: audio)
     }
 
+    @Test("a finished live take lasts as long as its file, not until its last words")
+    func durationIsTheFileLength() async throws {
+        let persister = try #require(StreamingAudioPersister(sampleRate: 16_000))
+        defer { try? FileManager.default.removeItem(at: persister.url) }
+        persister.append([Float](repeating: 0, count: 130_880))
+        let url = try #require(await persister.finish())
+        let segment = TranscriptSegment(id: 0, start: 1, end: 5, text: "hello there")
+
+        let finished = await StreamingTranscriptionSession.finishedTake(
+            segments: [segment], options: nil, modelName: Self.tiny, audioURL: url
+        )
+        #expect(finished.durationSeconds == 8.18)
+    }
+
     @Test("a take whose model can't download records on until it is stopped, then keeps its audio and tells why")
     func failedDownloadKeepsRecording() async throws {
         let mic = StandInMic()
