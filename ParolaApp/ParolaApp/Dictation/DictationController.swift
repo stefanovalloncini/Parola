@@ -757,7 +757,7 @@ final class DictationController {
         frontmostApp: @MainActor () -> (processID: Int32, bundleID: String?, name: String?)? = {
             NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.bundleIdentifier, $0.localizedName) }
         },
-        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURL(for: $0) },
+        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURLIfAllowed(for: $0) },
         isSecure: () async -> Bool = { await FocusedFieldLocator.focusedFieldIsSecure() }
     ) async -> DictationTarget? {
         guard let app = frontmostApp() else { return nil }

@@ -47,6 +47,18 @@ final class BrowserURLResolver {
         return await currentURL(for: bundleID)
     }
 
+    /// Asks macOS for leave to script the browser, raising the Automation prompt once. Only for the user adding a URL rule, never on a key press.
+    static func requestAutomation(for bundleID: String) async {
+        guard scriptSource(for: bundleID) != nil, !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+                _ = AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true)
+                continuation.resume()
+            }
+        }
+    }
+
     /// Never asks: `askUserIfNeeded` is false, so a browser Parola hasn't been allowed to script answers no.
     nonisolated static func automationIsPermitted(_ bundleID: String) -> Bool {
         guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return false }

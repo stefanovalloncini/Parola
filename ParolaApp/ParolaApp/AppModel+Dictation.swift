@@ -116,6 +116,8 @@ extension AppModel {
         entries.append(DictationWorkflow(urlPattern: trimmed))
         map[bundleID] = entries
         writeDictationWorkflows(map)
+        guard mode == .normal else { return }
+        Task { await BrowserURLResolver.requestAutomation(for: bundleID) }
     }
 
     func removeDictationURLRule(for bundleID: String, at index: Int) {
