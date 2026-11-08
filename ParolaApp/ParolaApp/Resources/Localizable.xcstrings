@@ -30228,6 +30228,17 @@
           }
         }
       }
+    },
+    "Parola isn't allowed to read %@'s address, so this rule can't apply.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha il permesso di leggere l'indirizzo di %@, quindi questa regola non si applica."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

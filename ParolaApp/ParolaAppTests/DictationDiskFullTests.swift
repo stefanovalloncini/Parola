@@ -39,6 +39,7 @@ extension TranscriberMockSuites {
                 let take = try await recorder.stopCapture()
 
                 #expect(try await take.finalize() == "what was saved")
+                #expect(await take.details().endedEarly, "the coordinator says the end is missing")
             }
         }
 

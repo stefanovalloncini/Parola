@@ -910,6 +910,14 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a browser that refuses Automation is the one its URL rules say so for")
+    func deniedBrowserIsReported() async {
+        let model = makeModel()
+        model.browserAutomationAnswer = { $0 == "com.google.Chrome" ? .denied : .unknown }
+        #expect(await model.browserDeniesAutomation("com.google.Chrome"))
+        #expect(await model.browserDeniesAutomation("com.apple.Safari") == false)
+    }
+
     @Test("quitting mid-dictation waits for the take to reach History before it says yes", .timeLimit(.minutes(1)))
     func quitWaitsForTheDictationTake() async {
         let model = makeModel()

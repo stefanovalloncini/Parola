@@ -692,7 +692,11 @@ public actor DictationCoordinator {
         guard let job = jobs.removeValue(forKey: id) else { return }
         processing -= 1
         job.settle.finish()
+        let details = dropped ? nil : await take.details()
         // A take that ended by itself says so once what it heard landed; one that landed nothing already rests on its failure.
+        if details?.endedEarly == true, job.endedBecause == nil, outcome == .inserted {
+            resting = .failed(FixedFailureText.dictationStoppedInserted)
+        }
         if let reason = job.endedBecause {
             let micGone = reason == FixedFailureText.microphoneStoppedSending
             switch outcome {
@@ -706,10 +710,10 @@ public actor DictationCoordinator {
         }
         if dropped {
             await take.discard()
-        } else if let onTakeFinished {
+        } else if let onTakeFinished, let details {
             let report = DictationTakeReport(
                 endedAt: endedAt, duration: captured / .seconds(1),
-                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: await take.details()
+                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: details
             )
             await onTakeFinished(report)
         }

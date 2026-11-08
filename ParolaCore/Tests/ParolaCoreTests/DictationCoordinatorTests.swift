@@ -273,6 +273,29 @@ struct DictationCoordinatorTests {
         }
     }
 
+    @Test("a take cut short by its file inserts the saved part and says the end is missing")
+    func cutTakeSaysSo() async throws {
+        let recorder = CutRecorder()
+        let inserter = MockInserter()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter)
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+
+        #expect(await inserter.inserted == ["the saved part"])
+        #expect(await coord.state == .failed(FixedFailureText.dictationStoppedInserted))
+    }
+
+    private actor CutRecorder: DictationRecorder {
+        func start() async throws {}
+        func stopCapture() async throws -> DictationTake {
+            DictationTake(finalize: { "the saved part" }, details: { DictationTakeDetails(endedEarly: true) })
+        }
+        func stopAndTranscribe() async throws -> String { "the saved part" }
+        func stopAndDiscard() async {}
+    }
+
     private actor EndingRecorder: DictationRecorder {
         let text: String
         private(set) var stopCalls = 0

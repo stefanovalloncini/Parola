@@ -242,6 +242,7 @@ private actor MicTake {
     private var streamingFailure: String?
     private var finishedTranscript: Transcript?
     private var keptAudio: URL?
+    private var endedEarly = false
     private var isDiscarded = false
     private var isStarting = false
     private var discardRequested = false
@@ -344,7 +345,8 @@ private actor MicTake {
         keptAudio = nil
         let model = finishedTranscript?.modelName
         return DictationTakeDetails(
-            audioURL: audio, model: model.flatMap { $0.isEmpty ? nil : $0 } ?? effectiveModel, language: effectiveLanguage
+            audioURL: audio, model: model.flatMap { $0.isEmpty ? nil : $0 } ?? effectiveModel, language: effectiveLanguage,
+            endedEarly: endedEarly
         )
     }
 
@@ -414,7 +416,10 @@ private actor MicTake {
     private func transcribeCut(_ cut: CaptureInterrupted) async throws -> String {
         do {
             let text = try await transcribeFallback(cut.url)
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                endedEarly = true
+                return text
+            }
         } catch is CancellationError {
             throw CancellationError()
         } catch {}

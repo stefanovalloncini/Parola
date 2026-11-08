@@ -59,6 +59,24 @@ final class BrowserURLResolver {
         }
     }
 
+    enum AutomationAnswer: Sendable, Equatable {
+        case allowed
+        case denied
+        /// Not asked yet, or the browser isn't running to say.
+        case unknown
+    }
+
+    /// Never asks. Denied only when the person turned Parola off for that browser in Privacy & Security › Automation.
+    nonisolated static func automationAnswer(for bundleID: String) -> AutomationAnswer {
+        guard scriptSource(for: bundleID) != nil, !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return .unknown }
+        let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+        switch AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) {
+        case OSStatus(noErr): return .allowed
+        case OSStatus(errAEEventNotPermitted): return .denied
+        default: return .unknown
+        }
+    }
+
     /// Never asks: `askUserIfNeeded` is false, so a browser Parola hasn't been allowed to script answers no.
     nonisolated static func automationIsPermitted(_ bundleID: String) -> Bool {
         guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return false }
@@ -89,7 +107,7 @@ final class BrowserURLResolver {
         NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
     }
 
-    private static func scriptSource(for bundleID: String) -> String? {
+    private nonisolated static func scriptSource(for bundleID: String) -> String? {
         let body: String?
         switch bundleID {
         case "com.apple.Safari":
@@ -109,7 +127,7 @@ final class BrowserURLResolver {
         return body.map { "with timeout of 3 seconds\n\($0)\nend timeout" }
     }
 
-    private static func chromiumAppName(for bundleID: String) -> String {
+    private nonisolated static func chromiumAppName(for bundleID: String) -> String {
         switch bundleID {
         case "com.google.Chrome": return "Google Chrome"
         case "com.google.Chrome.canary": return "Google Chrome Canary"

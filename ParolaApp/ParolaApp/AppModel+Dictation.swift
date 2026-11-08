@@ -120,6 +120,15 @@ extension AppModel {
         Task { await BrowserURLResolver.requestAutomation(for: bundleID) }
     }
 
+    /// True when the person turned Parola off for this browser in Automation, so its URL rules never match.
+    func browserDeniesAutomation(_ bundleID: String) async -> Bool {
+        let answer = browserAutomationAnswer
+        let reply = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: answer(bundleID)) }
+        }
+        return reply == .denied
+    }
+
     func removeDictationURLRule(for bundleID: String, at index: Int) {
         var map = dictationWorkflows()
         guard var entries = map[bundleID] else { return }

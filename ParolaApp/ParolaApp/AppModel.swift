@@ -1763,6 +1763,10 @@ final class AppModel {
     ]
 
     @ObservationIgnored let dictationController = DictationController()
+    /// Off the main actor: Settings asks it for each browser with URL rules.
+    @ObservationIgnored var browserAutomationAnswer: @Sendable (String) -> BrowserURLResolver.AutomationAnswer = {
+        BrowserURLResolver.automationAnswer(for: $0)
+    }
     @ObservationIgnored var lastDictationModel: String?
     @ObservationIgnored let dictationPermissions = DictationPermissions(readsAtLaunch: false)
     @ObservationIgnored let capturePermissions: SystemCapturePermissions

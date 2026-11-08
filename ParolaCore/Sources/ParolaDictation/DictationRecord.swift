@@ -21,11 +21,14 @@ public struct DictationTakeDetails: Sendable, Equatable {
     public var audioURL: URL?
     public var model: String?
     public var language: String?
+    /// The capture stopped saving before the key was let go, as on a full disk: the text covers only the start.
+    public var endedEarly: Bool
 
-    public init(audioURL: URL? = nil, model: String? = nil, language: String? = nil) {
+    public init(audioURL: URL? = nil, model: String? = nil, language: String? = nil, endedEarly: Bool = false) {
         self.audioURL = audioURL
         self.model = model
         self.language = language
+        self.endedEarly = endedEarly
     }
 }
 

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ParolaCore
 import ParolaDictation
@@ -8,9 +9,40 @@ struct URLRuleRow: View {
     let rule: DictationWorkflow
     @Environment(AppModel.self) private var model
     @State private var draftPattern = ""
+    @State private var automationDenied = false
     @FocusState private var patternFocused: Bool
 
     var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            fields
+            if automationDenied { deniedLine }
+        }
+        .task(id: app.bundleID) { await checkAutomation() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await checkAutomation() }
+        }
+    }
+
+    private func checkAutomation() async {
+        automationDenied = await model.browserDeniesAutomation(app.bundleID)
+    }
+
+    private var deniedLine: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Text("Parola isn't allowed to read \(app.name)'s address, so this rule can't apply.")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("URLRule.Text.AutomationDenied")
+            Button("Open System Settings…") { SystemCapturePermissions.openSystemSettings(pane: "Privacy_Automation") }
+                .buttonStyle(.link)
+                .font(DS.Font.secondary)
+                .axLeaf("URLRule.Button.OpenAutomation")
+        }
+        .padding(.leading, DS.Spacing.snug + 22)
+    }
+
+    private var fields: some View {
         HStack(spacing: 8) {
             Image(systemName: "link")
                 .foregroundStyle(DS.Color.secondaryText)
