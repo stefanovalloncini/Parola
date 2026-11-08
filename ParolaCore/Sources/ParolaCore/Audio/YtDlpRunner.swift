@@ -53,7 +53,7 @@ enum YtDlpRunner {
         environment: [String: String]? = nil,
         run: YtDlpRun,
         watch: Watch,
-        clock: any Clock<Duration> = ContinuousClock(),
+        clock: any Clock<Duration> = SuspendingClock(),
         onLine: @escaping @Sendable (YtDlpLine) -> Void = { _ in }
     ) async throws -> Output {
         let process = Process()
@@ -173,7 +173,7 @@ enum YtDlpRunner {
         private let ceiling: Duration
         private let state: OSAllocatedUnfairLock<State>
 
-        init(_ watch: Watch, clock: any Clock<Duration> = ContinuousClock()) {
+        init(_ watch: Watch, clock: any Clock<Duration> = SuspendingClock()) {
             self.watch = watch
             elapsed = Elapsed(clock)
             switch watch {

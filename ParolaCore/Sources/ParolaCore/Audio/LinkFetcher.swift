@@ -41,6 +41,8 @@ public struct WebLinkFetcher: LinkFetcher {
 
     public func fetchAudio(url: URL, progress: @escaping @Sendable (LinkFetchEvent) -> Void) async throws -> FetchedMedia {
         try features.require(.youtube)
+        let awake = KeepAwake.system.hold("Downloading a link")
+        defer { awake.end() }
         if url.isDirectMediaLink { return try await direct.fetchAudio(url: url, progress: progress) }
         return try await ytDlp.fetchAudio(url: url, progress: progress)
     }

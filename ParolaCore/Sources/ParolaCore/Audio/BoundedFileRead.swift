@@ -40,7 +40,7 @@ public enum FileReadDeadline {
 public enum BoundedFileRead {
     public static func run<Value: Sendable>(
         deadline: Duration,
-        clock: any Clock<Duration> = ContinuousClock(),
+        clock: any Clock<Duration> = SuspendingClock(),
         _ work: @escaping @Sendable () -> Value
     ) async -> BoundedRead<Value> {
         let value = await AsyncTimeout.run(deadline, clock: clock) {

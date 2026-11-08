@@ -39,6 +39,7 @@ public actor TranscriptionSession {
 
     /// How long a cancelled run has to unwind before its slot is taken away from it.
     private let abandonGrace: Duration
+    private let keepAwake: KeepAwake
 
     typealias DiarizeStep = @Sendable (Transcript, URL, Int?) async throws -> Transcript
     typealias ReadabilityProbe = @Sendable (URL) -> Double?
@@ -61,7 +62,7 @@ public actor TranscriptionSession {
             managedConfiguration: managedConfiguration,
             fileReadDeadline: fileReadDeadline,
             abandonGrace: abandonGrace,
-            fileReadClock: ContinuousClock(),
+            fileReadClock: SuspendingClock(),
             observesMemoryPressure: observesMemoryPressure
         )
     }
@@ -76,8 +77,10 @@ public actor TranscriptionSession {
         fileReadDeadline: Duration = FileReadDeadline.header,
         abandonGrace: Duration = .seconds(5),
         fileReadClock: any Clock<Duration>,
-        observesMemoryPressure: Bool = true
+        observesMemoryPressure: Bool = true,
+        keepAwake: KeepAwake = .system
     ) {
+        self.keepAwake = keepAwake
         self.observesMemoryPressure = observesMemoryPressure
         self.modelStore = modelStore
         self.registry = registry
@@ -104,6 +107,8 @@ public actor TranscriptionSession {
         // handlers with a run of their own and drop what arrives late.
         let runID = try await acquireTranscribeSlot()
         defer { releaseTranscribeSlot(runID) }
+        let awake = keepAwake.hold("Transcribing")
+        defer { awake.end() }
 
         installPressureSourceIfNeeded()
         await ensureBootstrap()

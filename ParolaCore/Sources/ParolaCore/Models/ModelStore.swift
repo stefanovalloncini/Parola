@@ -524,6 +524,8 @@ public final class ModelStore: Sendable {
             throw ParolaError.unknownModel(variant, suggestion: suggestion.id)
         }
         try checkRoomForDownload(variant: variant)
+        let awake = KeepAwake.system.hold("Downloading a model")
+        defer { awake.end() }
         return try await downloadGate.serialized(variant) {
             ParolaLog.info(
                 .models,

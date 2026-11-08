@@ -74,7 +74,7 @@ public actor YouTubeAudioSource {
             features: features,
             locateTool: { await locator.locateWorking() },
             limits: .init(),
-            clock: ContinuousClock(),
+            clock: SuspendingClock(),
             ffmpegPath: FFmpegTool.locate(searchPath: locator.childSearchPath)
         )
     }
@@ -84,7 +84,7 @@ public actor YouTubeAudioSource {
         features: FeatureSet,
         tool: YtDlpTool?,
         limits: YtDlpRunner.ProgressLimits,
-        clock: any Clock<Duration> = ContinuousClock(),
+        clock: any Clock<Duration> = SuspendingClock(),
         ffmpegPath: String? = nil
     ) throws {
         try self.init(
