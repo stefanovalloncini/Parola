@@ -12,6 +12,8 @@ final class DictationHistoryModel {
     private(set) var revision = 0
     private(set) var audioPending: Set<UUID> = []
     private(set) var transcribing: Set<UUID> = []
+    /// Shown for this session only: their records couldn't be written, as on a full disk.
+    private(set) var unsaved: Set<UUID> = []
     var retention: DictationHistoryRetention = .thirtyDays {
         didSet {
             guard oldValue != retention else { return }
@@ -26,6 +28,10 @@ final class DictationHistoryModel {
 
     init(store: DictationHistoryStore?) {
         self.store = store
+    }
+
+    var hasUnsavedRecords: Bool {
+        !unsaved.isEmpty && records.contains { unsaved.contains($0.id) }
     }
 
     func visibleRecords(now: Date = Date()) -> [DictationRecord] {
@@ -53,7 +59,7 @@ final class DictationHistoryModel {
         enqueue { [self] in
             guard let store else { return }
             let loaded = await store.load()
-            let fresh = records.filter { persisting.contains($0.id) }
+            let fresh = records.filter { persisting.contains($0.id) || unsaved.contains($0.id) }
             records = (loaded.filter { stored in !fresh.contains { $0.id == stored.id } } + fresh).sorted { $0.date > $1.date }
             revision += 1
         }
@@ -82,7 +88,8 @@ final class DictationHistoryModel {
             audioPending.remove(id)
             guard let index = records.firstIndex(where: { $0.id == id }) else { return }
             if let stored {
-                records[index].audioFileName = stored.audioFileName
+                records[index].audioFileName = stored.record.audioFileName
+                if !stored.saved { unsaved.insert(id) }
             } else {
                 records.remove(at: index)
             }
@@ -143,6 +150,7 @@ final class DictationHistoryModel {
         records = []
         audioPending = []
         persisting = []
+        unsaved = []
         revision += 1
         enqueue { [store] in await store?.clear() }
     }
@@ -161,8 +169,9 @@ final class DictationHistoryModel {
             guard let store else { return }
             let kept = await store.sweep(now: now)
             let audio = Dictionary(uniqueKeysWithValues: kept.map { ($0.id, $0.audioFileName) })
-            records.removeAll { audio[$0.id] == nil && !persisting.contains($0.id) }
-            for index in records.indices where !persisting.contains(records[index].id) {
+            let onlyHere = persisting.union(unsaved)
+            records.removeAll { audio[$0.id] == nil && !onlyHere.contains($0.id) }
+            for index in records.indices where !onlyHere.contains(records[index].id) {
                 records[index].audioFileName = audio[records[index].id] ?? nil
             }
             revision += 1

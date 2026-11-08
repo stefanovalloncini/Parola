@@ -188,6 +188,9 @@ struct DictationHistoryPage: View {
 
     private var subtitle: String? {
         guard model.dictationHistoryIsOn, keptCount > 0 else { return nil }
+        if history.hasUnsavedRecords {
+            return String(localized: "Parola couldn't save some of these dictations to disk, so they'll be gone when it quits.")
+        }
         guard let span = model.dictationHistoryRetention.span else {
             return String(localized: "Kept on this Mac · \(keptCount) dictations")
         }

@@ -33,13 +33,19 @@ public actor DictationHistoryStore {
         record.audioFileName.map { audioFolder.appendingPathComponent($0) }
     }
 
+    /// A persisted take: `saved` is false when its record couldn't be written, as on a full disk.
+    public struct Kept: Sendable, Equatable {
+        public var record: DictationRecord
+        public var saved: Bool
+    }
+
     /// Writes the record, then compresses `audio` next to it. A delete, clear or sweep that lands meanwhile wins; nil comes back when the record is gone.
-    public func persist(_ record: DictationRecord, audio source: URL?) async -> DictationRecord? {
+    public func persist(_ record: DictationRecord, audio source: URL?) async -> Kept? {
         var record = record
         record.audioFileName = nil
         prepareFolders()
-        write(record)
-        guard let source else { return record }
+        let saved = write(record)
+        guard let source else { return Kept(record: record, saved: saved) }
         compressing.insert(record.id)
         let partial = audioFolder.appendingPathComponent("\(record.id.uuidString).tmp.m4a")
         let kept = audioFolder.appendingPathComponent(Self.audioName(record.id))
@@ -50,22 +56,21 @@ public actor DictationHistoryStore {
         let audioGone = audioDroppedWhileCompressing.remove(record.id) != nil
         guard encoded, !recordGone, !audioGone else {
             try? FileManager.default.removeItem(at: partial)
-            return recordGone ? nil : record
+            return recordGone ? nil : Kept(record: record, saved: saved)
         }
         do {
             try? FileManager.default.removeItem(at: kept)
             try FileManager.default.moveItem(at: partial, to: kept)
         } catch {
             try? FileManager.default.removeItem(at: partial)
-            return record
+            return Kept(record: record, saved: saved)
         }
         record.audioFileName = kept.lastPathComponent
-        write(record)
-        return record
+        return Kept(record: record, saved: write(record))
     }
 
     /// Turns a finished take into a record and persists it. Nothing is kept for a password field, and its scratch audio goes at once.
-    public func keep(_ report: DictationTakeReport, id: UUID = UUID()) async -> DictationRecord? {
+    public func keep(_ report: DictationTakeReport, id: UUID = UUID()) async -> Kept? {
         guard let record = DictationHistoryPolicy.record(for: report, id: id) else {
             if let audio = report.details.audioURL { Self.deleteScratch(audio) }
             return nil
@@ -179,9 +184,16 @@ public actor DictationHistoryStore {
         try? root.setResourceValues(values)
     }
 
-    private func write(_ record: DictationRecord) {
-        guard let data = try? Self.encoder.encode(record) else { return }
-        try? data.write(to: recordURL(record.id), options: .atomic)
+    @discardableResult
+    private func write(_ record: DictationRecord) -> Bool {
+        guard let data = try? Self.encoder.encode(record) else { return false }
+        do {
+            try data.write(to: recordURL(record.id), options: .atomic)
+            return true
+        } catch {
+            ParolaLog.error(.dictation, "dictation history record not written", [.error: .error(error)])
+            return false
+        }
     }
 
     private func readRecords() -> [DictationRecord] {

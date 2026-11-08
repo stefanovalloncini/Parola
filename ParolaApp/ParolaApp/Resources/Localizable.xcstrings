@@ -30173,6 +30173,17 @@
           }
         }
       }
+    },
+    "Parola couldn't save some of these dictations to disk, so they'll be gone when it quits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a salvare alcune di queste dettature sul disco, quindi spariranno quando lo chiudi."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
