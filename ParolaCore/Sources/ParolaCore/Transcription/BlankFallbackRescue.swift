@@ -109,11 +109,11 @@ enum BlankFallbackRescue {
     }
 
     /// A greedy decode the model wasn't sure of stays rejected: over noise that is the usual hallucination.
-    private static func confident(_ segment: TranscriptionSegment, options: DecodingOptions) -> Bool {
+    static func confident(_ segment: TranscriptionSegment, options: DecodingOptions) -> Bool {
         options.logProbThreshold.map { segment.avgLogprob >= $0 } ?? true
     }
 
-    private static func greedy(_ options: DecodingOptions) -> DecodingOptions {
+    static func greedy(_ options: DecodingOptions) -> DecodingOptions {
         var greedy = options
         greedy.temperatureFallbackCount = 0
         greedy.clipTimestamps = []
@@ -127,7 +127,7 @@ enum BlankFallbackRescue {
         return upper > lower ? lower..<upper : nil
     }
 
-    private static func hasSpeech(_ samples: [Float], in span: Range<Int>, floor: Double?, sampleRate: Int) -> Bool {
+    static func hasSpeech(_ samples: [Float], in span: Range<Int>, floor: Double?, sampleRate: Int) -> Bool {
         guard VoiceActivity.hasVoicedRun(in: samples[span], sampleRate: sampleRate) else { return false }
         guard let floor else { return true }
         let window = AudioProbeWindow(

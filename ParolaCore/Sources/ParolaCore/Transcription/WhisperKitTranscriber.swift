@@ -189,6 +189,7 @@ actor WhisperKitTranscriber: Transcriber {
         }
         let segments = try await Self.segments(
             of: outcomes, in: samples, options: decodeOptions, energies: energies,
+            timeTokenBegin: kit.tokenizer?.specialTokens.timeTokenBegin,
             switches: probedPin.map { (pinned: $0, detect: detect, windows: windows?.all ?? []) }
         ) { window, greedy in
             let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
@@ -216,11 +217,13 @@ actor WhisperKitTranscriber: Transcriber {
 
     /// `energies` measure the whole recording, so a blank window is decoded again only where it is loud for this file.
     /// `switches` is set when a probe pinned the run's language, so a stretch spoken in another one can be heard for it.
+    /// `timeTokenBegin` lets a window that opened past speech have that speech decoded.
     static func segments(
         of outcomes: [TranscriptionResult],
         in samples: [Float],
         options: DecodingOptions,
         energies: [ProbeWindowEnergy],
+        timeTokenBegin: Int? = nil,
         switches: (pinned: String, detect: LanguageSwitches.Detect, windows: [WindowLanguages.Heard])? = nil,
         redecode: @escaping BlankFallbackRescue.Decode
     ) async throws -> [TranscriptSegment] {
@@ -232,8 +235,14 @@ actor WhisperKitTranscriber: Transcriber {
         }
         var raw: [TranscriptionSegment] = []
         for result in outcomes {
+            var segments = result.segments
+            if let timeTokenBegin {
+                segments = try await SkippedOpeningRescue.rescued(
+                    segments, in: samples, options: options, speechFloor: floor, timeTokenBegin: timeTokenBegin, decode: redecode
+                )
+            }
             raw += try await BlankFallbackRescue.rescued(
-                result.segments, in: samples, options: options, speechFloor: floor, decode: redecode
+                segments, in: samples, options: options, speechFloor: floor, decode: redecode
             )
         }
         if let switches {
