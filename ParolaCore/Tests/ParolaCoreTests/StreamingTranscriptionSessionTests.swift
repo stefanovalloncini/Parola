@@ -131,23 +131,6 @@ private func launchTake(
     }
 }
 
-/// A model load that stays in flight until the test lets it finish.
-private actor SuspendingLoader {
-    private var waiter: CheckedContinuation<Void, Never>?
-    private(set) var isLoading = false
-
-    func load() async -> String {
-        isLoading = true
-        await withCheckedContinuation { waiter = $0 }
-        return "kit"
-    }
-
-    func finish() {
-        waiter?.resume()
-        waiter = nil
-    }
-}
-
 /// Stands in for the microphone and the decoder behind `start`, so a take runs the session's own wiring without hardware or weights.
 private final class StandInMic: Sendable {
     private struct State {
@@ -235,48 +218,6 @@ private func finishedTranscript(of events: AsyncStream<StreamingEvent>) async ->
 
 @Suite("Ending a live take")
 struct StreamingTakeEndingTests {
-    @Test("a stop during the model download ends the take before capture: the download yields nothing to launch")
-    func stopDuringDownloadEndsTheTake() async throws {
-        let session = StreamingTranscriptionSession()
-        let loader = SuspendingLoader()
-        let starting = Task { try await session.loadingModel { await loader.load() } }
-        let loaderIsLoading = await eventually { await loader.isLoading }
-        #expect(loaderIsLoading)
-
-        await session.stop()
-        await loader.finish()
-
-        #expect(try await starting.value == nil)
-    }
-
-    @Test("a cancel during the model download throws instead of launching")
-    func cancelDuringDownloadThrows() async throws {
-        let session = StreamingTranscriptionSession()
-        let loader = SuspendingLoader()
-        let starting = Task { try await session.loadingModel { await loader.load() } }
-        let loaderIsLoading = await eventually { await loader.isLoading }
-        #expect(loaderIsLoading)
-
-        await session.cancel()
-        await loader.finish()
-
-        await #expect(throws: CancellationError.self) { _ = try await starting.value }
-    }
-
-    @Test("a load nobody ended hands back what it loaded, and a stop before any start is not remembered")
-    func untouchedLoadLaunches() async throws {
-        let session = StreamingTranscriptionSession()
-        await session.stop()
-        let loader = SuspendingLoader()
-        let starting = Task { try await session.loadingModel { await loader.load() } }
-        let loaderIsLoading = await eventually { await loader.isLoading }
-        #expect(loaderIsLoading)
-
-        await loader.finish()
-
-        #expect(try await starting.value == "kit")
-    }
-
     private static let tiny = "openai_whisper-tiny"
 
     private static func seededStore() throws -> ModelStore {
@@ -419,25 +360,6 @@ struct StreamingTakeEndingTests {
 
         let written = (try? AVAudioFile(forReading: persister.url).length) ?? 0
         #expect(written == 0, "audio reached the file while the take was paused")
-    }
-
-    @Test("a take stopped before capture finishes with an empty transcript and nothing else")
-    func takeEndedBeforeCaptureOnlyFinishes() async {
-        var events: [StreamingEvent] = []
-        for await event in StreamingTranscriptionSession.takeEndedBeforeCapture(
-            modelName: "openai_whisper-tiny", options: TranscriptionOptions(language: "it")
-        ) {
-            events.append(event)
-        }
-
-        #expect(events.count == 1)
-        guard case .finished(let transcript) = events.first else {
-            Issue.record("expected .finished, got \(events)")
-            return
-        }
-        #expect(transcript.segments.isEmpty)
-        #expect(transcript.language == "it")
-        #expect(transcript.sourceURL == nil)
     }
 
     @Test("cancelling a take returns while its speaker labeler is still embedding")
@@ -670,15 +592,74 @@ struct StreamingCaptureFirstTests {
         mic: StandInMic,
         persistAudio: Bool = false,
         waitsForModelOnStop: Bool = false,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        fetchModel: StreamingTranscriptionSession.FetchModel? = nil
     ) throws -> StreamingTranscriptionSession {
         let store = ModelStore(modelsDirectory: FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-capture-first-\(UUID().uuidString)"))
         try store.seedInstalledModel(tiny)
         return StreamingTranscriptionSession(
             modelStore: store, persistAudio: persistAudio, waitsForModelOnStop: waitsForModelOnStop, modelCache: cache,
-            capture: mic.capture, makeDecoder: mic.decoder, clock: clock
+            capture: mic.capture, makeDecoder: mic.decoder, fetchModel: fetchModel, clock: clock
         )
+    }
+
+    @Test("a take whose model isn't downloaded records from the first word, and what was said during the download is transcribed")
+    func recordsDuringTheDownload() async throws {
+        let cache = StreamingModelCache.probing(CacheProbe())
+        let mic = StandInMic()
+        let download = LoadGate()
+        let downloads = Awaitable(0)
+        let session = try Self.session(cache: cache, mic: mic, persistAudio: true) { name, _ in
+            downloads.increment()
+            await download.wait(name)
+        }
+        let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
+        await downloads.wait(atLeast: 1, "the download to start")
+        #expect(mic.captureStarted.fired, "the microphone is up while the model downloads")
+
+        mic.speak(seconds: 2)
+        #expect(session.levelMeter.firstReadingAt != nil, "the take is heard, so it shows as recording, before the download ends")
+        #expect(mic.decodes.value == 0)
+        let audio = try #require(await session.recordingAudioURL())
+        await download.open(Self.tiny)
+
+        let events = try #require(try await starting.value("the start to return"))
+        await mic.decodes.wait(atLeast: 1, "the audio from the download to decode")
+        #expect(mic.decodedSampleCounts.first == 33_600, "the first decode gets everything said during the download")
+        await session.stop()
+        let finished = await finishedTranscript(of: events)
+        #expect(finished?.segments.map(\.text) == ["early words"])
+        #expect(try AVAudioFile(forReading: audio).length == 33_600)
+        try? FileManager.default.removeItem(at: audio)
+    }
+
+    @Test("a take whose model can't download records on until it is stopped, then keeps its audio and tells why")
+    func failedDownloadKeepsRecording() async throws {
+        let mic = StandInMic()
+        let failures = Awaitable(0)
+        let offline = ParolaError.modelDownloadFailed(Self.tiny, underlying: FixedFailureText.downloadOffline)
+        let session = try Self.session(cache: .probing(CacheProbe()), mic: mic, persistAudio: true) { _, _ in
+            failures.increment()
+            throw offline
+        }
+        let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
+        await failures.wait(atLeast: 1, "the download to fail")
+
+        mic.speak(seconds: 1)
+        #expect(!mic.captureStopped.fired, "the failed download leaves the take recording")
+        let audio = try #require(await session.recordingAudioURL())
+        await session.stop()
+
+        do {
+            _ = try await starting.value("the start to return")
+            Issue.record("the start returned a stream for a take whose model never downloaded")
+        } catch ParolaError.modelDownloadFailed(_, let underlying) {
+            #expect(underlying == FixedFailureText.downloadOffline)
+        }
+        #expect(await session.recordingAudioURL() == audio)
+        #expect(try AVAudioFile(forReading: audio).length == 17_600)
+        try? FileManager.default.removeItem(at: audio)
     }
 
     @Test("audio captured before the model is ready is transcribed once it loads")

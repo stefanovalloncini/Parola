@@ -40,6 +40,7 @@ public enum StreamingPurpose: Sendable {
 /// One session = one capture. Construct a new one to record again.
 public actor StreamingTranscriptionSession: StreamingTranscriber {
     typealias MakeDecoder = @Sendable (StreamingModelLease, TranscriptionOptions) throws -> StreamingRealtimeLoop.Decoder
+    typealias FetchModel = @Sendable (_ model: String, _ progress: (@Sendable (Double) -> Void)?) async throws -> Void
 
     public let modelStore: ModelStore
     nonisolated let source: CaptionSource
@@ -51,6 +52,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private let modelCache: StreamingModelCache
     private let captureFor: @Sendable (CaptionSource) -> CaptionCapture
     private let makeDecoder: MakeDecoder
+    private let fetchModel: FetchModel
     private let clock: any Clock<Duration>
     private var modelLease: StreamingModelLease?
     private var persister: StreamingAudioPersister?
@@ -74,11 +76,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var audioCutShort = false
     private var deniedText = FixedFailureText.microphoneNotStarted
     private var startedAt: ContinuousClock.Instant?
-    private var isStarting = false
     private var pauseRequested = false
     private var capturePause: (@Sendable (Bool) async -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
-    private var pendingEnd: PendingEnd?
+    /// Finished by a stop, which a take holding on past a failed download waits for.
+    private var stopHeard: AsyncStream<Void>.Continuation?
     nonisolated let persistAudio: Bool
     nonisolated let decodeSlot: StreamingDecodeSlot?
 
@@ -86,8 +88,6 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         decodeSlot === serializer.slot
     }
     nonisolated let waitsForModelOnStop: Bool
-
-    enum PendingEnd { case stop, cancel }
 
     /// A take that persists audio, or one that asks to, keeps what it captured while the model loads: a stop then waits
     /// for the model and decodes it. Otherwise a stop during the load drops that audio.
@@ -114,6 +114,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         captureMute: CaptureMute? = nil,
         capture: (@Sendable (CaptionSource) -> CaptionCapture)? = nil,
         makeDecoder: MakeDecoder? = nil,
+        fetchModel: FetchModel? = nil,
         clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.modelStore = modelStore
@@ -125,7 +126,32 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         self.decodeSlot = decodeSlot
         self.captureFor = capture ?? { CaptionCapture.live($0, clock: clock, mute: captureMute) }
         self.makeDecoder = makeDecoder ?? { lease, options in try Self.decoder(over: lease, options: options, purpose: purpose) }
+        self.fetchModel = fetchModel ?? Self.download(into: modelStore)
         self.clock = clock
+    }
+
+    private static func download(into store: ModelStore) -> FetchModel {
+        { model, progress in
+            guard !store.isInstalled(model) else { return }
+            if await EngineRegistry.shared.registeredEngines().isEmpty {
+                await ParolaCoreBootstrap.registerBuiltInEngines()
+            }
+            _ = try await store.download(variant: model, progress: progress)
+        }
+    }
+
+    /// A take that keeps its audio records on past a failed download until it is stopped, and the failure is told then.
+    private static func fetch(
+        _ model: String, with fetch: FetchModel, progress: (@Sendable (Double) -> Void)?, holdingUntil stop: AsyncStream<Void>?
+    ) async throws {
+        do {
+            try await fetch(model, progress)
+        } catch {
+            guard let stop, !(error is CancellationError) else { throw error }
+            ParolaLog.error(.streaming, "model download failed, the take records on without it", [.error: .error(error)])
+            for await _ in stop {}
+            throw error
+        }
     }
 
     /// A decoder of our own over the borrowed model, so this session's logits filters never land on
@@ -148,17 +174,16 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         #endif
     }
 
-    /// Starts the mic stream and loads the model while it captures; returns an `AsyncStream` of
-    /// events once the model is in, and what was said meanwhile is decoded first.
+    /// Starts the mic stream, then downloads the model if it isn't cached yet and loads it while it captures; returns an
+    /// `AsyncStream` of events once the model is in, and what was said meanwhile is decoded first.
     ///
-    /// Downloads the model first if it isn't cached yet. The microphone TCC prompt
-    /// is shown on first run; if the user denies, the stream closes with `.failed`.
+    /// The microphone TCC prompt is shown on first run; if the user denies, the stream closes with `.failed`.
     public func start(
         options: TranscriptionOptions,
         speakerLabeler: (any StreamingSpeakerLabeler)? = nil,
         downloadProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> AsyncStream<StreamingEvent> {
-        guard loop == nil, !isStarting, modelLease == nil, streamerTask == nil else {
+        guard loop == nil, modelLease == nil, streamerTask == nil else {
             ParolaLog.fault(.streaming, "start called while a session was already running")
             throw ParolaError.transcriptionFailed("session already started")
         }
@@ -186,17 +211,10 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                 [.model: .safe(ModelToken(modelName))]
             )
         }
-        let downloaded: Void? = try await loadingModel { [modelStore] in
-            guard !modelStore.isInstalled(modelName) else { return }
-            if await EngineRegistry.shared.registeredEngines().isEmpty {
-                await ParolaCoreBootstrap.registerBuiltInEngines()
-            }
-            _ = try await modelStore.download(variant: modelName, progress: downloadProgress)
-        }
-        guard downloaded != nil else {
-            ParolaLog.info(.streaming, "take stopped before capture started")
-            return Self.takeEndedBeforeCapture(modelName: modelName, options: options)
-        }
+        let (stopped, stopHeard) = AsyncStream<Void>.makeStream()
+        self.stopHeard = stopHeard
+        let fetch = fetchModel
+        let holdsOnFailedDownload = persistAudio ? stopped : nil
 
         let capture = captureFor(source)
         deniedText = capture.deniedText
@@ -229,6 +247,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                     interruptStart: capture.interruptStart,
                     whenCaptureEnds: Self.endRegistration(of: capture),
                     model: .loading { [weak self] in
+                        try await Self.fetch(modelName, with: fetch, progress: downloadProgress, holdingUntil: holdsOnFailedDownload)
                         let lease = try await modelCache.borrow(modelName, store: modelStore)
                         guard let self else {
                             await lease.release()
@@ -383,30 +402,6 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         #endif
     }
 
-    /// A stop during the download yields nil and a cancel throws; either way capture never starts.
-    func loadingModel<Loaded>(_ load: () async throws -> Loaded) async throws -> Loaded? {
-        isStarting = true
-        pendingEnd = nil
-        defer { isStarting = false }
-        let loaded = try await load()
-        guard let end = Task.isCancelled ? .cancel : pendingEnd else { return loaded }
-        switch end {
-        case .cancel: throw CancellationError()
-        case .stop: return nil
-        }
-    }
-
-    static func takeEndedBeforeCapture(modelName: String, options: TranscriptionOptions) -> AsyncStream<StreamingEvent> {
-        let (stream, continuation) = AsyncStream<StreamingEvent>.makeStream()
-        continuation.yield(.finished(Transcript(
-            segments: [],
-            language: finalLanguage(for: [], options: options),
-            modelName: modelName
-        )))
-        continuation.finish()
-        return stream
-    }
-
     /// Runs a take on a loop the caller builds, so tests can drive it without a model.
     func launch(
         options: TranscriptionOptions,
@@ -473,14 +468,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     /// Stops the mic stream and returns; ``stop()`` then flushes the tail, so the next take can record meanwhile.
     public func stopCapturing() async {
-        guard let loop else {
-            if isStarting, pendingEnd == nil { pendingEnd = .stop }
-            return
-        }
+        guard let loop else { return }
         self.loop = nil
         stoppingLoop = loop
         captureStoppedLoop = loop
         await loop.stop()
+        stopHeard?.finish()
     }
 
     /// Stops the mic stream, flushes a final transcript, and finishes the stream.
@@ -571,8 +564,6 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         guard let loop else {
             if let stopping = stoppingLoop {
                 await cancelWaitingStop(of: stopping)
-            } else if isStarting {
-                pendingEnd = .cancel
             }
             return
         }
@@ -690,6 +681,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     }
 
     private func teardown() async {
+        stopHeard?.finish()
+        stopHeard = nil
         levelMeter.reset()
         continuation = nil
         segmentContinuation = nil
