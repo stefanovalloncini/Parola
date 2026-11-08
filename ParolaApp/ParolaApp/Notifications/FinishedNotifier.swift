@@ -9,18 +9,22 @@ enum FinishedRun: Equatable, Sendable {
     case watchedFolders(files: Int, seconds: Double)
     /// A recording whose audio is saved but whose words failed.
     case failed(id: String, title: String)
+    /// A press of the dictation key that couldn't start a take, with the reason; it opens Settings › Dictation.
+    case dictationKeyRefused(message: String)
 
     /// What a click on its notification opens. It travels in the notification, so a click never reads what is selected by then.
     enum Target: Equatable {
         case entry(String)
         case queue
         case library
+        case dictationSettings
 
         var rawValue: String {
             switch self {
             case .entry(let id): "entry:\(id)"
             case .queue: "queue"
             case .library: "library"
+            case .dictationSettings: "settings.dictation"
             }
         }
 
@@ -28,6 +32,7 @@ enum FinishedRun: Equatable, Sendable {
             switch rawValue {
             case "queue": self = .queue
             case "library": self = .library
+            case "settings.dictation": self = .dictationSettings
             default:
                 guard rawValue.hasPrefix("entry:") else { return nil }
                 self = .entry(String(rawValue.dropFirst("entry:".count)))
@@ -40,13 +45,14 @@ enum FinishedRun: Equatable, Sendable {
         case .entry(let id, _, _, _), .failed(let id, _): .entry(id)
         case .batch: .queue
         case .watchedFolders: .library
+        case .dictationKeyRefused: .dictationSettings
         }
     }
 
     /// A batch is the run people walk away from, so it tells whatever its length; the rest must reach the minimum.
     func reachesMinimum(minutes: Int) -> Bool {
         switch self {
-        case .batch, .failed: true
+        case .batch, .failed, .dictationKeyRefused: true
         case .entry(_, _, let seconds, _), .watchedFolders(_, let seconds): seconds >= Double(minutes) * 60
         }
     }
@@ -152,6 +158,8 @@ final class FinishedNotifier: NSObject {
                 if model.libraryEntry(id: id) != nil { _ = model.loadEntry(id) } else { model.goHome() }
             case .queue?:
                 model.openQueue()
+            case .dictationSettings?:
+                model.openSettings(route: .dictation)
             case .library?, nil:
                 model.goHome()
             }
@@ -179,6 +187,9 @@ final class FinishedNotifier: NSObject {
             content.body = String(localized: "The audio is saved.", bundle: bundle)
             content.categoryIdentifier = failedCategoryID
             content.sound = .default
+        case .dictationKeyRefused(let message):
+            content.title = String(localized: "Dictation didn't start", bundle: bundle)
+            content.body = message
         }
         content.threadIdentifier = threadID
         content.userInfo = [targetKey: run.target.rawValue]

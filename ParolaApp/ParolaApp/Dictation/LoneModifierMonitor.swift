@@ -45,6 +45,35 @@ final class NSEventLoneModifierSource: LoneModifierEventSource {
     }
 }
 
+/// Why a press of the dictation key reached Parola but couldn't start a take.
+enum DictationKeyRefusal: Equatable, Sendable {
+    /// Accessibility is off for Parola, or on for another build of it.
+    case accessibility
+    /// An app holds secure input, as a password field or Terminal's Secure Keyboard Entry do; `app` is its name when macOS says.
+    case secureInput(app: String?)
+
+    enum Kind: Hashable, Sendable {
+        case accessibility
+        case secureInput
+    }
+
+    var kind: Kind {
+        switch self {
+        case .accessibility: .accessibility
+        case .secureInput: .secureInput
+        }
+    }
+}
+
+/// The app holding secure input: macOS names its process in the session dictionary.
+enum SecureInputOwner {
+    @MainActor static func current() -> String? {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              let pid = (session["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value, pid > 0 else { return nil }
+        return NSRunningApplication(processIdentifier: pid)?.localizedName
+    }
+}
+
 /// Hears one modifier key held on its own and sends dictation presses and releases for it. The press rule is in ``LoneModifierPress``.
 @MainActor
 final class LoneModifierMonitor: HotkeyMonitor {
@@ -54,6 +83,8 @@ final class LoneModifierMonitor: HotkeyMonitor {
     private let source: any LoneModifierEventSource
     private let secureInputIsOn: @MainActor () -> Bool
     private let accessibilityGranted: @MainActor () -> Bool
+    private let secureInputApp: @MainActor () -> String?
+    private let refused: @MainActor (DictationKeyRefusal) -> Void
     private let keyIsDown: @Sendable (Int) -> Bool
     private let armSleep: @Sendable (Duration) async -> Void
     private var press: LoneModifierPress
@@ -69,6 +100,8 @@ final class LoneModifierMonitor: HotkeyMonitor {
         source: any LoneModifierEventSource = NSEventLoneModifierSource(),
         secureInputIsOn: @escaping @MainActor () -> Bool = { IsSecureEventInputEnabled() },
         accessibilityGranted: @escaping @MainActor () -> Bool = { AXIsProcessTrusted() },
+        secureInputApp: @escaping @MainActor () -> String? = { SecureInputOwner.current() },
+        refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in },
         keyIsDown: @escaping @Sendable (Int) -> Bool = {
             CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0))
         },
@@ -80,6 +113,8 @@ final class LoneModifierMonitor: HotkeyMonitor {
         self.source = source
         self.secureInputIsOn = secureInputIsOn
         self.accessibilityGranted = accessibilityGranted
+        self.secureInputApp = secureInputApp
+        self.refused = refused
         self.keyIsDown = keyIsDown
         self.armSleep = armSleep
         self.press = LoneModifierPress(mode: mode)
@@ -145,11 +180,13 @@ final class LoneModifierMonitor: HotkeyMonitor {
         guard !registry.isSuspended else { return false }
         if secureInputIsOn() {
             ParolaLog.notice(.dictation, "lone key press ignored: secure input is on")
+            refused(.secureInput(app: secureInputApp()))
             return false
         }
         // Without Accessibility other apps' key-downs may never reach the monitor, so a shortcut would pass for a lone press.
         guard accessibilityGranted() else {
             ParolaLog.notice(.dictation, "lone key press ignored: Accessibility not granted")
+            refused(.accessibility)
             return false
         }
         return true

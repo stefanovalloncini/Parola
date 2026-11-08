@@ -29887,6 +29887,61 @@
           }
         }
       }
+    },
+    "Parola needs Accessibility to hear %@. Turn Parola on in System Settings → Privacy & Security → Accessibility.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha bisogno dell'accesso Accessibilità per sentire %@. Attiva Parola in Impostazioni di Sistema → Privacy e sicurezza → Accessibilità."
+          }
+        }
+      }
+    },
+    "%@ has secure input on, so Parola can't hear %@. Leave its password field or turn off its secure keyboard entry, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ha l'input protetto attivo, quindi Parola non sente %2$@. Esci dal suo campo password o disattiva l'inserimento protetto da tastiera, poi riprova."
+          }
+        }
+      }
+    },
+    "An app has secure input on, so Parola can't hear %@. Leave the password field you're in, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un'app ha l'input protetto attivo, quindi Parola non sente %@. Esci dal campo password in cui ti trovi, poi riprova."
+          }
+        }
+      }
+    },
+    "the dictation key": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "il tasto di dettatura"
+          }
+        }
+      }
+    },
+    "Dictation didn't start": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dettatura non è partita"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

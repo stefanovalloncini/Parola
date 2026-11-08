@@ -44,6 +44,7 @@ struct DictationView: View {
             switch controller.beat {
             case .inserted?: return .inserted
             case .nothingHeard?: return .nothingHeard
+            case .refused(let message)?: return .failed(message)
             case nil: return .ready
             }
         case .listening: return .listening

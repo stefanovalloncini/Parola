@@ -442,6 +442,33 @@ struct HotkeyMonitorTests {
         #expect(!SyntheticKeyEvent.isOwn(untagged))
     }
 
+    @Test("a lone-key press turned away for Accessibility or secure input says which, and sends nothing")
+    func loneModifierRefusalSaysWhy() async {
+        let source = FakeLoneSource()
+        let gate = ArmGate()
+        await gate.open()
+        let state = RefusalState()
+        let monitor = LoneModifierMonitor(
+            key: .rightCommand, mode: .pushToTalk, registry: CarbonHotkeyRegistry(backend: FakeBackend()), source: source,
+            secureInputIsOn: { state.secure }, accessibilityGranted: { state.trusted },
+            secureInputApp: { "Terminal" }, refused: { state.refusals.append($0) },
+            keyIsDown: { _ in false }, armSleep: { _ in await gate.wait() }
+        )
+        let log = TimedLog()
+        await monitor.startTimed { log.append($0, at: $1) }
+
+        source.send(.cleanKeyDown)
+        await waitUntil { state.refusals == [.accessibility] }
+        source.send(.keyUp)
+        state.secure = true
+        source.send(.cleanKeyDown)
+        await waitUntil { state.refusals == [.accessibility, .secureInput(app: "Terminal")] }
+        source.send(.keyUp)
+
+        #expect(log.events.isEmpty)
+        await monitor.stop()
+    }
+
     @Test("a lone-key monitor installs only when started, sends a hold as a press stamped at key-down then a release, and removes itself on stop")
     func loneModifierMonitorHold() async throws {
         let source = FakeLoneSource()
@@ -522,4 +549,11 @@ struct HotkeyMonitorTests {
         model.dictationKeyCode = LoneModifierKey.rightCommand.rawValue
         #expect(HotkeyRules.rejection(keyCode: kVK_ANSI_L, modifiers: [.command, .option], others: model.storedShortcuts(besides: .scratchpad)) == nil)
     }
+}
+
+@MainActor
+private final class RefusalState {
+    var secure = false
+    var trusted = false
+    var refusals: [DictationKeyRefusal] = []
 }

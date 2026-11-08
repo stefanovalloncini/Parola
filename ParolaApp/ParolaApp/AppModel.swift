@@ -616,6 +616,8 @@ final class AppModel {
     }
     /// Whether secure keyboard input is on, which a password field or a terminal's Secure Keyboard Entry turns on. Test mode reads false, so a sandbox never depends on what other apps on the Mac are doing.
     @ObservationIgnored var secureInputIsOn: @Sendable () -> Bool = { IsSecureEventInputEnabled() }
+    /// The kinds of refused dictation key press already told in a notification this launch: each one is told once.
+    @ObservationIgnored var notifiedKeyRefusals: Set<DictationKeyRefusal.Kind> = []
     /// Read when a take starts. Only a launch that owns the dictation hotkey reaches the real input source; test mode reads `--test-keyboard-language`.
     @ObservationIgnored var keyboardLanguageReader: @MainActor () -> String? = { nil }
     var dictationContextSelection: Bool = SettingKey.dictationContextSelection.defaultBool {
@@ -2946,6 +2948,7 @@ final class AppModel {
         }
         if sideEffects.contains(.dictationHotkey), dictationEnabled {
             startDictation()
+            dictationPermissions.beginWatchingForGrant()
         }
         if sideEffects.contains(.sparkle) {
             SparkleUpdater.shared.channel = sparkleChannel

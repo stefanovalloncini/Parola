@@ -20,7 +20,9 @@ struct DictationPane: View {
                         .axLeaf("Dictation.Toggle.Enabled")
                 }
             }
-            DictationPermissionsSection(permissions: model.dictationPermissions)
+            DictationPermissionsSection(permissions: model.dictationPermissions) {
+                Task { await model.resetAndAskAgain(.accessibility) }
+            }
             Group {
                 settings
             }
@@ -198,6 +200,8 @@ struct DictationPane: View {
 
 struct DictationPermissionsSection: View {
     let permissions: DictationPermissions
+    /// Reset and ask again for Accessibility, whose switch can be on for another build of Parola.
+    var resetAccessibility: (() -> Void)?
 
     var body: some View {
         if !(permissions.accessibilityGranted && permissions.microphoneAuthorized) {
@@ -213,7 +217,8 @@ struct DictationPermissionsSection: View {
                 granted: permissions.accessibilityGranted,
                 axID: "Dictation.Button.GrantAccessibility",
                 action: { permissions.openAccessibilitySettings() },
-                actionLabel: String(localized: "Open System Settings…")
+                actionLabel: String(localized: "Open System Settings…"),
+                reset: resetAccessibility
             )
             PermissionRow(
                 title: String(localized: "Microphone"),

@@ -237,6 +237,17 @@ extension AppModel {
         }
     }
 
+    /// A refused press is on the HUD already; while Parola is in the background it also goes in one notification per kind.
+    func dictationKeyRefused(_ refusal: DictationKeyRefusal, message: String) {
+        if refusal == .accessibility {
+            dictationPermissions.refresh()
+            dictationPermissions.beginWatchingForGrant()
+        }
+        guard !appIsActive(), !notifiedKeyRefusals.contains(refusal.kind) else { return }
+        notifiedKeyRefusals.insert(refusal.kind)
+        finishedNotifier?.post(.dictationKeyRefused(message: message))
+    }
+
     func restartDictation() {
         guard dictationEnabled, dictationController.isRunning else { return }
         stopDictation()

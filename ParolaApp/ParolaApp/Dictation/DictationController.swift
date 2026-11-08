@@ -139,7 +139,7 @@ final class DictationController {
         self.configuration = configuration
         let pipeline = configuration.pipeline
         let hotkey = hotkeyFactory?(configuration.hotkeyKeyCode, configuration.hotkeyModifiers)
-            ?? Self.hotkeyMonitor(for: configuration)
+            ?? Self.hotkeyMonitor(for: configuration) { [weak self] in self?.pressRefused($0) }
         let reader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { [weak self] workflows in
             guard let current = await self?.targetReader else { return nil }
             return await current(workflows)
@@ -222,10 +222,12 @@ final class DictationController {
     }
 
     /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
-    static func hotkeyMonitor(for configuration: Configuration) -> any HotkeyMonitor {
+    static func hotkeyMonitor(
+        for configuration: Configuration, refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
+    ) -> any HotkeyMonitor {
         guard configuration.listensForHotkey else { return SilentHotkeyMonitor() }
         if let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers) {
-            return LoneModifierMonitor(key: key, mode: configuration.mode)
+            return LoneModifierMonitor(key: key, mode: configuration.mode, refused: refused)
         }
         return GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
     }
@@ -459,6 +461,35 @@ final class DictationController {
         }
     }
 
+    /// A press the key monitor turned away says why on the HUD, and once in a notification while Parola is in the background.
+    func pressRefused(_ refusal: DictationKeyRefusal) {
+        guard isRunning, case .idle = state, let configuration else { return }
+        let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
+        let message = Self.refusalMessage(refusal, key: key?.displayName ?? String(localized: "the dictation key"))
+        showBeat(.refused(message))
+        appModel?.dictationKeyRefused(refusal, message: message)
+    }
+
+    nonisolated static func refusalMessage(_ refusal: DictationKeyRefusal, key: String, bundle: Bundle = .main) -> String {
+        switch refusal {
+        case .accessibility:
+            return String(
+                localized: "Parola needs Accessibility to hear \(key). Turn Parola on in System Settings → Privacy & Security → Accessibility.",
+                bundle: bundle
+            ) + " " + FailureText.staleGrant(bundle: bundle)
+        case .secureInput(let app?):
+            return String(
+                localized: "\(app) has secure input on, so Parola can't hear \(key). Leave its password field or turn off its secure keyboard entry, then try again.",
+                bundle: bundle
+            )
+        case .secureInput(nil):
+            return String(
+                localized: "An app has secure input on, so Parola can't hear \(key). Leave the password field you're in, then try again.",
+                bundle: bundle
+            )
+        }
+    }
+
     func takeFinished(_ report: DictationTakeReport) {
         lastOutcome = report.outcome
         lastRecordID = appModel?.recordDictationTake(report)
@@ -468,7 +499,11 @@ final class DictationController {
         beat = next
         showHUD()
         watchEscape()
-        if next == .nothingHeard { speak(String(localized: "Nothing heard"), .low) }
+        switch next {
+        case .nothingHeard: speak(String(localized: "Nothing heard"), .low)
+        case .refused(let message): speak(message, .high)
+        case .inserted: break
+        }
         beatTask?.cancel()
         beatTask = Task { [weak self] in
             try? await Task.sleep(for: next.hold)
@@ -736,6 +771,8 @@ private struct GatedTextInserter: TextInserter {
 enum DictationBeat: Equatable {
     case inserted
     case nothingHeard
+    /// A press the key monitor turned away, with the reason.
+    case refused(String)
 
     init?(_ outcome: DictationOutcome?) {
         switch outcome {
@@ -749,6 +786,7 @@ enum DictationBeat: Equatable {
         switch self {
         case .inserted: .milliseconds(500)
         case .nothingHeard: .milliseconds(1_200)
+        case .refused: .seconds(6)
         }
     }
 }
