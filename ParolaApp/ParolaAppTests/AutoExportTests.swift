@@ -339,6 +339,40 @@ struct AutoExportTests {
     }
 
     @MainActor
+    @Test("a file whose folder refuses its exports says so, once per reason, and again for another folder")
+    func besideSourceFailureIsReported() async throws {
+        let locked = try makeFolder("beside-locked")
+        let other = try makeFolder("beside-other")
+        defer {
+            for folder in [locked, other] {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+        let first = locked.appendingPathComponent("first.m4a")
+        let second = locked.appendingPathComponent("second.m4a")
+        let elsewhere = other.appendingPathComponent("third.m4a")
+        for file in [first, second, elsewhere] { try Data("fake".utf8).write(to: file) }
+        for folder in [locked, other] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        }
+        let model = exportModel("autoexport-beside-denied")
+        model.sweptFolders = { [] }
+        model.autoExportRules = [AutoExportRule(sourceExtensions: ["m4a"], presetIDs: [ExportPreset.builtIn(for: .txt)!.id])]
+
+        await model.runAutoExports(transcript: Self.sampleTranscript(), audioSource: first, source: .file, entry: nil)?.value
+        let notice = try #require(model.exportNotice)
+        #expect(notice.message.contains("first.m4a"))
+
+        model.dismissExportNotice()
+        await model.runAutoExports(transcript: Self.sampleTranscript(), audioSource: second, source: .file, entry: nil)?.value
+        #expect(model.exportNotice == nil, "the same folder failing the same way says it once")
+
+        await model.runAutoExports(transcript: Self.sampleTranscript(), audioSource: elsewhere, source: .file, entry: nil)?.value
+        #expect(model.exportNotice?.message.contains("third.m4a") == true)
+    }
+
+    @MainActor
     @Test("a file in a folder that gets cleared, like a Shortcuts input, exports to the chosen folder")
     func sweptFileGoesToTheFolder() async throws {
         let shortcutsInput = try makeFolder("parola-intent")

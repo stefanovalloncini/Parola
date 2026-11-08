@@ -127,6 +127,13 @@ struct ExportNotice: Equatable, Identifiable {
         )
     }
 
+    static func sidecarsFailed(beside source: URL, error: Error) -> ExportNotice {
+        ExportNotice(
+            message: String(localized: "Auto-export couldn't save next to \(source.lastPathComponent): \(FailureText.message(for: error))"),
+            failures: [], folder: nil, tone: .failure
+        )
+    }
+
     static func bulk(exported: Int, of total: Int, failures: [Failure], folder: URL) -> ExportNotice {
         ExportNotice(
             message: String(localized: "Exported \(exported) of \(total)"),

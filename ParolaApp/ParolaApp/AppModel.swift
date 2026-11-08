@@ -567,7 +567,7 @@ final class AppModel {
     }
     var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
     var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
-    @ObservationIgnored var autoExportNoticeShown = false
+    @ObservationIgnored var autoExportNoticesShown: Set<String> = []
     @ObservationIgnored var summaryExports: Task<Void, Never>?
     /// Folders whose files are cleared later, so nothing is written beside them. A test seam.
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {

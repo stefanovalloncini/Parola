@@ -163,6 +163,17 @@
         }
       }
     },
+    "Auto-export couldn't save next to %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'esportazione automatica non è riuscita a salvare accanto a %@: %@"
+          }
+        }
+      }
+    },
     "Back to playback": {
       "extractionState": "manual",
       "localizations": {

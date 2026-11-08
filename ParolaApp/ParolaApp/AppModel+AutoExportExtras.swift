@@ -23,7 +23,7 @@ extension AppModel {
                 try await Self.copyOwned(audio, into: url, named: title, tail: "", owner: "\(entryID).recording")
             } catch {
                 ParolaLog.error(.export, "the recording could not be exported", [.error: .error(error)])
-                self?.noteAutoExport(.autoExportFailed(error))
+                self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
         }
     }
@@ -59,7 +59,7 @@ extension AppModel {
                 )
             } catch {
                 ParolaLog.error(.export, "the summary could not be exported", [.error: .error(error)])
-                self?.noteAutoExport(.autoExportFailed(error))
+                self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
         }
     }

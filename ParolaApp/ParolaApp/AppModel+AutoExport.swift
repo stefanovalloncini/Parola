@@ -18,7 +18,7 @@ extension AppModel {
     func setAutoExportFolder(_ url: URL) -> Bool {
         guard let bookmark = Self.folderBookmark(for: url) else { return false }
         autoExportFolder = AutoExportFolder(bookmark: bookmark, path: url.path)
-        autoExportNoticeShown = false
+        autoExportNoticesShown = []
         return true
     }
 
@@ -123,8 +123,9 @@ extension AppModel {
                 )
                 : nil
             guard beside != nil || elsewhere != nil else { return nil }
-            return Task {
+            return Task { [weak self] in
                 let first = await beside?.value ?? []
+                self?.noteSidecarFailures(first, beside: url)
                 let second = await elsewhere?.value ?? ExportBatch()
                 return ExportBatch(
                     results: toExportFolder ? second.results + first : first,
@@ -170,7 +171,7 @@ extension AppModel {
             let results = await ExportRunner.run(jobs, transcript: transcript)
             if scoped { url.stopAccessingSecurityScopedResource() }
             if let error = results.lazy.compactMap(\.error).first {
-                noteAutoExport(.autoExportFailed(error))
+                noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
             return ExportBatch(results: results, ownCount: ownCount)
         }
@@ -211,11 +212,26 @@ extension AppModel {
         return path
     }
 
-    /// Once per launch, and again after a new folder is chosen: every take would otherwise say the same thing.
-    func noteAutoExport(_ notice: ExportNotice) {
-        guard !autoExportNoticeShown else { return }
-        autoExportNoticeShown = true
+    /// Once per reason until a new folder is chosen: every take would otherwise say the same thing. `key` defaults to the message.
+    func noteAutoExport(_ notice: ExportNotice, key: String? = nil) {
+        guard autoExportNoticesShown.insert(key ?? notice.message).inserted else { return }
         exportNotice = notice
+    }
+
+    /// One key per folder and error, so a second file failing the same way says nothing new.
+    nonisolated static func exportFailureKey(_ error: any Error, in folder: URL? = nil) -> String {
+        let error = error as NSError
+        return "\(folder?.path ?? "auto-export")|\(error.domain)|\(error.code)"
+    }
+
+    /// Files a file's own exports couldn't write beside it, as in a read-only share or a folder Parola may not write to.
+    func noteSidecarFailures(_ results: [ExportJobResult], beside source: URL) {
+        guard let error = results.lazy.compactMap(\.error).first else { return }
+        ParolaLog.error(.export, "auto-export could not write beside the source", [.error: .error(error)])
+        noteAutoExport(
+            .sidecarsFailed(beside: source, error: error),
+            key: Self.exportFailureKey(error, in: source.deletingLastPathComponent())
+        )
     }
 
     /// The presets named here and the auto-export rules for this source, planned together so no file is written twice.
