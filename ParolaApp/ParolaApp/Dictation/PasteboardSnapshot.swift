@@ -6,6 +6,7 @@ import Foundation
 /// just plain text.
 struct PasteboardSnapshot: Sendable {
     static let defaultByteBudget = 32 * 1024 * 1024
+    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
     private let items: [[String: Data]]
 
@@ -25,7 +26,11 @@ struct PasteboardSnapshot: Sendable {
         capture(from: NSPasteboard(name: name), byteBudget: byteBudget)
     }
 
+    /// A concealed item (a copied password) is never captured or put back: the restore would defeat the manager's timed clear.
     nonisolated static func capture(from pasteboard: NSPasteboard, byteBudget: Int = defaultByteBudget) -> PasteboardSnapshot {
+        if pasteboard.types?.contains(concealedType) == true {
+            return PasteboardSnapshot(items: [])
+        }
         var captured: [[String: Data]] = []
         var budget = byteBudget
         var overBudget = false

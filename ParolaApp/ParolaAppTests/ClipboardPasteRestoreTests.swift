@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Testing
 @testable import Parola
 
@@ -63,5 +64,34 @@ struct ClipboardPasteRestoreTests {
         try await inserter.insert("second")
         await settle(for: .milliseconds(400))
         #expect(pasteboard.string(forType: .string) == "copied meanwhile")
+    }
+
+    @Test("a copied password is never put back, and the dictated text is marked so clipboard managers skip it")
+    func concealedClipboardIsNotRestored() async throws {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let secret = NSPasteboardItem()
+        secret.setString("hunter2", forType: .string)
+        secret.setData(Data(), forType: PasteboardSnapshot.concealedType)
+        pasteboard.clearContents()
+        pasteboard.writeObjects([secret])
+        #expect(PasteboardSnapshot.capture(from: pasteboard).isEmpty)
+
+        try await inserter(on: pasteboard, posts: PostCounter()).insert("dictated")
+        #expect(PendingPasteRestores.takeReusablePrior(on: pasteboard.name) == nil, "no restore is scheduled")
+        #expect(pasteboard.string(forType: .string) == "dictated")
+        let types = pasteboard.types ?? []
+        for marker in ClipboardPasteInserter.transientMarkers {
+            #expect(types.contains(marker))
+        }
+    }
+
+    @Test("⌘V goes to the key that types v in the current layout")
+    func pasteKeyFollowsTheLayout() {
+        let ansiV = CGKeyCode(kVK_ANSI_V)
+        let period = CGKeyCode(kVK_ANSI_Period)
+        #expect(PasteKeyCode.resolve { $0 == ansiV ? "v" : "x" } == ansiV)
+        #expect(PasteKeyCode.resolve { $0 == period ? "v" : ($0 == ansiV ? "k" : nil) } == period)
+        #expect(PasteKeyCode.resolve { _ in nil } == ansiV)
     }
 }

@@ -489,7 +489,9 @@ extension AppModel {
             bind: { target in
                 let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
                 let typed = (resolved.insertion ?? .paste) == .keystroke
-                let base: any TextInserter = typed ? KeystrokeTextInserter() : ClipboardPasteInserter()
+                let base: any TextInserter = typed
+                    ? KeystrokeTextInserter()
+                    : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
                 return DictationTakeBinding(
                     postProcessor: Self.dictationProcessor(for: target, pieces: pieces),
                     inserter: TargetedTextInserter(base: base, target: target, pasteDelayMs: typed ? 0 : pasteDelay)
