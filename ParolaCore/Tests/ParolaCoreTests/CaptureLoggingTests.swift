@@ -146,8 +146,10 @@ struct CaptureLoggingTests {
             #"ParolaLog.error( .audioCapture, "system audio capture failed to start, screen recording granted \(CGPreflightScreenCaptureAccess())", [.error: .error(error)] )"#,
             #"ParolaLog.error(.audioRecording, "system audio take cut short by a write failure")"#,
             #"ParolaLog.error(.audioCapture, "system audio capture stopped on its own", [.error: .error(error)])"#,
+            #"ParolaLog.error(.audioCapture, "could not bring the system audio capture back", [.error: .error(error)])"#,
+            #"ParolaLog.notice(.audioCapture, "system audio capture came back on a new stream")"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 5)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
     }
 
     @Test("the process tap source logs the tap, the aggregate device, a cut-short take and each retarget or rebuild outcome")

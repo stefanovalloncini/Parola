@@ -7,9 +7,19 @@ import ScreenCaptureKit
 ///
 /// Requires the host process to have Screen Recording permission. The very first call
 /// will trigger the standard TCC prompt.
+/// A running ScreenCaptureKit stream, as the source holds it: something to stop.
+protocol SystemAudioStream: Sendable {
+    func stop() async
+}
+
 @available(macOS 13.0, *)
 public actor SystemAudioSource: LiveAudioSource {
-    private var stream: SCStream?
+    typealias OpenStream = @Sendable (SampleHandler) async throws -> any SystemAudioStream
+
+    /// How many times one take brings a stream ScreenCaptureKit stopped back up before it tells the end.
+    static let rebuildLimit = 3
+
+    private var stream: (any SystemAudioStream)?
     private var handler: SampleHandler?
     private let outputURL: URL?
     private let outputFormat: AVAudioFormat
@@ -20,8 +30,11 @@ public actor SystemAudioSource: LiveAudioSource {
     private var stopping = false
     private var endHandler: (@Sendable () -> Void)?
     private var endedByItself = false
+    private var reopening = false
+    private var rebuildsLeft = SystemAudioSource.rebuildLimit
     private let sink: (@Sendable ([Float]) -> Void)?
     private let tee = CaptureTee()
+    private let openStream: OpenStream
 
     public init() {
         self.init(sink: nil)
@@ -32,8 +45,13 @@ public actor SystemAudioSource: LiveAudioSource {
         self.init(sink: sink)
     }
 
-    private init(sink: (@Sendable ([Float]) -> Void)?) {
+    init(samples sink: @escaping @Sendable ([Float]) -> Void, openStream: @escaping OpenStream) {
+        self.init(sink: sink, openStream: openStream)
+    }
+
+    private init(sink: (@Sendable ([Float]) -> Void)?, openStream: @escaping OpenStream = { try await SystemAudioSource.openDisplayStream(for: $0) }) {
         self.sink = sink
+        self.openStream = openStream
         self.outputURL = sink == nil ? RecordingScratch.fileURL(prefix: "parola-system") : nil
         guard let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
@@ -48,6 +66,54 @@ public actor SystemAudioSource: LiveAudioSource {
 
     public func start() async throws {
         guard stream == nil else { return }
+        let handler = try makeHandler(writer: try makeWriter())
+        let opened: any SystemAudioStream
+        do {
+            opened = try await openStream(handler)
+        } catch {
+            removeScratchFile()
+            throw error
+        }
+        guard !stopping else {
+            await opened.stop()
+            throw CancellationError()
+        }
+        self.stream = opened
+        self.handler = handler
+    }
+
+    private func makeWriter() throws -> CaptureFileWriter {
+        if let sink { return .forwarding(to: sink) }
+        guard let outputURL else { throw ParolaError.captureUnavailable("no file to record to") }
+        return CaptureFileWriter(file: try AVAudioFile(
+            forWriting: outputURL,
+            settings: outputFormat.settings,
+            commonFormat: .pcmFormatFloat32,
+            interleaved: false
+        ), tee: tee)
+    }
+
+    /// A handler for one stream; one that replaces a stopped stream fills the gap since `gapStart` with silence.
+    private func makeHandler(writer: CaptureFileWriter, gapStart: ContinuousClock.Instant? = nil) throws -> SampleHandler {
+        guard let srcFormat = AVAudioFormat(standardFormatWithSampleRate: Self.captureRate, channels: 2),
+              let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
+        }
+        return SampleHandler(
+            converter: converter,
+            writer: writer,
+            outputFormat: outputFormat,
+            queue: callbackQueue,
+            gapStart: gapStart,
+            onLevel: { [levelMeter] in levelMeter.record($0) },
+            onEnd: { [weak self] error in Task { await self?.captureEnded(error) } }
+        )
+    }
+
+    private static let captureRate = 48_000.0
+
+    /// The stream on the main display: the one with the menu bar, which an unplugged external screen least often is.
+    static func openDisplayStream(for handler: SampleHandler) async throws -> any SystemAudioStream {
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(
@@ -63,7 +129,9 @@ public actor SystemAudioSource: LiveAudioSource {
                 Self.startFailureReason(for: error, screenRecordingGranted: CGPreflightScreenCaptureAccess())
             )
         }
-        guard let display = content.displays.first else {
+        let main = CGMainDisplayID()
+        guard let id = captureDisplayID(among: content.displays.map { ($0.displayID, $0.displayID == main) }),
+              let display = content.displays.first(where: { $0.displayID == id }) else {
             ParolaLog.error(.audioCapture, "no display available for system audio")
             throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
@@ -72,46 +140,15 @@ public actor SystemAudioSource: LiveAudioSource {
         let config = SCStreamConfiguration()
         config.capturesAudio = true
         config.excludesCurrentProcessAudio = true
-        config.sampleRate = 48_000
+        config.sampleRate = Int(captureRate)
         config.channelCount = 2
         config.width = 2
         config.height = 2
         config.minimumFrameInterval = CMTime(value: 1, timescale: 1)
 
-        guard let srcFormat = AVAudioFormat(
-            standardFormatWithSampleRate: 48_000,
-            channels: 2
-        ) else {
-            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
-        }
-        guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
-            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
-        }
-        let writer: CaptureFileWriter
-        if let sink {
-            writer = .forwarding(to: sink)
-        } else if let outputURL {
-            writer = CaptureFileWriter(file: try AVAudioFile(
-                forWriting: outputURL,
-                settings: outputFormat.settings,
-                commonFormat: .pcmFormatFloat32,
-                interleaved: false
-            ), tee: tee)
-        } else {
-            throw ParolaError.captureUnavailable("no file to record to")
-        }
-
-        let handler = SampleHandler(
-            converter: converter,
-            writer: writer,
-            outputFormat: outputFormat,
-            queue: callbackQueue,
-            onLevel: { [levelMeter] in levelMeter.record($0) },
-            onEnd: { [weak self] error in Task { await self?.captureEnded(error) } }
-        )
         let stream = SCStream(filter: filter, configuration: config, delegate: handler)
         do {
-            try stream.addStreamOutput(handler, type: .audio, sampleHandlerQueue: callbackQueue)
+            try stream.addStreamOutput(handler, type: .audio, sampleHandlerQueue: handler.queue)
             try await stream.startCapture()
         } catch {
             ParolaLog.error(
@@ -120,18 +157,17 @@ public actor SystemAudioSource: LiveAudioSource {
                 [.error: .error(error)]
             )
             try? await stream.stopCapture()
-            removeScratchFile()
             if error is CancellationError { throw error }
             throw ParolaError.captureUnavailable(
                 Self.startFailureReason(for: error, screenRecordingGranted: CGPreflightScreenCaptureAccess())
             )
         }
-        guard !stopping else {
-            try? await stream.stopCapture()
-            throw CancellationError()
-        }
-        self.stream = stream
-        self.handler = handler
+        return DisplayStream(stream: stream)
+    }
+
+    /// The main display when it is listed, else the first one.
+    static func captureDisplayID(among displays: [(id: CGDirectDisplayID, isMain: Bool)]) -> CGDirectDisplayID? {
+        (displays.first { $0.isMain } ?? displays.first)?.id
     }
 
     /// A refusal, or any failure while Screen Recording reads as off, asks for the permission; with it on, a refusal is a grant
@@ -169,13 +205,40 @@ public actor SystemAudioSource: LiveAudioSource {
         }
     }
 
-    /// ScreenCaptureKit stopped the stream without being asked, after a display change or an error say.
-    func captureEnded(_ error: any Error) {
-        guard !stopping, !endedByItself else { return }
+    /// ScreenCaptureKit stopped the stream without being asked, after a display change or an error say. A new stream into the same
+    /// file takes over; only one that can't be opened is told as the end.
+    func captureEnded(_ error: any Error) async {
+        guard !stopping, !endedByItself, !reopening else { return }
         ParolaLog.error(.audioCapture, "system audio capture stopped on its own", [.error: .error(error)])
+        if await reopen() { return }
+        guard !stopping, !endedByItself else { return }
         endedByItself = true
         endHandler?()
         endHandler = nil
+    }
+
+    private func reopen() async -> Bool {
+        guard rebuildsLeft > 0, let writer = handler?.writer else { return false }
+        rebuildsLeft -= 1
+        reopening = true
+        defer { reopening = false }
+        let opened: any SystemAudioStream
+        let fresh: SampleHandler
+        do {
+            fresh = try makeHandler(writer: writer, gapStart: .now)
+            opened = try await openStream(fresh)
+        } catch {
+            ParolaLog.error(.audioCapture, "could not bring the system audio capture back", [.error: .error(error)])
+            return false
+        }
+        guard !stopping else {
+            await opened.stop()
+            return true
+        }
+        stream = opened
+        handler = fresh
+        ParolaLog.notice(.audioCapture, "system audio capture came back on a new stream")
+        return true
     }
 
     public func cancel() async {
@@ -192,15 +255,26 @@ public actor SystemAudioSource: LiveAudioSource {
         stopping = true
         endHandler = nil
         if let stream {
-            try? await stream.stopCapture()
+            await stream.stop()
             self.stream = nil
         }
         if let handler {
             await handler.drain()
             captureFailure = handler.failure
+            // A stream that was coming back as the stop landed may still deliver; the file is done.
+            handler.writer.close()
         }
         handler = nil
         levelMeter.reset()
+    }
+}
+
+// Unchecked Sendable: the source only ever stops it, which ScreenCaptureKit takes from any thread.
+private struct DisplayStream: SystemAudioStream, @unchecked Sendable {
+    let stream: SCStream
+
+    func stop() async {
+        try? await stream.stopCapture()
     }
 }
 
@@ -208,11 +282,12 @@ public actor SystemAudioSource: LiveAudioSource {
 // passed in via `queue` (ScreenCaptureKit's sample-handler queue). `drain()` synchronises
 // with that queue before the owning actor releases this handler.
 @available(macOS 13.0, *)
-private final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sendable {
+final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sendable {
     private let converter: AVAudioConverter
-    private let writer: CaptureFileWriter
+    let writer: CaptureFileWriter
     private let outputFormat: AVAudioFormat
-    private let queue: DispatchQueue
+    let queue: DispatchQueue
+    private var gapStart: ContinuousClock.Instant?
     private let onLevel: @Sendable (Float) -> Void
     private let onEnd: @Sendable (any Error) -> Void
     private var sampleScratch: AVAudioPCMBuffer?
@@ -226,6 +301,7 @@ private final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @
         writer: CaptureFileWriter,
         outputFormat: AVAudioFormat,
         queue: DispatchQueue,
+        gapStart: ContinuousClock.Instant? = nil,
         onLevel: @escaping @Sendable (Float) -> Void,
         onEnd: @escaping @Sendable (any Error) -> Void
     ) {
@@ -233,6 +309,7 @@ private final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @
         self.writer = writer
         self.outputFormat = outputFormat
         self.queue = queue
+        self.gapStart = gapStart
         self.onLevel = onLevel
         self.onEnd = onEnd
     }
@@ -246,6 +323,7 @@ private final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        if writer.isPaused { gapStart = nil }
         guard type == .audio,
               !writer.isPaused,
               sampleBuffer.isValid,
@@ -271,6 +349,11 @@ private final class SampleHandler: NSObject, SCStreamDelegate, SCStreamOutput, @
             to: outputFormat,
             reusing: &outputScratch
         ) else { return }
+        if let gapStart {
+            self.gapStart = nil
+            let chunk = Duration.seconds(Double(outBuffer.frameLength) / outputFormat.sampleRate)
+            writer.writeSilence(gapStart.duration(to: .now) - chunk, format: outputFormat)
+        }
         writer.write(outBuffer)
         onLevel(AudioLevel.normalised(of: copied))
     }
