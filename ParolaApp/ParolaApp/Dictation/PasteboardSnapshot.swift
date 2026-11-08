@@ -1,11 +1,12 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 
-/// Captures every pasteboard item with all its representations so the paste inserter
-/// can put back exactly what the user had — images and file references included, not
-/// just plain text.
+/// Captures every pasteboard item with the representations a restore can use, so the paste inserter
+/// can put back what the user had — images and file references included, not just plain text.
 struct PasteboardSnapshot: Sendable {
     static let defaultByteBudget = 32 * 1024 * 1024
+    static let defaultTimeBudget: Duration = .milliseconds(300)
     static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
     private let items: [[String: Data]]
@@ -27,21 +28,28 @@ struct PasteboardSnapshot: Sendable {
     }
 
     /// A concealed item (a copied password) is never captured or put back: the restore would defeat the manager's timed clear.
-    nonisolated static func capture(from pasteboard: NSPasteboard, byteBudget: Int = defaultByteBudget) -> PasteboardSnapshot {
+    /// Over either budget only the plain text is kept: a big lazy copy (a spreadsheet range rendered as PDF and TIFF) can't hold up the paste.
+    nonisolated static func capture(
+        from pasteboard: NSPasteboard, byteBudget: Int = defaultByteBudget, timeBudget: Duration = defaultTimeBudget
+    ) -> PasteboardSnapshot {
         if pasteboard.types?.contains(concealedType) == true {
             return PasteboardSnapshot(items: [])
         }
+        let deadline = ContinuousClock.now + timeBudget
         var captured: [[String: Data]] = []
         var budget = byteBudget
         var overBudget = false
-        for item in pasteboard.pasteboardItems ?? [] {
-            if overBudget { break }
+        reading: for item in pasteboard.pasteboardItems ?? [] {
             var representations: [String: Data] = [:]
-            for type in item.types {
+            for type in restorableTypes(of: item) {
+                guard ContinuousClock.now < deadline else {
+                    overBudget = true
+                    break reading
+                }
                 guard let data = item.data(forType: type) else { continue }
                 if data.count > budget {
                     overBudget = true
-                    break
+                    break reading
                 }
                 budget -= data.count
                 representations[type.rawValue] = data
@@ -51,11 +59,41 @@ struct PasteboardSnapshot: Sendable {
         if overBudget {
             // A skipped representation would restore a lying half-item (e.g. a file
             // reference without its data); keep only the plain text instead.
-            let string = pasteboard.string(forType: .string)
-            captured = string.map { [[NSPasteboard.PasteboardType.string.rawValue: Data($0.utf8)]] } ?? []
+            let read = captured.first?[NSPasteboard.PasteboardType.string.rawValue]
+            let string = read ?? pasteboard.string(forType: .string).map { Data($0.utf8) }
+            captured = string.map { [[NSPasteboard.PasteboardType.string.rawValue: $0]] } ?? []
         }
         return PasteboardSnapshot(items: captured.filter { !$0.isEmpty })
     }
+
+    /// Plain text first, so a capture over budget already holds it, and renderings (images, PDF) last, as they are the slow ones.
+    /// Aliases macOS derives again from the real types on restore (dyn., legacy pasteboard names, UTF-16 copies of the text)
+    /// and file promises are left out, unless an item offers nothing else.
+    nonisolated static func restorableTypes(of item: NSPasteboardItem) -> [NSPasteboard.PasteboardType] {
+        let hasText = item.types.contains(.string)
+        let usable = item.types.filter { isRestorable($0) && !(hasText && textCopies.contains($0.rawValue)) }
+        let types = usable.isEmpty ? item.types : usable
+        let renderings = types.filter { $0 != .string && isRendering($0) }
+        return types.filter { $0 == .string } + types.filter { $0 != .string && !isRendering($0) } + renderings
+    }
+
+    private nonisolated static let textCopies: Set<String> = ["public.utf16-external-plain-text", "public.utf16-plain-text"]
+
+    private nonisolated static func isRendering(_ type: NSPasteboard.PasteboardType) -> Bool {
+        UTType(type.rawValue).map { $0.conforms(to: .image) || $0.conforms(to: .pdf) } ?? false
+    }
+
+    private nonisolated static func isRestorable(_ type: NSPasteboard.PasteboardType) -> Bool {
+        let raw = type.rawValue
+        if raw.hasPrefix("dyn.") || raw.hasPrefix("CorePasteboardFlavorType") || raw.hasSuffix(" pasteboard type") { return false }
+        if raw.hasPrefix("NS"), raw.hasSuffix("PboardType") { return false }
+        return !promiseTypes.contains(raw)
+    }
+
+    private nonisolated static let promiseTypes: Set<String> = [
+        "com.apple.pasteboard.promised-file-url", "com.apple.pasteboard.promised-file-content-type",
+        "com.apple.pasteboard.promised-suggested-file-name", "com.apple.NSFilePromiseItemMetaData",
+    ]
 
     @MainActor
     func restore(to pasteboard: NSPasteboard) {

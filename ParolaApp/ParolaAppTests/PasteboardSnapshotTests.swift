@@ -110,4 +110,41 @@ struct PasteboardSnapshotTests {
         _ = PasteboardSnapshot.capture(from: pasteboard, byteBudget: 128)
         #expect(after.requests.isEmpty)
     }
+
+    private static let bigCopyTypes: [NSPasteboard.PasteboardType] = [
+        .html, .rtf, NSPasteboard.PasteboardType("dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu"),
+        NSPasteboard.PasteboardType("NeXT TIFF v4.0 pasteboard type"), .tiff, .pdf, .string,
+    ]
+
+    private func bigLazyCopy(_ provider: SlowProvider) -> NSPasteboard {
+        let pasteboard = makePasteboard()
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        item.setDataProvider(provider, forTypes: Self.bigCopyTypes)
+        pasteboard.writeObjects([item])
+        return pasteboard
+    }
+
+    @Test("a big lazy copy is asked once per type a restore uses, plain text first, never for its aliases")
+    func lazyCopyReadsOnlyUsableTypes() {
+        let provider = SlowProvider(size: 64)
+        let snapshot = PasteboardSnapshot.capture(from: bigLazyCopy(provider), timeBudget: .seconds(600))
+        let asked = provider.requests.map(\.type)
+        #expect(asked.first == "public.utf8-plain-text")
+        #expect(Set(asked).isSuperset(of: ["public.html", "public.rtf", "public.tiff", "com.adobe.pdf"]))
+        #expect(asked.count == Set(asked).count, "each type is asked for once")
+        #expect(!asked.contains { $0.hasPrefix("dyn.") || $0.hasSuffix(" pasteboard type") })
+        #expect(!snapshot.isEmpty)
+    }
+
+    @Test("a copy still rendering when the time budget runs out keeps its plain text and asks for nothing more")
+    func timeBudgetKeepsPlainText() {
+        let provider = SlowProvider(size: 64)
+        let pasteboard = bigLazyCopy(provider)
+        let snapshot = PasteboardSnapshot.capture(from: pasteboard, timeBudget: .zero)
+        #expect(provider.requests.map(\.type) == ["public.utf8-plain-text"])
+        pasteboard.clearContents()
+        snapshot.restore(to: pasteboard)
+        #expect(pasteboard.pasteboardItems?.first?.types == [.string])
+    }
 }
