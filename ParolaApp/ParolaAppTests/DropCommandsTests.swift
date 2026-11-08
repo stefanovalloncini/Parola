@@ -20,6 +20,7 @@ struct DropCommandsTests {
             enabledFeaturesOverride: Set(ParolaFeature.allCases)
         )
         let model = AppModel(bootstrap: bootstrap)
+        model.hasFFmpeg = { true }
         let server = try ParolaAutomationServer(model: model)
         let context = AutomationContext(model: model, server: server)
         let commands = Dictionary(uniqueKeysWithValues: server.batchCommands().map { ($0.name, $0) })

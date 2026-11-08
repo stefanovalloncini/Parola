@@ -62,6 +62,7 @@ enum DroppedFiles {
             case unreadableType
             case transportStreamOrCode
             case emptyFolder
+            case needsFFmpeg
         }
 
         let url: URL
@@ -120,9 +121,13 @@ enum DroppedFiles {
 
     static let projectExtension = "parola"
 
-    static func classify(_ urls: [URL], folders: FolderDepth = .recursive) -> Classification {
+    /// `hasFFmpeg` is asked once, and only for a file macOS can't open: without ffmpeg such a file is refused here, not failed later.
+    static func classify(
+        _ urls: [URL], folders: FolderDepth = .recursive, hasFFmpeg: () -> Bool = { MediaConversion.ffmpegPath() != nil }
+    ) -> Classification {
         var result = Classification()
         var seen = Set<String>()
+        var ffmpegFound: Bool?
         for url in urls {
             guard url.isFileURL else {
                 if url.isYtDlpSupported || url.isDirectMediaLink, seen.insert(url.absoluteString).inserted {
@@ -135,6 +140,14 @@ enum DroppedFiles {
             for file in found {
                 guard seen.insert(file.standardizedFileURL.path).inserted else { continue }
                 switch role(of: file) {
+                case .media where MediaConversion.needsConversion(file):
+                    let found = ffmpegFound ?? hasFFmpeg()
+                    ffmpegFound = found
+                    if found {
+                        result.media.append(file)
+                    } else {
+                        result.refused.append(Refusal(url: file, reason: .needsFFmpeg))
+                    }
                 case .media: result.media.append(file)
                 case .subtitle: result.subtitles.append(file)
                 case .project: result.projects.append(file)
@@ -147,10 +160,12 @@ enum DroppedFiles {
     }
 
     /// On GCD, not `Task.detached`, for the enumerator crash FolderWatcher.scanOffActor describes.
-    static func classifyOffMain(_ urls: [URL]) async -> Classification {
+    static func classifyOffMain(
+        _ urls: [URL], hasFFmpeg: @escaping @Sendable () -> Bool = { MediaConversion.ffmpegPath() != nil }
+    ) async -> Classification {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: classify(urls))
+                continuation.resume(returning: classify(urls, hasFFmpeg: hasFFmpeg))
             }
         }
     }

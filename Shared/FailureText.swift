@@ -310,6 +310,10 @@ enum FailureText {
             return String(localized: "The file is empty.", bundle: bundle)
         case FixedFailureText.fileIsCopyProtected:
             return String(localized: "The file is copy-protected.", bundle: bundle)
+        case FixedFailureText.fileNeedsFFmpeg:
+            return String(localized: "Parola needs ffmpeg to read this kind of file. Install it with Homebrew (brew install ffmpeg), or convert the file to .mp4.", bundle: bundle)
+        case FixedFailureText.fileConversionFailed:
+            return String(localized: "ffmpeg couldn't convert it. Convert the file to .mp4 and try again.", bundle: bundle)
         case FixedFailureText.fileTypeNotReadable:
             #if os(macOS)
             return String(localized: "macOS can't read this kind of file.", bundle: bundle)

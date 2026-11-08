@@ -568,6 +568,8 @@ final class AppModel {
     var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
     var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
     @ObservationIgnored var autoExportNoticesShown: Set<String> = []
+    /// Whether intake can take a file macOS can't open, like an .mkv: ffmpeg converts it on the way in. A test seam.
+    @ObservationIgnored var hasFFmpeg: @Sendable () -> Bool = { MediaConversion.ffmpegPath() != nil }
     @ObservationIgnored var summaryExports: Task<Void, Never>?
     /// Folders whose files are cleared later, so nothing is written beside them. A test seam.
     @ObservationIgnored var sweptFolders: @MainActor () -> [URL] = {
@@ -3287,7 +3289,7 @@ final class AppModel {
 
     /// A batch runs on the global translate setting, so the override only reaches a single-file run.
     func handleIncomingFiles(_ urls: [URL], folder: UUID? = nil, translateOverride: Bool? = nil) {
-        let files = DroppedFiles.classify(urls)
+        let files = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg)
         guard !files.isEmpty else { return }
         noteIntake(urls, folder: folder)
         introduction.defer()

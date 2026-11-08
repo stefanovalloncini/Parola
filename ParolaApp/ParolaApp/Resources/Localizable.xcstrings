@@ -963,6 +963,17 @@
         }
       }
     },
+    "Parola needs ffmpeg to read this kind of file. Install it with Homebrew (brew install ffmpeg), or convert the file to .mp4.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha bisogno di ffmpeg per leggere questo tipo di file. Installalo con Homebrew (brew install ffmpeg) oppure converti il file in .mp4."
+          }
+        }
+      }
+    },
     "Previous match (⇧⌘G)": {
       "extractionState": "manual",
       "localizations": {
@@ -5580,6 +5591,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il modello è pronto. Tieni premuto il tasto per dettare."
+          }
+        }
+      }
+    },
+    "ffmpeg couldn't convert it. Convert the file to .mp4 and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ffmpeg non è riuscito a convertirlo. Converti il file in .mp4 e riprova."
           }
         }
       }

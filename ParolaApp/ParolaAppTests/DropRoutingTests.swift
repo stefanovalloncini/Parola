@@ -18,6 +18,7 @@ struct DropRoutingTests {
             features: features
         )
         model.linkFetcher = FixtureLinkFetcher(failure: LinkDownloadFailure(reason: .toolMissing))
+        model.hasFFmpeg = { true }
         return model
     }
 

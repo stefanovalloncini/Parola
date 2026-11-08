@@ -40,6 +40,15 @@ public actor TranscriptionSession {
     /// How long a cancelled run has to unwind before its slot is taken away from it.
     private let abandonGrace: Duration
     private let keepAwake: KeepAwake
+    private let ffmpegPath: @Sendable () -> String?
+
+    static let defaultFFmpegPath: @Sendable () -> String? = {
+        #if os(macOS)
+        MediaConversion.ffmpegPath()
+        #else
+        nil
+        #endif
+    }
 
     typealias DiarizeStep = @Sendable (Transcript, URL, Int?) async throws -> Transcript
     typealias ReadabilityProbe = @Sendable (URL) -> Double?
@@ -78,9 +87,11 @@ public actor TranscriptionSession {
         abandonGrace: Duration = .seconds(5),
         fileReadClock: any Clock<Duration>,
         observesMemoryPressure: Bool = true,
-        keepAwake: KeepAwake = .system
+        keepAwake: KeepAwake = .system,
+        ffmpegPath: @escaping @Sendable () -> String? = TranscriptionSession.defaultFFmpegPath
     ) {
         self.keepAwake = keepAwake
+        self.ffmpegPath = ffmpegPath
         self.observesMemoryPressure = observesMemoryPressure
         self.modelStore = modelStore
         self.registry = registry
@@ -155,8 +166,11 @@ public actor TranscriptionSession {
         try await load(modelName, on: activeTranscriber, isMock: mock != nil)
         try Task.checkCancellation()
 
-        let audioURL = try await source.prepare()
+        let prepared = try await source.prepare()
         try Task.checkCancellation()
+        let converted = try await openableCopy(of: prepared)
+        defer { if let converted { Self.discardConverted(converted) } }
+        let audioURL = converted ?? prepared
         // The file is proved openable here, off the actor and on a deadline, rather than inside an
         // engine that would park in the same uninterruptible open() with the transcribe slot held.
         // The gate itself can run its full deadline, so a cancel during it arms the same abandon
@@ -240,6 +254,7 @@ public actor TranscriptionSession {
         transcript.transcriptionSeconds =
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
+        if converted != nil { transcript.sourceURL = prepared }
         ParolaLog.info(
             .models, "transcribe finished",
             [
@@ -250,6 +265,22 @@ public actor TranscriptionSession {
             ]
         )
         return transcript
+    }
+
+    /// nil for a file the engines open as it is.
+    private func openableCopy(of url: URL) async throws -> URL? {
+        #if os(macOS)
+        guard MediaConversion.needsConversion(url) else { return nil }
+        return try await MediaConversion.openableCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+        #else
+        return nil
+        #endif
+    }
+
+    private static func discardConverted(_ url: URL) {
+        #if os(macOS)
+        MediaConversion.discard(url)
+        #endif
     }
 
     /// After the diarizer and before sentences join, so no join carries one side's words into the other's segment.

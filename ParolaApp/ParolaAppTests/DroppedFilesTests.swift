@@ -27,9 +27,27 @@ struct DroppedFilesTests {
     func mediaExtensionsMatchFolderWatcher() {
         for ext in ["mp3", "wav", "m4a", "flac", "opus", "mp4", "mov", "mkv", "webm", "avi"] {
             let url = URL(fileURLWithPath: "/tmp/clip.\(ext)")
-            let files = DroppedFiles.classify([url])
+            let files = DroppedFiles.classify([url], hasFFmpeg: { true })
             #expect(files.media == [url], "\(ext) should classify as media")
         }
+    }
+
+    @Test("without ffmpeg, a container macOS can't open is refused at intake with the way forward; with it, it is taken")
+    func unopenableContainersNeedFFmpeg() throws {
+        let dir = try Self.makeScratch("ffmpeg")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let unopenable = try ["obs.mkv", "browser.webm", "old.wmv"].map { try Self.touch($0, in: dir) }
+        let fine = try ["voice.ogg", "note.opus", "clip.avi", "talk.mp4"].map { try Self.touch($0, in: dir) }
+
+        let without = DroppedFiles.classify(unopenable + fine, hasFFmpeg: { false })
+        #expect(without.media == fine)
+        #expect(without.refused.map(\.url) == unopenable)
+        #expect(without.refused.allSatisfy { $0.reason == .needsFFmpeg })
+        #expect(without.refused.first?.reasonText.contains("brew install ffmpeg") == true)
+
+        let with = DroppedFiles.classify(unopenable + fine, hasFFmpeg: { true })
+        #expect(with.media == unopenable + fine)
+        #expect(with.refused.isEmpty)
     }
 
     @Test("subtitles, projects and unsupported files land in their own buckets")
@@ -73,7 +91,7 @@ struct DroppedFilesTests {
         try Self.touch("nested/notes.pdf", in: dir)
         try Self.touch("a.srt", in: dir)
 
-        let files = DroppedFiles.classify([dir])
+        let files = DroppedFiles.classify([dir], hasFFmpeg: { true })
 
         #expect(files.media.map(\.lastPathComponent) == ["b.wav", "c.mkv"])
         #expect(files.subtitles.map(\.lastPathComponent) == ["a.srt"])
@@ -137,9 +155,9 @@ struct DroppedFilesTests {
         try Self.touch("notes.srt", in: dir)
         try Self.touch("take.parola/audio.wav", in: dir)
 
-        let offMain = await DroppedFiles.classifyOffMain([dir])
+        let offMain = await DroppedFiles.classifyOffMain([dir], hasFFmpeg: { true })
 
-        #expect(offMain == DroppedFiles.classify([dir]))
+        #expect(offMain == DroppedFiles.classify([dir], hasFFmpeg: { true }))
         #expect(offMain.all.map(\.lastPathComponent) == ["b.wav", "a.mkv", "notes.srt", "take.parola"])
     }
 

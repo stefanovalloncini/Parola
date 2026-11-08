@@ -54,8 +54,9 @@ extension AppModel {
     /// Walks any folders off the main thread, then hands on what they hold as if those files had been dropped.
     @discardableResult
     func receive(_ urls: [URL], deliver: @escaping @MainActor ([URL]) -> Void) -> Task<Void, Never> {
-        Task { [weak self] in
-            let classification = await DroppedFiles.classifyOffMain(urls)
+        let hasFFmpeg = hasFFmpeg
+        return Task { [weak self] in
+            let classification = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg)
             guard let self else { return }
             noteRefusals(classification.refused)
             let found = classification.all
@@ -97,7 +98,7 @@ extension AppModel {
     /// The Transcribe Now half: the first media file starts, the rest wait their turn rather
     /// than cancelling it — the same rule watched-folder arrivals follow.
     func transcribeNow(urls: [URL]) {
-        let files = DroppedFiles.classify(urls)
+        let files = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg)
         guard !files.isEmpty else { return }
         for url in files.subtitles { importSubtitle(fileURL: url) }
         takeLinks(files.links, behindMedia: !files.media.isEmpty)
@@ -136,7 +137,7 @@ extension AppModel {
     /// The Add to Queue half. A gated build has no queue to add to, so the files still get
     /// transcribed rather than landing on a failure pane.
     func addToQueue(urls: [URL]) {
-        let files = DroppedFiles.classify(urls)
+        let files = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg)
         guard !files.isEmpty else { return }
         for url in files.subtitles { importSubtitle(fileURL: url) }
         guard !files.media.isEmpty else {
@@ -216,6 +217,7 @@ extension DroppedFiles.Refusal {
         case .unreadableType: FailureText.reason(FixedFailureText.fileTypeNotReadable)
         case .transportStreamOrCode: String(localized: "Parola reads .ts files as code. To transcribe a video, rename it to .m2ts.")
         case .emptyFolder: String(localized: "It has no audio or video files.")
+        case .needsFFmpeg: FailureText.reason(FixedFailureText.fileNeedsFFmpeg)
         }
     }
 }
