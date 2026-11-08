@@ -18,6 +18,23 @@
         }
       }
     },
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola captures system audio so it can transcribe what's playing on your Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola cattura l'audio di sistema per trascrivere ciò che riproduce il tuo Mac."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -82,23 +99,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola usa Apple Speech per trascrivere l'audio in locale quando scegli il motore Apple Speech."
-          }
-        }
-      }
-    },
-    "NSSystemAudioCaptureUsageDescription" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parola captures system audio so it can transcribe what's playing on your Mac."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parola cattura l'audio di sistema per trascrivere ciò che riproduce il tuo Mac."
           }
         }
       }

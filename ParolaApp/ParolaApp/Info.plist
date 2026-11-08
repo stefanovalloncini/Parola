@@ -106,6 +106,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac.</string>
 	<key>NSHighResolutionCapable</key>
@@ -155,8 +157,6 @@
 	</array>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Parola uses Apple Speech to transcribe audio locally when you pick the Apple Speech engine.</string>
-	<key>NSSystemAudioCaptureUsageDescription</key>
-	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
 	<key>ParolaVariant</key>
 	<string>$(PAROLA_VARIANT)</string>
 	<key>SUEnableAutomaticChecks</key>
