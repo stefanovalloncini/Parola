@@ -306,6 +306,28 @@
         }
       }
     },
+    "Dictation stopped saving partway (%@) and nothing could be transcribed or kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della dettatura si è interrotto (%@) e non è stato possibile trascrivere né conservare nulla."
+          }
+        }
+      }
+    },
+    "Dictation stopped saving partway (%@) and nothing could be transcribed. The audio is in History.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della dettatura si è interrotto (%@) e non è stato possibile trascrivere nulla. L'audio è nella Cronologia."
+          }
+        }
+      }
+    },
     "Edit note": {
       "extractionState": "manual",
       "localizations": {

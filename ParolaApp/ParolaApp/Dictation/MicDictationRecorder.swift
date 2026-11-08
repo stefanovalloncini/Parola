@@ -397,11 +397,22 @@ private actor MicTake {
         do {
             url = try await source.prepare()
         } catch let cut as CaptureInterrupted {
-            MicDictationRecorder.discardScratch(cut.url)
-            throw cut
+            stoppedFallbackURL = cut.url
+            return { try await self.transcribeCut(cut) }
         }
         stoppedFallbackURL = url
         return { try await self.transcribeFallback(url) }
+    }
+
+    /// A take whose file stopped saving partway, as on a full disk: what was saved still lands, and only a take that gave nothing fails.
+    private func transcribeCut(_ cut: CaptureInterrupted) async throws -> String {
+        do {
+            let text = try await transcribeFallback(cut.url)
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {}
+        throw PresentedFailure(message: FailureText.dictationCut(cut, audioKept: keptAudio != nil))
     }
 
     private func startStreaming() async throws {

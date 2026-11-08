@@ -45,6 +45,14 @@ enum FailureText {
         }
     }
 
+    /// A dictation take cut short whose saved part gave no text: the scratch file is gone unless History kept it.
+    nonisolated static func dictationCut(_ error: CaptureInterrupted, audioKept: Bool, bundle: Bundle = .main) -> String {
+        let why = reason(error.reason, bundle: bundle)
+        return audioKept
+            ? String(localized: "Dictation stopped saving partway (\(why)) and nothing could be transcribed. The audio is in History.", bundle: bundle)
+            : String(localized: "Dictation stopped saving partway (\(why)) and nothing could be transcribed or kept.", bundle: bundle)
+    }
+
     nonisolated static func message(for reason: DeliverySkipReason, bundle: Bundle = .main) -> String {
         switch reason {
         case .unknownDestination:
