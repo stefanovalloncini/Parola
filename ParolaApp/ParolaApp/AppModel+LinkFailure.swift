@@ -78,6 +78,11 @@ extension AppModel {
             case (nil, nil):
                 return String(localized: "The site refused the download.", bundle: bundle)
             }
+        case .botCheck:
+            guard let site = failure.site else {
+                return String(localized: "The site asked to check that you're not a bot.", bundle: bundle)
+            }
+            return String(localized: "\(site) asked to check that you're not a bot.", bundle: bundle)
         case .unavailable(.removed):
             return String(localized: "This video can't be downloaded. It may have been removed.", bundle: bundle)
         case .unavailable(.privateVideo):
@@ -122,6 +127,8 @@ extension AppModel {
         switch reason {
         case .refused:
             return String(localized: "Try again later.", bundle: bundle)
+        case .botCheck:
+            return String(localized: "Turn off a VPN or switch to another network, then try again.", bundle: bundle)
         case .unreachable, .timedOut, .stalled:
             return String(localized: "Check your internet connection and try again.", bundle: bundle)
         case .needsFFmpeg:

@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ asked to check that you're not a bot.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha chiesto di verificare che tu non sia un bot."
+          }
+        }
+      }
+    },
     "%@ of silence": {
       "extractionState": "manual",
       "localizations": {
@@ -5602,6 +5613,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il modello è pronto. Tieni premuto il tasto per dettare."
+          }
+        }
+      }
+    },
+    "The site asked to check that you're not a bot.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il sito ha chiesto di verificare che tu non sia un bot."
+          }
+        }
+      }
+    },
+    "Turn off a VPN or switch to another network, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva la VPN o passa a un'altra rete, poi riprova."
           }
         }
       }

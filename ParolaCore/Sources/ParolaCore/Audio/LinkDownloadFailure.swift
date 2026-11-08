@@ -5,6 +5,8 @@ import Foundation
 public struct LinkDownloadFailure: Sendable, Equatable {
     public enum Reason: Sendable, Equatable {
         case refused(httpStatus: Int?)
+        /// The site wants to check that this isn't a bot, as YouTube asks on VPNs and shared networks.
+        case botCheck
         case unavailable(Unavailability)
         case unreachable
         case timedOut(seconds: Int)
@@ -101,6 +103,8 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         case .refused(let status):
             let who = site ?? "The site"
             return status.map { "\(who) refused the download (HTTP \($0))." } ?? "\(who) refused the download."
+        case .botCheck:
+            return "\(site ?? "The site") asked to check that you're not a bot."
         case .unavailable(.removed):
             return "This video can't be downloaded. It may have been removed."
         case .unavailable(.privateVideo):
@@ -143,6 +147,7 @@ public struct LinkDownloadFailure: Sendable, Equatable {
     private var freshHint: String? {
         switch reason {
         case .refused: return "Try again later."
+        case .botCheck: return "Turn off a VPN or switch to another network, then try again."
         case .unreachable, .timedOut, .stalled: return "Check your internet connection and try again."
         case .needsFFmpeg: return "Install ffmpeg with Homebrew (brew install ffmpeg), or reinstall it if you already have it. Then try again."
         default: return nil
@@ -175,8 +180,9 @@ extension LinkDownloadFailure {
         }
         if mentions(["copyright grounds", "copyright claim"]) { return .unavailable(.blocked) }
         let status = httpStatus(in: detail)
+        if mentions(["not a bot", "captcha"]) { return .botCheck }
         if mentions([
-            "not a bot", "captcha", "requested format is not available", "rate-limited",
+            "requested format is not available", "rate-limited",
             "this content isn't available, try again later",
         ]) {
             return .refused(httpStatus: status)
@@ -211,6 +217,7 @@ extension LinkDownloadFailure: LogSafe {
         var token: String
         switch reason {
         case .refused(let status): token = status.map { "refused.\($0)" } ?? "refused"
+        case .botCheck: token = "botCheck"
         case .unavailable(let why): token = "unavailable.\(why.rawValue)"
         case .unreachable: token = "unreachable"
         case .timedOut: token = "timedOut"

@@ -53,7 +53,7 @@ struct LinkDownloadFailureTests {
     }
 
     @Test("yt-dlp's error lines are classified by what the person can do about them", arguments: [
-        ("ERROR: [youtube] 9XUo28kxQt4: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication.", LinkDownloadFailure.Reason.refused(httpStatus: nil)),
+        ("ERROR: [youtube] 9XUo28kxQt4: Sign in to confirm you\u{2019}re not a bot. Use --cookies-from-browser or --cookies for the authentication.", LinkDownloadFailure.Reason.botCheck),
         ("ERROR: [youtube] 9XUo28kxQt4: Requested format is not available. Use --list-formats for a list of available formats", .refused(httpStatus: nil)),
         ("ERROR: unable to download video data: HTTP Error 429: Too Many Requests", .refused(httpStatus: 429)),
         ("ERROR: [youtube] 9XUo28kxQt4: Video unavailable. This video has been removed by the uploader", .unavailable(.removed)),
