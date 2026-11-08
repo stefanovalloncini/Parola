@@ -69,7 +69,10 @@ public enum TapEnd: Sendable, Equatable {
         followed: @escaping @Sendable () -> Void = {}, rearm: @escaping @Sendable () -> Void
     ) async -> TapEnd? {
         let watched = await tap.watchedProcessObjects()
-        guard (try? await clock.sleep(for: settle)) != nil else { return nil }
+        // A tap still waiting for the app's first audio process has nothing to settle, and every moment waited is audio lost.
+        if !watched.isEmpty {
+            guard (try? await clock.sleep(for: settle)) != nil else { return nil }
+        }
         let current = probe.objects()
         if current.contains(where: { !watched.contains($0) }), await tap.retarget(to: current) {
             await tap.rewatchTargets(current, rearm)

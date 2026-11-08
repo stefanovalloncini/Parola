@@ -164,4 +164,17 @@ struct TapEndTests {
         #expect(await tap.retargeted.isEmpty)
         #expect(await tap.rewatched.isEmpty)
     }
+
+    @Test("a tap waiting for the app's first audio process follows it at once, with no settle", .timeLimit(.minutes(1)))
+    func waitingTapFollowsFirstArrival() async {
+        let tap = FakeTap(watched: [], retargetResult: true)
+        let followed = Awaitable(0)
+        let end = await TapEnd.resolve(
+            tap, after: .seconds(1), on: TestClock(), probe: probe([7]), followed: { followed.increment() }, rearm: {}
+        )
+        #expect(end == nil)
+        #expect(await tap.retargeted == [[7]])
+        #expect(await tap.rewatched == [[7]])
+        #expect(followed.value == 1)
+    }
 }

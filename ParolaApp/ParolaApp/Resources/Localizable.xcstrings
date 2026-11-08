@@ -23457,6 +23457,17 @@
         }
       }
     },
+    "Waiting for %@ to play…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa che %@ riproduca l'audio…"
+          }
+        }
+      }
+    },
     "Waiting for speech…": {
       "extractionState": "manual",
       "localizations": {

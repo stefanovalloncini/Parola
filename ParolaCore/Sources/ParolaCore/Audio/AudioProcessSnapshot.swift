@@ -21,6 +21,18 @@ public enum ResponsibleProcess {
         let responsible = lookup(pid)
         return responsible > 0 ? responsible : nil
     }
+
+    /// The bundle ID of the app `pid` runs from, read off its executable's path; nil for a process outside an app bundle.
+    static func bundleID(ofPID pid: Int32) -> String? {
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = proc_pidpath(pid, &path, UInt32(path.count))
+        guard length > 0 else { return nil }
+        let executable = String(decoding: path.prefix(Int(length)).map(UInt8.init(bitPattern:)), as: UTF8.self)
+        let components = URL(fileURLWithPath: executable).pathComponents
+        guard let app = components.firstIndex(where: { $0.hasSuffix(".app") }) else { return nil }
+        let bundleURL = URL(fileURLWithPath: NSString.path(withComponents: Array(components[...app])))
+        return Bundle(url: bundleURL)?.bundleIdentifier
+    }
 }
 
 public enum AudioProcessSnapshot {

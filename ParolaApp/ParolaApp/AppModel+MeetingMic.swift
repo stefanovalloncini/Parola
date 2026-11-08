@@ -800,8 +800,13 @@ extension AppModel {
 
     /// The app that stopped sending audio has a new audio process the tap now records: the take has both sides again.
     func macAudioCameBack(take takeID: Int) {
-        guard activeTake?.id == takeID, recording?.takeID == takeID, recording?.isRunning == true,
-              case .appStoppedSending(let name)? = takeMacAudioEnd else { return }
+        guard activeTake?.id == takeID, recording?.takeID == takeID, recording?.isRunning == true else { return }
+        if takeWaitingForApp != nil {
+            ParolaLog.notice(.audioRecording, "a take's app started playing")
+            takeWaitingForApp = nil
+            return
+        }
+        guard case .appStoppedSending(let name)? = takeMacAudioEnd else { return }
         ParolaLog.notice(.audioRecording, "a take's app audio came back")
         takeMacAudioEnd = nil
         if exportNotice?.message == MacAudioEnd.appStoppedSending(name).stillRecordingMessage() { dismissExportNotice() }
@@ -812,11 +817,21 @@ extension AppModel {
         { [weak self] in Task { @MainActor in self?.macCaptureEnded(take: takeID) } }
     }
 
-    /// The app an app-only take was to record, when it has no audio process left: it quit as the take started, which no permission explains.
+    /// The app an app-only take was to record, when it has no audio process left and isn't open: it quit as the take started, which no permission explains.
     func appThatQuit(_ take: TakeContext) -> String? {
-        guard !take.captureTargets.isEmpty, takeAppProcessObjects(take.captureTargets).isEmpty else { return nil }
+        guard !take.captureTargets.isEmpty, takeAppProcessObjects(take.captureTargets).isEmpty,
+              !take.captureTargets.contains(where: appIsRunning) else { return nil }
+        return appName(of: take)
+    }
+
+    /// The name of the app an app-only take records, as the Stage and the notices give it.
+    func appName(of take: TakeContext) -> String {
         let bundleID = take.sourceAppBundleID ?? take.captureTargets.sorted().first ?? ""
         return CaptionAppList.installedName(forBundleID: bundleID) ?? bundleID
+    }
+
+    nonisolated static func waitingForAppMessage(_ name: String, bundle: Bundle = .main) -> String {
+        String(localized: "Waiting for \(name) to play…", bundle: bundle)
     }
 
     /// What an app-only take's tap calls when a process it watches leaves; the end is told once the app has settled.

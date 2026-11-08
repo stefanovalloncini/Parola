@@ -62,13 +62,19 @@ public enum LiveAudioSourceFactory {
         if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .system) {
             return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
         }
-        // Targets with no audio-producing process fall back to the full mix rather
-        // than recording silence.
+        return makeSystem(targetBundleIDs: targetBundleIDs) { targets in
+            guard #available(macOS 14.2, *) else { return [] }
+            return ProcessTapAudioSource.audioProcessObjects(matching: targets)
+        }
+    }
+
+    /// Named apps always get a tap, one that waits for their first audio process when they have none yet; only no apps records the whole Mac.
+    @available(macOS 13.0, *)
+    static func makeSystem(
+        targetBundleIDs: Set<String>, processObjects: (Set<String>) -> [UInt32]
+    ) -> any LiveAudioSource {
         if #available(macOS 14.2, *), !targetBundleIDs.isEmpty {
-            let objects = ProcessTapAudioSource.audioProcessObjects(matching: targetBundleIDs)
-            if !objects.isEmpty {
-                return ProcessTapAudioSource(processObjects: objects)
-            }
+            return ProcessTapAudioSource(processObjects: processObjects(targetBundleIDs))
         }
         return SystemAudioSource()
     }

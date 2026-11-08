@@ -29,7 +29,7 @@ extension AppModel {
         }
     }
 
-    /// A capture scoped to one app only sees the audio processes that exist when it starts, and falls back to the whole mix when none match, so a closed app is refused here.
+    /// A capture scoped to one app waits for its first audio process when it has none yet, which a closed app would never start, so one is refused here.
     func startAppRecording(bundleID: String, name: String) {
         guard appIsRunning(bundleID) else {
             phase = .failed(message: String(localized: "Open \(name) first."))

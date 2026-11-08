@@ -276,6 +276,8 @@ final class AppModel {
     var takeMicTrackState: MicTrackState?
     /// The take's Mac audio capture ended by itself; while the take still captures, your microphone records on. Lasts as long as the session.
     var takeMacAudioEnd: MacAudioEnd?
+    /// The app an app-only take records had no sound when the take began; the take waits for its first. Lasts until it plays or the session ends.
+    var takeWaitingForApp: String?
     var takeMacAudioStopped: Bool {
         get { takeMacAudioEnd != nil }
         set { takeMacAudioEnd = newValue ? (takeMacAudioEnd ?? .systemAudio) : nil }
@@ -4508,6 +4510,7 @@ final class AppModel {
         takeMicLevels = nil
         if takeMicTrackState != nil { takeMicTrackState = nil }
         if takeMacAudioStopped { takeMacAudioStopped = false }
+        if takeWaitingForApp != nil { takeWaitingForApp = nil }
         if takeStopReason != nil { takeStopReason = nil }
         recording = session
     }
@@ -4520,6 +4523,7 @@ final class AppModel {
         takeMicLevels = nil
         if takeMicTrackState != nil { takeMicTrackState = nil }
         if takeMacAudioStopped { takeMacAudioStopped = false }
+        if takeWaitingForApp != nil { takeWaitingForApp = nil }
         if takeStopReason != nil { takeStopReason = nil }
     }
 
@@ -4837,6 +4841,7 @@ final class AppModel {
                         let objects = takeAppProcessObjects
                         let targets = take.captureTargets
                         await tap.followArrivals { objects(targets) }
+                        if await tap.watchedProcessObjects().isEmpty { takeWaitingForApp = appName(of: take) }
                         await tap.whenTargetsGone(appTargetsGoneHandler(take: take, tap: tap))
                     }
                     startLiveText(take: take)

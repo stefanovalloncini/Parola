@@ -35,16 +35,52 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private var endWatch: ProcessEndWatch?
     private var arrivals: (@Sendable () -> [AudioObjectID])?
     private var rebuilding = false
+    private var wait: TapWait?
 
-    /// Audio process objects whose bundle ID matches a target (or a helper under it).
-    /// Only processes currently registered with the audio system appear; an app that
-    /// starts playing after the take begins is not picked up.
+    /// A take on an app with no audio process yet: its file fills in once the app plays, the wait as silence.
+    private struct TapWait {
+        let writer: CaptureFileWriter
+        var heard: Duration = .zero
+        var runningSince: ContinuousClock.Instant? = .now
+
+        var elapsed: Duration { heard + (runningSince.map { $0.duration(to: .now) } ?? .zero) }
+
+        mutating func setPaused(_ paused: Bool) {
+            if paused, let runningSince {
+                heard += runningSince.duration(to: .now)
+                self.runningSince = nil
+            } else if !paused, runningSince == nil {
+                runningSince = .now
+            }
+        }
+    }
+
+    /// Audio process objects whose bundle ID matches a target (or a helper under it), or whose responsible app does,
+    /// which covers helpers named for no app, such as Safari's `com.apple.WebKit.GPU`.
+    /// Only processes currently registered with the audio system appear.
     public static func audioProcessObjects(matching targets: Set<String>) -> [AudioObjectID] {
         guard !targets.isEmpty else { return [] }
-        return allAudioProcessObjects().filter { object in
-            guard let bundleID = AudioProcessObjectList.bundleID(of: object) else { return false }
-            return matchesTarget(bundleID: bundleID, targets: targets)
+        return objects(
+            allAudioProcessObjects(), matching: targets, bundleID: AudioProcessObjectList.bundleID(of:),
+            responsibleBundleID: responsibleBundleID(of:)
+        )
+    }
+
+    static func objects(
+        _ objects: [AudioObjectID], matching targets: Set<String>, bundleID: (AudioObjectID) -> String?,
+        responsibleBundleID: (AudioObjectID) -> String?
+    ) -> [AudioObjectID] {
+        objects.filter { object in
+            if let own = bundleID(object), matchesTarget(bundleID: own, targets: targets) { return true }
+            guard let owner = responsibleBundleID(object) else { return false }
+            return matchesTarget(bundleID: owner, targets: targets)
         }
+    }
+
+    private static func responsibleBundleID(of object: AudioObjectID) -> String? {
+        guard let pid = AudioProcessObjectList.pid(of: object), let responsible = ResponsibleProcess.pid(for: pid),
+              responsible != pid else { return nil }
+        return ResponsibleProcess.bundleID(ofPID: responsible)
     }
 
     /// The bundle IDs of every process currently registered with the audio system.
@@ -111,7 +147,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     public func start() async throws {
-        guard ioProcID == nil, !starting else { return }
+        guard ioProcID == nil, wait == nil, !starting else { return }
+        if processObjects.isEmpty {
+            wait = TapWait(writer: try Self.makeWriter(outputFormat: outputFormat, outputURL: outputURL, sink: sink, tee: tee))
+            ParolaLog.notice(.audioCapture, "app audio tap waits for the app's first audio process")
+            return
+        }
         starting = true
         defer { starting = false }
         let objects = processObjects
@@ -382,6 +423,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     public func setPaused(_ paused: Bool) async {
         handler?.setPaused(paused)
+        wait?.setPaused(paused)
+        wait?.writer.setPaused(paused)
     }
 
     public func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {
@@ -399,6 +442,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     }
 
     public func retarget(to objects: [UInt32]) async -> Bool {
+        if wait != nil { return await startWaitedTap(on: objects) }
         guard !objects.isEmpty, !cancelled, !rebuilding, ioProcID != nil, let description = tapDescription else {
             ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")
             return false
@@ -473,6 +517,41 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         return true
     }
 
+    /// The first tap of a take that waited: the wait goes into the file as silence just before the app's audio starts.
+    private func startWaitedTap(on objects: [AudioObjectID]) async -> Bool {
+        guard !objects.isEmpty, !cancelled, !rebuilding, let writer = wait?.writer else { return false }
+        rebuilding = true
+        defer { rebuilding = false }
+        let output = outputFormat
+        let queue = callbackQueue
+        let meter = levelMeter
+        let formatChanged = formatChangeHook()
+        let parts: TapParts
+        do {
+            parts = try await Self.offCooperativePool {
+                try Self.installTap(
+                    processObjects: objects, outputFormat: output, queue: queue, levelMeter: meter, onFormatChange: formatChanged
+                ) { writer }
+            }
+        } catch {
+            ParolaLog.error(.audioCapture, "could not start the app audio tap the take waited for", [.error: .error(error)])
+            return false
+        }
+        guard !cancelled, let waited = wait else {
+            Self.tearDown(parts, queue: queue)
+            return false
+        }
+        writer.writeSilence(waited.elapsed, format: output)
+        guard Self.startDevice(parts) else {
+            Self.tearDown(parts, queue: queue)
+            return false
+        }
+        wait = nil
+        adopt(parts)
+        ParolaLog.notice(.audioCapture, "app audio tap started on the app's first audio process", [.count: .int(objects.count)])
+        return true
+    }
+
     private func couldNotRetarget(_ error: any Error) -> Bool {
         ParolaLog.error(.audioCapture, "could not retarget the app audio tap", [.error: .error(error)])
         return false
@@ -514,6 +593,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
         ioProcID = nil
         teardownAll()
+        if let waited = wait {
+            wait = nil
+            if !discarded { waited.writer.writeSilence(waited.elapsed, format: outputFormat) }
+            waited.writer.close()
+            captureFailure = waited.writer.failure
+        }
         // Hand the handler off before the drain await: a second stop that interleaves there must not
         // clear the failure this one is about to latch.
         let stopping = handler
