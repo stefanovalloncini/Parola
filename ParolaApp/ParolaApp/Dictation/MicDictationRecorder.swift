@@ -489,7 +489,8 @@ private actor MicTake {
     private func handleStreaming(_ event: StreamingEvent) async {
         switch event {
         case .partial(let text):
-            streamingPartial = text
+            // The live loop's waiting line stands in for words not heard yet: kept, it went into the field with the take.
+            streamingPartial = text == LiveCaptionsState.waitingPlaceholder ? "" : text
             await onPartial(combinedText())
         case .confirmed(let segment):
             streamingSegments.append(segment)
