@@ -12,17 +12,39 @@ public enum SystemAudioRecordingPermission: Sendable, Equatable {
     case undetermined
     case denied
 
+    /// What tccd answered for the two controls a process tap runs on, nil where the SPI is missing.
+    public struct Reading: Sendable, Equatable {
+        public var audioCapture: Int32?
+        public var screenCapture: Int32?
+
+        public init(audioCapture: Int32?, screenCapture: Int32?) {
+            self.audioCapture = audioCapture
+            self.screenCapture = screenCapture
+        }
+
+        /// macOS lets a tap run on Screen & System Audio Recording as well as on System Audio Recording Only, so either grant counts.
+        public var status: SystemAudioRecordingPermission {
+            if screenCapture == 0 { return .granted }
+            return audioCapture.map(SystemAudioRecordingPermission.status(fromPreflight:)) ?? .undetermined
+        }
+    }
+
+    /// `TCCAccessPreflight` answers 0 for allowed, 1 for denied and 2 for never asked (matched against tccd's verdicts on macOS 27.2).
     public static func status(fromPreflight raw: Int32) -> Self {
         switch raw {
         case 0: return .granted
-        case 2: return .denied
+        case 1: return .denied
         default: return .undetermined
         }
     }
 
     #if canImport(Darwin) && os(macOS)
     public static func current() -> Self {
-        TCCPreflightBridge.shared.audioCaptureStatus()
+        read().status
+    }
+
+    public static func read() -> Reading {
+        TCCPreflightBridge.shared.reading()
     }
 
     /// Installs and immediately removes a global-tap IO proc so macOS raises the
@@ -88,9 +110,12 @@ private final class TCCPreflightBridge: @unchecked Sendable {
         }
     }
 
-    func audioCaptureStatus() -> SystemAudioRecordingPermission {
-        guard let preflight else { return .undetermined }
-        return .status(fromPreflight: preflight("kTCCServiceAudioCapture" as CFString, nil))
+    func reading() -> SystemAudioRecordingPermission.Reading {
+        guard let preflight else { return .init(audioCapture: nil, screenCapture: nil) }
+        return .init(
+            audioCapture: preflight("kTCCServiceAudioCapture" as CFString, nil),
+            screenCapture: preflight("kTCCServiceScreenCapture" as CFString, nil)
+        )
     }
 }
 

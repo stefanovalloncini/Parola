@@ -36,19 +36,19 @@ struct RecordingFailureMessageTests {
         ) == .screenRecording)
     }
 
-    @Test("an app-only capture that couldn't start asks for System Audio Recording, not Screen Recording")
+    @Test("an app-only capture refused System Audio Recording asks for it, not Screen Recording; one macOS hasn't been asked for asks for nothing")
     func appOnlyRefusalAsksForSystemAudioRecording() {
+        let failed = ParolaError.captureUnavailable("could not create the audio process tap")
         let message = AppModel.recordingFailureMessage(
-            for: ParolaError.captureUnavailable("could not create the audio process tap"),
-            source: .systemAudio,
-            screenRecordingGranted: false,
-            hasCaptureTargets: true
+            for: failed, source: .systemAudio, screenRecordingGranted: false, hasCaptureTargets: true, systemAudioDenied: true
         )
         #expect(message == SystemAudioDidNotStart.message())
         #expect(AppModel.missingPermission(
-            for: ParolaError.captureUnavailable("could not create the audio process tap"),
-            source: .systemAudio, screenRecordingGranted: false, hasCaptureTargets: true
+            for: failed, source: .systemAudio, screenRecordingGranted: false, hasCaptureTargets: true, systemAudioDenied: true
         ) == .systemAudioRecording)
+        #expect(AppModel.missingPermission(
+            for: failed, source: .systemAudio, screenRecordingGranted: false, hasCaptureTargets: true, systemAudioDenied: false
+        ) == nil)
     }
 
     @Test("a declined ScreenCaptureKit start offers the pane even with Screen Recording reading as granted; a tap that failed with System Audio Recording granted asks for no pane")
@@ -57,10 +57,10 @@ struct RecordingFailureMessageTests {
         #expect(AppModel.missingPermission(for: declined, source: .systemAudio, screenRecordingGranted: true) == .screenRecording)
         let tap = ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
         #expect(AppModel.missingPermission(
-            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioGranted: true
+            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioDenied: false
         ) == nil)
         #expect(AppModel.recordingFailureMessage(
-            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioGranted: true
+            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioDenied: false
         ) == "Parola couldn't start recording that app's audio. Try again.")
     }
 

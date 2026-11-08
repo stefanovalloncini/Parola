@@ -90,6 +90,13 @@ extension SystemAudioRecordingPermission: LogSafe {
     }
 }
 
+extension SystemAudioRecordingPermission.Reading: LogSafe {
+    public var logToken: String {
+        let raw = { (value: Int32?) in value.map { String($0) } ?? "none" }
+        return "\(status.logToken) (audio \(raw(audioCapture)), screen \(raw(screenCapture)))"
+    }
+}
+
 extension Int: LogSafe {
     public var logToken: String { String(self) }
 }

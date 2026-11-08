@@ -291,7 +291,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw fail()
         }
         ParolaLog.notice(
-            .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.current())",
+            .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.read())",
             [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))]
         )
         guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {

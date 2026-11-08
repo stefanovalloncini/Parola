@@ -4268,12 +4268,12 @@ final class AppModel {
         source: RecordSource,
         screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess(),
         hasCaptureTargets: Bool = false,
-        systemAudioGranted: Bool = false,
+        systemAudioDenied: Bool = false,
         bundle: Bundle = .main
     ) -> String {
         switch missingPermission(
             for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
-            systemAudioGranted: systemAudioGranted
+            systemAudioDenied: systemAudioDenied
         ) {
         case .screenRecording:
             return String(
@@ -4294,10 +4294,11 @@ final class AppModel {
         return mainWindow.isOnActiveSpace && mainWindow.occlusionState.contains(.visible)
     }
 
-    /// A capture that failed with its permission granted is a start that didn't come up, not one to send to System Settings.
+    /// A capture that failed with its permission granted, or a tap whose permission macOS hasn't been asked for, is a start that
+    /// didn't come up, not one to send to System Settings.
     nonisolated static func missingPermission(
         for error: Error, source: RecordSource, screenRecordingGranted: Bool, hasCaptureTargets: Bool = false,
-        systemAudioGranted: Bool = false
+        systemAudioDenied: Bool = false
     ) -> RecordingSession.Permission? {
         if error is MicrophoneUnavailable { return .microphone }
         guard source == .systemAudio else { return nil }
@@ -4305,7 +4306,7 @@ final class AppModel {
         guard case ParolaError.captureUnavailable(let text) = error else { return nil }
         if text == FixedFailureText.systemAudioNotAllowed { return .screenRecording }
         if text == FixedFailureText.appAudioNotAllowed { return .systemAudioRecording }
-        if hasCaptureTargets { return systemAudioGranted ? nil : .systemAudioRecording }
+        if hasCaptureTargets { return systemAudioDenied ? .systemAudioRecording : nil }
         return screenRecordingGranted ? nil : .screenRecording
     }
 
@@ -4859,15 +4860,15 @@ final class AppModel {
                 activeTake = nil
                 let screenRecordingGranted = screenRecordingCheck()
                 let hasCaptureTargets = tapsApps
-                let systemAudioGranted = capturePermissions.systemAudioGranted
+                let systemAudioDenied = capturePermissions.systemAudioStatus == .denied
                 let quitApp = hasCaptureTargets ? appThatQuit(take) : nil
                 let message = quitApp.map { MacAudioEnd.appQuit($0).beforeSoundMessage() } ?? Self.recordingFailureMessage(
                     for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
-                    systemAudioGranted: systemAudioGranted
+                    systemAudioDenied: systemAudioDenied
                 )
                 let permission = quitApp != nil ? nil : Self.missingPermission(
                     for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
-                    systemAudioGranted: systemAudioGranted
+                    systemAudioDenied: systemAudioDenied
                 )
                 reportTakeFailure(
                     message, take: take.id, permission: permission,

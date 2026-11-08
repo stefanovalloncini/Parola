@@ -158,7 +158,7 @@ struct CaptureLoggingTests {
         expectCalls([
             #"ParolaLog.error( .audioCapture, "could not create the audio process tap", [.count: .int(processObjects.count)] )"#,
             #"ParolaLog.notice(.audioCapture, "could not create the audio process tap with process restore on, trying without it")"#,
-            #"ParolaLog.notice( .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.current())", [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))] )"#,
+            #"ParolaLog.notice( .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.read())", [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))] )"#,
             #"ParolaLog.error(.audioCapture, "tap aggregate device failed to start")"#,
             #"ParolaLog.error(.audioRecording, "app audio take cut short by a write failure")"#,
             #"ParolaLog.notice(.audioCapture, "app audio tap not retargeted, it is not running")"#,
