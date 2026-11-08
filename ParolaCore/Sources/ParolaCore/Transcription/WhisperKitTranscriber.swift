@@ -26,7 +26,7 @@ actor WhisperKitTranscriber: Transcriber {
         loadedModel = nil
         do {
             let folder = modelStore.installedURL(for: model).path
-            let kit = try await WhisperKit(
+            let kit = try await LanguageHearingKit(
                 model: model,
                 downloadBase: modelStore.directory,
                 modelFolder: folder,
@@ -151,10 +151,15 @@ actor WhisperKitTranscriber: Transcriber {
         defer { kit.segmentDiscoveryCallback = nil }
 
         let decodeOptions = decoding
+        let probedPin = options.language == nil && options.task == .transcribe && kit.textDecoder.isModelMultilingual
+            ? pin.language : nil
+        let windows = probedPin.map { _ in WindowLanguages() }
         // WhisperKit predates Sendable; its own async calls already run this kit off the actor.
         nonisolated(unsafe) let decoder = kit
-        let results = await StreamingTranscriptionSession.withLiveComputePolicy {
-            await decoder.transcribe(audioArrays: [samples], decodeOptions: decodeOptions, callback: nil)
+        let results = await LanguageHearingKit.$windows.withValue(windows) {
+            await StreamingTranscriptionSession.withLiveComputePolicy {
+                await decoder.transcribe(audioArrays: [samples], decodeOptions: decodeOptions, callback: nil)
+            }
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.
         try Task.checkCancellation()
@@ -182,11 +187,9 @@ actor WhisperKitTranscriber: Transcriber {
             }
             return detected.langProbs.mapValues { exp(Double($0)) }
         }
-        let probedPin = options.language == nil && options.task == .transcribe && kit.textDecoder.isModelMultilingual
-            ? pin.language : nil
         let segments = try await Self.segments(
             of: outcomes, in: samples, options: decodeOptions, energies: energies,
-            switches: probedPin.map { (pinned: $0, detect: detect) }
+            switches: probedPin.map { (pinned: $0, detect: detect, windows: windows?.all ?? []) }
         ) { window, greedy in
             let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
                 await decoder.transcribe(audioArrays: [window], decodeOptions: greedy, callback: nil)
@@ -218,7 +221,7 @@ actor WhisperKitTranscriber: Transcriber {
         in samples: [Float],
         options: DecodingOptions,
         energies: [ProbeWindowEnergy],
-        switches: (pinned: String, detect: LanguageSwitches.Detect)? = nil,
+        switches: (pinned: String, detect: LanguageSwitches.Detect, windows: [WindowLanguages.Heard])? = nil,
         redecode: @escaping BlankFallbackRescue.Decode
     ) async throws -> [TranscriptSegment] {
         let floor = SilentRepetitions.floor(forWindows: energies.map(\.energy))
@@ -235,7 +238,8 @@ actor WhisperKitTranscriber: Transcriber {
         }
         if let switches {
             raw = try await LanguageSwitches.redecoded(
-                raw, in: samples, pinned: switches.pinned, options: options, detect: switches.detect, decode: rescue
+                raw, in: samples, pinned: switches.pinned, windows: switches.windows, options: options, detect: switches.detect,
+                decode: rescue
             )
         }
         return raw.enumerated().map { WhisperSegmentMapping.segment($1, id: $0) }

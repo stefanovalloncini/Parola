@@ -39,9 +39,29 @@ actor StreamingRealtimeLoop {
 
     typealias Transcribe = @Sendable ([Float], DecodingOptions, @escaping TranscriptionCallback) async throws -> TranscriptionResult
 
+    /// Lines a decode is about to confirm, given back as they should print.
+    typealias Confirming = @Sendable (_ lines: [TranscriptionSegment], _ context: ConfirmContext) async throws -> [TranscriptionSegment]
+
+    /// What a check on lines about to confirm can see: the decoded window, where it starts, the language the decode
+    /// came out in, and where the lines around them end and start, all in the take's seconds.
+    struct ConfirmContext: Sendable {
+        var window: [Float]
+        var windowStart: Double
+        var language: String
+        var before: Double?
+        var after: Double?
+    }
+
     struct Decoder: Sendable {
         var options: DecodingOptions
         var transcribe: Transcribe
+        var confirming: Confirming?
+
+        init(options: DecodingOptions, transcribe: @escaping Transcribe, confirming: Confirming? = nil) {
+            self.options = options
+            self.transcribe = transcribe
+            self.confirming = confirming
+        }
     }
 
     struct Dependencies: Sendable {
@@ -162,6 +182,7 @@ actor StreamingRealtimeLoop {
     private var lastConfirmedSegmentStart: Double?
     private var confirmedEndedSentence = false
     private var confirmations = 0
+    private var lastDecodeLanguage: String?
     private var heldAnchorSeconds: Double?
     private var isRunning = false
     private var didStopCapture = false
@@ -365,11 +386,14 @@ actor StreamingRealtimeLoop {
             }
         }
         guard !unconfirmedSegments.isEmpty else { return }
+        let before = Double(lastConfirmedEndSeconds)
         if let last = unconfirmedSegments.last, last.end > lastConfirmedEndSeconds {
             lastConfirmedEndSeconds = last.end
         }
-        confirm(makeBatch(unconfirmedSegments))
+        let lines = unconfirmedSegments
         unconfirmedSegments = []
+        let printed = await checked(lines, before: before, after: nil, language: lastDecodeLanguage, with: decoder)
+        confirm(makeBatch(lines, printing: printed))
     }
 
     /// The decode a stop cut short saw `interruptedTotal` samples; a silent tail after them leaves it the same input, so the result matches a stop that waited for it.
@@ -656,23 +680,31 @@ actor StreamingRealtimeLoop {
             if clipSeconds < keepFrom { dropContextWords(from: &segments, keepFrom: keepFrom) }
             stripsWordTimings = !decoder.options.wordTimestamps
         }
+        lastDecodeLanguage = result.language
+        let before = Double(lastConfirmedEndSeconds)
         if confirmAll {
             if let last = segments.last, last.end > lastConfirmedEndSeconds {
                 lastConfirmedEndSeconds = last.end
             }
             if !segments.isEmpty {
-                confirm(makeBatch(segments))
+                let printed = await checked(
+                    segments, before: before, after: nil, language: result.language, with: decoder, window: (decoded, offsetSeconds)
+                )
+                confirm(makeBatch(segments, printing: printed))
             }
             unconfirmedSegments = []
         } else if confirmCount(of: segments, decodedEnd: decodedEndSeconds) > 0 {
             let held = confirmCount(of: segments, decodedEnd: decodedEndSeconds)
             // Whisper timestamps sometimes regress: anything ending at or before the watermark was already delivered, and the purge math needs the watermark to only move forward.
-            let confirmable = segments.prefix(held)
-                .filter { $0.end > lastConfirmedEndSeconds }
+            let confirmable = Array(segments.prefix(held).filter { $0.end > lastConfirmedEndSeconds })
             if let furthestEnd = confirmable.map(\.end).max() {
+                let printed = await checked(
+                    confirmable, before: before, after: segments.dropFirst(held).first.map { Double($0.start) },
+                    language: result.language, with: decoder, window: (decoded, offsetSeconds)
+                )
                 // Whisper pads the window to 30 s, so an end past the audio actually decoded is a hallucinated timestamp: taking it would start the next decode beyond speech nobody has read yet.
                 lastConfirmedEndSeconds = max(lastConfirmedEndSeconds, min(furthestEnd, decodedEndSeconds))
-                confirm(makeBatch(confirmable))
+                confirm(makeBatch(confirmable, printing: printed))
             }
             unconfirmedSegments = Array(segments.dropFirst(held))
         } else {
@@ -834,6 +866,31 @@ actor StreamingRealtimeLoop {
             return
         }
         if confirmed || heldAnchorSeconds == nil { heldAnchorSeconds = first }
+    }
+
+    /// The batch for `segments`, printing `printed` in their place when a check rewrote them; the audio slice stays theirs.
+    private func makeBatch(_ segments: [TranscriptionSegment], printing printed: [TranscriptionSegment]) -> ConfirmedAudioBatch {
+        var batch = makeBatch(segments)
+        batch.segments = printed
+        return batch
+    }
+
+    /// The decoder's check on lines about to confirm; lines it can't check, or fails on, print as decoded.
+    private func checked(
+        _ lines: [TranscriptionSegment], before: Double?, after: Double?, language: String?, with decoder: Decoder,
+        window: (samples: [Float], start: Double)? = nil
+    ) async -> [TranscriptionSegment] {
+        guard let confirming = decoder.confirming, let language, !lines.isEmpty else { return lines }
+        let samples = window?.samples ?? self.window
+        let start = window?.start ?? Double(windowStartSample) / Double(config.sampleRate)
+        do {
+            return try await confirming(lines, ConfirmContext(window: samples, windowStart: start, language: language, before: before, after: after))
+        } catch {
+            if !(error is CancellationError) {
+                ParolaLog.error(.streaming, "checking lines before they print failed", [.error: .error(error)])
+            }
+            return lines
+        }
     }
 
     private func makeBatch(_ segments: [TranscriptionSegment]) -> ConfirmedAudioBatch {

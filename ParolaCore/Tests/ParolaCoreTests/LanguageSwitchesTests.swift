@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CoreML
 @preconcurrency import WhisperKit
 @testable import ParolaCore
 
@@ -64,6 +65,22 @@ struct LanguageSwitchesTests {
         #expect(decodes.map(\.language) == ["it", "it"])
     }
 
+    @Test("a short turn that came out translated is heard from its window and decoded again in its language")
+    func translatedShortTurnComesBack() async throws {
+        let engine = MeetingEngine()
+        let out = try await LanguageSwitches.redecoded(
+            meetingLines, in: clock(seconds: 50), pinned: "en", windows: meetingWindows, options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == [
+            meetingLines[0].text, meetingLines[1].text,
+            " Il test breve comincia adesso. Parola deve scrivere ogni parola di questa frase.",
+            meetingLines[4].text, meetingLines[5].text,
+        ])
+        #expect(await engine.decodes.map(\.language) == ["it"])
+        #expect(await engine.detections.count == 5, "the lines of the clean window are never heard")
+    }
+
     @Test("a file in one language costs no audio detection")
     func singleLanguageIsLeftAlone() async throws {
         let engine = Engine()
@@ -90,5 +107,205 @@ struct LanguageSwitchesTests {
         #expect(out.map(\.text) == quoted.map(\.text))
         #expect(await engine.detections == [27])
         #expect(await engine.decodes.isEmpty)
+    }
+}
+
+/// The rig meeting with tiny, pinned to English: the Me track's Italian turn (34–38.5 s) came out as English nobody said,
+/// so no line reads as Italian; the window it sat in was heard en 0.65.
+private let meetingLines: [TranscriptionSegment] = [
+    .init(start: 25, end: 29, text: " Finance thinks we could cover app of a different travel stays flat."),
+    .init(start: 32, end: 34, text: " On hiring, we still need more engines."),
+    .init(start: 34, end: 36, text: " It's a private coming chadais."),
+    .init(start: 36, end: 38, text: " But all the day we streamed in Paradequista."),
+    .init(start: 38, end: 41, text: " And we should send an offer early next week."),
+    .init(start: 42.1, end: 45.9, text: " Finally, the office move."),
+]
+
+private let meetingWindows: [WindowLanguages.Heard] = [
+    .init(
+        text: " Let's start with the budget. Finance thinks we could cover app of a different travel stays flat. On hiring, we still need more engines. It's a private coming chadais. But all the day we streamed in Paradequista. And we should send an offer early next week.",
+        probabilities: ["en": 0.65, "it": 0.27, "es": 0.05]
+    ),
+    .init(text: " Finally, the office move. The new building is ready in the middle of the month,", probabilities: ["en": 0.99]),
+]
+
+private actor MeetingEngine {
+    var detections: [Double] = []
+    var decodes: [(start: Double, language: String?)] = []
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        let start = startOf(window)
+        detections.append(start)
+        return (33.9...37.9).contains(start) ? ["it": 0.9, "es": 0.05] : ["en": 0.97]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        decodes.append((startOf(window), options.language))
+        let length = Float(window.count) / Float(rate)
+        return [TranscriptionSegment(start: 0, end: length, text: " Il test breve comincia adesso. Parola deve scrivere ogni parola di questa frase.")]
+    }
+}
+
+/// A live take of cs-it-en: the decode over 8.7–28.9 s came out in Italian and translated the English turn at
+/// 15.8–26.8 s; the next held line started at 23.1 s.
+private let liveDecodedInItalian: [TranscriptionSegment] = [
+    .init(start: 8.7, end: 13.3, text: " ancora più evidente perché è incorniciato dalle acque del Victoria Harbour."),
+    .init(start: 16.3, end: 19.0, text: " Il brahmin si è riuscito a fare come scelto,"),
+    .init(start: 19.7, end: 20.4, text: " ma ancora,"),
+    .init(start: 21.0, end: 23.1, text: " ha pregato il tigre per avere pazienza"),
+]
+
+private actor LiveEngine {
+    var detections: [Double] = []
+    var decodes: [(start: Double, end: Double, language: String?)] = []
+    let englishCertainty: Double
+
+    init(englishCertainty: Double = 1.0) {
+        self.englishCertainty = englishCertainty
+    }
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        let start = startOf(window)
+        detections.append(start)
+        return (15.8...26.8).contains(start + 0.5) ? ["en": englishCertainty] : ["it": 0.99]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        let start = startOf(window)
+        let length = Float(window.count) / Float(rate)
+        decodes.append((start, start + Double(length), options.language))
+        return [TranscriptionSegment(start: 0, end: length, text: " The Brahmin gave himself up as lost, but again he prayed the tiger to have patience")]
+    }
+}
+
+@Suite("A live take that changes language")
+struct LiveLanguageSwitchesTests {
+    private let options = DecodingOptions(language: nil, detectLanguage: true)
+
+    @Test("a translated line is decoded again in the language it was spoken in, up to the next held line")
+    func translatedLineComesBackInItsLanguage() async throws {
+        let engine = LiveEngine()
+        let out = try await LanguageSwitches.heard(
+            liveDecodedInItalian, in: clock(seconds: 30), decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
+            options: options, detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == [liveDecodedInItalian[0].text, " The Brahmin gave himself up as lost, but again he prayed the tiger to have patience"])
+        let decodes = await engine.decodes
+        #expect(decodes.count == 1)
+        #expect(decodes.first?.language == "en")
+        #expect(abs((decodes.first?.start ?? 0) - 15.3) < 0.01 && abs((decodes.first?.end ?? 0) - 23.1) < 0.01)
+        #expect(abs(Double(out[1].start) - 15.3) < 0.01 && abs(Double(out[1].end) - 23.1) < 0.01)
+        #expect(await engine.detections.count == 3)
+    }
+
+    @Test("a line heard only faintly as another language prints as decoded")
+    func faintHearingChangesNothing() async throws {
+        let engine = LiveEngine(englishCertainty: 0.6)
+        let out = try await LanguageSwitches.heard(
+            liveDecodedInItalian, in: clock(seconds: 30), decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
+            options: options, detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == liveDecodedInItalian.map(\.text))
+        #expect(await engine.decodes.isEmpty)
+    }
+
+    @Test("decodes that came out in another language over the same unprinted audio put the next lines in doubt, once")
+    func earlierDecodesInAnotherLanguageCount() {
+        // cs-it-en live at 69.5 s: four decodes in Italian, then a sure English one that confirmed the Italian turn translated.
+        let sure = [WindowLanguages.Heard(text: " Something's been taken out of my portmanteau. To enjoy the best views", probabilities: ["en": 0.97])]
+        var heard = StreamingTranscriptionSession.HeardDecodes()
+        heard.decoded("it", windows: [])
+        heard.decoded("it", windows: [])
+        heard.decoded("en", windows: sure)
+        #expect(heard.confirming(as: "en") == ["en", "it"])
+        heard.decoded("en", windows: sure)
+        #expect(heard.confirming(as: "en") == nil)
+    }
+
+    @Test("only a window heard as another language, or unsure of its own, has its lines heard, among the languages it gave a share")
+    func onlyDoubtfulWindowsAreHeard() {
+        // The rig meeting with tiny, pinned to English: the window over the Me track's Italian turn, and a clean one.
+        let overItalian = WindowLanguages.Heard(text: " It's a private coming chadais.", probabilities: ["en": 0.65, "it": 0.27, "es": 0.05, "pt": 0.01])
+        let clean = WindowLanguages.Heard(text: " Finally, the office move.", probabilities: ["en": 0.99, "it": 0.004])
+        #expect(LanguageSwitches.doubtful([clean], decodedAs: "en") == nil)
+        #expect(LanguageSwitches.doubtful([clean, overItalian], decodedAs: "en") == ["en", "it", "es"])
+        let heardAsItalian = WindowLanguages.Heard(text: " On hiring, we still need more engineers", probabilities: ["it": 0.96, "en": 0.03])
+        #expect(LanguageSwitches.doubtful([heardAsItalian], decodedAs: "en") == ["en", "it"])
+        // it-fl-2 pinned to Italian: a pause Whisper wrote as a sign-off.
+        let pause = WindowLanguages.Heard(text: " Grazie.", probabilities: ["en": 0.21, "it": 0.2, "nn": 0.1])
+        #expect(LanguageSwitches.doubtful([pause], decodedAs: "it") == nil)
+    }
+}
+
+private struct LanguageStubTokenizer: WhisperTokenizer {
+    static let english = 202
+    static let italian = 209
+
+    let specialTokens = SpecialTokens.stub
+    let allLanguageTokens: Set<Int> = [english, italian]
+    func encode(text: String) -> [Int] { [] }
+    func decode(tokens: [Int]) -> String { tokens == [Self.english] ? "<|en|>" : tokens == [Self.italian] ? "<|it|>" : "" }
+    func convertTokenToId(_ token: String) -> Int? { nil }
+    func convertIdToToken(_ id: Int) -> String? { nil }
+    func splitToWordTokens(tokenIds: [Int]) -> (words: [String], wordTokens: [[Int]]) { ([], []) }
+}
+
+/// A decoder whose one step after start-of-transcript gives Italian twice the logit of English, and which would sample
+/// a language at random if asked to.
+private final class LanguageStepDecoder: TextDecoding {
+    var tokenizer: WhisperTokenizer? = LanguageStubTokenizer()
+    var isModelMultilingual = true
+    var logitsFilters: [any LogitsFiltering]? = []
+    var supportsWordTimestamps: Bool { false }
+    var logitsSize: Int? { 220 }
+    var kvCacheEmbedDim: Int? { 2 }
+    var kvCacheMaxSequenceLength: Int? { 4 }
+    var windowSize: Int? { 3 }
+    var embedSize: Int? { 2 }
+    var sampledDetections = 0
+
+    func predictLogits(_ inputs: any TextDecoderInputType) async throws -> TextDecoderOutputType? {
+        let logits = try MLMultiArray(shape: [1, 1, 220], dataType: .float16, initialValue: -10)
+        logits[LanguageStubTokenizer.english] = 1
+        logits[LanguageStubTokenizer.italian] = 2
+        return TextDecoderMLMultiArrayOutputType(logits: logits)
+    }
+
+    func decodeText(
+        from encoderOutput: any AudioEncoderOutputType, using decoderInputs: any DecodingInputsType, sampler tokenSampler: TokenSampling,
+        options decoderOptions: DecodingOptions, callback: TranscriptionCallback?
+    ) async throws -> DecodingResult { .emptyResults }
+
+    func detectLanguage(
+        from encoderOutput: any AudioEncoderOutputType, using decoderInputs: any DecodingInputsType, sampler tokenSampler: TokenSampling,
+        options: DecodingOptions, temperature: FloatType
+    ) async throws -> DecodingResult {
+        sampledDetections += 1
+        return .emptyResults
+    }
+}
+
+@Suite("A live decode's language across retries")
+struct GreedyLanguageDecoderTests {
+    @Test("every retry hears the window's language greedily, and the runner-up is kept")
+    func retriesHearTheLanguageGreedily() async throws {
+        let step = LanguageStepDecoder()
+        let heard = WindowLanguages()
+        let decoder = GreedyLanguageDecoder(wrapping: step, hearing: .detections(heard))
+        let encoded = try MLMultiArray(shape: [1, 2, 1, 3], dataType: .float16, initialValue: 0)
+        let inputs = try decoder.prepareDecoderInputs(withPrompt: [SpecialTokens.stub.startOfTranscriptToken])
+        let options = DecodingOptions()
+        var languages: [String] = []
+        for temperature: FloatType in [0, 0.6, 1.0] {
+            let sampler = GreedyTokenSampler(temperature: temperature, eotToken: SpecialTokens.stub.endToken, decodingOptions: options)
+            let result = try await decoder.detectLanguage(from: encoded, using: inputs, sampler: sampler, options: options, temperature: temperature)
+            languages.append(result.language)
+        }
+        #expect(languages == ["it", "it", "it"])
+        #expect(step.sampledDetections == 0)
+        let windows = heard.drain()
+        #expect(windows.count == 3)
+        #expect(abs((windows.first?.probabilities["it"] ?? 0) - 0.731) < 0.01)
+        #expect(abs((windows.first?.probabilities["en"] ?? 0) - 0.269) < 0.01)
     }
 }

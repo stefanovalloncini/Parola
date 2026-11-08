@@ -323,9 +323,17 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let decoder = try makeDecoder(lease, options)
         guard let slot = decodeSlot else { return decoder }
         let transcribe = decoder.transcribe
-        return StreamingRealtimeLoop.Decoder(options: decoder.options) { samples, decodeOptions, progress in
-            try await slot.run { try await transcribe(samples, decodeOptions, progress) }
+        var confirming: StreamingRealtimeLoop.Confirming?
+        if let check = decoder.confirming {
+            confirming = { lines, context in try await slot.run { try await check(lines, context) } }
         }
+        return StreamingRealtimeLoop.Decoder(
+            options: decoder.options,
+            transcribe: { samples, decodeOptions, progress in
+                try await slot.run { try await transcribe(samples, decodeOptions, progress) }
+            },
+            confirming: confirming
+        )
     }
 
     static func decoder(
@@ -364,7 +372,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         )
         // Decoding for this session only: logits filters are per-run state and the cached kit's
         // decoder is shared with every other session borrowing the same model.
-        var textDecoder = ownDecoder(borrowing: kit.textDecoder, tokenizer: tokenizer)
+        let own = ownDecoder(borrowing: kit.textDecoder, tokenizer: tokenizer)
+        let heardWindows = WindowLanguages()
+        var textDecoder: any TextDecoding = GreedyLanguageDecoder(
+            wrapping: own, hearing: options.language == nil ? .detections(heardWindows) : nil
+        )
         textDecoder.logitsFilters = applyInitialPrompt(
             options.initialPrompt,
             to: &decoding,
@@ -387,7 +399,89 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                 try await transcriber.run(audioArray: samples, decodeOptions: decodeOptions, callback: progress)
             }
         }
-        return StreamingRealtimeLoop.Decoder(options: decoding, transcribe: BlankFallbackRescue.rescuing(transcribe))
+        let rescuing = BlankFallbackRescue.rescuing(transcribe)
+        guard decoding.language == nil, decoding.task == .transcribe, textDecoder.isModelMultilingual else {
+            return StreamingRealtimeLoop.Decoder(options: decoding, transcribe: rescuing)
+        }
+        let heardSinceConfirm = OSAllocatedUnfairLock(initialState: HeardDecodes())
+        let heardOptions = decoding
+        let detect = LanguageSwitches.detector(
+            featureExtractor: kit.featureExtractor, encoder: kit.audioEncoder, decoder: own
+        )
+        let heardDetect: LanguageSwitches.Detect = { samples in
+            defer { withExtendedLifetime(lease) {} }
+            return try await Self.withLiveComputePolicy { try await detect(samples) }
+        }
+        return StreamingRealtimeLoop.Decoder(
+            options: decoding,
+            transcribe: { samples, decodeOptions, progress in
+                _ = heardWindows.drain()
+                let result = try await rescuing(samples, decodeOptions, progress)
+                let text = result.segments.map(\.text).joined()
+                let windows = heardWindows.drain().map { WindowLanguages.Heard(text: text, probabilities: $0.probabilities) }
+                heardSinceConfirm.withLock { $0.decoded(result.language, windows: windows) }
+                return result
+            },
+            confirming: { lines, context in
+                guard let candidates = heardSinceConfirm.withLock({ $0.confirming(as: context.language) }) else { return lines }
+                return try await Self.heard(
+                    lines, in: context, among: candidates, options: heardOptions, detect: heardDetect
+                ) { samples, options in
+                    try await rescuing(samples, options, { _ in nil }).segments
+                }
+            }
+        )
+    }
+
+    /// What a live take's decodes heard since its last lines printed. The window a line sits in holds everything not yet
+    /// printed, and Whisper hears a window mostly by how it starts, so a window that came out sure of one language can
+    /// still hold a turn in another; the decodes before it, over the same audio, then came out in that other language.
+    struct HeardDecodes: Sendable {
+        private var windows: [WindowLanguages.Heard] = []
+        private var languages: Set<String> = []
+
+        mutating func decoded(_ language: String, windows: [WindowLanguages.Heard]) {
+            self.windows = windows
+            languages.insert(language)
+        }
+
+        /// The languages to hear the lines about to print among, or nil when nothing put the decode's language in doubt.
+        mutating func confirming(as language: String) -> Set<String>? {
+            defer { languages = [language] }
+            var candidates = LanguageSwitches.doubtful(windows, decodedAs: language) ?? []
+            if !languages.subtracting([language]).isEmpty { candidates.formUnion(languages.union([language])) }
+            return candidates.count > 1 ? candidates : nil
+        }
+    }
+
+    /// A decode's lines heard for their language over its window; the window's seconds are the take's.
+    static func heard(
+        _ lines: [TranscriptionSegment],
+        in context: StreamingRealtimeLoop.ConfirmContext,
+        among candidates: Set<String>,
+        options: DecodingOptions,
+        detect: LanguageSwitches.Detect,
+        decode: @escaping LanguageSwitches.Decode
+    ) async throws -> [TranscriptionSegment] {
+        let offset = Float(context.windowStart)
+        func moved(_ line: TranscriptionSegment, by seconds: Float) -> TranscriptionSegment {
+            var line = line
+            line.start += seconds
+            line.end += seconds
+            line.words = line.words?.map { word in
+                var word = word
+                word.start += seconds
+                word.end += seconds
+                return word
+            }
+            return line
+        }
+        let heard = try await LanguageSwitches.heard(
+            lines.map { moved($0, by: -offset) }, in: context.window, decodedAs: context.language, among: candidates,
+            bounds: (context.before.map { $0 - context.windowStart }, context.after.map { $0 - context.windowStart }),
+            options: options, detect: detect, decode: decode
+        )
+        return heard.map { moved($0, by: offset) }
     }
 
     /// The sampler runs its softmax and argmax as MLTensor ops, which use the GPU unless told otherwise; iOS refuses the GPU to a locked phone.

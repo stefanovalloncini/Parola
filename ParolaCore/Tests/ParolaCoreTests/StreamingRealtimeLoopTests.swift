@@ -233,7 +233,8 @@ private func makeLoop(
     wantsConfirmedAudio: Bool = false,
     maxWindowSeconds: Double = 60,
     permissionGranted: Bool = true,
-    requestPermission: (@Sendable () async -> Bool)? = nil
+    requestPermission: (@Sendable () async -> Bool)? = nil,
+    confirming: StreamingRealtimeLoop.Confirming? = nil
 ) -> (loop: StreamingRealtimeLoop, capture: FakeCapture, script: TranscribeScript, recorder: EventRecorder) {
     let capture = FakeCapture()
     let script = TranscribeScript(responses: responses, failure: failure)
@@ -242,6 +243,10 @@ private func makeLoop(
     config.useVAD = useVAD
     config.wantsConfirmedAudio = wantsConfirmedAudio
     config.maxWindowSeconds = maxWindowSeconds
+    let transcribe: StreamingRealtimeLoop.Transcribe = { samples, options, _ in try await script.invoke(samples, options) }
+    let model: StreamingRealtimeLoop.Dependencies.Model = confirming.map { check in
+        .loading { StreamingRealtimeLoop.Decoder(options: DecodingOptions(), transcribe: transcribe, confirming: check) }
+    } ?? .ready(transcribe)
     let loop = StreamingRealtimeLoop(
         configuration: config,
         decodingOptions: DecodingOptions(),
@@ -252,7 +257,7 @@ private func makeLoop(
                 capture.install(callback)
             },
             stopCapture: { capture.markStopped() },
-            transcribe: { samples, options, _ in try await script.invoke(samples, options) },
+            model: model,
             tick: { try await Task.sleep(nanoseconds: 1_000_000) }
         ),
         onPartial: { recorder.recordPartial($0) },
@@ -426,6 +431,48 @@ struct StreamingRealtimeLoopTests {
         #expect(batch2.windowStartSeconds == 3.5)
         #expect(batch2.audioWindow.count == 5 * sampleRate)
         #expect(batch2.audioWindow.first == Float(Int(3.5 * Double(sampleRate))) / Float(10 * sampleRate))
+
+        await loop.stop()
+        _ = await runTask.outcome()
+    }
+
+    @Test("lines a check rewrites before they confirm print in its place, and the next decode starts where the decoded ones ended")
+    func checkedLinesPrintInPlace() async throws {
+        let checks = OSAllocatedUnfairLock(initialState: [StreamingRealtimeLoop.ConfirmContext]())
+        let (loop, capture, script, recorder) = makeLoop(
+            responses: [
+                [segment(0, 4, "a"), segment(4, 8, "b"), segment(8, 9, "c")],
+                [segment(4, 6, "d"), segment(6, 10, "e"), segment(10, 12, "f")],
+            ],
+            confirming: { lines, context in
+                checks.withLock { $0.append(context) }
+                return lines.map { line in
+                    var heard = line
+                    heard.text = line.text.uppercased()
+                    heard.end = line.end - 0.5
+                    return heard
+                }
+            }
+        )
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+
+        capture.pushRamp(seconds: 10)
+        let oneBatchRecorded = await eventually { recorder.batches.count == 1 }
+        #expect(oneBatchRecorded)
+        #expect(recorder.batches.first?.segments.map(\.text) == ["A"])
+        let first = try #require(checks.withLock { $0.first })
+        #expect(first.language == "en" && first.windowStart == 0 && first.before == 0 && first.after == 4)
+        #expect(first.window.count == 10 * sampleRate)
+
+        capture.push(seconds: 6, value: 0.5)
+        let scriptCalledTwice = await eventually { await script.callCount == 2 }
+        #expect(scriptCalledTwice)
+        #expect(await script.calls.last?.clip == [2])
+        let twoBatchesRecorded = await eventually { recorder.batches.count == 2 }
+        #expect(twoBatchesRecorded)
+        #expect(recorder.batches.last?.segments.map(\.text) == ["D"])
 
         await loop.stop()
         _ = await runTask.outcome()

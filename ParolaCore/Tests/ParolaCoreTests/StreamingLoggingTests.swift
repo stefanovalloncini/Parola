@@ -394,7 +394,7 @@ struct StreamingLoggingTests {
         #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 7)
     }
 
-    @Test("the realtime loop logs the three run outcomes, a cut model-load buffer, a model it gave up on, and nothing per-iteration")
+    @Test("the realtime loop logs the three run outcomes, a cut model-load buffer, a model it gave up on, a failed line check, and nothing per-iteration")
     func loopSites() throws {
         let source = try streamingSource("StreamingRealtimeLoop")
         expectCalls([
@@ -403,8 +403,9 @@ struct StreamingLoggingTests {
             #"ParolaLog.error( .streaming, "streaming iteration failed", [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]"#,
             #"ParolaLog.notice( .streaming, "the model load outlasted the audio buffer, so its oldest audio was dropped", [.audioSeconds: .seconds(Double(dropped) / Double(config.sampleRate))]"#,
             #"ParolaLog.notice( .streaming, "a stopped take gave up waiting for its model", [.elapsed: .duration(config.maxModelWaitOnStop)]"#,
+            #"ParolaLog.error(.streaming, "checking lines before they print failed", [.error: .error(error)])"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 5)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 6)
     }
 
     @Test("the model cache reports a swallowed load failure, each unload and a stray lease with the model and nothing else")
