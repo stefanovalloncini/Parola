@@ -69,7 +69,7 @@ struct LanguageSwitchesTests {
     func translatedShortTurnComesBack() async throws {
         let engine = MeetingEngine()
         let out = try await LanguageSwitches.redecoded(
-            meetingLines, in: clock(seconds: 50), pinned: "en", windows: meetingWindows, options: options,
+            meetingLines, in: clock(seconds: 50), pinned: "en", windows: meetingWindows, speaks: ["en", "it"], options: options,
             detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
         )
         #expect(out.map(\.text) == [
@@ -213,7 +213,7 @@ struct LiveLanguageSwitchesTests {
     func earlierDecodesInAnotherLanguageCount() {
         // cs-it-en live at 69.5 s: four decodes in Italian, then a sure English one that confirmed the Italian turn translated.
         let sure = [WindowLanguages.Heard(text: " Something's been taken out of my portmanteau. To enjoy the best views", probabilities: ["en": 0.97])]
-        var heard = StreamingTranscriptionSession.HeardDecodes()
+        var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
         heard.decoded("it", windows: [])
         heard.decoded("it", windows: [])
         heard.decoded("en", windows: sure)
@@ -222,18 +222,30 @@ struct LiveLanguageSwitchesTests {
         #expect(heard.confirming(as: "en") == nil)
     }
 
+    @Test("with no text to show a turn, a line is only taken for a language the person reads")
+    func onlyTheirLanguagesWithoutText() {
+        // aug/en-ls-1.cafe, pinned to English: cafe noise heard as Arabic, and the line at 154 s came out in Arabic.
+        let noisy = WindowLanguages.Heard(text: " Then he kissed the eunuch's head and spake him fair till he went away.", probabilities: ["en": 0.55, "ar": 0.3, "it": 0.05])
+        #expect(LanguageSwitches.doubtful([noisy], decodedAs: "en", speaks: ["en", "it"]) == ["en", "it"])
+        #expect(LanguageSwitches.doubtful([noisy], decodedAs: "en", speaks: ["en"]) == nil)
+        var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
+        heard.decoded("ar", windows: [])
+        heard.decoded("en", windows: [])
+        #expect(heard.confirming(as: "en") == nil)
+    }
+
     @Test("only a window heard as another language, or unsure of its own, has its lines heard, among the languages it gave a share")
     func onlyDoubtfulWindowsAreHeard() {
         // The rig meeting with tiny, pinned to English: the window over the Me track's Italian turn, and a clean one.
         let overItalian = WindowLanguages.Heard(text: " It's a private coming chadais.", probabilities: ["en": 0.65, "it": 0.27, "es": 0.05, "pt": 0.01])
         let clean = WindowLanguages.Heard(text: " Finally, the office move.", probabilities: ["en": 0.99, "it": 0.004])
-        #expect(LanguageSwitches.doubtful([clean], decodedAs: "en") == nil)
-        #expect(LanguageSwitches.doubtful([clean, overItalian], decodedAs: "en") == ["en", "it", "es"])
+        #expect(LanguageSwitches.doubtful([clean], decodedAs: "en", speaks: ["en", "it", "es"]) == nil)
+        #expect(LanguageSwitches.doubtful([clean, overItalian], decodedAs: "en", speaks: ["en", "it", "es"]) == ["en", "it", "es"])
         let heardAsItalian = WindowLanguages.Heard(text: " On hiring, we still need more engineers", probabilities: ["it": 0.96, "en": 0.03])
-        #expect(LanguageSwitches.doubtful([heardAsItalian], decodedAs: "en") == ["en", "it"])
+        #expect(LanguageSwitches.doubtful([heardAsItalian], decodedAs: "en", speaks: ["en", "it", "es"]) == ["en", "it"])
         // it-fl-2 pinned to Italian: a pause Whisper wrote as a sign-off.
         let pause = WindowLanguages.Heard(text: " Grazie.", probabilities: ["en": 0.21, "it": 0.2, "nn": 0.1])
-        #expect(LanguageSwitches.doubtful([pause], decodedAs: "it") == nil)
+        #expect(LanguageSwitches.doubtful([pause], decodedAs: "it", speaks: ["en", "it", "es"]) == nil)
     }
 }
 

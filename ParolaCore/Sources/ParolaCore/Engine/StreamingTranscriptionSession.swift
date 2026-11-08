@@ -439,6 +439,12 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     struct HeardDecodes: Sendable {
         private var windows: [WindowLanguages.Heard] = []
         private var languages: Set<String> = []
+        /// A decode can come out in a language nobody speaks over noise; only these are heard for.
+        private let speaks: Set<String>
+
+        init(speaks: Set<String> = LanguageSwitches.spokenLanguages) {
+            self.speaks = speaks
+        }
 
         mutating func decoded(_ language: String, windows: [WindowLanguages.Heard]) {
             self.windows = windows
@@ -448,8 +454,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         /// The languages to hear the lines about to print among, or nil when nothing put the decode's language in doubt.
         mutating func confirming(as language: String) -> Set<String>? {
             defer { languages = [language] }
-            var candidates = LanguageSwitches.doubtful(windows, decodedAs: language) ?? []
-            if !languages.subtracting([language]).isEmpty { candidates.formUnion(languages.union([language])) }
+            var candidates = LanguageSwitches.doubtful(windows, decodedAs: language, speaks: speaks) ?? []
+            let others = languages.intersection(speaks).subtracting([language])
+            if !others.isEmpty { candidates.formUnion(others.union([language])) }
             return candidates.count > 1 ? candidates : nil
         }
     }

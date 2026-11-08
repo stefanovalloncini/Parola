@@ -24,6 +24,11 @@ enum LanguageSwitches {
     /// A language a doubtful window gave this much is one its lines are heard for.
     static let windowRunnerUp = 0.03
     static let minimumWindowWords = 3
+    /// The languages the person reads, from macOS's preferred languages. A turn with nothing in its text to show its
+    /// language is only taken for one of these: over noise Whisper hears languages nobody speaks (cafe noise as Arabic).
+    static let spokenLanguages: Set<String> = Set(
+        Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+    )
     /// How far a stretch decoded again reaches into the pause either side of it.
     static let pauseReach = 1.0
     /// One decode window, so a stretch decoded again keeps its own context.
@@ -35,6 +40,7 @@ enum LanguageSwitches {
         in samples: [Float],
         pinned: String,
         windows: [WindowLanguages.Heard] = [],
+        speaks: Set<String> = spokenLanguages,
         options: DecodingOptions,
         sampleRate: Int = WhisperKit.sampleRate,
         detect: Detect,
@@ -44,8 +50,8 @@ enum LanguageSwitches {
         let others = Set(readAs.compactMap { $0 }).subtracting([pinned])
         guard !others.isEmpty else {
             return try await heardInWindows(
-                segments, in: samples, pinned: pinned, windows: windows, options: options, sampleRate: sampleRate,
-                detect: detect, decode: decode
+                segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
+                sampleRate: sampleRate, detect: detect, decode: decode
             )
         }
         let candidates = others.union([pinned])
@@ -60,8 +66,8 @@ enum LanguageSwitches {
                 [.count: .int(heard.count(where: { $0 != nil }))]
             )
             return try await heardInWindows(
-                segments, in: samples, pinned: pinned, windows: windows, options: options, sampleRate: sampleRate,
-                detect: detect, decode: decode
+                segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
+                sampleRate: sampleRate, detect: detect, decode: decode
             )
         }
         for index in segments.indices where heard[index] == nil {
@@ -85,17 +91,18 @@ enum LanguageSwitches {
         in samples: [Float],
         pinned: String,
         windows: [WindowLanguages.Heard],
+        speaks: Set<String>,
         options: DecodingOptions,
         sampleRate: Int,
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
-        guard doubtful(windows, decodedAs: pinned) != nil else { return segments }
+        guard doubtful(windows, decodedAs: pinned, speaks: speaks) != nil else { return segments }
         var heard: [String?] = Array(repeating: nil, count: segments.count)
         for index in segments.indices {
             let text = segments[index].text.trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }),
-                  let candidates = doubtful([window], decodedAs: pinned) else { continue }
+                  let candidates = doubtful([window], decodedAs: pinned, speaks: speaks) else { continue }
             heard[index] = try await language(
                 of: segments[index], in: samples, among: candidates, certainty: switchCertainty, sampleRate: sampleRate, detect: detect
             )
@@ -118,10 +125,14 @@ enum LanguageSwitches {
         return window.language != pinned || (window.probabilities[pinned] ?? 0) < windowCertainty
     }
 
-    /// The languages to hear lines among when windows decoded as `decodedAs` leave it in doubt; nil when none does.
-    static func doubtful(_ windows: [WindowLanguages.Heard], decodedAs: String) -> Set<String>? {
+    /// The languages to hear lines among when windows decoded as `decodedAs` leave it in doubt, of those the person
+    /// `speaks`; nil when none does.
+    static func doubtful(
+        _ windows: [WindowLanguages.Heard], decodedAs: String, speaks: Set<String> = spokenLanguages
+    ) -> Set<String>? {
         let languages = windows.filter { doubts($0, pinned: decodedAs) }
             .flatMap { $0.probabilities.filter { $0.value >= windowRunnerUp }.keys }
+            .filter(speaks.contains)
         let candidates = Set(languages).union([decodedAs])
         return candidates.count > 1 ? candidates : nil
     }
