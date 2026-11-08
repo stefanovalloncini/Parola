@@ -11,6 +11,7 @@ actor ParakeetTranscriber: Transcriber {
     private let modelStore: ModelStore
     private var loadedModel: String?
     private var manager: AsrManager?
+    private var workers: [AsrManager] = []
     private let signposter = OSSignposter(subsystem: "app.parola.core", category: "engine.parakeet")
 
     init(modelStore: ModelStore) {
@@ -58,6 +59,7 @@ actor ParakeetTranscriber: Transcriber {
 
         // A switch lets the old model go first, so the two are never resident together.
         manager = nil
+        workers = []
         loadedModel = nil
 
         let models = try await Self.loadModels(for: model, in: modelStore)
@@ -65,6 +67,7 @@ actor ParakeetTranscriber: Transcriber {
             let asr = AsrManager(config: .default)
             try await asr.loadModels(models)
             self.manager = asr
+            self.workers = [asr] + (1..<Self.parallelDecodes).map { _ in AsrManager(config: .default, models: models) }
             self.loadedModel = model
         } catch {
             throw Self.loadFailure(error, model: model)
@@ -112,18 +115,21 @@ actor ParakeetTranscriber: Transcriber {
         defer { signposter.endInterval("transcribe", interval) }
 
         handlers.onStage?(.preparingAudio)
-        var decoderState = TdtDecoderState.make()
-        let progress = await Self.forwardProgress(of: asr, url: url, to: handlers.onProgress)
-        defer { progress?.cancel() }
-        // FluidAudio decodes and infers inside one opaque call, so the run counts as transcribing from here.
-        handlers.onStage?(.transcribing)
         let result: ASRResult
         let startedAt = ContinuousClock.now
         do {
-            result = try await asr.transcribe(
-                url, decoderState: &decoderState, language: Self.scriptHint(for: options.language)
+            let audio = try AudioSourceFactory().makeDiskBackedSource(
+                from: url, targetSampleRate: ParakeetWindows.sampleRate
+            ).source
+            defer { audio.cleanup() }
+            let levels = try Self.levels(of: audio)
+            handlers.onStage?(.transcribing)
+            result = try await Self.recognize(
+                audio, levels: levels, on: workers.isEmpty ? [asr] : workers,
+                language: Self.scriptHint(for: options.language), onProgress: handlers.onProgress
             )
         } catch {
+            if isCancellation(error) { throw CancellationError() }
             var fields: [LogField: LogValue] = [
                 .model: .safe(ModelToken(modelName)),
                 .elapsed: .duration(startedAt.duration(to: .now)),
@@ -148,52 +154,77 @@ actor ParakeetTranscriber: Transcriber {
         )
     }
 
+    static let parallelDecodes = 4
+    private static let levelBlockSamples = ParakeetWindows.frameSamples * 500
+
+    static func levels(of source: some AudioSampleSource) throws -> [Float] {
+        var meter = ParakeetWindows.LevelMeter()
+        var block = [Float](repeating: 0, count: levelBlockSamples)
+        var offset = 0
+        while offset < source.sampleCount {
+            let count = min(levelBlockSamples, source.sampleCount - offset)
+            try block.withUnsafeMutableBufferPointer { buffer in
+                try source.copySamples(into: buffer.baseAddress!, offset: offset, count: count)
+                meter.add(UnsafeBufferPointer(rebasing: buffer[..<count]))
+            }
+            offset += count
+        }
+        return meter.finish()
+    }
+
+    /// Decodes `source` window by window (see `ParakeetWindows`) across `workers`, one window per worker at a time.
+    static func recognize(
+        _ source: some AudioSampleSource,
+        levels: [Float],
+        on workers: [AsrManager],
+        language: Language?,
+        onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> ASRResult {
+        let startedAt = Date()
+        let tokens = try await ParakeetWindows.decode(
+            sampleCount: source.sampleCount,
+            levels: levels,
+            workers: workers.count,
+            read: { start, count in
+                var samples = [Float](repeating: 0, count: count)
+                try samples.withUnsafeMutableBufferPointer { buffer in
+                    try source.copySamples(into: buffer.baseAddress!, offset: start, count: count)
+                }
+                return samples
+            },
+            decode: { worker, samples in
+                var state = TdtDecoderState.make()
+                return try await workers[worker].transcribe(samples, decoderState: &state, language: language).tokenTimings ?? []
+            },
+            onProgress: onProgress
+        )
+        return ASRResult(
+            text: tokens.map(\.token).joined().trimmingCharacters(in: .whitespaces),
+            confidence: tokens.isEmpty ? 0 : tokens.reduce(0) { $0 + $1.confidence } / Float(tokens.count),
+            duration: Double(source.sampleCount) / Double(ParakeetWindows.sampleRate),
+            processingTime: Date().timeIntervalSince(startedAt),
+            tokenTimings: tokens
+        )
+    }
+
+    static func recognize(_ samples: [Float], on asr: AsrManager, language: Language?) async throws -> ASRResult {
+        try await recognize(
+            ArrayAudioSampleSource(samples: samples), levels: ParakeetWindows.levels(of: samples), on: [asr],
+            language: language
+        )
+    }
+
     /// FluidAudio 0.14.8–0.15.5 blocklists English tokens for every non-English Latin hint (FluidInference/FluidAudio#840); .english keeps the Latin filter without it.
     nonisolated static func scriptHint(for language: String?) -> Language? {
         guard let hint = language.flatMap({ Language(rawValue: $0.lowercased()) }) else { return nil }
         return hint.script == .latin && hint != .french ? .english : hint
     }
 
-    /// FluidAudio closes its progress session only past `maxModelSamples`; a subscriber cancelled on a shorter run strands it.
-    nonisolated static func reportsProgress(forSeconds seconds: Double, config: ASRConfig = .default) -> Bool {
-        let margin = Double(config.sampleRate)
-        return seconds * Double(config.sampleRate) > Double(ASRConstants.maxModelSamples) + margin
-    }
-
-    /// Seconds into the file, the unit `TranscribeHandlers.onProgress` takes.
-    nonisolated static func progressSeconds(fraction: Double, duration: Double) -> Double {
-        min(max(fraction, 0), 1) * duration
-    }
-
-    private static func forwardProgress(
-        of asr: AsrManager,
-        url: URL,
-        to onProgress: (@Sendable (Double) -> Void)?
-    ) async -> Task<Void, Never>? {
-        guard let onProgress else { return nil }
-        let read = await BoundedFileRead.run(deadline: FileReadDeadline.header) {
-            FileAudioSource(url: url).synchronousDuration()
-        }
-        guard case .done(let measured) = read, let duration = measured, reportsProgress(forSeconds: duration) else {
-            return nil
-        }
-        let fractions = await asr.transcriptionProgressStream
-        return Task {
-            do {
-                for try await fraction in fractions {
-                    if Task.isCancelled { return }
-                    onProgress(progressSeconds(fraction: fraction, duration: duration))
-                }
-            } catch {
-                return
-            }
-        }
-    }
-
     func unload() async {
         let interval = signposter.beginInterval("unload")
         defer { signposter.endInterval("unload", interval) }
         manager = nil
+        workers = []
         loadedModel = nil
     }
 
@@ -286,8 +317,8 @@ actor ParakeetTranscriber: Transcriber {
     static let sentenceEnders: Set<Character> = [".", "?", "!", "…"]
 
     /// Group token timings into segments. Splits on silence gaps over `segmentGapThreshold`
-    /// seconds or when a run reaches `maxTokensPerSegment`. Falls back to a single segment
-    /// containing the full text.
+    /// seconds or at the first word start once a run reaches `maxTokensPerSegment`. Falls back to
+    /// a single segment containing the full text.
     static func makeSegments(
         from result: ASRResult, includeWords: Bool, splitting: SegmentSplitting = .batch
     ) -> [TranscriptSegment] {
@@ -335,7 +366,8 @@ actor ParakeetTranscriber: Transcriber {
             if let first = currentTokens.first {
                 let gap = timing.startTime - lastEnd
                 let overSpan = splitting.cuts(before: timing, after: first, gap: gap)
-                if gap > segmentGapThreshold || currentTokens.count >= maxTokensPerSegment || overSpan {
+                let full = currentTokens.count >= maxTokensPerSegment && timing.startsWord
+                if gap > segmentGapThreshold || full || overSpan {
                     flush()
                 }
             }

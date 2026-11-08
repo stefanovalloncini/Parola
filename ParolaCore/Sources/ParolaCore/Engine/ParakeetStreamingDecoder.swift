@@ -2,7 +2,7 @@ import Foundation
 @preconcurrency import FluidAudio
 @preconcurrency import WhisperKit
 
-/// Live captions and dictation on Parakeet: each decode re-reads the loop's unconfirmed window in one encoder pass. Dictation decodes the whole window, since it can't let the start of a take go; FluidAudio chunks past 15 s.
+/// Live captions and dictation on Parakeet: each decode re-reads the loop's unconfirmed window, cut at its pauses by `ParakeetWindows`. Dictation decodes the whole window, since it can't let the start of a take go.
 enum ParakeetStreamingDecoder {
     typealias Recognize = @Sendable ([Float]) async throws -> ASRResult
 
@@ -30,8 +30,7 @@ enum ParakeetStreamingDecoder {
         return decoder(options: options, clampsToModelWindow: clampsToModelWindow) { samples in
             // The decoder holds the lease too, so a session dropped mid-take can't let the models unload under a decode.
             defer { withExtendedLifetime(lease) {} }
-            var state = TdtDecoderState.make()
-            return try await asr.transcribe(samples, decoderState: &state, language: hint)
+            return try await ParakeetTranscriber.recognize(samples, on: asr, language: hint)
         }
     }
 
