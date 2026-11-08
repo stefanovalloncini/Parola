@@ -51,6 +51,32 @@ struct RecordingFailureMessageTests {
         ) == .systemAudioRecording)
     }
 
+    @Test("a declined ScreenCaptureKit start offers the pane even with Screen Recording reading as granted; a tap that failed with System Audio Recording granted asks for no pane")
+    func staleGrantAndHardwareFailures() {
+        let declined = ParolaError.captureUnavailable(FixedFailureText.systemAudioNotAllowed)
+        #expect(AppModel.missingPermission(for: declined, source: .systemAudio, screenRecordingGranted: true) == .screenRecording)
+        let tap = ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
+        #expect(AppModel.missingPermission(
+            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioGranted: true
+        ) == nil)
+        #expect(AppModel.recordingFailureMessage(
+            for: tap, source: .systemAudio, screenRecordingGranted: true, hasCaptureTargets: true, systemAudioGranted: true
+        ) == "Parola couldn't start recording that app's audio. Try again.")
+    }
+
+    @Test("a model download that failed offline or on a full disk names the model and says so, with no error dump")
+    func downloadFailuresNameTheModel() {
+        let offline = ModelDownloadFailure.wrapping(URLError(.notConnectedToInternet), model: "openai_whisper-large-v3-v20240930")
+        let message = AppModel.transcriptionFailureMessage(for: offline)
+        #expect(message.hasPrefix("Parola couldn't download Whisper Large v3 Turbo because the network isn't reachable."))
+        #expect(AppModel.offlineMessage(for: offline) == message)
+        #expect(AppModel.offlineMessage(for: URLError(.networkConnectionLost)) != nil)
+        let full = FailureText.message(for: ModelDownloadFailure.wrapping(CocoaError(.fileWriteOutOfSpace), model: "nvidia_parakeet-tdt-0.6b-v2"))
+        #expect(full.hasPrefix("Parola couldn't download Parakeet TDT 0.6B v2 because the disk is full."))
+        #expect(FailureText.reason(ParolaError.modelDownloadFailed("openai_whisper-tiny", underlying: FixedFailureText.downloadOffline).description)
+            == AppModel.offlineMessage(for: ParolaError.modelDownloadFailed("openai_whisper-tiny", underlying: FixedFailureText.downloadOffline)))
+    }
+
     @Test("the 20s system-audio consent timeout asks for System Audio Recording")
     func consentTimeoutAsksForSystemAudioRecording() {
         let message = AppModel.recordingFailureMessage(for: SystemAudioDidNotStart(), source: .systemAudio, screenRecordingGranted: false)

@@ -234,7 +234,7 @@ actor ParakeetTranscriber: Transcriber {
                 .models, "parakeet download failed for \(ModelToken(model))",
                 [.error: .error(error)]
             )
-            throw ParolaError.modelDownloadFailed(model, underlying: String(describing: error))
+            throw ModelDownloadFailure.wrapping(error, model: model)
         }
     }
 

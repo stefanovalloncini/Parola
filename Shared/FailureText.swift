@@ -20,10 +20,10 @@ enum FailureText {
         case let error as DeliveryError: return delivery(error, bundle: bundle)
         case let error as DeliveryPayloadError: return payload(error, bundle: bundle)
         case let error as CaptureInterrupted:
-            return String(
-                localized: "The recording stopped saving partway (\(reason(error.reason, bundle: bundle))). What was saved is kept at \(error.url.path).",
-                bundle: bundle
-            )
+            if error.reason == FixedFailureText.recordingDiskFull {
+                return String(localized: "The recording stopped saving partway because the disk is full. What was saved is kept.", bundle: bundle)
+            }
+            return String(localized: "The recording stopped saving partway. What was saved is kept.", bundle: bundle)
         case let error as CloudLLMError: return cloud(error, bundle: bundle)
         case let error as LanguageModelFactory.Failure:
             switch error {
@@ -94,7 +94,7 @@ enum FailureText {
         case .featureDisabled(let feature):
             return String(localized: "\(featureName(feature, bundle: bundle)) is disabled in this deployment.", bundle: bundle)
         case .modelDownloadFailed(let name, let underlying):
-            return String(localized: "Failed to download model \(name): \(underlying)", bundle: bundle)
+            return modelDownload(name, underlying: underlying, bundle: bundle)
         case .notEnoughDiskSpace(let model, let neededBytes, let freeBytes, let volume):
             let spare = ModelStore.spareDiskBytes
             let sizes = String(
@@ -124,6 +124,9 @@ enum FailureText {
         case .unsupportedAudioFormat(let detail):
             return String(localized: "Unsupported audio format: \(detail)", bundle: bundle)
         case .captureUnavailable(let text):
+            if text == FixedFailureText.systemAudioDidNotStart || text == FixedFailureText.appAudioDidNotStart {
+                return reason(text, bundle: bundle)
+            }
             return String(localized: "Audio capture unavailable: \(reason(text, bundle: bundle))", bundle: bundle)
         case .linkDownloadFailed(let failure):
             #if os(macOS)
@@ -138,6 +141,36 @@ enum FailureText {
         case .engineNotRegistered:
             return String(localized: "This speech engine isn't available in this build.", bundle: bundle)
         }
+    }
+
+    /// The one wording for a model download that stopped: the model's name, what went wrong when it is known, and that a retry resumes.
+    private nonisolated static func modelDownload(_ name: String, underlying: String, bundle: Bundle) -> String {
+        let model = modelDisplayName(name)
+        switch underlying {
+        case FixedFailureText.downloadOffline:
+            return offlineDownload(model: model, bundle: bundle)
+        case FixedFailureText.downloadDiskFull:
+            #if os(macOS)
+            return String(localized: "Parola couldn't download \(model) because the disk is full. Free up some space or choose another models folder, then try again. The download picks up where it stopped.", bundle: bundle)
+            #else
+            return String(localized: "Parola couldn't download \(model) because the device is full. Free up some space, then try again. The download picks up where it stopped.", bundle: bundle)
+            #endif
+        default:
+            let lead = String(localized: "Parola couldn't download \(model).", bundle: bundle)
+            if let fixed = fixedReason(underlying, bundle: bundle) { return lead + " " + fixed }
+            return lead + " " + String(localized: "Try again. The download picks up where it stopped.", bundle: bundle)
+        }
+    }
+
+    nonisolated static func offlineDownload(model: String, bundle: Bundle = .main) -> String {
+        String(localized: "Parola couldn't download \(model) because the network isn't reachable. Connect to the internet and try again. The download picks up where it stopped, and after that transcription runs offline.", bundle: bundle)
+    }
+
+    /// Downloaders name a model by its catalog id, its folder in the repo or its install directory.
+    nonisolated static func modelDisplayName(_ name: String) -> String {
+        ModelCatalog.all.first {
+            $0.id == name || $0.downloadSource.subpath == name || $0.downloadSource.installDirectory == name
+        }?.displayName ?? name
     }
 
     private nonisolated static func featureName(_ feature: ParolaFeature, bundle: Bundle) -> String {
@@ -321,6 +354,10 @@ enum FailureText {
             return String(localized: "The microphone stopped; what you said before it was inserted.", bundle: bundle)
         case FixedFailureText.dictationStoppedInserted:
             return String(localized: "Dictation stopped early; what you said before it was inserted.", bundle: bundle)
+        case FixedFailureText.systemAudioDidNotStart:
+            return String(localized: "Parola couldn't start recording your Mac's audio. Try again.", bundle: bundle)
+        case FixedFailureText.appAudioDidNotStart:
+            return String(localized: "Parola couldn't start recording that app's audio. Try again.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
             return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:
@@ -366,6 +403,11 @@ enum FailureText {
         }
         if text.hasPrefix("Failed to delete "), let colon = text.range(of: ": ") {
             return reason(String(text[colon.upperBound...]), bundle: bundle)
+        }
+        let download = "Failed to download model "
+        if text.hasPrefix(download), let colon = text.range(of: ": ") {
+            let name = String(text[text.index(text.startIndex, offsetBy: download.count)..<colon.lowerBound])
+            return modelDownload(name, underlying: String(text[colon.upperBound...]), bundle: bundle)
         }
         let capture = "Audio capture unavailable: "
         if text.hasPrefix(capture) {

@@ -719,7 +719,7 @@ public final class ModelStore: Sendable {
                     .error: .error(error),
                 ]
             )
-            throw ParolaError.modelDownloadFailed(source.huggingFaceRepo, underlying: String(describing: error))
+            throw ModelDownloadFailure.wrapping(error, model: variant)
         }
     }
 

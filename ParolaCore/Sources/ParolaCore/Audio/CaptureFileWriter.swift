@@ -99,7 +99,7 @@ final class CaptureFileWriter: @unchecked Sendable {
                 "capture write failed, take latched",
                 [.error: .error(error), .count: .int(droppedChunks)]
             )
-            fail("could not write the recording to disk (\(error.localizedDescription))")
+            fail(ModelDownloadFailure.isDiskFull(error) ? FixedFailureText.recordingDiskFull : FixedFailureText.recordingNotWritten)
         }
     }
 

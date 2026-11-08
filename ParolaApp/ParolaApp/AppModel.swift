@@ -4203,15 +4203,15 @@ final class AppModel {
 
     /// Model downloads are the only network dependency, so name them when the network is the problem.
     nonisolated static func offlineMessage(for error: Error, bundle: Bundle = .main) -> String? {
-        let code = (error as NSError).code
-        let domain = (error as NSError).domain
-        guard domain == NSURLErrorDomain,
-              [NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost,
-               NSURLErrorCannotConnectToHost, NSURLErrorTimedOut].contains(code) else { return nil }
-        return String(
-            localized: "Parola needs to download the speech model, and the network isn't reachable. Connect to the internet and try again — after that, transcription runs fully offline.",
-            bundle: bundle
-        )
+        switch error {
+        case ParolaError.modelDownloadFailed(_, let underlying):
+            return underlying == FixedFailureText.downloadOffline ? FailureText.message(for: error, bundle: bundle) : nil
+        case is ParolaError:
+            return nil
+        default:
+            guard ModelDownloadFailure.reason(for: error) == FixedFailureText.downloadOffline else { return nil }
+            return FailureText.offlineDownload(model: String(localized: "the speech model", bundle: bundle), bundle: bundle)
+        }
     }
 
     nonisolated static func downloadFailureMessage(for error: Error, bundle: Bundle = .main) -> String {
@@ -4236,10 +4236,12 @@ final class AppModel {
         source: RecordSource,
         screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess(),
         hasCaptureTargets: Bool = false,
+        systemAudioGranted: Bool = false,
         bundle: Bundle = .main
     ) -> String {
         switch missingPermission(
-            for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets
+            for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
+            systemAudioGranted: systemAudioGranted
         ) {
         case .screenRecording:
             return String(
@@ -4260,14 +4262,18 @@ final class AppModel {
         return mainWindow.isOnActiveSpace && mainWindow.occlusionState.contains(.visible)
     }
 
+    /// A capture that failed with its permission granted is a start that didn't come up, not one to send to System Settings.
     nonisolated static func missingPermission(
-        for error: Error, source: RecordSource, screenRecordingGranted: Bool, hasCaptureTargets: Bool = false
+        for error: Error, source: RecordSource, screenRecordingGranted: Bool, hasCaptureTargets: Bool = false,
+        systemAudioGranted: Bool = false
     ) -> RecordingSession.Permission? {
         if error is MicrophoneUnavailable { return .microphone }
         guard source == .systemAudio else { return nil }
         if error is SystemAudioDidNotStart { return .systemAudioRecording }
-        guard case ParolaError.captureUnavailable = error else { return nil }
-        if hasCaptureTargets { return .systemAudioRecording }
+        guard case ParolaError.captureUnavailable(let text) = error else { return nil }
+        if text == FixedFailureText.systemAudioNotAllowed { return .screenRecording }
+        if text == FixedFailureText.appAudioNotAllowed { return .systemAudioRecording }
+        if hasCaptureTargets { return systemAudioGranted ? nil : .systemAudioRecording }
         return screenRecordingGranted ? nil : .screenRecording
     }
 
@@ -4816,11 +4822,15 @@ final class AppModel {
                 activeTake = nil
                 let screenRecordingGranted = screenRecordingCheck()
                 let hasCaptureTargets = tapsApps
-                let message = Self.recordingFailureMessage(
-                    for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets
+                let systemAudioGranted = capturePermissions.systemAudioGranted
+                let quitApp = hasCaptureTargets ? appThatQuit(take) : nil
+                let message = quitApp.map { MacAudioEnd.appQuit($0).beforeSoundMessage() } ?? Self.recordingFailureMessage(
+                    for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
+                    systemAudioGranted: systemAudioGranted
                 )
-                let permission = Self.missingPermission(
-                    for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets
+                let permission = quitApp != nil ? nil : Self.missingPermission(
+                    for: error, source: source, screenRecordingGranted: screenRecordingGranted, hasCaptureTargets: hasCaptureTargets,
+                    systemAudioGranted: systemAudioGranted
                 )
                 reportTakeFailure(
                     message, take: take.id, permission: permission,

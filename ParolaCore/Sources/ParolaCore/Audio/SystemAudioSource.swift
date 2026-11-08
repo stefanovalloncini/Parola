@@ -59,11 +59,13 @@ public actor SystemAudioSource: LiveAudioSource {
                 .audioCapture, "screencapturekit unavailable, screen recording granted \(CGPreflightScreenCaptureAccess())",
                 [.error: .error(error)]
             )
-            throw ParolaError.captureUnavailable("ScreenCaptureKit unavailable: \(error.localizedDescription)")
+            throw ParolaError.captureUnavailable(
+                Self.startFailureReason(for: error, screenRecordingGranted: CGPreflightScreenCaptureAccess())
+            )
         }
         guard let display = content.displays.first else {
             ParolaLog.error(.audioCapture, "no display available for system audio")
-            throw ParolaError.captureUnavailable("no display available for system audio capture")
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
 
         let filter = SCContentFilter(display: display, excludingWindows: [])
@@ -80,10 +82,10 @@ public actor SystemAudioSource: LiveAudioSource {
             standardFormatWithSampleRate: 48_000,
             channels: 2
         ) else {
-            throw ParolaError.captureUnavailable("could not build source audio format")
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
         guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
-            throw ParolaError.captureUnavailable("could not create audio converter")
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
         }
         let writer: CaptureFileWriter
         if let sink {
@@ -119,7 +121,10 @@ public actor SystemAudioSource: LiveAudioSource {
             )
             try? await stream.stopCapture()
             removeScratchFile()
-            throw error
+            if error is CancellationError { throw error }
+            throw ParolaError.captureUnavailable(
+                Self.startFailureReason(for: error, screenRecordingGranted: CGPreflightScreenCaptureAccess())
+            )
         }
         guard !stopping else {
             try? await stream.stopCapture()
@@ -127,6 +132,13 @@ public actor SystemAudioSource: LiveAudioSource {
         }
         self.stream = stream
         self.handler = handler
+    }
+
+    /// A refusal, or any failure while Screen Recording reads as off, asks for the permission; with it on, a refusal is a grant
+    /// macOS no longer honours, which the same sentence covers. Anything else is a start that didn't come up.
+    static func startFailureReason(for error: any Error, screenRecordingGranted: Bool) -> String {
+        let declined = (error as NSError).domain == SCStreamErrorDomain && (error as NSError).code == SCStreamError.Code.userDeclined.rawValue
+        return declined || !screenRecordingGranted ? FixedFailureText.systemAudioNotAllowed : FixedFailureText.systemAudioDidNotStart
     }
 
     public func prepare() async throws -> URL {

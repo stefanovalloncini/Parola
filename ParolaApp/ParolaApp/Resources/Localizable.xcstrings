@@ -9420,17 +9420,6 @@
         }
       }
     },
-    "Failed to download model %@: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossibile scaricare il modello %@: %@"
-          }
-        }
-      }
-    },
     "Faster": {
       "extractionState": "manual",
       "localizations": {
@@ -21099,17 +21088,6 @@
         }
       }
     },
-    "The recording stopped saving partway (%@). What was saved is kept at %@.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il salvataggio della registrazione si è interrotto (%@). La parte già salvata si trova in %@."
-          }
-        }
-      }
-    },
     "The recording stopped saving to disk partway, so its audio ends early.": {
       "extractionState": "manual",
       "localizations": {
@@ -29939,6 +29917,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "La dettatura non è partita"
+          }
+        }
+      }
+    },
+    "The recording stopped saving partway because the disk is full. What was saved is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della registrazione si è interrotto perché il disco è pieno. La parte già salvata resta."
+          }
+        }
+      }
+    },
+    "The recording stopped saving partway. What was saved is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della registrazione si è interrotto. La parte già salvata resta."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the disk is full. Free up some space or choose another models folder, then try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché il disco è pieno. Libera spazio o scegli un'altra cartella per i modelli, poi riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the device is full. Free up some space, then try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché il dispositivo è pieno. Libera spazio, poi riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@."
+          }
+        }
+      }
+    },
+    "Try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the network isn't reachable. Connect to the internet and try again. The download picks up where it stopped, and after that transcription runs offline.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché la rete non è raggiungibile. Connettiti a internet e riprova. Il download riprende da dove si era fermato, e dopo la trascrizione funziona offline."
+          }
+        }
+      }
+    },
+    "the speech model": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "il modello vocale"
+          }
+        }
+      }
+    },
+    "Parola couldn't start recording your Mac's audio. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita ad avviare la registrazione dell'audio del Mac. Riprova."
+          }
+        }
+      }
+    },
+    "Parola couldn't start recording that app's audio. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita ad avviare la registrazione dell'audio di quell'app. Riprova."
           }
         }
       }

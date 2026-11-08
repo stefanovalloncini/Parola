@@ -79,7 +79,7 @@ actor WhisperKitTranscriber: Transcriber {
                 .models, "whisperkit download failed for \(ModelToken(variant))",
                 [.error: .error(error)]
             )
-            throw ParolaError.modelDownloadFailed(variant, underlying: String(describing: error))
+            throw ModelDownloadFailure.wrapping(error, model: variant)
         }
     }
 

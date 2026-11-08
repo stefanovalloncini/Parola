@@ -812,6 +812,13 @@ extension AppModel {
         { [weak self] in Task { @MainActor in self?.macCaptureEnded(take: takeID) } }
     }
 
+    /// The app an app-only take was to record, when it has no audio process left: it quit as the take started, which no permission explains.
+    func appThatQuit(_ take: TakeContext) -> String? {
+        guard !take.captureTargets.isEmpty, takeAppProcessObjects(take.captureTargets).isEmpty else { return nil }
+        let bundleID = take.sourceAppBundleID ?? take.captureTargets.sorted().first ?? ""
+        return CaptionAppList.installedName(forBundleID: bundleID) ?? bundleID
+    }
+
     /// What an app-only take's tap calls when a process it watches leaves; the end is told once the app has settled.
     func appTargetsGoneHandler(take: TakeContext, tap: any TargetsGoneReporting) -> @Sendable () -> Void {
         let targets = take.captureTargets

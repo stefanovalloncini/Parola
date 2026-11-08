@@ -126,7 +126,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             }
             guard Self.startDevice(parts) else {
                 Self.tearDown(parts)
-                throw ParolaError.captureUnavailable("could not start the tap aggregate device")
+                throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
             }
             return parts
         }
@@ -197,7 +197,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
                 "could not create the audio process tap",
                 [.count: .int(processObjects.count)]
             )
-            throw ParolaError.captureUnavailable("could not create the audio process tap")
+            throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
         }
 
         let aggregate: [String: Any] = [
@@ -212,27 +212,27 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         var aggregateID = AudioObjectID(kAudioObjectUnknown)
         guard AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID) == noErr else {
             AudioHardwareDestroyProcessTap(tap)
-            throw ParolaError.captureUnavailable("could not create the tap aggregate device")
+            throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
         }
 
         func cleanUp() {
             AudioHardwareDestroyAggregateDevice(aggregateID)
             AudioHardwareDestroyProcessTap(tap)
         }
-        func fail(_ message: String) -> ParolaError {
+        func fail() -> ParolaError {
             cleanUp()
-            return ParolaError.captureUnavailable(message)
+            return ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
         }
 
         guard var asbd = try? tapFormat(of: tap), let srcFormat = AVAudioFormat(streamDescription: &asbd) else {
-            throw fail("could not read the tap stream format")
+            throw fail()
         }
         ParolaLog.notice(
             .audioCapture, "the app audio tap is open, system audio permission \(SystemAudioRecordingPermission.current())",
             [.count: .int(Int(srcFormat.channelCount)), .format: .int(Int(srcFormat.sampleRate))]
         )
         guard let converter = AVAudioConverter(from: srcFormat, to: outputFormat) else {
-            throw fail("could not create audio converter")
+            throw fail()
         }
         let writer: CaptureFileWriter
         do {
@@ -255,7 +255,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             handler.process(bufferList: inInputData)
         }
         guard status == noErr, let procID else {
-            throw fail("could not install the tap IO proc")
+            throw fail()
         }
         return TapParts(tapID: tap, description: description, aggregateID: aggregateID, ioProcID: procID, handler: handler)
     }
