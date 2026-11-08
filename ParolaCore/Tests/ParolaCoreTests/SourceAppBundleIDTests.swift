@@ -47,7 +47,7 @@ struct SourceAppBundleIDTests {
 
             #expect(zoom.sourceAppBundleID == "us.zoom.xos")
             #expect(plain.sourceAppBundleID == nil)
-            let listed = try await store.list()
+            let listed = await store.list()
             let reloaded = listed.first { $0.id == zoom.id }
             #expect(reloaded?.sourceAppBundleID == "us.zoom.xos")
         }

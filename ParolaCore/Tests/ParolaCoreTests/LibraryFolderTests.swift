@@ -80,7 +80,7 @@ struct LibraryFolderTests {
         #expect(await first.reloadIfChangedElsewhere() == true)
         #expect(await first.tree.folder(id: courses.id)?.parentID == acme.id)
         #expect(await first.tree.contains(notes.id))
-        #expect(try await entries.list().first?.folderID == acme.id)
+        #expect(await entries.list().first?.folderID == acme.id)
     }
 
     @Test("a bad tree never hangs or gets lost")

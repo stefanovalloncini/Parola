@@ -134,7 +134,7 @@ struct AppleSpeechCaptionRound2Tests {
     @Test("a capture start that throws after the session already failed still stops that capture")
     func throwingStartAfterFailureStopsCapture() async throws {
         let analyzer = Analyzer()
-        var capture = Capture(parksStart: true)
+        let capture = Capture(parksStart: true)
         capture.startThrows = true
         let live = session(analyzer, capture)
         let events = collect(try await live.start(options: opts))

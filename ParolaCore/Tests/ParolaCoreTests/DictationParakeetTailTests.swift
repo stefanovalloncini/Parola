@@ -25,7 +25,7 @@ struct DictationParakeetTailTests {
             let chunk = (0..<count).flatMap { second in
                 [Float](repeating: Float(second + 1) / 100, count: DictationParakeetTailTests.sampleRate)
             }
-            handler?(chunk)
+            _ = handler?(chunk)
         }
 
         func push(seconds: Double) {
