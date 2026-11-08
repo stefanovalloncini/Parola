@@ -83,9 +83,7 @@ public final class ModelStore: Sendable {
 
     /// Directories the app fills for a background service rather than for a catalog model. They live
     /// under the same scan roots but are in use, so the orphan list must not offer them for deletion.
-    private var serviceOwnedDirectories: [URL] {
-        [IncrementalSpeakerLabeler.modelsDirectory(store: self)]
-    }
+    private var serviceOwnedDirectories: [URL] { speakerModelDirectories }
 
     public init(
         modelsDirectory: URL? = nil,
@@ -546,13 +544,17 @@ public final class ModelStore: Sendable {
         guard let entry = ModelCatalog.variant(id: variant), entry.sizeBytes > 0 else { return }
         let held = Int64(sizeOnDisk(at: installedURL(for: entry.downloadSource)) ?? 0)
         let needed = max(0, entry.sizeBytes - held) + Self.spareDiskBytes
+        try checkRoom(needing: needed, for: entry.displayName, logging: [.model: .safe(ModelToken(variant))])
+    }
+
+    func checkRoom(needing needed: Int64, for name: String, logging fields: [LogField: LogValue]) throws {
         guard let space = diskSpace(), space.freeBytes < needed else { return }
         ParolaLog.notice(
             .models, "download refused for lack of room",
-            [.model: .safe(ModelToken(variant)), .bytes: .bytes(space.freeBytes)]
+            fields.merging([.bytes: .bytes(space.freeBytes)]) { $1 }
         )
         throw ParolaError.notEnoughDiskSpace(
-            model: entry.displayName, neededBytes: needed, freeBytes: space.freeBytes, volume: space.volumeName
+            model: name, neededBytes: needed, freeBytes: space.freeBytes, volume: space.volumeName
         )
     }
 
@@ -770,7 +772,7 @@ public final class ModelStore: Sendable {
         return removed
     }
 
-    private func remove(_ urls: [URL], describedBy variant: String) throws {
+    func remove(_ urls: [URL], describedBy variant: String) throws {
         let targets = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
         guard !targets.isEmpty else {
             throw ParolaError.modelNotFound(variant)

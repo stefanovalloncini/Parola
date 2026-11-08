@@ -328,6 +328,28 @@
         }
       }
     },
+    "Delete the speaker detection models": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina i modelli per identificare gli speaker"
+          }
+        }
+      }
+    },
+    "Delete the speaker detection models?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare i modelli per identificare gli speaker?"
+          }
+        }
+      }
+    },
     "Dictation stopped saving partway (%@) and nothing could be transcribed or kept.": {
       "extractionState": "manual",
       "localizations": {
@@ -1284,6 +1306,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo 1 preferito"
+          }
+        }
+      }
+    },
+    "Speaker detection:": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identificazione degli speaker:"
           }
         }
       }
@@ -5624,6 +5657,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il sito ha chiesto di verificare che tu non sia un bot."
+          }
+        }
+      }
+    },
+    "This will remove %@ from disk. Parola downloads them again the next time it detects speakers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrà rimosso %@ dal disco. Parola li riscarica la prossima volta che identifica gli speaker."
           }
         }
       }

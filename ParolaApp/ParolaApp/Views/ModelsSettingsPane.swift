@@ -10,7 +10,7 @@ struct ModelsSettingsPane: View {
     @State private var pendingDeletion: PendingDeletion?
 
     private struct PendingDeletion: Identifiable {
-        enum Kind { case model, modelAndEarlierDownload, earlierDownload }
+        enum Kind { case model, modelAndEarlierDownload, earlierDownload, speakerModels }
 
         let id: String
         let displayName: String
@@ -64,6 +64,7 @@ struct ModelsSettingsPane: View {
                 switch item.kind {
                 case .model, .modelAndEarlierDownload: model.deleteModel(item.id)
                 case .earlierDownload: model.reclaimSupersededCopy(item.id)
+                case .speakerModels: model.deleteSpeakerModels()
                 }
                 pendingDeletion = nil
             }
@@ -87,6 +88,8 @@ struct ModelsSettingsPane: View {
             ))
         case .earlierDownload:
             return withSharedFolderNote(String(localized: "This will remove \(size) from disk. Parola doesn't use this copy."))
+        case .speakerModels:
+            return String(localized: "This will remove \(size) from disk. Parola downloads them again the next time it detects speakers.")
         }
     }
 
@@ -99,6 +102,9 @@ struct ModelsSettingsPane: View {
         guard let item = pendingDeletion else { return "Delete model?" }
         if item.kind == .earlierDownload {
             return String(localized: "Delete the earlier download of \(item.displayName)?")
+        }
+        if item.kind == .speakerModels {
+            return String(localized: "Delete the speaker detection models?")
         }
         return "Delete \(item.displayName)?"
     }
@@ -115,6 +121,7 @@ struct ModelsSettingsPane: View {
             StorageRow()
             freeSpaceRow
             modelsUsageRow
+            speakerModelsUsageRow
             voicesUsageRow
             libraryUsageRow
         } header: {
@@ -144,6 +151,28 @@ struct ModelsSettingsPane: View {
         let summary = model.modelsOnDiskSummary
         if summary.bytes > 0 {
             UsageRow(icon: "cpu", label: "Models:", value: summary.usageText)
+        }
+    }
+
+    @ViewBuilder
+    private var speakerModelsUsageRow: some View {
+        if let bytes = model.speakerModelsBytes {
+            UsageRow(
+                icon: "person.2.wave.2",
+                label: "Speaker detection:",
+                value: AppFormat.byteSize(bytes),
+                delete: UsageRow.Delete(
+                    help: "Delete the speaker detection models",
+                    isDeleting: model.modelsBeingDeleted.contains(AppModel.speakerModelsDeletionKey)
+                ) {
+                    pendingDeletion = PendingDeletion(
+                        id: AppModel.speakerModelsDeletionKey,
+                        displayName: "",
+                        sizeBytes: bytes,
+                        kind: .speakerModels
+                    )
+                }
+            )
         }
     }
 

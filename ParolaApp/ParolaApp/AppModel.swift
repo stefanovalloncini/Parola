@@ -3052,6 +3052,8 @@ final class AppModel {
     // MARK: - Model list
 
     var modelSizes: [String: Int64] = [:]
+    /// The speaker detection models on disk; nil when neither is there.
+    var speakerModelsBytes: Int64?
     /// The Mac's memory, or what `--test-memory` says it is.
     @ObservationIgnored var physicalMemoryBytes = ProcessInfo.processInfo.physicalMemory
     /// Room left where the models folder lives, read with each model scan; nil until it has been read.
@@ -3159,6 +3161,7 @@ final class AppModel {
             }) else { return }
             self?.modelSizes = sizes
         }
+        refreshSpeakerModelsSize()
     }
 
     func deleteModel(_ name: String) {

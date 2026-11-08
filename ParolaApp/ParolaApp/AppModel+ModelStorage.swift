@@ -85,6 +85,42 @@ extension AppModel {
         }
     }
 
+    func refreshSpeakerModelsSize(in store: ModelStore = .shared) {
+        Task { [weak self] in
+            guard let bytes = try? await AppModel.offMainIO(qos: .utility, { store.speakerModelsSize() }) else { return }
+            self?.speakerModelsBytes = bytes
+        }
+    }
+
+    /// They come back the next time a run detects speakers, so there's nothing to free first.
+    @discardableResult
+    func deleteSpeakerModels(in store: ModelStore = .shared) -> Task<Void, Never>? {
+        let key = Self.speakerModelsDeletionKey
+        guard !modelsBeingDeleted.contains(key) else { return nil }
+        modelsBeingDeleted.insert(key)
+        return Task { [weak self] in
+            let failure: (any Error)?
+            do {
+                try await AppModel.offMainIO { try store.deleteSpeakerModels() }
+                failure = nil
+            } catch ParolaError.modelNotFound {
+                failure = nil
+            } catch {
+                failure = error
+            }
+            guard let self else { return }
+            self.modelsBeingDeleted.remove(key)
+            if let failure {
+                ParolaLog.error(.models, "speaker models delete failed", [.error: .error(failure)])
+                self.modelActionError = FailureText.message(for: failure)
+            }
+            self.refreshSpeakerModelsSize(in: store)
+        }
+    }
+
+    /// A path-like key, so it never collides with a model name in `modelsBeingDeleted`.
+    nonisolated static let speakerModelsDeletionKey = "/speaker-models"
+
     func earlierCopies(of variantID: String) -> [SupersededCopy] {
         supersededCopies.filter { $0.variantID == variantID }
     }

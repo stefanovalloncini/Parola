@@ -5,28 +5,30 @@ import Foundation
 /// Loads SpeakerKit, runs diarization on an audio file, and labels a transcript's segments
 /// with speaker IDs. Invoked by ``TranscriptionSession`` when diarization is requested.
 actor DiarizationService {
+    /// Builds SpeakerKit on the models folder, calling `onActivity` as the models come down.
+    typealias KitLoader = @Sendable (_ downloadBase: URL, _ onActivity: @escaping @Sendable () -> Void) async throws -> SpeakerKit
+
+    private let store: ModelStore
+    private let loadKit: KitLoader
     private var speakerKit: SpeakerKit?
     private(set) var unloadCount = 0
 
-    init() {}
+    init(store: ModelStore = .shared, loadKit: @escaping KitLoader = DiarizationService.loadSpeakerKit) {
+        self.store = store
+        self.loadKit = loadKit
+    }
 
+    /// `onActivity` fires whenever the step moves on: a download, the decode, each stretch the diarizer finishes.
     func diarize(
         transcript: Transcript,
         audioURL: URL,
-        numberOfSpeakers: Int? = nil
+        numberOfSpeakers: Int? = nil,
+        onActivity: @escaping @Sendable () -> Void = {}
     ) async throws -> Transcript {
         guard !transcript.segments.isEmpty else { return transcript }
 
-        if speakerKit == nil {
-            do {
-                speakerKit = try await SpeakerKit(PyannoteConfig())
-            } catch {
-                throw ParolaError.engineLoadFailed("SpeakerKit init failed: \(error.localizedDescription)")
-            }
-        }
-        guard let kit = speakerKit else {
-            throw ParolaError.engineLoadFailed(FixedFailureText.speakerModelUnavailable)
-        }
+        let kit = try await residentKit(onActivity: onActivity)
+        onActivity()
 
         let audioArray: [Float]
         do {
@@ -38,18 +40,52 @@ actor DiarizationService {
         } catch {
             throw ParolaError.audioLoadFailed(audioURL, underlying: error.localizedDescription)
         }
+        onActivity()
 
         let result: DiarizationResult
         do {
             result = try await kit.diarize(
                 audioArray: audioArray,
-                options: PyannoteDiarizationOptions(numberOfSpeakers: numberOfSpeakers)
+                options: PyannoteDiarizationOptions(numberOfSpeakers: numberOfSpeakers),
+                progressCallback: { _ in onActivity() }
             )
         } catch {
             throw ParolaError.transcriptionFailed("Diarization failed: \(error.localizedDescription)")
         }
 
         return Self.merge(transcript: transcript, diarization: result)
+    }
+
+    private func residentKit(onActivity: @escaping @Sendable () -> Void) async throws -> SpeakerKit {
+        if let speakerKit { return speakerKit }
+        try store.checkSpeakerKitDownload()
+        do {
+            let kit = try await loadKit(store.directory, onActivity)
+            speakerKit = kit
+            return kit
+        } catch {
+            if isCancellation(error) { throw CancellationError() }
+            throw ParolaError.engineLoadFailed("SpeakerKit init failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// With no download base SpeakerKit's Hub falls back to ~/Documents/huggingface, and reading it raises the Documents privacy prompt.
+    static func speakerKitConfig(downloadBase: URL, diarizer: SpeakerKitDiarizer? = nil) -> PyannoteConfig {
+        PyannoteConfig(
+            downloadBase: downloadBase.path,
+            download: diarizer == nil,
+            verbose: false,
+            logLevel: .none,
+            diarizer: diarizer
+        )
+    }
+
+    static func loadSpeakerKit(downloadBase: URL, onActivity: @escaping @Sendable () -> Void) async throws -> SpeakerKit {
+        let diarizer = SpeakerKitDiarizer.pyannote(config: speakerKitConfig(downloadBase: downloadBase))
+        // Not @Sendable: SpeakerKitDiarizer and its ModelManager base both declare this download, one per closure kind.
+        let onProgress: (Progress) -> Void = { _ in onActivity() }
+        try await diarizer.downloadModels(progressCallback: onProgress)
+        return try await SpeakerKit(speakerKitConfig(downloadBase: downloadBase, diarizer: diarizer))
     }
 
     func unload() async {

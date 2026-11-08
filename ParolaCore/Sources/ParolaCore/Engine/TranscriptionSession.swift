@@ -14,7 +14,7 @@ public actor TranscriptionSession {
 
     private let registry: EngineRegistry
     private let managedConfiguration: ManagedConfiguration
-    let diarizer = DiarizationService()
+    let diarizer: DiarizationService
     private let diarizerIdleTimeout: TimeInterval = 60
     private let clock: any Clock<Duration>
     private var transcriber: (any Transcriber)?
@@ -94,6 +94,7 @@ public actor TranscriptionSession {
         self.ffmpegPath = ffmpegPath
         self.observesMemoryPressure = observesMemoryPressure
         self.modelStore = modelStore
+        self.diarizer = DiarizationService(store: modelStore)
         self.registry = registry
         self.idleTimeout = idleTimeout
         self.clock = clock
