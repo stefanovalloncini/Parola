@@ -36,6 +36,67 @@ enum RepetitionLoop {
         }
     }
 
+    static let longestRunawayPhrase = 8
+
+    /// Copies back to back past which nobody is speaking: "no, no, no" is someone, "stati" eighty times is the decoder.
+    static func runawayCopies(phraseLength: Int) -> Int {
+        switch phraseLength {
+        case 1: 8
+        case 2: 5
+        default: 4
+        }
+    }
+
+    /// The segment with each runaway loop cut to one copy, or nil when it holds none. A copy the decode broke off
+    /// part way ("stati stati stat") goes with the loop.
+    static func cuttingRunaway(_ segment: TranscriptionSegment) -> TranscriptionSegment? {
+        let timed = !(segment.words ?? []).isEmpty
+        let tokens: [Token] = if timed, let words = segment.words {
+            words.enumerated().map { Token(segment: 0, text: $1.word, word: $0) }
+        } else {
+            segment.text.split(whereSeparator: \.isWhitespace).map { Token(segment: 0, text: String($0)) }
+        }
+        var out: [Token] = []
+        var start = 0
+        while start < tokens.count {
+            guard let (length, copies) = runawayRun(at: start, in: tokens) else {
+                out.append(tokens[start])
+                start += 1
+                continue
+            }
+            var phrase = Array(tokens[start..<start + length])
+            phrase[length - 1].text = tokens[start + copies * length - 1].text
+            out += phrase
+            start += copies * length
+            start += brokenCopyLength(of: phrase.map(\.key), at: start, in: tokens)
+        }
+        return out.count < tokens.count ? rebuilt(segment, from: out, timed: timed) : nil
+    }
+
+    private static func runawayRun(at start: Int, in tokens: [Token]) -> (length: Int, copies: Int)? {
+        let remaining = tokens.count - start
+        guard remaining >= 2 else { return nil }
+        for length in 1...min(longestRunawayPhrase, remaining / 2) {
+            var copies = 1
+            while start + (copies + 1) * length <= tokens.count,
+                  (0..<length).allSatisfy({ tokens[start + $0].key == tokens[start + copies * length + $0].key }) {
+                copies += 1
+            }
+            if copies >= runawayCopies(phraseLength: length) { return (length, copies) }
+        }
+        return nil
+    }
+
+    /// Only a copy that runs to the end of the segment: words after the loop that open like it may be speech again.
+    private static func brokenCopyLength(of phrase: [String], at start: Int, in tokens: [Token]) -> Int {
+        let rest = tokens.count - start
+        guard rest > 0, rest <= phrase.count else { return 0 }
+        let keys = tokens[start...].map(\.key)
+        let whole = keys.dropLast().enumerated().allSatisfy { $1 == phrase[$0] }
+        let last = keys[keys.count - 1]
+        return whole && !last.isEmpty && phrase[keys.count - 1].hasPrefix(last) ? rest : 0
+    }
+
     private static func rebuilt(_ segment: TranscriptionSegment, from kept: [Token], timed: Bool) -> TranscriptionSegment {
         var rebuilt = segment
         guard timed, let words = segment.words else {

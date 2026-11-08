@@ -140,4 +140,44 @@ struct BlankFallbackRescueTests {
         }
         #expect(finished?.segments.map(\.text) == (fixture.holdsSpeech ? [folded] : []))
     }
+
+    /// it-fl-1 with 0 dB babble from the bench, 3:25: one line looping on a word for fifteen seconds.
+    private static let babbleLoop = " non mi sono mai " + Array(repeating: "stati", count: 80).joined(separator: " ") + " stat"
+
+    @Test("a line looping past any sane count is cut to one copy, real repetition is left alone")
+    func runawayLoopIsCut() {
+        let cut = RepetitionLoop.cuttingRunaway(TranscriptionSegment(text: Self.babbleLoop))
+        #expect(cut?.text == "non mi sono mai stati")
+        for said in [" No, no, no, no.", " Sì, sì, sì, sì, sì, va bene.", " e non è stato evidente e non è stato evidente che",
+                     " Can you hear me? Can you hear me? Can you hear me?", " Point, good point, good point."] {
+            #expect(RepetitionLoop.cuttingRunaway(TranscriptionSegment(text: said)) == nil)
+        }
+    }
+
+    @Test("a looping line is decoded again on its own, and stays cut when the second decode loops too or retries are off")
+    func runawayLoopIsDecodedAgain() async throws {
+        let samples = BlankFallbackFixture.speech.samples(seconds: 16)
+        let looping = TranscriptionSegment(start: 0.5, end: 15.7, text: Self.babbleLoop, temperature: 1, avgLogprob: -0.4)
+        let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "it", detectLanguage: false))
+        let clean = " non mi sono mai stati così vicini alla grotta."
+        let again = try await BlankFallbackRescue.rescued([looping], in: samples, options: options) { window, greedy in
+            #expect(greedy.temperatureFallbackCount == 0)
+            return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: clean, avgLogprob: -0.3)]
+        }
+        #expect(again.map(\.text) == [clean])
+        #expect(again.first.map { abs($0.start - 0.5) < 0.01 } == true)
+
+        let loopsAgain = try await BlankFallbackRescue.rescued([looping], in: samples, options: options) { _, _ in [looping] }
+        #expect(loopsAgain.map(\.text) == ["non mi sono mai stati"])
+
+        var noRetries = options
+        noRetries.temperatureFallbackCount = 0
+        let decodes = Awaitable(0)
+        let cut = try await BlankFallbackRescue.rescued([looping], in: samples, options: noRetries) { _, _ in
+            decodes.increment()
+            return []
+        }
+        #expect(cut.map(\.text) == ["non mi sono mai stati"])
+        #expect(decodes.value == 0)
+    }
 }

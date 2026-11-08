@@ -3,7 +3,8 @@ import Foundation
 
 /// WhisperKit retries a window at a higher temperature when its greedy decode repeats itself, and an empty retry passes
 /// every check, so a short line the model loops on comes back as nothing. Such a window, when its audio holds voice, is
-/// decoded again greedily with no retries and the loop folded to one copy.
+/// decoded again greedily with no retries and the loop folded to one copy. A line that loops on inside itself gets the
+/// same second decode, or its loop cut.
 enum BlankFallbackRescue {
     typealias Decode = @Sendable ([Float], DecodingOptions) async throws -> [TranscriptionSegment]
 
@@ -16,11 +17,19 @@ enum BlankFallbackRescue {
         sampleRate: Int = WhisperKit.sampleRate,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
-        guard options.temperatureFallbackCount > 0,
-              segments.contains(where: { isBlankFallback($0, options: options) }) else { return segments }
+        let loops = segments.map(RepetitionLoop.cuttingRunaway)
+        guard loops.contains(where: { $0 != nil })
+            || (options.temperatureFallbackCount > 0 && segments.contains(where: { isBlankFallback($0, options: options) }))
+        else { return segments }
         var out: [TranscriptionSegment] = []
-        for segment in segments {
-            guard isBlankFallback(segment, options: options),
+        for (segment, loop) in zip(segments, loops) {
+            if let loop {
+                out += try await redecodedLoop(
+                    segment, cut: loop, in: samples, options: options, speechFloor: speechFloor, sampleRate: sampleRate, decode: decode
+                )
+                continue
+            }
+            guard options.temperatureFallbackCount > 0, isBlankFallback(segment, options: options),
                   let span = span(of: segment, sampleCount: samples.count, sampleRate: sampleRate),
                   hasSpeech(samples, in: span, floor: speechFloor, sampleRate: sampleRate) else {
                 out.append(segment)
@@ -47,6 +56,41 @@ enum BlankFallbackRescue {
             out += kept.map { shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate) }
         }
         return out
+    }
+
+    /// A line looping past any sane count is decoded again on its own, where retries are allowed and its audio holds voice;
+    /// a decode that loops again, or comes back unsure or empty, leaves the loop cut to one copy.
+    private static func redecodedLoop(
+        _ segment: TranscriptionSegment,
+        cut: TranscriptionSegment,
+        in samples: [Float],
+        options: DecodingOptions,
+        speechFloor: Double?,
+        sampleRate: Int,
+        decode: Decode
+    ) async throws -> [TranscriptionSegment] {
+        guard options.temperatureFallbackCount > 0,
+              let span = span(of: segment, sampleCount: samples.count, sampleRate: sampleRate),
+              hasSpeech(samples, in: span, floor: speechFloor, sampleRate: sampleRate) else { return [cut] }
+        let redecoded: [TranscriptionSegment]
+        do {
+            redecoded = try await decode(Array(samples[span]), greedy(options))
+        } catch {
+            if error is CancellationError || Task.isCancelled { throw error }
+            ParolaLog.error(.engineWhisperKit, "decoding a looping line again failed", [.error: .error(error)])
+            return [cut]
+        }
+        let kept = redecoded.filter { confident($0, options: options) }
+        guard kept.contains(where: { !SpokenText.normalized($0.text).isEmpty }),
+              !kept.contains(where: { RepetitionLoop.cuttingRunaway($0) != nil }) else {
+            ParolaLog.info(.engineWhisperKit, "cut a line looping past any sane count", [.offset: .seconds(Double(segment.start))])
+            return [cut]
+        }
+        ParolaLog.info(
+            .engineWhisperKit, "decoded a looping line again",
+            [.offset: .seconds(Double(segment.start)), .count: .int(kept.count)]
+        )
+        return kept.map { shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate) }
     }
 
     /// The streaming decode with the same rescue, run on the audio it was handed.
