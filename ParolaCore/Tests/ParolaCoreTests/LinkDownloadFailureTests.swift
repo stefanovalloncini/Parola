@@ -69,6 +69,8 @@ struct LinkDownloadFailureTests {
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: HTTPSConnectionPool(host='www.youtube.com', port=443): Max retries exceeded with url: /watch?v=9XUo28kxQt4 (Caused by NameResolutionError(\"Failed to resolve 'www.youtube.com'\"))", .unreachable),
         ("ERROR: [youtube] 9XUo28kxQt4: Unable to download webpage: The read operation timed out", .unreachable),
         ("ERROR: [generic] Unsupported URL: https://example.com/page", .unsupportedLink),
+        ("ERROR: unable to write data: [Errno 28] No space left on device", .diskFull),
+        ("ERROR: Postprocessing: Error opening output files: No space left on device", .diskFull),
     ])
     func classifies(stderr: String, expected: LinkDownloadFailure.Reason) {
         #expect(read(stderr, installedVersion: "2026.09.20").reason == expected)

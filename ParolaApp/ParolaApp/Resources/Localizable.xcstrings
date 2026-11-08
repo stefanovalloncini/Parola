@@ -30184,6 +30184,28 @@
           }
         }
       }
+    },
+    "Free up some space and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libera un po' di spazio e riprova."
+          }
+        }
+      }
+    },
+    "The disk is full, so Parola couldn't save the download.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il disco è pieno, quindi Parola non è riuscito a salvare il download."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

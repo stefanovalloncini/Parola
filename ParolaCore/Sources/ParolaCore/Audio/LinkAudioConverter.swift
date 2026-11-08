@@ -47,9 +47,18 @@ struct LinkAudioConverter: Sendable {
         if case .timedOut = ending { throw timedOut(after: budget) }
         guard ending == .exited(0), try await opens(staged) else {
             ParolaLog.error(.youtube, "ffmpeg could not convert the download")
-            throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .conversionFailed, site: site))
+            let reason: LinkDownloadFailure.Reason = Self.lacksRoom(for: downloaded) ? .diskFull : .conversionFailed
+            throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: reason, site: site))
         }
         return try replace(downloaded, with: staged)
+    }
+
+    /// ffmpeg's errors aren't read, so a failed conversion with less room left than the download itself is taken for a full disk.
+    static func lacksRoom(for downloaded: URL) -> Bool {
+        let folder = downloaded.deletingLastPathComponent()
+        guard let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
+              let size = try? downloaded.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return false }
+        return free < size
     }
 
     /// The same header read the transcription gate makes, so a file that passes here passes there.

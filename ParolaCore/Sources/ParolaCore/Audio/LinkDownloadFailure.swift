@@ -21,6 +21,8 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         case needsFFmpeg
         /// ffmpeg ran on a download macOS can't read and didn't produce audio.
         case conversionFailed
+        /// yt-dlp or its ffmpeg step ran out of disk space.
+        case diskFull
         /// yt-dlp's own error line, cleaned of its extractor prefix and command-line hints.
         case toolError(String)
         case toolExited(status: Int)
@@ -137,6 +139,8 @@ public struct LinkDownloadFailure: Sendable, Equatable {
             return "This video came in a format Parola can't read without ffmpeg."
         case .conversionFailed:
             return "Parola couldn't convert this video's audio."
+        case .diskFull:
+            return "The disk is full, so Parola couldn't save the download."
         case .toolError(let detail):
             return "yt-dlp failed: \(detail)"
         case .toolExited(let status):
@@ -148,6 +152,7 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         switch reason {
         case .refused: return "Try again later."
         case .botCheck: return "Turn off a VPN or switch to another network, then try again."
+        case .diskFull: return "Free up some space and try again."
         case .unreachable, .timedOut, .stalled: return "Check your internet connection and try again."
         case .needsFFmpeg: return "Install ffmpeg with Homebrew (brew install ffmpeg), or reinstall it if you already have it. Then try again."
         default: return nil
@@ -170,6 +175,7 @@ extension LinkDownloadFailure {
         func mentions(_ needles: [String]) -> Bool { needles.contains { text.contains($0) } }
 
         if mentions(["unsupported url"]) { return .unsupportedLink }
+        if mentions(["errno 28", "no space left on device", "disk quota exceeded"]) { return .diskFull }
         if mentions(["private video", "this video is private"]) { return .unavailable(.privateVideo) }
         if mentions(["members-only", "channel's members", "join this channel"]) { return .unavailable(.membersOnly) }
         if mentions(["confirm your age", "age-restricted", "age restricted", "inappropriate for some users"]) {
@@ -229,6 +235,7 @@ extension LinkDownloadFailure: LogSafe {
         case .toolFailedToStart: token = "toolFailedToStart"
         case .needsFFmpeg: token = "needsFFmpeg"
         case .conversionFailed: token = "conversionFailed"
+        case .diskFull: token = "diskFull"
         case .toolError: token = "toolError"
         case .toolExited(let status): token = "toolExited.\(status)"
         }
