@@ -29,6 +29,9 @@ final class DictationController {
         if case .onClipboard? = lastOutcome { true } else { false }
     }
 
+    /// Set by a cancelled download, so its last progress hops don't bring the HUD back; the next press clears it.
+    @ObservationIgnored private var modelDownloadCancelled = false
+
     private(set) var modelDownloadProgress: Double? {
         didSet {
             guard (oldValue == nil) != (modelDownloadProgress == nil) else { return }
@@ -200,6 +203,7 @@ final class DictationController {
         }
         coordinatorGeneration += 1
         let generation = coordinatorGeneration
+        let willListen = configuration.willListen
         let coord = DictationCoordinator(
             hotkey: hotkey,
             recorder: recorder,
@@ -210,7 +214,10 @@ final class DictationController {
             mediaConfigProvider: configuration.mediaConfigProvider,
             configurationProvider: provider,
             targetProvider: { await reader($0.workflows) },
-            willListen: configuration.willListen,
+            willListen: { [weak self] in
+                await MainActor.run { self?.modelDownloadCancelled = false }
+                await willListen?()
+            },
             onTakeFinished: { [weak self] report in
                 await MainActor.run { self?.takeFinished(report) }
             }
@@ -304,6 +311,10 @@ final class DictationController {
 
     /// The HUD's Cancel: the take being processed is dropped at once and nothing is pasted; queued takes keep running.
     func cancelTranscription() {
+        if modelDownloadProgress != nil {
+            cancelModelDownload()
+            return
+        }
         guard let coord = coordinator, case .transcribing = state else { return }
         Task { _ = await coord.abandonTranscription() }
     }
@@ -320,10 +331,29 @@ final class DictationController {
             dismissFailure()
             return
         case .idle:
-            endBeat()
+            guard modelDownloadProgress != nil else {
+                endBeat()
+                return
+            }
+            cancelModelDownload()
             return
         }
         speak(String(localized: "Dictation cancelled"), .medium)
+    }
+
+    /// The first press's model download, which the coordinator still counts as a start: the press is dropped with it.
+    private func cancelModelDownload() {
+        modelDownloadCancelled = true
+        modelDownloadProgress = nil
+        stopWatchingEscape()
+        hideHUD()
+        if let coord = coordinator { Task { await coord.cancelListening() } }
+        speak(String(localized: "Download cancelled"), .medium)
+    }
+
+    /// News the coordinator rests on that needs no action: shown and gone without the failure sound.
+    nonisolated static func isNotice(_ message: String, bundle: Bundle = .main) -> Bool {
+        message == FailureText.reason(FixedFailureText.dictationModelReady, bundle: bundle)
     }
 
     /// Only while a dictation runs, and only for a launch that owns the keyboard: Escape anywhere cancels it.
@@ -413,13 +443,17 @@ final class DictationController {
     /// and the HUD hidden; showing it here is the only feedback the user gets during that wait.
     /// `ModelStore.download` calls it once per whole percent.
     func noteModelDownloadProgress(_ fraction: Double) {
-        guard isRunning else { return }
+        guard isRunning, !modelDownloadCancelled else { return }
         if fraction >= 1 {
             modelDownloadProgress = nil
             return
         }
+        if modelDownloadProgress == nil, let coord = coordinator {
+            Task { await coord.startIsWaitingForModel() }
+        }
         modelDownloadProgress = fraction
         showHUD()
+        watchEscape()
     }
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
@@ -451,7 +485,7 @@ final class DictationController {
             showHUD()
             stopLevelStream()
         case .failed(let message):
-            let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message)
+            let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) || Self.isNotice(message)
             if !onClipboard { playSound(.failure) }
             watchEscape()
             showHUD()

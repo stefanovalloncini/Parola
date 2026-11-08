@@ -22,6 +22,7 @@ public enum FixedFailureText {
     public static let microphoneStoppedSending = "The microphone stopped sending audio."
     public static let dictationMicStoppedInserted = "The microphone stopped; what you said before it was inserted."
     public static let dictationStoppedInserted = "Dictation stopped early; what you said before it was inserted."
+    public static let dictationModelReady = "The model is ready. Hold the key to dictate."
     public static let systemAudioNotAllowed = "Couldn't capture system audio. Allow Parola in System Settings › Privacy & Security › Screen & System Audio Recording."
     public static let systemAudioDidNotStart = "Parola couldn't start recording your Mac's audio. Try again."
     public static let appAudioDidNotStart = "Parola couldn't start recording that app's audio. Try again."

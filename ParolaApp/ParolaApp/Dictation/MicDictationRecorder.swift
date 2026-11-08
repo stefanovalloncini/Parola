@@ -230,6 +230,7 @@ private actor MicTake {
     private var effectiveModel: String?
     private var fallbackSource: (any LiveAudioSource)?
     private var stoppedFallbackURL: URL?
+    private var startingSession: Task<AsyncStream<StreamingEvent>, any Error>?
     private var streamingSession: (any StreamingTranscriber)?
     private var streamingConsumer: Task<Void, Never>?
     private var streamingSegments: [TranscriptSegment] = []
@@ -360,6 +361,7 @@ private actor MicTake {
         }
         // Before any session or file exists, the start under way sees this and never opens the mic.
         if isStarting, streamingSession == nil, fallbackSource == nil { discardRequested = true }
+        startingSession?.cancel()
         if let session = streamingSession {
             await session.cancel()
             await streamingConsumer?.value
@@ -428,8 +430,18 @@ private actor MicTake {
         streamingSession = session
 
         let events: AsyncStream<StreamingEvent>
+        let takeOptions = options()
+        let progress = downloadProgress
+        // Its own task, so a discard during a first-press model download cancels the download too.
+        let starting = Task { try await session.start(options: takeOptions, speakerLabeler: nil, downloadProgress: progress) }
+        startingSession = starting
+        defer { startingSession = nil }
         do {
-            events = try await session.start(options: options(), speakerLabeler: nil, downloadProgress: downloadProgress)
+            events = try await withTaskCancellationHandler {
+                try await starting.value
+            } onCancel: {
+                starting.cancel()
+            }
         } catch {
             streamingSession = nil
             throw error

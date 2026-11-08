@@ -699,6 +699,55 @@ struct DictationCoordinatorTests {
         #expect(inserted == ["deferred"], "the deferred release must transcribe-and-insert once the recorder finishes starting")
     }
 
+    @Test("a key let go while the first press downloads the model ends the take quietly and says the model is ready")
+    func releaseDuringModelDownloadEndsQuietly() async throws {
+        let recorder = GatedRecorder(text: "never heard")
+        let inserter = MockInserter()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter)
+        await coord.startMonitoring()
+        let press = Task { await coord.simulatePress() }
+        var spins = 0
+        while await recorder.gateArmed == false, spins < 100_000 {
+            await Task.yield()
+            spins += 1
+        }
+
+        await coord.startIsWaitingForModel()
+        await coord.simulateRelease()
+        await recorder.openGate()
+        await press.value
+        await coord.drain()
+
+        #expect(await coord.state == .failed(FixedFailureText.dictationModelReady))
+        #expect(await recorder.stopCalls == 0, "no empty take is finished")
+        #expect(await recorder.discardCalls == 1)
+        #expect(await inserter.inserted.isEmpty)
+    }
+
+    @Test("Escape during the first press's model download drops the press and rests idle, never failed", .timeLimit(.minutes(1)))
+    func cancelDuringModelDownloadDropsThePress() async throws {
+        let recorder = CancellableRecorder()
+        let states = StateRecorder()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: MockInserter()) { await states.record($0) }
+        await coord.startMonitoring()
+        let press = Task { await coord.simulatePress() }
+        var spins = 0
+        while await recorder.isParked == false, spins < 100_000 {
+            await Task.yield()
+            spins += 1
+        }
+
+        await coord.startIsWaitingForModel()
+        await coord.cancelListening()
+        await press.value
+        await coord.drain()
+
+        #expect(await recorder.discardCalls == 1)
+        #expect(await coord.state == .idle)
+        let seen = await states.captured
+        #expect(!seen.contains { $0 != .idle })
+    }
+
     @Test("abortMonitoring discards the recording without transcribing")
     func abortDiscardsWithoutTranscribing() async throws {
         let hotkey = MockHotkey()

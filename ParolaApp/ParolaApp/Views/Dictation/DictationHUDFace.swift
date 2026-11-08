@@ -8,6 +8,8 @@ enum DictationHUDPhase: Equatable {
     case downloading(Double)
     case failed(String)
     case copied(String)
+    /// News that needs no action, like a model that finished downloading.
+    case notice(String)
     case inserted
     case nothingHeard
 }
@@ -45,7 +47,7 @@ struct DictationHUDFace: View {
 
     private var isOutcome: Bool {
         switch phase {
-        case .failed, .copied: true
+        case .failed, .copied, .notice: true
         default: false
         }
     }
@@ -185,6 +187,10 @@ struct DictationHUDFace: View {
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
+            case .notice:
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
             default:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 15))
@@ -224,7 +230,7 @@ struct DictationHUDFace: View {
             ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
         case .inserted:
             checkmark(size: 13)
-        case .failed, .copied, .nothingHeard:
+        case .failed, .copied, .notice, .nothingHeard:
             EmptyView()
         }
     }
@@ -258,7 +264,7 @@ struct DictationHUDFace: View {
         case .listening: String(localized: "Listening")
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
-        case .failed(let message), .copied(let message): message.isEmpty ? String(localized: "Failed") : message
+        case .failed(let message), .copied(let message), .notice(let message): message.isEmpty ? String(localized: "Failed") : message
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
         }
@@ -296,9 +302,11 @@ struct DictationHUDFace: View {
             if let onStop { circle("stop.fill", size: 10, weight: .bold, label: "Stop dictation", id: "HUD.Button.Stop", action: onStop) }
         case .transcribing:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel transcription", id: "HUD.Button.Cancel", action: onCancel) }
-        case .failed, .copied:
+        case .failed, .copied, .notice:
             if let onDismiss { circle("xmark", size: 11, weight: .semibold, label: "Dismiss", id: "HUD.Button.Dismiss", action: onDismiss) }
-        case .ready, .downloading, .inserted, .nothingHeard:
+        case .downloading:
+            if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
+        case .ready, .inserted, .nothingHeard:
             EmptyView()
         }
     }

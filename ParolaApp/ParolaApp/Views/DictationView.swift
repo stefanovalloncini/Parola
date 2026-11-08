@@ -24,7 +24,7 @@ struct DictationView: View {
             clock: .running(since: startedAt),
             opacity: model.dictationHudOpacity,
             onStop: onStop,
-            onCancel: cancelOffered ? onCancel : nil,
+            onCancel: cancelOffered || controller.modelDownloadProgress != nil ? onCancel : nil,
             onDismiss: onDismiss,
             onShowHistory: showInHistory
         )
@@ -51,6 +51,7 @@ struct DictationView: View {
         case .transcribing: return .transcribing
         case .failed(let message):
             if controller.failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) { return .copied(message) }
+            if DictationController.isNotice(message) { return .notice(message) }
             return .failed(message.isEmpty ? String(localized: "Failed") : message)
         }
     }

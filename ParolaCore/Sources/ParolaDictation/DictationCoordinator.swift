@@ -66,6 +66,9 @@ public actor DictationCoordinator {
     /// The reason the take being finished now ended by itself.
     private var endedBecause: String?
 
+    /// The start under way is downloading its model, so a key let go meanwhile spoke to no microphone.
+    private var startWaitsForModel = false
+
     /// True from the moment a capture ends until the recorder is free and the state is published; a press in between is replayed after.
     private var endInFlight = false
     private var endToken: UInt64 = 0
@@ -219,6 +222,11 @@ public actor DictationCoordinator {
     /// Drops the take being recorded and leaves the ones still being processed alone.
     public func cancelListening() async {
         guard isListening else {
+            if startInFlight {
+                generation &+= 1
+                await recorder.stopAndDiscard()
+                return
+            }
             if endInFlight { deferredEvents = [] }
             return
         }
@@ -357,6 +365,11 @@ public actor DictationCoordinator {
         resumeDrainWaitersIfIdle()
     }
 
+    /// The front end calls this while the press's start downloads the model; a release during the download then ends the take quietly.
+    public func startIsWaitingForModel() {
+        if startInFlight { startWaitsForModel = true }
+    }
+
     public func levelMeter() async -> LevelMeter? {
         await recorder.levelMeter()
     }
@@ -470,6 +483,7 @@ public actor DictationCoordinator {
         let myGeneration = generation
         pressOwner = myGeneration
         startInFlight = true
+        startWaitsForModel = false
         releaseDuringStart = false
         stopRequestedDuringStart = false
         let configuration = await configurationProvider?()
@@ -518,6 +532,16 @@ public actor DictationCoordinator {
         guard myGeneration == generation else {
             await mediaSession?.exitRecording(holder: .dictation)
             await recorder.stopAndDiscard()
+            return
+        }
+        if startWaitsForModel, releaseDuringStart, mode != .toggle {
+            startWaitsForModel = false
+            releaseDuringStart = false
+            releaseDuringStartAt = nil
+            await mediaSession?.exitRecording(holder: .dictation)
+            await recorder.stopAndDiscard()
+            resting = .failed(FixedFailureText.dictationModelReady)
+            await publishState()
             return
         }
         isListening = true

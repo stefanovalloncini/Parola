@@ -328,6 +328,17 @@
         }
       }
     },
+    "Download cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download annullato"
+          }
+        }
+      }
+    },
     "Edit note": {
       "extractionState": "manual",
       "localizations": {
@@ -5547,6 +5558,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lingue che %@ sa trascrivere."
+          }
+        }
+      }
+    },
+    "The model is ready. Hold the key to dictate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello è pronto. Tieni premuto il tasto per dettare."
           }
         }
       }
@@ -25392,7 +25414,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Annulla il download"
+            "value": "Annulla download"
           }
         }
       }

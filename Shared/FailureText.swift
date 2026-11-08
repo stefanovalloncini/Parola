@@ -366,6 +366,8 @@ enum FailureText {
             return String(localized: "Parola couldn't start recording your Mac's audio. Try again.", bundle: bundle)
         case FixedFailureText.appAudioDidNotStart:
             return String(localized: "Parola couldn't start recording that app's audio. Try again.", bundle: bundle)
+        case FixedFailureText.dictationModelReady:
+            return String(localized: "The model is ready. Hold the key to dictate.", bundle: bundle)
         case FixedFailureText.speakerModelUnavailable:
             return String(localized: "The speaker labelling model isn't available.", bundle: bundle)
         case FixedFailureText.appleSpeechStoppedListening:
