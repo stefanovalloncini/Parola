@@ -163,13 +163,14 @@ extension AppModel {
         return await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// A test seam's capture, a fixture's, or the real microphone; a test host never opens the real one.
+    /// A test seam's capture, a fixture's, or the real microphone; a test host never opens the real one, while a --test-mode
+    /// launch does, as its main capture does.
     private func makeMicTrackCapture(pairedWith macFile: URL?) async -> (any LiveAudioSource)? {
         if let micTrackCaptureOverride { return micTrackCaptureOverride() }
         if let fixture = await MockAudioSourceRegistry.shared.resolve(for: .mic) {
             return FixtureAudioSource.make(fixtureURL: fixture, clock: clock)
         }
-        guard mode == .normal, !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return nil }
+        guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return nil }
         return MicAudioSource(deviceUID: preferredInputDeviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile))
     }
 
