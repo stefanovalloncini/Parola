@@ -45,10 +45,10 @@ enum CommandRegistry {
             })
         }
         commands.append(AppCommand(
-            id: "newFolder", title: String(localized: "New Folder"), symbol: "folder.badge.plus", isEnabled: idle
+            id: "newFolder", title: String(localized: "New Folder…"), symbol: "folder.badge.plus", isEnabled: idle
         ) {
             model.bringMainWindowForward()
-            _ = model.newFolder()
+            model.askForNewFolder(.folder)
         })
         if model.features.isEnabled(.dictation), let scratchpad = model.scratchpad {
             commands.append(AppCommand(

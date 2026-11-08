@@ -127,9 +127,9 @@ struct FileCommands: View {
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.BatchTranscribe")
         }
-        Button("New Folder") {
+        Button("New Folder…") {
             model.showMainWindow { openWindow(id: MainWindowScene.id) }
-            model.newFolder()
+            model.askForNewFolder(.folder)
         }
         .disabled(model.introduction.isPresented)
         .axLeaf("Menu.File.NewFolder")

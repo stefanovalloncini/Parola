@@ -48,6 +48,8 @@ struct FolderAlert: Equatable, Identifiable {
 
 /// What a folder menu's New Folder… files into the folder once the user has named it.
 enum NewFolderPurpose: Equatable {
+    /// File ▸ New Folder and the command palette: an empty top-level folder.
+    case folder
     case entries([LibraryEntry.ID])
     case batchJobs(Set<BatchJob.ID>)
     case queueDefault
@@ -216,6 +218,7 @@ extension AppModel {
         guard newFolderPrompt?.id == prompt.id, !cleaned.isEmpty, newFolderNameClash(cleaned) == nil else { return false }
         newFolderPrompt = nil
         switch prompt.purpose {
+        case .folder: newFolder(named: cleaned, editing: false)
         case .entries(let ids): fileEntriesInNewFolder(ids, named: cleaned)
         case .batchJobs(let ids): newFolderForBatchJobs(ids, named: cleaned)
         case .queueDefault: newFolderForQueueDefault(named: cleaned)

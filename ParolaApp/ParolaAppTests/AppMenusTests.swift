@@ -38,13 +38,13 @@ struct AppMenusTests {
         let newMenu = titles(NewMenuItems().environment(model))
         #expect(newMenu.count == 3, "\(newMenu)")
         let everything = titles(FileCommands(model: model))
-        #expect(everything == ["New Recording", "New System Audio Recording", "—"] + newMenu + ["New Folder", "Open Recent", "Save As Parola Document…"])
+        #expect(everything == ["New Recording", "New System Audio Recording", "—"] + newMenu + ["New Folder…", "Open Recent", "Save As Parola Document…"])
 
         let plainModel = makeModel("file-menu-plain", features: [])
         let plainNewMenu = titles(NewMenuItems().environment(plainModel))
         #expect(plainNewMenu.count == 1, "\(plainNewMenu)")
         let plain = titles(FileCommands(model: plainModel))
-        #expect(plain == plainNewMenu + ["New Folder", "Open Recent", "Save As Parola Document…"])
+        #expect(plain == plainNewMenu + ["New Folder…", "Open Recent", "Save As Parola Document…"])
     }
 
     @Test("File and the + menu offer Add to Queue…, and each way in takes the same key in both")

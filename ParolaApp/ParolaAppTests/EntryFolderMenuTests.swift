@@ -120,4 +120,24 @@ struct EntryFolderMenuTests {
         #expect(folderOf(entry.id, in: model) == nil)
         #expect(!undo.canUndo)
     }
+
+    @Test("the command palette's New Folder… asks for the name, so Escape leaves no folder called New Folder")
+    func paletteNewFolderAsksFirst() async throws {
+        let model = makeModel("folder-menu-palette")
+        let command = try #require(CommandRegistry.commands(for: model).first { $0.id == "newFolder" })
+
+        command.run()
+        let prompt = try #require(model.newFolderPrompt)
+        #expect(prompt.purpose == .folder)
+        model.cancelNewFolderPrompt(prompt)
+        await model.settleFolderWork()
+        await model.reloadFolders()
+        #expect(model.libraryFolders.folders.isEmpty, "Cancel or Escape makes nothing")
+
+        command.run()
+        let named = try #require(model.newFolderPrompt)
+        #expect(model.createPromptedFolder(named: "Clients", for: named))
+        await waitUntil { model.libraryFolders.folders.map(\.name) == ["Clients"] }
+        #expect(model.renamingFolderID == nil, "the sidebar isn't asked for a name it already has")
+    }
 }
