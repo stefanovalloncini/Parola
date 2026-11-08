@@ -170,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A take capturing asks first; a quit then waits until every take is in the library, and a second quit meanwhile is refused.
+    /// A take capturing asks first; a quit then waits until every take is in the library and a dictation take is in History, and a second quit meanwhile is refused.
     static func terminateReply(
         for model: AppModel?,
         ask: @MainActor () -> AppModel.QuitDuringTake,
@@ -183,14 +183,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard choice != .keepRecording else { return .terminateCancel }
             model.quitPending = true
             Task { @MainActor in
-                reply(await model.resolveQuitDuringTake(choice))
+                async let dictation: Void = model.finishDictationForQuit()
+                let quits = await model.resolveQuitDuringTake(choice)
+                await dictation
+                reply(quits)
             }
             return .terminateLater
         }
-        guard model.hasPendingTakeWork else { return .terminateNow }
+        let takeWork = model.hasPendingTakeWork
+        guard takeWork || model.dictationController.hasTakeInFlight else { return .terminateNow }
         model.quitPending = true
         Task { @MainActor in
-            await model.finishTakeWorkForQuit()
+            async let dictation: Void = model.finishDictationForQuit()
+            if takeWork { await model.finishTakeWorkForQuit() }
+            await dictation
             reply(true)
         }
         return .terminateLater

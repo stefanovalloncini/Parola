@@ -259,6 +259,21 @@ final class DictationController {
         appModel?.dictationState = .idle
     }
 
+    /// A take being recorded or transcribed; quitting now would drop it.
+    var hasTakeInFlight: Bool {
+        switch state {
+        case .listening, .transcribing: true
+        case .idle, .failed: false
+        }
+    }
+
+    /// A quit's stop: the take being recorded is transcribed and inserted as a release would, and this returns once every take has been reported.
+    func finishTakesForQuit() async {
+        guard let coord = coordinator else { return }
+        enqueueMonitorWork { await coord.stopMonitoring(waitingForTakes: true) }
+        await monitorWork?.value
+    }
+
     /// Tears dictation down and DISCARDS any in-flight recording without transcribing
     /// or inserting it. Unlike `stop()` (which flushes the pending utterance) this is the
     /// teardown for a hard reset, so a leaked listening session can't bleed — coordinator,

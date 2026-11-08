@@ -909,6 +909,30 @@ struct AppModelDictationTests {
         #expect(model.dictationController.isRunning)
         model.abortDictation()
     }
+
+    @Test("quitting mid-dictation waits for the take to reach History before it says yes", .timeLimit(.minutes(1)))
+    func quitWaitsForTheDictationTake() async {
+        let model = makeModel()
+        let recorders = RecorderTally(text: "said before quitting")
+        model.dictationController.recorderFactory = { _ in recorders.make() }
+        model.dictationEnabled = true
+        model.dictationController.simulatePress()
+        #expect(await waitUntil { model.dictationState == .listening })
+
+        var quits: Bool?
+        let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }) { quits = $0 }
+        #expect(reply == .terminateLater)
+        #expect(await waitUntil { model.dictationState == .transcribing })
+        #expect(quits == nil, "a take still transcribing holds the quit")
+
+        for recorder in recorders.made { await recorder.release() }
+        #expect(await waitUntil { quits != nil })
+        #expect(quits == true)
+        #expect(model.dictationHistory.records.first?.finalText == "said before quitting")
+        let stored = await model.dictationHistory.store?.load() ?? []
+        #expect(stored.map(\.finalText) == ["said before quitting"], "the record is on disk before the app quits")
+        model.abortDictation()
+    }
 }
 
 private struct IntentStubRecorder: DictationRecorder {

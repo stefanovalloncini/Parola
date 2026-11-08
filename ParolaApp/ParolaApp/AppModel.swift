@@ -433,6 +433,8 @@ final class AppModel {
     }
     /// How long a quit waits, on the model's clock, for its takes to reach the library.
     @ObservationIgnored var quitSaveLimit: Duration = .seconds(30)
+    /// How long a quit waits, on the model's clock, for a dictation take to reach History.
+    @ObservationIgnored var dictationQuitLimit: Duration = .seconds(8)
     @ObservationIgnored private var takeCounter = 0
     /// The take that owns the capture, the clock and the checkpoint; work an older take left running checks it first.
     @ObservationIgnored private(set) var activeTake: TakeContext?
@@ -6404,6 +6406,15 @@ final class AppModel {
     /// Holds a quit, with the window saying so, until every take is in the library or the limit passes; a take still transcribing stops and is saved as audio.
     func finishTakeWorkForQuit() async {
         await withinQuitLimit { [weak self] in await self?.waitForTakeWork() }
+    }
+
+    /// A dictation take recording or transcribing ends as a release would, and the quit waits, up to its limit, for it to reach History.
+    func finishDictationForQuit() async {
+        guard dictationController.hasTakeInFlight else { return }
+        _ = await AsyncTimeout.run(dictationQuitLimit, clock: clock) { @MainActor [weak self] in
+            await self?.dictationController.finishTakesForQuit()
+            await self?.dictationHistory.settle()
+        }
     }
 
     /// A test reset's wait: every take's save lands, or `limit` passes, before the library is wiped.
