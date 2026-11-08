@@ -92,7 +92,7 @@ enum BlankFallbackRescue {
         return ProbeAudioExtractor.energy(of: window, in: samples, sampleRate: Double(sampleRate)) >= floor
     }
 
-    private static func shifted(_ segment: TranscriptionSegment, bySamples offset: Int, sampleRate: Int) -> TranscriptionSegment {
+    static func shifted(_ segment: TranscriptionSegment, bySamples offset: Int, sampleRate: Int) -> TranscriptionSegment {
         let seconds = Float(offset) / Float(sampleRate)
         var shifted = segment
         shifted.seek += offset

@@ -176,7 +176,18 @@ actor WhisperKitTranscriber: Transcriber {
 
         // The rescue decodes a window on its own, whose offsets would read as the run's progress.
         kit.segmentDiscoveryCallback = nil
-        let segments = try await Self.segments(of: outcomes, in: samples, options: decodeOptions, energies: energies) { window, greedy in
+        let detect: LanguageSwitches.Detect = { window in
+            let detected = try await StreamingTranscriptionSession.withLiveComputePolicy {
+                try await decoder.detectLangauge(audioArray: window)
+            }
+            return detected.langProbs.mapValues { exp(Double($0)) }
+        }
+        let probedPin = options.language == nil && options.task == .transcribe && kit.textDecoder.isModelMultilingual
+            ? pin.language : nil
+        let segments = try await Self.segments(
+            of: outcomes, in: samples, options: decodeOptions, energies: energies,
+            switches: probedPin.map { (pinned: $0, detect: detect) }
+        ) { window, greedy in
             let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
                 await decoder.transcribe(audioArrays: [window], decodeOptions: greedy, callback: nil)
             }
@@ -201,24 +212,33 @@ actor WhisperKitTranscriber: Transcriber {
     }
 
     /// `energies` measure the whole recording, so a blank window is decoded again only where it is loud for this file.
+    /// `switches` is set when a probe pinned the run's language, so a stretch spoken in another one can be heard for it.
     static func segments(
         of outcomes: [TranscriptionResult],
         in samples: [Float],
         options: DecodingOptions,
         energies: [ProbeWindowEnergy],
-        redecode: BlankFallbackRescue.Decode
+        switches: (pinned: String, detect: LanguageSwitches.Detect)? = nil,
+        redecode: @escaping BlankFallbackRescue.Decode
     ) async throws -> [TranscriptSegment] {
         let floor = SilentRepetitions.floor(forWindows: energies.map(\.energy))
-        var segments: [TranscriptSegment] = []
+        let rescue: BlankFallbackRescue.Decode = { window, options in
+            try await BlankFallbackRescue.rescued(
+                try await redecode(window, options), in: window, options: options, decode: redecode
+            )
+        }
+        var raw: [TranscriptionSegment] = []
         for result in outcomes {
-            let rescued = try await BlankFallbackRescue.rescued(
+            raw += try await BlankFallbackRescue.rescued(
                 result.segments, in: samples, options: options, speechFloor: floor, decode: redecode
             )
-            for seg in rescued {
-                segments.append(WhisperSegmentMapping.segment(seg, id: segments.count))
-            }
         }
-        return segments
+        if let switches {
+            raw = try await LanguageSwitches.redecoded(
+                raw, in: samples, pinned: switches.pinned, options: options, detect: switches.detect, decode: rescue
+            )
+        }
+        return raw.enumerated().map { WhisperSegmentMapping.segment($1, id: $0) }
     }
 
     /// Leans on WhisperKit's own silence/fallback defaults rather than restating them here — see
