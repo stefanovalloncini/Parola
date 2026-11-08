@@ -27,6 +27,8 @@ public actor DictationCoordinator {
     private var willListen: (@Sendable () async -> Void)?
     private let onTakeFinished: (@Sendable (DictationTakeReport) async -> Void)?
     private var captureBegan: ContinuousClock.Instant?
+    /// Begun at the press, ended once the take's text is inserted or the take ends without it; it rides on the take's job.
+    private var pressToInsert: OSSignpostIntervalState?
     private var eventTask: Task<Void, Never>?
     private var eventContinuation: AsyncStream<(HotkeyEvent, Date)>.Continuation?
 
@@ -61,6 +63,7 @@ public actor DictationCoordinator {
         var finalizing: Task<String, any Error>?
         /// Why the take ended by itself, when it did; its line shows once what was heard has landed.
         var endedBecause: String?
+        var pressToInsert: OSSignpostIntervalState?
     }
 
     /// The reason the take being finished now ended by itself.
@@ -355,6 +358,7 @@ public actor DictationCoordinator {
     private func dropTakes(_ ids: [UInt64], cancelling: Bool = true) async {
         for id in ids {
             guard let job = jobs.removeValue(forKey: id) else { continue }
+            if let interval = job.pressToInsert { Self.signposter.endInterval("press-to-insert", interval) }
             processing -= 1
             job.settle.finish()
             if cancelling {
@@ -477,6 +481,15 @@ public actor DictationCoordinator {
 
     private func beginListening() async {
         guard !isListening else { return }
+        let toCapture = Self.signposter.beginInterval("press-to-capture")
+        let toInsert = Self.signposter.beginInterval("press-to-insert")
+        var captureUp = false
+        defer {
+            if !captureUp {
+                Self.signposter.endInterval("press-to-capture", toCapture)
+                Self.signposter.endInterval("press-to-insert", toInsert)
+            }
+        }
         endedBecause = nil
         if case .failed = state { resting = .idle }
         generation &+= 1
@@ -546,6 +559,10 @@ public actor DictationCoordinator {
         }
         isListening = true
         captureBegan = .now
+        Self.signposter.endInterval("press-to-capture", toCapture)
+        captureUp = true
+        if let stale = pressToInsert { Self.signposter.endInterval("press-to-insert", stale) }
+        pressToInsert = toInsert
         captureConfiguration = configuration
         await publishState()
         if stopRequestedDuringStart {
@@ -591,7 +608,8 @@ public actor DictationCoordinator {
         let (settled, settle) = AsyncStream<Void>.makeStream()
         let previous = lastSettled
         lastSettled = settled
-        jobs[id] = Job(settle: settle, endedBecause: endedBecause)
+        jobs[id] = Job(settle: settle, endedBecause: endedBecause, pressToInsert: pressToInsert)
+        pressToInsert = nil
         endedBecause = nil
         let binding = Task { await bindTake(configuration) }
         let startedAt = ContinuousClock.now
@@ -690,6 +708,7 @@ public actor DictationCoordinator {
             if jobs[id] != nil { noteFailure(error, startedAt: startedAt) }
         }
         guard let job = jobs.removeValue(forKey: id) else { return }
+        if let interval = job.pressToInsert { Self.signposter.endInterval("press-to-insert", interval) }
         processing -= 1
         job.settle.finish()
         let details = dropped ? nil : await take.details()
@@ -738,6 +757,7 @@ public actor DictationCoordinator {
 
     private func failJob(_ id: UInt64, _ error: any Error, startedAt: ContinuousClock.Instant) async {
         guard let job = jobs.removeValue(forKey: id) else { return }
+        if let interval = job.pressToInsert { Self.signposter.endInterval("press-to-insert", interval) }
         processing -= 1
         job.settle.finish()
         noteFailure(error, startedAt: startedAt)

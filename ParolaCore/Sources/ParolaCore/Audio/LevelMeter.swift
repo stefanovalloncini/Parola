@@ -16,6 +16,7 @@ public final class LevelMeter: Sendable {
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
+    private static let signposter = OSSignposter(subsystem: "app.parola.core", category: "audio.level")
 
     public init() {}
 
@@ -25,13 +26,16 @@ public final class LevelMeter: Sendable {
         let clamped = level.isFinite ? min(1, max(0, level)) : 0
         let now = ContinuousClock.now
         let soundNow: ContinuousClock.Instant? = clamped >= Self.soundFloor ? now : nil
-        reading.withLock { reading in
+        let first = reading.withLock { reading in
             reading.level = clamped
             reading.peak = max(reading.peak, clamped)
             if let soundNow { reading.lastSound = soundNow }
-            if reading.firstReadingAt == nil { reading.firstReadingAt = capturedAt ?? now }
+            let first = reading.firstReadingAt == nil
+            if first { reading.firstReadingAt = capturedAt ?? now }
             reading.lastReadingAt = now
+            return first
         }
+        if first { Self.signposter.emitEvent("first-buffer") }
     }
 
     /// The most recent buffer's level.
