@@ -173,7 +173,8 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
     }
 }
 
-/// A kit whose decodes hear each window's language while a run asks for it through `windows`.
+/// A kit whose decodes hear the language greedily, so a run that leaves it to Whisper doesn't draw one per retry, and
+/// hear each window's language while a run asks for it through `windows`.
 final class LanguageHearingKit: WhisperKit {
     @TaskLocal static var windows: WindowLanguages?
 
@@ -190,7 +191,7 @@ final class LanguageHearingKit: WhisperKit {
         super.setupTranscribeTask(
             currentTimings: currentTimings, progress: progress, audioProcessor: audioProcessor, audioEncoder: audioEncoder,
             featureExtractor: featureExtractor, segmentSeeker: segmentSeeker,
-            textDecoder: Self.windows.map { GreedyLanguageDecoder(wrapping: textDecoder, hearing: .pinnedWindows($0)) } ?? textDecoder,
+            textDecoder: GreedyLanguageDecoder(wrapping: textDecoder, hearing: Self.windows.map { .pinnedWindows($0) }),
             tokenizer: tokenizer
         )
     }
