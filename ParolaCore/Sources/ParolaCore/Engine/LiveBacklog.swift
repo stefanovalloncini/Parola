@@ -24,7 +24,7 @@ public final class LiveBacklog: Sendable {
         reading.withLock { $0.decodedSamples = max($0.decodedSamples, total) }
     }
 
-    func markDropped() {
+    public func markDropped() {
         reading.withLock { $0.dropped = true }
     }
 

@@ -5520,6 +5520,16 @@ final class AppModel {
             return
         }
         let title = given.title(for: takeCategory)
+        // Audio the live decoder never got to (a take that began while its model downloaded) leaves holes in its words, so the saved file is transcribed whole, as a meeting's is.
+        if session?.backlog.droppedAudio == true, !cutShort, let audio = processed.sourceURL {
+            updateSession(of: take?.id) { $0.hasLiveText = false }
+            endLiveTake(take)
+            await transcribeRecordedTake(
+                url: audio, title: title, source: takeSource, category: takeCategory, replacing: recovery, take: take?.id,
+                annotations: given
+            )
+            return
+        }
         // Watched on its Stage, the take opens as the transcript; from any other page it goes to the library with a toast.
         let inPlace = take.map { stageShows($0.id) } ?? true
         if inPlace {

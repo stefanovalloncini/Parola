@@ -39,6 +39,28 @@ private actor HeldLandingSession: StreamingTranscriber {
     }
 }
 
+/// A live session that threw heard audio away before its model was ready, as a first take does while the model downloads.
+private actor TrimmedAudioSession: StreamingTranscriber {
+    nonisolated let levelMeter = LevelMeter()
+    nonisolated let backlog: LiveBacklog = {
+        let backlog = LiveBacklog()
+        backlog.markDropped()
+        return backlog
+    }()
+
+    func start(
+        options: TranscriptionOptions,
+        speakerLabeler: (any StreamingSpeakerLabeler)?,
+        downloadProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> AsyncStream<StreamingEvent> {
+        AsyncStream { $0.finish() }
+    }
+
+    func stop() async {}
+    func cancel() async {}
+    func currentModel() async -> String? { nil }
+}
+
 /// Stands still: each sleep waits until the test opens its gate, and notes how long it asked for.
 private struct HeldClock: Clock {
     typealias Instant = ContinuousClock.Instant
@@ -1728,6 +1750,39 @@ extension TranscriberMockSuites {
                 let entry = try #require(landed)
                 let settled = await waitUntil { model.recording?.state == .done(entryID: entry.id) }
                 #expect(settled)
+            }
+        }
+
+        @Test("a live take whose first audio was dropped lands from a pass over its saved file, not the partial live words")
+        func trimmedLiveTakeGetsAFilePass() async throws {
+            try await withMocksCleared([.audioSource, .streaming, .transcriber]) {
+                await MockAudioSourceRegistry.shared.clear()
+                await installMockTranscriber(segments: [(0, 1, "Whole file words.")])
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
+                let model = makeModel("stage-trimmed-file-pass")
+                model.useStreaming = true
+                model.startRecording(source: .microphone)
+                let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
+                #expect(recording)
+                let take = try #require(model.activeTake)
+                let real = model.streamingConsumer
+                real?.cancel()
+                await real?.value
+                let audio = try makeTakeWAV("trimmed-live", seconds: 1)
+                let words = Transcript(
+                    segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the live words")], language: "en", modelName: "stub",
+                    sourceURL: audio
+                )
+                model.streamingConsumer = Task { @MainActor in
+                    await model.handleStreamingEvent(.finished(words), take: take, session: TrimmedAudioSession())
+                }
+                model.stopRecordingAndTranscribe()
+
+                let landed = await landedEntry(model, timeoutMs: 20_000)
+                #expect(landed != nil)
+                let settled = await waitUntil { model.transcript?.text.contains("Whole file words.") == true }
+                #expect(settled, "the saved file was transcribed whole")
+                #expect(model.transcript?.text.contains("the live words") != true)
             }
         }
 
