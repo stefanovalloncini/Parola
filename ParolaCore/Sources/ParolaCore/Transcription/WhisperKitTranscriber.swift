@@ -156,15 +156,15 @@ actor WhisperKitTranscriber: Transcriber {
         let windows = probedPin.map { _ in WindowLanguages() }
         // WhisperKit predates Sendable; its own async calls already run this kit off the actor.
         nonisolated(unsafe) let decoder = kit
-        let results = await LanguageHearingKit.$windows.withValue(windows) {
+        let decoded = await LanguageHearingKit.$windows.withValue(windows) {
             await StreamingTranscriptionSession.withLiveComputePolicy {
-                await decoder.transcribe(audioArrays: [samples], decodeOptions: decodeOptions, callback: nil)
+                await WhisperChunks.transcribe(samples, options: decodeOptions, kit: decoder)
             }
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.
         try Task.checkCancellation()
 
-        guard let first = results.first, let outcomes = first else {
+        guard let outcomes = decoded else {
             ParolaLog.error(
                 .engineWhisperKit, "engine returned no results",
                 Self.emptyResultFields(model: modelName, url: url)
