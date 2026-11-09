@@ -85,7 +85,8 @@ enum LanguageSwitches {
     /// A short turn in another language comes out translated into the pinned one, so its text gives nothing away; the
     /// window it was decoded in does, as Whisper hears each window's language from the audio it already encoded. The
     /// lines of a window heard as another language, or not clearly as the pinned one, are heard one by one, and those
-    /// heard clearly in another language are decoded again in it.
+    /// heard clearly in another language are decoded again in it. Once a line was, the file holds turns in both, and a
+    /// line from a window sure of its language can still have dropped a short turn at a pause: that side is heard too.
     private static func heardInWindows(
         _ segments: [TranscriptionSegment],
         in samples: [Float],
@@ -97,24 +98,31 @@ enum LanguageSwitches {
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
-        guard doubtful(windows, decodedAs: pinned, speaks: speaks) != nil else { return segments }
-        var heard: [String?] = Array(repeating: nil, count: segments.count)
+        guard let inFile = doubtful(windows, decodedAs: pinned, speaks: speaks) else { return segments }
+        var heard = Hearing(count: segments.count)
+        var sure: [Int] = []
         for index in segments.indices {
             let text = segments[index].text.trimmingCharacters(in: .whitespaces)
-            guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }),
-                  let candidates = doubtful([window], decodedAs: pinned, speaks: speaks) else { continue }
-            heard[index] = try await language(
-                of: segments[index], in: samples, among: candidates, certainty: switchCertainty, sampleRate: sampleRate, detect: detect
+            guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }) else { continue }
+            guard let candidates = doubtful([window], decodedAs: pinned, speaks: speaks) else {
+                sure.append(index)
+                continue
+            }
+            try await heard.hear(segments[index], at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+        }
+        guard heard.switches(from: pinned) else { return segments }
+        for index in sure {
+            try await heard.hearShortTurn(
+                segments[index], at: index, decodedAs: pinned, in: samples, among: inFile, sampleRate: sampleRate, detect: detect
             )
         }
-        guard heard.contains(where: { $0 != nil && $0 != pinned }) else { return segments }
         ParolaLog.info(
             .engineWhisperKit, "heard short turns in another language",
-            [.count: .int(heard.count(where: { $0 != nil && $0 != pinned }))]
+            [.count: .int(heard.languages.count(where: { $0 != nil && $0 != pinned }) + heard.turns.count)]
         )
         return try await decodedAgain(
-            segments, heard: heard.map { $0 ?? pinned }, decodedAs: pinned, in: samples, options: options,
-            sampleRate: sampleRate, decode: decode
+            segments, heard: heard.languages.map { $0 ?? pinned }, turns: heard.turns, decodedAs: pinned, in: samples,
+            options: options, sampleRate: sampleRate, decode: decode
         )
     }
 
@@ -152,23 +160,23 @@ enum LanguageSwitches {
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
-        var heard: [String?] = []
-        for line in lines {
-            heard.append(try await language(
-                of: line, in: samples, among: candidates, certainty: switchCertainty, sampleRate: sampleRate, detect: detect
-            ))
+        var heard = Hearing(count: lines.count)
+        for (index, line) in lines.enumerated() {
+            try await heard.hear(line, at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
         }
-        guard heard.contains(where: { $0 != nil && $0 != decodedAs }) else { return lines }
+        guard heard.switches(from: decodedAs) else { return lines }
         return try await decodedAgain(
-            lines, heard: filled(heard, default: decodedAs), decodedAs: decodedAs, in: samples, bounds: bounds,
-            options: options, sampleRate: sampleRate, decode: decode
+            lines, heard: filled(heard.languages, default: decodedAs), turns: heard.turns, decodedAs: decodedAs, in: samples,
+            bounds: bounds, options: options, sampleRate: sampleRate, decode: decode
         )
     }
 
-    /// Each run of lines heard in another language than `decodedAs`, decoded again in it; the rest as they came.
+    /// Each run of lines heard in another language than `decodedAs`, decoded again in it, and each line holding two
+    /// turns decoded again as two, either side of its turn change; the rest as they came.
     private static func decodedAgain(
         _ segments: [TranscriptionSegment],
         heard: [String],
+        turns: [Int: Turns] = [:],
         decodedAs: String,
         in samples: [Float],
         bounds: (before: Double?, after: Double?) = (nil, nil),
@@ -177,41 +185,70 @@ enum LanguageSwitches {
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         var out: [TranscriptionSegment] = []
-        for stretch in stretches(of: segments, heard: heard) {
+        for stretch in stretches(of: segments, heard: heard, turns: turns) {
             let lines = Array(segments[stretch.range])
-            guard stretch.language != decodedAs,
-                  let span = span(of: stretch.range, in: segments, bounds: bounds, sampleCount: samples.count, sampleRate: sampleRate)
+            guard let span = span(of: stretch.range, in: segments, bounds: bounds, sampleCount: samples.count, sampleRate: sampleRate)
             else {
                 out += lines
                 continue
             }
-            var spoken = options
-            spoken.language = stretch.language
-            spoken.detectLanguage = false
-            spoken.clipTimestamps = []
-            spoken.chunkingStrategy = nil
-            let again: [TranscriptionSegment]
-            do {
-                again = try await decode(Array(samples[span]), spoken)
-            } catch {
-                if error is CancellationError || Task.isCancelled { throw error }
-                ParolaLog.error(.engineWhisperKit, "decoding a stretch in its own language failed", [.error: .error(error)])
+            if let turn = turns[stretch.range.lowerBound] {
+                let change = min(span.upperBound, max(span.lowerBound, Int(turn.at * Double(sampleRate))))
+                let first = try await decoded(
+                    samples, span.lowerBound..<change, in: turn.first, options: options, sampleRate: sampleRate, decode: decode
+                )
+                let second = try await decoded(
+                    samples, change..<span.upperBound, in: turn.second, options: options, sampleRate: sampleRate, decode: decode
+                )
+                if let first, let second {
+                    out += first + second
+                } else {
+                    out += lines
+                }
+                continue
+            }
+            guard stretch.language != decodedAs else {
                 out += lines
                 continue
             }
-            guard again.contains(where: { !SpokenText.normalized($0.text).isEmpty }) else {
-                out += lines
-                continue
-            }
-            let spanEnd = Float(span.upperBound) / Float(sampleRate)
-            out += again.map {
-                var line = BlankFallbackRescue.shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate)
-                line.end = min(line.end, spanEnd)
-                line.start = min(line.start, line.end)
-                return line
-            }
+            out += try await decoded(
+                samples, span, in: stretch.language, options: options, sampleRate: sampleRate, decode: decode
+            ) ?? lines
         }
         return out
+    }
+
+    /// A span decoded in `language`, its lines on the recording's clock; nil when the decode failed or wrote nothing.
+    private static func decoded(
+        _ samples: [Float],
+        _ span: Range<Int>,
+        in language: String,
+        options: DecodingOptions,
+        sampleRate: Int,
+        decode: Decode
+    ) async throws -> [TranscriptionSegment]? {
+        guard !span.isEmpty else { return nil }
+        var spoken = options
+        spoken.language = language
+        spoken.detectLanguage = false
+        spoken.clipTimestamps = []
+        spoken.chunkingStrategy = nil
+        let again: [TranscriptionSegment]
+        do {
+            again = try await decode(Array(samples[span]), spoken)
+        } catch {
+            if error is CancellationError || Task.isCancelled { throw error }
+            ParolaLog.error(.engineWhisperKit, "decoding a stretch in its own language failed", [.error: .error(error)])
+            return nil
+        }
+        guard again.contains(where: { !SpokenText.normalized($0.text).isEmpty }) else { return nil }
+        let spanEnd = Float(span.upperBound) / Float(sampleRate)
+        return again.map {
+            var line = BlankFallbackRescue.shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate)
+            line.end = min(line.end, spanEnd)
+            line.start = min(line.start, line.end)
+            return line
+        }
     }
 
     /// The language a line's text is written in, when it is long enough to tell.
@@ -234,9 +271,24 @@ enum LanguageSwitches {
         sampleRate: Int,
         detect: Detect
     ) async throws -> String? {
-        guard Double(segment.end - segment.start) >= minimumDetectSeconds,
-              !SpokenText.normalized(segment.text).isEmpty,
-              let span = span(of: [segment], sampleCount: samples.count, sampleRate: sampleRate) else { return nil }
+        guard !SpokenText.normalized(segment.text).isEmpty else { return nil }
+        return try await language(
+            from: Double(segment.start), to: Double(segment.end), in: samples, among: candidates, certainty: certainty,
+            sampleRate: sampleRate, detect: detect
+        )
+    }
+
+    static func language(
+        from start: Double,
+        to end: Double,
+        in samples: [Float],
+        among candidates: Set<String>,
+        certainty: Double,
+        sampleRate: Int,
+        detect: Detect
+    ) async throws -> String? {
+        guard end - start >= minimumDetectSeconds,
+              let span = Self.samples(from: start, to: end, sampleCount: samples.count, sampleRate: sampleRate) else { return nil }
         let probabilities: [String: Double]
         do {
             probabilities = try await detect(Array(samples[span]))
@@ -264,10 +316,11 @@ enum LanguageSwitches {
         var language: String
     }
 
-    private static func stretches(of segments: [TranscriptionSegment], heard: [String]) -> [Stretch] {
+    /// A line holding two turns is a stretch of its own.
+    private static func stretches(of segments: [TranscriptionSegment], heard: [String], turns: [Int: Turns]) -> [Stretch] {
         var out: [Stretch] = []
         for index in segments.indices {
-            if var last = out.last, last.language == heard[index],
+            if var last = out.last, last.language == heard[index], turns[index] == nil, turns[last.range.lowerBound] == nil,
                Double(segments[index].end - segments[last.range.lowerBound].start) <= longestStretch {
                 last.range = last.range.lowerBound..<index + 1
                 out[out.count - 1] = last
@@ -276,11 +329,6 @@ enum LanguageSwitches {
             }
         }
         return out
-    }
-
-    private static func span(of lines: [TranscriptionSegment], sampleCount: Int, sampleRate: Int) -> Range<Int>? {
-        guard let first = lines.first, let last = lines.last else { return nil }
-        return samples(from: Double(first.start), to: Double(last.end), sampleCount: sampleCount, sampleRate: sampleRate)
     }
 
     /// A stretch's lines, reaching halfway into the pause either side: a translated line's times can stop short of the speech.
