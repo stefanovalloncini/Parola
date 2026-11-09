@@ -112,6 +112,23 @@ struct WhisperChunksTests {
         #expect(cut.moved.isEmpty)
     }
 
+    /// AMI ES2004d's shape: a meeting recorded so quietly that none of it reaches EnergyVAD's 0.02.
+    @Test("a recording under EnergyVAD's level is cut in its pause, not where WhisperKit cuts inside the speech")
+    func quietRecordingIsCutInItsPause() async throws {
+        let quiet = { (seconds: Double) in Self.voice(seconds).map { $0 / 4 } }
+        let recording = quiet(19) + Self.pause(1, level: 0.0005) + quiet(19)
+        let window = 30 * Self.rate
+        let whisperKit = try await VADAudioChunker(vad: EnergyVAD())
+            .chunkAll(audioArray: recording, maxChunkLength: window, decodeOptions: nil)
+        #expect(whisperKit.first?.audioSamples.count == Self.at(22.5))
+
+        let cut = WhisperChunks.chunks(recording, window: window, vad: EnergyVAD())
+        #expect(cut.chunks.count == 2)
+        #expect((Self.at(19)...Self.at(20)).contains(cut.chunks[0].upperBound))
+        #expect(cut.chunks.last?.upperBound == recording.count)
+        #expect(cut.moved.isEmpty)
+    }
+
     @Test("a decode heard past its cut that opens 8 s in or later is one to decode again")
     func lateOpenings() {
         #expect(WhisperChunks.opensLate([TranscriptionSegment(start: 22.2, end: 24.9, text: " fair till he went away.")]))

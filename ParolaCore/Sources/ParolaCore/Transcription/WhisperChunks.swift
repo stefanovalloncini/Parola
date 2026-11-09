@@ -28,7 +28,7 @@ enum WhisperChunks {
     static let frameSeconds = 0.1
     /// Seconds either side of a cut its pause is measured over.
     static let pauseReach = 0.5
-    /// Seconds: the stretch a cut in noise moves to the middle of.
+    /// Seconds: the stretch a moved cut goes to the middle of.
     static let quietStretch = 0.5
     /// A cut in noise moves only to a stretch at least this many dB quieter. Babble leaves stretches within a dB or two
     /// of each other all over a window, and moving between them cost IT babble10 two points.
@@ -37,6 +37,11 @@ enum WhisperChunks {
     /// the voice and leaves no pause to find. Babble at 0 dB sits at 8.5, cafe at 5 dB at 11; moving EN babble0's cuts
     /// only changed which chunk turbo gave up on, from one temperature retry to six and 21 s to 35 s.
     static let minimumSpread: Float = 10
+    /// A silence EnergyVAD hears whose loudest frame comes this close to the recording's speech holds speech. EnergyVAD's
+    /// level is absolute (0.02 RMS, -34 dBFS); AMI ES2004d talks at -36 dBFS, so each window's second half read as one
+    /// silence and was cut in its middle, inside a word at 64 of 98 cuts. The bench's quiet and far-field copies come within
+    /// 3 to 6 dB; recordings at a normal level stay 9 dB or more under their speech and keep WhisperKit's cuts.
+    static let heldSpeech: Float = 6
     /// WhisperKit's `VADAudioChunker` stops this many samples short of the end.
     static let endPadding = 16000
 
@@ -45,7 +50,8 @@ enum WhisperChunks {
     /// noise at 5 dB nothing falls below it: EN cafe was cut at 30 s sharp and inside sentences (74.0 s, 5 s into a
     /// line), and each side lost the words around the cut. A cut in a pause that `quietPause` calls noisy moves to the
     /// quietest `quietStretch` of the same half, where the sentences pause, when that is `quieterBy` quieter and the
-    /// recording leaves pauses at all (`minimumSpread`). `moved` holds the cuts that moved.
+    /// recording leaves pauses at all (`minimumSpread`). A silence that holds speech (`heldSpeech`) is cut at its quietest
+    /// `quietStretch` instead of its middle. `moved` holds the cuts that moved out of noise.
     static func chunks(
         _ samples: [Float],
         window: Int,
@@ -67,7 +73,14 @@ enum WhisperChunks {
             var end = samples.count
             if start + window < samples.count {
                 let middle = start + window / 2
-                end = silenceCut(samples, from: middle, to: start + window, vad: vad)
+                let silence = longestSilence(samples, from: middle, to: start + window, vad: vad)
+                end = silence?.middle ?? (start + window)
+                if let speech, let silence, let cut = quietestCut(
+                    in: silence.span, middle: silence.middle, levels: levels, frame: frame, stretch: stretch,
+                    below: speech - heldSpeech
+                ) {
+                    end = cut
+                }
                 if movesCuts, let speech, let pause = pauseLevel(at: end / frame, levels: levels, reach: reach),
                    pause > speech - quietPause,
                    let quiet = quietest(levels, frames: (middle + frame - 1) / frame..<(start + window) / frame, stretch: stretch) {
@@ -85,11 +98,29 @@ enum WhisperChunks {
         return (chunks, moved)
     }
 
-    /// `VADAudioChunker`'s cut: the middle of the longest silence between `lower` and `upper`, else `upper`.
-    private static func silenceCut(_ samples: [Float], from lower: Int, to upper: Int, vad: VoiceActivityDetector) -> Int {
+    /// The longest silence `vad` hears between `lower` and `upper`, in samples, and its middle, where `VADAudioChunker` cuts.
+    static func longestSilence(
+        _ samples: [Float], from lower: Int, to upper: Int, vad: VoiceActivityDetector
+    ) -> (span: Range<Int>, middle: Int)? {
         let activity = vad.voiceActivity(in: Array(samples[lower..<upper]))
-        guard let silence = vad.findLongestSilence(in: activity) else { return upper }
-        return lower + vad.voiceActivityIndexToAudioSampleIndex(silence.startIndex + (silence.endIndex - silence.startIndex) / 2)
+        guard let silence = vad.findLongestSilence(in: activity) else { return nil }
+        let sample = { lower + vad.voiceActivityIndexToAudioSampleIndex($0) }
+        let middle = silence.startIndex + (silence.endIndex - silence.startIndex) / 2
+        return (sample(silence.startIndex)..<sample(silence.endIndex), sample(middle))
+    }
+
+    /// The middle of the quietest `stretch` frames inside `silence` when its loudest frame reaches `below` and that stretch
+    /// is `quieterBy` quieter than the one around `middle`, else nil: a cut already in the quiet stays where it is.
+    static func quietestCut(
+        in silence: Range<Int>, middle: Int, levels: [Float], frame: Int, stretch: Int, below: Float
+    ) -> Int? {
+        let first = (silence.lowerBound + frame - 1) / frame, last = min(levels.count, silence.upperBound / frame)
+        guard first < last, let loudest = levels[first..<last].max(), loudest >= below,
+              let quiet = quietest(levels, frames: first..<last, stretch: stretch) else { return nil }
+        let level = { (start: Int) in levels[start..<(start + stretch)].reduce(0, +) / Float(stretch) }
+        let around = min(max(first, middle / frame - stretch / 2), last - stretch)
+        guard level(quiet) < level(around) - quieterBy else { return nil }
+        return quiet * frame + stretch * frame / 2
     }
 
     /// The first frame of the quietest `stretch` frames in a row within `frames`.
