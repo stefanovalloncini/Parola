@@ -46,7 +46,10 @@ struct FailureTextTests {
         let it = try bundle("it")
         let error = CaptureInterrupted(url: URL(fileURLWithPath: "/tmp/take.caf"), reason: "Disco pieno")
         #expect(FailureText.message(for: error, bundle: it)
-            == "Il salvataggio della registrazione si è interrotto (Disco pieno). La parte già salvata si trova in /tmp/take.caf.")
+            == "Il salvataggio della registrazione si è interrotto. La parte già salvata resta.")
+        let full = CaptureInterrupted(url: URL(fileURLWithPath: "/tmp/take.caf"), reason: FixedFailureText.recordingDiskFull)
+        #expect(FailureText.message(for: full, bundle: it)
+            == "Il salvataggio della registrazione si è interrotto perché il disco è pieno. La parte già salvata resta.")
     }
 
     @Test("AI and library failures read in Italian")

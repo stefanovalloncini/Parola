@@ -6013,6 +6013,434 @@
           }
         }
       }
+    },
+    "Dictation stopped saving partway (%@) and nothing could be transcribed or kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della dettatura si è interrotto (%@) e non è stato possibile trascrivere né conservare nulla."
+          }
+        }
+      }
+    },
+    "Dictation stopped saving partway (%@) and nothing could be transcribed. The audio is in History.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della dettatura si è interrotto (%@) e non è stato possibile trascrivere nulla. L'audio è nella Cronologia."
+          }
+        }
+      }
+    },
+    "Parola needs ffmpeg to read this kind of file. Install it with Homebrew (brew install ffmpeg), or convert the file to .mp4.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha bisogno di ffmpeg per leggere questo tipo di file. Installalo con Homebrew (brew install ffmpeg) oppure converti il file in .mp4."
+          }
+        }
+      }
+    },
+    "%@ transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trascrizioni"
+          }
+        }
+      }
+    },
+    "%lld dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dictation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dictations"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dettatura"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dettature"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld meetings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld meeting"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld meetings"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld riunione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld riunioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld transcriptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcription"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcriptions"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcript"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld transcripts"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizione"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld trascrizioni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Free up some space or choose another models folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libera spazio o scegli un'altra cartella per i modelli."
+          }
+        }
+      }
+    },
+    "The model is ready. Hold the key to dictate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello è pronto. Tieni premuto il tasto per dettare."
+          }
+        }
+      }
+    },
+    "ffmpeg couldn't convert it. Convert the file to .mp4 and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ffmpeg non è riuscito a convertirlo. Converti il file in .mp4 e riprova."
+          }
+        }
+      }
+    },
+    "macOS can't read this kind of file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non riesce a leggere questo tipo di file."
+          }
+        }
+      }
+    },
+    "Folder: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartella: %@"
+          }
+        }
+      }
+    },
+    "The microphone isn't available. Check that Parola can use it in System Settings → Privacy & Security → Microphone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono non è disponibile. Controlla che Parola possa usarlo in Impostazioni di Sistema → Privacy e sicurezza → Microfono."
+          }
+        }
+      }
+    },
+    "The model %@ isn't downloaded yet. Download it in Settings › Local Models.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello %@ non è ancora stato scaricato. Scaricalo da Impostazioni › Modelli locali."
+          }
+        }
+      }
+    },
+    "macOS isn't sending Parola any sound from the microphone. If Parola is already on in System Settings → Privacy & Security → Microphone, turn it off and on again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non passa a Parola l'audio del microfono. Se Parola è già attivo in Impostazioni di Sistema → Privacy e sicurezza → Microfono, disattivalo e riattivalo."
+          }
+        }
+      }
+    },
+    "The microphone didn't respond. Reconnect it or restart your Mac, then record again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono non ha risposto. Ricollegalo o riavvia il Mac, poi registra di nuovo."
+          }
+        }
+      }
+    },
+    "Already on? Parola's permission may be out of date.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già attivo? Il permesso di Parola potrebbe non essere più valido."
+          }
+        }
+      }
+    },
+    "The recording stopped saving partway because the disk is full. What was saved is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della registrazione si è interrotto perché il disco è pieno. La parte già salvata resta."
+          }
+        }
+      }
+    },
+    "The recording stopped saving partway. What was saved is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il salvataggio della registrazione si è interrotto. La parte già salvata resta."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the disk is full. Free up some space or choose another models folder, then try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché il disco è pieno. Libera spazio o scegli un'altra cartella per i modelli, poi riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the device is full. Free up some space, then try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché il dispositivo è pieno. Libera spazio, poi riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@."
+          }
+        }
+      }
+    },
+    "Try again. The download picks up where it stopped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprova. Il download riprende da dove si era fermato."
+          }
+        }
+      }
+    },
+    "Parola couldn't download %@ because the network isn't reachable. Connect to the internet and try again. The download picks up where it stopped, and after that transcription runs offline.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché la rete non è raggiungibile. Connettiti a internet e riprova. Il download riprende da dove si era fermato, e dopo la trascrizione funziona offline."
+          }
+        }
+      }
+    },
+    "Parola couldn't start recording your Mac's audio. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita ad avviare la registrazione dell'audio del Mac. Riprova."
+          }
+        }
+      }
+    },
+    "Parola couldn't start recording that app's audio. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita ad avviare la registrazione dell'audio di quell'app. Riprova."
+          }
+        }
+      }
+    },
+    "Parola couldn't load %@. Its files may be damaged, so download it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscito a caricare %@. I suoi file potrebbero essere danneggiati, quindi scaricalo di nuovo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
