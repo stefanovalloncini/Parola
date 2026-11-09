@@ -134,7 +134,7 @@ struct StagePage: View {
         default:
             if take.isStreaming || take.hasLiveText || take.liveTextNote == .stopped {
                 StageLiveText(isOnScreen: isOnScreen)
-                    .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote) }
+                    .overlay(alignment: .bottom) { StageLiveNote(note: take.liveTextNote, download: take.modelDownload) }
             } else if case .unavailable(let reason) = take.liveTextNote {
                 VStack(spacing: DS.Spacing.snug) {
                     Text("No live text for this recording. The transcript comes when you stop.")

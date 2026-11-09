@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The full transcript comes when you stop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione completa arriva quando fermi la registrazione."
+          }
+        }
+      }
+    },
     "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings.": {
       "extractionState": "manual",
       "localizations": {

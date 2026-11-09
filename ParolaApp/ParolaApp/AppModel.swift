@@ -5328,8 +5328,12 @@ final class AppModel {
             downloadProgress(fraction)
             Task { @MainActor [weak self] in
                 self?.updateSession(of: takeID) { session in
-                    guard case .arming(.preparingModel(let name, _)) = session.state, name == modelName else { return }
-                    session.arm(.preparingModel(name: name, download: fraction < 1 ? fraction : nil))
+                    if case .arming(.preparingModel(let name, _)) = session.state {
+                        guard name == modelName else { return }
+                        session.arm(.preparingModel(name: name, download: fraction < 1 ? fraction : nil))
+                    } else if session.isArming || session.state == .recording || session.isPaused {
+                        session.modelDownload = fraction < 1 ? .init(name: modelName, fraction: fraction) : nil
+                    }
                 }
             }
         }

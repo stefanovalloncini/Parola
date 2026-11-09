@@ -8,6 +8,12 @@ struct RecordingSession: Equatable, Sendable {
         case stopped
     }
 
+    /// A model still downloading under a take that is already recording.
+    struct ModelDownload: Equatable, Sendable {
+        var name: String
+        var fraction: Double
+    }
+
     enum Arming: Equatable, Sendable {
         case countIn(remaining: Int)
         case startingCapture
@@ -71,6 +77,7 @@ struct RecordingSession: Equatable, Sendable {
     /// A Mac take shows its words as it records; its own flag, so `isStreaming` keeps meaning a take that streams from the mic.
     var hasLiveText = false
     var liveTextNote: LiveTextNote?
+    var modelDownload: ModelDownload?
     /// The live session has more than 20 s of heard audio it hasn't decoded yet.
     var liveBehind = false
     var audioURL: URL?

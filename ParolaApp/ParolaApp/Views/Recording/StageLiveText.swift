@@ -115,13 +115,25 @@ struct StageLiveText: View {
 /// What a live take says under its words once its session has stopped; nothing while it runs.
 struct StageLiveNote: View {
     let note: RecordingSession.LiveTextNote?
+    var download: RecordingSession.ModelDownload?
 
     var body: some View {
         if note == .stopped {
             Text("Live text stopped.")
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
+        } else if let download {
+            Text(Self.downloadText(download))
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
         }
+    }
+
+    /// "Downloading Whisper Turbo · 42%. The full transcript comes when you stop."
+    static func downloadText(_ download: RecordingSession.ModelDownload, bundle: Bundle = .main) -> String {
+        let model = ModelPickerView.shortLabel(for: AppModel.modelLabel(download.name))
+        return String(localized: "Downloading \(model)", bundle: bundle) + " · " + AppFormat.percent(download.fraction)
+            + ". " + String(localized: "The full transcript comes when you stop.", bundle: bundle)
     }
 }
 
