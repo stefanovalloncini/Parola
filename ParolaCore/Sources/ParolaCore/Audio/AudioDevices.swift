@@ -68,6 +68,20 @@ public enum AudioDevices {
         return result == noErr ? deviceID : nil
     }
 
+    /// Whether the system's default input is a Bluetooth device, which a headset drops to phone quality for every app once it is opened.
+    public static func defaultInputIsBluetooth() -> Bool {
+        guard let id = defaultInputDeviceID() else { return false }
+        var transport: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &transport) == noErr else { return false }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
     static func systemDeviceIDs() -> [AudioDeviceID] {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,

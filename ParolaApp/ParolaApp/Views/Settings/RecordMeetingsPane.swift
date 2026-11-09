@@ -3,6 +3,7 @@ import ParolaCore
 
 struct RecordMeetingsPane: View {
     @Environment(AppModel.self) private var model
+    @State private var defaultInputIsBluetooth = false
 
     /// A build that records only meetings has no Microphone pane, so the take's switches come here.
     nonisolated static func showsRecordingControls(features: FeatureSet) -> Bool {
@@ -70,7 +71,9 @@ struct RecordMeetingsPane: View {
                         .axLeaf("RecordMeetings.Toggle.AppOnly")
                 }
                 SettingRow("Record my microphone in meetings",
-                           description: "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.") {
+                           description: defaultInputIsBluetooth && model.preferredInputDeviceUID == nil
+                               ? "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings."
+                               : "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me.") {
                     Toggle("", isOn: $model.meetingRecordsMicrophone).labelsHidden()
                         .accessibilityLabel("Record my microphone in meetings")
                         .axLeaf("RecordMeetings.Toggle.Microphone")
@@ -103,6 +106,7 @@ struct RecordMeetingsPane: View {
             ResetPaneButton(scope: .recordMeetings)
         }
         .onAppear { model.capturePermissions.refresh() }
+        .task { defaultInputIsBluetooth = await AppModel.askCoreAudio { AudioDevices.defaultInputIsBluetooth() } }
     }
 }
 

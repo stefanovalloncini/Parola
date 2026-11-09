@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene la tua voce su una traccia a parte, accanto all'audio di sistema, così nella trascrizione quello che dici compare come Io. Il microfono predefinito del Mac è Bluetooth e registrarlo può far scendere le cuffie a qualità telefonica per tutte le app. Se la chiamata usa un altro microfono, sceglilo nelle impostazioni del microfono."
+          }
+        }
+      }
+    },
     "": {
       "extractionState": "manual",
       "localizations": {
