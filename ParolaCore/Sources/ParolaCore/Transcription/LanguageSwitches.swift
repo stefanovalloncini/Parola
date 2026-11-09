@@ -162,7 +162,12 @@ enum LanguageSwitches {
     ) async throws -> [TranscriptionSegment] {
         var heard = Hearing(count: lines.count)
         for (index, line) in lines.enumerated() {
+            let started = ContinuousClock.now
             try await heard.hear(line, at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+            StopTrace.ended(.heardLine, since: started, [
+                .audioSeconds: .seconds(Double(line.end - line.start)),
+                .language: .safe(LanguageToken(heard.languages[index] ?? "")), .count: .int(heard.turns[index] == nil ? 1 : 2),
+            ])
         }
         guard heard.switches(from: decodedAs) else { return lines }
         return try await decodedAgain(
@@ -192,7 +197,10 @@ enum LanguageSwitches {
                 out += lines
                 continue
             }
+            let started = ContinuousClock.now
+            let seconds = LogValue.seconds(Double(span.count) / Double(sampleRate))
             if let turn = turns[stretch.range.lowerBound] {
+                defer { StopTrace.ended(.turnDecode, since: started, [.audioSeconds: seconds]) }
                 let change = min(span.upperBound, max(span.lowerBound, Int(turn.at * Double(sampleRate))))
                 let first = try await decoded(
                     samples, span.lowerBound..<change, in: turn.first, options: options, sampleRate: sampleRate, decode: decode
@@ -211,6 +219,7 @@ enum LanguageSwitches {
                 out += lines
                 continue
             }
+            defer { StopTrace.ended(.languageDecode, since: started, [.audioSeconds: seconds, .language: .safe(LanguageToken(stretch.language))]) }
             out += try await decoded(
                 samples, span, in: stretch.language, options: options, sampleRate: sampleRate, decode: decode
             ) ?? lines

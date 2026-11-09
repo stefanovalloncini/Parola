@@ -98,7 +98,9 @@ enum BlankFallbackRescue {
         { samples, options, progress in
             let result = try await transcribe(samples, options, progress)
             result.segments = try await rescued(result.segments, in: samples, options: options) { window, greedy in
-                try await transcribe(window, greedy, progress).segments
+                let started = ContinuousClock.now
+                defer { StopTrace.ended(.rescueDecode, since: started, [.audioSeconds: .seconds(Double(window.count) / Double(WhisperKit.sampleRate))]) }
+                return try await transcribe(window, greedy, progress).segments
             }
             return result
         }

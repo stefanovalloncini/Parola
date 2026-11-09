@@ -5470,6 +5470,7 @@ final class AppModel {
     private func landLiveTake(
         _ transcript: Transcript, take: TakeContext?, session: (any StreamingTranscriber)?, given kept: TakeAnnotations? = nil
     ) async {
+        let landingStarted = ContinuousClock.now
         let recovery = recoveryGeneration(of: take)
         // Held until the save ends it, so a cancel's cleanup during the awaits below leaves it on disk.
         if let recovery { recoveryHeldByTake.insert(recovery) }
@@ -5526,6 +5527,7 @@ final class AppModel {
         let title = given.title(for: takeCategory)
         // Audio the live decoder never got to (a take that began while its model downloaded) leaves holes in its words, so the saved file is transcribed whole, as a meeting's is.
         if session?.backlog.droppedAudio == true, !cutShort, let audio = processed.sourceURL {
+            StopTrace.log(.filePass, since: landingStarted)
             updateSession(of: take?.id) { $0.hasLiveText = false }
             endLiveTake(take)
             await transcribeRecordedTake(
@@ -5552,7 +5554,7 @@ final class AppModel {
             Self.landingSignposter.endInterval("install", landing)
         }
         updateSession(of: take?.id) { $0.land(entryID: nil) }
-        saveTake(
+        let saving = saveTake(
             processed,
             audio: processed.sourceURL,
             title: note.map { Self.takeTitle(title, suffix: $0) } ?? title,
@@ -5563,6 +5565,10 @@ final class AppModel {
             take: take?.id,
             annotations: given
         )
+        Task {
+            _ = try? await saving.value
+            StopTrace.log(.landed, since: landingStarted)
+        }
         endLiveTake(take)
         if cutShort {
             exportNotice = ExportNotice(

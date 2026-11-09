@@ -579,6 +579,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     /// Stops the mic stream, flushes a final transcript, and finishes the stream.
     public func stop() async {
+        let stoppedAt = ContinuousClock.now
         await stopCapturing()
         guard captureStoppedLoop != nil else { return }
         captureStoppedLoop = nil
@@ -593,6 +594,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let outcome = await streamerTask?.value
         segmentContinuation?.finish()
         await consumerTask?.value
+        StopTrace.log(.drained, since: stoppedAt)
         var modelRan = true
         switch outcome {
         case .modelFailed?:
@@ -613,12 +615,16 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             break
         }
 
+        var started = ContinuousClock.now
         let recordedURL = await persister?.finish()
+        StopTrace.log(.savedAudio, since: started)
         if persister?.droppedAudio == true {
             continuation?.yield(.warning("The recorder fell behind, so the saved audio has gaps."))
         }
         audioCutShort = persister?.writeFailed == true
+        started = .now
         let finalTranscript = await finishedTranscript(recordedURL: recordedURL, modelRan: modelRan)
+        StopTrace.log(.finished, since: started, [.count: .int(finalTranscript.segments.count)])
         continuation?.yield(.finished(finalTranscript))
         continuation?.finish()
         await teardown()

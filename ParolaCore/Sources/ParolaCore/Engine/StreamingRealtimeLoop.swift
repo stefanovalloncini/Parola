@@ -195,6 +195,9 @@ actor StreamingRealtimeLoop {
     private var gaveUpOnModel = false
     private var interruptedTotal: Int?
     private var captureEndError: (any Error)?
+    private var decoding = false
+    private var stoppedAt: ContinuousClock.Instant?
+    private var decodingAtStop = false
 
     /// `decodingOptions` go with a ready `transcribe`; a model that loads brings its own.
     init(
@@ -373,6 +376,13 @@ actor StreamingRealtimeLoop {
     /// would otherwise drop the user's final word at stop — and promotes whatever ends
     /// up unconfirmed: with no further audio coming, the last hypothesis is final.
     private func finalFlush(with decoder: Decoder) async {
+        let stoppedAt = stoppedAt ?? .now
+        StopTrace.log(.runningDecode, since: stoppedAt, [.running: .flag(decodingAtStop), .cancelled: .flag(interruptedTotal != nil)])
+        await StopTrace.during { await flush(with: decoder) }
+        StopTrace.log(.flush, since: stoppedAt)
+    }
+
+    private func flush(with decoder: Decoder) async {
         drainInbox()
         if let interruptedTotal {
             await flushAfterInterrupt(at: interruptedTotal, with: decoder)
@@ -401,7 +411,9 @@ actor StreamingRealtimeLoop {
     /// would cost a detect and a decode only to throw it away, so it goes first. Lines no check reads print as decoded.
     private func heardAtStop(_ lines: [TranscriptionSegment], with decoder: Decoder) -> [TranscriptionSegment] {
         guard config.useVAD, decoder.confirming != nil else { return lines }
-        return lines.filter { voiceHeard(from: Double($0.start), to: Double($0.end)) }
+        let kept = lines.filter { voiceHeard(from: Double($0.start), to: Double($0.end)) }
+        StopTrace.ended(.heldLines, since: .now, [.analyzed: .int(lines.count), .count: .int(kept.count)])
+        return kept
     }
 
     /// The loop's own reading of the audio between two points of the take, over a word's length at least; audio its
@@ -484,6 +496,10 @@ actor StreamingRealtimeLoop {
     }
 
     func stop() {
+        if stoppedAt == nil {
+            stoppedAt = .now
+            decodingAtStop = decoding
+        }
         stopRequested = true
         isRunning = false
         if flushesOnStop { stopSignal.withLock { $0.requested = true } }
@@ -676,6 +692,9 @@ actor StreamingRealtimeLoop {
         let onPartial = self.onPartial
         let compressionCheckWindow = config.compressionCheckWindow
         let stopSignal = self.stopSignal
+        let decodeStarted = ContinuousClock.now
+        decoding = true
+        defer { decoding = false }
         let result = try await decoder.transcribe(decoded, options) { [options] progress in
             if yieldsToFinalFlush, self.stopInterruptsDecode() {
                 stopSignal.withLock { $0.interruptedDecode = true }
@@ -693,6 +712,10 @@ actor StreamingRealtimeLoop {
         if yieldsToFinalFlush, stopSignal.withLock({ $0.interruptedDecode }) {
             return true
         }
+        StopTrace.ended(.finalDecode, since: decodeStarted, [
+            .audioSeconds: .seconds(Double(decodedEndSeconds) - max(offsetSeconds, clipSeconds)),
+            .count: .int(result.segments.count), .language: .safe(LanguageToken(result.language)),
+        ])
         currentText = ""
         let offset = Float(offsetSeconds)
         var segments = result.segments.map { segment -> TranscriptionSegment in
@@ -913,6 +936,8 @@ actor StreamingRealtimeLoop {
         window: (samples: [Float], start: Double)? = nil
     ) async -> [TranscriptionSegment] {
         guard let confirming = decoder.confirming, let language, !lines.isEmpty else { return lines }
+        let started = ContinuousClock.now
+        defer { StopTrace.ended(.check, since: started, [.count: .int(lines.count)]) }
         let samples = window?.samples ?? self.window
         let start = window?.start ?? Double(windowStartSample) / Double(config.sampleRate)
         do {
