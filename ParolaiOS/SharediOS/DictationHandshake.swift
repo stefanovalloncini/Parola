@@ -37,6 +37,8 @@ struct DictationState: Codable, Equatable, DictationSequenced {
     var failureFor: String?
     var session: String?
     var endsAt: Date?
+    /// The utterance the app couldn't record from the background; the keyboard opens the app for it instead.
+    var reopenFor: String?
 }
 
 protocol DictationSequenced {
@@ -48,6 +50,7 @@ enum DictationDelivery: Equatable {
     case insert(String)
     case pending(String)
     case failure(String)
+    case reopen
 }
 
 enum DictationHandshake {
@@ -98,7 +101,8 @@ enum DictationHandshake {
     /// The utterance id the app should record now: a fresh request nobody has answered.
     static func begin(_ state: inout DictationState, request: DictationRequest, now: Date) -> String? {
         guard state.phase == .ready, let id = request.id, isFresh(request, now: now),
-              request.delivered != id, state.textFor != id, state.failureFor != id else { return nil }
+              request.delivered != id, state.textFor != id, state.failureFor != id,
+              state.reopenFor != id else { return nil }
         state.phase = .listening
         state.utterance = id
         state.endsAt = nil
@@ -137,6 +141,12 @@ enum DictationHandshake {
         state.textAt = nil
     }
 
+    static func needsApp(_ state: inout DictationState, id: String) {
+        if state.phase != .off { state.phase = .ready }
+        state.utterance = nil
+        state.reopenFor = id
+    }
+
     static func end(_ state: inout DictationState) {
         state.phase = .off
         state.aliveAt = nil
@@ -148,6 +158,7 @@ enum DictationHandshake {
     /// What the keyboard does with the answer to its current request. A text for another field waits as `.pending`.
     static func delivery(request: DictationRequest, state: DictationState, document: String?, now: Date) -> DictationDelivery {
         guard let id = request.id, request.delivered != id else { return .nothing }
+        if state.reopenFor == id { return .reopen }
         if state.failureFor == id, let failure = state.failure { return .failure(failure) }
         guard state.textFor == id, let text = state.text, let at = state.textAt,
               now.timeIntervalSince(at) <= DictationShared.textLifetime else { return .nothing }

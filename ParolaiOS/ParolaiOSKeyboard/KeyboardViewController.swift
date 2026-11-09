@@ -23,6 +23,7 @@ final class KeyboardViewController: UIInputViewController {
     private var pollTask: Task<Void, Never>?
     private var fallbackTask: Task<Void, Never>?
     private var deliveredIDs: Set<String> = []
+    private var isVisible = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -61,6 +62,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        isVisible = true
         if hasFullAccess, listener == nil {
             listener = DictationSignalListener { [weak self] _ in
                 Task { @MainActor in self?.refresh() }
@@ -78,6 +80,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        isVisible = false
         pollTask?.cancel()
         pollTask = nil
         fallbackTask?.cancel()
@@ -116,7 +119,9 @@ final class KeyboardViewController: UIInputViewController {
             fallbackTask?.cancel()
             fallbackTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(1.5))
-                guard !Task.isCancelled, let self, store.readRequest().id == id else { return }
+                guard !Task.isCancelled, let self else { return }
+                refresh()
+                guard store.readRequest().id == id else { return }
                 let current = store.readState()
                 guard !(DictationHandshake.isAlive(current, now: Date()) && current.phase != .ready) else { return }
                 openContainingApp()
@@ -184,6 +189,12 @@ final class KeyboardViewController: UIInputViewController {
         case .failure(let message):
             state.status = .failure(message)
             return
+        case .reopen:
+            store.updateRequest { DictationHandshake.markDelivered(&$0) }
+            if isVisible, DictationHandshake.isFresh(request, now: now) {
+                startRequest(inSession: false)
+                return
+            }
         case .nothing:
             break
         }

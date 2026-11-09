@@ -91,12 +91,12 @@ struct DictationHandshakeTests {
 
     @Test("the files round-trip, and a file from before sessions had an id still reads")
     func encoding() throws {
-        let state = DictationState(seq: 3, phase: .ready, aliveAt: now, session: "s1", endsAt: now)
+        let state = DictationState(seq: 3, phase: .ready, aliveAt: now, session: "s1", endsAt: now, reopenFor: "u1")
         #expect(try JSONDecoder().decode(DictationState.self, from: JSONEncoder().encode(state)) == state)
         let request = DictationRequest(seq: 2, id: "u2", stopFor: "u1", endSession: "s1")
         #expect(try JSONDecoder().decode(DictationRequest.self, from: JSONEncoder().encode(request)) == request)
         let old = try JSONDecoder().decode(DictationState.self, from: Data(#"{"seq":4,"phase":"ready"}"#.utf8))
-        #expect(old.phase == .ready && old.session == nil && old.endsAt == nil)
+        #expect(old.phase == .ready && old.session == nil && old.endsAt == nil && old.reopenFor == nil)
     }
 
     @Test("an End from the keyboard only ends the session it names")
@@ -126,6 +126,20 @@ struct DictationHandshakeTests {
         #expect(state.endsAt == nil && !DictationHandshake.isWaiting(state, now: now))
         DictationHandshake.end(&state)
         #expect(state.session == nil && state.endsAt == nil)
+    }
+
+    @Test("an utterance the app couldn't record sends the keyboard to the app once, and isn't started again")
+    func reopenOnce() {
+        var request = DictationRequest()
+        DictationHandshake.request(&request, id: "u1", document: "field-a", now: now)
+        var state = DictationState(phase: .ready)
+        #expect(DictationHandshake.begin(&state, request: request, now: now) == "u1")
+        DictationHandshake.needsApp(&state, id: "u1")
+        #expect(state.phase == .ready)
+        #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: now) == .reopen)
+        #expect(DictationHandshake.begin(&state, request: request, now: now) == nil)
+        DictationHandshake.markDelivered(&request)
+        #expect(DictationHandshake.delivery(request: request, state: state, document: "field-a", now: now) == .nothing)
     }
 }
 
@@ -225,6 +239,20 @@ private actor SpokenUtterance: StreamingTranscriber {
     }
 }
 
+private actor MicRefused: StreamingTranscriber {
+    func start(
+        options: TranscriptionOptions,
+        speakerLabeler: (any StreamingSpeakerLabeler)?,
+        downloadProgress: (@Sendable (Double) -> Void)?
+    ) async throws -> AsyncStream<StreamingEvent> {
+        throw StreamingCaptureFailed(text: "no mic")
+    }
+
+    func stop() async {}
+    func cancel() async {}
+    func currentModel() async -> String? { nil }
+}
+
 @Suite("Dictation session")
 @MainActor
 struct DictationSessionTests {
@@ -250,6 +278,7 @@ struct DictationSessionTests {
         session.runsHeartbeat = false
         session.announce = { _ in }
         session.isTakeInProgress = { takeInProgress }
+        session.isInBackground = { false }
         if idle {
             session.sleep = { _ in }
         } else {
@@ -420,5 +449,21 @@ struct DictationSessionTests {
         try await pollUntil { rig.session.phase == .off }
         #expect(rig.calls.count("keepAliveStop") == 1)
         #expect(rig.store.readState().phase == .off)
+    }
+
+    @Test("a mic that won't start from the background sends the keyboard to Parola; in front it's a failure")
+    func backgroundMicRefused() async throws {
+        for background in [true, false] {
+            let rig = makeRig()
+            rig.session.makeStreamingSession = { MicRefused() }
+            rig.session.isInBackground = { background }
+            await rig.session.open()
+            ask(rig, id: "u1")
+            rig.session.handle(.start)
+            try await pollUntil { rig.store.readState().reopenFor == "u1" || rig.store.readState().failureFor == "u1" }
+            #expect((rig.store.readState().reopenFor == "u1") == background)
+            #expect(rig.session.phase == .ready)
+            await rig.session.endAndWait()
+        }
     }
 }

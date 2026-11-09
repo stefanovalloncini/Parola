@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import ParolaCore
 import ParolaDictation
+import UIKit
 import WidgetKit
 
 @MainActor
@@ -59,6 +60,7 @@ final class DictationSession {
     @ObservationIgnored var prewarm: (String) async -> Void = { await StreamingTranscriberFactory.prewarm(modelName: $0) }
     @ObservationIgnored var isTakeInProgress: @MainActor () -> Bool = { false }
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
+    @ObservationIgnored var isInBackground: @MainActor () -> Bool = { UIApplication.shared.applicationState == .background }
     @ObservationIgnored var endLiveCaptions: @MainActor () async -> Void = {}
     @ObservationIgnored var reportRefusal: @MainActor (String) -> Void = { _ in }
     @ObservationIgnored var onEnded: @MainActor () -> Void = {}
@@ -268,6 +270,7 @@ final class DictationSession {
         utteranceTask = Task { [weak self] in
             var final = ""
             var failed = false
+            var needsApp = false
             do {
                 let events = try await session.start(options: options, speakerLabeler: nil, downloadProgress: nil)
                 for await event in events {
@@ -279,10 +282,15 @@ final class DictationSession {
                 }
             } catch {
                 failed = true
+                needsApp = error is StreamingCaptureFailed && self?.isInBackground() == true
                 ParolaLog.error(.audioCapture, "dictation take failed", [.error: .error(error)])
             }
             guard !Task.isCancelled else { return }
-            await self?.complete(id: id, token: token, text: final, failed: failed)
+            if needsApp {
+                self?.reopen(id: id, token: token)
+            } else {
+                await self?.complete(id: id, token: token, text: final, failed: failed)
+            }
         }
     }
 
@@ -321,6 +329,13 @@ final class DictationSession {
         guard isCurrent(token) else { return }
         let current = store.readRequest().id
         store.updateState { DictationHandshake.finish(&$0, id: id, text: processed, current: current, now: Date()) }
+        settle(token: token)
+    }
+
+    /// The mic wouldn't start from the background; the keyboard opens Parola for this utterance, as it does without a session.
+    private func reopen(id: String, token: UUID) {
+        guard isCurrent(token) else { return }
+        store.updateState { DictationHandshake.needsApp(&$0, id: id) }
         settle(token: token)
     }
 
