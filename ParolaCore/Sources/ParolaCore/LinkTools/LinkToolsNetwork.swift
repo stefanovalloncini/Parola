@@ -65,13 +65,14 @@ public struct GitHubReleaseNetwork: LinkToolsNetwork {
         guard Self.isAllowed(url) else { throw LinkToolsFailure.refused(httpStatus: nil) }
         var request = URLRequest(url: url)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let delegate = ProgressTrackingDelegate(allowsRedirect: Self.isAllowed) { written, expected in
-            progress(written, expected > 0 ? expected : nil)
-        }
         let temporary: URL
         let response: URLResponse
         do {
-            (temporary, response) = try await session.download(for: request, delegate: delegate)
+            (temporary, response) = try await CountedDownload.run(
+                request, session: session, allowsRedirect: Self.isAllowed
+            ) { written, expected in
+                progress(written, expected > 0 ? expected : nil)
+            }
         } catch {
             throw Self.failure(from: error)
         }

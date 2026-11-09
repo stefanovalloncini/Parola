@@ -10,7 +10,18 @@ enum CountedDownload {
         session: URLSession,
         onWritten: @escaping @Sendable (Int64) -> Void
     ) async throws -> (URL, URLResponse) {
-        let tracker = Tracker(onWritten: onWritten)
+        try await run(request, session: session, allowsRedirect: { _ in true }) { written, _ in onWritten(written) }
+    }
+
+    /// A redirect `allowsRedirect` refuses is not followed: the task ends with the redirect's own response.
+    /// `expected` is zero or negative when the server doesn't say how big the file is.
+    static func run(
+        _ request: URLRequest,
+        session: URLSession,
+        allowsRedirect: @escaping @Sendable (URL) -> Bool,
+        onProgress: @escaping @Sendable (_ written: Int64, _ expected: Int64) -> Void
+    ) async throws -> (URL, URLResponse) {
+        let tracker = Tracker(allowsRedirect: allowsRedirect, onProgress: onProgress)
         let task = session.downloadTask(with: request)
         task.delegate = tracker
         return try await withTaskCancellationHandler {
@@ -23,15 +34,30 @@ enum CountedDownload {
         }
     }
 
-    // @unchecked is safe: the continuation and the kept file sit behind `lock`, and `onWritten` is immutable.
+    // @unchecked is safe: the continuation and the kept file sit behind `lock`, and the closures are immutable.
     private final class Tracker: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-        private let onWritten: @Sendable (Int64) -> Void
+        private let onProgress: @Sendable (Int64, Int64) -> Void
+        private let allowsRedirect: @Sendable (URL) -> Bool
         private let lock = NSLock()
         private var continuation: CheckedContinuation<(URL, URLResponse), any Error>?
         private var kept: Result<URL, any Error>?
 
-        init(onWritten: @escaping @Sendable (Int64) -> Void) {
-            self.onWritten = onWritten
+        init(
+            allowsRedirect: @escaping @Sendable (URL) -> Bool,
+            onProgress: @escaping @Sendable (Int64, Int64) -> Void
+        ) {
+            self.allowsRedirect = allowsRedirect
+            self.onProgress = onProgress
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest
+        ) async -> URLRequest? {
+            guard let target = request.url, allowsRedirect(target) else { return nil }
+            return request
         }
 
         func install(_ continuation: CheckedContinuation<(URL, URLResponse), any Error>) {
@@ -45,7 +71,7 @@ enum CountedDownload {
             totalBytesWritten: Int64,
             totalBytesExpectedToWrite: Int64
         ) {
-            onWritten(totalBytesWritten)
+            onProgress(totalBytesWritten, totalBytesExpectedToWrite)
         }
 
         /// The system deletes `location` as soon as this returns, so the file moves out first.

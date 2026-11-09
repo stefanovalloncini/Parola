@@ -61,14 +61,15 @@ public struct DirectMediaFetcher: Sendable {
         progress(.metadata(metadata))
 
         let report = DownloadProgressGate.gating { progress(.downloading(fraction: $0)) }
-        let delegate = ProgressTrackingDelegate(allowsRedirect: { $0.isTransportAllowed }) { written, expected in
-            if expected > 0 { report(Double(written) / Double(expected)) }
-        }
         let started = ContinuousClock.now
         let temporary: URL
         let response: URLResponse
         do {
-            (temporary, response) = try await session.download(for: URLRequest(url: url), delegate: delegate)
+            (temporary, response) = try await CountedDownload.run(
+                URLRequest(url: url), session: session, allowsRedirect: { $0.isTransportAllowed }
+            ) { written, expected in
+                if expected > 0 { report(Double(written) / Double(expected)) }
+            }
         } catch {
             throw failure(from: error, site: site, elapsed: ContinuousClock.now - started)
         }
