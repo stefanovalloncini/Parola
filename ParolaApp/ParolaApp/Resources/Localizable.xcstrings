@@ -1310,6 +1310,17 @@
         }
       }
     },
+    "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'identificazione degli speaker non è riuscita, quindi questa trascrizione non ha speaker. Per riprovare, scegli Trascrizione › Identifica di nuovo gli speaker."
+          }
+        }
+      }
+    },
     "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.": {
       "extractionState": "manual",
       "localizations": {

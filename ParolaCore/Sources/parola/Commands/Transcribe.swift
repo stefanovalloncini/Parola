@@ -250,8 +250,11 @@ struct Transcribe: AsyncParsableCommand {
     }
 
     private func warnIfSpeakersSkipped(_ transcript: Transcript) {
-        guard !mcp, transcript.speakersSkipped == .tookTooLong else { return }
-        stderr("note: speaker detection took too long, so the transcript has no speakers.")
+        guard !mcp, let skipped = transcript.speakersSkipped else { return }
+        switch skipped {
+        case .tookTooLong: stderr("note: speaker detection took too long, so the transcript has no speakers.")
+        case .failed: stderr("note: speaker detection failed, so the transcript has no speakers.")
+        }
     }
 
     private func emitTranscript(

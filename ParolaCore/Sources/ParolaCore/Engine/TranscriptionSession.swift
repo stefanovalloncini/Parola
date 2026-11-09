@@ -354,16 +354,25 @@ public actor TranscriptionSession {
         )
     }
 
-    /// A diarizer that stops moving on leaves the transcript as it is, marked, rather than holding the run at its last percent.
+    /// A diarizer that stops moving on, or throws, leaves the transcript as it is, marked, rather than holding the run at its last percent.
     private func diarizeUnlessStalled(
         transcript: Transcript,
         audioURL: URL,
         numberOfSpeakers: Int?
     ) async throws -> Transcript {
-        let labelled = try await StallDeadline.run(quietFor: speakerQuietLimit, clock: speakerClock) { beat in
-            try await self.diarize(
-                transcript: transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: beat
-            )
+        let labelled: Transcript?
+        do {
+            labelled = try await StallDeadline.run(quietFor: speakerQuietLimit, clock: speakerClock) { beat in
+                try await self.diarize(
+                    transcript: transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: beat
+                )
+            }
+        } catch {
+            if error is CancellationError || Task.isCancelled { throw error }
+            ParolaLog.notice(.models, "speaker detection failed; the transcript keeps no speakers")
+            var unlabelled = transcript
+            unlabelled.speakersSkipped = .failed
+            return unlabelled
         }
         if let labelled { return labelled }
         ParolaLog.notice(

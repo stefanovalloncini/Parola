@@ -37,7 +37,10 @@ extension AppModel {
 
     /// Gone once any segment has a speaker, from Detect Speakers Again or by hand.
     var speakersSkippedNotice: String? {
-        guard let transcript, transcript.speakersSkipped == .tookTooLong, transcript.uniqueSpeakers.isEmpty else { return nil }
+        guard let transcript, let skipped = transcript.speakersSkipped, transcript.uniqueSpeakers.isEmpty else { return nil }
+        if skipped == .failed {
+            return String(localized: "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.")
+        }
         return String(localized: "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.")
     }
 

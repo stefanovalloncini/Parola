@@ -4,6 +4,8 @@ import Foundation
 public enum SpeakersSkipped: String, Codable, Hashable, Sendable {
     /// Speaker detection stopped moving on, and the run kept its transcript without it.
     case tookTooLong
+    /// Speaker detection threw, and the run kept its transcript without it.
+    case failed
 }
 
 public extension Transcript {

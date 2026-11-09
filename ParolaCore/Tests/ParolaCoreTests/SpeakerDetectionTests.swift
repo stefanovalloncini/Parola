@@ -92,6 +92,24 @@ struct SpeakerDetectionTests {
         #expect(stages.withLock { $0 }.last == .detectingSpeakers)
     }
 
+    @Test("a diarizer that throws lands the transcript without speakers, marked as failed")
+    func failedDiarizerKeepsTheTranscript() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (session, audioURL) = try await makeSession(in: dir)
+        await session.useDiarization { _, _, _ in throw Stop() }
+
+        let transcript = try await session.transcribe(
+            source: FileAudioSource(url: audioURL),
+            options: TranscriptionOptions(model: "openai_whisper-tiny", diarize: true)
+        )
+        await session.unloadModel()
+
+        #expect(transcript.segments.map(\.text) == ["Hello there."])
+        #expect(transcript.segments.allSatisfy { $0.speaker == nil })
+        #expect(transcript.speakersSkipped == .failed)
+    }
+
     @Test("each beat starts the quiet wait over, so work that keeps reporting is never cut off")
     func beatsPushTheDeadlineBack() async throws {
         let clock = TestClock()
