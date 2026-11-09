@@ -13,7 +13,7 @@ struct CallEndTests {
     }
 
     /// A model on a clock of its own, with a Zoom call in progress and a take recording it.
-    private func makeRig(_ label: String, autoStop: Bool = false) async throws -> Rig {
+    private func makeRig(_ label: String, autoStop: Bool = false, byHand: Bool = false) async throws -> Rig {
         let clock = TestClock()
         let model = makeRecordingModel("call-end-\(label)", clock: clock)
         model.useStreaming = false
@@ -24,7 +24,11 @@ struct CallEndTests {
         let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
         model.takeCaptureOverride = { _ in DeletingCapture(file: file) }
         model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
-        model.startMeetingRecording()
+        if byHand {
+            model.startMeetingRecording()
+        } else {
+            model.startMeetingRecording(appName: model.meetingDetectedApp ?? "Zoom", automatically: true)
+        }
         let recording = await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
         #expect(recording)
         return Rig(model: model, clock: clock)
@@ -163,6 +167,18 @@ struct CallEndTests {
         await finish(rig)
     }
 
+    @Test("a take started by hand never counts down, even with auto-stop on and a quiet end")
+    func handStartedTakeNeverAutoStops() async throws {
+        let rig = try await makeRig("hand", autoStop: true, byHand: true)
+        rig.model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+        #expect(rig.model.callEndPrompt != nil)
+        #expect(rig.model.callEndPrompt?.finishes == nil)
+        rig.clock.advance(by: .seconds(60))
+        await settle()
+        #expect(rig.model.recording?.state == .recording)
+        await finish(rig)
+    }
+
     @Test("an end that isn't quiet gets the plain prompt even with auto-stop on, and Keep Recording cancels a countdown")
     func noCountdownWhenTheAppStillPlays() async throws {
         let rig = try await makeRig("loud", autoStop: true)
@@ -250,7 +266,7 @@ extension TranscriberMockSuites {
             let file = try makeTakeWAV("call-end", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
             model.takeCaptureOverride = { _ in DeletingCapture(file: file) }
             model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
-            model.startMeetingRecording()
+            model.startMeetingRecording(appName: model.meetingDetectedApp ?? "Zoom", automatically: true)
             let recording = await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
             #expect(recording)
             return (model, clock)

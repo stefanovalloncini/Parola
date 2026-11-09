@@ -142,8 +142,22 @@ struct CallActivityTests {
         #expect(loud.update(micHolders: [], players: [zoom], at: gap.advanced(by: .seconds(11))).isEmpty)
 
         var quiet = startedCall(at: start)
-        _ = quiet.update(micHolders: [], players: [zoom], at: gap)
-        #expect(quiet.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(10))) == [.ended(zoom, quiet: true)])
+        _ = quiet.update(micHolders: [], players: [], at: gap)
+        #expect(quiet.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(10))).isEmpty, "a muted app that let go of the microphone is not over yet")
+        #expect(quiet.nextDeadline == gap.advanced(by: .seconds(60)))
+        #expect(quiet.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(60))) == [.ended(zoom, quiet: true)])
+    }
+
+    @Test("sound inside the minute restarts the silence")
+    func soundRestartsTheSilence() {
+        let start = ContinuousClock.now
+        var tracker = startedCall(at: start)
+        let gap = start.advanced(by: .seconds(20))
+        _ = tracker.update(micHolders: [], players: [], at: gap)
+        _ = tracker.update(micHolders: [], players: [zoom], at: gap.advanced(by: .seconds(5)))
+        #expect(tracker.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(6))).isEmpty)
+        #expect(tracker.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(65))).isEmpty)
+        #expect(tracker.update(micHolders: [], players: [], at: gap.advanced(by: .seconds(66))) == [.ended(zoom, quiet: true)])
     }
 
     @Test("a quit ends the call at once, as quiet, and a quit with no call says nothing")

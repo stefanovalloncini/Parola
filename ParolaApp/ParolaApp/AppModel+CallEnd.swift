@@ -16,7 +16,7 @@ extension AppModel {
         guard let take = activeTake, take.callApp == call.bundleID,
               let session = recording, session.takeID == take.id, session.isCapturing else { return }
         if ending.quit, takeEndsWithItsApp(take) { return }
-        let countsDown = ending.quiet && meetingAutoStop
+        let countsDown = ending.quiet && meetingAutoStop && autoRecordedTake?.takeID == take.id
         let prompt = CallEndPrompt(
             takeID: take.id,
             callName: call.name,

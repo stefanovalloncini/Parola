@@ -25,6 +25,8 @@ public enum CallActivity {
     public static let settle: Duration = .seconds(3)
     /// How long an app goes without the microphone before its call is over.
     public static let grace: Duration = .seconds(10)
+    /// How long an app that let go of the microphone must also have played nothing before its call is over; a call app can close its input while muted.
+    public static let silence: Duration = .seconds(60)
 
     /// The app a process belongs to: the watched ID that covers it, else the bundle ID it was found under.
     public struct Owner: Sendable, Equatable {
@@ -101,6 +103,7 @@ public struct CallTracker: Sendable {
         var inCall = false
         var bothSince: ContinuousClock.Instant?
         var withoutInputSince: ContinuousClock.Instant?
+        var silentSince: ContinuousClock.Instant?
 
         var isIdle: Bool { !inCall && bothSince == nil }
     }
@@ -117,7 +120,10 @@ public struct CallTracker: Sendable {
     public var nextDeadline: ContinuousClock.Instant? {
         watches.values.compactMap { watch in
             watch.inCall
-                ? watch.withoutInputSince.map { $0.advanced(by: CallActivity.grace) }
+                ? watch.withoutInputSince.map { since in
+                    let afterGrace = since.advanced(by: CallActivity.grace)
+                    return watch.silentSince.map { max(afterGrace, $0.advanced(by: CallActivity.silence)) } ?? afterGrace
+                }
                 : watch.bothSince.map { $0.advanced(by: CallActivity.settle) }
         }.min()
     }
@@ -129,12 +135,14 @@ public struct CallTracker: Sendable {
             let holds = micHolders.contains(app)
             let plays = players.contains(app)
             if watch.inCall {
+                watch.silentSince = plays ? nil : (watch.silentSince ?? now)
                 if holds {
                     watch.withoutInputSince = nil
                 } else {
                     let since = watch.withoutInputSince ?? now
                     watch.withoutInputSince = since
-                    if since.duration(to: now) >= CallActivity.grace {
+                    let silent = watch.silentSince.map { $0.duration(to: now) >= CallActivity.silence } ?? false
+                    if since.duration(to: now) >= CallActivity.grace, plays || silent {
                         watch = Watch()
                         events.append(.ended(app, quiet: !plays))
                     }
