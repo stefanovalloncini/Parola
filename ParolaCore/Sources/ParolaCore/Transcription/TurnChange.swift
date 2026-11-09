@@ -79,29 +79,33 @@ extension LanguageSwitches {
         }
 
         /// A line that pauses is heard either side of its longest pause: two clear languages there make it two turns,
-        /// and one clear language on its longer side is the line's.
+        /// and one clear language on its longer side is the line's. `reach` widens the audio heard past the line's
+        /// outer ends, into the pauses around it; its pause and its length are still the line's own.
         mutating func hear(
             _ line: TranscriptionSegment,
             at index: Int,
             in samples: [Float],
             among candidates: Set<String>,
+            over reach: (start: Double, end: Double)? = nil,
             certainty: Double = LanguageSwitches.switchCertainty,
             sampleRate: Int,
             detect: Detect
         ) async throws {
             guard !SpokenText.normalized(line.text).isEmpty else { return }
             let start = Double(line.start), end = Double(line.end)
+            let from = min(start, reach?.start ?? start), to = max(end, reach?.end ?? end)
             func heard(from start: Double, to end: Double) async throws -> String? {
                 try await LanguageSwitches.language(
                     from: start, to: end, in: samples, among: candidates, certainty: certainty, sampleRate: sampleRate, detect: detect
                 )
             }
             guard let change = TurnChange.at(in: samples, from: start, to: end, sampleRate: sampleRate) else {
-                languages[index] = try await heard(from: start, to: end)
+                guard end - start >= LanguageSwitches.minimumDetectSeconds else { return }
+                languages[index] = try await heard(from: from, to: to)
                 return
             }
-            let first = try await heard(from: start, to: change)
-            let second = try await heard(from: change, to: end)
+            let first = try await heard(from: from, to: change)
+            let second = try await heard(from: change, to: to)
             switch (first, second) {
             case let (first?, second?) where first != second:
                 turns[index] = Turns(at: change, first: first, second: second)

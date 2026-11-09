@@ -164,10 +164,11 @@ private actor LiveEngine {
         self.englishCertainty = englishCertainty
     }
 
+    /// A line is heard over the pause before it too, so the window's middle tells which turn it holds.
     func detect(_ window: [Float]) -> [String: Double] {
         let start = startOf(window)
         detections.append(start)
-        return (15.8...26.8).contains(start + 0.5) ? ["en": englishCertainty] : ["it": 0.99]
+        return (15.8...26.8).contains((start + Double(window.last ?? 0)) / 2) ? ["en": englishCertainty] : ["it": 0.99]
     }
 
     func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {

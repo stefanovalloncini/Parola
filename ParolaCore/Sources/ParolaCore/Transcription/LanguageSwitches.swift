@@ -163,7 +163,11 @@ enum LanguageSwitches {
         var heard = Hearing(count: lines.count)
         for (index, line) in lines.enumerated() {
             let started = ContinuousClock.now
-            try await heard.hear(line, at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+            // Heard over the audio it would be decoded again over, so that decode reuses the detect's encoder pass.
+            try await heard.hear(
+                line, at: index, in: samples, among: candidates, over: reach(of: index..<index + 1, in: lines, bounds: bounds),
+                sampleRate: sampleRate, detect: detect
+            )
             StopTrace.ended(.heardLine, since: started, [
                 .audioSeconds: .seconds(Double(line.end - line.start)),
                 .language: .safe(LanguageToken(heard.languages[index] ?? "")), .count: .int(heard.turns[index] == nil ? 1 : 2),
@@ -345,14 +349,21 @@ enum LanguageSwitches {
         of range: Range<Int>, in segments: [TranscriptionSegment], bounds: (before: Double?, after: Double?),
         sampleCount: Int, sampleRate: Int
     ) -> Range<Int>? {
+        let reach = reach(of: range, in: segments, bounds: bounds)
+        return samples(from: reach.start, to: reach.end, sampleCount: sampleCount, sampleRate: sampleRate)
+    }
+
+    /// A span's seconds, before they are cut to the samples at hand.
+    static func reach(
+        of range: Range<Int>, in segments: [TranscriptionSegment], bounds: (before: Double?, after: Double?)
+    ) -> (start: Double, end: Double) {
         let start = Double(segments[range.lowerBound].start)
         let end = Double(segments[range.upperBound - 1].end)
         let before = range.lowerBound > 0 ? Double(segments[range.lowerBound - 1].end) : bounds.before ?? -Double.infinity
         let after = range.upperBound < segments.count ? Double(segments[range.upperBound].start) : bounds.after ?? Double.infinity
-        return samples(
-            from: before < start ? max(start - pauseReach, (before + start) / 2) : start,
-            to: after > end ? min(end + pauseReach, (end + after) / 2) : end,
-            sampleCount: sampleCount, sampleRate: sampleRate
+        return (
+            before < start ? max(start - pauseReach, (before + start) / 2) : start,
+            after > end ? min(end + pauseReach, (end + after) / 2) : end
         )
     }
 

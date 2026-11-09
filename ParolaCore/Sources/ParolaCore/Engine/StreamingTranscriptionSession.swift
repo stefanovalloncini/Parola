@@ -383,10 +383,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             tokenizer: tokenizer,
             isModelMultilingual: textDecoder.isModelMultilingual
         )
+        let encoder = RecentEncodings(wrapping: kit.audioEncoder)
         nonisolated(unsafe) let transcriber = TranscribeTask(
             currentTimings: TranscriptionTimings(),
             progress: Progress(),
-            audioEncoder: kit.audioEncoder,
+            audioEncoder: encoder,
             featureExtractor: kit.featureExtractor,
             segmentSeeker: kit.segmentSeeker,
             textDecoder: textDecoder,
@@ -406,7 +407,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let heardSinceConfirm = OSAllocatedUnfairLock(initialState: HeardDecodes())
         let heardOptions = decoding
         let detect = LanguageSwitches.detector(
-            featureExtractor: kit.featureExtractor, encoder: kit.audioEncoder, decoder: own
+            featureExtractor: kit.featureExtractor, encoder: encoder, decoder: own
         )
         let heardDetect: LanguageSwitches.Detect = { samples in
             defer { withExtendedLifetime(lease) {} }

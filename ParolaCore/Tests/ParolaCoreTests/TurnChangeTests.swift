@@ -45,6 +45,14 @@ private actor TurnsEngine {
     }
 }
 
+private actor AudioLog {
+    private(set) var audio: [[Float]] = []
+
+    func add(_ samples: [Float]) {
+        audio.append(samples)
+    }
+}
+
 @Suite("A line that runs over two turns")
 struct TurnChangeTests {
     private let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "it", detectLanguage: false))
@@ -104,6 +112,23 @@ struct TurnChangeTests {
         #expect(out.map(\.text) == [italianLine.text])
         #expect(await engine.detections.count == 2)
         #expect(await engine.decodes.isEmpty)
+    }
+
+    /// cs-it-en's live take: a Stop paid two detects and then two decodes over a line's two turns. The decodes can reuse
+    /// the detects' encoder passes only when they are handed the very same audio.
+    @Test("live, each turn of a line is decoded again over exactly the audio it was heard over")
+    func liveTurnsDecodeTheAudioTheyWereHeardOver() async throws {
+        let heard = AudioLog(), decoded = AudioLog()
+        let engine = TurnsEngine(english: [0..<80.5])
+        let out = try await LanguageSwitches.heard(
+            [italianLine], in: shortTurn, decodedAs: "it", among: ["it", "en"], bounds: (75, nil), options: options,
+            detect: { await heard.add($0); return await engine.detect($0) },
+            decode: { await decoded.add($0); return await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == [" Let's move on to the next point.", italianLine.text])
+        let decodedAudio = await decoded.audio, heardAudio = await heard.audio
+        #expect(decodedAudio.count == 2)
+        #expect(decodedAudio == heardAudio)
     }
 
     @Test("a turn changes only at a clear pause with a second of speech either side")
