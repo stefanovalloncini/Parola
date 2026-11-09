@@ -927,6 +927,41 @@ struct StreamingRealtimeLoopTests {
         #expect(recorder.batches.last?.segments.map(\.text) == ["b", "c"])
     }
 
+    /// cs-it-en's live take: the last window came out in Korean over the silent tail, and the stop paid a detect and a
+    /// decode to check lines it then threw away.
+    @Test("at the stop, held lines over the silent tail go without the check, a voiced one is still checked", arguments: [false, true])
+    func stopSkipsTheCheckOverSilence(_ voicedLineHeld: Bool) async throws {
+        let checks = OSAllocatedUnfairLock(initialState: [[String]]())
+        let decoded = voicedLineHeld
+            ? [segment(0, 1, "a"), segment(1, 3, "b"), segment(3.3, 5, "MBC 뉴스 김성현입니다.")]
+            : [segment(0, 1, "a"), segment(1, 3, "b"), segment(3.3, 4, "MBC 뉴스"), segment(4, 5, "김성현입니다.")]
+        let (loop, capture, script, recorder) = makeLoop(responses: [decoded], useVAD: true, confirming: { lines, _ in
+            checks.withLock { $0.append(lines.map(\.text)) }
+            return lines
+        })
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+
+        capture.pushBuffers(count: 1, secondsEach: 0.1, value: 0)
+        capture.push(seconds: 3, value: 0.5)
+        let oneBatchRecorded = await eventually { recorder.batches.count == 1 }
+        #expect(oneBatchRecorded)
+
+        capture.pushBuffers(count: 20, secondsEach: 0.1, value: 0)
+        await loop.stop()
+        _ = await runTask.outcome()
+
+        #expect(await script.callCount == 1)
+        if voicedLineHeld {
+            #expect(checks.withLock { $0 } == [["a"], ["b"]])
+            #expect(recorder.batches.map { $0.segments.map(\.text) } == [["a"], ["b"]])
+        } else {
+            #expect(checks.withLock { $0 } == [["a", "b"]])
+            #expect(recorder.batches.map { $0.segments.map(\.text) } == [["a", "b"]])
+        }
+    }
+
     @Test("stop decodes a last word spoken after a long pause and followed by stop within a second")
     func stopDecodesLastWordAfterPause() async throws {
         let (loop, capture, script, recorder) = makeLoop(

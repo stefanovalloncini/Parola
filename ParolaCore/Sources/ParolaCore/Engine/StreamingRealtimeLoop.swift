@@ -390,10 +390,41 @@ actor StreamingRealtimeLoop {
         if let last = unconfirmedSegments.last, last.end > lastConfirmedEndSeconds {
             lastConfirmedEndSeconds = last.end
         }
-        let lines = unconfirmedSegments
+        let lines = heardAtStop(unconfirmedSegments, with: decoder)
         unconfirmedSegments = []
+        guard !lines.isEmpty else { return }
         let printed = await checked(lines, before: before, after: nil, language: lastDecodeLanguage, with: decoder)
         confirm(makeBatch(lines, printing: printed))
+    }
+
+    /// At the stop, a line over audio the loop heard no voice in is Whisper writing into the silent tail: checking it
+    /// would cost a detect and a decode only to throw it away, so it goes first. Lines no check reads print as decoded.
+    private func heardAtStop(_ lines: [TranscriptionSegment], with decoder: Decoder) -> [TranscriptionSegment] {
+        guard config.useVAD, decoder.confirming != nil else { return lines }
+        return lines.filter { voiceHeard(from: Double($0.start), to: Double($0.end)) }
+    }
+
+    /// The loop's own reading of the audio between two points of the take, over a word's length at least; audio its
+    /// readings no longer reach counts as voice.
+    private func voiceHeard(from start: Double, to end: Double) -> Bool {
+        let rate = Double(config.sampleRate)
+        let needed = Int(VoiceActivity.minimumRunSeconds * Float(config.sampleRate))
+        let lower = Int(start * rate)
+        let upper = max(Int(end * rate), lower + needed)
+        let heardEnd = windowStartSample + window.count
+        return inbox.withLock { box in
+            var bufferEnd = heardEnd + box.pending.count
+            var run = 0
+            for entry in box.energies.reversed() {
+                let bufferStart = bufferEnd - entry.samples
+                defer { bufferEnd = bufferStart }
+                if bufferStart >= upper { continue }
+                if bufferEnd <= lower { return false }
+                run = entry.rel > config.silenceThreshold ? run + entry.samples : 0
+                if run >= needed { return true }
+            }
+            return true
+        }
     }
 
     /// The decode a stop cut short saw `interruptedTotal` samples; a silent tail after them leaves it the same input, so the result matches a stop that waited for it.
@@ -686,11 +717,12 @@ actor StreamingRealtimeLoop {
             if let last = segments.last, last.end > lastConfirmedEndSeconds {
                 lastConfirmedEndSeconds = last.end
             }
-            if !segments.isEmpty {
+            let lines = heardAtStop(segments, with: decoder)
+            if !lines.isEmpty {
                 let printed = await checked(
-                    segments, before: before, after: nil, language: result.language, with: decoder, window: (decoded, offsetSeconds)
+                    lines, before: before, after: nil, language: result.language, with: decoder, window: (decoded, offsetSeconds)
                 )
-                confirm(makeBatch(segments, printing: printed))
+                confirm(makeBatch(lines, printing: printed))
             }
             unconfirmedSegments = []
         } else if confirmCount(of: segments, decodedEnd: decodedEndSeconds) > 0 {
