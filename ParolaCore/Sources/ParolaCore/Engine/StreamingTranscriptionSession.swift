@@ -420,7 +420,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                 let result = try await rescuing(samples, decodeOptions, progress)
                 let text = result.segments.map(\.text).joined()
                 let windows = heardWindows.drain().map { WindowLanguages.Heard(text: text, probabilities: $0.probabilities) }
-                heardSinceConfirm.withLock { $0.decoded(result.language, windows: windows) }
+                heardSinceConfirm.withLock { $0.decoded(result.language, text: text, windows: windows) }
                 return result
             },
             confirming: { lines, context in
@@ -447,8 +447,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             self.speaks = speaks
         }
 
-        mutating func decoded(_ language: String, windows: [WindowLanguages.Heard]) {
+        /// A decode that came out as a word or two was mostly silence, which Whisper hears as anything: an Italian
+        /// dictation's first second came out empty and English, and the Stop then heard every line for nothing.
+        mutating func decoded(_ language: String, text: String, windows: [WindowLanguages.Heard]) {
             self.windows = windows
+            guard text.split(whereSeparator: \.isWhitespace).count >= LanguageSwitches.minimumWindowWords else { return }
             languages.insert(language)
         }
 

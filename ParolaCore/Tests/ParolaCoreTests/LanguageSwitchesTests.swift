@@ -215,12 +215,24 @@ struct LiveLanguageSwitchesTests {
         // cs-it-en live at 69.5 s: four decodes in Italian, then a sure English one that confirmed the Italian turn translated.
         let sure = [WindowLanguages.Heard(text: " Something's been taken out of my portmanteau. To enjoy the best views", probabilities: ["en": 0.97])]
         var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
-        heard.decoded("it", windows: [])
-        heard.decoded("it", windows: [])
-        heard.decoded("en", windows: sure)
+        heard.decoded("it", text: " È stato tolto qualcosa", windows: [])
+        heard.decoded("it", text: " È stato tolto qualcosa dal mio baule.", windows: [])
+        heard.decoded("en", text: sure[0].text, windows: sure)
         #expect(heard.confirming(as: "en") == ["en", "it"])
-        heard.decoded("en", windows: sure)
+        heard.decoded("en", text: sure[0].text, windows: sure)
         #expect(heard.confirming(as: "en") == nil)
+    }
+
+    @Test("a decode that came out as a word or two puts nothing in doubt")
+    func nearlyEmptyDecodeCountsForNothing() {
+        // it-short dictated and stopped at once: the first second came out empty and English, then every decode was a
+        // sure Italian, and the Stop heard both lines for their language before printing them as they were.
+        let sure = [WindowLanguages.Heard(text: " Il test breve comincia adesso.", probabilities: ["it": 0.98])]
+        var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
+        heard.decoded("en", text: "", windows: [])
+        heard.decoded("en", text: " Grazie.", windows: [])
+        heard.decoded("it", text: sure[0].text, windows: sure)
+        #expect(heard.confirming(as: "it") == nil)
     }
 
     @Test("with no text to show a turn, a line is only taken for a language the person reads")
@@ -230,8 +242,8 @@ struct LiveLanguageSwitchesTests {
         #expect(LanguageSwitches.doubtful([noisy], decodedAs: "en", speaks: ["en", "it"]) == ["en", "it"])
         #expect(LanguageSwitches.doubtful([noisy], decodedAs: "en", speaks: ["en"]) == nil)
         var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
-        heard.decoded("ar", windows: [])
-        heard.decoded("en", windows: [])
+        heard.decoded("ar", text: " Then he kissed the eunuch's head", windows: [])
+        heard.decoded("en", text: noisy.text, windows: [])
         #expect(heard.confirming(as: "en") == nil)
     }
 
