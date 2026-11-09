@@ -28,10 +28,89 @@ enum WhisperChunks {
     static let frameSeconds = 0.1
     /// Seconds either side of a cut its pause is measured over.
     static let pauseReach = 0.5
+    /// Seconds: the stretch a cut in noise moves to the middle of.
+    static let quietStretch = 0.5
+    /// A cut in noise moves only to a stretch at least this many dB quieter. Babble leaves stretches within a dB or two
+    /// of each other all over a window, and moving between them cost IT babble10 two points.
+    static let quieterBy: Float = 3
+    /// No cut moves in a recording whose quietest tenth sits within this many dB of its speech: the noise is as loud as
+    /// the voice and leaves no pause to find. Babble at 0 dB sits at 8.5, cafe at 5 dB at 11; moving EN babble0's cuts
+    /// only changed which chunk turbo gave up on, from one temperature retry to six and 21 s to 35 s.
+    static let minimumSpread: Float = 10
+    /// WhisperKit's `VADAudioChunker` stops this many samples short of the end.
+    static let endPadding = 16000
 
+    /// WhisperKit's VAD chunking: a chunk is cut in the middle of the longest silence `vad` hears in the second half of
+    /// its `window`, or at the window's end when it hears none. EnergyVAD's silence is an absolute level, and under cafe
+    /// noise at 5 dB nothing falls below it: EN cafe was cut at 30 s sharp and inside sentences (74.0 s, 5 s into a
+    /// line), and each side lost the words around the cut. A cut in a pause that `quietPause` calls noisy moves to the
+    /// quietest `quietStretch` of the same half, where the sentences pause, when that is `quieterBy` quieter and the
+    /// recording leaves pauses at all (`minimumSpread`). `moved` holds the cuts that moved.
+    static func chunks(
+        _ samples: [Float],
+        window: Int,
+        vad: VoiceActivityDetector,
+        sampleRate: Int = WhisperKit.sampleRate,
+        quietPause: Float = quietPause
+    ) -> (chunks: [Range<Int>], moved: Set<Int>) {
+        guard samples.count > window else { return ([0..<samples.count], []) }
+        let frame = max(1, Int(frameSeconds * Double(sampleRate)))
+        let levels = frameLevels(samples, frame: frame)
+        let speech = percentile(levels, 0.9)
+        let movesCuts = speech.flatMap { speech in percentile(levels, 0.1).map { speech - $0 >= minimumSpread } } ?? false
+        let reach = max(1, Int(pauseReach / frameSeconds))
+        let stretch = max(1, Int(quietStretch / frameSeconds))
+        var chunks: [Range<Int>] = []
+        var moved: Set<Int> = []
+        var start = 0
+        while start < samples.count - endPadding {
+            var end = samples.count
+            if start + window < samples.count {
+                let middle = start + window / 2
+                end = silenceCut(samples, from: middle, to: start + window, vad: vad)
+                if movesCuts, let speech, let pause = pauseLevel(at: end / frame, levels: levels, reach: reach),
+                   pause > speech - quietPause,
+                   let quiet = quietest(levels, frames: (middle + frame - 1) / frame..<(start + window) / frame, stretch: stretch) {
+                    let cut = quiet * frame + stretch * frame / 2
+                    if let level = pauseLevel(at: cut / frame, levels: levels, reach: reach), level < pause - quieterBy {
+                        end = cut
+                        moved.insert(cut)
+                    }
+                }
+            }
+            guard end > start else { break }
+            chunks.append(start..<end)
+            start = end
+        }
+        return (chunks, moved)
+    }
+
+    /// `VADAudioChunker`'s cut: the middle of the longest silence between `lower` and `upper`, else `upper`.
+    private static func silenceCut(_ samples: [Float], from lower: Int, to upper: Int, vad: VoiceActivityDetector) -> Int {
+        let activity = vad.voiceActivity(in: Array(samples[lower..<upper]))
+        guard let silence = vad.findLongestSilence(in: activity) else { return upper }
+        return lower + vad.voiceActivityIndexToAudioSampleIndex(silence.startIndex + (silence.endIndex - silence.startIndex) / 2)
+    }
+
+    /// The first frame of the quietest `stretch` frames in a row within `frames`.
+    static func quietest(_ levels: [Float], frames: Range<Int>, stretch: Int) -> Int? {
+        let upper = min(frames.upperBound, levels.count)
+        guard upper - frames.lowerBound >= stretch else { return nil }
+        var sum = levels[frames.lowerBound..<(frames.lowerBound + stretch)].reduce(0, +)
+        var best = (frame: frames.lowerBound, sum: sum)
+        for first in (frames.lowerBound + 1)..<(upper - stretch + 1) {
+            sum += levels[first + stretch - 1] - levels[first - 1]
+            if sum < best.sum { best = (first, sum) }
+        }
+        return best.frame
+    }
+
+    /// A cut `chunks` moved is heard past whatever its pause: it was moved out of noise, and a moved cut at 22 dB under the
+    /// babble, read as the recording's end, got an English line invented over it.
     static func pieces(
         _ chunks: [Range<Int>],
         in samples: [Float],
+        moved: Set<Int> = [],
         sampleRate: Int = WhisperKit.sampleRate,
         lookahead: Double = lookahead,
         quietPause: Float = quietPause
@@ -42,9 +121,11 @@ enum WhisperChunks {
         let reach = max(1, Int(pauseReach / frameSeconds))
         return chunks.map { chunk in
             let plain = Piece(start: chunk.lowerBound, end: chunk.upperBound, heardTo: chunk.upperBound)
-            guard chunk.upperBound < samples.count, let speech,
-                  let pause = pauseLevel(at: chunk.upperBound / frame, levels: levels, reach: reach),
-                  pause > speech - quietPause else { return plain }
+            guard chunk.upperBound < samples.count else { return plain }
+            if !moved.contains(chunk.upperBound) {
+                guard let speech, let pause = pauseLevel(at: chunk.upperBound / frame, levels: levels, reach: reach),
+                      pause > speech - quietPause else { return plain }
+            }
             let heardTo = min(samples.count, chunk.upperBound + Int(lookahead * Double(sampleRate)))
             return Piece(start: chunk.lowerBound, end: chunk.upperBound, heardTo: heardTo)
         }
@@ -98,8 +179,8 @@ enum WhisperChunks {
         return first.start >= SkippedOpeningRescue.minimumOpening
     }
 
-    /// WhisperKit's own VAD chunking, with each chunk cut in a noisy pause decoded as `pieces` says. Nil when the
-    /// recording can't be chunked, as WhisperKit's own run reports it.
+    /// WhisperKit's VAD chunking as `chunks` moves it, with each chunk cut in a noisy pause decoded as `pieces` says. Nil
+    /// when WhisperKit's own run of a recording too short to chunk returns nothing.
     static func transcribe(
         _ samples: [Float],
         options: DecodingOptions,
@@ -109,16 +190,8 @@ enum WhisperChunks {
         guard samples.count > window, options.chunkingStrategy == .vad else {
             return await kit.transcribe(audioArrays: [samples], decodeOptions: options, callback: nil).first ?? nil
         }
-        let chunks: [Range<Int>]
-        do {
-            chunks = try await VADAudioChunker(vad: kit.voiceActivityDetector ?? EnergyVAD())
-                .chunkAll(audioArray: samples, maxChunkLength: window, decodeOptions: options)
-                .map { $0.seekOffsetIndex..<($0.seekOffsetIndex + $0.audioSamples.count) }
-        } catch {
-            ParolaLog.error(.engineWhisperKit, "splitting the recording at its pauses failed", [.error: .error(error)])
-            return nil
-        }
-        var pieces = Self.pieces(chunks, in: samples)
+        let cut = Self.chunks(samples, window: window, vad: kit.voiceActivityDetector ?? EnergyVAD())
+        var pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
         var results = await decode(pieces, of: samples, options: options, kit: kit)
         let late = pieces.indices.filter { index in
             guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }

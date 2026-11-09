@@ -71,6 +71,47 @@ struct WhisperChunksTests {
         #expect(!WhisperChunks.options(DecodingOptions(chunkingStrategy: .vad), for: plain).wordTimestamps)
     }
 
+    /// EN cafe's shape: voice that never drops under EnergyVAD's 0.02, and sentence gaps left to the noise.
+    private static func loud(_ seconds: Double) -> [Float] { voice(seconds).map { $0 * 4 } }
+
+    private static func cafe(noise: Float) -> [Float] {
+        loud(8) + pause(2.5, level: noise) + loud(9.5) + pause(2.5, level: noise) + loud(17.5)
+    }
+
+    @Test("a cut WhisperKit puts inside speech under noise moves to the sentence gap and is heard past")
+    func cutInNoiseMovesToTheGap() async throws {
+        let recording = Self.cafe(noise: 0.04)
+        let window = 30 * Self.rate
+        let whisperKit = try await VADAudioChunker(vad: EnergyVAD())
+            .chunkAll(audioArray: recording, maxChunkLength: window, decodeOptions: nil)
+        #expect(whisperKit.first?.audioSamples.count == window)
+
+        let cut = WhisperChunks.chunks(recording, window: window, vad: EnergyVAD())
+        #expect(cut.chunks.count == 2)
+        #expect((Self.at(18)...Self.at(20.5)).contains(cut.chunks[0].upperBound))
+        #expect(cut.chunks.last?.upperBound == recording.count)
+        #expect(cut.moved == [cut.chunks[0].upperBound])
+        let pieces = WhisperChunks.pieces(cut.chunks, in: recording, moved: cut.moved)
+        #expect(pieces[0].heardTo == cut.chunks[0].upperBound + Self.at(4))
+
+        let babble = WhisperChunks.chunks(Self.cafe(noise: 0.1), window: window, vad: EnergyVAD())
+        #expect(babble.chunks.first?.upperBound == window)
+        #expect(babble.moved.isEmpty)
+    }
+
+    @Test("cuts already in the quietest pause stay where WhisperKit puts them")
+    func quietCutsStay() async throws {
+        let recording = Self.recording + Self.pause(1, level: 0) + Self.voice(25)
+        let window = 30 * Self.rate
+        let whisperKit = try await VADAudioChunker(vad: EnergyVAD())
+            .chunkAll(audioArray: recording, maxChunkLength: window, decodeOptions: nil)
+            .map { $0.seekOffsetIndex..<($0.seekOffsetIndex + $0.audioSamples.count) }
+        let cut = WhisperChunks.chunks(recording, window: window, vad: EnergyVAD())
+        #expect(whisperKit.count == 3)
+        #expect(cut.chunks == whisperKit)
+        #expect(cut.moved.isEmpty)
+    }
+
     @Test("a decode heard past its cut that opens 8 s in or later is one to decode again")
     func lateOpenings() {
         #expect(WhisperChunks.opensLate([TranscriptionSegment(start: 22.2, end: 24.9, text: " fair till he went away.")]))
