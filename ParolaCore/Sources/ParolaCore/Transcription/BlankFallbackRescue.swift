@@ -4,7 +4,7 @@ import Foundation
 /// WhisperKit retries a window at a higher temperature when its greedy decode repeats itself, and an empty retry passes
 /// every check, so a short line the model loops on comes back as nothing. Such a window, when its audio holds voice, is
 /// decoded again greedily with no retries and the loop folded to one copy. A line that loops on inside itself gets the
-/// same second decode, or its loop cut.
+/// same second decode, or its loop cut; so does a retry that still repeats itself, as a retry is a loop sampled at random.
 enum BlankFallbackRescue {
     typealias Decode = @Sendable ([Float], DecodingOptions) async throws -> [TranscriptionSegment]
 
@@ -17,7 +17,7 @@ enum BlankFallbackRescue {
         sampleRate: Int = WhisperKit.sampleRate,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
-        let loops = segments.map(RepetitionLoop.cuttingRunaway)
+        let loops = segments.map { RepetitionLoop.cuttingRunaway($0) ?? retriedLoop($0, options: options) }
         guard loops.contains(where: { $0 != nil })
             || (options.temperatureFallbackCount > 0 && segments.contains(where: { isBlankFallback($0, options: options) }))
         else { return segments }
@@ -58,7 +58,7 @@ enum BlankFallbackRescue {
         return out
     }
 
-    /// A line looping past any sane count is decoded again on its own, where retries are allowed and its audio holds voice;
+    /// A looping line is decoded again on its own, where retries are allowed and its audio holds voice;
     /// a decode that loops again, or comes back unsure or empty, leaves the loop cut to one copy.
     private static func redecodedLoop(
         _ segment: TranscriptionSegment,
@@ -83,7 +83,7 @@ enum BlankFallbackRescue {
         let kept = redecoded.filter { confident($0, options: options) }
         guard kept.contains(where: { !SpokenText.normalized($0.text).isEmpty }),
               !kept.contains(where: { RepetitionLoop.cuttingRunaway($0) != nil }) else {
-            ParolaLog.info(.engineWhisperKit, "cut a line looping past any sane count", [.offset: .seconds(Double(segment.start))])
+            ParolaLog.info(.engineWhisperKit, "cut a looping line to one copy", [.offset: .seconds(Double(segment.start))])
             return [cut]
         }
         ParolaLog.info(
@@ -102,6 +102,15 @@ enum BlankFallbackRescue {
             }
             return result
         }
+    }
+
+    /// A line the greedy decode looped on comes back from WhisperKit's retries at a higher temperature, and the retry is
+    /// sampled: the loop's words in a new order, a phrase still repeated back to back. Its first copy, or nil.
+    static func retriedLoop(_ segment: TranscriptionSegment, options: DecodingOptions) -> TranscriptionSegment? {
+        guard segment.temperature > options.temperature,
+              let folded = RepetitionLoop.collapsed([segment]).first,
+              folded.text != segment.text else { return nil }
+        return folded
     }
 
     static func isBlankFallback(_ segment: TranscriptionSegment, options: DecodingOptions) -> Bool {

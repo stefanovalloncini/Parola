@@ -180,4 +180,39 @@ struct BlankFallbackRescueTests {
         #expect(cut.map(\.text) == ["non mi sono mai stati"])
         #expect(decodes.value == 0)
     }
+
+    /// cs-it-en, live take of 2026-11-09 16:03, 77.44–84.44 s: the window ending at 97.4 s looped greedily, and the retry
+    /// at T 0.6 wrote the next sentence's start over this one with a phrase twice.
+    private static let retriedLoop = " l'ospedale ha seguito il protocollo di un'altra parte di una volta più forte di un'altra parte di un'altra parte della scuola."
+
+    @Test("a retry that repeats itself is decoded again greedily or cut to one copy, and a greedy repeat is left alone")
+    func retriedLoopIsDecodedAgain() async throws {
+        let samples = BlankFallbackFixture.speech.samples(seconds: 8)
+        let retried = TranscriptionSegment(start: 0.5, end: 7.5, text: Self.retriedLoop, temperature: 0.6, avgLogprob: -0.73)
+        let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "it", detectLanguage: false))
+        let said = " Abbandonate l'isola e visitate il waterfront di Cologne di fronte."
+        let again = try await BlankFallbackRescue.rescued([retried], in: samples, options: options) { window, greedy in
+            #expect(greedy.temperatureFallbackCount == 0)
+            return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: said, avgLogprob: -0.3)]
+        }
+        #expect(again.map(\.text) == [said])
+
+        let unsure = try await BlankFallbackRescue.rescued([retried], in: samples, options: options) { _, _ in [] }
+        #expect(unsure.map(\.text) == [
+            "l'ospedale ha seguito il protocollo di un'altra parte di una volta più forte di un'altra parte della scuola."
+        ])
+
+        let decodes = Awaitable(0)
+        let kept = [
+            TranscriptionSegment(start: 0.5, end: 2, text: " No, no, no.", temperature: 0, avgLogprob: -0.2),
+            TranscriptionSegment(start: 2, end: 5, text: " e non è stato evidente e non è stato evidente che", temperature: 0, avgLogprob: -0.3),
+            TranscriptionSegment(start: 5, end: 7.5, text: " per godere delle viste migliori di un", temperature: 0.4, avgLogprob: -0.5),
+        ]
+        let left = try await BlankFallbackRescue.rescued(kept, in: samples, options: options) { _, _ in
+            decodes.increment()
+            return []
+        }
+        #expect(left.map(\.text) == kept.map(\.text))
+        #expect(decodes.value == 0)
+    }
 }
