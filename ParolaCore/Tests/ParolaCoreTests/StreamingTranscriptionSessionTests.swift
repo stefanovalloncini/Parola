@@ -170,7 +170,7 @@ private final class StandInMic: Sendable {
             if holdsDecodes { try await Task.sleep(for: .seconds(3600)) }
             return TranscriptionResult(
                 text: " early words",
-                segments: [TranscriptionSegment(start: 0, end: 0.5, text: " early words")],
+                segments: [TranscriptionSegment(start: 0, end: Float(samples.count) / 16_000, text: " early words")],
                 language: "en",
                 timings: TranscriptionTimings()
             )

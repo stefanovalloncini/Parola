@@ -881,7 +881,7 @@ struct StreamingRealtimeLoopTests {
 
     @Test("a stop with speech after the cut decode re-decodes the whole window")
     func interruptedFlushWithVoicedTailDecodesEverything() async throws {
-        let decoder = SlowDecoder(responses: [[segment(0, 1, "stale")], [segment(0, 1, "a")]])
+        let decoder = SlowDecoder(responses: [[segment(0, 1, "stale")], [segment(0, 4, "a")]])
         let (loop, capture, _) = makeSlowLoop(decoder: decoder, useVAD: true)
         let runTask = LoopRun(loop)
         let installedWait = await eventually { capture.installed }
@@ -960,6 +960,38 @@ struct StreamingRealtimeLoopTests {
             #expect(checks.withLock { $0 } == [["a", "b"]])
             #expect(recorder.batches.map { $0.segments.map(\.text) } == [["a", "b"]])
         }
+    }
+
+    /// mix-dict-en-it on the rig: every decode of the take's window wrote the English remark and ended there, so the
+    /// stop held that one line and printed it, and the 14 s of Italian after it never reached the text.
+    @Test("at the stop, voice running on past the printed lines is decoded again from where they end", arguments: [false, true])
+    func stopDecodesVoicePastPrintedLines(_ stopsRightAfterSpeech: Bool) async throws {
+        let english = segment(0.6, 2.9, " Sorry, can you say that again?")
+        let italian = segment(3.8, 17.6, " Se attraversate il mar Baltico settentrionale in inverno, controllate l'ubicazione della cabina.")
+        let responses = stopsRightAfterSpeech ? [[english], [english], [italian]] : [[english], [italian]]
+        let (loop, capture, script, recorder) = makeLoop(responses: responses, useVAD: true)
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+
+        capture.pushBuffers(count: 6, secondsEach: 0.1, value: 0)
+        capture.push([Float](repeating: 0.5, count: Int(2.3 * Double(sampleRate)))
+            + [Float](repeating: 0, count: Int(0.9 * Double(sampleRate)))
+            + [Float](repeating: 0.5, count: Int(13.8 * Double(sampleRate))))
+        let decodedOnce = await eventually { await script.callCount == 1 }
+        #expect(decodedOnce)
+
+        capture.pushBuffers(count: stopsRightAfterSpeech ? 5 : 20, secondsEach: 0.1, value: 0)
+        if stopsRightAfterSpeech { capture.pushBuffers(count: 3, secondsEach: 0.1, value: 0.5) }
+        await loop.stop()
+        _ = await runTask.outcome()
+
+        let calls = await script.calls
+        #expect(calls.count == responses.count)
+        let heardSamples = Int((stopsRightAfterSpeech ? 18.4 : 19.6) * Double(sampleRate))
+        let lastStart = calls.last.map { Double(heardSamples - $0.sampleCount) / Double(sampleRate) + Double($0.clip.first ?? 0) }
+        #expect(abs((lastStart ?? 0) - 2.9) < 0.01, "the decode starts where the printed line ends")
+        #expect(recorder.batches.map { $0.segments.map(\.text) } == [[english.text], [italian.text]])
     }
 
     @Test("stop decodes a last word spoken after a long pause and followed by stop within a second")

@@ -35,6 +35,8 @@ actor StreamingRealtimeLoop {
         var heldSegmentBackoffSeconds: Double?
         /// How much audio must arrive since the last decode before the next one runs.
         var minNewAudioSeconds: Double = 1
+        /// At the stop, this much voice heard past the printed lines is decoded again from where they end. Nil prints them as they are.
+        var unwrittenVoiceSeconds: Double? = 1
     }
 
     typealias Transcribe = @Sendable ([Float], DecodingOptions, @escaping TranscriptionCallback) async throws -> TranscriptionResult
@@ -384,6 +386,7 @@ actor StreamingRealtimeLoop {
 
     private func flush(with decoder: Decoder) async {
         drainInbox()
+        let printedBefore = confirmations
         if let interruptedTotal {
             await flushAfterInterrupt(at: interruptedTotal, with: decoder)
         } else {
@@ -395,6 +398,11 @@ actor StreamingRealtimeLoop {
                 _ = try? await transcribeWindow(with: decoder, confirmAll: true)
             }
         }
+        await printHeldLines(with: decoder)
+        if confirmations != printedBefore { await decodeVoicePastPrintedLines(with: decoder) }
+    }
+
+    private func printHeldLines(with decoder: Decoder) async {
         guard !unconfirmedSegments.isEmpty else { return }
         let before = Double(lastConfirmedEndSeconds)
         if let last = unconfirmedSegments.last, last.end > lastConfirmedEndSeconds {
@@ -405,6 +413,45 @@ actor StreamingRealtimeLoop {
         guard !lines.isEmpty else { return }
         let printed = await checked(lines, before: before, after: nil, language: lastDecodeLanguage, with: decoder)
         confirm(makeBatch(lines, printing: printed))
+    }
+
+    /// Whisper can end a decode after a window's first line while voice runs on (an English remark, then Italian); a
+    /// dictation that short confirms nothing mid-take, so the stop decodes the voice past the printed lines from their end.
+    private func decodeVoicePastPrintedLines(with decoder: Decoder) async {
+        guard config.useVAD, let needed = config.unwrittenVoiceSeconds else { return }
+        for _ in 0..<Self.maxDecodesPastPrintedLines {
+            let printedEnd = Double(lastConfirmedEndSeconds)
+            let voiced = voicedSeconds(after: printedEnd + Self.lineEndSlackSeconds)
+            guard voiced >= needed else { return }
+            let started = ContinuousClock.now
+            let printedBefore = confirmations
+            _ = try? await transcribeWindow(with: decoder, confirmAll: true)
+            StopTrace.ended(.voicePastLines, since: started, [.audioSeconds: .seconds(voiced), .offset: .seconds(printedEnd)])
+            guard confirmations != printedBefore, Double(lastConfirmedEndSeconds) > printedEnd else { return }
+        }
+    }
+
+    private static let maxDecodesPastPrintedLines = 2
+    /// Whisper ends a line on a coarse timestamp, often before its last word has died away.
+    private static let lineEndSlackSeconds = 0.5
+
+    /// Seconds of the loop's voiced readings in the audio heard after `start`.
+    private func voicedSeconds(after start: Double) -> Double {
+        let rate = Double(config.sampleRate)
+        let lower = Int(start * rate)
+        let heardEnd = windowStartSample + window.count
+        let voiced = inbox.withLock { box in
+            var bufferEnd = heardEnd + box.pending.count
+            var voiced = 0
+            for entry in box.energies.reversed() {
+                let bufferStart = bufferEnd - entry.samples
+                defer { bufferEnd = bufferStart }
+                if bufferEnd <= lower { break }
+                if entry.rel > config.silenceThreshold { voiced += bufferEnd - max(bufferStart, lower) }
+            }
+            return voiced
+        }
+        return Double(voiced) / rate
     }
 
     /// At the stop, a line over audio the loop heard no voice in is Whisper writing into the silent tail: checking it

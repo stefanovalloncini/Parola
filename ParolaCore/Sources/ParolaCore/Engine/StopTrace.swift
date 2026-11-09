@@ -15,6 +15,8 @@ public enum StopTrace {
         case turnDecode
         case languageDecode
         case rescueDecode
+        /// The decode of voice the printed lines stop short of.
+        case voicePastLines
         /// The loop's whole flush, from the Stop.
         case flush
         case drained

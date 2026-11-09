@@ -290,6 +290,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             configuration.purgePadSeconds = 3.5
             configuration.heldSegmentBackoffSeconds = 0.08
             configuration.minNewAudioSeconds = 0.7
+            configuration.unwrittenVoiceSeconds = nil
         }
         return configuration
     }
