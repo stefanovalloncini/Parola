@@ -7,6 +7,7 @@ struct KeyboardView: View {
     let onStop: () -> Void
     let onCancel: () -> Void
     let onInsertPending: () -> Void
+    let onEndSession: () -> Void
     let inputModeTarget: UIInputViewController
     let onReturn: () -> Void
     let onDelete: () -> Void
@@ -101,7 +102,29 @@ struct KeyboardView: View {
                 Text(opening ? "Opening Parola…" : "Tap to dictate")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if !opening {
+                    sessionLine
+                }
             }
+        }
+    }
+}
+
+private extension KeyboardView {
+    @ViewBuilder
+    var sessionLine: some View {
+        if let endsAt = state.sessionEndsAt {
+            HStack(spacing: 8) {
+                Text("Mic on · session ends in \(Text(timerInterval: Date.now...max(endsAt, .now), countsDown: true))")
+                    .monospacedDigit()
+                Button("End", action: onEndSession)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        } else {
+            Text("The first tap opens Parola, then you dictate from here.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
         }
     }
 }

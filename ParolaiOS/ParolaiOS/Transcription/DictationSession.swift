@@ -40,6 +40,8 @@ final class DictationSession {
     }
 
     private(set) var phase: Phase = .off
+    /// When an idle session ends on its own; nil while an utterance runs.
+    private(set) var endsAt: Date?
     var notice: String?
     var showsScreen = false
     var takeRefusal: String?
@@ -83,6 +85,7 @@ final class DictationSession {
     @ObservationIgnored private var utteranceTask: Task<Void, Never>?
     @ObservationIgnored private var drainTimer: Task<Void, Never>?
     @ObservationIgnored private var streaming: (any StreamingTranscriber)?
+    @ObservationIgnored private var sessionID: String?
     @ObservationIgnored private var utteranceID: String?
     @ObservationIgnored private var utteranceToken: UUID?
     @ObservationIgnored private var drainingToken: UUID?
@@ -105,7 +108,9 @@ final class DictationSession {
             return
         }
         phase = .starting
-        store.updateState { $0.phase = .starting }
+        let session = UUID().uuidString
+        sessionID = session
+        store.updateState { DictationHandshake.open(&$0, session: session) }
         announce(.changed)
         await endLiveCaptions()
         let allowed = await requestMicrophonePermission()
@@ -141,7 +146,7 @@ final class DictationSession {
         if let model = options().model { Task { [prewarm] in await prewarm(model) } }
         startHeartbeat()
         startPendingRequest()
-        scheduleIdleEnd()
+        if phase == .ready { scheduleIdleEnd() }
     }
 
     func end() {
@@ -177,6 +182,8 @@ final class DictationSession {
         utteranceID = draining == nil ? nil : id
         utteranceToken = nil
         phase = .off
+        endsAt = nil
+        sessionID = nil
         showsScreen = false
         if wasStarting, let request = store.readRequest().id {
             store.updateState { DictationHandshake.fail(&$0, id: request, message: String(localized: "Parola stopped dictating. Tap the mic to try again.")) }
@@ -208,8 +215,15 @@ final class DictationSession {
                 startPendingRequest()
             }
         case .stop: stopUtterance()
+        case .end: checkEndRequest()
         case .changed: break
         }
+    }
+
+    /// The keyboard's End key; only a request naming this session counts, so an old one can't end a new session.
+    func checkEndRequest() {
+        guard phase != .off, DictationHandshake.endRequested(store.readRequest(), session: sessionID) else { return }
+        end()
     }
 
     /// Runs on the keep-alive tick: a stop the keyboard wrote to the file counts even if its notification was lost.
@@ -243,6 +257,7 @@ final class DictationSession {
         }
         idleTask?.cancel()
         phase = .listening
+        endsAt = nil
         utteranceID = id
         let token = UUID()
         utteranceToken = token
@@ -358,6 +373,10 @@ final class DictationSession {
     private func scheduleIdleEnd() {
         idleTask?.cancel()
         let timeout = idleTimeout
+        let until = Date().addingTimeInterval(Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18)
+        endsAt = until
+        store.updateState { DictationHandshake.idle(&$0, until: until) }
+        announce(.changed)
         idleTask = Task { [weak self] in
             guard let sleep = self?.sleep else { return }
             do { try await sleep(timeout) } catch { return }
@@ -376,6 +395,7 @@ final class DictationSession {
                 do { try await sleep(interval) } catch { return }
                 guard let self, phase != .off else { return }
                 checkStopRequest()
+                checkEndRequest()
                 if Date().timeIntervalSince(lastBeat) >= 5 {
                     lastBeat = Date()
                     store.updateState { _ in }

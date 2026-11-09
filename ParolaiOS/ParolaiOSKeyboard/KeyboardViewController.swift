@@ -12,6 +12,8 @@ final class KeyboardState {
 
     var status = Status.idle
     var showsGlobe = true
+    /// Set while Parola waits in the background between dictations.
+    var sessionEndsAt: Date?
 }
 
 final class KeyboardViewController: UIInputViewController {
@@ -30,6 +32,7 @@ final class KeyboardViewController: UIInputViewController {
             onStop: { [weak self] in self?.stopTapped() },
             onCancel: { [weak self] in self?.cancelRequest() },
             onInsertPending: { [weak self] in self?.insertPending() },
+            onEndSession: { [weak self] in self?.endSession() },
             inputModeTarget: self,
             onReturn: { [weak self] in self?.textDocumentProxy.insertText("\n") },
             onDelete: { [weak self] in self?.textDocumentProxy.deleteBackward() },
@@ -98,10 +101,16 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         if running, session.phase == .working { return }
+        startRequest(inSession: running)
+    }
+
+    /// In a session the app hears a Darwin signal and records from the background; without one the keyboard opens Parola.
+    private func startRequest(inSession running: Bool) {
         let id = UUID().uuidString
         let document = document
-        store.updateRequest { DictationHandshake.request(&$0, id: id, document: document, now: now) }
+        store.updateRequest { DictationHandshake.request(&$0, id: id, document: document, now: Date()) }
         state.status = .opening
+        state.sessionEndsAt = nil
         if running {
             DictationSignal.start.post()
             fallbackTask?.cancel()
@@ -115,6 +124,13 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             openContainingApp()
         }
+    }
+
+    private func endSession() {
+        let session = store.readState().session
+        store.updateRequest { $0.endSession = session }
+        DictationSignal.end.post()
+        state.sessionEndsAt = nil
     }
 
     private func stopTapped() {
@@ -172,6 +188,7 @@ final class KeyboardViewController: UIInputViewController {
             break
         }
         let running = DictationHandshake.isAlive(session, now: now)
+        state.sessionEndsAt = DictationHandshake.isWaiting(session, now: now) ? session.endsAt : nil
         switch session.phase {
         case .listening where running: state.status = .listening
         case .working where running: state.status = .working

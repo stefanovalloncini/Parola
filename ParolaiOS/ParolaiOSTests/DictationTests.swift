@@ -88,6 +88,45 @@ struct DictationHandshakeTests {
         #expect(DictationHandshake.isAlive(state, now: now.addingTimeInterval(1)))
         #expect(!DictationHandshake.isAlive(state, now: now.addingTimeInterval(DictationShared.heartbeatLifetime + 1)))
     }
+
+    @Test("the files round-trip, and a file from before sessions had an id still reads")
+    func encoding() throws {
+        let state = DictationState(seq: 3, phase: .ready, aliveAt: now, session: "s1", endsAt: now)
+        #expect(try JSONDecoder().decode(DictationState.self, from: JSONEncoder().encode(state)) == state)
+        let request = DictationRequest(seq: 2, id: "u2", stopFor: "u1", endSession: "s1")
+        #expect(try JSONDecoder().decode(DictationRequest.self, from: JSONEncoder().encode(request)) == request)
+        let old = try JSONDecoder().decode(DictationState.self, from: Data(#"{"seq":4,"phase":"ready"}"#.utf8))
+        #expect(old.phase == .ready && old.session == nil && old.endsAt == nil)
+    }
+
+    @Test("an End from the keyboard only ends the session it names")
+    func endNamesSession() {
+        var request = DictationRequest()
+        #expect(!DictationHandshake.endRequested(request, session: "s1"))
+        request.endSession = "s0"
+        #expect(!DictationHandshake.endRequested(request, session: "s1"))
+        #expect(!DictationHandshake.endRequested(request, session: nil))
+        request.endSession = "s1"
+        #expect(DictationHandshake.endRequested(request, session: "s1"))
+    }
+
+    @Test("the countdown shows only while the app waits")
+    func countdownWhileWaiting() {
+        var state = DictationState()
+        DictationHandshake.open(&state, session: "s1")
+        DictationHandshake.idle(&state, until: now)
+        #expect(state.endsAt == nil)
+        state.phase = .ready
+        state.aliveAt = now
+        DictationHandshake.idle(&state, until: now.addingTimeInterval(300))
+        #expect(DictationHandshake.isWaiting(state, now: now))
+        var request = DictationRequest()
+        DictationHandshake.request(&request, id: "u1", document: nil, now: now)
+        #expect(DictationHandshake.begin(&state, request: request, now: now) == "u1")
+        #expect(state.endsAt == nil && !DictationHandshake.isWaiting(state, now: now))
+        DictationHandshake.end(&state)
+        #expect(state.session == nil && state.endsAt == nil)
+    }
 }
 
 @Suite("Dictation shared files")
@@ -348,5 +387,38 @@ struct DictationSessionTests {
         rig.store.updateRequest { $0.stopFor = "u1" }
         rig.session.checkStopRequest()
         try await pollUntil { rig.store.readState().textFor == "u1" }
+    }
+
+    @Test("an idle session tells the keyboard when it ends; an utterance stops the clock and restarts it")
+    func idleCountdown() async throws {
+        let rig = makeRig()
+        rig.session.makeStreamingSession = { SpokenUtterance() }
+        await rig.session.open()
+        let first = try #require(rig.store.readState().endsAt)
+        #expect(rig.session.endsAt == first)
+        ask(rig, id: "u1")
+        rig.session.handle(.start)
+        #expect(rig.session.phase == .listening)
+        #expect(rig.session.endsAt == nil && rig.store.readState().endsAt == nil)
+        rig.session.handle(.stop)
+        try await pollUntil { rig.session.phase == .ready }
+        #expect(try #require(rig.store.readState().endsAt) >= first)
+        await rig.session.endAndWait()
+        #expect(rig.store.readState().endsAt == nil)
+    }
+
+    @Test("the keyboard's End key ends this session, not a later one")
+    func endFromKeyboard() async throws {
+        let rig = makeRig()
+        await rig.session.open()
+        rig.store.updateRequest { $0.endSession = "an older session" }
+        rig.session.handle(.end)
+        #expect(rig.session.phase == .ready)
+        let session = rig.store.readState().session
+        rig.store.updateRequest { $0.endSession = session }
+        rig.session.checkEndRequest()
+        try await pollUntil { rig.session.phase == .off }
+        #expect(rig.calls.count("keepAliveStop") == 1)
+        #expect(rig.store.readState().phase == .off)
     }
 }

@@ -6441,6 +6441,50 @@
           }
         }
       }
+    },
+    "The mic stays on while the session lasts. It ends in %@ if you don’t dictate.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il microfono resta acceso finché dura la sessione. Si chiude tra %@ se non detti."
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "End": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Keyboard dictation, mic on · ends in %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettatura da tastiera, microfono acceso · si chiude tra %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Keyboard dictation, mic on": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettatura da tastiera, microfono acceso"
+          }
+        }
+      },
+      "extractionState": "manual"
     }
   },
   "version": "1.0"

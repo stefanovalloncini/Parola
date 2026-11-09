@@ -154,6 +154,39 @@
           }
         }
       }
+    },
+    "Mic on · session ends in %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfono acceso · la sessione si chiude tra %@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "End": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "The first tap opens Parola, then you dictate from here.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il primo tocco apre Parola, poi detti da qui."
+          }
+        }
+      },
+      "extractionState": "manual"
     }
   },
   "version": "1.0"

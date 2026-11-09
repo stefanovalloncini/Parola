@@ -17,6 +17,7 @@ struct DictationRequest: Codable, Equatable, DictationSequenced {
     var at: Date?
     var delivered: String?
     var stopFor: String?
+    var endSession: String?
 }
 
 /// Written only by the app.
@@ -34,6 +35,8 @@ struct DictationState: Codable, Equatable, DictationSequenced {
     var textAt: Date?
     var failure: String?
     var failureFor: String?
+    var session: String?
+    var endsAt: Date?
 }
 
 protocol DictationSequenced {
@@ -51,6 +54,27 @@ enum DictationHandshake {
     static func isAlive(_ state: DictationState, now: Date) -> Bool {
         guard state.phase != .off, let alive = state.aliveAt else { return false }
         return now.timeIntervalSince(alive) <= DictationShared.heartbeatLifetime
+    }
+
+    /// The app is up and waiting between dictations: what the keyboard shows a countdown for.
+    static func isWaiting(_ state: DictationState, now: Date) -> Bool {
+        state.phase == .ready && isAlive(state, now: now)
+    }
+
+    static func open(_ state: inout DictationState, session: String) {
+        state.phase = .starting
+        state.session = session
+        state.endsAt = nil
+    }
+
+    static func idle(_ state: inout DictationState, until: Date) {
+        guard state.phase == .ready else { return }
+        state.endsAt = until
+    }
+
+    static func endRequested(_ request: DictationRequest, session: String?) -> Bool {
+        guard let session else { return false }
+        return request.endSession == session
     }
 
     static func request(_ request: inout DictationRequest, id: String, document: String?, now: Date) {
@@ -77,6 +101,7 @@ enum DictationHandshake {
               request.delivered != id, state.textFor != id, state.failureFor != id else { return nil }
         state.phase = .listening
         state.utterance = id
+        state.endsAt = nil
         return id
     }
 
@@ -116,6 +141,8 @@ enum DictationHandshake {
         state.phase = .off
         state.aliveAt = nil
         state.utterance = nil
+        state.session = nil
+        state.endsAt = nil
     }
 
     /// What the keyboard does with the answer to its current request. A text for another field waits as `.pending`.
@@ -196,7 +223,7 @@ struct DictationStore: Sendable {
 }
 
 enum DictationSignal: String, CaseIterable, Sendable {
-    case start, stop, changed
+    case start, stop, end, changed
 
     var name: String { "app.parola.dictation.\(rawValue)" }
 

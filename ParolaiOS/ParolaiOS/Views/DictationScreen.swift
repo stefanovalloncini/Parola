@@ -22,6 +22,13 @@ struct DictationScreen: View {
                     : "Open any app and tap the mic on the Parola keyboard.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                if dictation.phase == .ready, let endsAt = dictation.endsAt {
+                    Text("The mic stays on while the session lasts. It ends in \(countdown(to: endsAt)) if you don’t dictate.")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             Spacer()
             VStack(spacing: 12) {
@@ -44,11 +51,56 @@ struct DictationScreen: View {
         .background(.background)
     }
 
+    private func countdown(to endsAt: Date) -> Text {
+        Text(timerInterval: Date.now...max(endsAt, .now), countsDown: true)
+    }
+
     private func title(for phase: DictationSession.Phase) -> LocalizedStringKey {
         switch phase {
         case .listening: "Listening"
         case .working: "Writing it down"
         default: "Go back to your app"
+        }
+    }
+}
+
+/// Shown in the library while a keyboard session runs and its screen is closed.
+struct DictationSessionBanner: View {
+    let dictation: DictationSession
+
+    var body: some View {
+        if dictation.isActive, !dictation.showsScreen {
+            HStack(spacing: DS.Spacing.regular) {
+                Image(systemName: dictation.isCapturing ? "mic.fill" : "keyboard")
+                    .foregroundStyle(dictation.isCapturing ? DS.Color.accentInk : .secondary)
+                text
+                    .font(.subheadline)
+                    .monospacedDigit()
+                Spacer(minLength: 0)
+                Button("End") { dictation.end() }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(DS.Color.accentInk)
+            }
+            .padding(.horizontal, DS.Spacing.medium)
+            .padding(.vertical, DS.Spacing.regular)
+            .contentShape(Rectangle())
+            .onTapGesture { dictation.showsScreen = true }
+            .glassEffect(.regular, in: .rect(cornerRadius: DS.Radius.card))
+            .padding(.horizontal, DS.Layout.screenMargin)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+
+    private var text: Text {
+        switch dictation.phase {
+        case .listening: Text("Listening")
+        case .working: Text("Writing it down")
+        default:
+            if let endsAt = dictation.endsAt {
+                Text("Keyboard dictation, mic on · ends in \(Text(timerInterval: Date.now...max(endsAt, .now), countsDown: true))")
+            } else {
+                Text("Keyboard dictation, mic on")
+            }
         }
     }
 }
