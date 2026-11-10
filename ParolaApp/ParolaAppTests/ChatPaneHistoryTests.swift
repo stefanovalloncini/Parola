@@ -119,4 +119,13 @@ struct ChatPaneSessionLoadTests {
         }
         #expect(await task.value == nil)
     }
+
+    @Test("a transcript whose session is still being built shows its saved conversation, not No Transcript")
+    func pageWaitsOnTheTranscriptNotTheSession() {
+        #expect(ChatPane.page(hasTranscript: true, sessionError: nil) == .conversation)
+        #expect(ChatPane.page(hasTranscript: false, sessionError: nil) == .noTranscript)
+        let saved = [ChatMessage(role: .user, text: "What is entropy?")]
+        #expect(ChatPane.shownHistory(sessionReady: false, loaded: [], saved: saved) == saved)
+        #expect(ChatPane.shownHistory(sessionReady: true, loaded: [], saved: saved).isEmpty)
+    }
 }

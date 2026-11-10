@@ -64,12 +64,13 @@ struct ChatPane: View {
             .axBranch("Chat")
     }
 
+    /// Not greyed while the session is built, a moment after the pane opens; a preset picked in that moment does nothing.
     private var presetsDisabled: Bool {
-        session == nil || isReplying
+        isReplying
     }
 
     private func sendPreset(_ prompt: Prompt) {
-        guard !presetsDisabled else { return }
+        guard session != nil, !presetsDisabled else { return }
         send(text: prompt.instructions)
     }
 
@@ -114,7 +115,7 @@ struct ChatPane: View {
             .buttonStyle(GlyphButtonStyle())
             .foregroundStyle(DS.Color.secondaryText)
             .help("Clear conversation")
-            .disabled(displayedHistory.isEmpty || isReplying)
+            .disabled(shownHistory.isEmpty || isReplying)
             .accessibilityLabel("Clear conversation")
             .axLeaf("Header.Button.Reset")
             .confirmationDialog("Clear this conversation?", isPresented: $confirmingClear) {
@@ -168,19 +169,41 @@ struct ChatPane: View {
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    enum Page: Equatable {
+        case unavailable(String)
+        case noTranscript
+        case conversation
+    }
+
+    /// Keyed to the transcript, not the session: the session lands a moment after the pane opens, and until then "No Transcript" flashed in its place.
+    static func page(hasTranscript: Bool, sessionError: String?) -> Page {
+        if let sessionError { return .unavailable(sessionError) }
+        return hasTranscript ? .conversation : .noTranscript
+    }
+
+    /// The saved conversation until the session that loads it lands.
+    static func shownHistory(sessionReady: Bool, loaded: [ChatMessage], saved: [ChatMessage]?) -> [ChatMessage] {
+        sessionReady ? loaded : saved ?? []
+    }
+
+    private var shownHistory: [ChatMessage] {
+        Self.shownHistory(sessionReady: session != nil, loaded: displayedHistory, saved: model.transcript?.chatHistory)
+    }
+
     @ViewBuilder
     private var content: some View {
-        if let error = sessionError {
+        switch Self.page(hasTranscript: model.transcript != nil, sessionError: sessionError) {
+        case .unavailable(let error):
             ChatUnavailable(message: error)
-        } else if session == nil {
+        case .noTranscript:
             ChatEmpty()
-        } else {
+        case .conversation:
             VStack(spacing: 0) {
                 if startsConversation {
                     emptyConversation
                 } else {
                     ChatMessageList(
-                        history: displayedHistory,
+                        history: shownHistory,
                         live: liveReply,
                         searchQuery: searchQuery,
                         isSearching: isSearching,
@@ -199,7 +222,7 @@ struct ChatPane: View {
     }
 
     private var startsConversation: Bool {
-        displayedHistory.isEmpty && liveReply.replyID == nil && !isSending
+        shownHistory.isEmpty && liveReply.replyID == nil && !isSending
     }
 
     private var emptyConversation: some View {
