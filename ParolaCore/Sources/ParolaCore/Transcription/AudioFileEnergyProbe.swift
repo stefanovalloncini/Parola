@@ -42,4 +42,24 @@ final class AudioFileEnergyProbe: SegmentEnergyProbe {
             in: file
         )
     }
+
+    /// Two seconds of the room before the stretch give the voiced-run test its baseline.
+    private static let leadInSeconds = 2.0
+    private static let longestVoiceCheck = 12.0
+
+    func hasVoice(from start: Double, to end: Double) -> Bool? {
+        let sampleRate = file.processingFormat.sampleRate
+        let end = min(end, duration, start + Self.longestVoiceCheck)
+        let from = max(0, start - Self.leadInSeconds)
+        guard end > start, sampleRate > 0,
+              let buffer = AVAudioPCMBuffer(
+                  pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount((end - from) * sampleRate) + 1
+              ) else { return nil }
+        file.framePosition = AVAudioFramePosition(from * sampleRate)
+        guard (try? file.read(into: buffer, frameCount: buffer.frameCapacity)) != nil,
+              let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
+        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        let scoring = min(samples.count, Int((start - from) * sampleRate))
+        return VoiceActivity.hasVoicedRun(in: samples[...], sampleRate: Int(sampleRate), scoringFrom: scoring)
+    }
 }

@@ -59,7 +59,8 @@ enum ClosingHallucinations {
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
             if let next, abs(next.start - segment.end) <= continuationTolerance { continue }
             let end = min(PaddedSegmentSpan.clamped(segment).end, next?.start ?? .infinity)
-            guard let energy = probe.energy(from: segment.start, to: end), energy < floor * silentShareOfFloor else { continue }
+            guard let energy = probe.energy(from: segment.start, to: end) else { continue }
+            if energy >= floor * silentShareOfFloor, probe.hasVoice(from: segment.start, to: end) != false { continue }
             stock.insert(index)
         }
         guard !stock.isEmpty else { return segments }
@@ -78,7 +79,12 @@ enum ClosingHallucinations {
             return true
         }
         guard let energy = probe.energy(from: segment.start, to: segment.end) else { return false }
-        return energy < floor * silentShareOfFloor
+        if energy < floor * silentShareOfFloor { return true }
+        return isStockLine(segment) && probe.hasVoice(from: segment.start, to: segment.end) == false
+    }
+
+    private static func isStockLine(_ segment: TranscriptSegment) -> Bool {
+        stockLines.contains(SilentRepetitions.normalized(segment.text))
     }
 
     private static func isOverlappingRepeat(_ segment: TranscriptSegment, of earlier: TranscriptSegment) -> Bool {

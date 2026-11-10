@@ -6,6 +6,13 @@ protocol SegmentEnergyProbe {
     func windowEnergies() -> [Double]
 
     func energy(from start: Double, to end: Double) -> Double?
+
+    /// Whether a voiced run sits in the stretch, read against the room just before it; nil when it can't be told.
+    func hasVoice(from start: Double, to end: Double) -> Bool?
+}
+
+extension SegmentEnergyProbe {
+    func hasVoice(from start: Double, to end: Double) -> Bool? { nil }
 }
 
 /// Drops a repeated line only when its span is quiet and another copy sits right beside it.

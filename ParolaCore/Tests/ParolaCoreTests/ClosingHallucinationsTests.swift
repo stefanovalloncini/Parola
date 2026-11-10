@@ -81,4 +81,29 @@ struct ClosingHallucinationsTests {
         let spoken = speech + [TranscriptSegment(id: 2, start: 11, end: 12.5, text: "Grazie a tutti.")]
         #expect(ClosingHallucinations.dropped(from: spoken, probe: Probe(), duration: 12.5) == spoken)
     }
+
+    private struct Noise: SegmentEnergyProbe {
+        var voiced: Range<Double>
+
+        func windowEnergies() -> [Double] { [0.25, 0.2, 0.18, 0.22] }
+
+        func energy(from start: Double, to end: Double) -> Double? { 0.2 }
+
+        func hasVoice(from start: Double, to end: Double) -> Bool? { voiced.contains(start) }
+    }
+
+    @Test("a sign-off over loud steady noise goes when no voice sits in it; one over speech stays")
+    func dropsSignOffsOverNoiseWithoutVoice() {
+        let closed = speech + [TranscriptSegment(id: 2, start: 11, end: 15, text: "Grazie.")]
+        #expect(ClosingHallucinations.dropped(from: closed, probe: Noise(voiced: 0..<11), duration: 15) == speech)
+        #expect(ClosingHallucinations.dropped(from: closed, probe: Noise(voiced: 11..<15), duration: 15) == closed)
+
+        let middle = [
+            speech[0],
+            TranscriptSegment(id: 1, start: 6, end: 8, text: "Thank you."),
+            TranscriptSegment(id: 2, start: 9, end: 14, text: "perché non eleva al quadrato."),
+        ]
+        #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 0..<6)).map(\.id) == [0, 2])
+        #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 6..<8)).map(\.id) == [0, 1, 2])
+    }
 }

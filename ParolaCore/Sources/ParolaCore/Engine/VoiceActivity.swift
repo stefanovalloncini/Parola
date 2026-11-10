@@ -10,7 +10,9 @@ enum VoiceActivity {
     static let baselineBuffers = 20
 
     /// The loop's stop rule over audio already in hand, cut into the 100 ms buffers a microphone delivers.
-    static func hasVoicedRun(in samples: ArraySlice<Float>, sampleRate: Int) -> Bool {
+    /// Buffers before `scoringFrom` only set the baseline; a run counts from there on.
+    static func hasVoicedRun(in samples: ArraySlice<Float>, sampleRate: Int, scoringFrom: Int? = nil) -> Bool {
+        let scoringFrom = scoringFrom ?? samples.startIndex
         let length = max(1, sampleRate / 10)
         let needed = Int(minimumRunSeconds * Float(sampleRate))
         var averages: [Float] = []
@@ -18,6 +20,7 @@ enum VoiceActivity {
         for start in stride(from: samples.startIndex, to: samples.endIndex, by: length) {
             let buffer = Array(samples[start..<min(samples.endIndex, start + length)])
             if let baseline = averages.suffix(baselineBuffers).min(),
+               start >= scoringFrom,
                AudioProcessor.calculateRelativeEnergy(of: buffer, relativeTo: baseline) > silenceThreshold {
                 run += buffer.count
                 if run >= needed { return true }
