@@ -176,6 +176,9 @@ actor StreamingRealtimeLoop {
     private var window: [Float] = []
     private var windowStartSample = 0
     private var lastTranscribedTotal = 0
+    /// Where the audio the decodes since then read without writing a line starts: a word cut by a decode's end, or a
+    /// window too short for WhisperKit to decode, is still unwritten at the stop.
+    private var unwrittenFrom: Int?
     private var lastConfirmedEndSeconds: Float = 0
     private var unconfirmedSegments: [TranscriptionSegment] = []
     private var currentText = ""
@@ -392,7 +395,8 @@ actor StreamingRealtimeLoop {
         } else {
             enforceWindowCap()
             let totalSamples = windowStartSample + window.count
-            let newSeconds = Float(totalSamples - lastTranscribedTotal) / Float(config.sampleRate)
+            let from = min(unwrittenFrom ?? lastTranscribedTotal, lastTranscribedTotal)
+            let newSeconds = Float(totalSamples - from) / Float(config.sampleRate)
             if newSeconds > 0.05, voiceDetectedInTail(newSeconds) {
                 lastTranscribedTotal = totalSamples
                 _ = try? await transcribeWindow(with: decoder, confirmAll: true)
@@ -678,11 +682,14 @@ actor StreamingRealtimeLoop {
         let previousTotal = lastTranscribedTotal
         lastTranscribedTotal = totalSamples
         do {
+            let confirmationsBefore = confirmations
             if try await transcribeWindow(with: decoder, yieldsToFinalFlush: true) {
                 interruptedTotal = totalSamples
                 lastTranscribedTotal = previousTotal
             } else {
                 backlog.decoded(through: totalSamples)
+                let wroteNothing = unconfirmedSegments.isEmpty && confirmations == confirmationsBefore
+                unwrittenFrom = wroteNothing ? (unwrittenFrom ?? previousTotal) : nil
             }
         } catch {
             if stopRequested { lastTranscribedTotal = previousTotal }
@@ -735,6 +742,8 @@ actor StreamingRealtimeLoop {
         var options = decoder.options
         // clipTimestamps is window-relative; everything emitted from here back out must be absolute.
         options.clipTimestamps = [Float(max(0, clipSeconds - offsetSeconds))]
+        // WhisperKit decodes no span shorter than windowClipTime (1 s): a stop must read the last word even so.
+        if confirmAll { options.windowClipTime = 0 }
         let emitProgressPartials = unconfirmedSegments.isEmpty
         let onPartial = self.onPartial
         let compressionCheckWindow = config.compressionCheckWindow

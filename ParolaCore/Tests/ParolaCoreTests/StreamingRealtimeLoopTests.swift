@@ -59,6 +59,7 @@ private actor TranscribeScript {
         var sampleCount: Int
         var clip: [Float]
         var firstSample: Float
+        var windowClipTime: Float
     }
 
     private var queued: [[TranscriptionSegment]]
@@ -74,7 +75,8 @@ private actor TranscribeScript {
         calls.append(Call(
             sampleCount: samples.count,
             clip: options.clipTimestamps,
-            firstSample: samples.first ?? .nan
+            firstSample: samples.first ?? .nan,
+            windowClipTime: options.windowClipTime
         ))
         if let failure { throw failure }
         let segments = queued.isEmpty ? [] : queued.removeFirst()
@@ -992,6 +994,33 @@ struct StreamingRealtimeLoopTests {
         let lastStart = calls.last.map { Double(heardSamples - $0.sampleCount) / Double(sampleRate) + Double($0.clip.first ?? 0) }
         #expect(abs((lastStart ?? 0) - 2.9) < 0.01, "the decode starts where the printed line ends")
         #expect(recorder.batches.map { $0.segments.map(\.text) } == [[english.text], [italian.text]])
+    }
+
+    /// The rig's one-word dictation ("Sì.", Alice) as captured: 85 ms buffers of digital silence, the word over six of
+    /// them at these levels (dBFS), silence, the release. The take's one decode, at 1 s, ran over a window WhisperKit
+    /// doesn't decode (no longer than its windowClipTime) and wrote nothing; the stop then read only the audio after it,
+    /// the word's last frames, too short to count as voice, and the dictation inserted nothing.
+    @Test("a word the take's decodes read without writing is decoded at the stop, over the whole span")
+    func oneWordDictationIsDecodedAtTheStop() async throws {
+        let (loop, capture, script, recorder) = makeLoop(responses: [[], [segment(0.7, 1.1, " Sì.")]], useVAD: true)
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+        let levels: [Float] = [Float](repeating: -.infinity, count: 8) + [-57, -34, -17, -17, -43, -91]
+            + [Float](repeating: -.infinity, count: 7)
+        let buffers = levels.map { [Float](repeating: $0.isFinite ? pow(10, $0 / 20) : 0, count: 1_365) }
+        for buffer in buffers.prefix(12) { capture.push(buffer) }
+        let decodedMidTake = await eventually { await script.callCount == 1 }
+        #expect(decodedMidTake)
+        for buffer in buffers.dropFirst(12) { capture.push(buffer) }
+        await loop.stop()
+        _ = await runTask.outcome()
+
+        let calls = await script.calls
+        #expect(calls.count == 2)
+        #expect(calls.last.map { $0.sampleCount == levels.count * 1_365 && $0.clip == [0] } == true, "the stop decodes from the take's start")
+        #expect(calls.map(\.windowClipTime) == [DecodingOptions().windowClipTime, 0], "only the stop's decode reads a span under 1 s")
+        #expect(recorder.batches.flatMap { $0.segments.map(\.text) } == [" Sì."])
     }
 
     @Test("stop decodes a last word spoken after a long pause and followed by stop within a second")
