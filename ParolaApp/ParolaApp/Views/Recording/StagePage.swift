@@ -286,6 +286,7 @@ struct StageFacts: View {
             }
             if let warning = TakeRemote.warning(for: take, in: model) {
                 Label(warning.message, systemImage: warning.symbol)
+                    .symbolVariant(.fill)
                     .foregroundStyle(DS.Color.warningText)
                     .fontWeight(.medium)
             }

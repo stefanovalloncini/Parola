@@ -8,7 +8,7 @@ struct AIStatusNote: View {
         var symbol: String {
             switch self {
             case .unavailable: "sparkles"
-            case .failure: "exclamationmark.triangle"
+            case .failure: "exclamationmark.triangle.fill"
             }
         }
     }

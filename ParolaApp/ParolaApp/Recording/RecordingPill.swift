@@ -391,6 +391,7 @@ private struct PillClock: View {
                     .foregroundStyle(DS.Color.primaryText)
                 if let warning {
                     Image(systemName: warning.symbol)
+                        .symbolVariant(.fill)
                         .foregroundStyle(DS.Color.warningText)
                 }
             }

@@ -80,7 +80,7 @@ enum TakeRemote {
             return Warning(message: String(localized: "Low disk space — recording stops automatically below 200 MB."), symbol: "internaldrive")
         }
         if take.isPaused, let id = model.sleepNoticeID, model.exportNotice?.id == id {
-            return Warning(message: AppModel.sleepPausedMessage(), symbol: "moon.zzz.fill")
+            return Warning(message: AppModel.sleepPausedMessage(), symbol: "moon.zzz")
         }
         if let end = model.takeMacAudioEnd, take.isCapturing {
             return Warning(message: end.shortNote(), symbol: StageBand.stoppedMacSymbol)
@@ -89,12 +89,12 @@ enum TakeRemote {
             return Warning(message: AppModel.waitingForAppMessage(app), symbol: "hourglass")
         }
         if model.recordingMicStopped, take.state == .recording {
-            return Warning(message: AppModel.micStoppedSendingMessage(), symbol: "mic.slash.fill")
+            return Warning(message: AppModel.micStoppedSendingMessage(), symbol: "mic.slash")
         }
         guard model.recordingIsSilent else { return nil }
         return Warning(
             message: StageFacts.silenceWarning(source: take.source, micTrack: model.takeMicTrackState),
-            symbol: "speaker.slash.fill"
+            symbol: "speaker.slash"
         )
     }
 

@@ -72,7 +72,7 @@ struct ExportNoticeStrip: View {
     nonisolated static func iconName(for tone: ExportNotice.Tone) -> String {
         switch tone {
         case .success: "checkmark.circle.fill"
-        case .info: "info.circle"
+        case .info: "info.circle.fill"
         case .failure: "exclamationmark.triangle.fill"
         }
     }
