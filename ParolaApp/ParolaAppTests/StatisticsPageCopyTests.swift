@@ -8,40 +8,28 @@ struct StatisticsPageCopyTests {
     private let english = Locale(identifier: "en_US")
     private let day = Date(timeIntervalSince1970: 1_757_635_200)
 
-    @Test("the coverage note says when timing started and how much of the library it covers")
-    func coverageNamesTheGap() {
+    @Test("the timing note says when timing started and how much of the library it covers")
+    func timingNamesTheGap() {
         let partial = LibraryStatistics.Coverage(count: 4, total: 27, since: day)
-        let note = StatisticsCopy.coverage(partial, wordsCountedFor: 27, entries: 27, locale: english) ?? ""
+        let note = StatisticsCopy.timing(partial, locale: english) ?? ""
         #expect(note.hasPrefix("Timing recorded since "))
         #expect(note.hasSuffix(" · 4 / 27 transcripts"))
     }
 
-    @Test("a fully timed and counted library has no caveat, and an untimed one says what will happen")
-    func coverageEdges() {
-        let all = LibraryStatistics.Coverage(count: 3, total: 3, since: day)
-        #expect(StatisticsCopy.coverage(all, wordsCountedFor: 3, entries: 3, locale: english) == nil)
-
-        let none = LibraryStatistics.Coverage(count: 0, total: 9, since: nil)
+    @Test("a fully timed library has no timing note, and an untimed one says what will happen")
+    func timingEdges() {
+        #expect(StatisticsCopy.timing(LibraryStatistics.Coverage(count: 3, total: 3, since: day), locale: english) == nil)
         #expect(
-            StatisticsCopy.coverage(none, wordsCountedFor: 9, entries: 9, locale: english)
+            StatisticsCopy.timing(LibraryStatistics.Coverage(count: 0, total: 9, since: nil), locale: english)
                 == "No run has been timed yet — new transcriptions record how long they take."
         )
     }
 
-    @Test("the coverage note names the word count's gap, or that there is no count yet")
-    func coverageNamesTheWordGap() {
-        let all = LibraryStatistics.Coverage(count: 3, total: 3, since: day)
-        #expect(
-            StatisticsCopy.coverage(all, wordsCountedFor: 2, entries: 3, locale: english)
-                == "Words counted for 2 / 3"
-        )
-        #expect(
-            StatisticsCopy.coverage(all, wordsCountedFor: 0, entries: 3, locale: english)
-                == "No word counts yet"
-        )
-        let partial = LibraryStatistics.Coverage(count: 4, total: 27, since: day)
-        let both = StatisticsCopy.coverage(partial, wordsCountedFor: 20, entries: 27, locale: english) ?? ""
-        #expect(both.hasSuffix(" · 4 / 27 transcripts · words counted for 20 / 27"))
+    @Test("the Words tile names the count's gap, or that there is no count yet, and says nothing when all are counted")
+    func wordsNote() {
+        #expect(StatisticsCopy.words(countedFor: 1_374, entries: 1_431, locale: english) == "Counted in 1,374 of 1,431")
+        #expect(StatisticsCopy.words(countedFor: 0, entries: 3, locale: english) == "Not counted yet")
+        #expect(StatisticsCopy.words(countedFor: 3, entries: 3, locale: english) == nil)
     }
 
     @Test("the activity caption counts entries and audio in either range, or says there were none")

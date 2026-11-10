@@ -12,6 +12,17 @@
         }
       }
     },
+    "Counted in %@ of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contate in %@ su %@"
+          }
+        }
+      }
+    },
     "Keeps your voice on a track of its own beside the system audio, so the transcript marks what you said as Me. Your Mac's default microphone is a Bluetooth one, and recording it can drop your headphones to phone quality for every app. If your call uses another microphone, choose it in Microphone settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -992,6 +1003,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun campo di testo in cui scrivere. È negli appunti."
+          }
+        }
+      }
+    },
+    "Not counted yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ancora contate"
           }
         }
       }
@@ -22138,17 +22160,6 @@
         }
       }
     },
-    "Time transcribing": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tempo di trascrizione"
-          }
-        }
-      }
-    },
     "Timed lyric lines for music players.": {
       "extractionState": "manual",
       "localizations": {
@@ -24605,17 +24616,6 @@
         }
       }
     },
-    "no word counts yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nessun conteggio parole"
-          }
-        }
-      }
-    },
     "nothing": {
       "extractionState": "manual",
       "localizations": {
@@ -24755,17 +24755,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "frase trigger"
-          }
-        }
-      }
-    },
-    "words counted for %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "parole contate per %@"
           }
         }
       }

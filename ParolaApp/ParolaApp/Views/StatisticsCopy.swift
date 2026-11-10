@@ -3,30 +3,8 @@ import ParolaCore
 
 /// The sentences timing and statistics are written in, kept out of the views so both languages can be read back.
 enum StatisticsCopy {
-    /// Why the timed tiles, the model table and the word count can cover less than the library does; nil when they cover it all.
-    static func coverage(
-        _ timed: LibraryStatistics.Coverage,
-        wordsCountedFor: Int,
-        entries: Int,
-        bundle: Bundle = .main,
-        locale: Locale = AppFormat.locale
-    ) -> String? {
-        let timing = timingCoverage(timed, bundle: bundle, locale: locale)
-        guard entries > 0, wordsCountedFor < entries else { return timing }
-        let words: String
-        if wordsCountedFor == 0 {
-            words = String(localized: "no word counts yet", bundle: bundle)
-        } else {
-            let share = "\(AppFormat.integer(wordsCountedFor, locale: locale)) / \(AppFormat.integer(entries, locale: locale))"
-            words = String(localized: "words counted for \(share)", bundle: bundle)
-        }
-        guard let timing else { return words.prefix(1).uppercased(with: locale) + words.dropFirst() }
-        // A full stop mid-line would read as two sentences; the separator carries the pause.
-        let lead = timing.hasSuffix(".") ? String(timing.dropLast()) : timing
-        return "\(lead) · \(words)"
-    }
-
-    private static func timingCoverage(_ timed: LibraryStatistics.Coverage, bundle: Bundle, locale: Locale) -> String? {
+    /// The note under the model table when it covers less than the library; nil when every transcript was timed.
+    static func timing(_ timed: LibraryStatistics.Coverage, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String? {
         guard let since = timed.since, timed.count > 0 else {
             return String(localized: "No run has been timed yet — new transcriptions record how long they take.", bundle: bundle)
         }
@@ -35,7 +13,21 @@ enum StatisticsCopy {
         return String(localized: "Timing recorded since \(AppFormat.day(since, locale: locale)) · \(share) transcripts", bundle: bundle)
     }
 
-    /// The caption under the activity chart: what the shown span adds up to.
+    /// The Words tile's note: how many transcripts the count comes from; nil when it comes from all of them.
+    static func words(
+        countedFor counted: Int,
+        entries: Int,
+        bundle: Bundle = .main,
+        locale: Locale = AppFormat.locale
+    ) -> String? {
+        guard entries > 0, counted < entries else { return nil }
+        guard counted > 0 else { return String(localized: "Not counted yet", bundle: bundle) }
+        let count = AppFormat.integer(counted, locale: locale)
+        let total = AppFormat.integer(entries, locale: locale)
+        return String(localized: "Counted in \(count) of \(total)", bundle: bundle)
+    }
+
+    /// The line under the Activity heading: what the shown span adds up to.
     static func activity(
         range: ActivityRange,
         entries: Int,

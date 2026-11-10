@@ -31,7 +31,6 @@ struct StatisticsLocalizationTests {
             ("Statistics", "Statistiche"),
             ("Transcripts", "Trascrizioni"),
             ("Audio transcribed", "Audio trascritto"),
-            ("Time transcribing", "Tempo di trascrizione"),
             ("Average speed", "Velocità media"),
             ("Times real time", "Volte il tempo reale"),
             ("Words", "Parole"),
@@ -39,7 +38,8 @@ struct StatisticsLocalizationTests {
             ("Longest transcript", "Trascrizione più lunga"),
             ("Longest run", "Esecuzione più lunga"),
             ("Fastest run", "Esecuzione più veloce"),
-            ("no word counts yet", "nessun conteggio parole"),
+            ("Not counted yet", "Non ancora contate"),
+            ("Total", "Totale"),
             ("By Model", "Per modello"),
             ("By Kind", "Per tipo"),
             ("Activity", "Attività"),
@@ -94,44 +94,30 @@ struct StatisticsLocalizationTests {
         #expect(ActivityAxis(maxMinutes: 45).label(30, bundle: bundle, locale: italian) == "30 min")
     }
 
-    @Test("the coverage note reads in Italian in each of its three forms")
-    func coverageNoteInItalian() throws {
+    @Test("the timing note reads in Italian in each of its three forms")
+    func timingNoteInItalian() throws {
         let bundle = try italianBundle()
         let day = Date(timeIntervalSince1970: 1_757_635_200)
         let dayLabel = AppFormat.day(day, locale: italian)
 
         #expect(
-            StatisticsCopy.coverage(
-                LibraryStatistics.Coverage(count: 4, total: 27, since: day),
-                wordsCountedFor: 27, entries: 27, bundle: bundle, locale: italian
-            ) == "Tempi registrati dal \(dayLabel) · 4 / 27 trascrizioni"
+            StatisticsCopy.timing(LibraryStatistics.Coverage(count: 4, total: 27, since: day), bundle: bundle, locale: italian)
+                == "Tempi registrati dal \(dayLabel) · 4 / 27 trascrizioni"
         )
         #expect(
-            StatisticsCopy.coverage(
-                LibraryStatistics.Coverage(count: 3, total: 3, since: day),
-                wordsCountedFor: 3, entries: 3, bundle: bundle, locale: italian
-            ) == nil
+            StatisticsCopy.timing(LibraryStatistics.Coverage(count: 3, total: 3, since: day), bundle: bundle, locale: italian)
+                == nil
         )
         #expect(
-            StatisticsCopy.coverage(
-                LibraryStatistics.Coverage(count: 0, total: 9, since: nil),
-                wordsCountedFor: 9, entries: 9, bundle: bundle, locale: italian
-            ) == "Nessun tempo registrato finora: le nuove trascrizioni misurano quanto impiegano."
+            StatisticsCopy.timing(LibraryStatistics.Coverage(count: 0, total: 9, since: nil), bundle: bundle, locale: italian)
+                == "Nessun tempo registrato finora: le nuove trascrizioni misurano quanto impiegano."
         )
     }
 
-    @Test("the word-count suffixes read in Italian")
-    func wordCoverageInItalian() throws {
+    @Test("the Words tile's note reads in Italian")
+    func wordsNoteInItalian() throws {
         let bundle = try italianBundle()
-        let day = Date(timeIntervalSince1970: 1_757_635_200)
-        let all = LibraryStatistics.Coverage(count: 3, total: 3, since: day)
-        #expect(
-            StatisticsCopy.coverage(all, wordsCountedFor: 2, entries: 3, bundle: bundle, locale: italian)
-                == "Parole contate per 2 / 3"
-        )
-        #expect(
-            StatisticsCopy.coverage(all, wordsCountedFor: 0, entries: 3, bundle: bundle, locale: italian)
-                == "Nessun conteggio parole"
-        )
+        #expect(StatisticsCopy.words(countedFor: 1_374, entries: 1_431, bundle: bundle, locale: italian) == "Contate in 1374 su 1431")
+        #expect(StatisticsCopy.words(countedFor: 0, entries: 3, bundle: bundle, locale: italian) == "Non ancora contate")
     }
 }

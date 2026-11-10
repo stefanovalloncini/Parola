@@ -10,10 +10,10 @@ struct StatisticsTileGridTests {
         window - MainWindowLayout.sidebarMaxWidth - 2 * DS.Spacing.large
     }
 
-    @Test("five tiles sit in one row in the wide window and wrap to three and two in the smallest")
+    @Test("four tiles sit in one row in the wide window and two by two in the smallest")
     func columnsFollowTheWidth() {
-        #expect(TileGrid.columns(fitting: pageWidth(window: 1180)) == 5)
-        #expect(TileGrid.columns(fitting: pageWidth(window: MainWindowLayout.minimumWidth)) == 3)
+        #expect(TileGrid.columns(fitting: pageWidth(window: 1180)) == 4)
+        #expect(TileGrid.columns(fitting: pageWidth(window: MainWindowLayout.minimumWidth)) == 2)
     }
 
     @Test("no width leaves a tile alone on its own row")
@@ -35,6 +35,36 @@ struct StatisticsKindBarTests {
         ])
         #expect(KindShare.shares(counts: [(.transcription, 0), (.meeting, 0)]).isEmpty)
         #expect(KindShare.shares(counts: [(.dictation, 7)]) == [KindShare(category: .dictation, share: 1)])
+    }
+}
+
+@Suite("Statistics model total")
+struct StatisticsModelTotalTests {
+    private static let reference = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func entry(_ id: String, model: String, audio: Double, timing: Double?) -> LibraryEntry {
+        var manifest = ParolaDocument.Manifest(
+            createdAt: Self.reference, originalAudioName: "\(id).wav", modelName: model, language: "en", durationSeconds: audio
+        )
+        manifest.transcriptionSeconds = timing
+        return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/\(id).parola"), manifest: manifest)
+    }
+
+    @Test("the total row adds up the timed runs and runs at the library's average speed; one model needs none")
+    func totalAddsUp() throws {
+        let stats = LibraryStatistics.compute(entries: [
+            entry("a", model: "whisper", audio: 600, timing: 30),
+            entry("b", model: "whisper", audio: 1_200, timing: 60),
+            entry("c", model: "parakeet", audio: 3_000, timing: 25),
+            entry("d", model: "parakeet", audio: 900, timing: nil),
+        ], now: Self.reference)
+
+        let total = try #require(StatisticsModelTable.total(of: stats.perModel))
+        #expect(total.runs == stats.timed.count)
+        #expect(total.audioSeconds == 4_800)
+        #expect(total.transcriptionSeconds == stats.totals.transcriptionSeconds)
+        #expect(total.speed == stats.averageSpeed)
+        #expect(StatisticsModelTable.total(of: Array(stats.perModel.prefix(1))) == nil)
     }
 }
 

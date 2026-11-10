@@ -17,8 +17,7 @@ extension DS {
         static let shortcutTileGlyph: CGFloat = 18
         static let shortcutCapsuleHeight: CGFloat = 28
         static let statTileMinimum: CGFloat = 144
-        static let statTilePadding: CGFloat = 10
-        static let modelBarWidth: CGFloat = 96
+        static let statTilePadding: CGFloat = 12
         static let modelRowHeight: CGFloat = 28
         static let expiryBarHeight: CGFloat = 2
     }

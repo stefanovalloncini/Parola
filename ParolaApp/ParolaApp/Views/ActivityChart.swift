@@ -22,10 +22,11 @@ struct ActivityChart: View {
                 if bucket.entries > 0 {
                     BarMark(
                         x: .value("Date", bucket.start, unit: unit),
-                        y: .value("Minutes", bucket.audioSeconds / 60)
+                        y: .value("Minutes", bucket.audioSeconds / 60),
+                        width: barWidth
                     )
-                    .foregroundStyle(DS.Color.accent.opacity(opacity(of: bucket, hovered: hovered)))
-                    .cornerRadius(2)
+                    .foregroundStyle(bucket.id == hovered?.id ? DS.Color.accentInk : DS.Color.accent)
+                    .clipShape(Self.barShape)
                 }
             }
             if let hovered {
@@ -97,9 +98,17 @@ struct ActivityChart: View {
         )
     }
 
-    private func opacity(of bucket: Bucket, hovered: Bucket?) -> Double {
-        guard let hovered else { return 1 }
-        return hovered.id == bucket.id ? 1 : 0.75
+    /// Rounded at the data end and square on the baseline it grows from.
+    private static let barShape = UnevenRoundedRectangle(
+        topLeadingRadius: barRadius, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: barRadius,
+        style: .continuous
+    )
+    private static let barRadius: CGFloat = 4
+    private static let monthBarWidth: CGFloat = 24
+
+    /// A day's bar takes most of its slot; a month's slot is wide enough that a full one would read as a block.
+    private var barWidth: MarkDimension {
+        range == .days30 ? .ratio(0.7) : .fixed(Self.monthBarWidth)
     }
 
     /// Counted back from the last bucket, so today is always on the axis.
