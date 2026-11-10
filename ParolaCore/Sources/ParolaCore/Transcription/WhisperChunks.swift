@@ -247,18 +247,25 @@ enum WhisperChunks {
         return outcomes
     }
 
-    private static func decode(
+    static func decode(
         _ pieces: [Piece],
         of samples: [Float],
         options: DecodingOptions,
         kit: WhisperKit
     ) async -> [Result<[TranscriptionResult], any Error>] {
-        await kit.transcribeWithOptions(
-            audioArrays: pieces.map { Array(samples[$0.start..<$0.heardTo]) },
-            decodeOptionsArray: pieces.map { Self.options(options, for: $0) },
-            seekOffsets: pieces.map(\.start),
-            callback: nil
-        )
+        // WhisperKit 1.0 hands each batch's arrays `decodeOptionsArray[audioIndex]`, the first batch's options, so each call is one batch.
+        let size = options.concurrentWorkerCount > 0 ? options.concurrentWorkerCount : max(1, pieces.count)
+        var results: [Result<[TranscriptionResult], any Error>] = []
+        for first in stride(from: 0, to: pieces.count, by: size) {
+            let batch = pieces[first..<min(pieces.count, first + size)]
+            results += await kit.transcribeWithOptions(
+                audioArrays: batch.map { Array(samples[$0.start..<$0.heardTo]) },
+                decodeOptionsArray: batch.map { Self.options(options, for: $0) },
+                seekOffsets: batch.map(\.start),
+                callback: nil
+            )
+        }
+        return results
     }
 
     /// dB of each frame's RMS.

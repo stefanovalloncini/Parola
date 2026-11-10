@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 @preconcurrency import WhisperKit
 @testable import ParolaCore
 
@@ -127,6 +128,45 @@ struct WhisperChunksTests {
         #expect((Self.at(19)...Self.at(20)).contains(cut.chunks[0].upperBound))
         #expect(cut.chunks.last?.upperBound == recording.count)
         #expect(cut.moved.isEmpty)
+    }
+
+    /// Decodes nothing; notes the options each piece's audio, told apart by its length, was handed.
+    private final class OptionsTakingKit: WhisperKit {
+        let taken = OSAllocatedUnfairLock<[Int: DecodingOptions]>(initialState: [:])
+
+        override func transcribe(
+            audioArray: [Float],
+            decodeOptions: DecodingOptions? = nil,
+            callback: TranscriptionCallback? = nil,
+            segmentCallback: SegmentDiscoveryCallback? = nil
+        ) async throws -> [TranscriptionResult] {
+            taken.withLock { $0[audioArray.count] = decodeOptions }
+            return []
+        }
+    }
+
+    @Test("a piece after WhisperKit's first batch of 16 is decoded with its own options, not its batch slot's")
+    func laterBatchesKeepTheirOptions() async throws {
+        let kit = try await OptionsTakingKit(WhisperKitConfig(
+            model: "tiny", verbose: false, logLevel: .none, prewarm: false, load: false, download: false
+        ))
+        var pieces: [WhisperChunks.Piece] = []
+        var start = 0
+        for index in 0..<20 {
+            let end = start + (index + 1) * 100
+            pieces.append(WhisperChunks.Piece(start: start, end: end, heardTo: index == 17 ? end + 50 : end))
+            start = end
+        }
+        let options = DecodingOptions(concurrentWorkerCount: 16, chunkingStrategy: .vad)
+        let results = await WhisperChunks.decode(pieces, of: [Float](repeating: 0, count: start), options: options, kit: kit)
+
+        #expect(results.count == pieces.count)
+        let taken = kit.taken.withLock { $0 }
+        for piece in pieces {
+            let wanted = WhisperChunks.options(options, for: piece)
+            #expect(taken[piece.heardTo - piece.start]?.windowClipTime == wanted.windowClipTime)
+            #expect(taken[piece.heardTo - piece.start]?.wordTimestamps == wanted.wordTimestamps)
+        }
     }
 
     @Test("a decode heard past its cut that opens 8 s in or later is one to decode again")
