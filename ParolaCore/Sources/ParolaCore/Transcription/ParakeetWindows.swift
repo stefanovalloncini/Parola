@@ -182,6 +182,8 @@ extension ParakeetWindows {
         onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [TokenTiming] {
         let windows = plan(levels: levels, sampleCount: sampleCount)
+        // A live decode can hold only the first frames of a word after silence, too short to plan a window over.
+        guard !windows.isEmpty else { return [] }
         let ceiling = pauseCeiling(levels)
         func job(_ index: Int, on worker: Int) -> @Sendable () async throws -> (Int, Int, [TokenTiming]) {
             let window = windows[index]

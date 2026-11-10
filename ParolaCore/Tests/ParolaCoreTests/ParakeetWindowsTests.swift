@@ -118,6 +118,30 @@ struct ParakeetWindowsTests {
         #expect(calls.withLock { $0 }.map(seconds) == [0, 0.24, 0.48])
         #expect(tokens.count == 12)
     }
+
+    /// The rig's first Parakeet dictation: talking right after the press, the first live decode held 0.7 s with the
+    /// word's first 80 ms at its end, the plan came back empty, and the decode indexed a window that wasn't there.
+    @Test("a decode too short to hold a window decodes nothing instead of crashing")
+    func noWindowDecodesNothing() async throws {
+        let audio = levels([(0.62, -120), (0.08, -20)])
+        let sampleCount = audio.count * ParakeetWindows.frameSamples
+        #expect(ParakeetWindows.plan(levels: audio, sampleCount: sampleCount).isEmpty)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+
+        let tokens = try await ParakeetWindows.decode(
+            sampleCount: sampleCount,
+            levels: audio,
+            workers: 1,
+            read: { _, count in [Float](repeating: 0, count: count) },
+            decode: { _, _ in
+                calls.withLock { $0 += 1 }
+                return []
+            }
+        )
+
+        #expect(tokens.isEmpty)
+        #expect(calls.withLock { $0 } == 0)
+    }
 }
 
 @Suite("Parakeet batch segments")
