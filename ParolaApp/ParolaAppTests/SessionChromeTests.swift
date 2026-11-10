@@ -212,7 +212,9 @@ struct RecordingPillMeterTests {
             ((view as? LiveLevelBars.BarsView).map { [$0] } ?? []) + view.subviews.flatMap(views(in:))
         }
         let view = try #require(views(in: hosted.host).first)
-        #expect(view.bounds.size == CGSize(width: 47.5, height: 16))
+        // Layout rounds to the screen's pixels: 47.5 pt on a Retina screen, 48 pt on a 1x one.
+        let scale = hosted.window.backingScaleFactor
+        #expect(view.bounds.size == CGSize(width: (47.5 * scale).rounded() / scale, height: 16))
         let layer = try #require(view.layer)
         let context = try #require(CGContext(
             data: nil, width: 48, height: 16, bitsPerComponent: 8, bytesPerRow: 48 * 4,
