@@ -18,13 +18,13 @@ struct EntryViewerInfo: View {
                         InfoRow(icon: "sparkles", label: "AI title", value: aiTitle, wraps: true)
                     }
                     if let summary = session.entry?.shortSummary {
-                        InfoRow(icon: "text.quote", label: "AI summary", value: summary, wraps: true)
+                        InfoRow(icon: DS.Symbol.summary, label: "AI summary", value: summary, wraps: true)
                     }
                 }
 
                 InspectorSection(title: "Transcription Details") {
                     InfoRow(icon: "globe", label: "Language", value: languageLabel)
-                    InfoRow(icon: "cube", label: "Model", value: modelLabel)
+                    InfoRow(icon: DS.Symbol.speechModel, label: "Model", value: modelLabel)
                     InfoRow(
                         icon: "text.word.spacing",
                         label: "Words",
@@ -39,7 +39,7 @@ struct EntryViewerInfo: View {
                     )
                     if !session.speakers.isEmpty {
                         InfoRow(
-                            icon: "person.2",
+                            icon: DS.Symbol.people,
                             label: "Speakers",
                             value: AppFormat.integer(session.speakers.count),
                             numeric: true
@@ -54,7 +54,7 @@ struct EntryViewerInfo: View {
                         )
                     }
                     if let translation = translationLabel {
-                        InfoRow(icon: "character.book.closed", label: "Translated to", value: translation)
+                        InfoRow(icon: DS.Symbol.translation, label: "Translated to", value: translation)
                     }
                 }
             }

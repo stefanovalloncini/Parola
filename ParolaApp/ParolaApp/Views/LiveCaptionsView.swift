@@ -69,7 +69,7 @@ struct LiveCaptionsView: View {
                         .lineLimit(1)
                         .axLeaf("Label.TranslationNote")
                 }
-                Image(systemName: controller.inputNote == nil ? "character.bubble" : "mic")
+                Image(systemName: controller.inputNote == nil ? DS.Symbol.translation : DS.Symbol.microphone)
                     .font(.system(size: 12))
             }
             .foregroundStyle(.white.opacity(0.55))

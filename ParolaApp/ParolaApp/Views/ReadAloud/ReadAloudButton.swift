@@ -33,19 +33,19 @@ struct ReadAloudButtonStatus: Equatable {
         var waiting: String?
         switch effective {
         case .reading:
-            (action, symbol, key) = (.pause, "speaker.wave.2.fill", "Pause reading")
+            (action, symbol, key) = (.pause, DS.Symbol.readAloudActive, "Pause reading")
         case .paused:
-            (action, symbol, key) = (.resume, "speaker.wave.2.fill", "Resume reading")
+            (action, symbol, key) = (.resume, DS.Symbol.readAloudActive, "Resume reading")
         case .waiting:
-            (action, symbol, key) = (.resume, "speaker.wave.2.fill", "Resume reading")
+            (action, symbol, key) = (.resume, DS.Symbol.readAloudActive, "Resume reading")
             waiting = String(localized: "This voice can't keep up at this speed.")
         case .preparing:
-            (action, symbol, key) = (.none, "speaker.wave.2.fill", "Preparing…")
+            (action, symbol, key) = (.none, DS.Symbol.readAloudActive, "Preparing…")
         case .failed(let message):
-            (action, symbol, key) = (.retry, "speaker.wave.2", "Try again")
+            (action, symbol, key) = (.retry, DS.Symbol.readAloud, "Try again")
             failure = message
         case .idle, .noVoice:
-            (action, symbol, key) = (.start, "speaker.wave.2", "Read aloud")
+            (action, symbol, key) = (.start, DS.Symbol.readAloud, "Read aloud")
         }
         let needsFreeOutput = action == .start || action == .resume || action == .retry
         let isBlocked = needsFreeOutput && blocked != nil
@@ -147,7 +147,7 @@ struct ReadAloudMoreItem: View {
                 Divider()
                 ReadAloudMenuItems(kind: kind)
             } label: {
-                Label("Read Aloud", systemImage: "speaker.wave.2")
+                Label("Read Aloud", systemImage: DS.Symbol.readAloud)
             }
             .axLeaf("Toolbar.Transcript.Menu.ReadAloudMore")
         }
@@ -195,7 +195,7 @@ struct ReadAloudMenuItems: View {
                     Button {
                         Task { await model.readAloud(ReadAloudRequest(kind: .translation)) }
                     } label: {
-                        Label("Read Translation (\(LanguageDisplay.midSentenceName(for: target) ?? target))", systemImage: "character.bubble")
+                        Label("Read Translation (\(LanguageDisplay.midSentenceName(for: target) ?? target))", systemImage: DS.Symbol.translation)
                     }
                     .disabled(blocked)
                     .axLeaf("Translation.Button.ReadAloud")
@@ -209,11 +209,11 @@ struct ReadAloudMenuItems: View {
                 .axLeaf("Toolbar.Transcript.MenuItem.ReadFromCurrentSegment")
             }
             if kind == .summary, status.action == .start {
-                Button { Task { await model.readAloud(ReadAloudRequest(kind: .summary)) } } label: { Label("Read aloud", systemImage: "speaker.wave.2") }
+                Button { Task { await model.readAloud(ReadAloudRequest(kind: .summary)) } } label: { Label("Read aloud", systemImage: DS.Symbol.readAloud) }
                     .disabled(blocked || !model.hasReadableContent(.summary))
                     .axLeaf("Toolbar.Transcript.MenuItem.ReadSummary")
             }
-            Button { model.presentVoiceChooser(for: kind) } label: { Label("Choose Voice…", systemImage: "person.wave.2") }
+            Button { model.presentVoiceChooser(for: kind) } label: { Label("Choose Voice…", systemImage: DS.Symbol.voice) }
                 .disabled(!model.hasReadableContent(kind))
                 .axLeaf("Toolbar.Transcript.MenuItem.ChooseVoice")
             if !forReadingItem {

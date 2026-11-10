@@ -84,7 +84,7 @@ struct AskAIItems: View {
                 }
             }
             Section {
-                Button { model.openSettings(route: .prompts) } label: { Label("Manage Prompts…", systemImage: "slider.horizontal.3") }
+                Button { model.openSettings(route: .prompts) } label: { Label("Manage Prompts…", systemImage: SettingsRoute.prompts.symbol) }
                     .axLeaf("Toolbar.Transcript.MenuItem.ManagePrompts")
             }
         }

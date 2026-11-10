@@ -29,7 +29,7 @@ struct PeopleActions: View {
     var body: some View {
         Button { model.showingSpeakersSheet = true } label: { Label("Rename Speakers…", systemImage: "pencil") }
             .axLeaf("Inspector.Button.RenameSpeakers")
-        Button { model.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: "person.2") }
+        Button { model.showingPeopleSheet = true } label: { Label("Manage People…", systemImage: DS.Symbol.people) }
             .axLeaf("Inspector.Button.ManagePeople")
     }
 }

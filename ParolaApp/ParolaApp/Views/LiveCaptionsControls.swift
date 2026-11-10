@@ -60,7 +60,7 @@ struct LiveCaptionsControls: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            Image(systemName: "character.bubble")
+            Image(systemName: DS.Symbol.translation)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(translating ? DS.Color.onAccent : .white)
                 .frame(width: 28, height: 28)

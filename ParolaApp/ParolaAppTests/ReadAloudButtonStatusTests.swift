@@ -18,17 +18,17 @@ struct ReadAloudButtonStatusTests {
     @Test("reading pauses, paused and waiting resume, preparing does nothing, failed retries, otherwise start")
     func stateTable() {
         #expect(resolve(.reading).action == .pause)
-        #expect(resolve(.reading).symbol == "speaker.wave.2.fill")
+        #expect(resolve(.reading).symbol == "speaker.wave.2.bubble.fill")
         #expect(resolve(.paused(.user)).action == .resume)
-        #expect(resolve(.paused(.take)).symbol == "speaker.wave.2.fill")
+        #expect(resolve(.paused(.take)).symbol == "speaker.wave.2.bubble.fill")
         #expect(resolve(.waiting(.slow)).action == .resume)
         #expect(resolve(.preparing).action == .none)
         #expect(resolve(.preparing).isEnabled == false)
         #expect(resolve(.failed("x")).action == .retry)
-        #expect(resolve(.failed("x")).symbol == "speaker.wave.2")
+        #expect(resolve(.failed("x")).symbol == "speaker.wave.2.bubble")
         #expect(resolve(.idle).action == .start)
         #expect(resolve(.noVoice("fa")).action == .start)
-        #expect(resolve(.idle).symbol == "speaker.wave.2")
+        #expect(resolve(.idle).symbol == "speaker.wave.2.bubble")
     }
 
     @Test("another entry or source shows the idle button, replacing the current reading")

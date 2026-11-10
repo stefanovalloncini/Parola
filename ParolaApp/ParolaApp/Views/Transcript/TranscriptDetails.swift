@@ -82,7 +82,7 @@ struct TranscriptDetails: View {
                 InfoRow(icon: "sparkles", label: "AI title", value: aiTitle, wraps: true)
             }
             if let summary = entry?.shortSummary {
-                InfoRow(icon: "text.quote", label: "AI summary", value: summary, wraps: true)
+                InfoRow(icon: DS.Symbol.summary, label: "AI summary", value: summary, wraps: true)
             }
             if model.features.isEnabled(.ai), model.transcript != nil, entry != nil {
                 regenerateButton
@@ -104,7 +104,7 @@ struct TranscriptDetails: View {
             InfoRow(icon: "book", label: "Reading time", value: readingTimeLabel, numeric: true)
             InfoRow(icon: "stopwatch", label: "Transcribed in", value: transcribedInLabel, numeric: true, wraps: true)
             if speakerCount > 0 {
-                InfoRow(icon: "person.2", label: "Speakers", value: AppFormat.integer(speakerCount), numeric: true)
+                InfoRow(icon: DS.Symbol.people, label: "Speakers", value: AppFormat.integer(speakerCount), numeric: true)
             }
             if facts.text.fillerCount > 0 {
                 InfoRow(icon: "exclamationmark.bubble", label: "Filler words", value: AppFormat.integer(facts.text.fillerCount), numeric: true)
@@ -170,7 +170,7 @@ struct TranscriptDetails: View {
 
     private func modelRow(current: String, variants: [ModelVariant]) -> some View {
         InfoMenuRow(
-            icon: "cube",
+            icon: DS.Symbol.speechModel,
             label: "Model",
             value: AppModel.modelLabel(current),
             help: model.retranscribeUnavailableReason,
@@ -184,7 +184,7 @@ struct TranscriptDetails: View {
     /// The language it was translated to; the menu translates it again or drops it, as Transcript ▸ Translate To does.
     private func translationRow(_ translation: TranscriptTranslation) -> some View {
         InfoMenuRow(
-            icon: "character.book.closed",
+            icon: DS.Symbol.translation,
             label: "Translated to",
             value: LanguageDisplay.name(for: translation.targetLanguage) ?? translation.targetLanguage,
             help: nil,

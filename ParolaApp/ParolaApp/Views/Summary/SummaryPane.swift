@@ -49,7 +49,7 @@ struct SummaryPane: View {
             }
         } else if model.transcript?.summary != nil {
             EmptyStateView(
-                systemImage: "text.alignleft",
+                systemImage: DS.Symbol.summary,
                 title: "No Summary",
                 message: "The model didn't return a summary."
             )

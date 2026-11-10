@@ -171,7 +171,7 @@ struct OverviewSection<Content: View, Actions: View>: View {
                         actions
                             .menuIcons()
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Image(systemName: "ellipsis")
                             .font(DS.Font.secondary)
                     }
                     .menuStyle(.button)

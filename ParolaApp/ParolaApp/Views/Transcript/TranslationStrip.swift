@@ -36,7 +36,7 @@ struct TranslationStrip: View {
 
     @ViewBuilder
     private func progressRow(completed: Int?, total: Int?, cancelling: Bool = false) -> some View {
-        Image(systemName: "translate")
+        Image(systemName: DS.Symbol.translation)
             .font(.system(size: 13))
             .foregroundStyle(DS.Color.secondaryText)
             .accessibilityHidden(true)

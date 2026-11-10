@@ -162,7 +162,7 @@ struct TranscriptPanePicker: View {
     static func symbol(_ mode: AppModel.TranscriptPaneMode) -> String {
         switch mode {
         case .transcript: "doc.text"
-        case .summary: "sparkles"
+        case .summary: DS.Symbol.summary
         case .chat: "bubble.left.and.text.bubble.right"
         }
     }
@@ -273,7 +273,7 @@ struct TranscriptShareItems: View {
 
     var body: some View {
         Group {
-            Button { model.openExportSheet() } label: { Label("Export…", systemImage: "arrow.up.doc") }
+            Button { model.openExportSheet() } label: { Label("Export…", systemImage: DS.Symbol.export) }
                 .axLeaf("Toolbar.Transcript.MenuItem.Export")
             Menu {
                 ForEach(model.exportPresets) { preset in

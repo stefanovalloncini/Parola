@@ -877,7 +877,7 @@ private struct ReadFromHereButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Read Aloud from Here", systemImage: "speaker.wave.2") {
+        Button("Read Aloud from Here", systemImage: DS.Symbol.readAloud) {
             Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segmentID)) }
         }
         .disabled(model.readingBlockedReason != nil)

@@ -240,9 +240,9 @@ struct NowReadingControl: View {
             .menuIcons()
         } label: {
             if isCompact {
-                Image(systemName: "speaker.wave.2.fill")
+                Image(systemName: DS.Symbol.readAloudActive)
             } else {
-                Label(sourceTitle, systemImage: "speaker.wave.2.fill")
+                Label(sourceTitle, systemImage: DS.Symbol.readAloudActive)
                     .labelStyle(.titleAndIcon)
             }
         }
@@ -306,7 +306,7 @@ struct NowReadingControl: View {
                         .disabled(blocked)
                         .axLeaf("Toolbar.MenuItem.ReadingTryAgain")
                     if controller.canUseBuiltInVoice {
-                        Button { Task { await model.retryReadingWithBuiltInVoice() } } label: { Label("Use Built-in Voice", systemImage: "speaker.wave.2") }
+                        Button { Task { await model.retryReadingWithBuiltInVoice() } } label: { Label("Use Built-in Voice", systemImage: DS.Symbol.voice) }
                             .disabled(blocked)
                             .axLeaf("Toolbar.MenuItem.ReadingBuiltIn")
                     }
