@@ -183,7 +183,7 @@ struct IntakeSettingsPopover: View {
                         .foregroundStyle(DS.Color.secondaryText)
                         .gridColumnAlignment(.trailing)
                     PillPickerButton(
-                        icon: "cpu",
+                        icon: DS.Symbol.speechModel,
                         caption: String(localized: "Model"),
                         value: IntakeSummary.modelLabel(for: model),
                         popoverWidth: 400,

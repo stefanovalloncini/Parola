@@ -62,7 +62,8 @@ struct MeetingPromptBanner: View {
             if let image = Self.appIcon(named: name) {
                 Image(nsImage: image).resizable().scaledToFit()
             } else {
-                Image(systemName: "person.2.fill")
+                Image(systemName: DS.categorySymbol(for: .meeting))
+                    .symbolVariant(.fill)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(DS.Color.secondaryText)
             }

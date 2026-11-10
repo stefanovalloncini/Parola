@@ -190,7 +190,7 @@ enum PaletteBuilder {
                 ),
                 PaletteRow(
                     id: "top:export", kind: .command, group: .commands, title: String(localized: "Export…"),
-                    shortcut: ["⇧", "⌘", "E"], symbol: "square.and.arrow.up", action: .open(.exportRecording(top))
+                    shortcut: ["⇧", "⌘", "E"], symbol: DS.Symbol.export, action: .open(.exportRecording(top))
                 ),
             ]
         }

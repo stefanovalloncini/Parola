@@ -252,7 +252,7 @@ struct LibraryPageHeader: View {
                 .axLeaf("MenuItem.DictationSettings")
             } else {
                 Button { model?.showingPeopleSheet = true } label: {
-                    Label("Manage People…", systemImage: "person.2")
+                    Label("Manage People…", systemImage: DS.Symbol.people)
                 }
                 .axLeaf("MenuItem.ManagePeople")
             }

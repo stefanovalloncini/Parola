@@ -208,7 +208,7 @@ private struct DropCards: View {
     }
 
     private var queueCard: some View {
-        card("list.bullet.indent", "Add to Queue", queueSubtitle, hot: highlight == .queue, dimmed: highlight == .now && isSplit, id: "SplitDrop.Zone.Queue")
+        card(DS.Symbol.queue, "Add to Queue", queueSubtitle, hot: highlight == .queue, dimmed: highlight == .now && isSplit, id: "SplitDrop.Zone.Queue")
     }
 
     private var unsupportedCard: some View {

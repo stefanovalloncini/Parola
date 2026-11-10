@@ -266,13 +266,13 @@ struct ParolaShortcuts: AppShortcutsProvider {
             intent: StartDictationIntent(),
             phrases: ["Start \(.applicationName) dictation"],
             shortTitle: "Start Dictation",
-            systemImageName: "mic.fill"
+            systemImageName: "keyboard"
         )
         AppShortcut(
             intent: StopDictationIntent(),
             phrases: ["Stop \(.applicationName) dictation"],
             shortTitle: "Stop Dictation",
-            systemImageName: "stop.fill"
+            systemImageName: "stop.circle"
         )
         AppShortcut(
             intent: StartRecordingIntent(),
@@ -296,7 +296,7 @@ struct ParolaShortcuts: AppShortcutsProvider {
             intent: SummarizeLastTranscriptIntent(),
             phrases: ["Summarize my last \(.applicationName) transcript"],
             shortTitle: "Summarize Last Transcript",
-            systemImageName: "text.alignleft"
+            systemImageName: "text.line.3.summary"
         )
         AppShortcut(
             intent: SearchTranscriptsIntent(),
@@ -308,7 +308,7 @@ struct ParolaShortcuts: AppShortcutsProvider {
             intent: GetTranscriptSummaryIntent(),
             phrases: ["Get a \(.applicationName) summary"],
             shortTitle: "Get Summary",
-            systemImageName: "text.quote"
+            systemImageName: "text.line.3.summary"
         )
     }
 }

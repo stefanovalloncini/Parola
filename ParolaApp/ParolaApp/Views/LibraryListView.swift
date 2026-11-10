@@ -757,7 +757,7 @@ private struct LibraryBrowseList: View, Equatable {
             Button {
                 model.presentOpenPanel(into: folder.id)
             } label: {
-                Label("Open Files…", systemImage: "folder")
+                Label("Open Files…", systemImage: DS.Symbol.openFiles)
             }
             .buttonStyle(DSPillButtonStyle(kind: .primary))
             .axLeaf("Button.OpenFiles")

@@ -52,7 +52,7 @@ struct LibraryShortcut: Codable, Hashable, Identifiable, Sendable {
         case .scratchpad: "note.text"
         case .openFiles: DS.Symbol.openFiles
         case .link: "link"
-        case .batch: "square.stack.3d.up"
+        case .batch: DS.Symbol.queue
         }
     }
 

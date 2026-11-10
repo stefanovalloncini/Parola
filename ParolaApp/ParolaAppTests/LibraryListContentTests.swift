@@ -305,7 +305,7 @@ struct LibraryListContentTests {
     func emptyActionsMatchTheMenus() {
         #expect(LibraryEmptyAction.recordMicrophone.systemImage == DS.Symbol.microphone)
         #expect(LibraryEmptyAction.recordSystemAudio.systemImage == DS.Symbol.systemAudio)
-        #expect([DS.Symbol.openFiles, DS.Symbol.microphone, DS.Symbol.systemAudio] == ["folder", "mic", "speaker.wave.2"])
+        #expect([DS.Symbol.openFiles, DS.Symbol.microphone, DS.Symbol.systemAudio] == ["doc.badge.plus", "mic", "speaker.wave.2"])
     }
 
     @Test("Start Dictation wears the dictation glyph the sidebar and rows use")

@@ -506,7 +506,7 @@ final class MenuBarController: NSObject {
             let copy = icon.copy() as? NSImage ?? icon
             copy.size = NSSize(width: 16, height: 16)
             return copy
-        } ?? symbolImage("person.2")
+        } ?? symbolImage(DS.categorySymbol(for: .meeting))
         item.representedObject = app
         item.isEnabled = enabled
         return item
@@ -598,7 +598,7 @@ final class MenuBarController: NSObject {
     private static func recentIcon(for bundleID: String?) -> NSImage? {
         guard let bundleID,
               let icon = SourceAppIconCache.shared.icon(for: bundleID) ?? SourceAppIcon.workspaceIcon(forBundleID: bundleID)
-        else { return symbolImage("keyboard") }
+        else { return symbolImage(DS.categorySymbol(for: .dictation)) }
         let copy = icon.copy() as? NSImage ?? icon
         copy.size = NSSize(width: 16, height: 16)
         return copy

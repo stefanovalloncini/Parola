@@ -39,8 +39,8 @@ final class AppModel {
         }
         var systemImage: String {
             switch self {
-            case .microphone: return "mic.fill"
-            case .systemAudio: return "waveform"
+            case .microphone: return DS.Symbol.microphone
+            case .systemAudio: return DS.Symbol.systemAudio
             }
         }
         var entrySource: EntrySource {

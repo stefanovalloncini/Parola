@@ -12,14 +12,14 @@ enum CommandRegistry {
 
         if model.features.isEnabled(.micRecording) {
             commands.append(AppCommand(
-                id: "newRecording", title: String(localized: "New Recording"), symbol: "mic",
+                id: "newRecording", title: String(localized: "New Recording"), symbol: DS.Symbol.microphone,
                 shortcut: CommandShortcut("n"),
                 isEnabled: model.canStartTake(.microphone) && idle
             ) { record(.microphone, model) })
         }
         if model.features.isEnabled(.meetings) {
             commands.append(AppCommand(
-                id: "newSystemAudioRecording", title: String(localized: "New System Audio Recording"), symbol: "waveform",
+                id: "newSystemAudioRecording", title: String(localized: "New System Audio Recording"), symbol: DS.Symbol.systemAudio,
                 shortcut: CommandShortcut("n", [.command, .option]),
                 isEnabled: model.canStartTake(.systemAudio) && idle
             ) { record(.systemAudio, model) })
@@ -38,7 +38,7 @@ enum CommandRegistry {
         }
         if model.features.isEnabled(.batch) {
             commands.append(AppCommand(
-                id: "addToQueue", title: String(localized: "Add to Queue…"), symbol: "square.stack.3d.up", isEnabled: idle
+                id: "addToQueue", title: String(localized: "Add to Queue…"), symbol: DS.Symbol.queue, isEnabled: idle
             ) {
                 model.bringMainWindowForward()
                 model.presentBatchOpenPanel()
@@ -72,7 +72,7 @@ enum CommandRegistry {
 
         let transcript = model.mainTranscriptCommandsEnabled
         commands.append(AppCommand(
-            id: "export", title: String(localized: "Export…"), symbol: "square.and.arrow.up",
+            id: "export", title: String(localized: "Export…"), symbol: DS.Symbol.export,
             shortcut: CommandShortcut("e", [.command, .shift]), isEnabled: transcript
         ) { model.openExportSheet() })
         commands.append(AppCommand(
@@ -96,13 +96,13 @@ enum CommandRegistry {
         })
 
         commands.append(AppCommand(
-            id: "managePeople", title: String(localized: "Manage People…"), symbol: "person.2", isEnabled: idle
+            id: "managePeople", title: String(localized: "Manage People…"), symbol: DS.Symbol.people, isEnabled: idle
         ) {
             model.bringMainWindowForward()
             model.showingPeopleSheet = true
         })
         commands.append(AppCommand(
-            id: "keyboardShortcuts", title: String(localized: "Keyboard Shortcuts…"), symbol: "keyboard",
+            id: "keyboardShortcuts", title: String(localized: "Keyboard Shortcuts…"), symbol: DS.Symbol.keyboardShortcuts,
             shortcut: CommandShortcut("/")
         ) { model.openSceneWindowAction?(ShortcutsWindowScene.id) })
         commands.append(AppCommand(
@@ -141,7 +141,7 @@ enum CommandRegistry {
             ) { model.browseCategory(.dictation) })
         }
         commands.append(AppCommand(
-            id: "go.queue", title: String(localized: "Go to Queue"), symbol: "tray.full",
+            id: "go.queue", title: String(localized: "Go to Queue"), symbol: DS.Symbol.queue,
             shortcut: CommandShortcut("5", option), isEnabled: idle && model.sidebarShowsActivity
         ) { model.openQueue() })
         commands.append(AppCommand(

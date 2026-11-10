@@ -256,11 +256,22 @@ enum DS {
         static var neutralChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.neutralChip }
     }
 
-    /// One outline symbol per action, wherever the action is offered.
+    /// One outline symbol per action or concept, wherever it's offered; a surface that draws filled glyphs adds `.symbolVariant(.fill)`.
     enum Symbol {
-        static let openFiles = "folder"
+        static let openFiles = "doc.badge.plus"
         static let microphone = "mic"
         static let systemAudio = "speaker.wave.2"
+        static let readAloud = "speaker.wave.2.bubble"
+        static let readAloudActive = "speaker.wave.2.bubble.fill"
+        static let voice = "person.wave.2"
+        static let people = "person.2"
+        static let summary = "text.line.3.summary"
+        static let translation = "translate"
+        static let speechModel = "cpu"
+        static let queue = "square.stack.3d.up"
+        static let export = "arrow.up.doc"
+        static let update = "arrow.down.circle"
+        static let keyboardShortcuts = "command"
     }
 
     enum Palette {
@@ -316,7 +327,7 @@ enum DS {
     static func categorySymbol(for category: EntryCategory) -> String {
         switch category {
         case .transcription: return "waveform"
-        case .meeting: return "person.2"
+        case .meeting: return "person.2.wave.2"
         case .dictation: return "keyboard"
         }
     }

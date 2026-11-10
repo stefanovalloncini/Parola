@@ -6,14 +6,14 @@ import Testing
 struct RecordSourceTests {
     @Test("the microphone source uses the mic glyph")
     func microphoneIcon() {
-        #expect(AppModel.RecordSource.microphone.systemImage == "mic.fill")
+        #expect(AppModel.RecordSource.microphone.systemImage == DS.Symbol.microphone)
     }
 
     @Test("system audio does not borrow the microphone glyph")
     func systemAudioIsNotAMic() {
         let icon = AppModel.RecordSource.systemAudio.systemImage
         #expect(!icon.isEmpty)
-        #expect(icon != "mic.fill")
+        #expect(icon != DS.Symbol.microphone)
     }
 
     @Test("the two sources are visually distinct")

@@ -147,7 +147,7 @@ struct LibraryFilterBar: View {
                 }
             }
         } label: {
-            menuLabel(title(Text("People"), value: selectedName) { Text("People: \($0)") }, symbol: "person.2")
+            menuLabel(title(Text("People"), value: selectedName) { Text("People: \($0)") }, symbol: DS.Symbol.people)
         }
         .filterChip(isActive: personFilter != nil)
         .modifier(FilterValue(name: Text("People"), value: selectedName.map { Text("People: \($0)") }))

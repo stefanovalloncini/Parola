@@ -168,7 +168,7 @@ struct QueueView: View {
 
     private var empty: some View {
         EmptyStateView(
-            systemImage: "list.bullet.indent",
+            systemImage: DS.Symbol.queue,
             title: "Nothing Queued",
             message: "Files you add or drop on the window are transcribed one at a time."
         ) {
@@ -203,7 +203,7 @@ struct QueueView: View {
         Button {
             model.presentBatchOpenPanel()
         } label: {
-            Label("Add Files…", systemImage: "plus")
+            Label("Add Files…", systemImage: DS.Symbol.openFiles)
         }
         .labelStyle(.titleAndIcon)
         .buttonStyle(FilterChipStyle(showsChevron: false))

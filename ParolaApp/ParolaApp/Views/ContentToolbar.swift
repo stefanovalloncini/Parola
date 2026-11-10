@@ -92,7 +92,7 @@ enum NewMenuCommand {
         switch self {
         case .openFiles: Label(title, systemImage: DS.Symbol.openFiles)
         case .transcribeLink: Label(title, systemImage: "link")
-        case .addToQueue: Label(title, systemImage: "square.stack.3d.up")
+        case .addToQueue: Label(title, systemImage: DS.Symbol.queue)
         }
     }
 }
