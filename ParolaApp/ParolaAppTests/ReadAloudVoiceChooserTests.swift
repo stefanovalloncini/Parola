@@ -352,7 +352,7 @@ struct ReadAloudVoiceChooserTests {
     func settingsPane() {
         #expect(SettingsRoute.readAloud.paneScope == .readAloud)
         #expect(SettingsRoute.readAloud.label == "Read Aloud")
-        #expect(SettingsRoute.readAloud.symbol == "speaker.wave.2")
+        #expect(SettingsRoute.readAloud.symbol == "speaker.wave.2.bubble")
         #expect(SettingsRoute.readAloud.summary == "The voice Parola reads with, one for each language.")
         let groups = SettingsSidebarCatalog.all
         let transcription = groups.first { $0.id == "transcription" }?.routes ?? []

@@ -127,7 +127,7 @@ struct ModelPickerPopover: View {
             Divider().padding(.vertical, DS.Spacing.tight)
             PillPopoverRow(
                 title: String(localized: "Manage models…"),
-                leading: .symbol("slider.horizontal.3"),
+                leading: .symbol(SettingsRoute.localModels.symbol),
                 action: { model.openSettings(route: .localModels) }
             )
         }

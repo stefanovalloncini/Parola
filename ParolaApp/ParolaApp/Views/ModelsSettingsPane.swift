@@ -150,7 +150,7 @@ struct ModelsSettingsPane: View {
     private var modelsUsageRow: some View {
         let summary = model.modelsOnDiskSummary
         if summary.bytes > 0 {
-            UsageRow(icon: "cpu", label: "Models:", value: summary.usageText)
+            UsageRow(icon: DS.Symbol.speechModel, label: "Models:", value: summary.usageText)
         }
     }
 
@@ -158,7 +158,7 @@ struct ModelsSettingsPane: View {
     private var speakerModelsUsageRow: some View {
         if let bytes = model.speakerModelsBytes {
             UsageRow(
-                icon: "person.2.wave.2",
+                icon: DS.Symbol.people,
                 label: "Speaker detection:",
                 value: AppFormat.byteSize(bytes),
                 delete: UsageRow.Delete(
@@ -179,7 +179,7 @@ struct ModelsSettingsPane: View {
     @ViewBuilder
     private var voicesUsageRow: some View {
         if let summary = model.voiceDownloads.summary {
-            UsageRow(icon: "waveform", label: "Voices on disk:", value: summary.usageText)
+            UsageRow(icon: DS.Symbol.voice, label: "Voices on disk:", value: summary.usageText)
         }
     }
 

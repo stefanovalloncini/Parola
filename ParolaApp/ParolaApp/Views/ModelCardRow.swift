@@ -30,7 +30,7 @@ struct ModelCardRow: View {
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
                 if let memoryNote {
-                    Label(memoryNote, systemImage: "exclamationmark.triangle")
+                    Label(memoryNote, systemImage: "exclamationmark.triangle.fill")
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.warningText)
                         .axLeaf("Card.Text.MemoryNote")

@@ -160,7 +160,7 @@ struct PeopleDirectoryList: View {
                 Button("Delete", role: .destructive) { deleting = person }
                     .axLeaf("People.MenuItem.Delete.\(person.name)")
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)

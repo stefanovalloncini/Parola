@@ -170,7 +170,7 @@ struct ErrorBanner: View {
                     Text("Updating yt-dlp…")
                 }
             } else {
-                Label("Update yt-dlp", systemImage: "arrow.triangle.2.circlepath")
+                Label("Update yt-dlp", systemImage: DS.Symbol.update)
             }
         }
         .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))

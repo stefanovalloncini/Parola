@@ -126,8 +126,8 @@ extension AIServiceConfig.Kind {
         switch self {
         case .openAI: return "circle.hexagongrid"
         case .anthropic: return "asterisk"
-        case .groq: return "bolt"
-        case .cerebras: return "square.stack.3d.up"
+        case .groq: return "hare"
+        case .cerebras: return "brain"
         case .ollama: return "desktopcomputer"
         case .custom: return "network"
         }

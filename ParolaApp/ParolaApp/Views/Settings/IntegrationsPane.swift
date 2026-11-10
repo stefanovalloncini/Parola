@@ -158,7 +158,7 @@ struct IntegrationsPane: View {
                         Text("Updating…")
                     }
                 } else {
-                    Label("Update with Homebrew", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Update with Homebrew", systemImage: DS.Symbol.update)
                 }
             }
             .disabled(model.ytDlpUpdating)

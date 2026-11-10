@@ -170,7 +170,7 @@ struct RuleListBar<AddItems: View, MoreItems: View>: View {
                 Menu {
                     moreItems
                 } label: {
-                    glyph("ellipsis.circle")
+                    glyph("ellipsis")
                 }
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
