@@ -130,19 +130,18 @@ struct ExportNoticeTests {
     func bulkExportKeepsGoing() async throws {
         let model = makeModel()
         var entries: [LibraryEntry] = []
-        for title in ["Alpha", "Bravo", "Charlie"] {
+        // A name past the file system's 255-byte limit makes that one write throw.
+        let tooLong = "Bravo " + String(repeating: "x", count: 300)
+        for title in ["Alpha", tooLong, "Charlie"] {
             entries.append(try await model.library.add(transcript: transcript(title), audioSource: nil, title: title))
         }
         let folder = try scratch()
         defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(
-            at: folder.appendingPathComponent("Bravo.txt"), withIntermediateDirectories: true
-        )
 
         let notice = await model.exportEntries(entries, format: .txt, to: folder)
 
         #expect(notice.message == "Exported 2 of 3")
-        #expect(notice.failures.map(\.name) == ["Bravo"])
+        #expect(notice.failures.map(\.name) == [tooLong])
         #expect(notice.folder == folder)
         #expect(!notice.succeeded)
         #expect(notice.tone == .failure)
@@ -164,6 +163,23 @@ struct ExportNoticeTests {
 
         let written = try String(contentsOf: folder.appendingPathComponent("Weekly planning.md"), encoding: .utf8)
         #expect(written.hasPrefix("# Weekly planning\n"))
+    }
+
+    @Test("a bulk export never writes over a file already in the folder")
+    func bulkExportKeepsExistingFiles() async throws {
+        let model = makeModel()
+        let entry = try await model.library.add(transcript: transcript("Fresh words"), audioSource: nil, title: "Solo")
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let existing = folder.appendingPathComponent("Solo.txt")
+        try "the user's own notes".write(to: existing, atomically: true, encoding: .utf8)
+
+        let notice = await model.exportEntries([entry], format: .txt, to: folder)
+
+        #expect(notice.succeeded)
+        #expect(try String(contentsOf: existing, encoding: .utf8) == "the user's own notes")
+        let written = try String(contentsOf: folder.appendingPathComponent("Solo (2).txt"), encoding: .utf8)
+        #expect(written.contains("Fresh words"))
     }
 
     @Test("a bulk export with nothing failed is a success")

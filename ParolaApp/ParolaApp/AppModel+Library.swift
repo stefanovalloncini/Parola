@@ -690,7 +690,9 @@ extension AppModel {
                 let safe = TranscriptShareFile.safeName(for: title)
                 var name = safe
                 var suffix = 2
-                while usedNames.contains(name) {
+                // A file already in the folder is the user's: the export goes beside it, never over it.
+                while usedNames.contains(name)
+                    || FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(name).\(format.fileExtension)").path) {
                     name = "\(safe) (\(suffix))"
                     suffix += 1
                 }
