@@ -571,6 +571,7 @@ final class ParolaAutomationServer {
             "phaseDetail": Self.phaseDetail(for: model),
             "recordingStartedAt": model.recordingStartedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
             "recording": Self.recordingState(of: model, now: Date()),
+            "recoveryOffer": model.pendingRecovery.map { .string($0.kind.rawValue) } ?? .null,
             "route": .string(model.route.rawValue),
             "settingsPane": .string(model.settingsPane),
             "libraryFilter": .string(model.libraryFilter?.rawValue ?? ""),

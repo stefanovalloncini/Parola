@@ -117,6 +117,31 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "answerRecoveryOffer",
+                area: .test,
+                summary: "Answers the offer a launch makes for a take or run the last quit left behind, as its buttons do: open restores it on screen, save keeps it in the library unopened, discard deletes it (its confirmation answered yes). Replies {answered, kind}; answered is false when no offer is up. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "choice", kind: .string(enum: ["open", "save", "discard"]), required: true, summary: "The button to press"),
+                ],
+                handler: { args, ctx in
+                    let choice = try args.string("choice")
+                    guard let offer = ctx.model.pendingRecovery else {
+                        return .object(["answered": .bool(false), "kind": .null])
+                    }
+                    switch choice {
+                    case "open": ctx.model.acceptPendingRecovery()
+                    case "save": ctx.model.declinePendingRecovery()
+                    default: ctx.model.discardPendingRecovery()
+                    }
+                    return .object([
+                        "answered": .bool(ctx.model.pendingRecovery?.id != offer.id),
+                        "kind": .string(offer.kind.rawValue),
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "toggleLiveCaptions",
                 area: .recording,
                 summary: "Toggles live captions; waits up to 1s for the flip.",

@@ -96,6 +96,28 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "addWatchedFolder",
+                area: .test,
+                summary: "Test mode: Watched Folders' Add Folder with the folder panel answered by path, so the folder starts being watched. Replies {folders, error}: the watched paths, and the pane's error line when the add was refused.",
+                kind: .mutating,
+                args: [
+                    .init(name: "path", kind: .string(), required: true, summary: "Absolute path of the folder to watch"),
+                ],
+                handler: { args, ctx in
+                    guard let picker = ctx.model.filePicker as? TestFilePicker else {
+                        throw AutomationError.precondition("file picker is not a TestFilePicker")
+                    }
+                    await picker.queueFolderResponse(URL(fileURLWithPath: try args.string("path"), isDirectory: true))
+                    let store = ctx.model.watchedFolders
+                    await store.addFolderFromPanel()
+                    return .object([
+                        "folders": .array(store.folders.map { .string($0.displayPath) }),
+                        "error": store.lastError.map { .string($0) } ?? .null,
+                    ])
+                }
+            ),
+
+            AutomationCommand(
                 name: "openWatchedFolderOptions",
                 area: .test,
                 summary: "Test mode: opens one watched folder's Options sheet in the Watched Folders pane, which has to be on screen; no id closes it. Replies {open}.",
