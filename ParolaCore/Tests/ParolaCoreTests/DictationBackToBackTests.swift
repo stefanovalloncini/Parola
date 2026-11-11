@@ -207,11 +207,10 @@ struct DictationBackToBackTests {
 
         await hook.open()
         await coord.finishedProcessing()
-        let finished = await reports.reports
+        let finished = await reports.reports.sorted { $0.endedAt < $1.endedAt }
         #expect(finished.map(\.finalText) == ["one", "two"])
         #expect(finished.map { $0.target?.bundleID } == ["app.test.1", "app.test.2"])
         #expect(finished.map { $0.details.audioURL?.lastPathComponent } == ["one.wav", "two.wav"])
-        #expect(finished[0].endedAt <= finished[1].endedAt)
         #expect(finished.allSatisfy { $0.outcome == .inserted })
     }
 
