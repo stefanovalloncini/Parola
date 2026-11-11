@@ -260,6 +260,31 @@ enum WhisperChunks {
         return first.start >= SkippedOpeningRescue.minimumOpening
     }
 
+    /// A retry is sampled at random, and one that closes its window on a sign-off has WhisperKit take the rest of the
+    /// window for silence: a phone meeting's opening came back as "Grazie a tutti." over 3 s, and the 23 s of talk after
+    /// it were never decoded. Where a retry closed on a sign-off that early, before audio that holds voice, the rest of
+    /// the piece is a piece of its own; a closing pause short of `SkippedOpeningRescue.minimumOpening` is the chunk's own.
+    static func rest(
+        of piece: Piece,
+        after segments: [TranscriptionSegment],
+        in samples: [Float],
+        options: DecodingOptions,
+        sampleRate: Int = WhisperKit.sampleRate
+    ) -> Piece? {
+        let cut = Float(piece.end - piece.start) / Float(sampleRate)
+        guard let last = segments.last(where: { $0.start < cut }), isSignOff(last), last.temperature > options.temperature
+        else { return nil }
+        let start = piece.start + max(0, Int(last.end * Float(sampleRate)))
+        guard piece.end - start >= Int(SkippedOpeningRescue.minimumOpening * Float(sampleRate)),
+              BlankFallbackRescue.hasSpeech(samples, in: start..<piece.end, floor: nil, sampleRate: sampleRate)
+        else { return nil }
+        return Piece(start: start, end: piece.end, heardTo: piece.heardTo)
+    }
+
+    static func isSignOff(_ segment: TranscriptionSegment) -> Bool {
+        ClosingHallucinations.stockLines.contains(SilentRepetitions.normalized(segment.text))
+    }
+
     /// WhisperKit's VAD chunking as `chunks` moves it, with each chunk cut in a noisy pause decoded as `pieces` says. Nil
     /// when WhisperKit's own run of a recording too short to chunk returns nothing.
     static func transcribe(
@@ -285,17 +310,40 @@ enum WhisperChunks {
                 results[index] = result
             }
         }
+        let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
         var outcomes: [TranscriptionResult] = []
         for (index, (piece, result)) in zip(pieces, results).enumerated() {
-            guard case .success(let decoded) = result else { continue }
             let opening = index + 1 < results.count ? Self.opening(of: results[index + 1]) : []
-            for outcome in decoded {
-                outcome.seekTime = Float(piece.start) / Float(WhisperKit.sampleRate)
-                outcome.segments = kept(outcome.segments, of: piece, keepsWords: options.wordTimestamps, opening: opening)
-                outcomes.append(outcome)
+            for (part, result) in [(piece, result)] + (rests[index].map { [$0] } ?? []) {
+                guard case .success(let decoded) = result else { continue }
+                for outcome in decoded {
+                    outcome.seekTime = Float(part.start) / Float(WhisperKit.sampleRate)
+                    outcome.segments = kept(outcome.segments, of: part, keepsWords: options.wordTimestamps, opening: opening)
+                    outcomes.append(outcome)
+                }
             }
         }
         return outcomes
+    }
+
+    /// The rest of each piece a retry closed on a sign-off, decoded, by the piece's index.
+    static func decodedRests(
+        of pieces: [Piece],
+        results: [Result<[TranscriptionResult], any Error>],
+        in samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit
+    ) async -> [Int: (Piece, Result<[TranscriptionResult], any Error>)] {
+        let rests = zip(pieces, results).enumerated().compactMap { index, pair -> (Int, Piece)? in
+            guard case .success(let decoded) = pair.1,
+                  let rest = rest(of: pair.0, after: decoded.flatMap(\.segments), in: samples, options: options)
+            else { return nil }
+            return (index, rest)
+        }
+        guard !rests.isEmpty, !Task.isCancelled else { return [:] }
+        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks a retry closed on a sign-off", [.count: .int(rests.count)])
+        let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
+        return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
     }
 
     /// The first words a chunk's decode wrote, as many as `seam` reads.

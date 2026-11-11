@@ -237,4 +237,83 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.kept(segments, of: piece, keepsWords: false).map(\.text) == [" le basi del filtro custom per semplicare."])
     }
 
+    /// The phone meeting's opening chunk, 0 to 26.8 s, as one retry in eleven decoded it.
+    @Test("a retry that closes its piece on a sign-off before 8 s or more of voice leaves the rest a piece of its own")
+    func retriesClosingOnASignOff() {
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(26.8), heardTo: Self.at(26.8))
+        let talk = Self.voice(26.8)
+        let options = DecodingOptions(temperature: 0)
+        let line = { (text: String, start: Float, end: Float, temperature: Float) in
+            [TranscriptionSegment(start: start, end: end, text: text, temperature: temperature)]
+        }
+        let closed = line(" Grazie a tutti.", 0, 3, 0.6)
+        #expect(WhisperChunks.rest(of: piece, after: closed, in: talk, options: options)
+            == WhisperChunks.Piece(start: Self.at(3), end: Self.at(26.8), heardTo: Self.at(26.8)))
+        var heardPast = piece
+        heardPast.heardTo = Self.at(30.8)
+        #expect(WhisperChunks.rest(of: heardPast, after: closed, in: talk, options: options)?.heardTo == Self.at(30.8))
+        #expect(WhisperChunks.rest(of: piece, after: closed + line(" - Sì.", 26.96, 28.72, 0.6), in: talk, options: options) != nil)
+
+        #expect(WhisperChunks.rest(of: piece, after: line(" Grazie a tutti.", 0, 3, 0), in: talk, options: options) == nil)
+        #expect(WhisperChunks.rest(of: piece, after: line(" Sì, partiamo dalla snapshot.", 0, 3, 0.6), in: talk, options: options) == nil)
+        #expect(WhisperChunks.rest(of: piece, after: line(" Grazie a tutti.", 16, 19, 0.6), in: talk, options: options) == nil)
+        #expect(WhisperChunks.rest(of: piece, after: closed + line(" Poi le quantità.", 6, 10, 0.6), in: talk, options: options) == nil)
+        let quiet = Self.voice(3) + Self.pause(23.8, level: 0)
+        #expect(WhisperChunks.rest(of: piece, after: closed, in: quiet, options: options) == nil)
+    }
+
+    /// Answers each piece's audio, told apart by its length, from a script keyed by length and whether it asks for word timings.
+    private final class ScriptedKit: WhisperKit {
+        let script = OSAllocatedUnfairLock<[String: [TranscriptionSegment]]>(initialState: [:])
+        let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
+
+        static func key(_ count: Int, words: Bool) -> String { "\(count)\(words ? "w" : "")" }
+
+        override func transcribe(
+            audioArray: [Float],
+            decodeOptions: DecodingOptions? = nil,
+            callback: TranscriptionCallback? = nil,
+            segmentCallback: SegmentDiscoveryCallback? = nil
+        ) async throws -> [TranscriptionResult] {
+            let key = Self.key(audioArray.count, words: decodeOptions?.wordTimestamps ?? false)
+            asked.withLock { $0.append(key) }
+            let segments = script.withLock { $0[key] } ?? []
+            return [TranscriptionResult(text: "", segments: segments, language: "it", timings: TranscriptionTimings())]
+        }
+    }
+
+    private static func scriptedKit() async throws -> ScriptedKit {
+        try await ScriptedKit(WhisperKitConfig(model: "tiny", verbose: false, logLevel: .none, prewarm: false, load: false, download: false))
+    }
+
+    @Test("only the rest of a piece a retry closed on a sign-off is decoded, as a piece of its own")
+    func restsOfClosedPiecesAreDecoded() async throws {
+        let kit = try await Self.scriptedKit()
+        let opening = WhisperChunks.Piece(start: 0, end: Self.at(26.8), heardTo: Self.at(26.8))
+        let plain = WhisperChunks.Piece(start: Self.at(26.8), end: Self.at(46.6), heardTo: Self.at(46.6))
+        let samples = Self.voice(46.6)
+        let opened = opening.heardTo - opening.start, rest = Self.at(26.8) - Self.at(3), spoken = plain.heardTo - plain.start
+        kit.script.withLock {
+            $0[ScriptedKit.key(opened, words: false)] = [
+                TranscriptionSegment(start: 0, end: 3, text: " Grazie a tutti.", temperature: 0.6),
+            ]
+            $0[ScriptedKit.key(rest, words: false)] = [
+                TranscriptionSegment(start: 3, end: 7, text: " Sì, partiamo dalla snapshot.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(spoken, words: false)] = [
+                TranscriptionSegment(start: 0, end: 5, text: " No, questo qua.", temperature: 0),
+                TranscriptionSegment(start: 5, end: 6, text: " Grazie.", temperature: 0),
+            ]
+        }
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let results = await WhisperChunks.decode([opening, plain], of: samples, options: options, kit: kit)
+        let rests = await WhisperChunks.decodedRests(of: [opening, plain], results: results, in: samples, options: options, kit: kit)
+
+        #expect(rests.keys.sorted() == [0])
+        #expect(rests[0]?.0 == WhisperChunks.Piece(start: Self.at(3), end: Self.at(26.8), heardTo: Self.at(26.8)))
+        let restLines = try #require(try rests[0]?.1.get()).flatMap(\.segments)
+        #expect(restLines.map(\.text) == [" Sì, partiamo dalla snapshot."])
+        #expect(kit.asked.withLock { $0 }.count == 3)
+    }
+
 }
