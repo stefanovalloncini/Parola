@@ -55,8 +55,13 @@ extension TranscriberMockSuites {
                 let take = try await recorder.stopCapture()
 
                 let cut = CaptureInterrupted(url: file, reason: "The disk is full.")
-                let error = await #expect(throws: PresentedFailure.self) { try await take.finalize() }
-                #expect(error?.message == FailureText.dictationCut(cut, audioKept: false))
+                var failure: PresentedFailure?
+                do {
+                    _ = try await take.finalize()
+                } catch let error as PresentedFailure {
+                    failure = error
+                }
+                #expect(failure?.message == FailureText.dictationCut(cut, audioKept: false))
                 #expect(!FileManager.default.fileExists(atPath: file.path))
             }
         }

@@ -31,7 +31,8 @@ extension TranscriberMockSuites {
 
                 model.installTestTake(source: .microphone, liveSource: StubSource(url: wav))
                 model.stopRecordingAndTranscribe()
-                #expect(await waitUntil { model.recording?.brokenModel != nil })
+                let broken = await waitUntil { model.recording?.brokenModel != nil }
+                #expect(broken)
                 #expect(model.recording?.brokenModel == Self.tiny)
                 let worded = FailureText.message(for: ParolaError.modelLoadFailed(Self.tiny, underlying: ""))
                 if case .failed(let message) = model.recording?.state {
@@ -55,9 +56,12 @@ extension TranscriberMockSuites {
                 }
 
                 await model.downloadModelAgain(Self.tiny, in: store).value
-                #expect(await waitUntil { !fetched.withLock { $0 }.isEmpty })
-                #expect(fetched.withLock { $0 } == [Self.tiny])
-                #expect(filesGoneFirst.withLock { $0 }, "the damaged files go before the download starts")
+                let started = await waitUntil { !fetched.withLock { $0 }.isEmpty }
+                let names = fetched.withLock { $0 }
+                let deletedFirst = filesGoneFirst.withLock { $0 }
+                #expect(started)
+                #expect(names == [Self.tiny])
+                #expect(deletedFirst, "the damaged files go before the download starts")
             }
         }
     }
