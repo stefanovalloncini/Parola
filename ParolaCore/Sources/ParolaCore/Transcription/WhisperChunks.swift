@@ -175,25 +175,33 @@ enum WhisperChunks {
     }
 
     /// The piece's lines on the recording's clock, cut where the chunk was. A timed word belongs to the side of the cut
-    /// its middle is on; an untimed line starting just short of the cut is the next chunk's. `keepsWords` is whether the
-    /// run asked for word timings, which a piece heard past its cut has whether or not.
+    /// its middle is on, as `seam` squares it with `opening`, the next chunk's first words; an untimed line starting just
+    /// short of the cut is the next chunk's. `keepsWords` is whether the run asked for word timings, which a piece heard
+    /// past its cut has whether or not.
     static func kept(
         _ segments: [TranscriptionSegment],
         of piece: Piece,
         keepsWords: Bool,
+        opening: [String] = [],
         sampleRate: Int = WhisperKit.sampleRate
     ) -> [TranscriptionSegment] {
         let offset = Float(piece.start) / Float(sampleRate)
         let shifted = segments.map { TranscriptionUtilities.updateSegmentTimings(segment: $0, seekTime: offset) }
         guard piece.heardTo > piece.end else { return shifted }
         let cut = Float(piece.end) / Float(sampleRate)
+        let heard = shifted.flatMap { $0.words ?? [] }
+        let before = heard.prefix { ($0.start + $0.end) / 2 < cut }.count
+        let mend = seam(kept: heard[..<before].map(\.word), past: heard[before...].map(\.word), opening: opening)
+        let limit = before + mend.restored - mend.doubled
+        var first = 0
         return shifted.compactMap { segment in
             var kept = segment
             if !keepsWords { kept.words = nil }
             guard let words = segment.words, !words.isEmpty else {
                 return segment.start < cut - cutMargin ? kept : nil
             }
-            let before = words.prefix { ($0.start + $0.end) / 2 < cut }
+            defer { first += words.count }
+            let before = words.prefix(max(0, limit - first))
             guard let last = before.last else { return nil }
             guard before.count < words.count else { return kept }
             kept.text = before.map(\.word).joined()
@@ -201,6 +209,47 @@ enum WhisperChunks {
             if keepsWords { kept.words = Array(before) }
             return kept
         }
+    }
+
+    /// How many of the next chunk's first words may come before it agrees with a piece heard past the cut.
+    static let seamLead = 3
+    /// Letters a single word needs to tie two decodes together on its own.
+    static let anchorLetters = 5
+
+    /// A piece heard past its cut and the next chunk both decode the seconds after the cut. Where they first agree, on two
+    /// words in a row or one long word, says how the cut fell: words heard past it before that point, which the next chunk
+    /// skipped, are `restored` ("in tutte le sue" was lost at a phone meeting's 16:09), and words kept before it that the
+    /// next chunk wrote again ahead of that point are `doubled` (an "e" straddling the cut at 21:24 came out twice).
+    static func seam(kept: [String], past: [String], opening: [String]) -> (restored: Int, doubled: Int) {
+        let keyed = { (words: [String]) in words.indices.compactMap { index in
+            let key = seamKey(words[index])
+            return key.isEmpty ? nil : (key: key, index: index)
+        } }
+        let past = keyed(past), tail = keyed(kept), opening = keyed(opening).map(\.key)
+        var anchor: (past: Int, opening: Int)?
+        for lead in 0..<min(opening.count, seamLead + 1) {
+            let found = past.indices.first { index in
+                let run = zip(past[index...], opening[lead...]).prefix { $0.key == $1 }.count
+                return run >= 2 || (run == 1 && past[index].key.count >= anchorLetters)
+            }
+            if let found, anchor.map({ found + lead < $0.past + $0.opening }) ?? true { anchor = (found, lead) }
+        }
+        guard let anchor else { return (0, 0) }
+        if anchor.opening == 0 {
+            let skipped = past[..<anchor.past].map(\.key)
+            guard !skipped.isEmpty, tail.suffix(skipped.count).map(\.key) != skipped else { return (0, 0) }
+            return (past[anchor.past].index, 0)
+        }
+        guard anchor.past == 0 else { return (0, 0) }
+        let lead = opening[..<anchor.opening]
+        guard let doubled = (1...lead.count).last(where: { length in
+            tail.count >= length && tail.suffix(length).map(\.key) == Array(lead.suffix(length))
+        }) else { return (0, 0) }
+        return (0, kept.count - tail[tail.count - doubled].index)
+    }
+
+    static func seamKey(_ word: String) -> String {
+        String(word.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 
     /// A decode heard past its cut that opens this late has stepped over the chunk's speech, as turbo did over street
@@ -236,15 +285,23 @@ enum WhisperChunks {
             }
         }
         var outcomes: [TranscriptionResult] = []
-        for (piece, result) in zip(pieces, results) {
+        for (index, (piece, result)) in zip(pieces, results).enumerated() {
             guard case .success(let decoded) = result else { continue }
+            let opening = index + 1 < results.count ? Self.opening(of: results[index + 1]) : []
             for outcome in decoded {
                 outcome.seekTime = Float(piece.start) / Float(WhisperKit.sampleRate)
-                outcome.segments = kept(outcome.segments, of: piece, keepsWords: options.wordTimestamps)
+                outcome.segments = kept(outcome.segments, of: piece, keepsWords: options.wordTimestamps, opening: opening)
                 outcomes.append(outcome)
             }
         }
         return outcomes
+    }
+
+    /// The first words a chunk's decode wrote, as many as `seam` reads.
+    static func opening(of result: Result<[TranscriptionResult], any Error>) -> [String] {
+        guard case .success(let decoded) = result else { return [] }
+        let words = decoded.lazy.flatMap(\.segments).flatMap { $0.text.split(whereSeparator: \.isWhitespace) }
+        return Array(words.lazy.map(String.init).filter { !seamKey($0).isEmpty }.prefix(seamLead + 2))
     }
 
     static func decode(

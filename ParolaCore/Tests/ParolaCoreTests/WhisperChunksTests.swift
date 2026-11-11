@@ -169,6 +169,57 @@ struct WhisperChunksTests {
         }
     }
 
+    private static func seam(_ kept: String, _ past: String, _ opening: String) -> [Int] {
+        let words = { (line: String) in line.split(separator: " ").map { " " + $0 } }
+        let mend = WhisperChunks.seam(kept: words(kept), past: words(past), opening: words(opening))
+        return [mend.restored, mend.doubled]
+    }
+
+    /// The meeting fixture's seams at 16:09 and 21:24, and the agreements that leave a seam alone.
+    @Test("where a piece heard past its cut first agrees with the next chunk says what that chunk skipped or wrote again")
+    func seamsSquareWithTheNextChunk() {
+        #expect(Self.seam("quindi viene squintato", "in tutte le sue... esatto, esatto", "- Esatto, o i gruppi") == [4, 0])
+        #expect(Self.seam("devo fare nel 1130 e", "me ne avanzano anche per il gruppo", "e me ne avanzano anche") == [0, 1])
+        #expect(Self.seam("devo fare nel 1130", "e me ne avanzano", "e me ne avanzano") == [0, 0])
+        #expect(Self.seam("le sue", "in tutte le esatto o", "tutta la esatto o i") == [0, 0])
+        #expect(Self.seam("ci vediamo", "grazie a tutti", "allora vediamo il forecast") == [0, 0])
+        #expect(Self.seam("ne ho", "e poi il resto", "il caso del gruppo") == [0, 0])
+        #expect(Self.seam("viene squintato", "squintato esatto", "esatto o i gruppi") == [0, 0])
+        #expect(Self.seam("viene squintato", "in tutte", "") == [0, 0])
+    }
+
+    @Test("a piece heard past its cut keeps the words the next chunk skipped and drops the one it wrote again")
+    func keptLinesFollowTheSeam() {
+        let piece = WhisperChunks.Piece(start: Self.at(10), end: Self.at(20), heardTo: Self.at(24))
+        let timed = { (words: [(String, Float, Float)]) in
+            words.map { WordTiming(word: $0.0, tokens: [1], start: $0.1, end: $0.2, probability: 1) }
+        }
+        let skipped = [
+            TranscriptionSegment(seek: 0, start: 7, end: 10.7, text: " quindi viene squintato in tutte le sue...", words: timed([
+                (" quindi", 7, 8), (" viene", 8, 9), (" squintato", 9, 9.9),
+                (" in", 10.1, 10.2), (" tutte", 10.2, 10.4), (" le", 10.4, 10.5), (" sue...", 10.5, 10.7),
+            ])),
+            TranscriptionSegment(seek: 0, start: 10.8, end: 12, text: " esatto, esatto", words: timed([
+                (" esatto,", 10.8, 11.2), (" esatto", 11.4, 12),
+            ])),
+        ]
+        let restored = WhisperChunks.kept(skipped, of: piece, keepsWords: false, opening: ["-", "Esatto,", "o", "i"])
+        #expect(restored.map(\.text) == [" quindi viene squintato in tutte le sue..."])
+        #expect(restored.map(\.end) == [20.7])
+        #expect(WhisperChunks.kept(skipped, of: piece, keepsWords: false).map(\.text) == [" quindi viene squintato"])
+
+        let straddling = [
+            TranscriptionSegment(seek: 0, start: 6, end: 11.5, text: " fare nel 1130 e me ne avanzano", words: timed([
+                (" fare", 6, 6.5), (" nel", 6.5, 7), (" 1130", 7, 9), (" e", 9, 10.4),
+                (" me", 10.4, 10.6), (" ne", 10.6, 10.8), (" avanzano", 10.8, 11.5),
+            ])),
+        ]
+        let doubled = WhisperChunks.kept(straddling, of: piece, keepsWords: true, opening: ["e", "me", "ne", "avanzano"])
+        #expect(doubled.map(\.text) == [" fare nel 1130"])
+        #expect(doubled.map(\.end) == [19])
+        #expect(doubled.first?.words?.count == 3)
+    }
+
     @Test("a decode heard past its cut that opens 8 s in or later is one to decode again")
     func lateOpenings() {
         #expect(WhisperChunks.opensLate([TranscriptionSegment(start: 22.2, end: 24.9, text: " fair till he went away.")]))
