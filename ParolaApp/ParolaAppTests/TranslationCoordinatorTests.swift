@@ -119,6 +119,19 @@ private struct InterruptingTranslator: TranscriptTranslating {
     }
 }
 
+/// Notes the ids of every line it is sent.
+private struct SentIDsTranslator: TranscriptTranslating {
+    let providerName = "stub"
+    let sent = OSAllocatedUnfairLock<[Int]>(initialState: [])
+
+    func translate(
+        _ texts: [(id: Int, text: String)], from source: String?, to target: String
+    ) async throws -> [Int: String] {
+        sent.withLock { $0 += texts.map(\.id) }
+        return Dictionary(uniqueKeysWithValues: texts.map { ($0.id, "T\($0.id)") })
+    }
+}
+
 /// Runs `beforeReturning` before handing its batch back — the test uses it to leave the entry.
 private struct LeavingTranslator: TranscriptTranslating {
     let providerName = "stub"
@@ -730,6 +743,54 @@ struct AppModelTranslationTests {
 
         model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
         #expect(await model.translateTranscript(to: "de").landedCancelled == false)
+    }
+
+    @Test("the same language again translates only the lines with no translation; another language does them all")
+    func sameLanguageFillsOnlyTheMissingLines() async throws {
+        let (model, entryID) = try await loadedModel()
+        model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
+        await model.translateTranscript(to: "en")
+        model.editSegment(id: 0, newText: "ciao a tutti")
+        #expect(model.transcript?.translation?.segments == [1: "stai come"])
+
+        let filler = SentIDsTranslator()
+        model.translationCoordinator.translatorOverride = filler
+        await model.translateTranscript(to: "en")
+
+        #expect(filler.sent.withLock { $0 } == [0])
+        #expect(model.transcript?.translation?.segments == [0: "T0", 1: "stai come"])
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let stored = try await store.load(entryID).document.transcript.translation?.segments
+        #expect(stored == [0: "T0", 1: "stai come"])
+
+        let other = SentIDsTranslator()
+        model.translationCoordinator.translatorOverride = other
+        await model.translateTranscript(to: "de")
+        #expect(other.sent.withLock { $0 }.sorted() == [0, 1])
+    }
+
+    @Test("a cancelled fill keeps every line that was translated before it")
+    func cancelledFillKeepsWhatWasThere() async throws {
+        let (model, entryID) = try await loadedModel(extraSegments: 70)
+        model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
+        await model.translateTranscript(to: "en")
+        let first = try #require(model.transcript?.translation)
+        let before = first.segments.filter { $0.key < 5 }
+        model.transcript?.translation?.segments = before
+        let calls = CallCounter()
+        model.translationCoordinator.translatorOverride = InterruptingTranslator {
+            if calls.next() == 1 { await MainActor.run { model.cancelTranslation() } }
+        }
+
+        let result = await model.translateTranscript(to: "en")
+
+        #expect(result.landedCancelled == true)
+        let segments = try #require(model.transcript?.translation?.segments)
+        #expect(segments.filter { $0.key < 5 } == before)
+        #expect(segments.count == before.count + 60)
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let stored = try await store.load(entryID).document.transcript.translation?.segments
+        #expect(stored == segments)
     }
 
     @Test("an installed mock translator is what a run uses")

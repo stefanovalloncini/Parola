@@ -188,14 +188,17 @@ final class TranslationCoordinator {
         )
     }
 
-    func translate(entryID: LibraryEntry.ID, transcript: Transcript, to target: String) async -> Outcome? {
+    /// Translates every segment but those in `skipping`, so a fill sends, counts and cancels only the lines it adds.
+    func translate(
+        entryID: LibraryEntry.ID, transcript: Transcript, to target: String, skipping translated: Set<Int> = []
+    ) async -> Outcome? {
         // One run at a time: a second `perform` loop would race the first for `state` and for the
         // outcome the caller writes to the entry.
         guard !isRunning, pendingPreparation == nil else { return nil }
         cancelRequested = false
         discardRequested = false
         completedSegments = 0
-        let units = TranslationBatcher.units(from: transcript.segments)
+        let units = TranslationBatcher.units(from: transcript.segments).filter { !translated.contains($0.id) }
         guard !units.isEmpty else { return nil }
         activeEntryID = entryID
         activeTarget = target

@@ -34,22 +34,28 @@ extension AppModel {
         }
         let target = language.trimmingCharacters(in: .whitespaces).lowercased()
         guard !target.isEmpty else { return .refused("the language is empty") }
-        let hadTranslation = transcript.translation != nil
+        // The same language again fills the lines an edit left untranslated and keeps the rest.
+        let kept = transcript.translation.flatMap { $0.targetLanguage == target ? $0 : nil }
+        if let kept, !Self.hasUntranslatedLines(transcript, in: kept) {
+            return .landed(cancelled: false, translation: kept)
+        }
+        let replacing = transcript.translation != nil && kept == nil
         guard let outcome = await translationCoordinator.translate(
-            entryID: entryID, transcript: transcript, to: target
+            entryID: entryID, transcript: transcript, to: target, skipping: kept.map { Set($0.segments.keys) } ?? []
         ) else {
             if translationCoordinator.cancelRequested { return .cancelled }
             if case .failed(let message) = translationCoordinator.state { return .failed(message) }
             return .refused("the transcript has no text to translate")
         }
         // A cancelled or failed re-translation would swap a whole translation for a partial one.
-        if hadTranslation {
+        if replacing {
             if outcome.cancelled { return .cancelled }
             if outcome.failed, case .failed(let message) = translationCoordinator.state { return .failed(message) }
         }
+        let filled = kept.map { liveTranslation(of: entryID, into: target) ?? $0 }
         let translation = TranscriptTranslation(
             targetLanguage: target,
-            segments: outcome.segments,
+            segments: (filled?.segments ?? [:]).merging(outcome.segments) { _, new in new },
             createdAt: Date(),
             provider: outcome.provider
         )
@@ -61,6 +67,16 @@ extension AppModel {
         if selectedEntryID == entryID { self.transcript?.translation = translation }
         await persistTranslation(translation, for: entryID)
         return .landed(cancelled: outcome.cancelled, translation: translation)
+    }
+
+    /// What a fill lands on: the open entry's translation as it is now, so a line edited during the run stays dropped.
+    private func liveTranslation(of entryID: LibraryEntry.ID, into target: String) -> TranscriptTranslation? {
+        guard selectedEntryID == entryID, let live = transcript?.translation, live.targetLanguage == target else { return nil }
+        return live
+    }
+
+    private static func hasUntranslatedLines(_ transcript: Transcript, in translation: TranscriptTranslation) -> Bool {
+        TranslationBatcher.units(from: transcript.segments).contains { translation.segments[$0.id] == nil }
     }
 
     /// The one entry point for dropping a translation.
