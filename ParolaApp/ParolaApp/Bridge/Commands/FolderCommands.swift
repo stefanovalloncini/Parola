@@ -172,6 +172,45 @@ extension ParolaAutomationServer {
                     return .object(["undone": .string(name)])
                 }
             ),
+
+            AutomationCommand(
+                name: "redo",
+                area: .test,
+                summary: "Test mode only: Edit ▸ Redo on the main window's undo manager. Replies the redone action's name, empty when there was nothing to redo.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    guard let manager = ctx.model.undoManager, manager.canRedo else {
+                        return .object(["redone": .string("")])
+                    }
+                    let name = manager.redoActionName
+                    manager.redo()
+                    await ctx.model.settleFolderWork()
+                    return .object(["redone": .string(name)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "getEditState",
+                area: .test,
+                summary: "Test mode only: the open entry, the main window's playhead (time, playing, segment, word), the Undo and Redo names, and whether a transcript save is still pending.",
+                kind: .sync,
+                handler: { _, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    let model = ctx.model
+                    let manager = model.undoManager
+                    return .object([
+                        "selectedEntryID": model.selectedEntryID.map { .string($0) } ?? .null,
+                        "currentTime": .double(model.currentTimeSeconds),
+                        "isPlaying": .bool(model.isPlaying),
+                        "currentSegmentID": model.currentSegmentID.map { .int($0) } ?? .null,
+                        "currentWordID": model.currentWordID.map { .string($0) } ?? .null,
+                        "undoName": .string(manager?.canUndo == true ? manager?.undoActionName ?? "" : ""),
+                        "redoName": .string(manager?.canRedo == true ? manager?.redoActionName ?? "" : ""),
+                        "savePending": .bool(model.pendingTranscriptSaveTask != nil),
+                    ])
+                }
+            ),
         ]
     }
 

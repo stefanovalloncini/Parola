@@ -119,6 +119,8 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `moveEntriesToFolder` | **ids**, folderID | File entries in a folder as a drop on its row does, or unfile them with no `folderID`. One undo step. |
 | `beginFolderRename` | **id** | Test mode only: open the folder's name for editing in the sidebar. |
 | `undo` | — | Test mode only: Edit > Undo on the main window's undo manager. Replies `{undone}`, the action's name, empty when there was nothing to undo. |
+| `redo` | — | Test mode only: Edit > Redo on the main window's undo manager. Replies `{redone}`, empty when there was nothing to redo. |
+| `getEditState` | — | Test mode only: `{selectedEntryID, currentTime, isPlaying, currentSegmentID, currentWordID, undoName, redoName, savePending}` for the main window. |
 | `setPersonFilter` | personID | Filter the library list to one person, the way a PEOPLE sidebar row does; omit the id or pass null to clear it. Replies `{personFilter, entryCount}`. |
 | `testAIService` | **id** | Ask one configured service a one-line question, with a 20 s ceiling. Replies `{ok, message, ms}`: `message` is the reply, or the error when `ok` is false. |
 | `installMockDestination` | name, autoSend, categories, failuresBeforeSuccess | Test mode: add a destination that records what it is handed and writes nothing. Replies `{installed, destinationID}`. |
