@@ -51,7 +51,7 @@ public struct CloudLLMProviderInfo: Sendable, Hashable {
     public static let groq = CloudLLMProviderInfo(
         id: .groq,
         displayName: "Groq",
-        defaultModel: "llama-3.3-70b-versatile",
+        defaultModel: "openai/gpt-oss-120b",
         keychainAccount: "app.parola.cloudllm.groq",
         apiKeyPlaceholder: "gsk_…",
         contextWindowTokens: 128_000
@@ -59,7 +59,7 @@ public struct CloudLLMProviderInfo: Sendable, Hashable {
     public static let cerebras = CloudLLMProviderInfo(
         id: .cerebras,
         displayName: "Cerebras",
-        defaultModel: "llama-3.3-70b",
+        defaultModel: "gpt-oss-120b",
         keychainAccount: "app.parola.cloudllm.cerebras",
         apiKeyPlaceholder: "csk-…",
         contextWindowTokens: 64_000
