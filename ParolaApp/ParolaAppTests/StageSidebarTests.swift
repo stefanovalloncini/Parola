@@ -149,6 +149,24 @@ struct StageSidebarTests {
         #expect(model.mainSidebar.visibility == .automatic)
     }
 
+    @Test("a Stage asked for while the detail column resizes comes up once the resize ends, unless another page was asked for meanwhile")
+    func stageWaitsForTheColumn() {
+        let model = makeRecordingModel("stage-waits")
+        model.detailColumnResizes = true
+        model.installTestTake(source: .microphone)
+        #expect(model.route == .transcript)
+        model.detailColumnResizes = false
+        #expect(model.route == .recording)
+
+        model.route = .transcript
+        model.detailColumnResizes = true
+        #expect(model.showStage())
+        model.route = .statistics
+        model.detailColumnResizes = false
+        #expect(model.route == .statistics)
+        model.endTestTake()
+    }
+
     @Test("the sidebar folds once the Stage is on screen, not on a timer from the take's start, and returns when the take ends")
     func foldsOnceTheStageShows() async throws {
         let model = makeRecordingModel("stage-fold-order")

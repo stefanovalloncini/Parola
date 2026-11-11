@@ -151,6 +151,7 @@ final class AppModel {
             if oldValue == .recentlyDeleted { recentlyDeletedSelection = [] }
             if routeLandsTake { routeLandsTake = false }
             if route != oldValue {
+                stageWaitsForColumn = false
                 holdSavedToastBehindStage()
                 dropTakeSavedOnceLeft()
             }
@@ -4592,13 +4593,30 @@ final class AppModel {
     /// A take from its count-in until its capture has wound down: arming, recording, paused or finishing.
     var takeIsRunning: Bool { recording?.isRunning ?? false }
 
-    /// The take's page; false, and nothing changes, without a take to show on it.
+    /// The take's page; false, and nothing changes, without a take to show on it. While the detail column live-resizes, it comes up once that ends.
     @discardableResult
     func showStage() -> Bool {
         guard stageHoldsTake else { return false }
+        guard route == .recording || !detailColumnResizes else {
+            stageWaitsForColumn = true
+            return true
+        }
         route = .recording
         return true
     }
+
+    /// Set while AppKit live-resizes the main window's detail column, as the sidebar sliding in or out does. The Stage replaces
+    /// its page with no fade, and a List dismantled mid-resize has AppKit rebuild its rows on a torn-down graph.
+    @ObservationIgnored var detailColumnResizes = false {
+        didSet {
+            guard !detailColumnResizes, stageWaitsForColumn else { return }
+            stageWaitsForColumn = false
+            showStage()
+        }
+    }
+
+    /// A Stage asked for during a resize; any other route change in the meantime drops it.
+    @ObservationIgnored private var stageWaitsForColumn = false
 
     private func refreshStageHoldsTake() {
         let holds = recording.map { ContentRoutes.stageShows($0, model: self) } ?? false

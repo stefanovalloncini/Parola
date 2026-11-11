@@ -108,3 +108,41 @@ struct StageSidebarFold: ViewModifier {
         }
     }
 }
+
+/// Tells the model while AppKit live-resizes the detail column: a sidebar sliding in or out does, and so does a window resize.
+struct DetailColumnResizeReporter: NSViewRepresentable {
+    let model: AppModel
+
+    func makeNSView(context: Context) -> ResizeProbe {
+        let probe = ResizeProbe()
+        probe.report = { [weak model] in model?.detailColumnResizes = $0 }
+        return probe
+    }
+
+    func updateNSView(_ nsView: ResizeProbe, context: Context) {}
+
+    static func dismantleNSView(_ nsView: ResizeProbe, coordinator: ()) {
+        nsView.report?(false)
+    }
+
+    final class ResizeProbe: NSView {
+        var report: ((Bool) -> Void)?
+
+        override func viewWillStartLiveResize() {
+            super.viewWillStartLiveResize()
+            report?(true)
+        }
+
+        override func viewDidEndLiveResize() {
+            super.viewDidEndLiveResize()
+            report?(false)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { report?(false) }
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}

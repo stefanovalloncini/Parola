@@ -45,6 +45,7 @@ struct ContentView: View {
                 .modifier(DropOverlay())
                 .toolbar { ContentToolbar() }
                 .background(ToolbarFitProbe())
+                .background(DetailColumnResizeReporter(model: model))
         }
         .modifier(TakeSidebarRelease())
         .contentSheets()
