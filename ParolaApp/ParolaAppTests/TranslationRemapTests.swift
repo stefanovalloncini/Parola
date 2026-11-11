@@ -97,13 +97,34 @@ struct TranslationRemapTests {
         #expect(model.transcript?.translation == before)
     }
 
-    @Test("fixing a typo keeps the segment's translation")
-    func editKeepsTranslation() async throws {
+    @Test("an edited line loses the translation of its old words, and undo brings both back")
+    func editDropsTheLineTranslation() async throws {
         let (model, _) = try await loadedModel()
+        let undo = withUndo(model)
+        let before = model.transcript?.translation
 
         model.editSegment(id: 0, newText: "hello worlds")
-
         #expect(model.transcript?.segments.first?.text == "hello worlds")
-        #expect(model.transcript?.translation?.segments[0] == "ciao mondo")
+        #expect(model.transcript?.translation?.segments == [1: "secondo segmento"])
+
+        undo.undo()
+        #expect(model.transcript?.segments.first?.text == "hello world")
+        #expect(model.transcript?.translation == before)
+    }
+
+    @Test("Replace All drops the translation of the lines it changed and no other")
+    func replaceAllDropsChangedLines() async throws {
+        let (model, _) = try await loadedModel()
+        let undo = withUndo(model)
+        let before = model.transcript?.translation
+
+        model.findQuery = "segment"
+        model.findReplacement = "part"
+        model.replaceAllMatches()
+        #expect(model.transcript?.segments.last?.text == "second part")
+        #expect(model.transcript?.translation?.segments == [0: "ciao mondo"])
+
+        undo.undo()
+        #expect(model.transcript?.translation == before)
     }
 }

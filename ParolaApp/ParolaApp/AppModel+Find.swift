@@ -102,7 +102,7 @@ extension AppModel {
     func replaceCurrentMatch() {
         guard let transcript, let match = find.currentMatch else { return }
         applyTranscriptEdit(
-            transcript.applying(replacement: findReplacement, to: match),
+            transcript.applying(replacement: findReplacement, to: match).droppingTranslations(ofLinesChangedFrom: transcript),
             actionName: String(localized: "Replace")
         )
         find.rescanNow(selecting: true)
@@ -115,7 +115,7 @@ extension AppModel {
             transcript.replacingAll(
                 findQuery, with: findReplacement,
                 caseSensitive: findCaseSensitive, wholeWords: findWholeWords, foldingAccents: !findCaseSensitive
-            ),
+            ).droppingTranslations(ofLinesChangedFrom: transcript),
             actionName: String(localized: "Replace All")
         )
         find.rescanNow(selecting: true)

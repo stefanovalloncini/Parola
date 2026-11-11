@@ -78,6 +78,7 @@ extension AppModel {
         guard !trimmed.isEmpty, trimmed != t.segments[idx].text else { return }
         t.segments[idx].text = trimmed
         t.segments[idx].words = nil
+        t.translation?.segments[id] = nil
         applyTranscriptEdit(t, actionName: String(localized: "Edit Segment"))
     }
 
@@ -283,11 +284,13 @@ extension AppModel {
         )
     }
 
-    /// A new segment after `id`, in the same voice, that opens for typing; it takes the room before the next one, or two seconds at the end.
+    /// A new segment after `id`, in the same voice, that opens for typing; it takes the room before the next one, or up to two seconds before the media ends.
     func addSegment(after id: TranscriptSegment.ID) {
         guard var t = transcript, let position = t.segments.firstIndex(where: { $0.id == id }) else { return }
         let previous = t.segments[position]
-        let room = t.segments.indices.contains(position + 1) ? t.segments[position + 1].start - previous.end : 2
+        let room = t.segments.indices.contains(position + 1)
+            ? t.segments[position + 1].start - previous.end
+            : (t.durationSeconds ?? .infinity) - previous.end
         let newID = (t.segments.map(\.id).max() ?? -1) + 1
         let segment = TranscriptSegment(
             id: newID,
@@ -331,6 +334,20 @@ extension Transcript {
             restored.translation = live.translation?.carried(from: live.segments, onto: segments)
         }
         return restored
+    }
+}
+
+extension Transcript {
+    /// A line whose words changed loses the translation of the old ones; undo brings it back with the words.
+    func droppingTranslations(ofLinesChangedFrom old: Transcript) -> Transcript {
+        guard var translation, !translation.segments.isEmpty else { return self }
+        let oldText = Dictionary(old.segments.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        for segment in segments where oldText[segment.id].map({ $0 != segment.text }) == true {
+            translation.segments[segment.id] = nil
+        }
+        var dropped = self
+        dropped.translation = translation
+        return dropped
     }
 }
 
