@@ -27,7 +27,10 @@ final class TranscriptPlayback {
     var durationSeconds: Double = 0
 
     @ObservationIgnored var segments: [TranscriptSegment] = [] {
-        didSet { currentSegmentIndex = nil }
+        didSet {
+            currentSegmentIndex = nil
+            dropSelectionOfRemovedSegments()
+        }
     }
     @ObservationIgnored var currentSegmentIndex: Int?
     @ObservationIgnored private(set) var installedURL: URL?
@@ -307,6 +310,18 @@ final class TranscriptPlayback {
         if currentWordID != newWordID {
             currentWordID = newWordID
         }
+    }
+
+    /// A split, a merge or their undo retires ids, and a paused clock never ticks to move the selection off one.
+    private func dropSelectionOfRemovedSegments() {
+        if let focused = keyFocusedSegmentID, !segments.contains(where: { $0.id == focused }) {
+            keyFocusedSegmentID = nil
+        }
+        guard let current = currentSegmentID, !segments.contains(where: { $0.id == current }) else { return }
+        // The last to start, so a clock parked on a shared boundary keeps the later segment a click chose.
+        let match = segments.last { $0.start <= currentTime && currentTime <= $0.end }
+        currentSegmentID = match?.id
+        currentWordID = match?.word(at: currentTime)?.id
     }
 
     private func cachedOrSearchedIndex(coveringTime time: Double) -> Int? {

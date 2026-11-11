@@ -63,6 +63,19 @@ struct SegmentCommandsTests {
         #expect(!model.focusedSegmentHasNext)
     }
 
+    @Test("after a split the menus act on the half the clock sits on, not on the id the split retired")
+    func splitKeepsTheChoiceOnAHalf() throws {
+        model.chooseSegment(try #require(model.transcript?.segments[1]))
+        model.splitFocusedSegment()
+        let firstHalf = try #require(model.transcript?.segments[1])
+        #expect(firstHalf.text == "Second")
+        #expect(model.focusedSegmentIDForCommands == firstHalf.id)
+        #expect(model.favoriteTargetSegmentID == firstHalf.id)
+
+        model.mergeFocusedSegmentWithNext()
+        #expect(model.transcript?.segments.map(\.text) == ["Hello world.", "Second segment.", "Third one."])
+    }
+
     @Test("Delete Segment removes the chosen segment and lets go of the choice")
     func deleteTheChosenSegment() throws {
         model.chooseSegment(try #require(model.transcript?.segments[1]))
