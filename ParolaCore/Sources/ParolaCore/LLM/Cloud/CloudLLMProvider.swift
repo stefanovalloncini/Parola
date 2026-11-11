@@ -89,12 +89,14 @@ public enum CloudLLMError: LocalizedError, Sendable {
         switch self {
         case .missingAPIKey(let id):
             return "No API key configured for \(id)."
+        case .requestFailed(let id, let status, _) where status == 401 || status == 403:
+            return "\(Self.name(id)) refused the API key (HTTP \(status))."
         case .requestFailed(let id, let status, _):
-            return "\(id) request failed (HTTP \(status))."
+            return ["\(Self.name(id)) answered HTTP \(status).", serverMessage].compactMap { $0 }.joined(separator: " ")
         case .streamError(let id, let message):
-            return "\(id) failed mid-response: \(message)"
+            return "\(Self.name(id)) failed mid-response: \(message)"
         case .malformedResponse(let id):
-            return "\(id) returned a malformed response."
+            return "\(Self.name(id)) returned a malformed response."
         case .unsupportedProvider(let id):
             return "Unsupported cloud provider: \(id)."
         case .disabledByPolicy:
@@ -104,6 +106,18 @@ public enum CloudLLMError: LocalizedError, Sendable {
         }
     }
 
+    /// What the server said went wrong, when its body says it in a shape we know. Nil for a refused key:
+    /// some servers quote part of the key back.
+    public var serverMessage: String? {
+        guard case .requestFailed(_, let status, let body) = self, status != 401, status != 403 else { return nil }
+        return ServerErrorBody.message(in: body)
+    }
+
+    /// A user's own OpenAI-compatible server has no name here; the error copy calls it the server.
+    private static func name(_ id: CloudLLMProviderID) -> String {
+        CloudLLMProviderInfo.info(for: id)?.displayName ?? (id == .custom ? "The server" : id.rawValue)
+    }
+
     public var debugDescription: String {
         switch self {
         case .requestFailed(let id, let status, let body):
@@ -111,5 +125,18 @@ public enum CloudLLMError: LocalizedError, Sendable {
         default:
             return errorDescription ?? "Cloud LLM error"
         }
+    }
+}
+
+/// The error text in a refused request's body: OpenAI-compatible and Anthropic servers send
+/// `{"error": {"message": …}}`, Ollama `{"error": "…"}`.
+enum ServerErrorBody {
+    static func message(in body: String) -> String? {
+        guard let data = body.data(using: .utf8),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return nil }
+        let raw = (object["error"] as? [String: Any])?["message"] as? String ?? object["error"] as? String
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text.count > 200 ? String(text.prefix(200)) + "…" : text
     }
 }

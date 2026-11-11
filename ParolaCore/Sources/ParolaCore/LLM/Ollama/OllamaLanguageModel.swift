@@ -142,19 +142,25 @@ enum OllamaStreamLine: Equatable, Sendable {
     case ignore
 }
 
-enum OllamaError: Error, LocalizedError, Sendable {
+public enum OllamaError: Error, LocalizedError, Sendable {
     case malformedResponse
     case requestFailed(status: Int, body: String)
     case streamError(message: String)
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .malformedResponse:
-            return "Ollama responded with an unexpected payload."
+            return "Ollama returned a malformed response."
         case .requestFailed(let status, _):
-            return "Ollama request failed with HTTP \(status). Make sure Ollama is running locally."
+            return ["Ollama answered HTTP \(status).", serverMessage].compactMap { $0 }.joined(separator: " ")
         case .streamError(let message):
-            return "Ollama failed mid-response: \(message). The model may have crashed or run out of memory."
+            return "Ollama failed mid-response: \(message)"
         }
+    }
+
+    /// What Ollama said went wrong, such as a model that isn't pulled.
+    public var serverMessage: String? {
+        guard case .requestFailed(_, let body) = self else { return nil }
+        return ServerErrorBody.message(in: body)
     }
 }

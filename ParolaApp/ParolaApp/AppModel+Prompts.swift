@@ -160,6 +160,7 @@ extension AppModel {
         if !inspectorOutline.isEmpty { inspectorOutline = [] }
         if actionItemsError != nil { actionItemsError = nil }
         if chaptersError != nil { chaptersError = nil }
+        if summaryError != nil { summaryError = nil }
         if cardMetadataNote != nil { cardMetadataNote = nil }
     }
 
@@ -352,6 +353,10 @@ extension AppModel {
         case let failure as CardMetadataService.Failure where failure == .tooShort:
             return CardMetadataNote(entryID: id, tone: .info, text: FailureText.message(for: failure, bundle: bundle))
         case let failure as LanguageModelFactory.Failure:
+            return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
+        case let failure as CloudLLMError:
+            return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
+        case let failure as OllamaError:
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
         default:
             let text = String(localized: "Couldn't write a title and summary. Try again.", bundle: bundle)

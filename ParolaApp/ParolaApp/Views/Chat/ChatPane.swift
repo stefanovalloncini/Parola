@@ -4,6 +4,9 @@ import ParolaCore
 struct ChatSessionKey: Hashable {
     let entryID: String?
     let hasTranscript: Bool
+    var model: LanguageModelProviderChoice = .onDevice
+    var remoteAllowed = true
+    var servicesRevision = 0
 }
 
 /// One instance per pane, so the Edit menu's item isn't handed a new value on every pass.
@@ -268,9 +271,7 @@ struct ChatPane: View {
         input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isReplying
     }
 
-    private var sessionKey: ChatSessionKey {
-        ChatSessionKey(entryID: model.selectedEntryID, hasTranscript: model.transcript != nil)
-    }
+    private var sessionKey: ChatSessionKey { model.chatSessionKey }
 
     private func beginSearch() {
         if !isSearching {

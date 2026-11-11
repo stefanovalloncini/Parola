@@ -1244,17 +1244,6 @@
         }
       }
     },
-    "%@ request failed (HTTP %lld).": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Richiesta a %@ non riuscita (HTTP %lld)."
-          }
-        }
-      }
-    },
     "%@ returned a malformed response.": {
       "extractionState": "manual",
       "localizations": {
@@ -30324,6 +30313,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non ha il permesso di leggere l'indirizzo di %@, quindi questa regola non si applica."
+          }
+        }
+      }
+    },
+    "The server refused the API key (HTTP %lld).": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server ha rifiutato la chiave API (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "%@ refused the API key (HTTP %lld).": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha rifiutato la chiave API (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "The server answered HTTP %lld. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server ha risposto HTTP %lld. %@"
+          }
+        }
+      }
+    },
+    "The server failed mid-response: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risposta del server interrotta: %@"
+          }
+        }
+      }
+    },
+    "The server returned a malformed response.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server ha restituito una risposta non valida."
           }
         }
       }

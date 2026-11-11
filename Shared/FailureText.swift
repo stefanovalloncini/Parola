@@ -25,6 +25,7 @@ enum FailureText {
             }
             return String(localized: "The recording stopped saving partway. What was saved is kept.", bundle: bundle)
         case let error as CloudLLMError: return cloud(error, bundle: bundle)
+        case let error as OllamaError: return ollama(error, bundle: bundle)
         case let error as LanguageModelFactory.Failure:
             switch error {
             case .notAvailable(let text): return reason(text, bundle: bundle)
@@ -264,10 +265,23 @@ enum FailureText {
         switch error {
         case .missingAPIKey(let id):
             return String(localized: "No API key configured for \(providerName(id)).", bundle: bundle)
+        case .requestFailed(.custom, let status, _) where status == 401 || status == 403:
+            return String(localized: "The server refused the API key (HTTP \(status)).", bundle: bundle)
+        case .requestFailed(let id, let status, _) where status == 401 || status == 403:
+            return String(localized: "\(providerName(id)) refused the API key (HTTP \(status)).", bundle: bundle)
+        case .requestFailed(.custom, let status, _):
+            guard let detail = error.serverMessage else {
+                return String(localized: "The server answered HTTP \(status).", bundle: bundle)
+            }
+            return String(localized: "The server answered HTTP \(status). \(detail)", bundle: bundle)
         case .requestFailed(let id, let status, _):
-            return String(localized: "\(providerName(id)) request failed (HTTP \(status)).", bundle: bundle)
+            return answered(providerName(id), status: status, detail: error.serverMessage, bundle: bundle)
+        case .streamError(.custom, let text):
+            return String(localized: "The server failed mid-response: \(text)", bundle: bundle)
         case .streamError(let id, let text):
             return String(localized: "\(providerName(id)) failed mid-response: \(text)", bundle: bundle)
+        case .malformedResponse(.custom):
+            return String(localized: "The server returned a malformed response.", bundle: bundle)
         case .malformedResponse(let id):
             return String(localized: "\(providerName(id)) returned a malformed response.", bundle: bundle)
         case .unsupportedProvider(let id):
@@ -277,6 +291,23 @@ enum FailureText {
         case .tokenBudgetExceeded(let id, let used, let limit):
             return String(localized: "This transcript is too long for \(providerName(id)) (\(used) tokens, limit \(limit)).", bundle: bundle)
         }
+    }
+
+    private nonisolated static func ollama(_ error: OllamaError, bundle: Bundle) -> String {
+        let name = "Ollama"
+        switch error {
+        case .requestFailed(let status, _):
+            return answered(name, status: status, detail: error.serverMessage, bundle: bundle)
+        case .streamError(let text):
+            return String(localized: "\(name) failed mid-response: \(text)", bundle: bundle)
+        case .malformedResponse:
+            return String(localized: "\(name) returned a malformed response.", bundle: bundle)
+        }
+    }
+
+    private nonisolated static func answered(_ name: String, status: Int, detail: String?, bundle: Bundle) -> String {
+        guard let detail else { return String(localized: "\(name) answered HTTP \(status).", bundle: bundle) }
+        return String(localized: "\(name) answered HTTP \(status). \(detail)", bundle: bundle)
     }
 
     private nonisolated static func providerName(_ id: CloudLLMProviderID) -> String {

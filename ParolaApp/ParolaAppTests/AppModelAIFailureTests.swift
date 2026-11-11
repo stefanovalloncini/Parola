@@ -188,11 +188,13 @@ struct AppModelAIFailureTests {
         let model = makeModel()
         model.actionItemsError = "boom"
         model.chaptersError = "boom"
+        model.summaryError = "boom"
 
         model.clearDerivedArtifacts()
 
         #expect(model.actionItemsError == nil)
         #expect(model.chaptersError == nil)
+        #expect(model.summaryError == nil)
     }
 
     @Test("dismissing an error returns to the loaded transcript")

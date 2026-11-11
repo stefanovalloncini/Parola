@@ -108,6 +108,7 @@ struct AppBootstrap: @unchecked Sendable {
             },
             showsIntroduction: args.contains("--show-introduction"),
             asksAutomationConsent: args.contains("--ask-automation-consent"),
+            apiKeyStore: map["--test-keychain-service"].map { KeychainAPIKeyStore(service: $0) },
             parolaOnlyLinkTools: map["--link-tools"] == "parola-only",
             freeSpace: map["--test-free-space"].flatMap { Int64($0) },
             physicalMemory: map["--test-memory"].flatMap { UInt64($0) },

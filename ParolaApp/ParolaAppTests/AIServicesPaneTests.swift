@@ -364,4 +364,27 @@ struct AIServicesPaneTests {
         #expect(local.preset == .lmStudio)
         #expect(hosted.preset == .mistral)
     }
+
+    @Test("an open chat is rebuilt when its model, its key or the privacy switch changes")
+    func chatRebuildsOnServiceChanges() async throws {
+        let model = makeModel(defaults: temporaryDefaults())
+        model.acknowledgeRemoteAI()
+        let service = openAI()
+        await model.saveAIService(service, apiKey: "sk-first")
+        model.setLanguageModel(service.choice, for: .chat)
+        let built = model.chatSessionKey
+        #expect(built.model == service.choice)
+
+        await model.saveAIService(service, apiKey: "sk-replaced")
+        let rekeyed = model.chatSessionKey
+        #expect(rekeyed != built)
+
+        model.userPrivacyMode = true
+        #expect(model.chatSessionKey != rekeyed)
+
+        model.userPrivacyMode = false
+        model.setLanguageModel(.onDevice, for: .chat)
+        #expect(model.chatSessionKey.model == .onDevice)
+        #expect(model.chatSessionKey != rekeyed)
+    }
 }

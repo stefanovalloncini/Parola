@@ -82,6 +82,9 @@ public actor SummaryService {
         var summary = try await summariseInWindows(transcript, options: options, instructions: instructions, respond: respond)
         // A model can write action items it was told to leave out, so the option decides on every path.
         if !options.actionItems { summary.actionItems = [] }
+        if let end = transcript.segments.map(\.end).max() {
+            summary.chapters.removeAll { $0.start > end }
+        }
         return summary
     }
 
@@ -331,29 +334,26 @@ public actor SummaryService {
 
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
-            // Models often wrap the section header in markdown ("**SUMMARY:**", "## CHAPTERS:").
-            let header = line.drop(while: { "#*_ ".contains($0) })
-            if header.uppercased().hasPrefix("SUMMARY:") {
+            switch sectionHeader(line) {
+            case ("SUMMARY", let remainder)?:
                 if !sawSummaryHeader {
                     sawSummaryHeader = true
                     summaryParagraphs.removeAll()
                     currentParagraph.removeAll()
                 }
                 section = .summary
-                let remainder = header.dropFirst("SUMMARY:".count)
-                    .trimmingCharacters(in: CharacterSet(charactersIn: " *_"))
                 if !remainder.isEmpty { currentParagraph.append(remainder) }
                 continue
-            }
-            if header.uppercased().hasPrefix("CHAPTERS:") {
+            case ("CHAPTERS", _)?:
                 flushParagraph()
                 section = .chapters
                 continue
-            }
-            if header.uppercased().hasPrefix("ACTION ITEMS:") {
+            case ("ACTION ITEMS", _)?:
                 flushParagraph()
                 section = .actionItems
                 continue
+            default:
+                break
             }
 
             switch section {
@@ -379,6 +379,20 @@ public actor SummaryService {
             .joined(separator: "\n\n")
             .trimmingCharacters(in: .whitespaces)
         return Summary(text: summaryText, chapters: chapters, actionItems: actionItems)
+    }
+
+    /// The section a header line opens and the text after the header on that line. Models wrap the header in
+    /// markdown ("**Summary**", "## CHAPTERS:") and small ones drop the colon, so a bare header line counts too.
+    static func sectionHeader(_ line: String) -> (name: String, remainder: String)? {
+        let header = line.drop(while: { "#*_ ".contains($0) })
+        let upper = header.uppercased()
+        for name in ["SUMMARY", "CHAPTERS", "ACTION ITEMS"] where upper.hasPrefix(name) {
+            let rest = header.dropFirst(name.count)
+            guard let next = rest.first else { return (name, "") }
+            guard ":*_#".contains(next) else { continue }
+            return (name, rest.trimmingCharacters(in: CharacterSet(charactersIn: " :*_#")))
+        }
+        return nil
     }
 
     static func parseChapter(_ line: String) -> Chapter? {

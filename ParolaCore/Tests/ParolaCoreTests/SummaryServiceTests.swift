@@ -22,6 +22,21 @@ struct SummaryServiceTests {
         #expect(histories.count == 1)
     }
 
+    @Test("a chapter a model places after the transcript ends is dropped")
+    func chapterPastTheEndIsDropped() async throws {
+        let model = MockLanguageModel(scriptedResponses: ["SUMMARY:\nA short recap.\n\nCHAPTERS:\n00:01  Opening\n04:11  Invented\n"])
+        let service = SummaryService(budget: TokenBudget(tokens: 3500), makeModel: { _ in model })
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 4, text: "We ship the patch on Friday.")],
+            language: "en",
+            modelName: "stub"
+        )
+
+        let summary = try await service.summarise(transcript)
+
+        #expect(summary.chapters.map(\.title) == ["Opening"])
+    }
+
     @Test("the model maker is handed the summary instructions for the options it runs with")
     func injectedMakerGetsInstructions() async throws {
         let recorder = InstructionRecorder()
@@ -325,6 +340,23 @@ struct SummaryServiceTests {
         let summary = SummaryService.parse(response)
         #expect(summary.text == "A short recap.")
         #expect(summary.chapters.first?.title == "Start")
+    }
+
+    @Test("headers without a colon, as small local models write them, still split the reply", arguments: [
+        "SUMMARY\nThe team agreed to film on Saturday.\n\nCHAPTERS\n00:08 Launch video\n00:20 Filming\n\nACTION ITEMS\n- Buy a clip-on mic",
+        "**Summary** The team agreed to film on Saturday.\n\n**Chapters**\n00:08 Launch video\n00:20 Filming\n\n**Action Items**\n- Buy a clip-on mic",
+    ])
+    func colonlessHeaders(response: String) {
+        let summary = SummaryService.parse(response)
+        #expect(summary.text == "The team agreed to film on Saturday.")
+        #expect(summary.chapters.map(\.start) == [8, 20])
+        #expect(summary.actionItems == ["Buy a clip-on mic"])
+    }
+
+    @Test("a summary that opens with the word Summary in prose keeps it")
+    func summaryWordInProseIsNotAHeader() {
+        let summary = SummaryService.parse("Summary judgment was the main topic of the call.")
+        #expect(summary.text == "Summary judgment was the main topic of the call.")
     }
 
     @Test("inline summary text after a bold header is captured without the markdown")

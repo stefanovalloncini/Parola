@@ -1175,6 +1175,8 @@ final class AppModel {
 
     /// Written only through `setAIServices(_:)`.
     var aiServices: [AIServiceConfig] = []
+    /// Written only through `setAIServices(_:)`: counts its writes, a saved key included, which `aiServices` alone can't show.
+    var aiServicesRevision = 0
     /// Written only through `setLanguageModelSelection(_:)`.
     var languageModelSelection: LanguageModelSelection = .onDevice
     /// Written only through `acknowledgeRemoteAI()`.
@@ -2818,7 +2820,7 @@ final class AppModel {
         self.mainSidebar = MainSidebar(defaults: defaults)
         let managed = ManagedConfiguration(storage: defaults)
         self.managedConfiguration = managed
-        // A sandbox or a test must never reach the real keychain, so test mode keeps keys in memory.
+        // A sandbox or a test never reaches the real keychain: test mode keeps keys in memory unless --test-keychain-service names a service of its own.
         self.apiKeyStore = bootstrap.apiKeyStore
             ?? (bootstrap.mode == .test ? InMemoryAPIKeyStore() : KeychainAPIKeyStore.shared)
         self.deliverySecrets = bootstrap.deliverySecrets

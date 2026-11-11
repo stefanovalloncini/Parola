@@ -206,6 +206,7 @@ extension AppModel {
         guard aiEnabled else { return }
         let remapped = Self.remappedSelection(languageModelSelection, from: aiServices, to: services)
         aiServices = services
+        aiServicesRevision &+= 1
         writeJSON(services, for: .aiServices)
         if remapped != languageModelSelection {
             setLanguageModelSelection(remapped)
@@ -341,6 +342,18 @@ extension AppModel {
             instructions: instructions,
             keyStore: keyStore ?? apiKeyStore,
             managed: managedConfiguration
+        )
+    }
+
+    /// What an open chat was built with. Any change rebuilds it, so it never keeps a model, key or remote
+    /// service the user has since replaced or switched off.
+    var chatSessionKey: ChatSessionKey {
+        ChatSessionKey(
+            entryID: selectedEntryID,
+            hasTranscript: transcript != nil,
+            model: resolvedLanguageModelChoice(for: .chat),
+            remoteAllowed: allowsRemoteAIServices,
+            servicesRevision: aiServicesRevision
         )
     }
 
