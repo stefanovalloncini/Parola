@@ -194,6 +194,34 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a batch a script starts keeps a text file and a file the library holds out, as a drop does")
+        func scriptedBatchTakesTheDropIntake() async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "queued")]
+                ))
+                let model = makeModel()
+                let known = try makeWAV("known")
+                let fresh = try makeWAV("unknown", seconds: 0.4)
+                let notes = FileManager.default.temporaryDirectory.appendingPathComponent("parola-duplicate-notes-\(UUID().uuidString).txt")
+                try Data("plain text".utf8).write(to: notes)
+                defer {
+                    for url in [known, fresh, notes] { try? FileManager.default.removeItem(at: url) }
+                }
+                _ = try await seedLibrary(model, with: known)
+                let server = try ParolaAutomationServer(model: model)
+                let command = try #require(server.batchCommands().first { $0.name == "startBatch" })
+                let args = AutomationArgs(["paths": .array([notes, known, fresh].map { .string($0.path) })])
+
+                _ = try await command.handler(try command.validate(args), AutomationContext(model: model, server: server))
+
+                #expect(model.batchJobs.map(\.url) == [fresh])
+                #expect(model.batchDuplicatesSkipped == 1)
+                #expect(model.exportNotice?.failures.map(\.name) == [notes.lastPathComponent])
+                model.clearBatch()
+            }
+        }
+
         @Test("a batch import says it is checking right away and keeps each new file's digest for the add")
         func batchImportShowsCheckingAndKeepsDigests() async throws {
             try await withMocksCleared(.transcriber) {

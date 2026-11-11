@@ -73,6 +73,19 @@ extension AppModel {
         }
     }
 
+    /// Files a script hands to the queue go in the way the Add to Queue half takes them: what isn't media is refused, and what the library holds is skipped.
+    @discardableResult
+    func queueFiles(_ urls: [URL]) -> Task<Void, Never> {
+        let hasFFmpeg = hasFFmpeg
+        return Task { [weak self] in
+            let classification = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg)
+            guard let self else { return }
+            noteRefusals(classification.refused)
+            addToQueue(urls: classification.all)
+            await awaitBatchImport()
+        }
+    }
+
     func noteRefusals(_ refused: [DroppedFiles.Refusal]) {
         guard !refused.isEmpty else { return }
         let covered = exportNotice

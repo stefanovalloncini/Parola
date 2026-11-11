@@ -6,7 +6,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "startBatch",
                 area: .batch,
-                summary: "Starts a new batch job with the given file paths.",
+                summary: "Queues the given files the way the drop zone's Add to Queue half does: what isn't audio or video is refused with a notice, and files the library already holds are skipped unless the duplicate policy is Transcribe it again.",
                 kind: .mutating,
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
@@ -15,7 +15,7 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     try ctx.require(.batch)
                     let urls = try resolveExistingPaths(args)
-                    ctx.model.startBatch(urls: urls)
+                    await ctx.model.queueFiles(urls).value
                     return .object(["started": .bool(true), "count": .int(urls.count)])
                 }
             ),
@@ -23,7 +23,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addBatchFiles",
                 area: .batch,
-                summary: "Adds files to the running or pending batch.",
+                summary: "Adds files to the running or pending batch, through the same intake as startBatch.",
                 kind: .mutating,
                 args: [
                     .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths to input files"),
@@ -32,7 +32,7 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     try ctx.require(.batch)
                     let urls = try resolveExistingPaths(args)
-                    ctx.model.addBatchFiles(urls)
+                    await ctx.model.queueFiles(urls).value
                     return .object(["added": .int(urls.count)])
                 }
             ),
