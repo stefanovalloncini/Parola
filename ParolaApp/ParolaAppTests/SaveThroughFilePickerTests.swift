@@ -68,6 +68,24 @@ struct SaveThroughFilePickerTests {
         #expect(try String(contentsOf: url, encoding: .utf8).contains("General Kenobi"))
     }
 
+    @Test("Save Captions… that can't write says so instead of failing silently")
+    func captionsWriteFailure() async {
+        let picker = TestFilePicker()
+        let model = makeModel(picker: picker)
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-captions-missing-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("captions.txt")
+        await picker.queueSaveResponse(missing)
+        let controller = LiveCaptionsController(showsPanel: false)
+        controller.model = model
+        controller.state = LiveCaptionsState(confirmedLines: ["Hello there"])
+
+        await controller.saveCaptionsHistory(using: picker)
+
+        #expect(model.exportNotice?.tone == .failure)
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+    }
+
     @Test("Save Captions… with no history never asks")
     func captionsEmpty() async {
         let picker = TestFilePicker()

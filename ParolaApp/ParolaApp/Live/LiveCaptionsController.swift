@@ -340,7 +340,12 @@ final class LiveCaptionsController {
         guard hasHistory else { return }
         let stamp = Self.timestampFormatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
         guard let url = await picker.chooseSaveDestination(suggestedName: "captions-\(stamp).txt", allowedTypes: [.plainText]) else { return }
-        try? state.historyText.data(using: .utf8)?.write(to: url, options: .atomic)
+        do {
+            try Data(state.historyText.utf8).write(to: url, options: .atomic)
+        } catch {
+            ParolaLog.error(.export, "saving captions failed", [.error: .error(error)])
+            model?.exportNotice = .failed(error)
+        }
     }
 
     private func openPresenter() {
