@@ -10,6 +10,7 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     private var running = false
     private var taps = 0
     private var installed: AVAudioFormat?
+    private var removedWhileRunning = false
     let hardwareFormat: AVAudioFormat
     let failsToStart: Bool
     /// When set, a start blocks on it, as a HAL call into a wedged coreaudiod does.
@@ -62,8 +63,14 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     var tapFormat: AVAudioFormat? { lock.withLock { installed } }
 
     func removeTap() {
-        lock.withLock { block = nil }
+        lock.withLock {
+            if running { removedWhileRunning = true }
+            block = nil
+        }
     }
+
+    /// Whether a tap came off while the engine still ran its input.
+    var tapCameOffWhileRunning: Bool { lock.withLock { removedWhileRunning } }
 
     func start() throws {
         hangsOn?.wait()
@@ -200,6 +207,25 @@ extension MicAudioSource {
 
 @Suite("Microphone capture")
 struct MicCaptureTests {
+    @Test("an engine stops before its tap comes off, at a restart and at Stop", .timeLimit(.minutes(1)))
+    func engineStopsBeforeItsTapComesOff() async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = MicAudioSource.watched(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        first.deliver(first.tone())
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the restart") { hardware.engines.count == 2 }
+        _ = try await mic.prepare()
+
+        #expect(hardware.engines.allSatisfy { !$0.isRunning && !$0.hasTap })
+        #expect(hardware.engines.allSatisfy { !$0.tapCameOffWhileRunning })
+    }
+
     @Test("an input macOS hands over at 0 Hz fails with its own sentence and is never tapped")
     func unusableInputsFailBeforeTheTap() async throws {
         let hardware = FakeMicHardware(formats: [AVAudioFormat()])

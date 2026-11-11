@@ -738,8 +738,8 @@ public actor MicAudioSource: LiveAudioSource {
         gate = nil
         if let engine {
             self.engine = nil
-            // The tap comes off first, on the engine queue: a tap block in flight has yielded its buffer before finish() closes
-            // the stream. A HAL that doesn't answer holds that queue, and the take finishes without waiting for it.
+            // The engine stops and its tap comes off on the engine queue before finish() closes the stream. A HAL that doesn't
+            // answer holds that queue, and the take finishes without waiting for it.
             let box = EngineBox(engine)
             let stopped = await onEngineQueue(within: watch?.stopLimit ?? MicDeadline.stop) { box.tearDown() }
             if !stopped { ParolaLog.error(.audioCapture, "the microphone did not stop in time; finishing the take without it") }
@@ -821,8 +821,8 @@ private final class OpenedInput: @unchecked Sendable {
 
     func abandon() {
         gate.close()
-        engine.removeTap()
         engine.stop()
+        engine.removeTap()
     }
 }
 
@@ -834,9 +834,10 @@ private final class EngineBox: @unchecked Sendable {
         self.engine = engine
     }
 
+    /// Stops first, so nothing changes the input node while the HAL's IO thread still runs it.
     func tearDown() {
-        engine.removeTap()
         engine.stop()
+        engine.removeTap()
     }
 }
 
