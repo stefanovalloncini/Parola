@@ -117,6 +117,20 @@ struct ToolbarFitTests {
         #expect(fit.tableBuilds == 5)
     }
 
+    @Test("a take's key holds its clock with every digit a 0, so it changes only as the clock gains a digit, and the titles its buttons show")
+    func takeKey() {
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var take = RecordingSession(takeID: 1, source: .microphone, category: .transcription, title: "R", isStreaming: false, arming: .startingCapture)
+        #expect(ToolbarFitKey.Take(take, at: start) == ToolbarFitKey.Take(isPaused: false, clock: "…", buttonTitles: ["Cancel"]))
+        take.markCapturing(at: start)
+        let clocks = [5.0, 590, 600, 3599, 3600, 36_000].map { ToolbarFitKey.Take(take, at: start.addingTimeInterval($0)).clock }
+        #expect(clocks == ["0:00", "0:00", "00:00", "00:00", "0:00:00", "00:00:00"])
+        #expect(ToolbarFitKey.Take(take, at: start.addingTimeInterval(5)) == ToolbarFitKey.Take(take, at: start.addingTimeInterval(590)))
+        take.pause(at: start.addingTimeInterval(700))
+        let paused = ToolbarFitKey.Take(take, at: start.addingTimeInterval(4000))
+        #expect(paused == ToolbarFitKey.Take(isPaused: true, clock: "00:00", buttonTitles: ["Resume", "Stop"]))
+    }
+
     @Test("the live key follows the model's reading, features and language")
     func liveKey() async {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("toolbar-fit"))
@@ -395,18 +409,22 @@ struct ToolbarFitHostedTests {
         #expect(overflowed(hosted).isEmpty, "\(width) pt: \(overflowed(hosted))")
     }
 
-    @Test("no width from 920 to 1720, narrowing or widening, pushes an item into the » overflow", arguments: ["idle", "reading", "paused take"])
+    @Test(
+        "no width from 920 to 1720, narrowing or widening, pushes an item into the » overflow",
+        arguments: ["idle", "reading", "paused take", "take past an hour", "paused take past an hour"]
+    )
     func nothingOverflowsAcrossWidths(state: String) async throws {
         let audio = try tempWAV("fit-matrix")
         defer { try? FileManager.default.removeItem(at: audio) }
         let model: AppModel
-        if state == "paused take" {
+        if state.contains("take") {
             model = makeRecordingModel("fit-matrix-take")
             model.libraryLoaded = true
             model.transcript = EntryWindowTestSupport.transcript(texts: ["a take runs behind this transcript"], speakers: [])
             model.phase = .ready
-            model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
-            model.updateSession(of: model.recording?.takeID) { $0.pause(at: Date()) }
+            let elapsed: TimeInterval = state.hasSuffix("past an hour") ? 3725 : 30
+            model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -elapsed))
+            if state.hasPrefix("paused") { model.updateSession(of: model.recording?.takeID) { $0.pause(at: Date()) } }
             model.route = .transcript
         } else {
             model = try await seeded("fit-matrix-\(state)").0
@@ -428,6 +446,58 @@ struct ToolbarFitHostedTests {
             #expect(overflowed(hosted).isEmpty, "\(state) at \(width) pt, tier \(tier) needs \(model.toolbarFit.table?.threshold(tier) ?? 0): \(overflowed(hosted))")
         }
         await model.stopReading()
+    }
+
+    @Test("a take asks for the capsule's drawn width and the toolbar's margin, whatever its clock reads, in English and Italian", arguments: ["en", "it"])
+    func takeAsksForWhatTheCapsuleDraws(language: String) throws {
+        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+        let audio = try tempWAV("fit-capsule")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        for seconds in [30.0, 700, 3725] {
+            for (paused, meter) in [(false, true), (false, false), (true, false)] {
+                let model = makeRecordingModel("fit-capsule")
+                model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -seconds))
+                if paused { model.updateSession(of: model.recording?.takeID) { $0.pause(at: Date()) } }
+                defer { model.endTestTake() }
+                let session = try #require(model.recording)
+                let face = SessionCapsuleFace(take: session, showsMeter: meter, isOnScreen: false, showStage: {}, resume: {}, stop: { _ in })
+                    .environment(model)
+                    .environment(\.locale, Locale(identifier: language))
+                let hosted = HostedWindow(face, width: 400, height: 80)
+                defer { hosted.close() }
+                let elements = HostedAccessibility.elements(in: hosted.window)
+                let time = try #require(elements.first { $0.identifier?.hasSuffix("Toolbar.Button.SessionTime") == true })
+                let stop = try #require(elements.first { $0.identifier?.hasSuffix("Toolbar.Button.SessionStop") == true })
+                let drawn = stop.frame.maxX - time.frame.minX
+                let take = ToolbarFitKey.Take(session, at: Date(), bundle: bundle)
+                let asked = ToolbarFitTable.capsule(take, showsMeter: meter, textWidth: ToolbarFitModel.measure, clockWidth: ToolbarFitModel.measureClock)
+                let margin = ToolbarItemWidth.capsuleMargin
+                #expect(asked - drawn >= margin && asked - drawn < margin + 3, "\(language) \(take) meter \(meter): asks \(asked) for \(drawn) drawn")
+            }
+        }
+    }
+
+    @Test("the table is rebuilt once as a running take's clock gains a digit, not on every tick")
+    func clockDigitRebuildsTheTable() async throws {
+        let audio = try tempWAV("fit-clock")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("fit-clock")
+        model.libraryLoaded = true
+        model.transcript = EntryWindowTestSupport.transcript(texts: ["a take runs behind this transcript"], speakers: [])
+        model.phase = .ready
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -595))
+        defer { model.endTestTake() }
+        model.route = .transcript
+        let hosted = host(model, width: 1720)
+        defer { hosted.close() }
+        for _ in 0..<6 { ToolbarSweepTests.pump(0.05) }
+        let fit = model.toolbarFit
+        #expect(fit.table?.key.take?.clock == "0:00")
+        let builds = fit.tableBuilds
+        let turned = await waitUntil(timeoutMs: 10_000) { fit.table?.key.take?.clock == "00:00" }
+        #expect(turned)
+        await settle(for: .seconds(2.5))
+        #expect(fit.tableBuilds == builds + 1)
     }
 
     @Test("with the sidebar hidden the traffic lights and the toggle are counted, so nothing folds at the minimum width")

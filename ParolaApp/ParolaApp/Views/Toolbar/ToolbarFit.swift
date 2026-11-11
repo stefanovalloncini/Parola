@@ -47,16 +47,17 @@ struct ToolbarFitKey: Hashable, Sendable {
         case active(sourceTitle: String, replacesReadButton: Bool)
     }
 
-    enum Take: Hashable, Sendable {
-        case none
-        case running
-        case paused
+    /// The take capsule as wide as it draws: its clock with every digit a 0, as the digits all draw one width, so the key changes only when the clock gains one; and its buttons' titles.
+    struct Take: Hashable, Sendable {
+        var isPaused: Bool
+        var clock: String
+        var buttonTitles: [String]
     }
 
     var language: String
     var paneTitles: [String]
     var readButtonDrawn: Bool
-    var take: Take
+    var take: Take?
     var sidebarHidden: Bool
     var hasRecord: Bool
     var recordOffersModes: Bool
@@ -82,11 +83,11 @@ struct ToolbarFitKey: Hashable, Sendable {
                 replacesReadButton: model.readingIsOfShownEntry
             )
         }
-        let take: Take
+        let take: Take?
         if let running = model.recording, running.isRunning, model.recordingCountdown == nil, SessionCapsule.shows(on: model) {
-            take = running.isPaused ? .paused : .running
+            take = Take(running, at: Date())
         } else {
-            take = .none
+            take = nil
         }
         return ToolbarFitKey(
             language: Bundle.main.preferredLocalizations.first ?? "en",
@@ -105,6 +106,35 @@ struct ToolbarFitKey: Hashable, Sendable {
             compactTitle: model.transcriptToolbarShows ? TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle).name : nil,
             columnShown: model.infoColumnShown
         )
+    }
+}
+
+extension ToolbarFitKey.Take {
+    init(_ session: RecordingSession, at date: Date, bundle: Bundle = .main) {
+        isPaused = session.isPaused
+        // Half a second ahead, so a schedule entry that lands a hair before the digit turns still counts it.
+        clock = String(TakeRemote.clock(for: session, now: date.addingTimeInterval(0.5)).map { $0.isWholeNumber ? "0" : $0 })
+        if session.isPaused {
+            buttonTitles = [String(localized: "Resume", bundle: bundle), String(localized: "Stop", bundle: bundle)]
+        } else {
+            buttonTitles = [session.isArming ? String(localized: "Cancel", bundle: bundle) : String(localized: "Stop", bundle: bundle)]
+        }
+    }
+}
+
+/// The moments a recording take's clock gains a digit, at 10 minutes, an hour and 10 hours: the only times the capsule widens by itself.
+struct ClockGrowthSchedule: TimelineSchedule {
+    static let turns: [TimeInterval] = [600, 3600, 36_000]
+
+    let origin: Date?
+
+    init(take: RecordingSession?) {
+        origin = take?.state == .recording ? take?.clockOrigin : nil
+    }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> [Date] {
+        let turns = origin.map { origin in Self.turns.map(origin.addingTimeInterval) } ?? []
+        return [startDate] + turns.filter { $0 > startDate }
     }
 }
 
@@ -136,10 +166,11 @@ enum ToolbarItemWidth {
     static let readingCompact: CGFloat = 106
     static let readingMinimal: CGFloat = 77
     static let readingFailed: CGFloat = 40
-    static let capsuleMetered: CGFloat = 195
-    static let capsulePlain: CGFloat = 130
-    /// As drawn on a 1x screen: rounding to whole points makes the paused take 3 pt wider there than on Retina.
-    static let capsulePaused: CGFloat = 194
+    static let capsuleChrome: CGFloat = 63
+    static let capsuleMeter: CGFloat = 67
+    static let capsulePausedChrome: CGFloat = 85
+    /// What the toolbar asks beyond the capsule's drawn width, found by narrowing a 1x window a point at a time.
+    static let capsuleMargin: CGFloat = 2
     static let leadingChrome: CGFloat = 132
     static let searchSpare: CGFloat = 125
     static let columnCredit: CGFloat = 8
@@ -159,11 +190,12 @@ struct ToolbarFitTable: Equatable, Sendable {
     static func make(
         key: ToolbarFitKey,
         textWidth: (String) -> CGFloat,
+        clockWidth: (String) -> CGFloat = ToolbarFitModel.measureClock,
         headingWidth: (String) -> CGFloat = ToolbarFitModel.measureHeading
     ) -> ToolbarFitTable {
         ToolbarFitTable(
             key: key,
-            thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth) },
+            thresholds: ToolbarFit.allCases.map { required(for: $0, key: key, textWidth: textWidth, clockWidth: clockWidth) },
             titleWidth: key.compactTitle.map { min(headingWidth($0).rounded(.up), compactTitleMaxWidth) } ?? 0
         )
     }
@@ -173,7 +205,9 @@ struct ToolbarFitTable: Equatable, Sendable {
         key.compactTitle != nil && width >= threshold(tier) + titleWidth + ToolbarItemWidth.breathingGap
     }
 
-    static func required(for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat) -> CGFloat {
+    static func required(
+        for tier: ToolbarFit, key: ToolbarFitKey, textWidth: (String) -> CGFloat, clockWidth: (String) -> CGFloat
+    ) -> CGFloat {
         typealias W = ToolbarItemWidth
         var total = (key.sidebarHidden ? W.leadingChrome : 0) + W.back + W.inspector + W.spacers + W.edges
         if !key.columnShown { total += searchTerm(for: tier, key: key) }
@@ -197,12 +231,8 @@ struct ToolbarFitTable: Equatable, Sendable {
         }
         if !tier.foldsFormat { total += W.format }
         if tier.showsNewButton { total += W.new + (key.hasRecord ? W.recordNewGap : 0) }
-        if key.take != .none {
-            switch key.take {
-            case .running: total += tier.showsMeter ? W.capsuleMetered : W.capsulePlain
-            case .paused: total += W.capsulePaused
-            case .none: break
-            }
+        if let take = key.take {
+            total += capsule(take, showsMeter: tier.showsMeter, textWidth: textWidth, clockWidth: clockWidth)
         } else if key.hasRecord {
             if tier.iconRecord {
                 total += W.iconRecord
@@ -221,6 +251,15 @@ struct ToolbarFitTable: Equatable, Sendable {
             }
         }
         return total.rounded(.up)
+    }
+
+    /// Each text rounded up to a whole point, as a 1x screen draws it; Retina rounds to half points and draws the capsule narrower.
+    static func capsule(
+        _ take: ToolbarFitKey.Take, showsMeter: Bool, textWidth: (String) -> CGFloat, clockWidth: (String) -> CGFloat
+    ) -> CGFloat {
+        typealias W = ToolbarItemWidth
+        let chrome = take.isPaused ? W.capsulePausedChrome : W.capsuleChrome + (showsMeter ? W.capsuleMeter : 0)
+        return take.buttonTitles.reduce(chrome + W.capsuleMargin + clockWidth(take.clock).rounded(.up)) { $0 + textWidth($1).rounded(.up) }
     }
 
     /// The search field is the first thing to give way, so + shows only while the open field and a gap fit beside it; the tiers without + take it as the icon the system collapses it to.
@@ -317,6 +356,18 @@ final class ToolbarFitModel {
         (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
     }
 
+    /// The capsule's clock face, `DS.Font.takeTimerCompact`: medium, rounded, with digits of one width.
+    nonisolated static func measureClock(_ text: String) -> CGFloat {
+        let medium = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let rounded = medium.fontDescriptor.withDesign(.rounded) ?? medium.fontDescriptor
+        let digits = rounded.addingAttributes([.featureSettings: [[
+            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector,
+        ]]])
+        let font = NSFont(descriptor: digits, size: 13) ?? medium
+        return (text as NSString).size(withAttributes: [.font: font]).width
+    }
+
     nonisolated static func measureHeading(_ text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold)]).width
     }
@@ -335,16 +386,18 @@ struct ToolbarFitProbe: View {
     var body: some View {
         let _ = BodyProbe.hit("ToolbarFitProbe", model)
         let fit = model.toolbarFit
-        let key = ToolbarFitKey.current(for: model)
-        Color.clear
-            .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .global)
-            } action: { frame in
-                if model.fitsMainWindow(frame) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) }
-            }
-            .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
-            .onReceive(LiveResize.didEnd) { _ in fit.settle() }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        TimelineView(ClockGrowthSchedule(take: model.recording)) { _ in
+            let key = ToolbarFitKey.current(for: model)
+            Color.clear
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    if model.fitsMainWindow(frame) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) }
+                }
+                .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
+                .onReceive(LiveResize.didEnd) { _ in fit.settle() }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
