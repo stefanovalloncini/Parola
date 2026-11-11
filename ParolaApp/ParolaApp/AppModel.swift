@@ -4070,6 +4070,8 @@ final class AppModel {
                     fileURL: media.fileURL, translateOverride: nil, fetchedLink: FetchedLink(link: url, media: media),
                     windowGeneration: windowGeneration
                 )
+                // The file run checkpoints the link from here on; the download's checkpoint would outlive the landing.
+                self.endRecovery(recoveryToken)
             } catch {
                 guard let self else { return }
                 self.endRecovery(recoveryToken)

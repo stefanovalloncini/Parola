@@ -638,6 +638,22 @@ extension TranscriberMockSuites {
             relaunched.cancelCurrentWork()
         }
 
+        @Test("a landed link leaves no checkpoint for the next launch to offer again")
+        func landedLinkLeavesNoCheckpoint() async throws {
+            let fixture = try makeLinkFixtureWAV()
+            defer { try? FileManager.default.removeItem(at: fixture) }
+            try await withMocksCleared([.transcriber]) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: Self.words)
+                let model = makeModel(fetcher: ScriptedLinkFetcher(fixture: fixture))
+
+                #expect(model.transcribeYouTube(urlString: Self.link) == .started)
+                await waitUntil { model.phase == .ready && model.transcript?.text.contains("own words") == true }
+                _ = try #require(try await model.fileRunLanding?.entry.value)
+
+                #expect(await waitUntil { model.recoveryCheckpointFiles.isEmpty })
+            }
+        }
+
         @Test("a link's auto-exports go to the auto-export folder under the video's title, never into its download folder")
         func autoExportWritesLinksToTheFolder() async throws {
             let fixture = try makeLinkFixtureWAV()
