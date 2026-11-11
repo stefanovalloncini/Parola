@@ -63,7 +63,7 @@ struct WhisperChunksTests {
 
         var plain = piece
         plain.heardTo = plain.end
-        #expect(WhisperChunks.kept(segments, of: plain, keepsWords: false).map(\.start) == [10, 14, 19.8, 22])
+        #expect(WhisperChunks.kept(segments, of: plain, keepsWords: false).map(\.start) == [10, 14, 19.8])
 
         let options = WhisperChunks.options(DecodingOptions(chunkingStrategy: .vad), for: piece)
         #expect(options.chunkingStrategy == ChunkingStrategy.none)
@@ -226,4 +226,15 @@ struct WhisperChunksTests {
         #expect(!WhisperChunks.opensLate([TranscriptionSegment(start: 1.2, end: 10.6, text: " Then he kissed")]))
         #expect(!WhisperChunks.opensLate([]))
     }
+
+    @Test("a piece decoded only up to its cut keeps no line it starts past the cut, over WhisperKit's padding")
+    func plainPiecesEndAtTheirCut() {
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(26.8), heardTo: Self.at(26.8))
+        let segments = [
+            TranscriptionSegment(start: 20, end: 26.8, text: " le basi del filtro custom per semplicare."),
+            TranscriptionSegment(start: 26.96, end: 28.72, text: " - Sì."),
+        ]
+        #expect(WhisperChunks.kept(segments, of: piece, keepsWords: false).map(\.text) == [" le basi del filtro custom per semplicare."])
+    }
+
 }

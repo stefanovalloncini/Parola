@@ -176,8 +176,9 @@ enum WhisperChunks {
 
     /// The piece's lines on the recording's clock, cut where the chunk was. A timed word belongs to the side of the cut
     /// its middle is on, as `seam` squares it with `opening`, the next chunk's first words; an untimed line starting just
-    /// short of the cut is the next chunk's. `keepsWords` is whether the run asked for word timings, which a piece heard
-    /// past its cut has whether or not.
+    /// short of the cut is the next chunk's. A piece decoded only up to its cut heard nothing after it, so a line it starts
+    /// there was made up over WhisperKit's padding. `keepsWords` is whether the run asked for word timings, which a piece
+    /// heard past its cut has whether or not.
     static func kept(
         _ segments: [TranscriptionSegment],
         of piece: Piece,
@@ -187,8 +188,8 @@ enum WhisperChunks {
     ) -> [TranscriptionSegment] {
         let offset = Float(piece.start) / Float(sampleRate)
         let shifted = segments.map { TranscriptionUtilities.updateSegmentTimings(segment: $0, seekTime: offset) }
-        guard piece.heardTo > piece.end else { return shifted }
         let cut = Float(piece.end) / Float(sampleRate)
+        guard piece.heardTo > piece.end else { return shifted.filter { $0.start < cut } }
         let heard = shifted.flatMap { $0.words ?? [] }
         let before = heard.prefix { ($0.start + $0.end) / 2 < cut }.count
         let mend = seam(kept: heard[..<before].map(\.word), past: heard[before...].map(\.word), opening: opening)
