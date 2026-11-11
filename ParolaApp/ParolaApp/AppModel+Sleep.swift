@@ -20,6 +20,7 @@ extension AppModel {
     func systemWillSleep(at moment: Date = Date()) {
         // A second sleep before any wake adds to what the first one did.
         var note = sleepNote ?? SleepNote()
+        endDictationTakeWithoutTyping()
         if recording?.isArming == true {
             cancelArmingTake()
         } else if let take = controlledTake, let session = recording, session.isCapturing {
@@ -33,6 +34,11 @@ extension AppModel {
             note.captionsStopped = Task { await captions.stop() }
         }
         sleepNote = note
+    }
+
+    /// A paste now could land in the lock screen, or in whatever has focus once the Mac is back, so the take being dictated ends and goes only to History.
+    func endDictationTakeWithoutTyping() {
+        dictationController.holdTake()
     }
 
     /// The Mac woke after `asleepFor` seconds. A short sleep resumes the take it paused and starts the captions again; a long one leaves the take paused with a notice and the captions off.

@@ -33,6 +33,7 @@ struct DictationHUDFace: View {
     var onCancel: (() -> Void)?
     var onDismiss: (() -> Void)?
     var onShowHistory: (() -> Void)?
+    var onCopy: (() -> Void)?
     var onDownloadAgain: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -215,6 +216,12 @@ struct DictationHUDFace: View {
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.ShowInHistory")
+            } else if let onCopy {
+                Button("Copy", action: onCopy)
+                    .buttonStyle(.plain)
+                    .font(DS.Font.caption.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .axLeaf("HUD.Button.Copy")
             }
             control
         }

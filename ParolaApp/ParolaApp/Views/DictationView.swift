@@ -27,6 +27,7 @@ struct DictationView: View {
             onCancel: cancelOffered || controller.modelDownloadProgress != nil ? onCancel : nil,
             onDismiss: onDismiss,
             onShowHistory: showInHistory,
+            onCopy: copyHeld,
             onDownloadAgain: downloadAgain
         )
         .padding(DS.Spacing.tight)
@@ -66,20 +67,26 @@ struct DictationView: View {
         }
     }
 
-    /// Offered on the clipboard face, and on a failure whose take kept its audio.
+    /// Offered on the clipboard face, on a take that ended without typing, and on a failure whose take kept its audio.
     private var showInHistory: (() -> Void)? {
         guard model.dictationHistoryIsOn, let id = controller.lastRecordID else { return nil }
         switch phase {
         case .copied: break
         case .failed:
             let history = model.dictationHistory
-            guard history.audioPending.contains(id) || history.record(id: id)?.audioFileName != nil else { return nil }
+            guard controller.heldText != nil || history.audioPending.contains(id) || history.record(id: id)?.audioFileName != nil else { return nil }
         default: return nil
         }
         return {
             model.openDictationHistory(selecting: id)
             model.bringMainWindowForward()
         }
+    }
+
+    /// A take that ended without typing and never reached History keeps its text here, so it doesn't vanish.
+    private var copyHeld: (() -> Void)? {
+        guard case .failed = phase, controller.heldText != nil, controller.lastRecordID == nil else { return nil }
+        return { controller.copyHeldText() }
     }
 
     /// The edge each style grows from, so the face scales in from it.

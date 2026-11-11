@@ -22,6 +22,8 @@ final class DictationController {
     private(set) var hudIsUp = false
     private(set) var lastOutcome: DictationOutcome?
     private(set) var lastRecordID: UUID?
+    /// The text of a take that ended without typing, kept until its HUD goes so Copy can still reach it.
+    private(set) var heldText: String?
     /// The model the failed take couldn't load; the HUD offers to download it again.
     private(set) var brokenModel: String?
     private(set) var beat: DictationBeat?
@@ -329,6 +331,20 @@ final class DictationController {
         Task { _ = await coord.giveUpOnTranscription(after: grace) }
     }
 
+    /// Ends the take being recorded without typing it. One already being transcribed is left to land as usual.
+    @discardableResult
+    func holdTake() -> Task<Void, Never>? {
+        guard let coord = coordinator else { return nil }
+        return Task { await coord.stopListeningWithoutInserting() }
+    }
+
+    /// Never a clipboard write of its own: only the HUD's Copy puts a held take there.
+    func copyHeldText() {
+        guard let text = heldText else { return }
+        appModel?.copyDictationText(text)
+        dismissFailure()
+    }
+
     /// The HUD's Cancel: the take being processed is dropped at once and nothing is pasted; queued takes keep running.
     func cancelTranscription() {
         if modelDownloadProgress != nil {
@@ -374,6 +390,10 @@ final class DictationController {
     /// News the coordinator rests on that needs no action: shown and gone without the failure sound.
     nonisolated static func isNotice(_ message: String, bundle: Bundle = .main) -> Bool {
         message == FailureText.reason(FixedFailureText.dictationModelReady, bundle: bundle)
+    }
+
+    nonisolated static func isHeldTake(_ message: String, bundle: Bundle = .main) -> Bool {
+        message == FailureText.reason(FixedFailureText.dictationHeldForLock, bundle: bundle)
     }
 
     /// Only while a dictation runs, and only for a launch that owns the keyboard: Escape anywhere cancels it.
@@ -494,8 +514,10 @@ final class DictationController {
             if previous != .idle, let next = DictationBeat(lastOutcome) { showBeat(next) } else { hideHUD() }
             lastOutcome = nil
             lastRecordID = nil
+            heldText = nil
         case .listening:
             brokenModel = nil
+            heldText = nil
             if previous != .listening { playSound(.start) }
             watchEscape()
             showHUD()
@@ -507,7 +529,7 @@ final class DictationController {
             stopLevelStream()
         case .failed(let message):
             let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) || Self.isNotice(message)
-            if !onClipboard { playSound(.failure) }
+            if !onClipboard, !Self.isHeldTake(message) { playSound(.failure) }
             watchEscape()
             showHUD()
             stopLevelStream()
@@ -548,6 +570,7 @@ final class DictationController {
     func takeFinished(_ report: DictationTakeReport) {
         lastOutcome = report.outcome
         lastRecordID = appModel?.recordDictationTake(report)
+        if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
 
     private func showBeat(_ next: DictationBeat) {

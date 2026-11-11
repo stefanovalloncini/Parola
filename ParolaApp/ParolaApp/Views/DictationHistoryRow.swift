@@ -53,7 +53,7 @@ struct DictationHistoryRow: View {
     private var lineTwo: (text: String, isNote: Bool) {
         if record.hasText { return (record.finalText, false) }
         if record.outcome == .empty { return (String(localized: "Nothing heard"), true) }
-        return (record.outcome.reason ?? String(localized: "Nothing heard"), true)
+        return (record.outcome.reason.map { FailureText.reason($0) } ?? String(localized: "Nothing heard"), true)
     }
 
     var body: some View {
@@ -100,7 +100,7 @@ struct DictationHistoryRow: View {
                 .layoutPriority(1)
             if let title = record.outcome.chipTitle, let tokens = record.outcome.chipTokens {
                 chip(title, tokens: tokens)
-                    .help(record.outcome.reason ?? "")
+                    .help(record.outcome.reason.map { FailureText.reason($0) } ?? "")
             }
             Spacer(minLength: 0)
         }

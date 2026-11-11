@@ -941,6 +941,88 @@ struct AppModelDictationTests {
         #expect(stored.map(\.finalText) == ["said before quitting"], "the record is on disk before the app quits")
         model.abortDictation()
     }
+
+    @Test(
+        "a sleep, a screen lock or another user taking the Mac ends a listening take into History without typing it",
+        arguments: [NSWorkspace.willSleepNotification, SystemSleepObserver.screenLocked, NSWorkspace.sessionDidResignActiveNotification]
+    )
+    func lockEndsTheTakeWithoutTyping(_ event: Notification.Name) async {
+        let model = makeModel()
+        let pasted = CapturedInsertionStore()
+        var recordersMade = 0
+        model.dictationController.recorderFactory = { _ in
+            recordersMade += 1
+            return SaysRecorder(text: "said before the lock")
+        }
+        model.dictationController.inserterFactory = { CapturingTextInserter(store: pasted) }
+        let workspace = NotificationCenter()
+        let locks = NotificationCenter()
+        let observer = SystemSleepObserver()
+        observer.bind(model, to: workspace, locks: locks)
+        let center = event == SystemSleepObserver.screenLocked ? locks : workspace
+        model.dictationEnabled = true
+
+        await model.dictationController.holdTake()?.value
+        #expect(model.dictationState == .idle, "with no take under way there is nothing to end")
+
+        model.dictationController.simulatePress()
+        #expect(await waitUntil { model.dictationState == .listening })
+        center.post(name: event, object: nil)
+
+        #expect(await waitUntil { model.dictationHistory.records.count == 1 })
+        let record = model.dictationHistory.records.first
+        #expect(record?.finalText == "said before the lock")
+        #expect(record?.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock))
+        #expect(await waitUntil { model.dictationState == .failed(FailureText.reason(FixedFailureText.dictationHeldForLock)) })
+        #expect(pasted.all().isEmpty)
+
+        await model.systemDidWake(asleepFor: 1)
+        #expect(model.dictationState != .listening)
+        #expect(recordersMade == 1, "waking starts no take")
+        #expect(pasted.all().isEmpty)
+        model.abortDictation()
+    }
+
+    @Test("a take already being transcribed when the screen locks still types")
+    func lockLeavesATranscribingTakeAlone() async {
+        let (model, recorders, pasted) = await modelHoldingAFinal()
+
+        await model.dictationController.holdTake()?.value
+        #expect(await waitUntil {
+            for recorder in recorders.made { await recorder.release() }
+            return await recorders.made.first?.returned == true
+        })
+
+        #expect(await waitUntil { pasted.all() == ["spoken words"] })
+        #expect(await waitUntil { model.dictationHistory.records.first?.outcome == .inserted })
+        model.abortDictation()
+    }
+
+    @Test("with History off, a take the lock ended keeps its text for the HUD's Copy")
+    func heldTakeWithoutHistoryKeepsItsText() async {
+        let model = makeModel()
+        model.dictationHistoryEnabled = false
+        let pasted = CapturedInsertionStore()
+        model.dictationController.recorderFactory = { _ in SaysRecorder(text: "said before the lock") }
+        model.dictationController.inserterFactory = { CapturingTextInserter(store: pasted) }
+        model.dictationEnabled = true
+        model.dictationController.simulatePress()
+        #expect(await waitUntil { model.dictationState == .listening })
+
+        model.endDictationTakeWithoutTyping()
+
+        #expect(await waitUntil { model.dictationController.heldText == "said before the lock" })
+        #expect(model.dictationController.lastRecordID == nil)
+        #expect(model.dictationHistory.records.isEmpty)
+        #expect(pasted.all().isEmpty)
+        model.abortDictation()
+    }
+}
+
+private struct SaysRecorder: DictationRecorder {
+    let text: String
+    func start() async throws {}
+    func stopAndTranscribe() async throws -> String { text }
 }
 
 private struct IntentStubRecorder: DictationRecorder {

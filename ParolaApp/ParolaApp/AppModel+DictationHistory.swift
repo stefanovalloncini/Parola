@@ -106,11 +106,15 @@ extension AppModel {
             .filter { !$0.isEmpty }
         guard !texts.isEmpty else { return nil }
         let text = texts.joined(separator: "\n\n")
+        copyDictationText(text)
+        return text
+    }
+
+    func copyDictationText(_ text: String) {
         let pasteboard = dictationPasteboard
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         announce(String(localized: "Copied"), priority: .low)
-        return text
     }
 
     func deleteDictations(_ ids: Set<UUID>) {

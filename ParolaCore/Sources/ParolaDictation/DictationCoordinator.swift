@@ -51,6 +51,8 @@ public actor DictationCoordinator {
     private var releaseDuringStart = false
     private var releaseDuringStartAt: Date?
     private var stopRequestedDuringStart = false
+    /// The next take to finish keeps its text out of the focused field: the Mac is locking or going to sleep.
+    private var holdsNextTake = false
 
     /// Set before the teardown awaits: an event that enters `handle` while stop/abort is
     /// suspended would otherwise pass the state guard, bump the generation itself, and
@@ -64,6 +66,7 @@ public actor DictationCoordinator {
         /// Why the take ended by itself, when it did; its line shows once what was heard has landed.
         var endedBecause: String?
         var pressToInsert: OSSignpostIntervalState?
+        var holdsText = false
     }
 
     /// The reason the take being finished now ended by itself.
@@ -326,6 +329,19 @@ public actor DictationCoordinator {
         }
     }
 
+    /// Ends the take being recorded as ``stopListening()`` does, but its text is only reported, never inserted. Takes already being processed are left alone.
+    public func stopListeningWithoutInserting() async {
+        guard !shutDown else { return }
+        if startInFlight {
+            stopRequestedDuringStart = true
+            holdsNextTake = true
+            return
+        }
+        guard isListening else { return }
+        holdsNextTake = true
+        await finishListening()
+    }
+
     /// Gives up on the take being processed now, the oldest one: its late text is never inserted and queued takes still run.
     /// Returns false when none is running.
     @discardableResult
@@ -499,6 +515,7 @@ public actor DictationCoordinator {
         startWaitsForModel = false
         releaseDuringStart = false
         stopRequestedDuringStart = false
+        holdsNextTake = false
         let configuration = await configurationProvider?()
         await recorder.whenTakeEnds { [weak self] reason in
             Task { await self?.takeEndedByItself(reason, generation: myGeneration) }
@@ -608,10 +625,13 @@ public actor DictationCoordinator {
         let (settled, settle) = AsyncStream<Void>.makeStream()
         let previous = lastSettled
         lastSettled = settled
-        jobs[id] = Job(settle: settle, endedBecause: endedBecause, pressToInsert: pressToInsert)
+        let holdsText = holdsNextTake
+        holdsNextTake = false
+        jobs[id] = Job(settle: settle, endedBecause: endedBecause, pressToInsert: pressToInsert, holdsText: holdsText)
         pressToInsert = nil
         endedBecause = nil
-        let binding = Task { await bindTake(configuration) }
+        // A held take didn't end at the user's hand, so whatever has focus now isn't where it was going.
+        let binding = Task { await bindTake(configuration, readsTarget: !holdsText) }
         let startedAt = ContinuousClock.now
         let endedAt = Date()
         let captured = captureBegan.map { $0.duration(to: startedAt) } ?? .zero
@@ -649,12 +669,12 @@ public actor DictationCoordinator {
         await finishEnding(token)
     }
 
-    private func bindTake(_ configuration: DictationPipelineConfiguration?) async -> DictationTakeBinding {
+    private func bindTake(_ configuration: DictationPipelineConfiguration?, readsTarget: Bool) async -> DictationTakeBinding {
         guard let configuration else { return DictationTakeBinding(postProcessor: postProcessor, inserter: inserter) }
         guard let bind = configuration.bind else {
             return DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter)
         }
-        let target = await targetProvider?(configuration)
+        let target = readsTarget ? await targetProvider?(configuration) : nil
         var binding = bind(target)
         binding.target = target
         return binding
@@ -676,7 +696,7 @@ public actor DictationCoordinator {
         let raw = await finalizing.result
         Self.signposter.endInterval("finalize", finalize)
         if let previous { for await _ in previous {} }
-        guard jobs[id] != nil else { return }
+        guard let holdsText = jobs[id]?.holdsText else { return }
         let bound = await binding.value
         var rawText = ""
         var finalText = ""
@@ -687,7 +707,9 @@ public actor DictationCoordinator {
             if !rawText.isEmpty, jobs[id] != nil {
                 let processed = await bound.postProcessor.process(rawText)
                 finalText = processed.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !finalText.isEmpty, jobs[id] != nil {
+                if !finalText.isEmpty, holdsText {
+                    outcome = .notInserted(reason: FixedFailureText.dictationHeldForLock)
+                } else if !finalText.isEmpty, jobs[id] != nil {
                     let insert = Self.signposter.beginInterval("insert")
                     defer { Self.signposter.endInterval("insert", insert) }
                     do {
@@ -715,6 +737,9 @@ public actor DictationCoordinator {
         // A take that ended by itself says so once what it heard landed; one that landed nothing already rests on its failure.
         if details?.endedEarly == true, job.endedBecause == nil, outcome == .inserted {
             resting = .failed(FixedFailureText.dictationStoppedInserted)
+        }
+        if outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) {
+            resting = .failed(FixedFailureText.dictationHeldForLock)
         }
         if let reason = job.endedBecause {
             let micGone = reason == FixedFailureText.microphoneStoppedSending

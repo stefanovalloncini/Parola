@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Dictation stopped when your Mac locked or went to sleep. Parola didn't type anything.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dettatura si è fermata quando il Mac si è bloccato o è andato in stop. Parola non ha scritto niente."
+          }
+        }
+      }
+    },
     "The full transcript comes when you stop.": {
       "extractionState": "manual",
       "localizations": {
