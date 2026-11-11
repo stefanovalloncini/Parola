@@ -201,6 +201,56 @@ struct FavoriteSegmentsTests {
         #expect(model.favoriteSegmentIDs == [firstHalfID])
     }
 
+    @Test("a star is its own undo step, and undo and redo reach the entry on disk")
+    func favoriteUndoRedo() async throws {
+        let (model, id) = try await loadedModel()
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+
+        model.toggleSegmentFavorite(1)
+        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(undo.canUndo)
+
+        undo.undo()
+        for _ in 0..<200 where model.isSegmentFavorite(1) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let afterUndo = try await model.library.load(id).entry.favoriteSegments
+        #expect(afterUndo.isEmpty)
+
+        undo.redo()
+        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let afterRedo = try await model.library.load(id).entry.favoriteSegments
+        #expect(afterRedo == [1])
+    }
+
+    @Test("opening an entry drops stars on ids no segment has and keeps the rest")
+    func openingPrunesOrphanFavorites() async throws {
+        let model = makeModel()
+        let seedStore = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let seeded = try await seedStore.add(
+            transcript: threeSegmentTranscript(), audioSource: nil, category: .transcription
+        )
+        try await seedStore.setFavoriteSegments([1, 7], for: seeded.id)
+
+        model.loadEntry(seeded.id)
+        var stored = try await model.library.load(seeded.id).entry.favoriteSegments
+        for _ in 0..<300 where stored != [1] {
+            try await Task.sleep(for: .milliseconds(10))
+            stored = try await model.library.load(seeded.id).entry.favoriteSegments
+        }
+        #expect(stored == [1])
+        for _ in 0..<200 where model.favoriteSegmentIDs != [1] {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.favoriteSegmentIDs == [1])
+    }
+
     @Test("undo restores the favorite to the original id and redo puts it back on the first half")
     func splitUndoRedoCarriesFavorites() async throws {
         let (model, _) = try await loadedModel(splittableTranscript())

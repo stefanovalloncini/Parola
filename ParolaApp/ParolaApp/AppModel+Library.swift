@@ -540,12 +540,20 @@ extension AppModel {
     }
 
     func toggleSegmentFavorite(_ id: Int) {
-        guard selectedEntryID != nil else { return }
-        let makeFavorite = !isSegmentFavorite(id)
+        guard let entryID = selectedEntryID else { return }
+        applySegmentFavorite(!isSegmentFavorite(id), segmentID: id, entryID: entryID)
+    }
+
+    private func applySegmentFavorite(_ isFavorite: Bool, segmentID id: Int, entryID: LibraryEntry.ID) {
+        let actionName = isFavorite ? String(localized: "Favorite Segment") : String(localized: "Unfavorite Segment")
+        registerUndoStep(actionName: actionName) { model in
+            guard model.selectedEntryID == entryID else { return }
+            model.applySegmentFavorite(!isFavorite, segmentID: id, entryID: entryID)
+        }
         Task { [weak self] in
             guard let self else { return }
             do {
-                try await setSegmentFavorite(id, isFavorite: makeFavorite)
+                try await setSegmentFavorite(id, isFavorite: isFavorite)
             } catch {
                 nonFatalWarning = FailureText.message(for: error)
             }
@@ -768,6 +776,7 @@ extension AppModel {
                     revealInTranscript(hit, at: hitPosition)
                 }
                 let opened = transcript ?? loaded.document.transcript
+                await pruneFavoritesWithoutSegments(of: loaded.entry, in: loaded.document.transcript)
                 let openedAt = Date()
                 if (try? await library.markOpened(id: id, at: openedAt)) != nil {
                     patchLibraryEntry(id: id) { $0.lastOpenedAt = openedAt }
@@ -780,6 +789,17 @@ extension AppModel {
                 throw error
             }
         }
+    }
+
+    /// Stars an older build left on segment ids the transcript no longer has; a transcript with no segments keeps them all.
+    private func pruneFavoritesWithoutSegments(of entry: LibraryEntry, in transcript: Transcript) async {
+        let ids = Set(transcript.segments.map(\.id))
+        let orphans = entry.favoriteSegments.subtracting(ids)
+        guard !ids.isEmpty, !orphans.isEmpty else { return }
+        for orphan in orphans {
+            guard (try? await library.setSegmentFavorite(false, segmentID: orphan, for: entry.id)) != nil else { return }
+        }
+        patchLibraryEntry(id: entry.id) { $0.favoriteSegments.removeAll { orphans.contains($0) } }
     }
 
     /// The Library page with every entry on it; it only shows with nothing loaded, so the transcript has to go.
