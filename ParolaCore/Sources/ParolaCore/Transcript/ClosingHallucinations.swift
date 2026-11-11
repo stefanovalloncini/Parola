@@ -48,6 +48,7 @@ enum ClosingHallucinations {
     static let continuationTolerance = 0.05
 
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
+    /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`).
     static func droppedStockLines(from segments: [TranscriptSegment], probe: SegmentEnergyProbe) -> [TranscriptSegment] {
         guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }),
               let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies()) else { return segments }
@@ -56,6 +57,10 @@ enum ClosingHallucinations {
         for (position, index) in order.enumerated() {
             let segment = segments[index]
             guard stockLines.contains(SilentRepetitions.normalized(segment.text)) else { continue }
+            if segment.end <= segment.start {
+                stock.insert(index)
+                continue
+            }
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
             if let next, abs(next.start - segment.end) <= continuationTolerance { continue }
             let end = min(PaddedSegmentSpan.clamped(segment).end, next?.start ?? .infinity)

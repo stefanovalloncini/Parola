@@ -262,6 +262,33 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.rest(of: piece, after: closed, in: quiet, options: options) == nil)
     }
 
+    /// AMI ES2004d 26:55 and IS1009c 11:31: the alignment hears no word of the made-up line and places the real one.
+    @Test("a sign-off from a greedy window that its decode with word timings loses there gets no duration")
+    func signOffsTheAlignmentPlacesNowhere() {
+        let options = DecodingOptions(temperature: 0)
+        let line = { (start: Float, end: Float, text: String, temperature: Float) in
+            TranscriptionSegment(start: start, end: end, text: text, temperature: temperature)
+        }
+        let lines = [
+            line(11.5, 14.3, " That's today's", 0),
+            line(14.3, 17.2, " Thank you.", 0),
+            line(17.2, 19.9, " kick off meeting.", 0),
+            line(20.0, 21.1, " Thank you.", 0),
+            line(22.0, 23.0, " Grazie.", 0.6),
+        ]
+        let timed = [
+            line(12.0, 14.2, " That's today's", 0),
+            line(17.8, 19.9, " kick off meeting.", 0),
+            line(20.6, 20.9, " Thank you.", 0),
+            line(16.0, 16.5, " Grazie.", 0),
+        ]
+        let placed = WhisperChunks.placingSignOffs(lines, from: timed, options: options)
+        #expect(placed.map(\.start) == [11.5, 14.3, 17.2, 20.0, 22.0])
+        #expect(placed.map(\.end) == [14.3, 14.3, 19.9, 21.1, 23.0])
+        #expect(placed.map(\.text) == lines.map(\.text))
+        #expect(WhisperChunks.placingSignOffs(lines, from: timed + [line(14.6, 15.0, " Thank you.", 0)], options: options)[1].end == 17.2)
+    }
+
     /// Answers each piece's audio, told apart by its length, from a script keyed by length and whether it asks for word timings.
     private final class ScriptedKit: WhisperKit {
         let script = OSAllocatedUnfairLock<[String: [TranscriptionSegment]]>(initialState: [:])
@@ -316,4 +343,49 @@ struct WhisperChunksTests {
         #expect(kit.asked.withLock { $0 }.count == 3)
     }
 
+    @Test("only a greedy window that wrote a sign-off is decoded again with word timings, from where that window starts")
+    func signOffWindowsAreDecodedAgain() async throws {
+        let kit = try await Self.scriptedKit()
+        let opening = WhisperChunks.Piece(start: 0, end: Self.at(26.8), heardTo: Self.at(26.8))
+        let signing = WhisperChunks.Piece(start: Self.at(26.8), end: Self.at(36.8), heardTo: Self.at(36.8))
+        let plain = WhisperChunks.Piece(start: Self.at(36.8), end: Self.at(46.6), heardTo: Self.at(46.6))
+        let pieces = [opening, signing, plain]
+        let samples = Self.voice(46.6)
+        let opened = opening.heardTo - opening.start, signed = signing.heardTo - signing.start
+        let spoken = plain.heardTo - plain.start, second = spoken - Self.at(5)
+        kit.script.withLock {
+            $0[ScriptedKit.key(opened, words: false)] = [
+                TranscriptionSegment(start: 0, end: 3, text: " Grazie a tutti.", temperature: 0.6),
+            ]
+            $0[ScriptedKit.key(signed, words: false)] = [
+                TranscriptionSegment(start: 0, end: 1, text: " Esatto.", temperature: 0),
+                TranscriptionSegment(start: 1, end: 4, text: " Grazie.", temperature: 0),
+                TranscriptionSegment(start: 4, end: 8.6, text: " Imposiamo articoli.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(signed, words: true)] = [
+                TranscriptionSegment(start: 0.4, end: 0.9, text: " Esatto.", temperature: 0),
+                TranscriptionSegment(start: 3.6, end: 4.6, text: " Imposiamo articoli.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(spoken, words: false)] = [
+                TranscriptionSegment(start: 0, end: 5, text: " No, questo qua.", temperature: 0),
+                TranscriptionSegment(seek: Self.at(5), start: 6, end: 8, text: " Thank you.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(second, words: true)] = [
+                TranscriptionSegment(start: 1.2, end: 1.6, text: " Thank you.", temperature: 0),
+            ]
+        }
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let results = await WhisperChunks.decode(pieces, of: samples, options: options, kit: kit)
+        await WhisperChunks.placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit)
+
+        #expect(try results[0].get().flatMap(\.segments).map(\.end) == [3])
+        let placed = try results[1].get().flatMap(\.segments)
+        #expect(placed.map(\.start) == [0, 1, 4])
+        #expect(placed.map(\.end) == [1, 1, 8.6])
+        let later = try results[2].get().flatMap(\.segments)
+        #expect(later.map(\.start) == [0, 6])
+        #expect(later.map(\.end) == [5, 8])
+        let asked = kit.asked.withLock { $0 }
+        #expect(Set(asked.filter { $0.hasSuffix("w") }) == [ScriptedKit.key(signed, words: true), ScriptedKit.key(second, words: true)])
+    }
 }

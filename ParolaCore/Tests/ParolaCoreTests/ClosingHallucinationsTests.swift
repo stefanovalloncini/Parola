@@ -76,6 +76,19 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: probe).map(\.id) == [0, 2, 4, 5, 6, 7, 8])
     }
 
+    /// AMI ES2004d 26:55, a "Thank you." running into the next line that the alignment heard no word of.
+    @Test("a sign-off with no duration goes wherever it sits, even running into the next line over sound")
+    func dropsSignOffsNoWordOfWhichWasHeard() {
+        let segments = [
+            TranscriptSegment(id: 0, start: 1612.8, end: 1615.5, text: "That's today's"),
+            TranscriptSegment(id: 1, start: 1615.5, end: 1615.5, text: "Thank you."),
+            TranscriptSegment(id: 2, start: 1615.5, end: 1621.0, text: "kick off meeting."),
+            TranscriptSegment(id: 3, start: 1621.0, end: 1622.0, text: "Thank you."),
+            TranscriptSegment(id: 4, start: 1622.0, end: 1622.0, text: "kick"),
+        ]
+        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: Room(levels: [])).map(\.id) == [0, 2, 3, 4])
+    }
+
     @Test("a closing line someone said is kept")
     func keepsARealClosingLine() {
         let spoken = speech + [TranscriptSegment(id: 2, start: 11, end: 12.5, text: "Grazie a tutti.")]

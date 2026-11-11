@@ -285,6 +285,25 @@ enum WhisperChunks {
         ClosingHallucinations.stockLines.contains(SilentRepetitions.normalized(segment.text))
     }
 
+    /// WhisperKit drops a line whose words its alignment places nowhere, but only in a run that asks for word timings;
+    /// any other run keeps it on the span of the timestamps around it, which is how AMI ES2004d kept three "Thank you."s
+    /// made up over silence, each running into the next line. A greedy decode gives the same tokens again, so a sign-off
+    /// from a greedy window that `timed`, the window decoded again with word timings, doesn't write over the same stretch
+    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said.
+    static func placingSignOffs(_ segments: [TranscriptionSegment], from timed: [TranscriptionSegment], options: DecodingOptions)
+        -> [TranscriptionSegment] {
+        let heard = timed.filter(isSignOff)
+        return segments.map { segment in
+            let key = SilentRepetitions.normalized(segment.text)
+            guard isSignOff(segment), segment.temperature <= options.temperature, !heard.contains(where: {
+                SilentRepetitions.normalized($0.text) == key && $0.end >= segment.start && $0.start <= segment.end
+            }) else { return segment }
+            var unplaced = segment
+            unplaced.end = segment.start
+            return unplaced
+        }
+    }
+
     /// WhisperKit's VAD chunking as `chunks` moves it, with each chunk cut in a noisy pause decoded as `pieces` says. Nil
     /// when WhisperKit's own run of a recording too short to chunk returns nothing.
     static func transcribe(
@@ -311,6 +330,9 @@ enum WhisperChunks {
             }
         }
         let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
+        if !options.wordTimestamps {
+            await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit)
+        }
         var outcomes: [TranscriptionResult] = []
         for (index, (piece, result)) in zip(pieces, results).enumerated() {
             let opening = index + 1 < results.count ? Self.opening(of: results[index + 1]) : []
@@ -344,6 +366,48 @@ enum WhisperChunks {
         ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks a retry closed on a sign-off", [.count: .int(rests.count)])
         let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
         return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
+    }
+
+    /// Each window a piece decoded without word timings wrote a sign-off in is decoded again with them, from where that
+    /// window started to the piece's cut, so its first window is the one the sign-off came from, for `placingSignOffs`.
+    static func placeSignOffs(
+        of pieces: [Piece],
+        results: [Result<[TranscriptionResult], any Error>],
+        in samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit
+    ) async {
+        let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
+            guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
+            let signing = decoded.flatMap(\.segments).filter { isSignOff($0) && $0.temperature <= options.temperature }
+            return Set(signing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
+                .map { (index, $0) }
+        }
+        guard !windows.isEmpty, !Task.isCancelled else { return }
+        var timed = options
+        timed.wordTimestamps = true
+        let heard = await decode(windows.map { window in
+            let piece = pieces[window.index]
+            return Piece(start: piece.start + window.seek, end: piece.end, heardTo: piece.end)
+        }, of: samples, options: timed, kit: kit)
+        var lines: [Int: [TranscriptionSegment]] = [:]
+        for (window, result) in zip(windows, heard) {
+            guard case .success(let decoded) = result else { continue }
+            let seconds = Float(window.seek) / Float(WhisperKit.sampleRate)
+            lines[window.index, default: []] += decoded.flatMap(\.segments).map { segment in
+                var shifted = segment
+                shifted.start += seconds
+                shifted.end += seconds
+                return shifted
+            }
+        }
+        for (index, timedLines) in lines {
+            guard case .success(let decoded) = results[index] else { continue }
+            for outcome in decoded {
+                outcome.segments = placingSignOffs(outcome.segments, from: timedLines, options: options)
+            }
+        }
+        ParolaLog.info(.engineWhisperKit, "decoded windows with sign-offs again for their words", [.count: .int(windows.count)])
     }
 
     /// The first words a chunk's decode wrote, as many as `seam` reads.
