@@ -377,6 +377,44 @@ extension TranscriberMockSuites {
             #expect(recoveryFileGone, "the checkpoint goes once the restored take is in the library")
         }
 
+        @Test("Open Recording transcribes a recovered take that heard no words, unless it was set to save audio alone", arguments: [false, true])
+        func openRecordingTranscribesUnlessAudioOnly(savesAudioOnly: Bool) async throws {
+            try await withMocksCleared(.transcriber) {
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 0.3, text: "words after the crash")]
+                ))
+                let lib = makeTempLibraryURL("recovery-open")
+                let wav = try makeSilentWAV(label: "recovered")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                try writeCheckpoint(
+                    RecoveryCheckpoint(
+                        kind: .recording, startedAt: Date(), modelName: "m", audioURL: wav,
+                        savesAudioOnly: savesAudioOnly ? true : nil
+                    ),
+                    libraryURL: lib
+                )
+                let model = makeModel(libraryURL: lib)
+
+                model.acceptPendingRecovery()
+
+                let saved = await waitUntil { model.selectedEntryID != nil && !self.recoveryFileExists(model) }
+                #expect(saved)
+                let entryID = try #require(model.selectedEntryID)
+                if savesAudioOnly {
+                    await settle()
+                    #expect(model.transcriptIsUntranscribed)
+                    #expect(model.retranscribeRequest == nil)
+                } else {
+                    let transcribed = await waitUntil {
+                        model.transcript?.text.contains("after the crash") == true && model.retranscribeRequest == nil
+                    }
+                    #expect(transcribed)
+                    let stored = try await model.library.load(entryID).document.transcript
+                    #expect(stored.segments.map(\.text) == ["words after the crash"])
+                }
+            }
+        }
+
         /// The probe is the same await window loadEntry has, and a page opened inside it is the user's last word.
         @Test("a page opened while a recovered take is probed keeps the window")
         func acceptRestoreLeavesAPageOpenedDuringTheProbe() async throws {

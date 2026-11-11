@@ -759,6 +759,14 @@ extension AppModel {
         phase = .ready
         // A page opened while the take was probed is the later word, as in loadEntry.
         if route == pageAtStart { route = .transcript }
+        var transcribeWhenSaved: (@MainActor (LibraryEntry) -> Void)?
+        // Like an entry already saved (openRecoveredEntry): a take with no words yet is transcribed, unless it was set to save its audio alone.
+        if checkpoint.segments.isEmpty, audioURL != nil, checkpoint.savesAudioOnly != true {
+            transcribeWhenSaved = { [weak self] entry in
+                guard let self, self.selectedEntryID == entry.id, self.transcriptIsUntranscribed else { return }
+                self.transcribeLoadedEntry()
+            }
+        }
         saveTake(
             restored,
             audio: audioURL,
@@ -767,7 +775,8 @@ extension AppModel {
             category: checkpoint.category ?? .transcription,
             landingAs: .recording,
             recovery: generation,
-            annotations: checkpoint.annotations
+            annotations: checkpoint.annotations,
+            onSaved: transcribeWhenSaved
         )
     }
 
