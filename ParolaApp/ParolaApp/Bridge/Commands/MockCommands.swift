@@ -433,6 +433,58 @@ extension ParolaAutomationServer {
                     return .object(["queued": .bool(true)])
                 }
             ),
+
+            AutomationCommand(
+                name: "queueInputFiles",
+                area: .test,
+                summary: "Queues an open-panel response for the next file choice, such as Burn Subtitles' video. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "paths", kind: .stringArray, required: true, summary: "Absolute paths the panel returns"),
+                ],
+                handler: { args, ctx in
+                    guard let picker = ctx.model.filePicker as? TestFilePicker else {
+                        throw AutomationError.precondition("file picker is not a TestFilePicker")
+                    }
+                    let urls = try args.stringArray("paths").map { URL(fileURLWithPath: $0) }
+                    await picker.queueInputResponse(urls)
+                    return .object(["queued": .int(urls.count)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "burnSubtitles",
+                area: .test,
+                summary: "Test mode: burns the open transcript into a video as the Burn sheet's Choose Video… does, with the video and output queued on the panels. Replies {started}; getState.burn follows the job.",
+                kind: .mutating,
+                args: [
+                    .init(name: "video", kind: .string(), required: true, summary: "Absolute path of the source video"),
+                    .init(name: "output", kind: .string(), required: true, summary: "Absolute path of the captioned copy"),
+                ],
+                handler: { args, ctx in
+                    guard let picker = ctx.model.filePicker as? TestFilePicker else {
+                        throw AutomationError.precondition("file picker is not a TestFilePicker")
+                    }
+                    guard ctx.model.transcript != nil, !ctx.model.burnIsRunning else {
+                        throw AutomationError.precondition("no transcript open, or a burn is already running")
+                    }
+                    await picker.queueInputResponse([URL(fileURLWithPath: try args.string("video"))])
+                    await picker.queueSaveResponse(URL(fileURLWithPath: try args.string("output")))
+                    ctx.model.burnSubtitlesIntoVideo()
+                    return .object(["started": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "cancelBurn",
+                area: .test,
+                summary: "Test mode: the burn strip's Cancel. Replies {burn}.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    ctx.model.cancelBurn()
+                    return .object(["burn": ParolaAutomationServer.burnState(ctx.model.burnJob)])
+                }
+            ),
         ]
     }
 }
