@@ -8314,17 +8314,6 @@
         }
       }
     },
-    "Delete prompt": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina prompt"
-          }
-        }
-      }
-    },
     "Delete the earlier download of %@?": {
       "extractionState": "manual",
       "localizations": {
@@ -8681,17 +8670,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattivati"
-          }
-        }
-      }
-    },
-    "Disabled first": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima i disattivati"
           }
         }
       }
@@ -9183,17 +9161,6 @@
         }
       }
     },
-    "Enabled first": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prima gli attivi"
-          }
-        }
-      }
-    },
     "End +1 frame": {
       "extractionState": "manual",
       "localizations": {
@@ -9377,17 +9344,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esempio: gmail.com"
-          }
-        }
-      }
-    },
-    "Exit Presenter": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esci dalla presentazione"
           }
         }
       }
@@ -11891,17 +11847,6 @@
       }
     },
     "Largest First": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dal più grande"
-          }
-        }
-      }
-    },
-    "Largest first": {
       "extractionState": "manual",
       "localizations": {
         "it": {
@@ -14940,17 +14885,6 @@
         }
       }
     },
-    "Original order": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordine originale"
-          }
-        }
-      }
-    },
     "Other files on disk": {
       "extractionState": "manual",
       "localizations": {
@@ -17199,17 +17133,6 @@
         }
       }
     },
-    "Remove translation": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rimuovi traduzione"
-          }
-        }
-      }
-    },
     "Remove yt-dlp and Deno?": {
       "extractionState": "manual",
       "localizations": {
@@ -19349,17 +19272,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Più piccolo"
-          }
-        }
-      }
-    },
-    "Smallest first": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dal più piccolo"
           }
         }
       }
@@ -22884,17 +22796,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traduci in inglese di default"
-          }
-        }
-      }
-    },
-    "Translate to…": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduci in…"
           }
         }
       }
@@ -27303,17 +27204,6 @@
         }
       }
     },
-    "Your prompts": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I tuoi prompt"
-          }
-        }
-      }
-    },
     "Remove hesitations": {
       "extractionState": "manual",
       "localizations": {
@@ -30368,6 +30258,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "Smallest First": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dal più piccolo"
+          }
+        }
+      }
+    },
+    "Original Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine originale"
+          }
+        }
+      }
+    },
+    "Enabled First": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima gli attivi"
+          }
+        }
+      }
+    },
+    "Disabled First": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima i disattivati"
+          }
+        }
+      }
+    },
+    "Your Prompts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi prompt"
+          }
+        }
+      }
+    },
+    "Delete Prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina prompt"
+          }
+        }
+      }
+    },
+    "Exit Presenter Mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esci dalla modalità presentazione"
+          }
+        }
+      }
+    },
+    "Generate AI Title and Summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genera titolo e riassunto con l'AI"
+          }
+        }
+      }
+    },
+    "Remove Speaker from All Segments": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi lo speaker da tutti i segmenti"
+          }
+        }
+      }
+    },
+    "It runs in Activity, with %@ and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene eseguita in Attività, con %@ e le tue Impostazioni attuali. La trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note, traduzione, chat e assegnazioni degli speaker vengono rimossi."
           }
         }
       }

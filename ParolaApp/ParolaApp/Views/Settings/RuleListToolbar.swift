@@ -5,11 +5,11 @@ enum RuleListSort: CaseIterable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .original: return "Original order"
+        case .original: return "Original Order"
         case .ascending: return "A→Z"
         case .descending: return "Z→A"
-        case .enabledFirst: return "Enabled first"
-        case .disabledFirst: return "Disabled first"
+        case .enabledFirst: return "Enabled First"
+        case .disabledFirst: return "Disabled First"
         }
     }
 }

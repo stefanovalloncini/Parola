@@ -36,8 +36,8 @@ struct ModelsSettingsPane: View {
         var label: String {
             switch self {
             case .recommended: return "Recommended"
-            case .smallest: return "Smallest first"
-            case .largest: return "Largest first"
+            case .smallest: return "Smallest First"
+            case .largest: return "Largest First"
             case .nameAscending: return "Name A→Z"
             case .nameDescending: return "Name Z→A"
             }

@@ -111,7 +111,7 @@ struct SegmentCard: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
         .accessibilityElement(children: .contain)
         .accessibilityActions { segmentAccessibilityActions }
-        .contextMenu { segmentMenu }
+        .contextMenu { segmentMenu.menuIcons() }
         .draggable(draggablePayload)
         .onHover { hovering = $0 }
         .onChange(of: pendingEdit, initial: true) { _, pending in
@@ -314,9 +314,8 @@ struct SegmentCard: View {
         .accessibilityLabel(help)
     }
 
-    @ViewBuilder
     private var timestampButton: some View {
-        let stamp = Button {
+        Button {
             playback.play(from: segment)
         } label: {
             Text(Timecode.format(segment.start))
@@ -326,12 +325,6 @@ struct SegmentCard: View {
         .buttonStyle(.plain)
         .help("Play from here")
         .axLeaf("Card.Button.SeekTimestamp")
-        if isEditable {
-            // A speakerless segment renders no chip, so the timestamp carries the assign menu too.
-            stamp.contextMenu { assignSegmentMenu }
-        } else {
-            stamp
-        }
     }
 
     @ViewBuilder
@@ -360,11 +353,14 @@ struct SegmentCard: View {
                 .environment(model)
             }
             .contextMenu {
-                Button("Rename \(label)…") {
-                    draftSpeakerName = label
-                    renamingSpeaker = true
+                Group {
+                    Button("Rename \(label)…", systemImage: "pencil") {
+                        draftSpeakerName = label
+                        renamingSpeaker = true
+                    }
+                    assignSegmentMenu
                 }
-                assignSegmentMenu
+                .menuIcons()
             }
             .axLeaf("Card.Button.Speaker")
         } else {
@@ -514,7 +510,7 @@ struct SegmentCard: View {
     /// The slot's `…` capsule; it carries everything the context menu does.
     private var moreMenu: some View {
         Menu {
-            segmentMenu
+            segmentMenu.menuIcons()
         } label: {
             RowActionGlyph(systemImage: "ellipsis")
         }
@@ -900,14 +896,11 @@ private struct SegmentAssignMenu: View, Equatable {
         let choices = model.segmentSpeakerChoices(peopleLimit: 10)
         Menu("Assign This Segment to", systemImage: "person.crop.circle") {
             ForEach(choices.speakers, id: \.self) { name in
-                Button {
-                    model.assignSpeaker(name, toSegmentID: segment.id)
-                } label: {
-                    if name == segment.speaker {
-                        Label(name, systemImage: "checkmark")
-                    } else {
-                        Text(name)
-                    }
+                Toggle(isOn: Binding(
+                    get: { name == segment.speaker },
+                    set: { _ in model.assignSpeaker(name, toSegmentID: segment.id) }
+                )) {
+                    Text(verbatim: name)
                 }
                 .axLeaf("Card.MenuItem.AssignSpeaker.\(name)")
             }

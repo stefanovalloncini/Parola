@@ -267,7 +267,7 @@ struct TranscriptShareMenu: View {
     }
 }
 
-/// Share's items: export first, then the copies, then the ways to send it on.
+/// Share's items: export first, then the copies, then the ways to send it on, as the Transcript menu orders them.
 struct TranscriptShareItems: View {
     @Environment(AppModel.self) private var model
 
@@ -284,6 +284,14 @@ struct TranscriptShareItems: View {
             } label: {
                 Label("Export As", systemImage: "doc.badge.ellipsis")
             }
+            Button {
+                guard let id = model.selectedEntryID else { return }
+                model.exportAudio(of: id)
+            } label: {
+                Label("Export Audio…", systemImage: "waveform")
+            }
+            .disabled(!model.selectedEntryHasStoredAudio)
+            .axLeaf("Toolbar.Transcript.MenuItem.ExportAudio")
             Divider()
             Button { Task { await model.copyTranscript() } } label: { Label("Copy Transcript", systemImage: "doc.on.doc") }
                 .axLeaf("Toolbar.Transcript.MenuItem.CopyTranscript")
@@ -295,6 +303,9 @@ struct TranscriptShareItems: View {
             Divider()
             Button { model.shareTranscriptAsTextFile() } label: { Label("Share…", systemImage: "square.and.arrow.up") }
             Button { model.shareTranscriptViaMail() } label: { Label("Send via Mail…", systemImage: "envelope") }
+            if model.destinationsEnabled {
+                SendToMenu(model: model, entryID: model.selectedEntryID, symbol: "paperplane")
+            }
             Button { model.printTranscript() } label: { Label("Print Transcript…", systemImage: "printer") }
         }
         .menuIcons()

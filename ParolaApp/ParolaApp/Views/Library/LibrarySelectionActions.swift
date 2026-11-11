@@ -1,52 +1,74 @@
 import SwiftUI
 import ParolaCore
 
-/// What a selection of two or more entries can do all at once, in the right-click menu and in the page header.
+/// What a selection of two or more entries can do all at once, in the page header's More.
 struct LibrarySelectionActions: View {
     let model: AppModel
     let ids: [LibraryEntry.ID]
 
     var body: some View {
-        if model.destinationsEnabled {
-            SendToMenu(model: model, entryIDs: ids)
-                .axLeaf("Menu.Selection.SendTo")
+        Group {
+            LibraryLabelsMenu(model: model, ids: ids)
+            if model.destinationsEnabled {
+                SendToMenu(model: model, entryIDs: ids, symbol: "paperplane")
+                    .axLeaf("Menu.Selection.SendTo")
+            }
+            LibraryRedoActions(model: model, ids: ids)
         }
-        if model.features.isEnabled(.batch) {
-            Button("Transcribe Again") { model.askToTranscribeEntriesAgain(ids) }
+        .menuIcons()
+    }
+}
+
+/// Running the entries through a model again: the transcript, or the AI title and card summary.
+struct LibraryRedoActions: View {
+    let model: AppModel
+    let ids: [LibraryEntry.ID]
+
+    var body: some View {
+        let batch = model.features.isEnabled(.batch)
+        let ai = model.features.isEnabled(.ai)
+        if batch || ai {
+            Divider()
+        }
+        if batch {
+            Button("Transcribe Again", systemImage: "arrow.clockwise") { model.askToTranscribeEntriesAgain(ids) }
+                .disabled(!ids.contains { model.libraryEntry(id: $0).map(AppModel.hasStoredAudio) ?? false })
                 .axLeaf("Menu.Selection.TranscribeAgain")
         }
-        if model.features.isEnabled(.ai) {
-            Button("Generate AI Titles and Summaries") { model.generateCardMetadata(for: ids) }
-                .disabled(!model.isAIAvailable(for: .cardMetadata))
-                .axLeaf("Menu.Selection.GenerateCards")
-        }
-        addLabel
-        removeLabel
-    }
-
-    private var addLabel: some View {
-        Menu("Add Label") {
-            ForEach(model.labelsToAdd(to: ids), id: \.self) { label in
-                Button(label) { model.addLabel(label, to: ids) }
+        if ai {
+            Button(ids.count == 1 ? "Generate AI Title and Summary" : "Generate AI Titles and Summaries", systemImage: "sparkles") {
+                model.generateCardMetadata(for: ids)
             }
-            Divider()
+            .disabled(!model.isAIAvailable(for: .cardMetadata))
+            .axLeaf("Menu.Selection.GenerateCards")
+        }
+    }
+}
+
+/// A label is checked when every entry carries it; choosing it adds it to all, or takes it off when all carry it.
+struct LibraryLabelsMenu: View {
+    let model: AppModel
+    let ids: [LibraryEntry.ID]
+
+    var body: some View {
+        Menu("Labels", systemImage: "tag") {
+            let known = model.allKnownLabels
+            let missing = Set(model.labelsToAdd(to: ids))
+            ForEach(known, id: \.self) { label in
+                Toggle(isOn: Binding(
+                    get: { !missing.contains(label) },
+                    set: { on in
+                        if on { model.addLabel(label, to: ids) } else { model.removeLabel(label, from: ids) }
+                    }
+                )) {
+                    Text(verbatim: label)
+                }
+            }
+            if !known.isEmpty { Divider() }
             Button("New Label…") { model.askForNewLabel(for: ids) }
                 .axLeaf("Menu.Selection.NewLabel")
         }
-        .axLeaf("Menu.Selection.AddLabel")
-    }
-
-    @ViewBuilder
-    private var removeLabel: some View {
-        let inUse = model.labelsInUse(by: ids)
-        if !inUse.isEmpty {
-            Menu("Remove Label") {
-                ForEach(inUse, id: \.self) { label in
-                    Button(label) { model.removeLabel(label, from: ids) }
-                }
-            }
-            .axLeaf("Menu.Selection.RemoveLabel")
-        }
+        .axLeaf("Menu.Selection.Labels")
     }
 }
 
@@ -103,9 +125,13 @@ struct LibrarySelectionAlerts: ViewModifier {
     }
 
     static func retranscribeMessage(for ask: BulkRetranscribeAsk) -> String {
-        var message = String(
-            localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
-        )
+        var message = ask.entryIDs.count == 1
+            ? String(
+                localized: "It runs in Activity, with \(ask.modelLabel) and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
+            )
+            : String(
+                localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
+            )
         if ask.skipped > 0 {
             message += "\n\n" + String(localized: "\(ask.skipped) skipped for having no audio")
         }

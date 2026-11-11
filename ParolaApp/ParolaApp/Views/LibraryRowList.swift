@@ -571,54 +571,52 @@ struct LibraryRowMenu: View {
     }
 
     var body: some View {
-        if let entry = entries.first {
-            if entries.count == 1 {
-                single(entry)
-            } else {
-                several
+        Group {
+            if let entry = entries.first {
+                if entries.count == 1 {
+                    single(entry)
+                } else {
+                    several
+                }
             }
         }
+        .menuIcons()
     }
 
     @ViewBuilder
     private func single(_ entry: LibraryEntry) -> some View {
-        Button("Open") {
+        Button("Open", systemImage: "arrow.up.forward.square") {
             model.openEntryFromLibrary(entry.id, inNewWindow: false)
         }
-        Button("Open in New Window") {
+        Button("Open in New Window", systemImage: "macwindow.badge.plus") {
             model.openEntryWindow(entry.id)
         }
         .accessibilityIdentifier("library.row.\(entry.id).openInNewWindow")
+        reveal
+            .accessibilityIdentifier("library.row.\(entry.id).revealInFinder")
         Divider()
-        Button("Export…") {
+        Button("Rename…", systemImage: "pencil") {
+            rename(entry)
+        }
+        .accessibilityIdentifier("library.row.\(entry.id).rename")
+        pin
+            .accessibilityIdentifier("library.row.\(entry.id).\(entry.pinned ? "unpin" : "pin")")
+        organize
+            .accessibilityIdentifier("library.row.\(entry.id).moveTo")
+        Divider()
+        Button("Export…", systemImage: DS.Symbol.export) {
             model.exportEntryFromLibrary(entry.id)
         }
         .accessibilityIdentifier("library.row.\(entry.id).export")
-        Button("Export Audio…") {
+        Button("Export Audio…", systemImage: "waveform") {
             model.exportAudio(of: entry.id)
         }
         .disabled(!AppModel.hasStoredAudio(entry))
         .accessibilityIdentifier("library.row.\(entry.id).exportAudio")
-        share
-        if model.destinationsEnabled {
-            SendToMenu(model: model, entryID: entry.id)
-                .accessibilityIdentifier("library.row.\(entry.id).sendTo")
-        }
+        sendOut
+        LibraryRedoActions(model: model, ids: ids)
         Divider()
-        pin
-            .accessibilityIdentifier("library.row.\(entry.id).\(entry.pinned ? "unpin" : "pin")")
-        Button("Rename…") {
-            rename(entry)
-        }
-        .accessibilityIdentifier("library.row.\(entry.id).rename")
-        move
-            .accessibilityIdentifier("library.row.\(entry.id).moveTo")
-        folders
-        Divider()
-        reveal
-            .accessibilityIdentifier("library.row.\(entry.id).revealInFinder")
-        Divider()
-        Button("Delete", role: .destructive) {
+        Button("Delete", systemImage: "trash", role: .destructive) {
             delete([entry.id])
         }
         .accessibilityIdentifier("library.row.\(entry.id).delete")
@@ -626,69 +624,90 @@ struct LibraryRowMenu: View {
 
     @ViewBuilder
     private var several: some View {
-        Menu("Export") {
+        reveal
+        Divider()
+        pin
+        organize
+        Divider()
+        Menu("Export", systemImage: DS.Symbol.export) {
             ForEach(ExportFormat.allCases) { format in
                 Button("\(format.displayName) (.\(format.fileExtension))") {
                     model.bulkExportEntries(ids: Set(ids), format: format)
                 }
             }
         }
-        share
-        LibrarySelectionActions(model: model, ids: ids)
-        Divider()
-        pin
-        move
-        folders
-        Divider()
-        reveal
+        sendOut
+        LibraryRedoActions(model: model, ids: ids)
         Divider()
         Button(role: .destructive) {
             delete(Set(ids))
         } label: {
-            Text(verbatim: RecentlyDeletedCopy.deleteSelection(entries.count))
+            Label {
+                Text(verbatim: RecentlyDeletedCopy.deleteSelection(entries.count))
+            } icon: {
+                Image(systemName: "trash")
+            }
         }
     }
 
-    private var share: some View {
+    @ViewBuilder
+    private var organize: some View {
+        LibraryLabelsMenu(model: model, ids: ids)
+        Menu("Move to Folder", systemImage: "folder") {
+            EntryFolderMenuItems(model: model, entries: entries)
+        }
+        .axLeaf("MenuItem.MoveToFolder")
+        LibraryCategoryMenu(model: model, entries: entries)
+    }
+
+    @ViewBuilder
+    private var sendOut: some View {
         let files = entries.map { entry in
             LibraryEntryShareFile(
                 title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles), bundleURL: entry.bundleURL
             )
         }
-        return ShareLink(items: files, preview: { SharePreview($0.title) })
+        ShareLink(items: files, preview: { SharePreview($0.title) })
+        if model.destinationsEnabled {
+            SendToMenu(model: model, entryIDs: ids, symbol: "paperplane")
+        }
     }
 
     private var pin: some View {
         let pins = LibraryRowsTarget.pins(entries)
-        return Button(pins ? "Pin" : "Unpin") {
+        return Button(pins ? "Pin" : "Unpin", systemImage: pins ? "pin" : "pin.slash") {
             model.setPinned(pins, for: ids)
         }
     }
 
-    @ViewBuilder
-    private var move: some View {
-        let targets = Self.moveTargets(for: entries, features: model.features)
-        if !targets.isEmpty {
-            Menu("Move to") {
-                ForEach(targets, id: \.self) { target in
-                    Button(LocalizedStringKey(libraryCategoryName(target))) {
-                        model.moveEntries(ids, to: target)
+    private var reveal: some View {
+        Button("Reveal in Finder", systemImage: "finder") {
+            NSWorkspace.shared.activateFileViewerSelecting(entries.map(\.bundleURL))
+        }
+    }
+}
+
+/// The section an entry sits in, as the Stage's Category menu names it, with the current one checked.
+struct LibraryCategoryMenu: View {
+    let model: AppModel
+    let entries: [LibraryEntry]
+
+    var body: some View {
+        if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty {
+            let shared = Set(entries.map(\.category))
+            let ids = entries.map(\.id)
+            Menu("Category", systemImage: "rectangle.stack") {
+                ForEach(EntryCategory.shown(by: model.features), id: \.self) { category in
+                    Toggle(isOn: Binding(
+                        get: { shared == [category] },
+                        set: { _ in model.moveEntries(ids, to: category) }
+                    )) {
+                        Text(verbatim: TakeCategoryPicker.title(for: category))
                     }
+                    .disabled(shared == [category])
                 }
             }
-        }
-    }
-
-    private var folders: some View {
-        Menu("Move to Folder") {
-            EntryFolderMenuItems(model: model, entries: entries)
-        }
-        .axLeaf("MenuItem.MoveToFolder")
-    }
-
-    private var reveal: some View {
-        Button("Reveal in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting(entries.map(\.bundleURL))
+            .axLeaf("Menu.Row.Category")
         }
     }
 }

@@ -75,7 +75,7 @@ struct AskAIItems: View {
                 builtInButtons(Self.translate)
             }
             if !userPrompts.isEmpty {
-                Section("Your prompts") {
+                Section("Your Prompts") {
                     ForEach(userPrompts) { prompt in
                         Button { model.runPrompt(prompt) } label: { Label(prompt.name, systemImage: "text.bubble") }
                             .axLeaf("Toolbar.Transcript.MenuItem.UserPrompt.\(Self.identifierSlug(prompt.name))")

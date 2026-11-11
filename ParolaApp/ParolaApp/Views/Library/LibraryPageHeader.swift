@@ -190,6 +190,7 @@ struct LibraryPageHeader: View {
                 }
             }
             .pickerStyle(.inline)
+            .labelsHidden()
             Divider()
             Toggle("Group by Date", isOn: $model.libraryGroupsByDate)
                 .disabled(!model.librarySortOrder.isChronological)
@@ -239,7 +240,7 @@ struct LibraryPageHeader: View {
                     Label("Rename Folder…", systemImage: "pencil")
                 }
                 .axLeaf("MenuItem.RenameFolder")
-                Button { model?.requestDeleteFolder(folderPage.id) } label: {
+                Button(role: .destructive) { model?.requestDeleteFolder(folderPage.id) } label: {
                     Label("Delete Folder…", systemImage: "trash")
                 }
                 .axLeaf("MenuItem.DeleteFolder")

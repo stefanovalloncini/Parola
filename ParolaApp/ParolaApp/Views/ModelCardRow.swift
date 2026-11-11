@@ -53,6 +53,7 @@ struct ModelCardRow: View {
                 Button(role: .destructive, action: deleteAction) {
                     Label("Delete from Disk", systemImage: "trash")
                 }
+                .menuIcons()
                 .axLeaf("Card.ContextMenuItem.Delete")
             }
         }

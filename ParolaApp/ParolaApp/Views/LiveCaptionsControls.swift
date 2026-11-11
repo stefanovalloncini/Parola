@@ -76,7 +76,7 @@ struct LiveCaptionsControls: View {
 
     @ViewBuilder
     private var moreItems: some View {
-        Button(controller.isPresenterOpen ? "Exit Presenter" : "Enter Presenter Mode") { controller.togglePresenter() }
+        Button(controller.isPresenterOpen ? "Exit Presenter Mode" : "Enter Presenter Mode") { controller.togglePresenter() }
         Button("Save Captions…") { Task { await controller.saveCaptionsHistory(using: model.filePicker) } }
             .disabled(!controller.hasHistory)
     }

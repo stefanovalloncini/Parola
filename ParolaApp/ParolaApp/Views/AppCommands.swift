@@ -458,7 +458,7 @@ struct CaptionsCommands: View {
             }
             .axLeaf("Menu.Captions.TranslateTo")
             Divider()
-            Button(liveCaptions.isPresenterOpen ? "Exit Presenter" : "Enter Presenter Mode") {
+            Button(liveCaptions.isPresenterOpen ? "Exit Presenter Mode" : "Enter Presenter Mode") {
                 liveCaptions.togglePresenter()
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -529,6 +529,7 @@ struct TranscriptCommands: View {
         Button("Auto-Detect Language") { model.selectedLanguage = nil }
             .keyboardShortcut("d", modifiers: [.command, .shift])
         TranslateMenu(model: model)
+        Divider()
         Button("Edit Segment") { model.editFocusedSegment() }
             .disabled(segmentCommandsDisabled)
             .help(segmentHelp)
@@ -553,6 +554,7 @@ struct TranscriptCommands: View {
             .disabled(segmentCommandsDisabled)
             .help(segmentHelp)
             .axLeaf("Menu.Transcript.DeleteSegment")
+        Divider()
         Button("Rename Speakers…") { model.showingSpeakersSheet = true }
             .disabled(!model.mainTranscriptCommandsEnabled)
             .axLeaf("Menu.Transcript.RenameSpeakers")
@@ -596,10 +598,13 @@ struct TranscriptCommands: View {
         .axLeaf("Menu.Transcript.ExportAudio")
         Button("Export Segment Notes…") { model.exportSegmentNotesAsMarkdown() }
             .disabled(!model.canExportSegmentNotes)
+        Button("Burn Subtitles into Video…") { model.requestBurnSubtitles() }
+            .disabled(!model.mainTranscriptCommandsEnabled || model.burnIsRunning)
+        Divider()
+        Button("Share…") { model.shareTranscriptAsTextFile() }
+            .disabled(!model.mainTranscriptCommandsEnabled)
         Button("Send via Mail…") { model.shareTranscriptViaMail() }
             .keyboardShortcut("m", modifiers: [.command, .shift])
-            .disabled(!model.mainTranscriptCommandsEnabled)
-        Button("Share…") { model.shareTranscriptAsTextFile() }
             .disabled(!model.mainTranscriptCommandsEnabled)
         if model.destinationsEnabled {
             SendToMenu(model: model, entryID: model.selectedEntryID)
@@ -607,8 +612,6 @@ struct TranscriptCommands: View {
         Button("Print Transcript…") { model.printTranscript() }
             .keyboardShortcut("p", modifiers: [.command])
             .disabled(!model.mainTranscriptCommandsEnabled)
-        Button("Burn Subtitles into Video…") { model.requestBurnSubtitles() }
-            .disabled(!model.mainTranscriptCommandsEnabled || model.burnIsRunning)
         Divider()
         Button("Open in New Window") {
             guard let id = model.selectedEntryID else { return }

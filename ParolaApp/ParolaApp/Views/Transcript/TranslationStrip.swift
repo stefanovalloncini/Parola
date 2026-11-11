@@ -81,11 +81,11 @@ struct TranslationStrip: View {
             .axLeaf("Translation.Button.Retry")
         // A run that failed part way still wrote what it got; it has to be removable from here.
         if model.transcript?.translation != nil {
-            Button("Remove translation") { Task { await model.removeTranslation() } }
+            Button("Remove Translation") { Task { await model.removeTranslation() } }
                 .axLeaf("Translation.Button.Remove")
         }
         let targets = TranslationTargets.offered(by: model)
-        Menu("Translate to…") {
+        Menu("Translate To") {
             ForEach(targets, id: \.code) { target in
                 Button(target.name) { translate(to: target.code) }
                     .axLeaf("Translation.MenuItem.Target.\(target.code)")

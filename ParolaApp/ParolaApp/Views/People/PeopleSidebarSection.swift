@@ -64,19 +64,23 @@ struct PersonRowMenu: View {
     let person: Person
 
     var body: some View {
-        Button("Show Transcripts") { model.browsePerson(person.id) }
-            .axLeaf("MenuItem.ShowTranscripts")
-        Button("Rename…") { model.managePerson(.rename(person.id)) }
-            .axLeaf("MenuItem.Rename")
-        Toggle("This Is Me", isOn: Binding(
-            get: { person.isMe },
-            set: { isMe in Task { await model.setMePerson(isMe ? person.id : nil) } }
-        ))
-        .axLeaf("MenuItem.ThisIsMe")
-        Button("Delete…") { model.managePerson(.delete(person.id)) }
-            .axLeaf("MenuItem.Delete")
-        Divider()
-        Button("Manage People…") { model.showingPeopleSheet = true }
-            .axLeaf("MenuItem.ManagePeople")
+        Group {
+            Button("Show Transcripts", systemImage: "doc.text") { model.browsePerson(person.id) }
+                .axLeaf("MenuItem.ShowTranscripts")
+            Button("Rename…", systemImage: "pencil") { model.managePerson(.rename(person.id)) }
+                .axLeaf("MenuItem.Rename")
+            Toggle("This Is Me", isOn: Binding(
+                get: { person.isMe },
+                set: { isMe in Task { await model.setMePerson(isMe ? person.id : nil) } }
+            ))
+            .axLeaf("MenuItem.ThisIsMe")
+            Divider()
+            Button("Manage People…", systemImage: DS.Symbol.people) { model.showingPeopleSheet = true }
+                .axLeaf("MenuItem.ManagePeople")
+            Divider()
+            Button("Delete…", systemImage: "trash", role: .destructive) { model.managePerson(.delete(person.id)) }
+                .axLeaf("MenuItem.Delete")
+        }
+        .menuIcons()
     }
 }

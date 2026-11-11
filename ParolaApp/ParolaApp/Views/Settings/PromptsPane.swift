@@ -19,14 +19,14 @@ struct PromptsPane: View {
                     InlineEmptyText(isSearching ? "No prompts match." : "No custom prompts yet")
                 } else {
                     RuleListRows(
-                        custom, selection: $selection, leaf: "Prompts.Row", label: \.name, removeLabel: "Delete prompt",
+                        custom, selection: $selection, leaf: "Prompts.Row", label: \.name, removeLabel: "Delete Prompt",
                         asksBeforeRemoving: true, onRemove: { id in pendingDelete = custom.first { $0.id == id } }
                     ) { prompt in
                         PromptRow(prompt: prompt, onOpen: { editing = PromptEditDraft(prompt: prompt) })
                     }
                 }
                 RuleListBar(
-                    leafPrefix: "Prompts", addLabel: "Add Prompt", removeLabel: "Delete prompt",
+                    leafPrefix: "Prompts", addLabel: "Add Prompt", removeLabel: "Delete Prompt",
                     canRemove: custom.contains { $0.id == selection },
                     onAdd: { editing = PromptEditDraft(prompt: Prompt(name: "", instructions: "", isBuiltIn: false)) },
                     onRemove: { pendingDelete = custom.first { $0.id == selection } }
@@ -187,7 +187,7 @@ struct PromptsPane: View {
 
         var label: LocalizedStringKey {
             switch self {
-            case .original: return "Original order"
+            case .original: return "Original Order"
             case .nameAZ: return "Name A→Z"
             case .nameZA: return "Name Z→A"
             }

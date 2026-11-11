@@ -54,16 +54,16 @@ struct TranscriptMenuTests {
         #expect(format.contains(#"Text("Segments").tag(TranscriptDisplayMode.segments)"#))
     }
 
-    @Test("a segment has one speaker menu wherever it shows, and No Speaker names the empty choice everywhere")
+    @Test("a segment has one speaker menu wherever it shows, No Speaker empties a segment, and the inspector says it strips a label")
     func oneSpeakerMenuPerSegment() throws {
         let card = try source("Views/Transcript/SegmentCard")
         #expect(card.components(separatedBy: "Menu(\"").count == 2, "one titled submenu: the speaker menu")
         #expect(card.contains(#"Menu("Assign This Segment to", systemImage: "person.crop.circle")"#))
-        #expect(card.components(separatedBy: "assignSegmentMenu").count == 5, "the chip, the timestamp and the one segment menu the slot and the right-click share")
+        #expect(card.components(separatedBy: "assignSegmentMenu").count == 4, "the chip and the one segment menu the slot, the timestamp and the right-click share")
         #expect(card.contains(#"Button("New Person…", action: onNewPerson)"#))
         #expect(card.contains(#"Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }"#))
         let inspector = try source("Views/Transcript/OverviewPeople")
-        #expect(inspector.contains(#"Button("No Speaker") { Task { await model.clearSpeaker(label: label) } }"#))
+        #expect(inspector.contains(#"Button("Remove Speaker from All Segments") { Task { await model.clearSpeaker(label: label) } }"#))
         let popover = try source("Views/People/AssignSpeakerPopover")
         #expect(popover.contains(#"footerButton("No Speaker")"#))
     }
@@ -102,27 +102,28 @@ struct TranscriptMenuTests {
         return String(commands[start.lowerBound...])
     }
 
-    @Test("the Transcript menu reads in groups: go, edit, copy, share, then windows")
+    @Test("the Transcript menu reads in groups: go, transcript, segment, speakers, copy, export, share, then windows")
     func transcriptMenuIsGrouped() throws {
         let menu = try transcriptMenu()
         let groups = [
             [#"Button("Back")"#, #"Button("Jump to Next Speaker")"#, #"Button("Jump to Time…")"#, #"Button("Show Chapters")"#],
+            [#"Button("Rename…")"#, "TranscribeAgainMenu(model: model)", "TranslateMenu(model: model)"],
             [
-                #"Button("Rename…")"#, "TranscribeAgainMenu(model: model)", "TranslateMenu(model: model)",
                 #"Button("Edit Segment") { model.editFocusedSegment() }"#,
                 #"Button("Add Note…") { model.noteFocusedSegment() }"#, #"Button("Favorite Segment")"#,
                 #"Button("Split Segment") { model.splitFocusedSegment() }"#, "MergeSegmentMenuItem(model: model",
-                #"Button("Delete Segment") { model.deleteFocusedSegment() }"#, #"Button("Rename Speakers…")"#,
+                #"Button("Delete Segment") { model.deleteFocusedSegment() }"#,
             ],
+            [#"Button("Rename Speakers…")"#, #"Button("Detect Speakers Again…")"#],
             [
                 #"Button("Copy Transcript")"#, #"Button("Copy with Timestamps")"#, #"Button("Copy as Markdown")"#,
                 #"Button("Copy as SRT")"#, #"Button("Copy Favorites")"#,
             ],
             [
-                #"Button("Export…")"#, #"Menu("Export As")"#, #"Button("Export Segment Notes…")"#,
-                #"Button("Send via Mail…")"#, #"Button("Share…")"#, "SendToMenu(", #"Button("Print Transcript…")"#,
-                #"Button("Burn Subtitles into Video…")"#,
+                #"Button("Export…")"#, #"Menu("Export As")"#, #"Button("Export Audio…")"#,
+                #"Button("Export Segment Notes…")"#, #"Button("Burn Subtitles into Video…")"#,
             ],
+            [#"Button("Share…")"#, #"Button("Send via Mail…")"#, "SendToMenu(", #"Button("Print Transcript…")"#],
             [#"Button("Open in New Window")"#],
         ]
         var offsets: [[Int]] = []

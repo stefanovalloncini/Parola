@@ -121,6 +121,7 @@ struct RecentlyDeletedHeader: View {
                 }
             }
             .pickerStyle(.inline)
+            .labelsHidden()
         } label: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }

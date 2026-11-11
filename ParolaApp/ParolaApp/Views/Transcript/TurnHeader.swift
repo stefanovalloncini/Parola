@@ -23,7 +23,7 @@ struct TurnHeader: View {
             if let label = heading.label { name(label) }
             timeButton
         }
-        .contextMenu { menu }
+        .contextMenu { menu.menuIcons() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(heading.label.map { "\($0), \(timeText)" } ?? timeText)
         .accessibilityAddTraits(.isHeader)

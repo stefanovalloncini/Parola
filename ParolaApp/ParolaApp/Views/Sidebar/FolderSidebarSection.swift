@@ -155,26 +155,29 @@ struct FolderRowMenu: View {
 
     var body: some View {
         let tree = model.libraryFolders
-        Button("New Subfolder") { model.newFolder(in: folder.id) }
-            .axLeaf("MenuItem.NewSubfolder")
-        Button("Rename") { model.beginFolderRename(folder.id) }
-            .axLeaf("MenuItem.RenameFolder")
-        Menu("Move to") {
-            Button("Top Level") { model.moveFolder(folder.id, to: nil) }
-                .disabled(folder.parentID == nil)
-            FolderTreeMenuItems(
-                tree: tree, parentID: nil, excluded: tree.subtree(of: folder.id), checked: Set([folder.parentID].compactMap { $0 })
-            ) { model.moveFolder(folder.id, to: $0) }
+        Group {
+            Button("New Subfolder", systemImage: "folder.badge.plus") { model.newFolder(in: folder.id) }
+                .axLeaf("MenuItem.NewSubfolder")
+            Button("Rename", systemImage: "pencil") { model.beginFolderRename(folder.id) }
+                .axLeaf("MenuItem.RenameFolder")
+            Menu("Move to", systemImage: "folder") {
+                Button("Top Level", systemImage: "sidebar.left") { model.moveFolder(folder.id, to: nil) }
+                    .disabled(folder.parentID == nil)
+                FolderTreeMenuItems(
+                    tree: tree, parentID: nil, excluded: tree.subtree(of: folder.id), checked: Set([folder.parentID].compactMap { $0 })
+                ) { model.moveFolder(folder.id, to: $0) }
+            }
+            .axLeaf("MenuItem.MoveFolder")
+            Divider()
+            if (model.folderCounts[folder.id] ?? 0) > 0 {
+                Button("Delete Folder…", systemImage: "trash", role: .destructive) { model.requestDeleteFolder(folder.id) }
+                    .axLeaf("MenuItem.DeleteFolder")
+            } else {
+                Button("Delete Folder", systemImage: "trash", role: .destructive) { model.requestDeleteFolder(folder.id) }
+                    .axLeaf("MenuItem.DeleteFolder")
+            }
         }
-        .axLeaf("MenuItem.MoveFolder")
-        Divider()
-        if (model.folderCounts[folder.id] ?? 0) > 0 {
-            Button("Delete Folder…", role: .destructive) { model.requestDeleteFolder(folder.id) }
-                .axLeaf("MenuItem.DeleteFolder")
-        } else {
-            Button("Delete Folder", role: .destructive) { model.requestDeleteFolder(folder.id) }
-                .axLeaf("MenuItem.DeleteFolder")
-        }
+        .menuIcons()
     }
 }
 

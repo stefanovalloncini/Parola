@@ -145,8 +145,13 @@ struct SpeakerPersonRow: View {
     private var choices: some View {
         let choices = model.personMenuChoices(limit: 10)
         ForEach(choices.top) { candidate in
-            Button(candidate.name) { Task { await model.assignSpeaker(label: label, to: candidate) } }
-                .axLeaf("Inspector.MenuItem.AssignPerson.\(candidate.name)")
+            Toggle(isOn: Binding(
+                get: { person?.id == candidate.id },
+                set: { _ in Task { await model.assignSpeaker(label: label, to: candidate) } }
+            )) {
+                Text(verbatim: candidate.name)
+            }
+            .axLeaf("Inspector.MenuItem.AssignPerson.\(candidate.name)")
         }
         MorePeopleMenu(people: choices.more) { candidate in
             Task { await model.assignSpeaker(label: label, to: candidate) }
@@ -156,14 +161,15 @@ struct SpeakerPersonRow: View {
             naming = true
         }
         .axLeaf("Inspector.MenuItem.NewPerson")
+        if let person {
+            Divider()
+            Button("Unassign \(person.name)") { Task { await model.unassignSpeaker(label: label) } }
+                .axLeaf("Inspector.MenuItem.UnassignPerson")
+            Button("Remove Speaker from All Segments") { Task { await model.clearSpeaker(label: label) } }
+                .axLeaf("Inspector.MenuItem.ClearSpeaker")
+        }
         Divider()
         Button("Manage People…") { model.showingPeopleSheet = true }
             .axLeaf("Inspector.MenuItem.ManagePeople")
-        if let person {
-            Button("Unassign \(person.name)") { Task { await model.unassignSpeaker(label: label) } }
-                .axLeaf("Inspector.MenuItem.UnassignPerson")
-            Button("No Speaker") { Task { await model.clearSpeaker(label: label) } }
-                .axLeaf("Inspector.MenuItem.ClearSpeaker")
-        }
     }
 }

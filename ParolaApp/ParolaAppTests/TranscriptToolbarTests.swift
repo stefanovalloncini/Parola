@@ -253,7 +253,9 @@ struct TranscriptToolbarTests {
         let hosted = HostedWindow(VStack(alignment: .leading) { TranscriptShareItems() }.environment(model), width: 420, height: 480)
         let elements = HostedAccessibility.elements(in: hosted.host)
         hosted.close()
-        let titles = ["Export…", "Export As", "Copy Transcript", "Copy with Timestamps", "Share…", "Send via Mail…", "Print Transcript…"]
+        let titles = [
+            "Export…", "Export As", "Export Audio…", "Copy Transcript", "Copy with Timestamps", "Share…", "Send via Mail…", "Print Transcript…",
+        ]
         var seen: Set<String> = []
         let order = elements
             .sorted { $0.frame.midY > $1.frame.midY }

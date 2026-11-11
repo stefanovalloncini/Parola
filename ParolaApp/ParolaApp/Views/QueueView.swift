@@ -253,6 +253,7 @@ struct QueueView: View {
                 }
             }
             .pickerStyle(.inline)
+            .labelsHidden()
         } label: {
             Label(
                 sortOption == .queueOrder ? LocalizedStringKey("Sort") : LocalizedStringKey(sortOption.rawValue),

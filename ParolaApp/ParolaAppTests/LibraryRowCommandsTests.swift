@@ -132,15 +132,15 @@ struct LibraryRowCommandsTests {
         #expect(opened)
     }
 
-    @Test("right-click builds one menu from the clicked rows, grouped, with Export and Share")
+    @Test("right-click builds one menu from the clicked rows, grouped: open, organise, send out, run again, delete")
     func rowMenuIsGroupedForTheSelection() throws {
         let list = try Self.source("Views/LibraryRowList").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         #expect(list.contains("contextMenu(forSelectionType: LibraryEntry.ID.self) { ids in LibraryRowMenu("))
         #expect(!list.contains(".contextMenu {"), "no row carries a menu of its own")
         let order = [
-            #"Button("Open")"#, #"Button("Open in New Window")"#, "Divider()", #"Button("Export…")"#, "share",
-            "SendToMenu(", "Divider()", "pin", #"Button("Rename…")"#, "move", "Divider()", "reveal", "Divider()",
-            #"Button("Delete", role: .destructive)"#,
+            #"Button("Open""#, #"Button("Open in New Window""#, "reveal", "Divider()", #"Button("Rename…""#, "pin", "organize",
+            "Divider()", #"Button("Export…""#, #"Button("Export Audio…""#, "sendOut", "LibraryRedoActions(", "Divider()",
+            #"Button("Delete", systemImage: "trash", role: .destructive)"#,
         ]
         let single = try #require(list.range(of: "private func single("))
         var cursor = single.upperBound

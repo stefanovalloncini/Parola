@@ -49,14 +49,17 @@ struct RecentlyDeletedRow: View {
         .rowChrome(selected: isSelected, hovered: hovered, selection: .native)
         .onHover { hovered = $0 }
         .contextMenu {
-            Button { onRestore() } label: {
-                Label("Restore", systemImage: "arrow.uturn.backward")
+            Group {
+                Button { onRestore() } label: {
+                    Label("Restore", systemImage: "arrow.uturn.backward")
+                }
+                .axLeaf("Row.ContextMenuItem.Restore")
+                Button(role: .destructive) { onPurge() } label: {
+                    Label("Delete Permanently", systemImage: "trash")
+                }
+                .axLeaf("Row.ContextMenuItem.Purge")
             }
-            .axLeaf("Row.ContextMenuItem.Restore")
-            Button(role: .destructive) { onPurge() } label: {
-                Label("Delete Permanently", systemImage: "trash")
-            }
-            .axLeaf("Row.ContextMenuItem.Purge")
+            .menuIcons()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(axLabel)

@@ -72,7 +72,7 @@ struct RuleListPanesTests {
             case .findReplace, .autoExport: String(localized: "Remove Rule")
             case .watchedFolders: String(localized: "Remove Folder")
             case .sendTo: String(localized: "Remove Destination")
-            case .prompts: String(localized: "Delete prompt")
+            case .prompts: String(localized: "Delete Prompt")
             }
         }
 

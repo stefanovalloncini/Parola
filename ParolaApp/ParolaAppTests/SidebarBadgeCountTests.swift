@@ -96,7 +96,7 @@ struct SidebarBadgeCountTests {
         #expect(!HostedAccessibility.words(in: sidebar.host).contains("All People…"), "five fit, so nothing is left out")
     }
 
-    @Test("a person's right-click acts on them, then offers the directory")
+    @Test("a person's right-click acts on them, offers the directory, and keeps Delete last")
     func personMenu() throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("person-menu"))
         let ada = Person(name: "Ada")
@@ -104,7 +104,7 @@ struct SidebarBadgeCountTests {
         let menu = NSHostingMenu(rootView: PersonRowMenu(model: model, person: ada))
         menu.update()
 
-        #expect(titles(menu) == ["Show Transcripts", "Rename…", "This Is Me", "Delete…", "|", "Manage People…"])
+        #expect(titles(menu) == ["Show Transcripts", "Rename…", "This Is Me", "|", "Manage People…", "|", "Delete…"])
 
         menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == "Rename…" }))
         #expect(model.peopleSheetRequest == .rename(ada.id))
