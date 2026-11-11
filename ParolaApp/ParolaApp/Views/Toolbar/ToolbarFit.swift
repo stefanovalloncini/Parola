@@ -138,7 +138,8 @@ enum ToolbarItemWidth {
     static let readingFailed: CGFloat = 40
     static let capsuleMetered: CGFloat = 195
     static let capsulePlain: CGFloat = 130
-    static let capsulePaused: CGFloat = 191
+    /// As drawn on a 1x screen: rounding to whole points makes the paused take 3 pt wider there than on Retina.
+    static let capsulePaused: CGFloat = 194
     static let leadingChrome: CGFloat = 132
     static let searchSpare: CGFloat = 125
     static let columnCredit: CGFloat = 8
