@@ -235,6 +235,15 @@ public actor DeliveryEngine {
         return retryDelays[min(index, retryDelays.count - 1)]
     }
 
+    /// The longest `Retry-After` Parola waits out; a server asking for more is tried again after this.
+    public static let maxRetryAfter: Duration = .seconds(3600)
+
+    /// The wait a failure asked for, kept between a second and ``maxRetryAfter``, else the backoff for the attempt.
+    static func delay(after error: DeliveryError?, attempt: Int) -> Duration {
+        guard let wait = error?.retryAfter else { return delay(forAttempt: attempt) }
+        return min(max(.seconds(wait), .seconds(1)), maxRetryAfter)
+    }
+
     private struct QueueKey: Hashable {
         let entryID: LibraryEntry.ID
         let destinationID: UUID
@@ -481,7 +490,7 @@ public actor DeliveryEngine {
         let resume = deliveryError?.resumeToken ?? queue.first {
             $0.entryID == key.entryID && $0.destinationID == key.destinationID
         }?.resume
-        let delay = Self.delay(forAttempt: attempt)
+        let delay = Self.delay(after: deliveryError, attempt: attempt)
         let nextAt = Date().addingTimeInterval(delay.wallSeconds)
         enqueue(
             QueuedDelivery(

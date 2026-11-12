@@ -104,7 +104,9 @@ struct FailureTextTests {
             == "Parola non è riuscita a raggiungere example.com. Non c'è connessione a internet.")
         #expect(FailureText.message(for: DeliveryError.invalidSetup("Zap", .address(.empty)), bundle: it)
             == "Zap non è configurato correttamente. Inserisci l'indirizzo del webhook.")
-        #expect(FailureText.message(for: .rejected("Zap", .httpStatus("Zap", 401, "")), bundle: it) == "Zap ha risposto HTTP 401.")
+        #expect(FailureText.message(for: .rejected("Zap", .httpStatus("Zap", 404, "")), bundle: it) == "Zap ha risposto HTTP 404.")
+        #expect(FailureText.message(for: .rejected("Zap", .httpStatus("Zap", 401, "")), bundle: it)
+            == "Zap non ha accettato la chiave (HTTP 401). Controllala nelle impostazioni di Invia a.")
         #expect(FailureText.message(for: DeliveryError.redirected("Zap", status: 307), bundle: it)
             == "Zap si è spostato a un altro indirizzo (HTTP 307). Aggiorna l'indirizzo nelle impostazioni di Invia a.")
         #expect(FailureText.message(for: DeliveryError.pageNotReturned("Notion"), bundle: it)
@@ -294,6 +296,17 @@ struct FailureTextTests {
         let it = try bundle("it")
         #expect(FailureText.reason(ParolaError.featureDisabled(.batch).description, bundle: it)
             == "Funzione disattivata dalla tua organizzazione: Trascrizione in batch.")
+    }
+
+    @Test("a refused key says where to fix it, in English and Italian")
+    func refusedKey() throws {
+        let en = try bundle("en")
+        let it = try bundle("it")
+        #expect(FailureText.message(for: DeliveryError.httpStatus("Hook", 401, "unauthorized"), bundle: en)
+            == "Hook didn't accept the key (HTTP 401). Check it in Send To settings.")
+        #expect(FailureText.message(for: DeliveryError.httpStatus("Hook", 403, ""), bundle: it)
+            == "Hook non ha accettato la chiave (HTTP 403). Controllala nelle impostazioni di Invia a.")
+        #expect(FailureText.message(for: DeliveryError.httpStatus("Hook", 500, ""), bundle: en) == "Hook answered HTTP 500.")
     }
 
     @Test("the library line says entry or entries")

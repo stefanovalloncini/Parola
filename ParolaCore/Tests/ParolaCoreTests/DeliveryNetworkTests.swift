@@ -869,6 +869,27 @@ struct DeliveryNetworkTests {
         #expect(DeliverySkipReason.rejected("Zap", .httpStatus("Zap", 401, "")).message == "Zap answered HTTP 401.")
     }
 
+    @Test("a 429's Retry-After sets the next try, up to an hour; without one the backoff does", .logFacade, arguments: [
+        ("2", 2.0), ("86400", 3600.0), ("", 60.0),
+    ])
+    func rateLimitSetsTheNextTry(header: String, wait: Double) async throws {
+        let headers = header.isEmpty ? [:] : ["retry-after": header]
+        let transport = StubTransport(script: [.success(HTTPResult(status: 429, headers: headers))])
+        let destination = AnyDestination.webhook(webhook(environment: NetworkTestRig.environment(transport: transport)))
+        let directory = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let engine = engine(for: destination, directory: directory)
+
+        let outcome = await engine.send(entryID: "entry-1", to: destination.id)
+
+        guard case .queued(let attempt, let nextAt) = outcome else {
+            Issue.record("expected queued, got \(outcome)")
+            return
+        }
+        #expect(attempt == 1)
+        #expect(abs(nextAt.timeIntervalSinceNow - wait) < 2)
+    }
+
     @Test("a transient failure is queued", .logFacade, arguments: [408, 429, 500, 503])
     func transientFailureIsQueued(status: Int) async throws {
         let transport = StubTransport(script: [.success(HTTPResult(status: status))])

@@ -12,6 +12,17 @@
         }
       }
     },
+    "%@ didn't accept the key (HTTP %lld). Check it in Send To settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha accettato la chiave (HTTP %lld). Controllala nelle impostazioni di Invia a."
+          }
+        }
+      }
+    },
     "%@ failed mid-response: %@": {
       "extractionState": "manual",
       "localizations": {

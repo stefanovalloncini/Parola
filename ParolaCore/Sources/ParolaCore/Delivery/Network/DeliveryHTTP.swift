@@ -13,6 +13,17 @@ public struct HTTPResult: Sendable, Equatable {
     }
 
     public var isSuccess: Bool { (200..<300).contains(status) }
+
+    /// `Retry-After` in seconds, sent as a number or as an HTTP date; nil when it is missing or unreadable.
+    public func retryAfter(now: Date = Date()) -> TimeInterval? {
+        guard let header = headers["retry-after"]?.trimmingCharacters(in: .whitespaces) else { return nil }
+        if let seconds = Double(header), seconds.isFinite { return seconds }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter.date(from: header)?.timeIntervalSince(now)
+    }
 }
 
 public protocol DeliveryHTTPTransport: Sendable {

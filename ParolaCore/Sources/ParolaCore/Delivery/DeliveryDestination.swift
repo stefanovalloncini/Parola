@@ -175,10 +175,24 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
     case pageNotReturned(String)
     /// Some of a page went out and the rest did not. `resume` lets the next attempt carry on from there.
     indirect case partialDelivery(String, sent: Int, total: Int, underlying: DeliveryError, resume: String)
+    /// An HTTP 429 that said when to come back, in seconds.
+    case rateLimited(String, retryAfter: TimeInterval)
 
-    /// The error for a response that is not a success: a refused redirect or a status.
-    static func http(_ name: String, _ status: Int, detail: String = "") -> DeliveryError {
-        (300..<400).contains(status) ? .redirected(name, status: status) : .httpStatus(name, status, detail)
+    /// The error for a response that is not a success: a refused redirect, a 429 that names its wait, or a status.
+    static func http(_ name: String, _ result: HTTPResult, detail: String = "") -> DeliveryError {
+        let status = result.status
+        if (300..<400).contains(status) { return .redirected(name, status: status) }
+        if status == 429, let wait = result.retryAfter() { return .rateLimited(name, retryAfter: wait) }
+        return .httpStatus(name, status, detail)
+    }
+
+    /// How long the server asked to wait before the next try, if it said.
+    var retryAfter: TimeInterval? {
+        switch self {
+        case .rateLimited(_, let wait): return wait
+        case .partialDelivery(_, _, _, let underlying, _): return underlying.retryAfter
+        default: return nil
+        }
     }
 
     /// A failure that sending again cannot fix: the server refused the request, or the settings are wrong.
@@ -187,7 +201,7 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
         case .httpStatus(_, let status, _): return [400, 401, 403, 404, 410, 422].contains(status) || (300..<400).contains(status)
         case .invalidSetup, .missingSecret, .redirected, .pageNotReturned: return true
         case .partialDelivery(_, _, _, let underlying, _): return underlying.isPermanent
-        case .vaultUnavailable, .writeFailed, .networkFailed: return false
+        case .vaultUnavailable, .writeFailed, .networkFailed, .rateLimited: return false
         }
     }
 
@@ -206,6 +220,8 @@ public enum DeliveryError: Error, LocalizedError, Equatable {
         case .httpStatus(let name, let status, let detail):
             let tail = detail.isEmpty ? "" : " \(detail)"
             return "\(name) answered HTTP \(status).\(tail)"
+        case .rateLimited(let name, _):
+            return "\(name) answered HTTP 429."
         case .networkFailed(let host, let failure):
             return "Parola couldn't reach \(host). \(failure.message)"
         case .missingSecret(let name):

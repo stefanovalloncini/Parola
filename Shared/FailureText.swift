@@ -208,10 +208,15 @@ enum FailureText {
             return String(localized: "Parola couldn't reach \(place). Pick the folder again in Send To settings.", bundle: bundle)
         case .writeFailed(let path, let text):
             return String(localized: "Parola couldn't write to \(path). \(text)", bundle: bundle)
+        case .httpStatus(let name, let status, _) where status == 401 || status == 403:
+            return String(localized: "\(name) didn't accept the key (HTTP \(status)). Check it in Send To settings.", bundle: bundle)
         case .httpStatus(let name, let status, let detail):
             return detail.isEmpty
                 ? String(localized: "\(name) answered HTTP \(status).", bundle: bundle)
                 : String(localized: "\(name) answered HTTP \(status). \(detail)", bundle: bundle)
+        case .rateLimited(let name, _):
+            let status = 429
+            return String(localized: "\(name) answered HTTP \(status).", bundle: bundle)
         case .networkFailed(let host, let failure):
             return String(localized: "Parola couldn't reach \(host). \(networkFailure(failure, bundle: bundle))", bundle: bundle)
         case .missingSecret(let name):

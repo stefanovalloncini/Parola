@@ -227,33 +227,13 @@ public struct NotionDestination: DeliveryDestinationSettings, Codable, Sendable,
 
     /// Seconds to wait: `Retry-After` as a number of seconds or as an HTTP date, kept between 1 and 60.
     static func retryDelay(_ result: HTTPResult, now: Date = Date()) -> Double {
-        let seconds: Double
-        if let header = result.headers["retry-after"]?.trimmingCharacters(in: .whitespaces) {
-            if let number = Double(header), number.isFinite {
-                seconds = number
-            } else if let date = Self.httpDate(header) {
-                seconds = date.timeIntervalSince(now)
-            } else {
-                seconds = 1
-            }
-        } else {
-            seconds = 1
-        }
-        return min(max(seconds, 1), 60)
-    }
-
-    private static func httpDate(_ text: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "GMT")
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-        return formatter.date(from: text)
+        min(max(result.retryAfter(now: now) ?? 1, 1), 60)
     }
 
     private func ensureSuccess(_ result: HTTPResult) throws {
         guard !result.isSuccess else { return }
         let message = (try? JSONDecoder().decode(ErrorBody.self, from: result.body))?.message ?? ""
-        throw DeliveryError.http(name, result.status, detail: String(message.prefix(200)))
+        throw DeliveryError.http(name, result, detail: String(message.prefix(200)))
     }
 
     private struct CreatedPage: Decodable {

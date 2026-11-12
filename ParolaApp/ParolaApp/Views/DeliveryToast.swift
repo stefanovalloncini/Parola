@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import ParolaCore
 
-/// The card a send raises. It never blocks the window and it takes itself away after a few seconds.
+/// The card a send raises. It never blocks the window; it leaves after a few seconds unless the send failed for good.
 struct DeliveryToast: View {
     @Environment(AppModel.self) private var model
     let notice: DeliveryNotice
@@ -18,6 +18,7 @@ struct DeliveryToast: View {
             dismiss: { model.dismissDeliveryNotice() }
         )
         .task(id: notice) {
+            guard notice.autoDismisses else { return }
             try? await Task.sleep(for: Self.dismissAfter)
             guard !Task.isCancelled, model.deliveryNotice == notice else { return }
             model.dismissDeliveryNotice()

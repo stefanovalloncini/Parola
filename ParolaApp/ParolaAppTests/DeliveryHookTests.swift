@@ -210,6 +210,16 @@ struct DeliveryHookTests {
         #expect(model.visibleDeliveryNotice != nil, "a library-row send stays visible with nothing open")
     }
 
+    @Test("a send that failed for good stays until dismissed; a sent or queued one leaves on its own")
+    func failedNoticeWaits() {
+        func notice(_ state: DeliveryNotice.State) -> DeliveryNotice {
+            DeliveryNotice(entryID: "entry-A", destinationID: UUID(), destinationName: "Hook", state: state)
+        }
+        #expect(!notice(.failed("Hook didn't accept the key (HTTP 401).")).autoDismisses)
+        #expect(notice(.sent(nil)).autoDismisses)
+        #expect(notice(.queued(Date())).autoDismisses)
+    }
+
     @Test("a fan-out reports every destination, and a failure wins")
     func fanOutNotice() throws {
         let first = UUID()

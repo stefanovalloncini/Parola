@@ -20,6 +20,12 @@ struct DeliveryNotice: Equatable {
     let destinationID: UUID
     let destinationName: String
     let state: State
+
+    /// A send that won't be tried again waits for the user; one that went out or will retry leaves on its own.
+    var autoDismisses: Bool {
+        if case .failed = state { return false }
+        return true
+    }
 }
 
 /// Which Send To editor to open: a blank one for a kind, or the one for a destination in the list.
