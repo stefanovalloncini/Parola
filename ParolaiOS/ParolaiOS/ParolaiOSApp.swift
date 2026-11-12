@@ -9,7 +9,11 @@ struct ParolaiOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        let model = UITestHarness.isActive ? UITestHarness.makeModel() : AppModel()
+        #else
         let model = AppModel()
+        #endif
         model.registerIntentPerformers()
         if !LibraryStore.isTestProcess {
             model.recoverInflightTakes()

@@ -199,6 +199,20 @@ targets:
         BUNDLE_LOADER: "$(TEST_HOST)"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Parola.app/Parola"
 
+  ParolaiOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ParolaiOSUITests
+    dependencies:
+      - target: ParolaiOS
+    settings:
+      base:
+        PRODUCT_NAME: ParolaiOSUITests
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ParolaiOS
+
 schemes:
   ParolaiOS:
     build:
@@ -210,3 +224,11 @@ schemes:
     test:
       targets:
         - ParolaiOSTests
+  ParolaiOSUITests:
+    build:
+      targets:
+        ParolaiOS: all
+        ParolaiOSUITests: [test]
+    test:
+      targets:
+        - ParolaiOSUITests
