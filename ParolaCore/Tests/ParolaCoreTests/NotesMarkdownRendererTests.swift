@@ -72,6 +72,14 @@ struct NotesMarkdownRendererTests {
         #expect(bullets.count == 1)
     }
 
+    @Test("a note's later lines stay under its bullet, indented")
+    func multiLineNote() {
+        let t = transcript([(1, 0, "hello", "Marco")])
+        let md = NotesMarkdownRenderer.render(transcript: t, notes: ["1": "Twelve percent: confirm\nsecond line\r\nthird"], title: "x")
+        #expect(md.contains("- **00:00 · Marco** — Twelve percent: confirm  \n  second line  \n  third\n"))
+        #expect(md.split(separator: "\n").filter { $0.hasPrefix("- ") }.count == 1)
+    }
+
     @Test("trims a padded speaker")
     func paddedSpeaker() {
         let t = transcript([(1, 0, "hello", " Marco ")])

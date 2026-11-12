@@ -11,12 +11,20 @@ public enum NotesMarkdownRenderer {
             .sorted { $0.segment.start < $1.segment.start }
         for entry in entries {
             let stamp = Timecode.format(entry.segment.start)
+            let note = listItemBody(entry.note)
             if let speaker = Format.presentationSpeakerLabel(entry.segment.speaker) {
-                out += "- **\(stamp) · \(speaker)** — \(entry.note)\n"
+                out += "- **\(stamp) · \(speaker)** — \(note)\n"
             } else {
-                out += "- **\(stamp)** — \(entry.note)\n"
+                out += "- **\(stamp)** — \(note)\n"
             }
         }
         return out
+    }
+
+    /// A note's later lines indented under its bullet, each after a hard break, so it stays one item line by line.
+    private static func listItemBody(_ note: String) -> String {
+        note.replacingOccurrences(of: "\r\n", with: "\n")
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .joined(separator: "  \n  ")
     }
 }
