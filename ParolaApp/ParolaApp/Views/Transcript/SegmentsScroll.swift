@@ -148,7 +148,10 @@ struct SegmentsScroll: View {
                     proxy.scrollTo(target.key, anchor: .center)
                 }
             }
-            .onChange(of: host.entryID) { _, _ in selection.clear() }
+            .onChange(of: host.entryID) { _, _ in
+                selection.clear()
+                if host.startsAtTop { scrollPosition.scrollTo(edge: .top) }
+            }
             .onChange(of: host.version) { _, _ in
                 if !selection.isEmpty { selection.retain(Set(host.transcript?.segments.map(\.id) ?? [])) }
             }

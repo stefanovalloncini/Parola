@@ -32,6 +32,9 @@ struct ContinuousTranscriptView: View {
                 readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: textStep, sideBySide: sideBySide)
             }
             .scrollPosition($scrollPosition)
+            .onChange(of: host.entryID) { _, _ in
+                if host.startsAtTop { scrollPosition.scrollTo(edge: .top) }
+            }
             .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
                 withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(target.key, anchor: .top)

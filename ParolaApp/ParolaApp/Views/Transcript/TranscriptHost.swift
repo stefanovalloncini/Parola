@@ -130,6 +130,15 @@ enum TranscriptHost {
         }
     }
 
+    /// Another entry opens at its top, unless a search hit or an Open from Now Reading is about to place it.
+    var startsAtTop: Bool {
+        guard playback.pendingRevealSegmentID == nil else { return false }
+        switch self {
+        case .main(let model): return !model.readAloud.revealPending
+        case .viewer: return true
+        }
+    }
+
     var showsTitleHeading: Bool { isEditable }
 
     var pendingEditSegmentID: TranscriptSegment.ID? {
