@@ -14,7 +14,7 @@ struct AppModelRulesTests {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-appmodel-rules-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-        return AppModel(libraryURL: tmp, defaults: defaults)
+        return AppModel(libraryURL: tmp, defaults: defaults, exportsURL: tmp.appendingPathComponent("Exports", isDirectory: true))
     }
 
     private func makeReader(defaults: UserDefaults) -> AppModel {
@@ -158,6 +158,14 @@ struct AppModelRulesTests {
         return url
     }
 
+    @Test("auto-exports land in Documents, which Files lists, while the library stays out of it")
+    func exportsShowInFiles() {
+        #expect(AppModel.defaultExportsURL == URL.documentsDirectory.appending(path: "Exports", directoryHint: .isDirectory))
+        #expect(Bundle.main.object(forInfoDictionaryKey: "UIFileSharingEnabled") as? Bool == true)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "LSSupportsOpeningDocumentsInPlace") as? Bool == true)
+        #expect(!LibraryStore.defaultLibraryURL.standardizedFileURL.path.hasPrefix(URL.documentsDirectory.standardizedFileURL.path))
+    }
+
     @Test("runAutoExports writes the planned presets for a matching rule")
     func runAutoExportsWritesFiles() async throws {
         let model = try makeModel(defaults: freshDefaults())
@@ -172,7 +180,7 @@ struct AppModelRulesTests {
 
         model.runAutoExports(for: entry)
 
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         let base = entry.title
         let srt = exportsDir.appendingPathComponent("\(base).srt")
         let txt = exportsDir.appendingPathComponent("\(base).txt")
@@ -197,7 +205,7 @@ struct AppModelRulesTests {
                 presetIDs: [ExportPreset.builtIn(for: .srt)!.id, ExportPreset.builtIn(for: .txt)!.id]
             ),
         ]
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         var entries: [LibraryEntry] = []
         for text in ["first call", "second call"] {
             let folder = FileManager.default.temporaryDirectory
@@ -233,7 +241,7 @@ struct AppModelRulesTests {
                 presetIDs: [ExportPreset.builtIn(for: .srt)!.id, ExportPreset.builtIn(for: .txt)!.id]
             ),
         ]
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         try FileManager.default.createDirectory(at: exportsDir, withIntermediateDirectories: true)
         try Data("someone else's".utf8).write(to: exportsDir.appendingPathComponent("Talk.txt"))
         let audio = try makeAudioFile(ext: "m4a")
@@ -258,7 +266,7 @@ struct AppModelRulesTests {
         ]
         let audio = try makeAudioFile(ext: "m4a")
         let entry = try await model.library.add(transcript: transcript("run twice"), audioSource: audio, title: "Talk")
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         let target = exportsDir.appendingPathComponent("Talk.txt")
 
         model.runAutoExports(for: entry)
@@ -301,7 +309,7 @@ struct AppModelRulesTests {
         model.runAutoExports(for: entry)
 
         try await Task.sleep(for: .milliseconds(200))
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         #expect(FileManager.default.fileExists(atPath: exportsDir.path) == false)
     }
 
@@ -321,7 +329,7 @@ struct AppModelRulesTests {
         model.runAutoExports(for: entry)
 
         try await Task.sleep(for: .milliseconds(200))
-        let exportsDir = model.library.libraryURL.appendingPathComponent("Exports", isDirectory: true)
+        let exportsDir = model.exportsURL
         #expect(FileManager.default.fileExists(atPath: exportsDir.path) == false)
     }
 }

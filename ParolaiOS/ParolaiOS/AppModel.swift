@@ -6,6 +6,7 @@ import ParolaCore
 final class AppModel {
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let library: LibraryStore
+    @ObservationIgnored let exportsURL: URL
     let settings: UserSettings
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let playback = PlaybackController()
@@ -71,6 +72,11 @@ final class AppModel {
 
     static let trashRetentionDays = 30
 
+    /// Documents is what Files lists under On My iPhone › Parola; the library stays in Application Support.
+    static var defaultExportsURL: URL {
+        URL.documentsDirectory.appending(path: "Exports", directoryHint: .isDirectory)
+    }
+
     nonisolated static func modelLabel(_ id: String) -> String {
         ModelCatalog.variant(id: id)?.displayName ?? id
     }
@@ -84,9 +90,11 @@ final class AppModel {
     init(
         libraryURL: URL = LibraryStore.defaultLibraryURL,
         defaults: UserDefaults = .standard,
-        crashReportsDirectory: URL = CrashReportStore.defaultDirectory
+        crashReportsDirectory: URL = CrashReportStore.defaultDirectory,
+        exportsURL: URL = AppModel.defaultExportsURL
     ) {
         self.defaults = defaults
+        self.exportsURL = exportsURL
         crashReports = CrashReportStore(directory: crashReportsDirectory)
         let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store

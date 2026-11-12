@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Auto-export writes extra files to Parola’s Exports folder in the Files app when a transcription finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’esportazione automatica scrive file in più nella cartella Exports di Parola, nell’app File, quando una trascrizione finisce."
+          }
+        }
+      }
+    },
     "%@ can't label speakers.": {
       "extractionState": "manual",
       "localizations": {
@@ -4552,17 +4563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applica"
-          }
-        }
-      }
-    },
-    "Auto-export writes additional files to your library’s Exports folder whenever a transcription completes.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'esportazione automatica scrive altri file nella cartella Exports della libreria ogni volta che finisce una trascrizione."
           }
         }
       }

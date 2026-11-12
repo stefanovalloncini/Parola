@@ -53,7 +53,7 @@ extension AppModel {
     func runAutoExports(for entry: LibraryEntry) {
         let source = SidecarSource(
             fileExtension: (entry.manifest.originalAudioName as NSString).pathExtension,
-            folder: library.libraryURL.appendingPathComponent("Exports", isDirectory: true),
+            folder: exportsURL,
             baseName: entry.title,
             owner: entry.id
         )

@@ -25,7 +25,10 @@ enum UITestHarness {
             defaults.set(modelID, forKey: "selectedModel")
         }
 
-        let model = AppModel(libraryURL: libraryURL, defaults: defaults, crashReportsDirectory: root.appending(path: "Crashes"))
+        let model = AppModel(
+            libraryURL: libraryURL, defaults: defaults,
+            crashReportsDirectory: root.appending(path: "Crashes"), exportsURL: root.appending(path: "Exports")
+        )
         let audio = root.appending(path: "audio", directoryHint: .isDirectory)
         model.coordinator.makeStreamingSession = { ScriptedTake(audioFolder: audio) }
         model.coordinator.requestMicrophonePermission = { true }

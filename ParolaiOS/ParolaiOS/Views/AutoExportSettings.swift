@@ -52,7 +52,7 @@ struct AutoExportSettings: View {
             } header: {
                 Text("Rules")
             } footer: {
-                Text("Auto-export writes additional files to your library’s Exports folder whenever a transcription completes.")
+                Text("Auto-export writes extra files to Parola’s Exports folder in the Files app when a transcription finishes.")
             }
         }
         .tint(DS.Color.accentFill)
