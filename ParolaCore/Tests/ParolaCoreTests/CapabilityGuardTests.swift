@@ -85,6 +85,35 @@ struct CapabilityGuardTests {
         }
     }
 
+    @Test("Whisper refuses a language code it doesn't know before any download")
+    func whisperRefusesAnUnknownLanguage() async throws {
+        let session = await makeSession()
+        let audio = DummyAudioSource(url: FileManager.default.temporaryDirectory.appendingPathComponent("none.wav"))
+
+        var thrown: ParolaError?
+        do {
+            _ = try await session.transcribe(
+                source: audio,
+                options: TranscriptionOptions(model: "openai_whisper-tiny", language: "zz")
+            )
+        } catch let e as ParolaError {
+            thrown = e
+        }
+        guard case .unsupportedForEngine(let message) = thrown else {
+            Issue.record("expected unsupportedForEngine, got \(String(describing: thrown))")
+            return
+        }
+        #expect(message.contains("\"zz\""))
+    }
+
+    @Test("a typed language reaches Whisper as its own code")
+    func typedLanguageBecomesWhisperCode() {
+        #expect(WhisperLanguages.code(for: "en-US") == "en")
+        #expect(WhisperLanguages.code(for: " IT ") == "it")
+        #expect(WhisperLanguages.code(for: "pt_BR") == "pt")
+        #expect(WhisperLanguages.code(for: "zz") == nil)
+    }
+
     @Test("an English-only Whisper variant is named in the rejection, not the engine")
     func englishOnlyVariantIsNamedInRejection() async throws {
         let session = await makeSession()

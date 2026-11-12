@@ -64,6 +64,10 @@ public enum FixedFailureText {
         "The \(engineName) engine is disabled by a managed policy."
     }
 
+    public static func unknownWhisperLanguage(_ typed: String) -> String {
+        "Whisper doesn't know the language \"\(typed)\". Use a code such as en, it or fr."
+    }
+
     public static func cannotTranslate(_ engineName: String) -> String {
         "\(engineName) does not support translation."
     }

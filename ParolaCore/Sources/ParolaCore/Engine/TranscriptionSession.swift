@@ -136,6 +136,16 @@ public actor TranscriptionSession {
 
         let variant = ModelCatalog.variant(id: modelName)
         let engineID = variant?.engineID ?? .whisperKit
+        // Whisper reads only its own codes: a region tag or a typo would otherwise come back as an empty transcript.
+        if engineID == .whisperKit, let typed = options.language {
+            if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                options.language = nil
+            } else if let code = WhisperLanguages.code(for: typed) {
+                options.language = code
+            } else {
+                throw ParolaError.unsupportedForEngine(FixedFailureText.unknownWhisperLanguage(typed))
+            }
+        }
         // An English-only model on auto language used to run per-chunk detection it can't act on;
         // pin it to English instead of leaving the run ambiguous. The frontends warn about this
         // themselves, since only they know whether to print it or show it inline.
