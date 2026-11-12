@@ -129,7 +129,7 @@ struct ExportSheet: View {
     private var contentRow: some View {
         pickerRow("Language", detail: "Write the original, the translation, or both.", leaf: "Content") {
             Picker("", selection: contentBinding) {
-                ForEach(ExportContent.allCases) { content in
+                ForEach(spec.format.contentChoices) { content in
                     Text(LocalizedStringKey(content.displayName)).tag(content)
                 }
             }

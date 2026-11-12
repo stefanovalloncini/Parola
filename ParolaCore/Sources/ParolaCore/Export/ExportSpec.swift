@@ -171,6 +171,11 @@ public enum ExportOptionField: String, Sendable, Hashable, CaseIterable, Identif
 }
 
 public extension ExportFormat {
+    /// The languages this format can write: a Final Cut caption carries one text, so it has no "both".
+    var contentChoices: [ExportContent] {
+        self == .fcpxml ? [.original, .translation] : ExportContent.allCases
+    }
+
     var optionFields: [ExportOptionField] {
         switch self {
         case .txt, .md:
@@ -244,7 +249,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     /// spec never carries a field the export cannot honour.
     func masked(to format: ExportFormat) -> ExportOptions {
         var out = ExportSpec.standard(for: format).options
-        out.content = content
+        out.content = format.contentChoices.contains(content) ? content : .translation
         out.favoritesOnly = favoritesOnly
         out.documentTitle = documentTitle
         for field in format.optionFields {

@@ -153,6 +153,18 @@ struct ExportContentTests {
         #expect(try render(.fcpxml, .both, transcript()).contains("Good morning."))
     }
 
+    @Test("Final Cut XML offers no 'both', and a spec switched to it keeps the translation")
+    func fcpxmlHasNoBothChoice() {
+        #expect(ExportFormat.fcpxml.contentChoices == [.original, .translation])
+        #expect(ExportFormat.srt.contentChoices == ExportContent.allCases)
+        var spec = ExportSpec.standard(for: .srt)
+        spec.options.content = .both
+        #expect(spec.changing(format: .fcpxml).options.content == .translation)
+        #expect(spec.changing(format: .fcpxml).changing(format: .srt).options.content == .translation)
+        spec.options.content = .original
+        #expect(spec.changing(format: .fcpxml).options.content == .original)
+    }
+
     @Test("grouping merges translations the way it merges texts")
     func groupingMergesTranslations() throws {
         var t = transcript()
