@@ -41,9 +41,9 @@ struct SubtitleBurnTests {
         let duringCue = try await brightPixelCount(of: out, atSeconds: 1.0)
         let beforeCue = try await brightPixelCount(of: out, atSeconds: 0.1)
 
-        // The black source has no bright pixels; a rendered white caption adds hundreds.
+        // The black source has no bright pixels; a white caption at 240p, inside its dark outline, adds about a hundred.
         // CATextLayer's text drew nothing in this export path — the bug this guards against.
-        #expect(duringCue > 100)
+        #expect(duringCue > 50)
         #expect(beforeCue == 0)
     }
 

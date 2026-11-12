@@ -199,13 +199,15 @@ public enum SubtitleBurner {
         ])
     }
 
-    /// The dark halo that keeps a caption readable on a bright frame.
+    /// The dark edge and halo that keep a caption readable on a bright frame.
     struct Outline {
         let color: CGColor
         let blur: CGFloat
+        /// The stroke drawn around every glyph under the fill; half of it shows outside the letter.
+        var width: CGFloat = 0
 
         /// How far the halo reaches past the text, and so the margin the bitmap needs around it.
-        var padding: CGFloat { (blur * 1.5).rounded(.up) }
+        var padding: CGFloat { max((blur * 1.5).rounded(.up), width.rounded(.up)) }
     }
 
     /// The text laid out in a `size` box, with `outline.padding` of margin on every side when there is a halo.
@@ -219,20 +221,7 @@ public enum SubtitleBurner {
 
         let pixelWidth = Int(((size.width + padding * 2) * scale).rounded())
         let pixelHeight = Int(((size.height + padding * 2) * scale).rounded())
-        guard pixelWidth > 0, pixelHeight > 0,
-              let ctx = CGContext(
-                data: nil,
-                width: pixelWidth,
-                height: pixelHeight,
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return nil }
-        ctx.scaleBy(x: scale, y: scale)
-        if let outline, outline.blur > 0 {
-            ctx.setShadow(offset: .zero, blur: outline.blur, color: outline.color)
-        }
+        guard pixelWidth > 0, pixelHeight > 0 else { return nil }
 
         let framesetter = CTFramesetterCreateWithAttributedString(attributed)
         let fullRange = CFRangeMake(0, attributed.length)
@@ -243,9 +232,45 @@ public enum SubtitleBurner {
         let textHeight = min(suggested.height.rounded(.up), size.height)
         let originY = padding + ((size.height - textHeight) / 2).rounded()
         let path = CGPath(rect: CGRect(x: padding, y: originY, width: size.width, height: textHeight), transform: nil)
-        let frame = CTFramesetterCreateFrame(framesetter, fullRange, path, nil)
-        CTFrameDraw(frame, ctx)
-        return ctx.makeImage()
+
+        func layer(_ text: NSAttributedString, halo: Outline?) -> CGContext? {
+            guard let ctx = CGContext(
+                data: nil,
+                width: pixelWidth,
+                height: pixelHeight,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return nil }
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.setLineJoin(.round)
+            if let halo, halo.blur > 0 { ctx.setShadow(offset: .zero, blur: halo.blur, color: halo.color) }
+            let setter = CTFramesetterCreateWithAttributedString(text)
+            CTFrameDraw(CTFramesetterCreateFrame(setter, CFRangeMake(0, text.length), path, nil), ctx)
+            return ctx
+        }
+
+        // Each pass gets its own transparent layer: text drawn straight onto the dark edge comes out thinner.
+        guard let fill = layer(attributed, halo: nil) else { return nil }
+        guard let outline else { return fill.makeImage() }
+        let edgeText = outline.width > 0
+            ? strokedText(attributed, color: outline.color, width: outline.width, font: font)
+            : attributed
+        guard let edge = layer(edgeText, halo: outline), let fillImage = fill.makeImage() else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale)
+        edge.setShadow(offset: .zero, blur: 0, color: nil)
+        edge.draw(fillImage, in: bounds)
+        return edge.makeImage()
+    }
+
+    /// The same text drawn as a stroke only; CoreText takes the width as a percentage of the point size.
+    private static func strokedText(_ text: NSAttributedString, color: CGColor, width: CGFloat, font: CTFont) -> NSAttributedString {
+        let stroked = NSMutableAttributedString(attributedString: text)
+        let range = NSRange(location: 0, length: stroked.length)
+        stroked.addAttribute(.init(kCTStrokeColorAttributeName as String), value: color, range: range)
+        stroked.addAttribute(.init(kCTStrokeWidthAttributeName as String), value: width / CTFontGetSize(font) * 100, range: range)
+        return stroked
     }
 
     static func renderSize(naturalSize: CGSize, transform: CGAffineTransform) -> CGSize {
@@ -327,7 +352,7 @@ final class BurnCaptionTrack: Sendable {
         let measured = SubtitleBurner.measureCaption(text, font: font, maxWidth: maxWidth)
         let box = CGSize(width: min(maxWidth, measured.width + 4), height: measured.height + 2)
         let outline = metrics.strokeWidth > 0
-            ? SubtitleBurner.Outline(color: metrics.strokeColor, blur: metrics.strokeWidth * 2)
+            ? SubtitleBurner.Outline(color: metrics.strokeColor, blur: metrics.strokeWidth * 2, width: metrics.strokeWidth * 1.5)
             : nil
         guard let bitmap = SubtitleBurner.renderTextImage(
             text: text, font: font, color: metrics.textColor, size: box, scale: 1, outline: outline
