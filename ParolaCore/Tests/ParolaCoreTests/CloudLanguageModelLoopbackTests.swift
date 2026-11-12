@@ -86,6 +86,41 @@ struct CloudLanguageModelLoopbackTests {
         for await _ in closed { break }
         #expect(await server.requests.count == 1)
     }
+
+    @Test("A server that isn't running is named by the address it was asked at")
+    func deadServerIsNamed() async throws {
+        let port = try closedLoopbackPort()
+        let base = URL(string: "http://127.0.0.1:\(port)")!
+        let hello = [ChatTurn(role: .user, text: "Hi")]
+
+        let ollama = OllamaLanguageModel(model: "llama3.2:3b", endpoint: base)
+        let ollamaError = await #expect(throws: OllamaError.self) { try await ollama.respond(history: hello) }
+        #expect(ollamaError?.localizedDescription == "Ollama isn't answering at 127.0.0.1:\(port).")
+
+        let custom = CloudLanguageModel(openAICompatibleBaseURL: base.appending(path: "v1"), model: "local-test", apiKey: nil)
+        let customError = await #expect(throws: CloudLLMError.self) {
+            for try await _ in custom.stream(history: hello) {}
+        }
+        #expect(customError?.localizedDescription == "The server isn't answering at 127.0.0.1:\(port).")
+    }
+}
+
+/// A loopback port nothing listens on: the system hands it out free, and the test's socket lets it go at once.
+private func closedLoopbackPort() throws -> UInt16 {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    defer { close(fd) }
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let bound = withUnsafeMutablePointer(to: &address) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(fd, $0, length) == 0 && getsockname(fd, $0, &length) == 0
+        }
+    }
+    guard fd >= 0, bound else { throw POSIXError(.EADDRNOTAVAIL) }
+    return UInt16(bigEndian: address.sin_port)
 }
 
 /// An HTTP/1.1 server on 127.0.0.1 for tests that need a real socket. Each request goes to `respond`,

@@ -6508,6 +6508,28 @@
         }
       }
     },
+    "The server isn't answering at %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server non risponde all'indirizzo %@."
+          }
+        }
+      }
+    },
+    "%@ isn't answering at %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non risponde all'indirizzo %@."
+          }
+        }
+      }
+    },
     "%@ refused the API key (HTTP %lld).": {
       "extractionState": "manual",
       "localizations": {

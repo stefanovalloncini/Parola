@@ -143,9 +143,16 @@ struct FailureTextTests {
             == "La trascrizione è troppo lunga per Anthropic (9 token, limite 5).")
         #expect(FailureText.message(for: LanguageModelFactory.Failure.notAvailable("Apple Intelligence isn't available right now."), bundle: it)
             == "Apple Intelligence non è disponibile al momento.")
-        #expect(FailureText.message(for: SummaryService.FailureReason.modelError("Cloud LLMs are disabled by your organization."), bundle: it)
+        #expect(FailureText.message(for: SummaryService.FailureReason.modelError(CloudLLMError.disabledByPolicy), bundle: it)
             == "Riepilogo non riuscito: La tua organizzazione ha disattivato gli LLM cloud.")
-        #expect(FailureText.message(for: TranscriptChatSession.FailureReason.modelError("Boom"), bundle: it) == "Chat non riuscita: Boom")
+        #expect(FailureText.message(for: TranscriptChatSession.FailureReason.modelError(Unlisted()), bundle: it)
+            == "Chat non riuscita: Something only the system knows.")
+        #expect(FailureText.message(for: OllamaError.unreachable(address: "127.0.0.1:11434"), bundle: it)
+            == "Ollama non risponde all'indirizzo 127.0.0.1:11434.")
+        #expect(FailureText.message(for: CloudLLMError.unreachable(provider: .custom, address: "localhost:8080"), bundle: it)
+            == "Il server non risponde all'indirizzo localhost:8080.")
+        #expect(FailureText.message(for: CloudLLMError.unreachable(provider: .groq, address: "api.groq.com"), bundle: it)
+            == "Groq non risponde all'indirizzo api.groq.com.")
         #expect(FailureText.message(for: LibraryStore.LibraryError.inTrash("x"), bundle: it)
             == "Questa trascrizione è in Eliminati di recente. Ripristinala per aprirla.")
         #expect(FailureText.message(for: LibraryStore.LibraryError.notFound("x"), bundle: it) == "Questa trascrizione non è nella libreria.")
@@ -184,8 +191,11 @@ struct FailureTextTests {
             DeliveryPayloadError.entryGone("x"),
             CloudLLMError.disabledByPolicy,
             CloudLLMError.malformedResponse(provider: .custom),
-            SummaryService.FailureReason.modelError("boom"),
-            TranscriptChatSession.FailureReason.modelError("boom"),
+            OllamaError.unreachable(address: "127.0.0.1:11434"),
+            CloudLLMError.unreachable(provider: .custom, address: "localhost:8080"),
+            CloudLLMError.unreachable(provider: .groq, address: "api.groq.com"),
+            SummaryService.FailureReason.modelError(OllamaError.requestFailed(status: 404, body: #"{"error":"model 'nope' not found"}"#)),
+            TranscriptChatSession.FailureReason.modelError(CloudLLMError.requestFailed(provider: .custom, status: 401, body: "")),
             LibraryStore.LibraryError.inTrash("x"),
         ]
         for error in errors {
@@ -317,5 +327,82 @@ struct FailureTextTests {
         #expect(AppModel.libraryUsageText(entries: 12, bytes: 0, bundle: en).hasPrefix("12 entries · "))
         #expect(AppModel.libraryUsageText(entries: 1, bytes: 0, bundle: it).hasPrefix("1 voce · "))
         #expect(AppModel.libraryUsageText(entries: 12, bytes: 0, bundle: it).hasPrefix("12 voci · "))
+    }
+}
+
+@Suite("AI failures read in the UI's language", .timeLimit(.minutes(1)))
+struct AIFailureLanguageTests {
+    private struct FailingModel: ParolaCore.LanguageModel {
+        let error: any Error
+        func respond(history: [ChatTurn]) async throws -> String { throw error }
+        func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
+            AsyncThrowingStream { $0.finish(throwing: error) }
+        }
+    }
+
+    private static let failures: [(error: any Error, italian: String)] = [
+        (CloudLLMError.requestFailed(provider: .custom, status: 401, body: #"{"error":{"message":"Incorrect API key provided: t55-****"}}"#),
+         "Il server ha rifiutato la chiave API (HTTP 401)."),
+        (OllamaError.unreachable(address: "127.0.0.1:11434"), "Ollama non risponde all'indirizzo 127.0.0.1:11434."),
+        (OllamaError.requestFailed(status: 404, body: #"{"error":"model 'nope' not found"}"#), "Ollama ha risposto HTTP 404. model 'nope' not found"),
+    ]
+
+    private let transcript = ParolaCore.Transcript(
+        segments: [TranscriptSegment(id: 0, start: 0, end: 30, text: "We moved the launch to next Thursday and Anna owns the checklist.")],
+        language: "en",
+        modelName: "stub"
+    )
+
+    private func italian() throws -> Bundle {
+        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+        return try #require(Bundle(path: path))
+    }
+
+    @Test("a summary")
+    func summary() async throws {
+        let it = try italian()
+        for failure in Self.failures {
+            let service = SummaryService(features: .all)
+            let error = await #expect(throws: SummaryService.FailureReason.self) {
+                try await service.summarise(transcript, model: FailingModel(error: failure.error))
+            }
+            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Riepilogo non riuscito: \(failure.italian)")
+        }
+    }
+
+    @Test("a title")
+    func title() async throws {
+        let it = try italian()
+        for failure in Self.failures {
+            let model = FailingModel(error: failure.error)
+            let error = await #expect(throws: (any Error).self) {
+                try await CardMetadataService.generate(for: transcript, features: .all, makeModel: { _ in model })
+            }
+            #expect(error.map { AppModel.cardMetadataNote(for: "entry", after: $0, bundle: it).text } == failure.italian)
+        }
+    }
+
+    @Test("a chat answer")
+    func chatAnswer() async throws {
+        let it = try italian()
+        for failure in Self.failures {
+            let session = TranscriptChatSession(transcript: transcript, model: FailingModel(error: failure.error))
+            let error = await #expect(throws: TranscriptChatSession.FailureReason.self) {
+                try await session.ask("Who owns the checklist?")
+            }
+            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Chat non riuscita: \(failure.italian)")
+        }
+    }
+
+    @Test("a streamed chat answer")
+    func chatStream() async throws {
+        let it = try italian()
+        for failure in Self.failures {
+            let session = TranscriptChatSession(transcript: transcript, model: FailingModel(error: failure.error))
+            let error = await #expect(throws: TranscriptChatSession.FailureReason.self) {
+                for try await _ in session.stream("Who owns the checklist?") {}
+            }
+            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Chat non riuscita: \(failure.italian)")
+        }
     }
 }

@@ -35,7 +35,12 @@ struct OllamaLanguageModel: LanguageModel {
 
     func respond(history: [ChatTurn]) async throws -> String {
         let (request, decode) = try buildRequest(history: history, streaming: false)
-        let (data, response) = try await session.data(for: request)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw naming(error)
+        }
         guard let http = response as? HTTPURLResponse else {
             throw OllamaError.malformedResponse
         }
@@ -77,11 +82,15 @@ struct OllamaLanguageModel: LanguageModel {
                     }
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: naming(error))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    private func naming(_ error: any Error) -> any Error {
+        ServerAddress.isUnanswered(error) ? OllamaError.unreachable(address: ServerAddress.of(endpoint)) : error
     }
 
     func buildRequest(prompt: String, streaming: Bool) throws -> (URLRequest, (Data) throws -> String) {
@@ -146,6 +155,7 @@ public enum OllamaError: Error, LocalizedError, Sendable {
     case malformedResponse
     case requestFailed(status: Int, body: String)
     case streamError(message: String)
+    case unreachable(address: String)
 
     public var errorDescription: String? {
         switch self {
@@ -155,6 +165,8 @@ public enum OllamaError: Error, LocalizedError, Sendable {
             return ["Ollama answered HTTP \(status).", serverMessage].compactMap { $0 }.joined(separator: " ")
         case .streamError(let message):
             return "Ollama failed mid-response: \(message)"
+        case .unreachable(let address):
+            return "Ollama isn't answering at \(address)."
         }
     }
 

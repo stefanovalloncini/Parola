@@ -52,3 +52,19 @@ public extension ChatTurn {
         self.init(role: role, text: message.text)
     }
 }
+
+/// How a model server is named when it never answers: the host and port it was asked at.
+enum ServerAddress {
+    static func of(_ url: URL) -> String {
+        guard let host = url.host(), !host.isEmpty else { return url.absoluteString }
+        guard let port = url.port else { return host }
+        return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
+    }
+
+    static func isUnanswered(_ error: any Error) -> Bool {
+        switch NetworkFailure(error) {
+        case .cannotConnect, .timedOut: return true
+        default: return false
+        }
+    }
+}

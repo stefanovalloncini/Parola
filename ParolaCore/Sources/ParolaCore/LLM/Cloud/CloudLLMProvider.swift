@@ -84,6 +84,7 @@ public enum CloudLLMError: LocalizedError, Sendable {
     case unsupportedProvider(CloudLLMProviderID)
     case disabledByPolicy
     case tokenBudgetExceeded(provider: CloudLLMProviderID, used: Int, limit: Int)
+    case unreachable(provider: CloudLLMProviderID, address: String)
 
     public var errorDescription: String? {
         switch self {
@@ -103,6 +104,8 @@ public enum CloudLLMError: LocalizedError, Sendable {
             return "Cloud LLMs are disabled by your organization."
         case .tokenBudgetExceeded(let id, let used, let limit):
             return "Transcript is too long for \(id) (\(used) tokens, limit \(limit))."
+        case .unreachable(let id, let address):
+            return "\(Self.name(id)) isn't answering at \(address)."
         }
     }
 

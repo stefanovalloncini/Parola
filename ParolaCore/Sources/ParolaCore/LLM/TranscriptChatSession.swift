@@ -2,11 +2,11 @@ import Foundation
 
 public actor TranscriptChatSession {
     public enum FailureReason: LocalizedError, CustomStringConvertible, Sendable {
-        case modelError(String)
+        case modelError(any Error)
 
         public var description: String {
             switch self {
-            case .modelError(let reason): return "Chat failed: \(reason)"
+            case .modelError(let error): return "Chat failed: \(error.localizedDescription)"
             }
         }
 
@@ -98,7 +98,7 @@ public actor TranscriptChatSession {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw FailureReason.modelError(error.localizedDescription)
+            throw FailureReason.modelError(error)
         }
         try Task.checkCancellation()
         let assistant = ChatMessage(
@@ -188,7 +188,7 @@ public actor TranscriptChatSession {
         } catch is CancellationError {
             continuation.finish(throwing: CancellationError())
         } catch {
-            continuation.finish(throwing: FailureReason.modelError(error.localizedDescription))
+            continuation.finish(throwing: FailureReason.modelError(error))
         }
     }
 }

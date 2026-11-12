@@ -6,11 +6,11 @@ import FoundationModels
 
 public actor SummaryService {
     public enum FailureReason: LocalizedError, CustomStringConvertible, Sendable {
-        case modelError(String)
+        case modelError(any Error)
 
         public var description: String {
             switch self {
-            case .modelError(let reason): return "Summary failed: \(reason)"
+            case .modelError(let error): return "Summary failed: \(error.localizedDescription)"
             }
         }
 
@@ -68,7 +68,7 @@ public actor SummaryService {
                 return SummaryService.parse(try await model.respond(to: prompt))
             } catch {
                 ParolaLog.error(.ai, "summary model failed", [.error: .error(error)])
-                throw FailureReason.modelError(error.localizedDescription)
+                throw FailureReason.modelError(error)
             }
         }
     }
@@ -158,7 +158,7 @@ public actor SummaryService {
                 return response.content.toSummary()
             } catch {
                 ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
-                throw FailureReason.modelError(error.localizedDescription)
+                throw FailureReason.modelError(error)
             }
         }
     }

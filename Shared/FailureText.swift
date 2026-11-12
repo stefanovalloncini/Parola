@@ -32,17 +32,17 @@ enum FailureText {
             }
         case let error as SummaryService.FailureReason:
             switch error {
-            case .modelError(let text): return String(localized: "Summary failed: \(reason(text, bundle: bundle))", bundle: bundle)
+            case .modelError(let error): return String(localized: "Summary failed: \(message(for: error, bundle: bundle))", bundle: bundle)
             }
         case let error as TranscriptChatSession.FailureReason:
             switch error {
-            case .modelError(let text): return String(localized: "Chat failed: \(reason(text, bundle: bundle))", bundle: bundle)
+            case .modelError(let error): return String(localized: "Chat failed: \(message(for: error, bundle: bundle))", bundle: bundle)
             }
         case let error as LibraryStore.LibraryError: return library(error, bundle: bundle)
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
         case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
         case let error as StreamingCaptureFailed: return reason(error.text, bundle: bundle)
-        default: return error.localizedDescription
+        default: return reason(error.localizedDescription, bundle: bundle)
         }
     }
 
@@ -295,6 +295,10 @@ enum FailureText {
             return String(localized: "Cloud LLMs are disabled by your organization.", bundle: bundle)
         case .tokenBudgetExceeded(let id, let used, let limit):
             return String(localized: "This transcript is too long for \(providerName(id)) (\(used) tokens, limit \(limit)).", bundle: bundle)
+        case .unreachable(.custom, let address):
+            return String(localized: "The server isn't answering at \(address).", bundle: bundle)
+        case .unreachable(let id, let address):
+            return String(localized: "\(providerName(id)) isn't answering at \(address).", bundle: bundle)
         }
     }
 
@@ -307,6 +311,8 @@ enum FailureText {
             return String(localized: "\(name) failed mid-response: \(text)", bundle: bundle)
         case .malformedResponse:
             return String(localized: "\(name) returned a malformed response.", bundle: bundle)
+        case .unreachable(let address):
+            return String(localized: "\(name) isn't answering at \(address).", bundle: bundle)
         }
     }
 

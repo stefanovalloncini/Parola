@@ -62,7 +62,12 @@ struct CloudLanguageModel: LanguageModel {
     func respond(history: [ChatTurn]) async throws -> String {
         try TokenBudget.check(history: history, system: instructions, provider: provider)
         let (request, decode) = try buildRequest(history: history, streaming: false)
-        let (data, response) = try await session.data(for: request)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw naming(error, at: request.url)
+        }
         guard let http = response as? HTTPURLResponse else {
             throw CloudLLMError.malformedResponse(provider: provider)
         }
@@ -77,9 +82,11 @@ struct CloudLanguageModel: LanguageModel {
     func stream(history: [ChatTurn]) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
+                var url: URL?
                 do {
                     try TokenBudget.check(history: history, system: instructions, provider: provider)
                     let (request, parseLine) = try buildStreamingRequest(history: history)
+                    url = request.url
                     let (bytes, response) = try await session.bytes(for: request)
                     guard let http = response as? HTTPURLResponse else {
                         throw CloudLLMError.malformedResponse(provider: provider)
@@ -111,11 +118,16 @@ struct CloudLanguageModel: LanguageModel {
                             .ai, "\(provider) stream failed", [.error: .error(error)]
                         )
                     }
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: naming(error, at: url))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    private func naming(_ error: any Error, at url: URL?) -> any Error {
+        guard let url, ServerAddress.isUnanswered(error) else { return error }
+        return CloudLLMError.unreachable(provider: provider, address: ServerAddress.of(url))
     }
 
     func buildRequest(prompt: String) throws -> (URLRequest, (Data) throws -> String) {

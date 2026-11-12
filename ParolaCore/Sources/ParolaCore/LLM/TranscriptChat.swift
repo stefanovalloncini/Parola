@@ -297,7 +297,7 @@ struct FoundationLanguageModel: LanguageModel {
 
     private func makeSession(history: [ChatTurn]) throws -> (LanguageModelSession, String) {
         guard let last = history.last, last.role == .user else {
-            throw TranscriptChatSession.FailureReason.modelError(FixedFailureText.historyMustEndWithUserTurn)
+            throw UnansweredHistory()
         }
         var entries: [FoundationModels.Transcript.Entry] = []
         entries.append(.instructions(
@@ -321,5 +321,9 @@ struct FoundationLanguageModel: LanguageModel {
         let session = LanguageModelSession(transcript: FoundationModels.Transcript(entries: entries))
         return (session, last.text)
     }
+}
+
+private struct UnansweredHistory: LocalizedError {
+    var errorDescription: String? { FixedFailureText.historyMustEndWithUserTurn }
 }
 #endif
