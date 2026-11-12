@@ -5,7 +5,7 @@ import ParolaCore
 struct Models: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "models",
-        abstract: "Manage local Whisper model cache.",
+        abstract: "List, download and remove transcription models.",
         subcommands: [List.self, Download.self, Remove.self, Path.self]
     )
 

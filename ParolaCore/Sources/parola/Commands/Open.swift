@@ -19,6 +19,7 @@ struct Open: AsyncParsableCommand {
 
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: false)
+        try requireOutputFolder(for: output)
         let url = URL(fileURLWithPath: input).resolvingSymlinksInPath()
         let doc = try ParolaDocument.read(at: url)
         let exporter = Exporters.exporter(for: format)

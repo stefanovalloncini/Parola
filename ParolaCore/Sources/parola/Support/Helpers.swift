@@ -1,9 +1,20 @@
+import ArgumentParser
 import Foundation
 import os
 import ParolaCore
 
 func stderr(_ line: String) {
     FileHandle.standardError.write(Data((line + "\n").utf8))
+}
+
+/// Checked before any work starts, so a mistyped `-o` doesn't throw away a finished transcript or a whole recording.
+func requireOutputFolder(for output: String?) throws {
+    guard let output else { return }
+    let folder = URL(fileURLWithPath: output).deletingLastPathComponent()
+    var isFolder: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+        throw ValidationError("Folder not found: \(folder.path)")
+    }
 }
 
 /// Runs `body` with the process's stdout (fd 1) pointed at stderr, then restores it. FluidAudio's

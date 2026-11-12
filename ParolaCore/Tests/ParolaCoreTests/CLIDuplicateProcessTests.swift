@@ -120,4 +120,17 @@ struct CLIDuplicateProcessTests {
         #expect(!run.output.contains("Loading model"))
         #expect(run.stdout.isEmpty)
     }
+
+    @Test("a -o folder that doesn't exist is refused before anything runs")
+    func missingOutputFolderIsRefusedFirst() async throws {
+        try await withTemporaryHome { home, environment in
+            let run = try await runParola([
+                "transcribe", home.appendingPathComponent("never-made.wav").path,
+                "-o", home.appendingPathComponent("no/such/folder/out.txt").path,
+            ], environment: environment, timeout: 60)
+
+            #expect(run.status == 64)
+            #expect(run.stderr.contains("Folder not found: \(home.appendingPathComponent("no/such/folder").path)"))
+        }
+    }
 }
