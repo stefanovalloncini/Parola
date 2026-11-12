@@ -35,7 +35,7 @@ extension AppModel {
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
-                if isOnScreen(entryID, askedAt: artifacts) { summaryError = FailureText.message(for: error) }
+                if isOnScreen(entryID, askedAt: artifacts) { summaryError = FailureText.cardMessage(for: error) }
                 refreshAIAvailability()
             }
         )

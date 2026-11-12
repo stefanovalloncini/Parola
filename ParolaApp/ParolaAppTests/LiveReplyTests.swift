@@ -100,7 +100,7 @@ struct LiveReplyTests {
     func failedSendGivesTheQuestionBack() throws {
         let path = #filePath.replacingOccurrences(of: "ParolaAppTests/LiveReplyTests.swift", with: "ParolaApp/Views/Chat/ChatPane.swift")
         let pane = try String(contentsOfFile: path, encoding: .utf8).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        #expect(pane.contains("giveBack(question) turnError = FailureText.message(for: error)"))
+        #expect(pane.contains("giveBack(question) turnError = FailureText.cardMessage(for: error)"))
     }
 
     @Test("the live reply follows the search like any other")

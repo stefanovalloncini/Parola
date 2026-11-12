@@ -159,7 +159,7 @@ struct ChatSheet: View {
             displayedHistory = history
         } catch {
             guard !Task.isCancelled else { return }
-            sessionError = FailureText.message(for: error)
+            sessionError = FailureText.cardMessage(for: error)
         }
     }
 
@@ -212,7 +212,7 @@ struct ChatSheet: View {
                 }
                 isSending = false
             } catch {
-                turnError = FailureText.message(for: error)
+                turnError = FailureText.cardMessage(for: error)
                 isSending = false
             }
         }

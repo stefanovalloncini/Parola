@@ -338,7 +338,7 @@ struct ChatPane: View {
             return .ready(built, history: history)
         } catch {
             guard !Task.isCancelled, key == currentKey() else { return nil }
-            return .failed(FailureText.message(for: error))
+            return .failed(FailureText.cardMessage(for: error))
         }
     }
 
@@ -488,7 +488,7 @@ struct ChatPane: View {
                 guard !Task.isCancelled, entryID == model.selectedEntryID else { return }
                 liveReply.end()
                 giveBack(question)
-                turnError = FailureText.message(for: error)
+                turnError = FailureText.cardMessage(for: error)
             }
         }
     }

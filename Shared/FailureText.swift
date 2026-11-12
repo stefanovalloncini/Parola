@@ -46,6 +46,13 @@ enum FailureText {
         }
     }
 
+    /// For a card whose title already says the summary or chat failed: Core's "Summary failed:" and "Chat failed:" lead-ins are left off.
+    nonisolated static func cardMessage(for error: any Error, bundle: Bundle = .main) -> String {
+        if case .modelError(let cause)? = error as? SummaryService.FailureReason { return message(for: cause, bundle: bundle) }
+        if case .modelError(let cause)? = error as? TranscriptChatSession.FailureReason { return message(for: cause, bundle: bundle) }
+        return message(for: error, bundle: bundle)
+    }
+
     /// A dictation take cut short whose saved part gave no text: the scratch file is gone unless History kept it.
     nonisolated static func dictationCut(_ error: CaptureInterrupted, audioKept: Bool, bundle: Bundle = .main) -> String {
         let why = reason(error.reason, bundle: bundle)

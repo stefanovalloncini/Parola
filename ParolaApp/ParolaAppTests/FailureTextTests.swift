@@ -340,11 +340,13 @@ struct AIFailureLanguageTests {
         }
     }
 
-    private static let failures: [(error: any Error, italian: String)] = [
+    private static let failures: [(error: any Error, english: String, italian: String)] = [
         (CloudLLMError.requestFailed(provider: .custom, status: 401, body: #"{"error":{"message":"Incorrect API key provided: t55-****"}}"#),
-         "Il server ha rifiutato la chiave API (HTTP 401)."),
-        (OllamaError.unreachable(address: "127.0.0.1:11434"), "Ollama non risponde all'indirizzo 127.0.0.1:11434."),
-        (OllamaError.requestFailed(status: 404, body: #"{"error":"model 'nope' not found"}"#), "Ollama ha risposto HTTP 404. model 'nope' not found"),
+         "The server refused the API key (HTTP 401).", "Il server ha rifiutato la chiave API (HTTP 401)."),
+        (OllamaError.unreachable(address: "127.0.0.1:11434"),
+         "Ollama isn't answering at 127.0.0.1:11434.", "Ollama non risponde all'indirizzo 127.0.0.1:11434."),
+        (OllamaError.requestFailed(status: 404, body: #"{"error":"model 'nope' not found"}"#),
+         "Ollama answered HTTP 404. model 'nope' not found", "Ollama ha risposto HTTP 404. model 'nope' not found"),
     ]
 
     private let transcript = ParolaCore.Transcript(
@@ -353,56 +355,61 @@ struct AIFailureLanguageTests {
         modelName: "stub"
     )
 
-    private func italian() throws -> Bundle {
-        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+    private func bundle(_ language: String) throws -> Bundle {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
         return try #require(Bundle(path: path))
     }
 
-    @Test("a summary")
-    func summary() async throws {
-        let it = try italian()
+    @Test("the summary card gives the reason alone; standalone text keeps its lead-in")
+    func summaryCard() async throws {
+        let en = try bundle("en")
+        let it = try bundle("it")
         for failure in Self.failures {
             let service = SummaryService(features: .all)
-            let error = await #expect(throws: SummaryService.FailureReason.self) {
+            let thrown = await #expect(throws: SummaryService.FailureReason.self) {
                 try await service.summarise(transcript, model: FailingModel(error: failure.error))
             }
-            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Riepilogo non riuscito: \(failure.italian)")
+            let error = try #require(thrown)
+            #expect(FailureText.cardMessage(for: error, bundle: en) == failure.english)
+            #expect(FailureText.cardMessage(for: error, bundle: it) == failure.italian)
+            #expect(FailureText.message(for: error, bundle: it) == "Riepilogo non riuscito: \(failure.italian)")
         }
     }
 
-    @Test("a title")
-    func title() async throws {
-        let it = try italian()
+    @Test("the title note gives the reason alone")
+    func titleNote() async throws {
+        let en = try bundle("en")
+        let it = try bundle("it")
         for failure in Self.failures {
             let model = FailingModel(error: failure.error)
-            let error = await #expect(throws: (any Error).self) {
+            let thrown = await #expect(throws: (any Error).self) {
                 try await CardMetadataService.generate(for: transcript, features: .all, makeModel: { _ in model })
             }
-            #expect(error.map { AppModel.cardMetadataNote(for: "entry", after: $0, bundle: it).text } == failure.italian)
+            let error = try #require(thrown)
+            #expect(AppModel.cardMetadataNote(for: "entry", after: error, bundle: en).text == failure.english)
+            #expect(AppModel.cardMetadataNote(for: "entry", after: error, bundle: it).text == failure.italian)
         }
     }
 
-    @Test("a chat answer")
-    func chatAnswer() async throws {
-        let it = try italian()
+    @Test("the chat card gives the reason alone, asked or streamed; standalone text keeps its lead-in")
+    func chatCard() async throws {
+        let en = try bundle("en")
+        let it = try bundle("it")
         for failure in Self.failures {
             let session = TranscriptChatSession(transcript: transcript, model: FailingModel(error: failure.error))
-            let error = await #expect(throws: TranscriptChatSession.FailureReason.self) {
+            let askedThrown = await #expect(throws: TranscriptChatSession.FailureReason.self) {
                 try await session.ask("Who owns the checklist?")
             }
-            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Chat non riuscita: \(failure.italian)")
-        }
-    }
-
-    @Test("a streamed chat answer")
-    func chatStream() async throws {
-        let it = try italian()
-        for failure in Self.failures {
-            let session = TranscriptChatSession(transcript: transcript, model: FailingModel(error: failure.error))
-            let error = await #expect(throws: TranscriptChatSession.FailureReason.self) {
+            let asked = try #require(askedThrown)
+            let streamedThrown = await #expect(throws: TranscriptChatSession.FailureReason.self) {
                 for try await _ in session.stream("Who owns the checklist?") {}
             }
-            #expect(error.map { FailureText.message(for: $0, bundle: it) } == "Chat non riuscita: \(failure.italian)")
+            let streamed = try #require(streamedThrown)
+            for error in [asked, streamed] {
+                #expect(FailureText.cardMessage(for: error, bundle: en) == failure.english)
+                #expect(FailureText.cardMessage(for: error, bundle: it) == failure.italian)
+            }
+            #expect(FailureText.message(for: asked, bundle: it) == "Chat non riuscita: \(failure.italian)")
         }
     }
 }
