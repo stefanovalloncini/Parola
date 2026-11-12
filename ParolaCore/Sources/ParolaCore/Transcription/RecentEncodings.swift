@@ -4,15 +4,15 @@ import os
 @preconcurrency import WhisperKit
 
 /// A live check hears a line's audio for its language and, when that differs, decodes the same audio again in it: two
-/// encoder passes over one input, and the pass is most of what a turbo decode costs. This encoder keeps its last few
-/// outputs by their input, so the decode reuses what the detect encoded.
+/// encoder passes over one input, and the pass is most of what a turbo decode costs. This encoder keeps the outputs it
+/// handed out last by their input, so the decode reuses what the detect, or the window a live decode read, encoded.
 final class RecentEncodings: AudioEncoding {
     private struct Entry {
         var input: Data
         var output: any AudioEncoderOutputType
     }
 
-    static let capacity = 4
+    static let capacity = 6
 
     private let inner: any AudioEncoding
     private let entries = OSAllocatedUnfairLock(uncheckedState: [Entry]())
@@ -25,7 +25,12 @@ final class RecentEncodings: AudioEncoding {
 
     func encodeFeatures(_ features: any FeatureExtractorOutputType) async throws -> (any AudioEncoderOutputType)? {
         guard let input = Self.bytes(of: features) else { return try await inner.encodeFeatures(features) }
-        if let kept = entries.withLockUnchecked({ $0.last { $0.input == input }?.output }) { return kept }
+        let kept = entries.withLockUnchecked { kept -> (any AudioEncoderOutputType)? in
+            guard let index = kept.lastIndex(where: { $0.input == input }) else { return nil }
+            kept.append(kept.remove(at: index))
+            return kept.last?.output
+        }
+        if let kept { return kept }
         guard let output = try await inner.encodeFeatures(features) else { return nil }
         entries.withLockUnchecked { kept in
             kept.append(Entry(input: input, output: output))
