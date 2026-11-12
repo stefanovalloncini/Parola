@@ -897,19 +897,13 @@
         }
       }
     },
-    "Show next time": {
+    "Show Now": {
       "extractionState": "manual",
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show next time"
-          }
-        },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra la prossima volta"
+            "value": "Mostra ora"
           }
         }
       }
@@ -5343,13 +5337,13 @@
         }
       }
     },
-    "They’ll appear the next time you open Parola.": {
+    "Parola shows them right away.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appariranno la prossima volta che apri Parola."
+            "value": "Parola le mostra subito."
           }
         }
       }

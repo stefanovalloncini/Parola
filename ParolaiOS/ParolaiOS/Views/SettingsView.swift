@@ -20,13 +20,13 @@ struct SettingsSheet: View {
                 isPresented: $confirmingReset,
                 titleVisibility: .visible
             ) {
-                Button("Show next time", role: .none) {
+                Button("Show Now", role: .none) {
                     model.settings.onboardingComplete = false
                     dismiss()
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("They’ll appear the next time you open Parola.")
+                Text("Parola shows them right away.")
             }
         }
     }
