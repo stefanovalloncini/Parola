@@ -212,7 +212,9 @@ struct DocxExporter: TranscriptExporter {
     }
 
     private func buildDocumentXML(_ transcript: Transcript) -> String {
-        var body = ""
+        let title = Format.escapeXML(Format.documentTitle(for: transcript, options: options))
+        // No styles part ships with the file, so the heading is formatted in place; the outline level makes it one.
+        var body = "<w:p><w:pPr><w:outlineLvl w:val=\"0\"/><w:spacing w:after=\"240\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"36\"/></w:rPr><w:t xml:space=\"preserve\">\(title)</w:t></w:r></w:p>"
         for seg in transcript.segments {
             let trimmed = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }

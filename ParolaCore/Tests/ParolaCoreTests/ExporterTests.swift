@@ -582,6 +582,20 @@ struct ExporterTests {
         #expect(asString.contains("Hello."))
     }
 
+    @Test("docx opens with the title as a heading")
+    func docxTitle() throws {
+        var spec = ExportSpec.standard(for: .docx)
+        spec.options.documentTitle = "Q3 review: budget/lighting & café"
+        let data = try Exporters.exporter(for: spec).render(Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 2, text: "First")], language: "en", modelName: "x"
+        ))
+        let asString = String(decoding: data, as: UTF8.self)
+        let heading = try #require(asString.range(of: "Q3 review: budget/lighting &amp; café"))
+        let body = try #require(asString.range(of: "First"))
+        #expect(heading.lowerBound < body.lowerBound)
+        #expect(asString.contains("<w:outlineLvl w:val=\"0\"/>"))
+    }
+
     @Test("docx drops a segment whose text trims to empty")
     func docxDropsEmptySegment() throws {
         let transcript = Transcript(
@@ -598,7 +612,7 @@ struct ExporterTests {
         #expect(asString.contains("First"))
         #expect(asString.contains("Third"))
         #expect(asString.contains("Speaker 1") == false)
-        #expect(asString.components(separatedBy: "<w:p>").count - 1 == 2)
+        #expect(asString.components(separatedBy: "<w:p>").count - 1 == 3, "the title and the two segments with text")
     }
 
     @Test("docx escapes XML-significant characters")
