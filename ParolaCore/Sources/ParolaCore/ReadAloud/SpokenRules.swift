@@ -324,15 +324,28 @@ struct SpokenRules: Sendable {
             return spell(raw).map { $0 + " " + currencyName(currency, plural: true) }
         }
         let tail = numeral(cents)
-        if whole == 0, language == .en, currency == .dollar || currency == .euro { return tail + (cents == 1 ? " cent" : " cents") }
+        if whole == 0, language == .en { return tail + " " + englishMinorUnit(currency, plural: cents != 1) }
         let unit = currencyName(currency, plural: whole != 1)
         let head = numeral(whole, noun: unit) + " " + unit
         switch language {
-        case .en: return head + " and " + tail + (cents == 1 ? " cent" : " cents")
+        case .en: return head + " and " + tail + " " + englishMinorUnit(currency, plural: cents != 1)
         case .it, .pt: return head + " e " + tail
         case .es: return head + " con " + tail
         case .de, .fr: return head + " " + tail
         }
+    }
+
+    private func englishMinorUnit(_ currency: Currency, plural: Bool) -> String {
+        switch currency {
+        case .dollar, .euro: plural ? "cents" : "cent"
+        case .pound: plural ? "pence" : "penny"
+        case .real: plural ? "centavos" : "centavo"
+        }
+    }
+
+    /// "$2m", "£3.2bn": English writes the scale of an amount as a letter or two after it.
+    var scaleAbbreviations: [String: String] {
+        language == .en ? ["k": "thousand", "m": "million", "mn": "million", "bn": "billion", "tn": "trillion"] : [:]
     }
 
     // MARK: - Times

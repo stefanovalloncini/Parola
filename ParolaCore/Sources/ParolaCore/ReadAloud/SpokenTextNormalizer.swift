@@ -120,7 +120,8 @@ public enum SpokenTextNormalizer {
                   let year = Int(ns.substring(with: match.range(at: 4))),
                   (1000...2999).contains(year) else { return nil }
             if rules.language == .en, separator != "/" { return nil }
-            let (day, month) = rules.language == .en ? (second, first) : (first, second)
+            var (day, month) = rules.language == .en ? (second, first) : (first, second)
+            if rules.language == .en, month > 12, day <= 12 { swap(&day, &month) }
             guard (1...12).contains(month), isValidDate(day: day, month: month, year: year) else { return nil }
             return rules.date(day: day, month: month, year: year, germanEnding: germanDayEnding(before: match.range, in: ns, rules))
         }
@@ -355,13 +356,18 @@ public enum SpokenTextNormalizer {
         let number = "(?:\(rules.numberPattern))"
         let symbol = rules.symbolPattern
         let scale = rules.scalePattern
+        let abbreviations = rules.scaleAbbreviations
+        let abbreviated = abbreviations.isEmpty ? "" : "|(" + abbreviations.keys.sorted { $0.count > $1.count }.joined(separator: "|") + ")"
         var result = replaceMatches(
-            pattern: #"(\#(symbol))\s?(\#(number))(?:\s*(\#(scale))\b)?"#, options: [.caseInsensitive], in: text
+            pattern: #"(\#(symbol))\s?(\#(number))(?:\s*(\#(scale))\b\#(abbreviated)\b)?"#, options: [.caseInsensitive], in: text
         ) { match, ns in
-            let scaleRange = match.range(at: 3)
+            var scale = match.range(at: 3).location == NSNotFound ? nil : ns.substring(with: match.range(at: 3))
+            if scale == nil, match.numberOfRanges > 4, match.range(at: 4).location != NSNotFound {
+                scale = abbreviations[ns.substring(with: match.range(at: 4)).lowercased()]
+            }
             return rules.money(
                 ns.substring(with: match.range(at: 2)),
-                scale: scaleRange.location == NSNotFound ? nil : ns.substring(with: scaleRange),
+                scale: scale,
                 currency: rules.currency(forSymbol: ns.substring(with: match.range(at: 1)))
             )
         }
@@ -481,11 +487,20 @@ public enum SpokenTextNormalizer {
 
     // MARK: - Italian first of the month
 
-    /// The first of the month is "primo" in Italian, never "uno".
+    private static let italianArticleBeforePrimo = ["l": "il", "dell": "del", "all": "al", "dall": "dal", "nell": "nel", "sull": "sul"]
+
+    /// The first of the month is "primo" in Italian, never "uno"; "l'1 marzo" becomes "il primo marzo".
     private static func replacingItalianFirstOfMonth(_ text: String, _ rules: SpokenRules) -> String {
         let monthPattern = rules.months.joined(separator: "|")
-        return replaceMatches(pattern: #"\b1°?\s+(\#(monthPattern))\b"#, options: [.caseInsensitive], in: text) { match, ns in
-            "primo " + ns.substring(with: match.range(at: 1))
+        let articles = italianArticleBeforePrimo.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+        let pattern = #"(?:\b(\#(articles))['’])?\b1°?\s+(\#(monthPattern))\b"#
+        return replaceMatches(pattern: pattern, options: [.caseInsensitive], in: text) { match, ns in
+            let month = ns.substring(with: match.range(at: 2))
+            guard match.range(at: 1).location != NSNotFound else { return "primo " + month }
+            let written = ns.substring(with: match.range(at: 1))
+            var article = italianArticleBeforePrimo[written.lowercased()] ?? "il"
+            if written.first?.isUppercase == true { article = article.prefix(1).uppercased() + article.dropFirst() }
+            return article + " primo " + month
         }
     }
 
@@ -498,7 +513,8 @@ public enum SpokenTextNormalizer {
 
     /// The word after a number is captured to choose "un"/"una"/"ein" and handed back unchanged.
     private static func replacingPlainNumbers(_ text: String, _ rules: SpokenRules) -> String {
-        replaceMatches(pattern: #"(?<![\p{L}-])\b(\#(rules.numberPattern))\b(?:(\s+)(\p{L}+))?"#, in: text) { match, ns in
+        let decimal = NSRegularExpression.escapedPattern(for: String(rules.decimalMark))
+        return replaceMatches(pattern: #"(?<![\p{L}-])\b(\#(rules.numberPattern))\b(?!\#(decimal)\d)(?:(\s+)(\p{L}+))?"#, in: text) { match, ns in
             let followingWord = match.range(at: 3).location != NSNotFound ? ns.substring(with: match.range(at: 3)) : nil
             guard let numeral = rules.spell(ns.substring(with: match.range(at: 1)), noun: followingWord) else { return nil }
             guard let followingWord else { return numeral }

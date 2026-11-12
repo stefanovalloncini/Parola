@@ -136,6 +136,18 @@ struct SpokenTextNormalizerTests {
         #expect(SpokenTextNormalizer.normalize("1.250 euro", language: "it") == "milleduecentocinquanta euro")
     }
 
+    @Test("EN pounds take pence, below one pound too")
+    func englishPence() {
+        #expect(SpokenTextNormalizer.normalize("£3.20, £0.50, £1.01", language: "en")
+            == "three pounds and twenty pence, fifty pence, one pound and one penny")
+    }
+
+    @Test("EN a scale letter after an amount reads as the scale word")
+    func englishScaleLetters() {
+        #expect(SpokenTextNormalizer.normalize("$2m and £3.2bn", language: "en")
+            == "two million dollars and three point two billion pounds")
+    }
+
     // MARK: - Abbreviations
 
     @Test("EN Dr. expands to Doctor")
@@ -396,6 +408,22 @@ struct SpokenTextNormalizerTests {
     @Test("IT the first of the month with a degree sign also reads as primo")
     func italianFirstOfMonthWithDegreeSign() {
         #expect(SpokenTextNormalizer.normalize("1° marzo", language: "it") == "primo marzo")
+    }
+
+    @Test("IT the first of the month after an elided article reads il primo, dal primo")
+    func italianFirstOfMonthAfterArticle() {
+        #expect(SpokenTextNormalizer.normalize("L'1 gennaio, dall'1 aprile", language: "it") == "Il primo gennaio, dal primo aprile")
+    }
+
+    @Test("EN a slash date whose first number can't be a month reads day first")
+    func englishDayFirstDate() {
+        #expect(SpokenTextNormalizer.normalize("13/11/2026", language: "en") == "November thirteenth, twenty twenty-six")
+    }
+
+    @Test("a decimal glued to a letter stays as written, never half spelled")
+    func decimalGluedToLetter() {
+        #expect(SpokenTextNormalizer.normalize("2.5x faster", language: "en") == "2.5x faster")
+        #expect(SpokenTextNormalizer.normalize("2,5x più veloce", language: "it") == "2,5x più veloce")
     }
 
     // MARK: - I6: URL wrapper punctuation (adversarial)
