@@ -48,7 +48,7 @@ struct Bench: AsyncParsableCommand {
             // Catch typos before the run, not minutes into it.
             for id in ids where ModelCatalog.variant(id: id) == nil && !ModelStore.shared.isInstalled(id) {
                 if let suggestion = ModelCatalog.closestMatch(for: id) {
-                    throw ValidationError("Unknown model \"\(id)\". Did you mean \"\(suggestion.id)\"?")
+                    throw usageError("Unknown model \"\(id)\". Did you mean \"\(suggestion.id)\"?")
                 }
             }
             return ids

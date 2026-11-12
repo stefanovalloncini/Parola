@@ -35,7 +35,7 @@ struct Library: AsyncParsableCommand {
                 do {
                     scope = tree.subtree(of: try tree.resolve(path: folder).id)
                 } catch {
-                    throw ValidationError(error.localizedDescription)
+                    throw usageError(error.localizedDescription)
                 }
                 entries = entries.filter { $0.folderID.map(scope.contains) ?? false }
             }

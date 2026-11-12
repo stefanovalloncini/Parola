@@ -65,14 +65,15 @@ struct Transcribe: AsyncParsableCommand {
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: false)
         guard !inputs.isEmpty else {
-            throw ValidationError("At least one input file is required.")
+            throw usageError("At least one input file is required.")
         }
         if inputs.count == 1 { try requireOutputFolder(for: output) }
+        try requireKnownModel(model)
         ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
 
         let resolved = try inputs.map(Self.resolveInput)
         if resolved.count > 1, resolved.contains(where: { $0.isURL }) {
-            throw ValidationError("Batch mode doesn't support URLs. Pass URLs one at a time.")
+            throw usageError("Batch mode doesn't support URLs. Pass URLs one at a time.")
         }
 
         var opts = TranscriptionOptions(
@@ -127,13 +128,13 @@ struct Transcribe: AsyncParsableCommand {
     private static func resolveInput(_ raw: String) throws -> ResolvedInput {
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
             guard let url = URL(string: raw), url.isWebLink else {
-                throw ValidationError("That isn't a web address. Got: \(raw)")
+                throw usageError("That isn't a web address. Got: \(raw)")
             }
             return .youtube(url)
         }
         let url = URL(fileURLWithPath: raw).resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw ValidationError("File not found: \(url.path)")
+            throw usageError("File not found: \(url.path)")
         }
         return .file(url)
     }
@@ -297,7 +298,7 @@ struct Transcribe: AsyncParsableCommand {
 
     private func transcribeBatch(urls: [URL], options: TranscriptionOptions) async throws {
         guard let outputDir else {
-            throw ValidationError("Multiple inputs require --output-dir.")
+            throw usageError("Multiple inputs require --output-dir.")
         }
         let outDirURL = URL(fileURLWithPath: outputDir)
         try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)

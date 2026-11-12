@@ -48,11 +48,11 @@ struct Models: AsyncParsableCommand {
                     let installed = entries.first { $0.name == variant.id }?.isInstalled ?? false
                     let mark = installed ? "✓" : " "
                     let name = variant.id.padding(toLength: nameWidth, withPad: " ", startingAt: 0)
-                    let size = humanBytes(Int(variant.sizeBytes))
+                    let size = Self.sizeText(variant.sizeBytes > 0 ? Int(variant.sizeBytes) : nil, builtIn: variant.engineID == .appleSpeech)
                     let langs: String
                     switch variant.languageScope {
                     case .some(.only(let codes)) where codes == ["en"]: langs = "English"
-                    case .some(.only): langs = "Subset"
+                    case .some(.only(let codes)): langs = "\(codes.count) languages"
                     default: langs = "Multilingual"
                     }
                     print("\(mark)  \(name)\(variant.displayName) — \(langs), \(size)")
@@ -86,6 +86,12 @@ struct Models: AsyncParsableCommand {
             }
         }
 
+        /// Apple Speech ships with macOS, so it has no download size to show.
+        static func sizeText(_ bytes: Int?, builtIn: Bool) -> String {
+            if builtIn { return "built in" }
+            return bytes.map(humanBytes) ?? "—"
+        }
+
         static func jsonText(_ entries: [ModelInfo]) throws -> String {
             String(decoding: try JSONEncoder.pretty.encode(entries), as: UTF8.self)
         }
@@ -95,7 +101,7 @@ struct Models: AsyncParsableCommand {
             let nameWidth = (entries.map { $0.name.count }.max() ?? 0) + 2
             return entries.map { m in
                 let mark = m.isInstalled ? "✓" : " "
-                let size = m.approximateSizeBytes.map(humanBytes) ?? "—"
+                let size = sizeText(m.approximateSizeBytes.flatMap { $0 > 0 ? $0 : nil }, builtIn: ModelCatalog.variant(id: m.name)?.engineID == .appleSpeech)
                 let label = m.label.padding(toLength: labelWidth, withPad: " ", startingAt: 0)
                 let name = m.name.padding(toLength: nameWidth, withPad: " ", startingAt: 0)
                 return "\(mark)  \(name)\(label)\(size)"

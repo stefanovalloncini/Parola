@@ -40,9 +40,21 @@ struct Engines: AsyncParsableCommand {
             var rows: [EngineRow] = []
             for id in await registry.registeredEngines() {
                 guard let capabilities = await registry.capabilities(for: id) else { continue }
-                rows.append(EngineRow(id: id, capabilities: capabilities))
+                rows.append(EngineRow(id: id, capabilities: capabilities.tightened(by: Self.catalogLanguages(of: id))))
             }
             return rows
+        }
+
+        /// What the engine's catalog models speak between them: an engine is only as wide as its widest model.
+        static func catalogLanguages(of engine: EngineID) -> SupportedLanguages? {
+            let scopes = ModelCatalog.all.filter { $0.engineID == engine }.map(\.languageScope)
+            guard !scopes.isEmpty else { return nil }
+            var union = Set<String>()
+            for scope in scopes {
+                guard case .only(let codes)? = scope else { return nil }
+                union.formUnion(codes)
+            }
+            return .only(union)
         }
 
         private static let header = ["Engine", "Languages", "Translate", "Prompt", "Word-ts", "Diarize"]
@@ -88,7 +100,14 @@ struct EngineRow {
         case .all: return "All"
         case .only(let codes):
             if codes == ["en"] { return "English" }
-            return codes.sorted().joined(separator: ", ")
+            return codes.count > 3 ? "\(codes.count) languages" : codes.sorted().joined(separator: ", ")
+        }
+    }
+
+    var languageCodes: String {
+        switch capabilities.supportedLanguages {
+        case .all: return "All"
+        case .only(let codes): return codes.sorted().joined(separator: ", ")
         }
     }
 
@@ -107,7 +126,7 @@ struct EngineRow {
         [
             "id": .string(id.rawValue),
             "displayName": .string(id.displayName),
-            "supportedLanguages": .string(languages),
+            "supportedLanguages": .string(languageCodes),
             "supportsTranslate": .bool(capabilities.supportsTranslate),
             "supportsInitialPrompt": .bool(capabilities.supportsInitialPrompt),
             "supportsWordTimestamps": .bool(capabilities.supportsWordTimestamps),

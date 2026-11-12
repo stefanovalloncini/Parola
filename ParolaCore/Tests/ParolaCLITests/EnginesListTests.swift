@@ -11,7 +11,7 @@ struct EnginesListTests {
         let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
 
         #expect(byID[.whisperKit]?.cells == ["WhisperKit", "All", "yes", "yes", "yes", "yes"])
-        #expect(byID[.parakeet]?.cells == ["Parakeet", "All", "no", "no", "yes", "yes"])
+        #expect(byID[.parakeet]?.cells == ["Parakeet", "25 languages", "no", "no", "yes", "yes"])
         #expect(byID[.appleSpeech]?.cells == ["Apple Speech", "All", "no", "no", "no", "no"])
     }
 }

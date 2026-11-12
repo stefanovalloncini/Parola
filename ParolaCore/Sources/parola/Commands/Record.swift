@@ -50,6 +50,7 @@ struct Record: AsyncParsableCommand {
         case .system: try ParolaCLI.features.require(.meetings)
         }
         try requireOutputFolder(for: output)
+        try requireKnownModel(model)
         ParolaLog.info(
             .cli, "record started from \(source)",
             model.map { [LogField.model: LogValue.safe(ModelToken($0))] } ?? [:]

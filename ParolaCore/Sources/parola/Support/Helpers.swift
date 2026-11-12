@@ -7,14 +7,30 @@ func stderr(_ line: String) {
     FileHandle.standardError.write(Data((line + "\n").utf8))
 }
 
+/// A mistake in what was typed, found once a command runs: the message and exit code 64. A ValidationError thrown from
+/// `run()` would also print the top-level `parola <subcommand>` usage, which points nowhere useful.
+func usageError(_ message: String) -> ExitCode {
+    stderr("Error: \(message)")
+    return .validationFailure
+}
+
 /// Checked before any work starts, so a mistyped `-o` doesn't throw away a finished transcript or a whole recording.
 func requireOutputFolder(for output: String?) throws {
     guard let output else { return }
     let folder = URL(fileURLWithPath: output).deletingLastPathComponent()
     var isFolder: ObjCBool = false
     guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
-        throw ValidationError("Folder not found: \(folder.path)")
+        throw usageError("Folder not found: \(folder.path)")
     }
+}
+
+/// A model the catalog doesn't list and this Mac doesn't hold is a typo: said before anything reaches the network.
+func requireKnownModel(_ id: String?) throws {
+    guard let id, ModelCatalog.variant(id: id) == nil, !ModelStore.shared.isInstalled(id) else { return }
+    if let close = ModelCatalog.closestMatch(for: id) {
+        throw usageError("Unknown model \"\(id)\". Did you mean \"\(close.id)\"?")
+    }
+    throw usageError("Unknown model \"\(id)\". Run `parola models list` to see the models.")
 }
 
 /// Runs `body` with the process's stdout (fd 1) pointed at stderr, then restores it. FluidAudio's

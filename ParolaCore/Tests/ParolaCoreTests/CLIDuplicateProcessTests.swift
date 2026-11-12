@@ -131,6 +131,20 @@ struct CLIDuplicateProcessTests {
 
             #expect(run.status == 64)
             #expect(run.stderr.contains("Folder not found: \(home.appendingPathComponent("no/such/folder").path)"))
+            #expect(!run.stderr.contains("Usage: parola <subcommand>"))
+        }
+    }
+
+    @Test("a model nobody lists is refused before anything reaches the network")
+    func unknownModelIsRefusedFirst() async throws {
+        try await withTemporaryHome { home, environment in
+            let run = try await runParola([
+                "transcribe", home.appendingPathComponent("never-made.wav").path, "-m", "openai_whisper-nope",
+            ], environment: environment, timeout: 60)
+
+            #expect(run.status == 64)
+            #expect(run.stderr.contains("Unknown model \"openai_whisper-nope\". Run `parola models list` to see the models."))
+            #expect(!run.output.contains("download"))
         }
     }
 }

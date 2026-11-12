@@ -39,9 +39,9 @@ struct Burn: AsyncParsableCommand {
         case (nil, let parolaPath?):
             transcript = try ParolaDocument.read(at: URL(fileURLWithPath: parolaPath)).transcript
         case (nil, nil):
-            throw ValidationError("Pass either --srt <path> or --parola <bundle>.")
+            throw usageError("Pass either --srt <path> or --parola <bundle>.")
         case (_?, _?):
-            throw ValidationError("Pass --srt OR --parola, not both.")
+            throw usageError("Pass --srt OR --parola, not both.")
         }
 
         try await SubtitleBurner.burn(transcript: transcript, video: videoURL, to: outputURL, style: style)
