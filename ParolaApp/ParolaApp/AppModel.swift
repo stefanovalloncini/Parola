@@ -513,6 +513,7 @@ final class AppModel {
         didSet {
             defaults.set(showAITitles, for: .showAITitles)
             if librarySortOrder == .titleAZ || librarySortOrder == .titleZA { reapplyLibrarySort() }
+            syncIntentEntryTitle()
             libraryVersion &+= 1
         }
     }
@@ -1427,6 +1428,8 @@ final class AppModel {
 
     @ObservationIgnored private(set) var isReloadingSettings = false
     @ObservationIgnored private(set) var activeSideEffects: Set<BootstrapSideEffect> = []
+    /// Set once this model answers the system's intents, so only it writes their shared title rule.
+    @ObservationIgnored var answersIntents = false
     @ObservationIgnored lazy var launchAtLogin: LaunchAtLogin = activeSideEffects.contains(.launchAtLogin) ? .system() : .inMemory()
     @ObservationIgnored let features: FeatureSet
     @ObservationIgnored let introduction: IntroductionController

@@ -432,7 +432,9 @@ extension TranscriberMockSuites {
             IntentPerformers.transcribeFile = nil
             IntentPerformers.openLatest = nil
             IntentPerformers.openEntry = nil
+            IntentPerformers.exportSpec = nil
             IntentPerformers.library.withLock { $0 = nil }
+            IntentPerformers.entryTitle.withLock { $0 = nil }
         }
 
         @Test("registerIntentPerformers installs every hook")
@@ -446,6 +448,8 @@ extension TranscriberMockSuites {
             #expect(IntentPerformers.openLatest != nil)
             #expect(IntentPerformers.openEntry != nil)
             #expect(IntentPerformers.library.withLock { $0 } != nil)
+            #expect(IntentPerformers.exportSpec != nil)
+            #expect(IntentPerformers.entryTitle.withLock { $0 } != nil)
             await #expect(throws: IntentActionError.notRecording) {
                 _ = try await IntentPerformers.stopRecording?()
             }
@@ -496,6 +500,34 @@ extension TranscriberMockSuites {
                 open.target = found[0]
                 _ = try await open.perform()
                 #expect(model.selectedEntryID == id)
+            }
+        }
+
+        @Test("Shortcuts export with the saved options and name entries the way the library does", .timeLimit(.minutes(1)))
+        func shortcutsFollowTheSettings() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installMock()
+                let model = makeModel("settings")
+                model.registerIntentPerformers()
+                defer { clearPerformers() }
+                let wav = try makeWAV("settings")
+                defer { try? FileManager.default.removeItem(at: wav) }
+                _ = try await TranscribeFileIntent(file: IntentFile(fileURL: wav)).perform()
+                let id = try #require(await model.library.list().first?.id)
+                _ = try await model.library.setCardMetadata(aiTitle: "Words From A Shortcut", shortSummary: nil, for: id)
+
+                model.txtExportTimestamps = true
+                var export = ExportTranscriptIntent()
+                export.transcript = try #require(await TranscriptEntityQuery().entities(for: [id]).first)
+                export.format = .txt
+                let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
+                #expect(String(decoding: file.data, as: UTF8.self).hasPrefix("[00:00:00]"))
+
+                model.showAITitles = true
+                #expect(try await TranscriptEntityQuery().entities(for: [id]).first?.title == "Words From A Shortcut")
+                model.showAITitles = false
+                let stored = try await TranscriptEntityQuery().entities(for: [id]).first?.title
+                #expect(stored != nil && stored != "Words From A Shortcut")
             }
         }
     }

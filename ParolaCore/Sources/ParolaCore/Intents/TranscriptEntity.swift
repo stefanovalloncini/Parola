@@ -36,7 +36,8 @@ public struct TranscriptEntity: AppEntity, IndexedEntity {
     }
 
     init(entry: LibraryEntry) {
-        self.init(id: entry.id, title: entry.title, date: entry.createdAt, durationSeconds: entry.durationSeconds)
+        let shownTitle = IntentPerformers.entryTitle.withLock { $0 }
+        self.init(id: entry.id, title: shownTitle?(entry) ?? entry.title, date: entry.createdAt, durationSeconds: entry.durationSeconds)
     }
 
     public var displayRepresentation: DisplayRepresentation {

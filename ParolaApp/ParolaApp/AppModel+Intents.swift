@@ -72,6 +72,18 @@ extension AppModel {
             guard let self else { throw IntentActionError.cancelled }
             _ = try await self.openEntryForIntent(id)
         }
+        IntentPerformers.exportSpec = { [weak self] format in
+            self?.exportSpec(for: format) ?? ExportSpec.standard(for: format)
+        }
+        answersIntents = true
+        syncIntentEntryTitle()
+    }
+
+    /// Shortcuts names an entry the way the library list does, AI title included when it is shown.
+    func syncIntentEntryTitle() {
+        guard answersIntents else { return }
+        let showsAITitle = showAITitles
+        IntentPerformers.entryTitle.withLock { $0 = { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showsAITitle) } }
     }
 
     /// Opens the newest entry, whatever else is running: a take keeps recording on its own page.

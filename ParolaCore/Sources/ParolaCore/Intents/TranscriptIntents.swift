@@ -132,7 +132,7 @@ public struct ExportTranscriptIntent: AppIntent {
     public func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let (title, content) = try await TranscriptEntityLookup.exportable(transcript.id, in: .current)
         let exportFormat = format.exportFormat
-        var spec = ExportSpec.standard(for: exportFormat)
+        var spec = await MainActor.run { IntentPerformers.exportSpec?(exportFormat) } ?? ExportSpec.standard(for: exportFormat)
         spec.options.documentTitle = title
         let data = try Exporters.exporter(for: spec).render(content)
         let unsafe = CharacterSet(charactersIn: "/:\\").union(.controlCharacters)
