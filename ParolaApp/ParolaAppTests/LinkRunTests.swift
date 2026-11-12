@@ -650,7 +650,8 @@ extension TranscriberMockSuites {
                 await waitUntil { model.phase == .ready && model.transcript?.text.contains("own words") == true }
                 _ = try #require(try await model.fileRunLanding?.entry.value)
 
-                #expect(await waitUntil { model.recoveryCheckpointFiles.isEmpty })
+                let checkpointsCleared = await waitUntil { model.recoveryCheckpointFiles.isEmpty }
+                #expect(checkpointsCleared)
             }
         }
 

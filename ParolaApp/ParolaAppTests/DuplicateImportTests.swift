@@ -210,7 +210,8 @@ extension TranscriberMockSuites {
                 }
                 _ = try await seedLibrary(model, with: known)
                 let server = try ParolaAutomationServer(model: model)
-                let command = try #require(server.batchCommands().first { $0.name == "startBatch" })
+                let startBatch = server.batchCommands().first { $0.name == "startBatch" }
+                let command = try #require(startBatch)
                 let args = AutomationArgs(["paths": .array([notes, known, fresh].map { .string($0.path) })])
 
                 _ = try await command.handler(try command.validate(args), AutomationContext(model: model, server: server))
