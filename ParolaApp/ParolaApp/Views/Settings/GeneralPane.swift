@@ -3,7 +3,7 @@ import ParolaCore
 
 struct GeneralPane: View {
     @Environment(AppModel.self) private var model
-    @State private var launchAtLogin: Bool = LaunchAtLogin.isEnabled
+    @State private var launchAtLogin = false
     @State private var launchAtLoginError: String?
 
     static func showsStreamMicrophoneRow(features: FeatureSet) -> Bool {
@@ -25,20 +25,15 @@ struct GeneralPane: View {
             SettingsSection("Startup") {
                 SettingRow("Open at login",
                            descriptionVerbatim: launchAtLoginError ?? String(localized: "Opens Parola automatically when you sign in.")) {
-                    Toggle("", isOn: $launchAtLogin)
+                    Toggle("", isOn: Binding(get: { launchAtLogin }, set: { newValue in
+                        let result = model.launchAtLogin.set(newValue)
+                        launchAtLogin = result.isOn
+                        launchAtLoginError = result.error
+                    }))
                         .labelsHidden()
-                        .onChange(of: launchAtLogin) { _, newValue in
-                            do {
-                                try LaunchAtLogin.setEnabled(newValue)
-                                launchAtLoginError = nil
-                            } catch {
-                                launchAtLogin = LaunchAtLogin.isEnabled
-                                launchAtLoginError = error.localizedDescription
-                            }
-                        }
                         // SMAppService can change in System Settings while this pane is open;
                         // re-read on appearance.
-                        .onAppear { launchAtLogin = LaunchAtLogin.isEnabled }
+                        .onAppear { launchAtLogin = model.launchAtLogin.isEnabled }
                         .axLeaf("General.Toggle.LaunchAtLogin")
                 }
                 SettingRow("Show Parola in",

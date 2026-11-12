@@ -1427,6 +1427,7 @@ final class AppModel {
 
     @ObservationIgnored private(set) var isReloadingSettings = false
     @ObservationIgnored private(set) var activeSideEffects: Set<BootstrapSideEffect> = []
+    @ObservationIgnored lazy var launchAtLogin: LaunchAtLogin = activeSideEffects.contains(.launchAtLogin) ? .system() : .inMemory()
     @ObservationIgnored let features: FeatureSet
     @ObservationIgnored let introduction: IntroductionController
     @ObservationIgnored let readAloud: ReadAloudController

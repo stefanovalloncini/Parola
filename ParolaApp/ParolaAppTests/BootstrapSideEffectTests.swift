@@ -1,4 +1,5 @@
 import Foundation
+import ServiceManagement
 import Testing
 @testable import Parola
 import ParolaCore
@@ -166,5 +167,33 @@ struct BootstrapSideEffectTests {
         #expect(bootstrap.models == nil)
         #expect(bootstrap.defaultsSuite == nil)
     }
-}
 
+    @MainActor
+    @Test("a launch without the login side effect, a sandbox among them, keeps Open at login in memory")
+    func testModeLoginItemStaysInMemory() {
+        let model = AppModel(bootstrap: AppBootstrap(
+            mode: .test,
+            library: makeTempLibraryURL("login-item"),
+            defaultsOverride: temporaryDefaults(),
+            sideEffects: [],
+            filePicker: TestFilePicker()
+        ))
+        let before = SMAppService.mainApp.status
+
+        #expect(!BootstrapSideEffect.testing.contains(.launchAtLogin))
+
+        #expect(model.launchAtLogin.set(true) == (true, nil))
+        #expect(model.launchAtLogin.isEnabled)
+        #expect(SMAppService.mainApp.status == before)
+        #expect(model.launchAtLogin.set(false) == (false, nil))
+    }
+
+    @MainActor
+    @Test("a refused login item turns the switch back and says why")
+    func refusedLoginItemRevertsTheSwitch() {
+        struct Refused: LocalizedError { var errorDescription: String? { "Not allowed" } }
+        let service = LaunchAtLogin(status: { false }, write: { _ in throw Refused() })
+
+        #expect(service.set(true) == (false, "Not allowed"))
+    }
+}
