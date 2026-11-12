@@ -208,8 +208,8 @@ struct FolderTreeMenuItems: View {
 
     private func item(_ folder: LibraryFolder) -> some View {
         let isChecked = checked.contains(folder.id)
-        return Button { choose(folder.id) } label: {
-            Label(folder.name, systemImage: isChecked ? "checkmark" : "folder")
+        return Toggle(isOn: Binding(get: { isChecked }, set: { _ in choose(folder.id) })) {
+            Label(folder.name, systemImage: "folder")
         }
         .disabled(isChecked)
     }

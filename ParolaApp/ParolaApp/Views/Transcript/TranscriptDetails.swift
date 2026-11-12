@@ -272,7 +272,7 @@ struct InfoMenuRow<Content: View>: View {
                 .fixedSize()
             Spacer(minLength: DS.Spacing.small)
             // Not fixed: a long folder path or model name shortens instead of pushing the row out of the column.
-            Menu(value) { content }
+            Menu(value) { content.menuIcons() }
                 .menuStyle(.button)
                 .controlSize(.small)
                 .tint(DS.Color.accentInk)

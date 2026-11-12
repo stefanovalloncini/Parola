@@ -365,6 +365,12 @@ struct AIPaneActionsTests {
         #expect(generate == "Generate Chapters")
         #expect(find == "Find Action Items")
 
+        model.transcript?.summary = Summary(text: "We ship the patch on Friday.", actionItems: ["Sam: ship the patch"])
+        let fromSummary = HostedWindow(ActionItemActions().environment(model), width: 320, height: 200)
+        let againOverSummary = item("ActionItems.Button.Reextract", in: fromSummary)?.name
+        fromSummary.close()
+        #expect(againOverSummary == "Find Again", "the summary's items are a list too, so the menu offers to find again")
+
         model.smartChapters = [Chapter(title: "The budget", start: 0)]
         model.actionItems = [ActionItem(task: "Ship the patch")]
         let menus = HostedWindow(VStack(alignment: .leading) {

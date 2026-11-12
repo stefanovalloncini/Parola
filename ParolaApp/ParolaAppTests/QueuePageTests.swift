@@ -29,16 +29,15 @@ struct QueuePageTests {
         #expect(!QueueRowMenu.offersMoveToTop(selected: [], queue: line))
     }
 
-    @Test("the header's Cancel All… only asks")
-    func moreMenuOnlyAsks() throws {
+    @Test("the header's Cancel All… is one press, and it only asks")
+    func cancelAllOnlyAsks() throws {
         let model = makeModel()
         model.batchJobs = [Self.job("running", .transcribing), Self.job("waiting")]
         var asked = 0
-        let menu = NSHostingMenu(rootView: QueueMoreItems { asked += 1 })
-        menu.update()
+        let hosted = HostedWindow(QueueCancelAllButton { asked += 1 }, width: 200, height: 60)
+        defer { hosted.close() }
 
-        let cancelAll = try #require(menu.items.firstIndex { $0.title == "Cancel All…" })
-        menu.performActionForItem(at: cancelAll)
+        #expect(HostedAccessibility.press(endingWith: "Toolbar.Button.CancelAll", in: hosted.host))
 
         #expect(asked == 1)
         #expect(model.batchJobs.map(\.status) == [.transcribing, .pending])

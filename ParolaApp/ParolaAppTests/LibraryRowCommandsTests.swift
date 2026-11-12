@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
@@ -137,23 +139,43 @@ struct LibraryRowCommandsTests {
         let list = try Self.source("Views/LibraryRowList").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         #expect(list.contains("contextMenu(forSelectionType: LibraryEntry.ID.self) { ids in LibraryRowMenu("))
         #expect(!list.contains(".contextMenu {"), "no row carries a menu of its own")
-        let order = [
-            #"Button("Open""#, #"Button("Open in New Window""#, "reveal", "Divider()", #"Button("Rename…""#, "pin", "organize",
-            "Divider()", #"Button("Export…""#, #"Button("Export Audio…""#, "sendOut", "LibraryRedoActions(", "Divider()",
-            #"Button("Delete", systemImage: "trash", role: .destructive)"#,
-        ]
-        let single = try #require(list.range(of: "private func single("))
-        var cursor = single.upperBound
-        for item in order {
-            let found = list.range(of: item, range: cursor..<list.endIndex)
-            #expect(found != nil, "\(item) after the one before it")
-            if let found { cursor = found.upperBound }
-        }
-        let actions = try #require(list.range(of: "struct LibraryRowActionButtons"))
-        let export = try #require(list.range(of: #"Button("Export…")"#, range: actions.upperBound..<list.endIndex))
-        let rename = try #require(list.range(of: #"Button("Rename…")"#, range: actions.upperBound..<list.endIndex))
-        let reveal = try #require(list.range(of: #"Button("Reveal in Finder")"#, range: actions.upperBound..<list.endIndex))
-        #expect(export.lowerBound < rename.lowerBound && rename.lowerBound < reveal.lowerBound)
+        let model = AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("rowcommands-groups"),
+            features: [.batch, .ai, .meetings]
+        )
+        let one = LibraryRowItem.groups(for: [entry("a")], model: model)
+        #expect(one == [
+            [.open, .openInNewWindow, .reveal], [.rename, .pin, .labels, .moveToFolder, .category],
+            [.export, .exportAudio, .share], [.transcribeAgain, .generateCards], [.delete],
+        ])
+        let two = LibraryRowItem.groups(for: [entry("a"), entry("b")], model: model)
+        #expect(two == [
+            [.reveal], [.pin, .labels, .moveToFolder, .category], [.exportFormats, .share], [.transcribeAgain, .generateCards], [.delete],
+        ])
+    }
+
+    @Test("VoiceOver's actions on a row are its menu's items, in the same order and words", .timeLimit(.minutes(1)))
+    func rowActionsMatchTheMenu() async throws {
+        let model = makeModel("rowcommands-parity")
+        let entry = try await add("parity", to: model)
+        await model.refreshLibraryAndWait()
+        let shown = try #require(model.libraryEntry(id: entry.id))
+
+        let menu = NSHostingMenu(rootView: LibraryRowMenu(model: model, entries: [shown], rename: { _ in }, delete: { _ in }).environment(model))
+        menu.update()
+        let menuTitles = menu.items.filter { !$0.isSeparatorItem && $0.isEnabled }.map(\.title)
+
+        let probe = Color.clear.frame(width: 40, height: 20)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: "row"))
+            .accessibilityActions { LibraryRowActionButtons(model: model, entry: shown, rename: { _ in }, delete: { _ in }) }
+            .accessibilityIdentifier("parity.row")
+        let hosted = HostedWindow(probe.environment(model), width: 200, height: 100)
+        defer { hosted.close() }
+        let row = try #require(HostedAccessibility.elements(in: hosted.host).first { $0.identifier == "parity.row" })
+
+        #expect(menuTitles.count >= 10, "the menu built \(menuTitles)")
+        #expect(row.actions == menuTitles)
     }
 
     @Test("both lists take Delete, the library list hands its rows to the File menu")

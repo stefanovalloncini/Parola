@@ -303,11 +303,11 @@ struct LibraryPageHeaderTests {
         #expect(chipNames(in: wide).count == 6)
     }
 
-    @Test("a narrow window with room for its chips keeps them beside the subtitle")
+    @Test("a narrow window with room for its chips keeps them beside the subtitle, and More stays away with nothing of its own")
     func narrowWindowWithRoom() {
         let hosted = hostedHeader(windowWidth: MainWindowLayout.minimumWidth, filtering: false, dimensions: false)
         defer { hosted.close() }
-        #expect(chipNames(in: hosted) == ["Date", "Sort", "More"])
+        #expect(chipNames(in: hosted) == ["Date", "Sort"])
     }
 
     @Test("at 920 points every everyday chip and More sit beside the subtitle")

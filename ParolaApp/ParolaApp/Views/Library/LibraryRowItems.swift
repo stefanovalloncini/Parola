@@ -1,0 +1,288 @@
+import AppKit
+import SwiftUI
+import ParolaCore
+
+/// One item of a library row's menu. The right-click menu, the row's … and VoiceOver's Actions all list these, in this order.
+enum LibraryRowItem: Hashable {
+    case open, openInNewWindow, reveal
+    case rename, pin, labels, moveToFolder, category
+    case export, exportFormats, exportAudio, share, sendTo
+    case transcribeAgain, generateCards
+    case delete
+
+    /// The menu's groups for these entries, with a divider between two.
+    @MainActor
+    static func groups(for entries: [LibraryEntry], model: AppModel) -> [[LibraryRowItem]] {
+        guard !entries.isEmpty else { return [] }
+        let one = entries.count == 1
+        var organise: [LibraryRowItem] = one ? [.rename, .pin, .labels, .moveToFolder] : [.pin, .labels, .moveToFolder]
+        if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty { organise.append(.category) }
+        var send: [LibraryRowItem] = one ? [.export, .exportAudio, .share] : [.exportFormats, .share]
+        if model.destinationsEnabled { send.append(.sendTo) }
+        return [one ? [.open, .openInNewWindow, .reveal] : [.reveal], organise, send, redoItems(model: model), [.delete]]
+            .filter { !$0.isEmpty }
+    }
+
+    /// What a page header's More offers for a selection.
+    @MainActor
+    static func selectionGroups(model: AppModel) -> [[LibraryRowItem]] {
+        [[.labels] + (model.destinationsEnabled ? [.sendTo] : []), redoItems(model: model)].filter { !$0.isEmpty }
+    }
+
+    @MainActor
+    private static func redoItems(model: AppModel) -> [LibraryRowItem] {
+        (model.features.isEnabled(.batch) ? [.transcribeAgain] : []) + (model.features.isEnabled(.ai) ? [.generateCards] : [])
+    }
+
+    var opensSubmenu: Bool {
+        switch self {
+        case .labels, .moveToFolder, .category, .exportFormats, .share, .sendTo: true
+        default: false
+        }
+    }
+
+    @MainActor
+    func title(for entries: [LibraryEntry]) -> String {
+        switch self {
+        case .open: String(localized: "Open")
+        case .openInNewWindow: String(localized: "Open in New Window")
+        case .reveal: String(localized: "Reveal in Finder")
+        case .rename: String(localized: "Rename…")
+        case .pin: LibraryRowsTarget.pins(entries) ? String(localized: "Pin") : String(localized: "Unpin")
+        case .labels: String(localized: "Labels")
+        case .moveToFolder: String(localized: "Move to Folder")
+        case .category: String(localized: "Category")
+        case .export: String(localized: "Export…")
+        case .exportFormats: String(localized: "Export")
+        case .exportAudio: String(localized: "Export Audio…")
+        case .share: String(localized: "Share…")
+        case .sendTo: String(localized: "Send to")
+        case .transcribeAgain: String(localized: "Transcribe Again")
+        case .generateCards:
+            entries.count == 1 ? String(localized: "Generate AI Title and Summary") : String(localized: "Generate AI Titles and Summaries")
+        case .delete: entries.count == 1 ? String(localized: "Delete") : RecentlyDeletedCopy.deleteSelection(entries.count)
+        }
+    }
+
+    @MainActor
+    func symbol(for entries: [LibraryEntry]) -> String {
+        switch self {
+        case .open: "arrow.up.forward.square"
+        case .openInNewWindow: "macwindow.badge.plus"
+        case .reveal: "finder"
+        case .rename: "pencil"
+        case .pin: LibraryRowsTarget.pins(entries) ? "pin" : "pin.slash"
+        case .labels: "tag"
+        case .moveToFolder: "folder"
+        case .category: "rectangle.stack"
+        case .export, .exportFormats: DS.Symbol.export
+        case .exportAudio: "waveform"
+        case .share: "square.and.arrow.up"
+        case .sendTo: "paperplane"
+        case .transcribeAgain: "arrow.clockwise"
+        case .generateCards: "sparkles"
+        case .delete: "trash"
+        }
+    }
+
+    @MainActor
+    func isEnabled(for entries: [LibraryEntry], model: AppModel) -> Bool {
+        switch self {
+        case .exportAudio, .transcribeAgain: entries.contains(where: AppModel.hasStoredAudio)
+        case .generateCards: model.isAIAvailable(for: .cardMetadata)
+        default: true
+        }
+    }
+}
+
+/// What a row's items do, the same from the menu and from VoiceOver.
+@MainActor
+struct LibraryRowActions {
+    let model: AppModel
+    let entries: [LibraryEntry]
+    var rename: (LibraryEntry) -> Void = { _ in }
+    var delete: (Set<LibraryEntry.ID>) -> Void = { _ in }
+
+    var ids: [LibraryEntry.ID] { entries.map(\.id) }
+
+    func perform(_ item: LibraryRowItem) {
+        switch item {
+        case .open: if let id = ids.first { model.openEntryFromLibrary(id, inNewWindow: false) }
+        case .openInNewWindow: if let id = ids.first { model.openEntryWindow(id) }
+        case .reveal: NSWorkspace.shared.activateFileViewerSelecting(entries.map(\.bundleURL))
+        case .rename: if let entry = entries.first { rename(entry) }
+        case .pin: model.setPinned(LibraryRowsTarget.pins(entries), for: ids)
+        case .export: if let id = ids.first { model.exportEntryFromLibrary(id) }
+        case .exportAudio: if let id = ids.first { model.exportAudio(of: id) }
+        case .transcribeAgain: model.askToTranscribeEntriesAgain(ids)
+        case .generateCards: model.generateCardMetadata(for: ids)
+        case .delete: delete(Set(ids))
+        case .share: shareFromAccessibility()
+        case .labels, .moveToFolder, .category, .exportFormats, .sendTo:
+            let submenu = LibraryRowSubmenu(item: item, model: model, entries: entries).menuIcons().environment(model)
+            AccessibilityMenu.popUp(NSHostingMenu(rootView: submenu))
+        }
+    }
+
+    /// The menu's Share is a share submenu; VoiceOver's opens the system share picker on the same text files.
+    private func shareFromAccessibility() {
+        let files = entries.compactMap { entry -> URL? in
+            let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
+            return try? TranscriptShareFile.write(title: title, text: ParolaDocument.readPlainText(at: entry.bundleURL))
+        }
+        guard !files.isEmpty, let view = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
+        let anchor = NSRect(x: view.bounds.midX, y: view.bounds.maxY - 1, width: 1, height: 1)
+        NSSharingServicePicker(items: files).show(relativeTo: anchor, of: view, preferredEdge: .minY)
+    }
+}
+
+/// One menu item: a button, or a submenu holding `LibraryRowSubmenu`.
+struct LibraryRowItemView: View {
+    let item: LibraryRowItem
+    let actions: LibraryRowActions
+
+    var body: some View {
+        let entries = actions.entries
+        let label = Label(item.title(for: entries), systemImage: item.symbol(for: entries))
+        switch item {
+        case .share:
+            ShareLink(items: shareFiles, preview: { SharePreview($0.title) })
+        case .labels, .moveToFolder, .category, .exportFormats, .sendTo:
+            Menu {
+                LibraryRowSubmenu(item: item, model: actions.model, entries: entries)
+            } label: {
+                label
+            }
+            .axLeaf("Row.Menu.\(item)")
+        case .delete:
+            Button(role: .destructive) { actions.perform(item) } label: { label }
+                .axLeaf("Row.MenuItem.\(item)")
+        default:
+            Button { actions.perform(item) } label: { label }
+                .disabled(!item.isEnabled(for: entries, model: actions.model))
+                .axLeaf("Row.MenuItem.\(item)")
+        }
+    }
+
+    private var shareFiles: [LibraryEntryShareFile] {
+        actions.entries.map { entry in
+            LibraryEntryShareFile(
+                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: actions.model.showAITitles), bundleURL: entry.bundleURL
+            )
+        }
+    }
+}
+
+/// What a submenu item holds, inside the menu or opened on its own from VoiceOver's Actions.
+struct LibraryRowSubmenu: View {
+    let item: LibraryRowItem
+    let model: AppModel
+    let entries: [LibraryEntry]
+
+    var body: some View {
+        let ids = entries.map(\.id)
+        switch item {
+        case .labels: LibraryLabelItems(model: model, ids: ids)
+        case .moveToFolder: EntryFolderMenuItems(model: model, entries: entries)
+        case .category: LibraryCategoryItems(model: model, entries: entries)
+        case .sendTo: SendToItems(model: model, entryIDs: ids)
+        case .exportFormats:
+            ForEach(ExportFormat.allCases) { format in
+                Button("\(format.displayName) (.\(format.fileExtension))") {
+                    model.bulkExportEntries(ids: Set(ids), format: format)
+                }
+            }
+        default: EmptyView()
+        }
+    }
+}
+
+/// A label is checked when every entry carries it; choosing it adds it to all, or takes it off when all carry it.
+struct LibraryLabelItems: View {
+    let model: AppModel
+    let ids: [LibraryEntry.ID]
+
+    var body: some View {
+        let known = model.allKnownLabels
+        let missing = Set(model.labelsToAdd(to: ids))
+        ForEach(known, id: \.self) { label in
+            Toggle(isOn: Binding(
+                get: { !missing.contains(label) },
+                set: { on in
+                    if on { model.addLabel(label, to: ids) } else { model.removeLabel(label, from: ids) }
+                }
+            )) {
+                Text(verbatim: label)
+            }
+        }
+        if !known.isEmpty { Divider() }
+        Button("New Label…") { model.askForNewLabel(for: ids) }
+            .axLeaf("Menu.Selection.NewLabel")
+    }
+}
+
+/// The section an entry sits in, as the Stage's Category menu names it, with the current one checked.
+struct LibraryCategoryItems: View {
+    let model: AppModel
+    let entries: [LibraryEntry]
+
+    var body: some View {
+        let shared = Set(entries.map(\.category))
+        let ids = entries.map(\.id)
+        ForEach(EntryCategory.shown(by: model.features), id: \.self) { category in
+            Toggle(isOn: Binding(get: { shared == [category] }, set: { _ in model.moveEntries(ids, to: category) })) {
+                Text(verbatim: TakeCategoryPicker.title(for: category))
+            }
+            .disabled(shared == [category])
+        }
+    }
+}
+
+/// VoiceOver's way into a row's menu: Show Menu opens all of it, and the Actions rotor lists its items.
+struct LibraryRowAccessibility: ViewModifier {
+    let model: AppModel?
+    let entry: LibraryEntry
+    let menuEntries: () -> [LibraryEntry]
+    let rename: (LibraryEntry) -> Void
+    let delete: (Set<LibraryEntry.ID>) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityActions {
+                if let model { LibraryRowActionButtons(model: model, entry: entry, rename: rename, delete: delete) }
+            }
+            .accessibilityAction(.showMenu) {
+                guard let model else { return }
+                let menu = LibraryRowMenu(model: model, entries: menuEntries(), rename: rename, delete: delete)
+                AccessibilityMenu.popUp(NSHostingMenu(rootView: menu.environment(model)))
+            }
+    }
+}
+
+/// The row's menu items as named actions, in the menu's order and wording; the dimmed ones are left out.
+struct LibraryRowActionButtons: View {
+    let model: AppModel
+    let entry: LibraryEntry
+    let rename: (LibraryEntry) -> Void
+    let delete: (Set<LibraryEntry.ID>) -> Void
+
+    var body: some View {
+        let entries = [entry]
+        let actions = LibraryRowActions(model: model, entries: entries, rename: rename, delete: delete)
+        let items = LibraryRowItem.groups(for: entries, model: model).joined().filter { $0.isEnabled(for: entries, model: model) }
+        // SwiftUI hands these to AppKit last first, so they go in backwards to reach VoiceOver in the menu's order.
+        ForEach(items.reversed(), id: \.self) { item in
+            Button(item.title(for: entries)) { actions.perform(item) }
+        }
+    }
+}
+
+/// A menu opened for VoiceOver, where the pointer is; it opens on the next turn so the request that asked gets its answer first.
+@MainActor
+enum AccessibilityMenu {
+    static func popUp(_ menu: NSMenu) {
+        DispatchQueue.main.async {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+}

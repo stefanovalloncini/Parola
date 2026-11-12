@@ -114,14 +114,14 @@ struct OverviewActionItems: View {
     }
 }
 
-/// The Action Items ⋯ menu: find them again, copy the list, or drop the extracted ones.
+/// The Action Items ⋯ menu, which shows only over a list (extracted, or the summary's): find again, copy, or drop the extracted ones.
 struct ActionItemActions: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if model.features.isEnabled(.ai) {
             Button { model.extractActionItems() } label: {
-                Label(model.actionItems.isEmpty ? "Find Action Items" : "Find Again", systemImage: "arrow.clockwise")
+                Label("Find Again", systemImage: "arrow.clockwise")
             }
             .disabled(!model.isAIAvailable(for: .prompts))
                 .axLeaf("ActionItems.Button.Reextract")

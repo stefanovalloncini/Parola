@@ -176,7 +176,10 @@ struct LibraryPageHeader: View {
             sortMenu(model)
         }
         if showsFilters || showsDictationsPicker || folderPage != nil {
-            moreMenu(folded: fold == .filters)
+            LibraryHeaderMore(
+                filters: filters, folded: fold == .filters, offersShortcuts: offersShortcuts, personPage: personPage,
+                folderPage: folderPage, showsDictationsPicker: showsDictationsPicker
+            )
         }
     }
 
@@ -208,55 +211,87 @@ struct LibraryPageHeader: View {
         .accessibilityValue(model.librarySortOrder == .newest ? Text(verbatim: "") : Text(LocalizedStringKey(model.librarySortOrder.label)))
         .axLeaf("Menu.Sort")
     }
+}
 
-    /// Holds Language, and every filter once they fold; a dot on the chip says folded filters are on.
-    private func moreMenu(folded: Bool) -> some View {
-        let filtersInside = folded && filters.isFiltering
+/// More holds Language, folded filters and the page's own actions; with only Dictation Settings… left it is a gear chip.
+private struct LibraryHeaderMore: View {
+    let filters: LibraryFilterBar
+    let folded: Bool
+    let offersShortcuts: Bool
+    let personPage: Person?
+    let folderPage: LibraryFolder?
+    let showsDictationsPicker: Bool
+
+    @Environment(AppModel.self) private var model: AppModel?
+
+    private var offersShowShortcuts: Bool {
+        guard offersShortcuts, let model else { return false }
+        return model.shortcuts.showsNowhere(sidebarVisible: model.mainSidebar.visibility != .detailOnly)
+    }
+
+    var body: some View {
         let inside = filters.presented(as: folded ? .submenus : .language)
+        let showsFilters = folded || inside.showsLanguage
+        if showsFilters || offersShowShortcuts || personPage != nil || folderPage != nil {
+            menu(inside: inside, showsFilters: showsFilters)
+        } else if showsDictationsPicker {
+            DictationSettingsChip()
+        }
+    }
+
+    private func menu(inside: LibraryFilterBar, showsFilters: Bool) -> some View {
+        let filtersInside = folded && filters.isFiltering
         return Menu {
-            if folded || inside.showsLanguage {
-                inside
-                Divider()
+            Group {
+                if showsFilters {
+                    inside
+                    if offersShowShortcuts || personPage != nil || folderPage != nil || showsDictationsPicker {
+                        Divider()
+                    }
+                }
+                if offersShowShortcuts {
+                    Button { model?.shortcuts.setLibraryPage(.whenSidebarHidden) } label: {
+                        Label("Show Shortcuts", systemImage: "square.grid.2x2")
+                    }
+                    .axLeaf("MenuItem.ShowShortcuts")
+                }
+                if let personPage {
+                    Button { model?.managePerson(.rename(personPage.id)) } label: {
+                        Label("Rename…", systemImage: "pencil")
+                    }
+                    .axLeaf("MenuItem.RenamePerson")
+                    Button { model?.openSettings(route: .people) } label: {
+                        Label("Show in Settings", systemImage: "gearshape")
+                    }
+                    .axLeaf("MenuItem.ShowPersonInSettings")
+                    Button { model?.showingPeopleSheet = true } label: {
+                        Label("Manage People…", systemImage: DS.Symbol.people)
+                    }
+                    .axLeaf("MenuItem.ManagePeople")
+                }
+                if let folderPage {
+                    Button { model?.newFolder(in: folderPage.id) } label: {
+                        Label("New Subfolder", systemImage: "folder.badge.plus")
+                    }
+                    .axLeaf("MenuItem.NewSubfolder")
+                    Button { model?.beginFolderRename(folderPage.id) } label: {
+                        Label("Rename Folder…", systemImage: "pencil")
+                    }
+                    .axLeaf("MenuItem.RenameFolder")
+                    Divider()
+                    Button(role: .destructive) { model?.requestDeleteFolder(folderPage.id) } label: {
+                        Label("Delete Folder…", systemImage: "trash")
+                    }
+                    .axLeaf("MenuItem.DeleteFolder")
+                }
+                if showsDictationsPicker {
+                    Button { model?.openSettings(route: .dictation) } label: {
+                        Label("Dictation Settings…", systemImage: "gearshape")
+                    }
+                    .axLeaf("MenuItem.DictationSettings")
+                }
             }
-            if offersShortcuts {
-                ShowShortcutsMenuItem()
-            }
-            if let personPage {
-                Button { model?.managePerson(.rename(personPage.id)) } label: {
-                    Label("Rename…", systemImage: "pencil")
-                }
-                .axLeaf("MenuItem.RenamePerson")
-                Button { model?.openSettings(route: .people) } label: {
-                    Label("Show in Settings", systemImage: "gearshape")
-                }
-                .axLeaf("MenuItem.ShowPersonInSettings")
-            }
-            if let folderPage {
-                Button { model?.newFolder(in: folderPage.id) } label: {
-                    Label("New Subfolder", systemImage: "folder.badge.plus")
-                }
-                .axLeaf("MenuItem.NewSubfolder")
-                Button { model?.beginFolderRename(folderPage.id) } label: {
-                    Label("Rename Folder…", systemImage: "pencil")
-                }
-                .axLeaf("MenuItem.RenameFolder")
-                Button(role: .destructive) { model?.requestDeleteFolder(folderPage.id) } label: {
-                    Label("Delete Folder…", systemImage: "trash")
-                }
-                .axLeaf("MenuItem.DeleteFolder")
-                Divider()
-            }
-            if showsDictationsPicker {
-                Button { model?.openSettings(route: .dictation) } label: {
-                    Label("Dictation Settings…", systemImage: "gearshape")
-                }
-                .axLeaf("MenuItem.DictationSettings")
-            } else {
-                Button { model?.showingPeopleSheet = true } label: {
-                    Label("Manage People…", systemImage: DS.Symbol.people)
-                }
-                .axLeaf("MenuItem.ManagePeople")
-            }
+            .menuIcons()
         } label: {
             // Set in a line of text, so the chip is as tall as the others.
             Text(Image(systemName: "ellipsis"))
@@ -277,19 +312,5 @@ struct LibraryPageHeader: View {
         .accessibilityLabel("More")
         .accessibilityValue(filtersInside ? Text("Filters on") : Text(verbatim: ""))
         .axLeaf("Menu.More")
-    }
-}
-
-/// Brings the shortcut row back after Hide Shortcuts; absent while the row shows.
-private struct ShowShortcutsMenuItem: View {
-    @Environment(AppModel.self) private var model: AppModel?
-
-    var body: some View {
-        if let model, model.shortcuts.showsNowhere(sidebarVisible: model.mainSidebar.visibility != .detailOnly) {
-            Button { model.shortcuts.setLibraryPage(.whenSidebarHidden) } label: {
-                Label("Show Shortcuts", systemImage: "square.grid.2x2")
-            }
-            .axLeaf("MenuItem.ShowShortcuts")
-        }
     }
 }

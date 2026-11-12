@@ -184,14 +184,8 @@ struct MediaBar: View {
         let rate = playback.rate
         return Menu {
             ForEach(PlaybackSpeed.all, id: \.self) { s in
-                Button {
-                    playback.setRate(s)
-                } label: {
-                    if abs(s - rate) < 0.001 {
-                        Label(PlaybackSpeed.label(s), systemImage: "checkmark")
-                    } else {
-                        Text(PlaybackSpeed.label(s))
-                    }
+                Toggle(isOn: Binding(get: { abs(s - rate) < 0.001 }, set: { _ in playback.setRate(s) })) {
+                    Text(verbatim: PlaybackSpeed.label(s))
                 }
             }
             Divider()

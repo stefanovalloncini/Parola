@@ -79,17 +79,13 @@ struct RuleListToolbar: View {
             RuleEnabledFilterPicker(filter: $query.filter, leaf: "\(leafPrefix).Picker.Filter")
             Spacer()
             RuleListSortMenu(leaf: "\(leafPrefix).Menu.Sort") {
-                ForEach(RuleListSort.allCases, id: \.self) { option in
-                    Button {
-                        query.sort = option
-                    } label: {
-                        if query.sort == option {
-                            Label(option.title, systemImage: "checkmark")
-                        } else {
-                            Text(option.title)
-                        }
+                Picker("Sort", selection: $query.sort) {
+                    ForEach(RuleListSort.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
                     }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
         }
     }

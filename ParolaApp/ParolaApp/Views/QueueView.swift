@@ -194,7 +194,7 @@ struct QueueView: View {
             sortMenu
             clearFinishedChip
             if model.batchBuckets.hasInFlight {
-                moreMenu
+                QueueCancelAllButton { confirmingCancelAll = true }
             }
         }
     }
@@ -267,19 +267,6 @@ struct QueueView: View {
         .axLeaf("Toolbar.Menu.Sort")
     }
 
-    private var moreMenu: some View {
-        Menu {
-            QueueMoreItems { confirmingCancelAll = true }
-        } label: {
-            Text(Image(systemName: "ellipsis"))
-        }
-        .labelStyle(.titleAndIcon)
-        .filterChip(showsChevron: false)
-        .help("More")
-        .accessibilityLabel("More")
-        .axLeaf("Toolbar.Menu.More")
-    }
-
     static func dragProvider(for url: URL) -> NSItemProvider {
         let provider = NSItemProvider(object: url as NSURL)
         RowDrag.mark(provider)
@@ -291,13 +278,18 @@ private extension Int {
     var nonZero: Int? { self > 0 ? self : nil }
 }
 
-/// What the header's More menu offers: the one thing that stops work, and it only asks.
-struct QueueMoreItems: View {
-    let cancelAll: () -> Void
+/// The header's one way to stop work, and it only asks.
+struct QueueCancelAllButton: View {
+    let ask: () -> Void
 
     var body: some View {
-        Button("Cancel All…", role: .destructive, action: cancelAll)
-            .axLeaf("MenuItem.CancelAll")
+        Button(action: ask) {
+            Text("Cancel All…")
+                .foregroundStyle(DS.Color.dangerText)
+        }
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
+        .axLeaf("Toolbar.Button.CancelAll")
     }
 }
 

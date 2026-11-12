@@ -146,6 +146,9 @@ struct LibraryFilterBar: View {
                         .axLeaf("MenuItem.Person.\(person.name)")
                 }
             }
+            Divider()
+            Button("Manage People…") { model?.showingPeopleSheet = true }
+                .axLeaf("MenuItem.ManagePeople")
         } label: {
             menuLabel(title(Text("People"), value: selectedName) { Text("People: \($0)") }, symbol: DS.Symbol.people)
         }

@@ -126,18 +126,14 @@ struct PromptsPane: View {
         .axLeaf("Prompts.Text.SaveError")
     }
 
-    @ViewBuilder private var sortOptions: some View {
-        ForEach(SortOption.allCases, id: \.self) { option in
-            Button {
-                sortOption = option
-            } label: {
-                if sortOption == option {
-                    Label(option.label, systemImage: "checkmark")
-                } else {
-                    Text(option.label)
-                }
+    private var sortOptions: some View {
+        Picker("Sort prompts", selection: $sortOption) {
+            ForEach(SortOption.allCases, id: \.self) { option in
+                Text(option.label).tag(option)
             }
         }
+        .pickerStyle(.inline)
+        .labelsHidden()
     }
 
     @MainActor

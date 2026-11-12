@@ -398,22 +398,44 @@ struct DictationsMoreMenu: View {
     var clear: (() -> Void)?
 
     var body: some View {
-        Menu {
-            if let clear {
-                Button("Clear History…", action: clear)
-                    .axLeaf("MenuItem.ClearDictationHistory")
+        if let clear {
+            Menu {
+                Group {
+                    Button("Clear History…", systemImage: "trash", action: clear)
+                        .axLeaf("MenuItem.ClearDictationHistory")
+                    Button { model?.openSettings(route: .dictation) } label: {
+                        Label("Dictation Settings…", systemImage: "gearshape")
+                    }
+                    .axLeaf("MenuItem.DictationSettings")
+                }
+                .menuIcons()
+            } label: {
+                Text(Image(systemName: "ellipsis"))
             }
-            Button { model?.openSettings(route: .dictation) } label: {
-                Label("Dictation Settings…", systemImage: "gearshape")
-            }
-            .axLeaf("MenuItem.DictationSettings")
-        } label: {
-            Text(Image(systemName: "ellipsis"))
+            .labelStyle(.titleAndIcon)
+            .filterChip(showsChevron: false)
+            .help("More")
+            .accessibilityLabel("More")
+            .axLeaf("Menu.More")
+        } else {
+            DictationSettingsChip()
         }
-        .labelStyle(.titleAndIcon)
-        .filterChip(showsChevron: false)
-        .help("More")
-        .accessibilityLabel("More")
-        .axLeaf("Menu.More")
+    }
+}
+
+/// Dictation Settings… as a gear chip, where a More menu would hold nothing else.
+struct DictationSettingsChip: View {
+    @Environment(AppModel.self) private var model: AppModel?
+
+    var body: some View {
+        Button { model?.openSettings(route: .dictation) } label: {
+            // Set in a line of text, so the chip is as tall as the others.
+            Text(Image(systemName: "gearshape"))
+        }
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
+        .help("Dictation Settings…")
+        .accessibilityLabel("Dictation Settings…")
+        .axLeaf("Button.DictationSettings")
     }
 }

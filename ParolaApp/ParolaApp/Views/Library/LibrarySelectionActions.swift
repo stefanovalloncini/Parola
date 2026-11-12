@@ -7,68 +7,10 @@ struct LibrarySelectionActions: View {
     let ids: [LibraryEntry.ID]
 
     var body: some View {
-        Group {
-            LibraryLabelsMenu(model: model, ids: ids)
-            if model.destinationsEnabled {
-                SendToMenu(model: model, entryIDs: ids, symbol: "paperplane")
-                    .axLeaf("Menu.Selection.SendTo")
-            }
-            LibraryRedoActions(model: model, ids: ids)
-        }
-        .menuIcons()
-    }
-}
-
-/// Running the entries through a model again: the transcript, or the AI title and card summary.
-struct LibraryRedoActions: View {
-    let model: AppModel
-    let ids: [LibraryEntry.ID]
-
-    var body: some View {
-        let batch = model.features.isEnabled(.batch)
-        let ai = model.features.isEnabled(.ai)
-        if batch || ai {
-            Divider()
-        }
-        if batch {
-            Button("Transcribe Again", systemImage: "arrow.clockwise") { model.askToTranscribeEntriesAgain(ids) }
-                .disabled(!ids.contains { model.libraryEntry(id: $0).map(AppModel.hasStoredAudio) ?? false })
-                .axLeaf("Menu.Selection.TranscribeAgain")
-        }
-        if ai {
-            Button(ids.count == 1 ? "Generate AI Title and Summary" : "Generate AI Titles and Summaries", systemImage: "sparkles") {
-                model.generateCardMetadata(for: ids)
-            }
-            .disabled(!model.isAIAvailable(for: .cardMetadata))
-            .axLeaf("Menu.Selection.GenerateCards")
-        }
-    }
-}
-
-/// A label is checked when every entry carries it; choosing it adds it to all, or takes it off when all carry it.
-struct LibraryLabelsMenu: View {
-    let model: AppModel
-    let ids: [LibraryEntry.ID]
-
-    var body: some View {
-        Menu("Labels", systemImage: "tag") {
-            let known = model.allKnownLabels
-            let missing = Set(model.labelsToAdd(to: ids))
-            ForEach(known, id: \.self) { label in
-                Toggle(isOn: Binding(
-                    get: { !missing.contains(label) },
-                    set: { on in
-                        if on { model.addLabel(label, to: ids) } else { model.removeLabel(label, from: ids) }
-                    }
-                )) {
-                    Text(verbatim: label)
-                }
-            }
-            if !known.isEmpty { Divider() }
-            Button("New Label…") { model.askForNewLabel(for: ids) }
-                .axLeaf("Menu.Selection.NewLabel")
-        }
-        .axLeaf("Menu.Selection.Labels")
+        LibraryRowItemGroups(
+            groups: LibraryRowItem.selectionGroups(model: model),
+            actions: LibraryRowActions(model: model, entries: ids.compactMap { model.libraryEntry(id: $0) })
+        )
     }
 }
 

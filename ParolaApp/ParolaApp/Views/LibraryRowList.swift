@@ -438,10 +438,9 @@ struct LibraryListRow: View, Equatable {
         return rowContent
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: LibraryRowFormat.spokenLabel(for: row, detail: spokenDetail)))
-            // The list's context menu reaches VoiceOver too; these put its everyday items in the Actions rotor, in its order.
-            .accessibilityActions {
-                if let model { LibraryRowActionButtons(model: model, entry: entry, rename: rename) }
-            }
+            .modifier(LibraryRowAccessibility(
+                model: model, entry: entry, menuEntries: { menuEntries(entry) }, rename: rename, delete: delete
+            ))
             .contentShape(Rectangle())
             .draggable(containerItemID: entry.id)
             .accessibilityIdentifier("library.row.\(entry.id)")
@@ -517,23 +516,6 @@ extension LibraryListRow {
     }
 }
 
-/// The everyday actions of a row, as VoiceOver's Actions rotor offers them.
-struct LibraryRowActionButtons: View {
-    let model: AppModel
-    let entry: LibraryEntry
-    let rename: (LibraryEntry) -> Void
-
-    var body: some View {
-        Button("Open") { model.openEntryFromLibrary(entry.id, inNewWindow: false) }
-        Button("Open in New Window") { model.openEntryWindow(entry.id) }
-        Button("Export…") { model.exportEntryFromLibrary(entry.id) }
-        Button(entry.pinned ? "Unpin" : "Pin") { model.togglePinned(for: entry.id) }
-        Button("Rename…") { rename(entry) }
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.bundleURL]) }
-        Button("Delete") { model.deleteEntry(entry.id) }
-    }
-}
-
 /// The row's own right-click menu, one click away while the pointer is over it.
 struct RowMenuButton<Items: View>: View {
     let isSelected: Bool
@@ -562,8 +544,6 @@ struct LibraryRowMenu: View {
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
 
-    private var ids: [LibraryEntry.ID] { entries.map(\.id) }
-
     /// A category every row already sits in isn't somewhere to move them.
     static func moveTargets(for entries: [LibraryEntry], features: FeatureSet) -> [EntryCategory] {
         let shared = Set(entries.map(\.category))
@@ -571,144 +551,28 @@ struct LibraryRowMenu: View {
     }
 
     var body: some View {
+        LibraryRowItemGroups(
+            groups: LibraryRowItem.groups(for: entries, model: model),
+            actions: LibraryRowActions(model: model, entries: entries, rename: rename, delete: delete)
+        )
+    }
+}
+
+/// Groups of row items with a divider between two, as the row menu and the header's More draw them.
+struct LibraryRowItemGroups: View {
+    let groups: [[LibraryRowItem]]
+    let actions: LibraryRowActions
+
+    var body: some View {
         Group {
-            if let entry = entries.first {
-                if entries.count == 1 {
-                    single(entry)
-                } else {
-                    several
+            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                if index > 0 { Divider() }
+                ForEach(group, id: \.self) { item in
+                    LibraryRowItemView(item: item, actions: actions)
                 }
             }
         }
         .menuIcons()
-    }
-
-    @ViewBuilder
-    private func single(_ entry: LibraryEntry) -> some View {
-        Button("Open", systemImage: "arrow.up.forward.square") {
-            model.openEntryFromLibrary(entry.id, inNewWindow: false)
-        }
-        Button("Open in New Window", systemImage: "macwindow.badge.plus") {
-            model.openEntryWindow(entry.id)
-        }
-        .accessibilityIdentifier("library.row.\(entry.id).openInNewWindow")
-        reveal
-            .accessibilityIdentifier("library.row.\(entry.id).revealInFinder")
-        Divider()
-        Button("Rename…", systemImage: "pencil") {
-            rename(entry)
-        }
-        .accessibilityIdentifier("library.row.\(entry.id).rename")
-        pin
-            .accessibilityIdentifier("library.row.\(entry.id).\(entry.pinned ? "unpin" : "pin")")
-        organize
-            .accessibilityIdentifier("library.row.\(entry.id).moveTo")
-        Divider()
-        Button("Export…", systemImage: DS.Symbol.export) {
-            model.exportEntryFromLibrary(entry.id)
-        }
-        .accessibilityIdentifier("library.row.\(entry.id).export")
-        Button("Export Audio…", systemImage: "waveform") {
-            model.exportAudio(of: entry.id)
-        }
-        .disabled(!AppModel.hasStoredAudio(entry))
-        .accessibilityIdentifier("library.row.\(entry.id).exportAudio")
-        sendOut
-        LibraryRedoActions(model: model, ids: ids)
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) {
-            delete([entry.id])
-        }
-        .accessibilityIdentifier("library.row.\(entry.id).delete")
-    }
-
-    @ViewBuilder
-    private var several: some View {
-        reveal
-        Divider()
-        pin
-        organize
-        Divider()
-        Menu("Export", systemImage: DS.Symbol.export) {
-            ForEach(ExportFormat.allCases) { format in
-                Button("\(format.displayName) (.\(format.fileExtension))") {
-                    model.bulkExportEntries(ids: Set(ids), format: format)
-                }
-            }
-        }
-        sendOut
-        LibraryRedoActions(model: model, ids: ids)
-        Divider()
-        Button(role: .destructive) {
-            delete(Set(ids))
-        } label: {
-            Label {
-                Text(verbatim: RecentlyDeletedCopy.deleteSelection(entries.count))
-            } icon: {
-                Image(systemName: "trash")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var organize: some View {
-        LibraryLabelsMenu(model: model, ids: ids)
-        Menu("Move to Folder", systemImage: "folder") {
-            EntryFolderMenuItems(model: model, entries: entries)
-        }
-        .axLeaf("MenuItem.MoveToFolder")
-        LibraryCategoryMenu(model: model, entries: entries)
-    }
-
-    @ViewBuilder
-    private var sendOut: some View {
-        let files = entries.map { entry in
-            LibraryEntryShareFile(
-                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles), bundleURL: entry.bundleURL
-            )
-        }
-        ShareLink(items: files, preview: { SharePreview($0.title) })
-        if model.destinationsEnabled {
-            SendToMenu(model: model, entryIDs: ids, symbol: "paperplane")
-        }
-    }
-
-    private var pin: some View {
-        let pins = LibraryRowsTarget.pins(entries)
-        return Button(pins ? "Pin" : "Unpin", systemImage: pins ? "pin" : "pin.slash") {
-            model.setPinned(pins, for: ids)
-        }
-    }
-
-    private var reveal: some View {
-        Button("Reveal in Finder", systemImage: "finder") {
-            NSWorkspace.shared.activateFileViewerSelecting(entries.map(\.bundleURL))
-        }
-    }
-}
-
-/// The section an entry sits in, as the Stage's Category menu names it, with the current one checked.
-struct LibraryCategoryMenu: View {
-    let model: AppModel
-    let entries: [LibraryEntry]
-
-    var body: some View {
-        if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty {
-            let shared = Set(entries.map(\.category))
-            let ids = entries.map(\.id)
-            Menu("Category", systemImage: "rectangle.stack") {
-                ForEach(EntryCategory.shown(by: model.features), id: \.self) { category in
-                    Toggle(isOn: Binding(
-                        get: { shared == [category] },
-                        set: { _ in model.moveEntries(ids, to: category) }
-                    )) {
-                        Text(verbatim: TakeCategoryPicker.title(for: category))
-                    }
-                    .disabled(shared == [category])
-                }
-            }
-            .axLeaf("Menu.Row.Category")
-        }
     }
 }
 

@@ -116,9 +116,7 @@ struct RecentTile: View {
             .accessibilityLabel(Text(verbatim: LibraryRowFormat.spokenLabel(for: row, detail: [row.excerpt ?? ""])))
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { select() }
-            .accessibilityActions {
-                if let model { LibraryRowActionButtons(model: model, entry: row.entry, rename: rename) }
-            }
+            .modifier(LibraryRowAccessibility(model: model, entry: row.entry, menuEntries: { [row.entry] }, rename: rename, delete: delete))
             .accessibilityIdentifier("library.shelf.\(row.id)")
     }
 

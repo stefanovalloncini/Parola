@@ -22,7 +22,7 @@ struct SendToMenu: View {
 
     var body: some View {
         Menu {
-            items
+            SendToItems(model: model, entryIDs: entryIDs)
         } label: {
             if let symbol {
                 Label("Send to", systemImage: symbol)
@@ -32,8 +32,14 @@ struct SendToMenu: View {
         }
         .axLeaf("Menu.SendTo")
     }
+}
 
-    private var items: some View {
+/// The destinations Send to lists, or the way to set one up.
+struct SendToItems: View {
+    let model: AppModel
+    let entryIDs: [LibraryEntry.ID]
+
+    var body: some View {
         Group {
             if model.sendableDestinations.isEmpty {
                 Button("Set Up Destinations…") {
