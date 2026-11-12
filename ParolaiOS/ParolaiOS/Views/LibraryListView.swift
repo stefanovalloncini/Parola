@@ -77,7 +77,7 @@ struct LibraryListView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         }
         .sheet(item: $sharing) { payload in
-            ActivityView(items: [payload.text])
+            ActivityView(items: [payload.activityItem])
                 .presentationDetents([.medium, .large])
         }
     }
@@ -290,7 +290,9 @@ struct LibraryListView: View {
         Button { model.setPinned(!entry.pinned, for: entry.id) } label: {
             entry.pinned ? Label("Unpin", systemImage: "pin.slash") : Label("Pin", systemImage: "pin")
         }
-        Button { share(entry) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+        if AppModel.offersShare(entry) {
+            Button { share(entry) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+        }
         Button {
             renameText = entry.title
             renaming = entry
@@ -322,15 +324,22 @@ struct LibraryListView: View {
 
     private func share(_ entry: LibraryEntry) {
         Task {
-            guard let text = await model.transcriptText(for: entry.id), !text.isEmpty else { return }
-            sharing = SharePayload(text: text)
+            guard let item = await model.shareItem(for: entry.id) else { return }
+            sharing = SharePayload(item: item)
         }
     }
 }
 
 struct SharePayload: Identifiable {
     let id = UUID()
-    let text: String
+    let item: AppModel.ShareItem
+
+    var activityItem: Any {
+        switch item {
+        case .text(let text): text
+        case .audio(let url): url
+        }
+    }
 }
 
 struct ActivityView: UIViewControllerRepresentable {

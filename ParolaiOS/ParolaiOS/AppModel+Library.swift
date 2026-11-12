@@ -121,10 +121,22 @@ extension AppModel {
         refreshLibrary()
     }
 
-    func transcriptText(for id: LibraryEntry.ID) async -> String? {
+    enum ShareItem: Equatable {
+        case text(String)
+        case audio(URL)
+    }
+
+    /// The transcript as text, or the entry's audio while nothing has been transcribed.
+    func shareItem(for id: LibraryEntry.ID) async -> ShareItem? {
         guard let loaded = try? await library.load(id) else { return nil }
         let transcript = loaded.document.transcript
-        return await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+        let text = await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .text(text) }
+        return loaded.document.audioURL.map(ShareItem.audio)
+    }
+
+    static func offersShare(_ entry: LibraryEntry) -> Bool {
+        entry.manifest.audioFilename != nil || entry.wordCount != 0
     }
 
     func restoreAllDeleted() {

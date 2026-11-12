@@ -22,6 +22,34 @@ struct AppModelLibraryTests {
         )
     }
 
+    @Test("Share gives the transcript's text, the audio when nothing was transcribed, and is hidden with neither")
+    func shareFallsBackToAudio() async throws {
+        let (model, tmp) = try makeModel()
+        let audio = tmp.appendingPathComponent("memo.wav")
+        try Data("audio".utf8).write(to: audio)
+        let empty = Transcript(segments: [], language: "", modelName: "")
+
+        let spoken = try await model.library.add(transcript: transcript("hello there"), audioSource: audio)
+        let memo = try await model.library.add(transcript: empty, audioSource: audio)
+        let blank = try await model.library.add(transcript: empty, audioSource: nil)
+
+        guard case .text(let text) = await model.shareItem(for: spoken.id) else {
+            Issue.record("expected the transcript's text")
+            return
+        }
+        #expect(text.contains("hello there"))
+        let shared = await model.shareItem(for: memo.id)
+        guard case .audio(let url) = shared else {
+            Issue.record("expected the memo's audio, got \(String(describing: shared))")
+            return
+        }
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        #expect(url.path.hasPrefix(memo.bundleURL.path))
+        #expect(AppModel.offersShare(memo))
+        #expect(await model.shareItem(for: blank.id) == nil)
+        #expect(!AppModel.offersShare(blank))
+    }
+
     @Test("Open Last Transcript answers from the app's own store and leaves it pending for RootView")
     func openLatestUsesTheAppStore() async throws {
         defer {
