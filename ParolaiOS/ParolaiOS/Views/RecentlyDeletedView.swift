@@ -90,8 +90,12 @@ struct RecentlyDeletedView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            EditButton()
-                .disabled(model.deletedEntries.isEmpty)
+            if editMode.isEditing {
+                Button("Done", role: .confirm) { setEditing(false) }
+            } else {
+                Button("Edit") { setEditing(true) }
+                    .disabled(model.deletedEntries.isEmpty)
+            }
         }
         ToolbarItem(placement: .topBarLeading) {
             Menu {
@@ -129,6 +133,11 @@ struct RecentlyDeletedView: View {
                     .disabled(selected.isEmpty)
             }
         }
+    }
+
+    private func setEditing(_ editing: Bool) {
+        withAnimation { editMode = editing ? .active : .inactive }
+        if !editing { selected = [] }
     }
 
     private var confirmationTitle: LocalizedStringKey {
@@ -209,7 +218,7 @@ struct RecentlyDeletedView: View {
         .accessibilityElement(children: .combine)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button { model.restoreEntry(entry.id) } label: {
-                Label("Restore", systemImage: "arrow.uturn.backward")
+                Label("Recover", systemImage: "arrow.uturn.backward")
             }
             .tint(DS.Color.accentFill)
         }
