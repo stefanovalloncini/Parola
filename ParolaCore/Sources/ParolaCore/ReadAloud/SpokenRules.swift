@@ -131,10 +131,35 @@ struct SpokenRules: Sendable {
         case .en:
             [("Dr.", "Doctor"), ("Mr.", "Mister"), ("Mrs.", "Missus"), ("e.g.", "for example"), ("etc.", "et cetera"), ("vs.", "versus")]
         case .it:
-            [("Sig.ra", "Signora"), ("Dott.", "Dottor"), ("Sig.", "Signor"), ("ecc.", "eccetera"), ("es.", "per esempio")]
+            [("es.", "per esempio")]
         default:
             []
         }
+    }
+
+    /// "3/4" as the language says it, for a part of a whole up to tenths; nil for anything else, or another language.
+    func fraction(_ numerator: Int, over denominator: Int) -> String? {
+        guard (1..<denominator).contains(numerator) else { return nil }
+        let names: [Int: (one: String, many: String)]
+        switch language {
+        case .en:
+            names = [
+                2: ("half", "halves"), 3: ("third", "thirds"), 4: ("quarter", "quarters"), 5: ("fifth", "fifths"),
+                6: ("sixth", "sixths"), 7: ("seventh", "sevenths"), 8: ("eighth", "eighths"), 9: ("ninth", "ninths"),
+                10: ("tenth", "tenths"),
+            ]
+        case .it:
+            names = [
+                2: ("mezzo", "mezzi"), 3: ("terzo", "terzi"), 4: ("quarto", "quarti"), 5: ("quinto", "quinti"),
+                6: ("sesto", "sesti"), 7: ("settimo", "settimi"), 8: ("ottavo", "ottavi"), 9: ("nono", "noni"),
+                10: ("decimo", "decimi"),
+            ]
+        default:
+            return nil
+        }
+        guard let name = names[denominator] else { return nil }
+        guard numerator > 1 else { return (language == .it ? "un" : "one") + " " + name.one }
+        return cardinal(numerator) + " " + name.many
     }
 
     // MARK: - Numerals

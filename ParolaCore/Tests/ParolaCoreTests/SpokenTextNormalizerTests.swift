@@ -170,6 +170,16 @@ struct SpokenTextNormalizerTests {
         #expect(SpokenTextNormalizer.normalize("La Sig.ra Bianchi", language: "it") == "La Signora Bianchi")
     }
 
+    @Test("IT titles expand before a name, pag. before a number, and ecc. keeps a full stop that ends the sentence")
+    func italianAbbreviationsByNextWord() {
+        #expect(SpokenTextNormalizer.normalize("Il dott. Rossi, la dott.ssa Bianchi, l'avv. Neri, l'ing. Verdi e il prof. Gialli", language: "it")
+            == "Il dottor Rossi, la dottoressa Bianchi, l'avvocato Neri, l'ingegner Verdi e il professor Gialli")
+        #expect(SpokenTextNormalizer.normalize("Vedi pag. 12, mele e pere ecc. e poi basta", language: "it")
+            == "Vedi pagina dodici, mele e pere eccetera e poi basta")
+        #expect(SpokenTextNormalizer.normalize("Mele, pere, ecc. Poi parla il prof. Poi basta.", language: "it")
+            == "Mele, pere, eccetera. Poi parla il prof. Poi basta.")
+    }
+
     // MARK: - Stripping
 
     @Test("text with no numbers is returned unchanged")
@@ -431,6 +441,22 @@ struct SpokenTextNormalizerTests {
     @Test("a URL wrapped in parentheses is removed with its wrapper, leaving no stray punctuation")
     func urlWrappedInParenthesesRemovedWithWrapper() {
         #expect(SpokenTextNormalizer.normalize("(https://example.com/foo)", language: "en") == "")
+    }
+
+    @Test("a removed URL leaves no space before the punctuation after it")
+    func urlLeavesNoDanglingPunctuation() {
+        #expect(SpokenTextNormalizer.normalize("Visit www.example.com/pricing.", language: "en") == "Visit.")
+        #expect(SpokenTextNormalizer.normalize("See https://example.com/a, then (https://example.com/b) come back.", language: "en")
+            == "See, then come back.")
+    }
+
+    @Test("simple fractions read as fractions; 24/7, a date and 'on 3/4' stay numbers")
+    func simpleFractions() {
+        #expect(SpokenTextNormalizer.normalize("1/2 of the 3/4 cup and 2/3", language: "en")
+            == "one half of the three quarters cup and two thirds")
+        #expect(SpokenTextNormalizer.normalize("24/7, on 3/4", language: "en") == "twenty-four seven, on three four")
+        #expect(SpokenTextNormalizer.normalize("1/2 litro e 3/4 di farina, il 3/4", language: "it")
+            == "un mezzo litro e tre quarti di farina, il tre quattro")
     }
 
     @Test("a URL's trailing sentence punctuation survives stripping")

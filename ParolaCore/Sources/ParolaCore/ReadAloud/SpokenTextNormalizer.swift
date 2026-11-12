@@ -22,6 +22,7 @@ public enum SpokenTextNormalizer {
 
     private static func normalizing(_ text: String, _ rules: SpokenRules) -> String {
         var result = replacingAbbreviations(text, table: rules.abbreviations)
+        if rules.language == .it { result = replacingItalianAbbreviations(result) }
         result = protectingTokens(result)
         result = replacingISODates(result, rules)
         result = replacingNumericDates(result, rules)
@@ -46,6 +47,7 @@ public enum SpokenTextNormalizer {
         default:
             break
         }
+        result = replacingFractions(result, rules)
         result = droppingDigitSlashes(result)
         result = replacingPlainNumbers(result, rules)
         return finish(restoringParked(result))
@@ -60,6 +62,42 @@ public enum SpokenTextNormalizer {
         let pattern = "\\b(?:" + alternatives.joined(separator: "|") + ")"
         return replaceMatches(pattern: pattern, in: text) { match, ns in
             lookup[ns.substring(with: match.range)]
+        }
+    }
+
+    private static let italianTitles: [String: String] = [
+        "dott.ssa": "dottoressa", "sig.ra": "signora", "dott.": "dottor", "sig.": "signor",
+        "ing.": "ingegner", "avv.": "avvocato", "prof.": "professor",
+    ]
+
+    /// Capitalised words that open an Italian sentence far more often than they name someone.
+    private static let italianSentenceOpeners: Set<String> = [
+        "a", "abbiamo", "adesso", "al", "alla", "allora", "anche", "ancora", "bene", "c'è", "che", "ci", "come", "con",
+        "così", "da", "dal", "del", "della", "di", "dopo", "dove", "e", "è", "ecco", "gli", "ha", "hanno", "ho", "i", "ieri",
+        "il", "in", "io", "la", "le", "lei", "lo", "lui", "ma", "mi", "nel", "nella", "no", "noi", "non", "oggi", "ok",
+        "okay", "ora", "per", "perché", "però", "poi", "prima", "quando", "quindi", "se", "si", "sì", "sono", "su", "sul",
+        "tu", "un", "una", "uno", "voi",
+    ]
+
+    /// A title expands only before a name and "pag." only before a number, so a full stop that ends a sentence stays one;
+    /// "ecc." keeps its full stop when the sentence ends there.
+    private static func replacingItalianAbbreviations(_ text: String) -> String {
+        let titles = italianTitles.keys.sorted { $0.count > $1.count }.map { title in
+            "[" + title.prefix(1).uppercased() + title.prefix(1) + "]" + NSRegularExpression.escapedPattern(for: String(title.dropFirst()))
+        }.joined(separator: "|")
+        var result = replaceMatches(pattern: #"\b(\#(titles))(?=\s+(\p{Lu}[\p{L}'’]*))"#, in: text) { match, ns in
+            let written = ns.substring(with: match.range(at: 1))
+            let next = ns.substring(with: match.range(at: 2)).lowercased().replacingOccurrences(of: "’", with: "'")
+            guard !italianSentenceOpeners.contains(next), let word = italianTitles[written.lowercased()] else { return nil }
+            return written.first?.isUppercase == true ? word.prefix(1).uppercased() + word.dropFirst() : word
+        }
+        result = replaceMatches(pattern: #"\b([Pp])ag\.(?=\s*\d)"#, in: result) { match, ns in
+            ns.substring(with: match.range(at: 1)) == "P" ? "Pagina" : "pagina"
+        }
+        return replaceMatches(pattern: #"\b([Ee])cc\.(\s*$|\s+(?=\p{Lu}))?"#, in: result) { match, ns in
+            let word = ns.substring(with: match.range(at: 1)) == "E" ? "Eccetera" : "eccetera"
+            let end = match.range(at: 2)
+            return end.location == NSNotFound ? word : word + "." + ns.substring(with: end)
         }
     }
 
@@ -504,6 +542,24 @@ public enum SpokenTextNormalizer {
         }
     }
 
+    // MARK: - Fractions
+
+    /// "1/2", "3/4": a part of a whole up to tenths. "24/7", "9/11", a date's "1/2/2026" and "on 3/4" stay numbers.
+    private static func replacingFractions(_ text: String, _ rules: SpokenRules) -> String {
+        let dateWords: String
+        switch rules.language {
+        case .en: dateWords = "on"
+        case .it: dateWords = "il|al|dal"
+        default: return text
+        }
+        let pattern = #"(?<![\d/.,])(?<!\b(?:\#(dateWords))\s)([1-9])/(\d{1,2})(?![\d/])"#
+        return replaceMatches(pattern: pattern, options: [.caseInsensitive], in: text) { match, ns in
+            guard let numerator = Int(ns.substring(with: match.range(at: 1))),
+                  let denominator = Int(ns.substring(with: match.range(at: 2))) else { return nil }
+            return rules.fraction(numerator, over: denominator)
+        }
+    }
+
     // MARK: - Plain numbers
 
     /// "24/7" is two numbers, not a date or a fraction.
@@ -596,26 +652,26 @@ public enum SpokenTextNormalizer {
         return result
     }
 
-    /// A URL wrapped in `() [] <> ""` disappears along with its wrapper; an unwrapped one keeps any
-    /// sentence punctuation that follows it (the greedy match swallows it, so the transform hands it
-    /// back as the replacement instead of discarding it).
+    /// A URL disappears with the space before it, so "visit www.example.com." reads "visit.". A wrapped one
+    /// (`() [] <> ""`) takes its wrapper along; an unwrapped one keeps the sentence punctuation that follows it
+    /// (the greedy match swallows it, so the transform hands it back as the replacement).
     private static func strippingURLs(_ text: String) -> String {
         var result = text
         for (open, close) in urlWrapperPairs {
             let openPattern = NSRegularExpression.escapedPattern(for: open)
             let closePattern = NSRegularExpression.escapedPattern(for: close)
             let excluded = open == close ? "\\s\(openPattern)" : "\\s\(openPattern)\(closePattern)"
-            let pattern = "\(openPattern)(?:https?://|www\\.)[^\(excluded)]+\(closePattern)"
+            let pattern = "\\s*\(openPattern)(?:https?://|www\\.)[^\(excluded)]+\(closePattern)"
             result = replaceMatches(pattern: pattern, in: result) { _, _ in "" }
         }
-        return replaceMatches(pattern: "\\bhttps?://\\S+|\\bwww\\.\\S+", in: result) { match, ns in
-            var trimmed = Substring(ns.substring(with: match.range))
+        return replaceMatches(pattern: "\\s*(\\bhttps?://\\S+|\\bwww\\.\\S+)", in: result) { match, ns in
+            var trimmed = Substring(ns.substring(with: match.range(at: 1)))
             var trailing = ""
             while let last = trimmed.unicodeScalars.last, urlTrailingPunctuation.contains(last) {
                 trailing = String(last) + trailing
                 trimmed = trimmed.dropLast()
             }
-            return trailing
+            return trailing.isEmpty ? " " : trailing
         }
     }
 
