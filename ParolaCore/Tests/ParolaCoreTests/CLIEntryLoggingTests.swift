@@ -21,13 +21,14 @@ struct CLIEntryLoggingTests {
             #"CLIDiagnostics.installIfWanted(alwaysOn: true) switch source {"#
         ))
         #expect(record.contains(
-            #"} ParolaLog.info( .cli, "record started from \(source)","#
+            #"} try requireOutputFolder(for: output) ParolaLog.info( .cli, "record started from \(source)","#
         ))
         #expect(record.contains(#"model.map { [LogField.model: LogValue.safe(ModelToken($0))] } ?? [:]"#))
 
         let transcribe = try source("parola/Commands/Transcribe")
         #expect(transcribe.contains(
             #"guard !inputs.isEmpty else { throw ValidationError("At least one input file is required.") }"#
+                + #" if inputs.count == 1 { try requireOutputFolder(for: output) }"#
                 + #" ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])"#
         ))
     }
