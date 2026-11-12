@@ -1,3 +1,4 @@
+import AppIntents
 import AVFoundation
 import Foundation
 import Testing
@@ -173,6 +174,32 @@ struct IntentActionsTests {
         #expect((model.player?.currentItem?.asset as? AVURLAsset)?.url == newestAudio)
     }
 
+    @Test("the Summarize Last Transcript signal summarises the newest entry with no window open", .timeLimit(.minutes(1)))
+    func summarizeSignalNeedsNoWindow() async throws {
+        let model = AppModel(
+            skipBootstrap: true,
+            defaults: temporaryDefaults(),
+            libraryURL: makeTempLibraryURL("intent-summarize-signal"),
+            features: Set(ParolaFeature.allCases)
+        )
+        model.summariseOperation = { _, _ in Summary(text: "recap") }
+        let (_, newest) = try await seedTwoEntries(in: model)
+        let center = NotificationCenter()
+        let token = AppDelegate.observeSummarizeLast(for: model, on: center)
+        defer { center.removeObserver(token) }
+
+        center.post(name: .parolaSummarizeLast, object: nil)
+
+        let summarized = await waitUntil { model.selectedEntryID == newest.id && model.transcript?.summary?.text == "recap" }
+        let window = model.mainWindow
+        #expect(summarized)
+        #expect(window == nil)
+        let appDelegate = try String(contentsOfFile: #filePath.replacingOccurrences(
+            of: "ParolaAppTests/IntentActionsTests.swift", with: "ParolaApp/AppDelegate.swift"
+        ), encoding: .utf8)
+        #expect(appDelegate.contains("Self.observeSummarizeLast(for: model)"))
+    }
+
     @Test("stop-recording intent throws when nothing is recording")
     func stopThrowsWhenIdle() async {
         let model = makeModel()
@@ -233,27 +260,6 @@ struct IntentActionsTests {
         }
     }
 
-    @Test("registerIntentPerformers installs every hook")
-    func registrationInstallsHooks() async throws {
-        defer {
-            IntentPerformers.stopRecording = nil
-            IntentPerformers.transcribeFile = nil
-            IntentPerformers.openLatest = nil
-            IntentPerformers.openEntry = nil
-            IntentPerformers.library.withLock { $0 = nil }
-        }
-        let model = makeModel()
-        model.registerIntentPerformers()
-
-        #expect(IntentPerformers.stopRecording != nil)
-        #expect(IntentPerformers.transcribeFile != nil)
-        #expect(IntentPerformers.openLatest != nil)
-        #expect(IntentPerformers.openEntry != nil)
-        #expect(IntentPerformers.library.withLock { $0 } != nil)
-        await #expect(throws: IntentActionError.notRecording) {
-            _ = try await IntentPerformers.stopRecording?()
-        }
-    }
 }
 
 extension TranscriberMockSuites {
@@ -414,6 +420,82 @@ extension TranscriberMockSuites {
 
                 #expect(text.localizedCaseInsensitiveContains("words from a shortcut"))
                 #expect(await model.library.list().count == 2)
+            }
+        }
+
+        private func value<T>(of result: some Any, as: T.Type = T.self) -> T? {
+            Mirror(reflecting: result).children.first { $0.label == "value" }.flatMap { $0.value as? T }
+        }
+
+        private func clearPerformers() {
+            IntentPerformers.stopRecording = nil
+            IntentPerformers.transcribeFile = nil
+            IntentPerformers.openLatest = nil
+            IntentPerformers.openEntry = nil
+            IntentPerformers.library.withLock { $0 = nil }
+        }
+
+        @Test("registerIntentPerformers installs every hook")
+        func registrationInstallsHooks() async throws {
+            defer { clearPerformers() }
+            let model = makeModel("hooks")
+            model.registerIntentPerformers()
+
+            #expect(IntentPerformers.stopRecording != nil)
+            #expect(IntentPerformers.transcribeFile != nil)
+            #expect(IntentPerformers.openLatest != nil)
+            #expect(IntentPerformers.openEntry != nil)
+            #expect(IntentPerformers.library.withLock { $0 } != nil)
+            await #expect(throws: IntentActionError.notRecording) {
+                _ = try await IntentPerformers.stopRecording?()
+            }
+        }
+
+        @Test("each Shortcuts action runs against the app's own library", .timeLimit(.minutes(1)))
+        func actionsRunAgainstTheAppLibrary() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installMock()
+                let model = makeModel("actions")
+                model.registerIntentPerformers()
+                defer { clearPerformers() }
+                let wav = try makeWAV("actions")
+                defer { try? FileManager.default.removeItem(at: wav) }
+
+                let ran = try await TranscribeFileIntent(file: IntentFile(fileURL: wav)).perform()
+                let text = try #require(value(of: ran, as: String.self))
+                #expect(text.localizedCaseInsensitiveContains("words from a shortcut"))
+                let entries = await model.library.list()
+                try #require(entries.count == 1, "Transcribe File wrote somewhere other than the app's library")
+                let id = entries[0].id
+
+                model.goHome()
+                await model.awaitTranscriptClose()
+                let last = try await OpenLastTranscriptIntent().perform()
+                #expect(value(of: last, as: String.self) == text)
+                #expect(model.selectedEntryID == id)
+
+                var search = SearchTranscriptsIntent()
+                search.text = "shortcut"
+                let found = try #require(value(of: try await search.perform(), as: [TranscriptEntity].self))
+                #expect(found.map(\.id) == [id])
+
+                var get = GetTranscriptTextIntent()
+                get.transcript = found[0]
+                #expect(value(of: try await get.perform(), as: String.self) == text)
+
+                var export = ExportTranscriptIntent()
+                export.transcript = found[0]
+                export.format = .srt
+                let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
+                #expect(file.filename.hasSuffix(".srt"))
+                #expect(String(decoding: file.data, as: UTF8.self).localizedCaseInsensitiveContains("words from a shortcut"))
+
+                model.goHome()
+                await model.awaitTranscriptClose()
+                var open = OpenTranscriptIntent()
+                open.target = found[0]
+                _ = try await open.perform()
+                #expect(model.selectedEntryID == id)
             }
         }
     }

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var dictationSubscription: DictationSubscription?
     private var settingsResetSubscription: (any NSObjectProtocol)?
     private var startRecordingSubscription: (any NSObjectProtocol)?
+    private var summarizeLastSubscription: (any NSObjectProtocol)?
     private var voiceOverObservation: NSKeyValueObservation?
     private let menuBar = MenuBarController()
     private let dockBadge = DockBadge()
@@ -87,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let startRecordingSubscription { NotificationCenter.default.removeObserver(startRecordingSubscription) }
         startRecordingSubscription = Self.observeStartRecording(for: model)
+        if let summarizeLastSubscription { NotificationCenter.default.removeObserver(summarizeLastSubscription) }
+        summarizeLastSubscription = Self.observeSummarizeLast(for: model)
         voiceOverObservation = Self.followVoiceOver(for: model)
     }
 
@@ -102,6 +105,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func observeStartRecording(for model: AppModel, on center: NotificationCenter = .default) -> any NSObjectProtocol {
         center.addObserver(forName: .parolaStartRecording, object: nil, queue: .main) { [weak model] _ in
             MainActor.assumeIsolated { model?.startRecording(source: .microphone, wantsTranscript: true) }
+        }
+    }
+
+    /// The Summarize Last Transcript intent's signal, heard by the app for the same reason: with no main window open nothing else would.
+    static func observeSummarizeLast(for model: AppModel, on center: NotificationCenter = .default) -> any NSObjectProtocol {
+        center.addObserver(forName: .parolaSummarizeLast, object: nil, queue: .main) { [weak model] _ in
+            MainActor.assumeIsolated { model?.summarizeLatestEntry() }
         }
     }
 
