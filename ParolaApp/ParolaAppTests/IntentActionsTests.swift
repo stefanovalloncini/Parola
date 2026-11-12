@@ -478,16 +478,16 @@ extension TranscriberMockSuites {
                 #expect(value(of: last, as: String.self) == text)
                 #expect(model.selectedEntryID == id)
 
-                var search = SearchTranscriptsIntent()
+                let search = SearchTranscriptsIntent()
                 search.text = "shortcut"
                 let found = try #require(value(of: try await search.perform(), as: [TranscriptEntity].self))
                 #expect(found.map(\.id) == [id])
 
-                var get = GetTranscriptTextIntent()
+                let get = GetTranscriptTextIntent()
                 get.transcript = found[0]
                 #expect(value(of: try await get.perform(), as: String.self) == text)
 
-                var export = ExportTranscriptIntent()
+                let export = ExportTranscriptIntent()
                 export.transcript = found[0]
                 export.format = .srt
                 let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
@@ -496,7 +496,7 @@ extension TranscriberMockSuites {
 
                 model.goHome()
                 await model.awaitTranscriptClose()
-                var open = OpenTranscriptIntent()
+                let open = OpenTranscriptIntent()
                 open.target = found[0]
                 _ = try await open.perform()
                 #expect(model.selectedEntryID == id)
@@ -517,7 +517,7 @@ extension TranscriberMockSuites {
                 _ = try await model.library.setCardMetadata(aiTitle: "Words From A Shortcut", shortSummary: nil, for: id)
 
                 model.txtExportTimestamps = true
-                var export = ExportTranscriptIntent()
+                let export = ExportTranscriptIntent()
                 export.transcript = try #require(await TranscriptEntityQuery().entities(for: [id]).first)
                 export.format = .txt
                 let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
