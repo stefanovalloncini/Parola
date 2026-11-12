@@ -64,6 +64,8 @@ struct ExportNotice: Equatable, Identifiable {
     var forTake: Int?
     /// Only true while a take records, so it goes when the take stops: one that waited behind the Stage never shows after it.
     var whileTakeRuns = false
+    /// The entry a failed export was of: its buttons act on the open transcript, so opening another one clears it.
+    var entryID: LibraryEntry.ID?
 
     var succeeded: Bool { tone == .success }
     /// The take a notice is about, or its buttons act on; the notice lasts only as long as that take's session.

@@ -2065,6 +2065,7 @@ final class AppModel {
             transcriptPaneMode = .transcript
             updateSelectedEntryMirrors()
             dropTakeSavedOnceLeft()
+            dropExportNotice(ofOtherThan: selectedEntryID)
             savedTranscriptEntryID = nil
         }
     }

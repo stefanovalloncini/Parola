@@ -53,6 +53,30 @@ struct ExportNoticeTests {
         #expect(model.transcript?.text == "still here")
     }
 
+    @Test("a failed export's notice goes when another entry opens, since its Export As acts on the open one")
+    func failedExportNoticeLeavesWithItsEntry() async {
+        let picker = TestFilePicker()
+        let model = makeModel(picker)
+        model.transcript = transcript("entry A")
+        model.selectedEntryID = "entry-A"
+        model.phase = .ready
+        await picker.queueSaveResponse(unwritable("out.txt"))
+
+        model.performExport(.standard(for: .txt))
+        await waitUntil { model.exportNotice != nil }
+        #expect(model.exportNotice?.entryID == "entry-A")
+
+        model.selectedEntryID = "entry-A"
+        #expect(model.exportNotice != nil)
+        model.selectedEntryID = "entry-B"
+        #expect(model.exportNotice == nil)
+
+        let folderNotice = ExportNotice.autoExportFolderMissing
+        model.exportNotice = folderNotice
+        model.selectedEntryID = "entry-C"
+        #expect(model.exportNotice == folderNotice, "a notice about no entry stays")
+    }
+
     @Test("a project save that can't be written says so and leaves the transcript on screen")
     func failedDocumentSaveKeepsTheTranscript() async {
         let picker = TestFilePicker()

@@ -68,7 +68,7 @@ extension AppModel {
                 return true
             } catch {
                 ParolaLog.error(.export, "copy failed as \(spec.format)", [.error: .error(error)])
-                self?.exportNotice = .failed(error)
+                self?.exportNotice = self?.exportFailed(error)
                 return false
             }
         }
@@ -116,9 +116,22 @@ extension AppModel {
                 }
             } catch {
                 ParolaLog.error(.export, "notes export failed", [.error: .error(error)])
-                self.exportNotice = .failed(error)
+                self.exportNotice = self.exportFailed(error)
             }
         }
+    }
+
+    /// A failed export of the open transcript, tied to its entry so opening another one clears it.
+    func exportFailed(_ error: Error) -> ExportNotice {
+        var notice = ExportNotice.failed(error)
+        notice.entryID = selectedEntryID
+        return notice
+    }
+
+    /// The failed export of an entry that is no longer open goes, and so does one waiting behind another notice.
+    func dropExportNotice(ofOtherThan entryID: LibraryEntry.ID?) {
+        if let owner = coveredNotice?.entryID, owner != entryID { coveredNotice = nil }
+        if let owner = exportNotice?.entryID, owner != entryID { exportNotice = nil }
     }
 
     func dismissExportNotice() {
@@ -279,7 +292,7 @@ extension AppModel {
             fileURL = try TranscriptShareFile.write(title: title, text: text)
         } catch {
             ParolaLog.error(.export, "mail attachment failed", [.error: .error(error)])
-            exportNotice = .failed(error)
+            exportNotice = exportFailed(error)
             return
         }
         guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [fileURL]) else {
@@ -300,7 +313,7 @@ extension AppModel {
                 fileURL = try TranscriptShareFile.write(title: title, text: text)
             } catch {
                 ParolaLog.error(.export, "share file failed", [.error: .error(error)])
-                exportNotice = .failed(error)
+                exportNotice = exportFailed(error)
                 return
             }
             let picker = NSSharingServicePicker(items: [fileURL])
@@ -344,7 +357,7 @@ extension AppModel {
                 pasteboard.setString(text, forType: .string)
             } catch {
                 ParolaLog.error(.export, "copy failed", [.error: .error(error)])
-                exportNotice = .failed(error)
+                exportNotice = exportFailed(error)
             }
         }
     }
@@ -360,7 +373,7 @@ extension AppModel {
                 NSPasteboard.general.setString(text, forType: .string)
             } catch {
                 ParolaLog.error(.export, "copy failed as \(format)", [.error: .error(error)])
-                exportNotice = .failed(error)
+                exportNotice = exportFailed(error)
             }
         }
     }
@@ -423,6 +436,7 @@ extension AppModel {
 
     func performExport(_ spec: ExportSpec) {
         guard transcript != nil else { return }
+        let entryID = selectedEntryID
         Task { [weak self] in
             guard let self else { return }
             let name = TranscriptShareFile.safeName(for: self.currentTranscriptTitle)
@@ -436,7 +450,9 @@ extension AppModel {
                 try await self.exportTranscript(spec: spec, to: url)
             } catch {
                 ParolaLog.error(.export, "export failed as \(spec.format)", [.error: .error(error)])
-                self.exportNotice = .failed(error, exporting: spec)
+                var notice = ExportNotice.failed(error, exporting: spec)
+                notice.entryID = entryID
+                self.exportNotice = notice
             }
         }
     }
