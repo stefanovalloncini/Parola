@@ -45,6 +45,37 @@ private actor TurnsEngine {
     }
 }
 
+/// Hears a stretch as English in the share of its speech that is English, the way a short remark inside a longer turn
+/// leaves Whisper less sure of the longer turn's language.
+private actor MixEngine {
+    var detections = 0
+    var decodes: [(first: Double, last: Double, language: String?)] = []
+    let english: [Range<Double>]
+
+    init(english: [Range<Double>]) {
+        self.english = english
+    }
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        detections += 1
+        let spoken = window.filter { $0 > 0 }
+        let share = Double(spoken.count { time in english.contains { $0.contains(Double(time)) } }) / Double(max(1, spoken.count))
+        return ["en": share, "it": 1 - share]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        let spoken = window.filter { $0 > 0 }
+        decodes.append((Double(spoken.min() ?? 0), Double(spoken.max() ?? 0), options.language))
+        let text = options.language == "en" ? " Sorry, can you say that again?" : " Si tratta di spiagge adatte alle famiglie."
+        return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: text)]
+    }
+}
+
+/// A 26 s Italian line whose longest pause (74–75.2 s) falls inside the Italian, with an English remark at 81.7–84 s
+/// between two shorter pauses.
+private let remarkLine = TranscriptionSegment(start: 70, end: 96, text: " Si tratta di spiagge adatte alle famiglie.")
+private let remarkAudio = speech(seconds: 100, pauses: [0..<70, 74..<75.2, 80.8..<81.7, 84..<84.9, 96..<100])
+
 private actor AudioLog {
     private(set) var audio: [[Float]] = []
 
@@ -172,6 +203,67 @@ struct TurnChangeTests {
         #expect(await engine.detections.count == 1)
         #expect(await decoded.audio.first == Array(shortTurn[Int(75.5 * Double(rate))..<Int(80.5 * Double(rate))]))
         #expect(out[0].start >= 75.5 && out[0].end <= out[1].start)
+    }
+
+    @Test("a side heard in doubt is cut at its own pauses, and the remark between them is decoded in its language")
+    func doubtfulSideIsCutAtItsPauses() async throws {
+        let engine = MixEngine(english: [81.7..<84])
+        let out = try await LanguageSwitches.heard(
+            [remarkLine], in: remarkAudio, decodedAs: "it", among: ["it", "en"], options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == [remarkLine.text, " Sorry, can you say that again?", remarkLine.text])
+        #expect(await engine.detections == 2 + TurnChange.extraHearings)
+        let decodes = await engine.decodes
+        #expect(decodes.map(\.language) == ["it", "en", "it"])
+        #expect(abs(decodes[1].first - 81.7) < 0.01 && abs(decodes[1].last - 84) < 0.01)
+    }
+
+    @Test("a line heard surely either side of its longest pause, or one with no pause, is never cut further")
+    func sureOrUnpausedLinesAreNotCut() async throws {
+        let italian = MixEngine(english: [])
+        let sure = try await LanguageSwitches.heard(
+            [remarkLine], in: remarkAudio, decodedAs: "it", among: ["it", "en"], options: options,
+            detect: { await italian.detect($0) }, decode: { await italian.decode($0, $1) }
+        )
+        #expect(sure.map(\.text) == [remarkLine.text])
+        #expect(await italian.detections == 2)
+        #expect(await italian.decodes.isEmpty)
+        let unpaused = MixEngine(english: [86..<88])
+        let line = TranscriptionSegment(start: 85, end: 95, text: remarkLine.text)
+        let whole = try await LanguageSwitches.heard(
+            [line], in: remarkAudio, decodedAs: "it", among: ["it", "en"], options: options,
+            detect: { await unpaused.detect($0) }, decode: { await unpaused.decode($0, $1) }
+        )
+        #expect(whole.map(\.text) == [remarkLine.text])
+        #expect(await unpaused.detections == 1)
+    }
+
+    /// cs-it-en live: a decode written in English went from "It had been planned…" (44.1–48.5 s) to "It's an unpleasant
+    /// thing…" (61.5 s), with the Italian turn between them never written.
+    @Test("a turn a decode skipped between two lines is heard, even out of doubt, and decoded in its own language")
+    func skippedTurnBetweenLinesComesBack() async throws {
+        let audio = speech(seconds: 100, pauses: [0..<70, 80..<81, 88..<89, 96..<100])
+        let lines = [
+            TranscriptionSegment(start: 70, end: 80, text: " It had been planned to block the re-election."),
+            TranscriptionSegment(start: 89, end: 96, text: " It's an unpleasant thing to have to say."),
+        ]
+        func heard(english: [Range<Double>]) async throws -> (out: [TranscriptionSegment], engine: MixEngine) {
+            let engine = MixEngine(english: english)
+            let out = try await LanguageSwitches.heard(
+                lines, in: audio, decodedAs: "en", among: ["it", "en"], hearsLines: false, bounds: (69, nil), options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out, engine)
+        }
+        let skipped = try await heard(english: [70..<80, 89..<96])
+        #expect(skipped.out.map(\.text) == [lines[0].text, remarkLine.text, lines[1].text])
+        #expect(await skipped.engine.detections == 1)
+        #expect(await skipped.engine.decodes.map(\.language) == ["it"])
+        #expect(skipped.out[1].start >= 80 && skipped.out[1].end <= 89)
+        let english = try await heard(english: [70..<96])
+        #expect(english.out.map(\.text) == lines.map(\.text))
+        #expect(await english.engine.decodes.isEmpty)
     }
 
     @Test("a turn is heard ahead once speech goes on past its pause, and not before")

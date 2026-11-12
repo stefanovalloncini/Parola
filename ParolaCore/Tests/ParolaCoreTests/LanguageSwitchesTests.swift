@@ -196,7 +196,7 @@ struct LiveLanguageSwitchesTests {
         #expect(decodes.first?.language == "en")
         #expect(abs((decodes.first?.start ?? 0) - 15.3) < 0.01 && abs((decodes.first?.end ?? 0) - 23.1) < 0.01)
         #expect(abs(Double(out[1].start) - 15.3) < 0.01 && abs(Double(out[1].end) - 23.1) < 0.01)
-        #expect(await engine.detections.count == 3)
+        #expect(await engine.detections.count == 4)
     }
 
     @Test("a line heard only faintly as another language prints as decoded")

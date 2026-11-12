@@ -448,9 +448,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                 let (candidates, windows) = heardSinceConfirm.withLock {
                     ($0.confirming(as: context.language), $0.printing(through: printedEnd))
                 }
-                guard let candidates else { return lines }
+                let speaks = LanguageSwitches.spokenLanguages.union([context.language])
+                guard candidates != nil || speaks.count > 1 else { return lines }
                 return try await Self.heard(
-                    lines, in: context, among: candidates, windows: windows, options: heardOptions, detect: heardDetect
+                    lines, in: context, among: candidates ?? speaks, hearsLines: candidates != nil, windows: windows,
+                    options: heardOptions, detect: heardDetect
                 ) { samples, options in
                     try await rescuing(samples, options, { _ in nil }).segments
                 }
@@ -524,11 +526,13 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         private static let placedKept = 32
     }
 
-    /// A decode's lines heard for their language over its window; the window's seconds are the take's.
+    /// A decode's lines heard for their language over its window, or only the turns it skipped between them without
+    /// `hearsLines`; the window's seconds are the take's.
     static func heard(
         _ lines: [TranscriptionSegment],
         in context: StreamingRealtimeLoop.ConfirmContext,
         among candidates: Set<String>,
+        hearsLines: Bool = true,
         windows: [WindowLanguages.Heard] = [],
         options: DecodingOptions,
         detect: LanguageSwitches.Detect,
@@ -556,7 +560,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         }
         let heard = try await LanguageSwitches.heard(
             lines.map { moved($0, by: -offset) }, in: context.window, decodedAs: context.language, among: candidates,
-            bounds: (context.before.map { $0 - context.windowStart }, context.after.map { $0 - context.windowStart }),
+            hearsLines: hearsLines, bounds: (context.before.map { $0 - context.windowStart }, context.after.map { $0 - context.windowStart }),
             windows: heardWindows, options: options, detect: detect, decode: decode
         )
         return heard.map { moved($0, by: offset) }
