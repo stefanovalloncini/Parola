@@ -25243,6 +25243,17 @@
         }
       }
     },
+    "Now Reading options": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opzioni della lettura in corso"
+          }
+        }
+      }
+    },
     "Use Built-in Voice": {
       "extractionState": "manual",
       "localizations": {

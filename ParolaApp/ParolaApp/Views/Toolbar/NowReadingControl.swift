@@ -149,7 +149,7 @@ struct NowReadingControl: View {
             title: toggleTitle,
             help: (transport.blockedMessage ?? transport.waitingMessage).map { Text($0) } ?? Text(minimalHelp),
             leaf: "Toolbar.Button.ReadingMinimal",
-            menuHelp: "Reading options",
+            menuHelp: "Now Reading options",
             menuLeaf: "Toolbar.Menu.ReadingMinimal"
         ) {
             Image(systemName: transport.toggle == .pause ? "pause.fill" : "play.fill")
