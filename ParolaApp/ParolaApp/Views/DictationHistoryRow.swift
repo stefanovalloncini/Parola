@@ -78,12 +78,10 @@ struct DictationHistoryRow: View {
         }
         .rowChrome(selected: isSelected, hovered: hovered, selection: .native)
         .onHover { hovered = $0 }
-        .contextMenu { menuItems(includingCopy: true) }
+        .contextMenu { MenuActionGroups(groups: menuGroups(includingCopy: true)) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityAction(named: Text("Copy")) { actions.copy() }
-        .accessibilityAction(named: Text("Insert Again")) { if canInsert { actions.insertAgain() } }
-        .accessibilityAction(named: Text("Delete")) { actions.delete() }
+        .menuAccessibility(menuGroups(includingCopy: true))
     }
 
     private var titleLine: some View {
@@ -148,7 +146,7 @@ struct DictationHistoryRow: View {
                 HStack(spacing: Self.actionSpacing) {
                     copyButton
                     insertButton
-                    RowMenuButton(isSelected: isSelected) { menuItems(includingCopy: false) }
+                    RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
                         .frame(width: RowActionSlot.width, height: RowActionSlot.height)
                 }
                 .opacity(revealed ? 1 : 0)
@@ -195,26 +193,26 @@ struct DictationHistoryRow: View {
             : String(localized: "Open \(name) to insert the text again.")
     }
 
-    @ViewBuilder
-    private func menuItems(includingCopy: Bool) -> some View {
+    /// The right-click menu and VoiceOver's actions; the hover … leaves out Copy and Insert Again, which sit beside it.
+    private func menuGroups(includingCopy: Bool) -> [[MenuActionItem]] {
+        var items: [MenuActionItem] = []
         if includingCopy {
-            Button("Copy", action: actions.copy)
-            Button("Insert Again", action: actions.insertAgain)
-                .disabled(!canInsert)
+            let canInsert = canInsert
+            items.append(MenuActionItem(id: "copy", title: Text("Copy"), perform: actions.copy))
+            items.append(MenuActionItem(id: "insert", title: Text("Insert Again"), isEnabled: { canInsert }, perform: actions.insertAgain))
         }
         if record.textDiffers {
-            Button("Copy Original", action: actions.copyOriginal)
+            items.append(MenuActionItem(id: "copyOriginal", title: Text("Copy Original"), perform: actions.copyOriginal))
         }
         if hasAudio {
-            Button("Transcribe Again", action: actions.transcribeAgain)
+            items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), perform: actions.transcribeAgain))
         }
         if record.libraryEntryID != nil {
-            Button("Show in Library", action: actions.showInLibrary)
+            items.append(MenuActionItem(id: "showInLibrary", title: Text("Show in Library"), perform: actions.showInLibrary))
         } else if record.hasText {
-            Button("Save to Library", action: actions.saveToLibrary)
+            items.append(MenuActionItem(id: "saveToLibrary", title: Text("Save to Library"), perform: actions.saveToLibrary))
         }
-        Divider()
-        Button("Delete", role: .destructive, action: actions.delete)
+        return [items, [MenuActionItem(id: "delete", title: Text("Delete"), isDestructive: true, perform: actions.delete)]]
     }
 
     private var accessibilityLabel: String {

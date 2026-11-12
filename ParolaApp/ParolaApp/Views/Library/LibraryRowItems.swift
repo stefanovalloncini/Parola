@@ -269,20 +269,11 @@ struct LibraryRowActionButtons: View {
     var body: some View {
         let entries = [entry]
         let actions = LibraryRowActions(model: model, entries: entries, rename: rename, delete: delete)
-        let items = LibraryRowItem.groups(for: entries, model: model).joined().filter { $0.isEnabled(for: entries, model: model) }
-        // SwiftUI hands these to AppKit last first, so they go in backwards to reach VoiceOver in the menu's order.
-        ForEach(items.reversed(), id: \.self) { item in
-            Button(item.title(for: entries)) { actions.perform(item) }
-        }
-    }
-}
-
-/// A menu opened for VoiceOver, where the pointer is; it opens on the next turn so the request that asked gets its answer first.
-@MainActor
-enum AccessibilityMenu {
-    static func popUp(_ menu: NSMenu) {
-        DispatchQueue.main.async {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        }
+        OrderedActionButtons(items: LibraryRowItem.groups(for: entries, model: model).joined().map { item in
+            MenuActionItem(
+                id: "\(item)", title: Text(verbatim: item.title(for: entries)),
+                isEnabled: { item.isEnabled(for: entries, model: model) }, perform: { actions.perform(item) }
+            )
+        })
     }
 }

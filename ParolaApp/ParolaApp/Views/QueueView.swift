@@ -333,53 +333,94 @@ struct QueueRowMenu: View {
     }
 
     var body: some View {
+        MenuActionGroups(groups: Self.groups(model: model, ids: ids, cancelAll: cancelAll))
+    }
+
+    /// The menu's items for the jobs, which VoiceOver lists as a row's actions too.
+    static func groups(model: AppModel, ids: Set<BatchJob.ID>, cancelAll: @escaping () -> Void) -> [[MenuActionItem]] {
         let jobs = model.batchJobs.filter { ids.contains($0.id) }
         let done = jobs.filter { $0.status == .done }
         let retryable = jobs.filter { $0.status == .failed || $0.status == .cancelled }
         let waiting = jobs.filter { $0.status == .pending }
         let running = jobs.filter { $0.status == .transcribing }
+        var items: [MenuActionItem] = []
         if jobs.count == 1, let job = done.first {
-            Button("Open") { model.openBatchJobTranscript(job.id) }
-                .axLeaf("Row.ContextMenuItem.Open")
+            items.append(MenuActionItem(id: "open", title: Text("Open"), leaf: "Row.ContextMenuItem.Open") {
+                model.openBatchJobTranscript(job.id)
+            })
         }
         if !done.isEmpty {
-            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting(done.map(\.url)) }
-                .axLeaf("Row.ContextMenuItem.RevealInFinder")
+            items.append(MenuActionItem(id: "reveal", title: Text("Reveal in Finder"), leaf: "Row.ContextMenuItem.RevealInFinder") {
+                NSWorkspace.shared.activateFileViewerSelecting(done.map(\.url))
+            })
         }
         if !retryable.isEmpty {
-            Button("Retry") { model.retryBatchJobs(Set(retryable.map(\.id))) }
-                .axLeaf("Row.ContextMenuItem.Retry")
+            items.append(MenuActionItem(id: "retry", title: Text("Retry"), leaf: "Row.ContextMenuItem.Retry") {
+                model.retryBatchJobs(Set(retryable.map(\.id)))
+            })
         }
-        if Self.offersMoveToTop(selected: waiting, queue: model.batchBuckets.rows(.pending)) {
-            Button("Move to Top") { model.moveBatchJobsToTop(Set(waiting.map(\.id))) }
-                .axLeaf("Row.ContextMenuItem.MoveToTop")
+        if offersMoveToTop(selected: waiting, queue: model.batchBuckets.rows(.pending)) {
+            items.append(MenuActionItem(id: "moveToTop", title: Text("Move to Top"), leaf: "Row.ContextMenuItem.MoveToTop") {
+                model.moveBatchJobsToTop(Set(waiting.map(\.id)))
+            })
         }
         let filable = jobs.filter { model.batchJobCanChangeFolder($0.id) }
         if !filable.isEmpty {
             let filableIDs = Set(filable.map(\.id))
             let homes = Set(filable.map(\.folderID))
-            Menu("Save to") {
-                QueueFolderChoices(
-                    model: model, current: homes.count == 1 ? homes.first : nil,
-                    choose: { model.setBatchJobsFolder(filableIDs, to: $0) },
-                    createFolder: { model.askForNewFolder(.batchJobs(filableIDs)) }
-                )
-            }
-            .axLeaf("Row.ContextMenuItem.SaveTo")
+            let choices = QueueFolderChoices(
+                model: model, current: homes.count == 1 ? homes.first : nil,
+                choose: { model.setBatchJobsFolder(filableIDs, to: $0) },
+                createFolder: { model.askForNewFolder(.batchJobs(filableIDs)) }
+            )
+            items.append(MenuActionItem(
+                id: "saveTo", title: Text("Save to"), submenu: AnyView(choices.environment(model)), leaf: "Row.ContextMenuItem.SaveTo"
+            ))
         }
         if !waiting.isEmpty {
-            Button("Remove", role: .destructive) { model.deleteBatchJobs(Set(waiting.map(\.id))) }
-                .axLeaf("Row.ContextMenuItem.Remove")
+            items.append(MenuActionItem(id: "remove", title: Text("Remove"), isDestructive: true, leaf: "Row.ContextMenuItem.Remove") {
+                model.deleteBatchJobs(Set(waiting.map(\.id)))
+            })
         }
         if !running.isEmpty {
-            Button("Cancel", role: .destructive) { model.deleteBatchJobs(Set(running.map(\.id))) }
-                .axLeaf("Row.ContextMenuItem.Cancel")
+            items.append(MenuActionItem(id: "cancel", title: Text("Cancel"), isDestructive: true, leaf: "Row.ContextMenuItem.Cancel") {
+                model.deleteBatchJobs(Set(running.map(\.id)))
+            })
         }
+        var tail: [MenuActionItem] = []
         if model.batchJobs.contains(where: { $0.status == .pending || $0.status == .transcribing }) {
-            if !jobs.isEmpty { Divider() }
-            Button("Cancel All…", role: .destructive, action: cancelAll)
-                .axLeaf("Row.ContextMenuItem.CancelAll")
+            tail.append(MenuActionItem(
+                id: "cancelAll", title: Text("Cancel All…"), isDestructive: true, leaf: "Row.ContextMenuItem.CancelAll", perform: cancelAll
+            ))
         }
+        return [items, tail]
+    }
+}
+
+/// A queue row for VoiceOver: Show Menu opens the row's menu, and the Actions rotor lists its items.
+struct QueueRowAccessibility: ViewModifier {
+    let model: AppModel
+    let jobID: BatchJob.ID
+    let cancelAll: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityActions { QueueRowActionButtons(model: model, jobID: jobID, cancelAll: cancelAll) }
+            .accessibilityAction(.showMenu) {
+                let menu = QueueRowMenu(model: model, ids: [jobID], cancelAll: cancelAll).menuIcons().environment(model)
+                AccessibilityMenu.popUp(NSHostingMenu(rootView: menu))
+            }
+    }
+}
+
+/// Its own view so the queue is read when VoiceOver asks for the actions, not on every pass of the list.
+struct QueueRowActionButtons: View {
+    let model: AppModel
+    let jobID: BatchJob.ID
+    let cancelAll: () -> Void
+
+    var body: some View {
+        OrderedActionButtons(items: Array(QueueRowMenu.groups(model: model, ids: [jobID], cancelAll: cancelAll).joined()))
     }
 }
 

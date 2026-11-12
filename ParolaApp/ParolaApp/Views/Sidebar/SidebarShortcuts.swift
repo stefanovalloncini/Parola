@@ -114,7 +114,7 @@ private struct SidebarShortcutTile: View {
         .disabled(!model.isAvailable(shortcut))
         .help(help)
         .contextMenu { ShortcutContextMenu(shortcut: shortcut, place: .sidebar) }
-        .shortcutAccessibility(shortcut, title: title, help: help, store: model.shortcuts)
+        .shortcutAccessibility(shortcut, title: title, help: help, place: .sidebar, model: model)
         .axLeaf("Shortcut.\(shortcut.id)")
     }
 }

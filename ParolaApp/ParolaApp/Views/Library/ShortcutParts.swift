@@ -80,15 +80,26 @@ struct ShortcutContextMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        MenuActionGroups(groups: Self.groups(shortcut: shortcut, place: place, model: model))
+    }
+
+    static func groups(shortcut: LibraryShortcut, place: ShortcutPlace, model: AppModel) -> [[MenuActionItem]] {
         let store = model.shortcuts
-        Button("Move Left") { store.move(shortcut, by: -1) }
-            .disabled(!store.canMove(shortcut, by: -1))
-        Button("Move Right") { store.move(shortcut, by: 1) }
-            .disabled(!store.canMove(shortcut, by: 1))
-        Button("Remove") { store.remove(shortcut) }
-        Divider()
-        Button("Hide Shortcuts") { ShortcutHiding.hide(place, in: store) }
-        Button("Edit Shortcuts…") { model.openSettings(route: .shortcuts) }
+        return [
+            [
+                MenuActionItem(id: "left", title: Text("Move Left"), isEnabled: { store.canMove(shortcut, by: -1) }) {
+                    store.move(shortcut, by: -1)
+                },
+                MenuActionItem(id: "right", title: Text("Move Right"), isEnabled: { store.canMove(shortcut, by: 1) }) {
+                    store.move(shortcut, by: 1)
+                },
+                MenuActionItem(id: "remove", title: Text("Remove"), perform: { store.remove(shortcut) }),
+            ],
+            [
+                MenuActionItem(id: "hide", title: Text("Hide Shortcuts"), perform: { ShortcutHiding.hide(place, in: store) }),
+                MenuActionItem(id: "edit", title: Text("Edit Shortcuts…"), perform: { model.openSettings(route: .shortcuts) }),
+            ],
+        ]
     }
 }
 
@@ -103,15 +114,13 @@ enum ShortcutHiding {
 }
 
 extension View {
-    /// Name, help as the hint, and the same Move and Remove actions the right-click menu has.
-    func shortcutAccessibility(_ shortcut: LibraryShortcut, title: String, help: String, store: ShortcutStore) -> some View {
+    /// Name, help as the hint, and the right-click menu's items as actions.
+    func shortcutAccessibility(
+        _ shortcut: LibraryShortcut, title: String, help: String, place: ShortcutPlace, model: AppModel
+    ) -> some View {
         accessibilityLabel(Text(verbatim: title))
             .accessibilityHint(Text(verbatim: help))
-            .accessibilityActions {
-                if store.canMove(shortcut, by: -1) { Button("Move Left") { store.move(shortcut, by: -1) } }
-                if store.canMove(shortcut, by: 1) { Button("Move Right") { store.move(shortcut, by: 1) } }
-                Button("Remove") { store.remove(shortcut) }
-            }
+            .menuAccessibility(ShortcutContextMenu.groups(shortcut: shortcut, place: place, model: model))
     }
 }
 

@@ -110,8 +110,8 @@ struct SegmentCard: View {
         .gesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .all : .subviews)
         .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
         .accessibilityElement(children: .contain)
-        .accessibilityActions { segmentAccessibilityActions }
-        .contextMenu { segmentMenu.menuIcons() }
+        .menuAccessibility(menuGroups)
+        .contextMenu { MenuActionGroups(groups: menuGroups).menuIcons() }
         .draggable(draggablePayload)
         .onHover { hovering = $0 }
         .onChange(of: pendingEdit, initial: true) { _, pending in
@@ -510,7 +510,7 @@ struct SegmentCard: View {
     /// The slot's `…` capsule; it carries everything the context menu does.
     private var moreMenu: some View {
         Menu {
-            segmentMenu.menuIcons()
+            MenuActionGroups(groups: menuGroups).menuIcons()
         } label: {
             RowActionGlyph(systemImage: "ellipsis")
         }
@@ -531,75 +531,66 @@ struct SegmentCard: View {
         }
     }
 
-    /// Everything the slot's `…` offers, for a right-click too; a viewer offers what leaves the document alone.
-    @ViewBuilder
-    private var segmentMenu: some View {
+    /// Everything the slot's `…` offers, for a right-click and VoiceOver too; a viewer offers what leaves the document alone.
+    private var menuGroups: [[MenuActionItem]] {
+        let libraryOnly = libraryOnlyReason != nil
+        var start: [MenuActionItem] = []
         if hasPlayer {
-            Button("Play from Here", systemImage: "play") { playback.play(from: segment) }
-                .axLeaf("Card.MenuItem.Play")
+            start.append(MenuActionItem(id: "play", title: Text("Play from Here"), symbol: "play", leaf: "Card.MenuItem.Play") {
+                playback.play(from: segment)
+            })
         }
-        if isEditable {
-            ReadFromHereButton(segmentID: segment.id, identifier: "Card.MenuItem.ReadFromHere")
-            Divider()
-            Button("Edit Segment", systemImage: "pencil") { beginEditing() }
-                .axLeaf("Card.MenuItem.Edit")
-            Button("Add Note…", systemImage: "note.text") { model.beginEditingNote(for: segment) }
-                .disabled(libraryOnlyReason != nil)
-                .axLeaf("Card.MenuItem.Note")
-            Button(isFavorite ? "Unfavorite" : "Favorite", systemImage: isFavorite ? "star.slash" : "star") {
-                model.toggleSegmentFavorite(segment.id)
-            }
-            .disabled(libraryOnlyReason != nil)
-            .axLeaf("Card.MenuItem.Favorite")
+        guard isEditable else {
+            return [start, copyItems]
         }
-        Divider()
-        Button("Copy Segment", systemImage: "doc.on.doc") { copySegment() }
-            .axLeaf("Card.MenuItem.Copy")
-        Button("Copy Link to This Segment", systemImage: "link") { copyDeeplink() }
-            .disabled(entryID == nil)
-            .axLeaf("Card.MenuItem.CopyLink")
-        if isEditable {
-            Divider()
-            Button("Nudge Timing…", systemImage: "arrow.left.and.right") { timingPopoverOpen = true }
-                .axLeaf("Card.MenuItem.Timing")
-            Button("Split Segment", systemImage: "scissors") { splitSegment() }
-                .axLeaf("Card.MenuItem.Split")
-            Button("Merge with Next Segment", systemImage: "arrow.triangle.merge") { model.mergeSegmentWithNext(id: segment.id) }
-                .disabled(isLast)
-                .axLeaf("Card.MenuItem.Merge")
-            Button("Add Segment Below", systemImage: "plus") { model.addSegment(after: segment.id) }
-                .axLeaf("Card.MenuItem.AddBelow")
-            Divider()
-            assignSegmentMenu
-            Divider()
-            Button("Delete Segment", systemImage: "trash", role: .destructive) { model.deleteSegment(id: segment.id) }
-                .axLeaf("Card.MenuItem.Delete")
-        }
+        let model = model
+        start.append(MenuActionItem(
+            id: "readFromHere", title: Text("Read Aloud from Here"), symbol: DS.Symbol.readAloud,
+            isEnabled: { model.readingBlockedReason == nil }, leaf: "Card.MenuItem.ReadFromHere"
+        ) { readFromHere() })
+        let edit = [
+            MenuActionItem(id: "edit", title: Text("Edit Segment"), symbol: "pencil", leaf: "Card.MenuItem.Edit") { beginEditing() },
+            MenuActionItem(id: "note", title: Text("Add Note…"), symbol: "note.text", isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Note") {
+                model.beginEditingNote(for: segment)
+            },
+            MenuActionItem(
+                id: "favorite", title: Text(isFavorite ? "Unfavorite" : "Favorite"), symbol: isFavorite ? "star.slash" : "star",
+                isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Favorite"
+            ) { model.toggleSegmentFavorite(segment.id) },
+        ]
+        let isLast = isLast
+        let reshape = [
+            MenuActionItem(id: "timing", title: Text("Nudge Timing…"), symbol: "arrow.left.and.right", leaf: "Card.MenuItem.Timing") {
+                timingPopoverOpen = true
+            },
+            MenuActionItem(id: "split", title: Text("Split Segment"), symbol: "scissors", leaf: "Card.MenuItem.Split") { splitSegment() },
+            MenuActionItem(
+                id: "merge", title: Text("Merge with Next Segment"), symbol: "arrow.triangle.merge", isEnabled: { !isLast },
+                leaf: "Card.MenuItem.Merge"
+            ) { model.mergeSegmentWithNext(id: segment.id) },
+            MenuActionItem(id: "addBelow", title: Text("Add Segment Below"), symbol: "plus", leaf: "Card.MenuItem.AddBelow") {
+                model.addSegment(after: segment.id)
+            },
+        ]
+        let assign = MenuActionItem(
+            id: "assign", title: Text("Assign This Segment to"), symbol: "person.crop.circle",
+            submenu: AnyView(assignItems.environment(model))
+        )
+        let delete = MenuActionItem(
+            id: "delete", title: Text("Delete Segment"), symbol: "trash", isDestructive: true, leaf: "Card.MenuItem.Delete"
+        ) { model.deleteSegment(id: segment.id) }
+        return [start, edit, copyItems, reshape, [assign], [delete]]
     }
 
-    @ViewBuilder
-    private var segmentAccessibilityActions: some View {
-        if isEditable {
-            Button("Edit Segment") { beginEditing() }
-            if libraryOnlyReason == nil {
-                Button(isFavorite ? "Unfavorite" : "Favorite") { model.toggleSegmentFavorite(segment.id) }
-                Button("Add Note…") { model.beginEditingNote(for: segment) }
-            }
-        }
-        if hasPlayer {
-            Button("Play from Here") { playback.play(from: segment) }
-        }
-        Button("Copy Segment") { copySegment() }
-        if isEditable {
-            Button("Read Aloud from Here") { readFromHere() }
-            Button("Split Segment") { splitSegment() }
-            if !isLast {
-                Button("Merge with Next Segment") { model.mergeSegmentWithNext(id: segment.id) }
-            }
-            Button("Delete Segment") { model.deleteSegment(id: segment.id) }
-        } else if entryID != nil {
-            Button("Copy Link to This Segment") { copyDeeplink() }
-        }
+    private var copyItems: [MenuActionItem] {
+        let hasEntry = entryID != nil
+        return [
+            MenuActionItem(id: "copy", title: Text("Copy Segment"), symbol: "doc.on.doc", leaf: "Card.MenuItem.Copy") { copySegment() },
+            MenuActionItem(
+                id: "copyLink", title: Text("Copy Link to This Segment"), symbol: "link", isEnabled: { hasEntry },
+                leaf: "Card.MenuItem.CopyLink"
+            ) { copyDeeplink() },
+        ]
     }
 
     /// Notes and favorites are kept on the library entry, so a batch result, fetched subtitles or a restored take has nowhere to put them.
@@ -609,7 +600,11 @@ struct SegmentCard: View {
 
     /// The ••• menu carries it too: a right-click over selectable text can land on the system editing menu instead.
     private var assignSegmentMenu: some View {
-        SegmentAssignMenu(segment: segment) {
+        Menu("Assign This Segment to", systemImage: "person.crop.circle") { assignItems }
+    }
+
+    private var assignItems: some View {
+        SegmentAssignItems(segment: segment) {
             draftAssignSpeakerName = ""
             assigningSpeaker = true
         }
@@ -865,28 +860,12 @@ private struct SegmentCardAlerts: ViewModifier {
     }
 }
 
-/// Its own view so the reading's blocked reason is read when the menu is built, not on every pass of the card.
-private struct ReadFromHereButton: View {
-    let segmentID: TranscriptSegment.ID
-    let identifier: String
-
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button("Read Aloud from Here", systemImage: DS.Symbol.readAloud) {
-            Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segmentID)) }
-        }
-        .disabled(model.readingBlockedReason != nil)
-        .axLeaf(identifier)
-    }
-}
-
 /// Its own view so the people lists are read when the menu is built, not on every pass of the card.
-private struct SegmentAssignMenu: View, Equatable {
+private struct SegmentAssignItems: View, Equatable {
     let segment: TranscriptSegment
     let onNewPerson: () -> Void
 
-    nonisolated static func == (lhs: SegmentAssignMenu, rhs: SegmentAssignMenu) -> Bool {
+    nonisolated static func == (lhs: SegmentAssignItems, rhs: SegmentAssignItems) -> Bool {
         lhs.segment == rhs.segment
     }
 
@@ -894,29 +873,27 @@ private struct SegmentAssignMenu: View, Equatable {
 
     var body: some View {
         let choices = model.segmentSpeakerChoices(peopleLimit: 10)
-        Menu("Assign This Segment to", systemImage: "person.crop.circle") {
-            ForEach(choices.speakers, id: \.self) { name in
-                Toggle(isOn: Binding(
-                    get: { name == segment.speaker },
-                    set: { _ in model.assignSpeaker(name, toSegmentID: segment.id) }
-                )) {
-                    Text(verbatim: name)
-                }
-                .axLeaf("Card.MenuItem.AssignSpeaker.\(name)")
+        ForEach(choices.speakers, id: \.self) { name in
+            Toggle(isOn: Binding(
+                get: { name == segment.speaker },
+                set: { _ in model.assignSpeaker(name, toSegmentID: segment.id) }
+            )) {
+                Text(verbatim: name)
             }
-            if !choices.speakers.isEmpty { Divider() }
-            ForEach(choices.people.top) { person in
-                Button(person.name) { model.assignSpeaker(person.name, toSegmentID: segment.id) }
-                    .axLeaf("Card.MenuItem.AssignPerson.\(person.name)")
-            }
-            MorePeopleMenu(people: choices.people.more) { model.assignSpeaker($0.name, toSegmentID: segment.id) }
-            Button("New Person…", action: onNewPerson)
-                .axLeaf("Card.MenuItem.AssignNewPerson")
-            if segment.speaker != nil {
-                Divider()
-                Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }
-                    .axLeaf("Card.MenuItem.NoSpeaker")
-            }
+            .axLeaf("Card.MenuItem.AssignSpeaker.\(name)")
+        }
+        if !choices.speakers.isEmpty { Divider() }
+        ForEach(choices.people.top) { person in
+            Button(person.name) { model.assignSpeaker(person.name, toSegmentID: segment.id) }
+                .axLeaf("Card.MenuItem.AssignPerson.\(person.name)")
+        }
+        MorePeopleMenu(people: choices.people.more) { model.assignSpeaker($0.name, toSegmentID: segment.id) }
+        Button("New Person…", action: onNewPerson)
+            .axLeaf("Card.MenuItem.AssignNewPerson")
+        if segment.speaker != nil {
+            Divider()
+            Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }
+                .axLeaf("Card.MenuItem.NoSpeaker")
         }
     }
 }

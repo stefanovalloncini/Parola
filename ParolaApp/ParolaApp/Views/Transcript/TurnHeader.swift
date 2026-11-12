@@ -23,12 +23,11 @@ struct TurnHeader: View {
             if let label = heading.label { name(label) }
             timeButton
         }
-        .contextMenu { menu.menuIcons() }
+        .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(heading.label.map { "\($0), \(timeText)" } ?? timeText)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityAction(named: Text("Play from Here")) { playFromHere() }
-        .accessibilityAction(named: Text("Assign Speaker…")) { if canAssign { isAssigning = true } }
+        .menuAccessibility([menuItems])
         .axLeaf("Chunk.TurnHeader")
     }
 
@@ -81,22 +80,27 @@ struct TurnHeader: View {
         .axLeaf("Chunk.Button.SeekTimestamp")
     }
 
-    @ViewBuilder
-    private var menu: some View {
+    /// The right-click menu, which VoiceOver lists as the header's actions too.
+    private var menuItems: [MenuActionItem] {
+        var items: [MenuActionItem] = []
         if canAssign, let speaker, let label = heading.label {
-            Button("Assign \(label)…", systemImage: "person.crop.circle") { isAssigning = true }
-                .axLeaf("Chunk.MenuItem.AssignSpeaker")
-            Button("Rename Label…", systemImage: "pencil") { onRenameLabel(speaker) }
-                .axLeaf("Chunk.MenuItem.RenameLabel")
+            items.append(MenuActionItem(
+                id: "assign", title: Text("Assign \(label)…"), symbol: "person.crop.circle", leaf: "Chunk.MenuItem.AssignSpeaker"
+            ) { isAssigning = true })
+            items.append(MenuActionItem(id: "rename", title: Text("Rename Label…"), symbol: "pencil", leaf: "Chunk.MenuItem.RenameLabel") {
+                onRenameLabel(speaker)
+            })
         }
-        Button("Play from Here", systemImage: "play") { playFromHere() }
-            .disabled(firstSegmentID == nil)
-            .axLeaf("Chunk.MenuItem.Play")
-        Button("Copy Turn", systemImage: "doc.on.doc") {
+        let canPlay = firstSegmentID != nil
+        items.append(MenuActionItem(
+            id: "play", title: Text("Play from Here"), symbol: "play", isEnabled: { canPlay }, leaf: "Chunk.MenuItem.Play"
+        ) { playFromHere() })
+        let copyText = copyText
+        items.append(MenuActionItem(id: "copy", title: Text("Copy Turn"), symbol: "doc.on.doc", leaf: "Chunk.MenuItem.CopyTurn") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(copyText(), forType: .string)
-        }
-        .axLeaf("Chunk.MenuItem.CopyTurn")
+        })
+        return items
     }
 
     private func playFromHere() {

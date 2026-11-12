@@ -133,7 +133,6 @@ struct ShortcutButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let store = model.shortcuts
         let name = shortcut.displayName(in: model)
         let title = shortcut.tileTitle(appName: name)
         let help = shortcut.help(appName: name)
@@ -152,7 +151,7 @@ struct ShortcutButton: View {
         .disabled(!model.isAvailable(shortcut))
         .help(help)
         .contextMenu { ShortcutContextMenu(shortcut: shortcut, place: place) }
-        .shortcutAccessibility(shortcut, title: title, help: help, store: store)
+        .shortcutAccessibility(shortcut, title: title, help: help, place: place, model: model)
         .axLeaf("Shortcut.\(shortcut.id)")
     }
 }

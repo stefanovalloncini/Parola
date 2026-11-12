@@ -262,17 +262,6 @@
         }
       }
     },
-    "Assign Speaker…": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Assegna speaker…"
-          }
-        }
-      }
-    },
     "Auto-detect lists more languages once the captions have heard enough to tell the spoken one.": {
       "extractionState": "manual",
       "localizations": {

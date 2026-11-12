@@ -150,6 +150,7 @@ struct JobList<Top: View>: View {
     private func jobRow(_ job: BatchJob) -> some View {
         JobRow(job: job, isSelected: selection.contains(job.id), cancel: .oneJob(status: job.status))
             .equatable()
+            .modifier(QueueRowAccessibility(model: model, jobID: job.id, cancelAll: cancelAll))
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
             .onDrag {

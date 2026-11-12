@@ -59,7 +59,7 @@ struct TranscriptMenuTests {
         let card = try source("Views/Transcript/SegmentCard")
         #expect(card.components(separatedBy: "Menu(\"").count == 2, "one titled submenu: the speaker menu")
         #expect(card.contains(#"Menu("Assign This Segment to", systemImage: "person.crop.circle")"#))
-        #expect(card.components(separatedBy: "assignSegmentMenu").count == 4, "the chip and the one segment menu the slot, the timestamp and the right-click share")
+        #expect(card.components(separatedBy: "assignSegmentMenu").count == 3, "the speaker chip's menu; the card's own menu holds the same items")
         #expect(card.contains(#"Button("New Person…", action: onNewPerson)"#))
         #expect(card.contains(#"Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }"#))
         let inspector = try source("Views/Transcript/OverviewPeople")

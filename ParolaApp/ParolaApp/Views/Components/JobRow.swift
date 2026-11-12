@@ -158,7 +158,6 @@ struct JobRow: View, Equatable {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(title), \(spokenStatus)"))
-        .accessibilityActions { rowActions }
     }
 
     private var spokenStatus: String {
@@ -278,14 +277,6 @@ struct JobRow: View, Equatable {
             return RowAction(help: "Open", symbol: "doc.text", axID: "Row.Button.Open") {
                 _ = model?.openBatchJobTranscript(id)
             }
-        }
-    }
-
-    /// The actions VoiceOver offers, since the hover control is only drawn under a pointer.
-    @ViewBuilder
-    private var rowActions: some View {
-        if let action = rowAction {
-            Button(action: action.run) { Text(action.help) }
         }
     }
 }
