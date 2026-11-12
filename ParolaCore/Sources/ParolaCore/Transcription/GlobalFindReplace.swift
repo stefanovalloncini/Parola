@@ -70,8 +70,9 @@ public enum GlobalFindReplace {
     /// Applies the enabled rules to each segment's text in order, then collapses the whitespace
     /// runs a deletion rule leaves behind (so removing a mid-sentence word doesn't leave a double
     /// space) and trims the edges. A segment left empty is dropped, so a deletion rule can't leave
-    /// a blank cue/line behind. A segment whose text actually changes loses its word timings, which
-    /// no longer line up with the rewritten text (karaoke falls back to the char-based estimate).
+    /// a blank cue/line behind. A changed segment keeps the timing of every word a rule swapped one
+    /// for one; words a match spans share their span's time, and timings that no longer line up with
+    /// the text at all are dropped (karaoke falls back to the char-based estimate).
     public static func apply(
         rules: [FindReplaceRule],
         to segments: [TranscriptSegment]
@@ -82,8 +83,88 @@ public enum GlobalFindReplace {
             var copy = seg
             copy.text = set.tidied(set.replacing(in: seg.text))
             guard !copy.text.isEmpty else { return nil }
-            if copy.text != seg.text { copy.words = nil }
+            if copy.text != seg.text {
+                copy.words = seg.words.flatMap { remapped($0, from: seg.text, to: copy.text, segmentID: seg.id) }
+            }
             return copy
+        }
+    }
+
+    /// The words carried onto the rewritten text, or nil when they never matched the old text word for word.
+    static func remapped(_ words: [WordTiming], from oldText: String, to newText: String, segmentID: Int) -> [WordTiming]? {
+        let oldTokens = tokens(of: oldText)
+        guard words.map({ $0.word.trimmingCharacters(in: .whitespacesAndNewlines) }) == oldTokens else { return nil }
+        let newTokens = tokens(of: newText)
+        var removed = Set<Int>()
+        var inserted = Set<Int>()
+        for change in newTokens.difference(from: oldTokens) {
+            switch change {
+            case .remove(let offset, _, _): removed.insert(offset)
+            case .insert(let offset, _, _): inserted.insert(offset)
+            }
+        }
+        var result: [WordTiming] = []
+        var i = 0
+        var j = 0
+        while i < words.count || j < newTokens.count {
+            if i < words.count, j < newTokens.count, !removed.contains(i), !inserted.contains(j) {
+                var kept = words[i]
+                kept.word = newTokens[j]
+                result.append(kept)
+                i += 1
+                j += 1
+                continue
+            }
+            var span: [WordTiming] = []
+            var spoken: [String] = []
+            while i < words.count, removed.contains(i) {
+                span.append(words[i])
+                i += 1
+            }
+            while j < newTokens.count, inserted.contains(j) {
+                spoken.append(newTokens[j])
+                j += 1
+            }
+            if span.isEmpty, spoken.isEmpty { return nil }
+            guard !spoken.isEmpty else { continue }
+            if span.isEmpty {
+                // A pure insertion borrows the time of the word after it, or of the one before.
+                if i < words.count, j < newTokens.count {
+                    span.append(words[i])
+                    spoken.append(newTokens[j])
+                    i += 1
+                    j += 1
+                } else if let previous = result.popLast() {
+                    span.append(previous)
+                    spoken.insert(previous.word, at: 0)
+                } else {
+                    return nil
+                }
+            }
+            result.append(contentsOf: spread(spoken, over: span))
+        }
+        return result.enumerated().map { index, word in
+            var numbered = word
+            numbered.id = "\(segmentID)-\(index)"
+            return numbered
+        }
+    }
+
+    private static func tokens(of text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    /// The span's time shared out by each new word's length.
+    private static func spread(_ spoken: [String], over span: [WordTiming]) -> [WordTiming] {
+        guard let first = span.first, let last = span.last else { return [] }
+        let total = Double(spoken.reduce(0) { $0 + $1.count })
+        let length = last.end - first.start
+        let probability = span.map(\.probability).min() ?? first.probability
+        var cursor = first.start
+        return spoken.enumerated().map { index, text in
+            let end = index == spoken.count - 1 ? last.end : cursor + length * Double(text.count) / max(total, 1)
+            defer { cursor = end }
+            return WordTiming(id: first.id, word: text, start: cursor, end: end, probability: probability, speaker: first.speaker)
         }
     }
 }

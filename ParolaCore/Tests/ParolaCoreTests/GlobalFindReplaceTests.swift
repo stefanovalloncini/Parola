@@ -103,11 +103,62 @@ struct GlobalFindReplaceTests {
         #expect(trailing.first?.text == "well")
     }
 
-    @Test("a replaced segment drops its now-stale word timings")
-    func replacedSegmentDropsWords() {
+    private static let jfkWords: [(String, Double, Double)] = [
+        ("And", 0.32, 0.68), ("so", 0.68, 1.1), ("my", 1.1, 1.34), ("fellow", 1.34, 1.74), ("Americans", 1.74, 2.26),
+        ("ask", 2.26, 3.82), ("not", 3.82, 4.56), ("what", 4.56, 5.68), ("your", 5.68, 5.92), ("country", 5.92, 6.38),
+        ("can", 6.38, 6.76), ("do", 6.76, 6.98), ("for", 6.98, 7.22), ("you,", 7.22, 8.06), ("ask", 8.36, 8.66),
+        ("what", 8.66, 8.86), ("you", 8.86, 9.22), ("can", 9.22, 9.44), ("do", 9.44, 9.64), ("for", 9.64, 9.86),
+        ("your", 9.86, 10.06), ("country.", 10.06, 10.46),
+    ]
+
+    private func jfk() -> TranscriptSegment {
+        let words = Self.jfkWords.enumerated().map { index, word in
+            WordTiming(id: "0-\(index)", word: word.0, start: word.1, end: word.2, probability: 0.9)
+        }
+        return TranscriptSegment(id: 0, start: 0, end: 10.5, text: Self.jfkWords.map(\.0).joined(separator: " "), words: words)
+    }
+
+    @Test("a whole-word swap keeps every word's timing")
+    func wholeWordSwapKeepsTimings() throws {
+        let rule = FindReplaceRule(find: "country", replace: "nation", wholeWord: true)
+        let out = GlobalFindReplace.apply(rules: [rule], to: [jfk()])
+        let words = try #require(out.first?.words)
+        #expect(out.first?.text == "And so my fellow Americans ask not what your nation can do for you, ask what you can do for your nation.")
+        #expect(words.count == 22)
+        #expect(words[9].word == "nation" && words[9].start == 5.92 && words[9].end == 6.38)
+        #expect(words[21].word == "nation." && words[21].start == 10.06 && words[21].end == 10.46)
+        #expect(words.map(\.start) == Self.jfkWords.map(\.1))
+    }
+
+    @Test("words a match spans share the span's time, and the rest keep theirs")
+    func spannedWordsShareTheirSpan() throws {
+        let rule = FindReplaceRule(find: "my fellow Americans", replace: "dear friends")
+        let out = GlobalFindReplace.apply(rules: [rule], to: [jfk()])
+        let words = try #require(out.first?.words)
+        #expect(words.count == 21)
+        #expect(words[2].word == "dear" && words[2].start == 1.1)
+        #expect(words[3].word == "friends" && words[3].end == 2.26)
+        #expect(words[2].end == words[3].start)
+        #expect(words[4].word == "ask" && words[4].start == 2.26 && words[4].end == 3.82)
+        #expect(words.map(\.id) == (0..<21).map { "0-\($0)" })
+    }
+
+    @Test("a deleted word takes its timing with it")
+    func deletedWordDropsItsTiming() throws {
+        let rule = FindReplaceRule(find: "so", replace: "", wholeWord: true)
+        let out = GlobalFindReplace.apply(rules: [rule], to: [jfk()])
+        let words = try #require(out.first?.words)
+        #expect(words.count == 21)
+        #expect(words[1].word == "my" && words[1].start == 1.1)
+    }
+
+    @Test("word timings that never matched the text are dropped on a change")
+    func mismatchedWordsAreDropped() {
+        var input = segWithWords(0, "Hello world")
+        input.text = "Hello there world"
         let rule = FindReplaceRule(find: "world", replace: "Parola")
-        let out = GlobalFindReplace.apply(rules: [rule], to: [segWithWords(0, "Hello world")])
-        #expect(out.first?.text == "Hello Parola")
+        let out = GlobalFindReplace.apply(rules: [rule], to: [input])
+        #expect(out.first?.text == "Hello there Parola")
         #expect(out.first?.words == nil)
     }
 
