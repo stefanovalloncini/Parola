@@ -108,6 +108,21 @@ struct ReadAloudFocusTests {
         #expect(!rig.nowPlaying.isPublished)
     }
 
+    @Test("a sleep or an account switch during a take keeps the take's pause, so Now Playing stays withdrawn")
+    func sleepDuringTakeKeepsTakeReason() async {
+        let rig = ReadAloudRig()
+        await rig.start()
+        await rig.controller.yield(to: .take)
+        #expect(!rig.nowPlaying.isPublished)
+
+        rig.systemCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
+        rig.systemCenter.post(name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        await settle()
+
+        #expect(rig.controller.state == .paused(.take))
+        #expect(!rig.nowPlaying.isPublished)
+    }
+
     @Test("nothing to yield when nothing reads")
     func yieldWhenIdle() async {
         let rig = ReadAloudRig()

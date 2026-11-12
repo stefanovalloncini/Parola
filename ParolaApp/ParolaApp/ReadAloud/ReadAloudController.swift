@@ -11,6 +11,14 @@ import ParolaSpeech
 final class ReadAloudController {
     enum PauseReason: String, Sendable, Hashable, CaseIterable {
         case user, take, dictation, captions, media, sleep, sessionInactive, outputChanged
+
+        /// Paused for another sound: Now Playing goes back to whoever else had it until the user resumes.
+        var yieldsNowPlaying: Bool {
+            switch self {
+            case .take, .dictation, .captions, .media: true
+            case .user, .sleep, .sessionInactive, .outputChanged: false
+            }
+        }
     }
 
     enum WaitReason: Sendable, Hashable {
@@ -526,8 +534,9 @@ final class ReadAloudController {
         switch state {
         case .idle, .failed, .noVoice:
             return false
-        case .paused:
-            state = .paused(reason)
+        case .paused(let current):
+            // A sleep during a take keeps the take's reason, so Now Playing stays with the app the take paused.
+            if !current.yieldsNowPlaying || reason.yieldsNowPlaying { state = .paused(reason) }
             return false
         case .preparing, .reading, .waiting:
             state = .paused(reason)
@@ -981,7 +990,7 @@ final class ReadAloudController {
     private var publishes: Bool {
         switch state {
         case .preparing, .reading, .waiting: true
-        case .paused(let reason): [.user, .sleep, .sessionInactive, .outputChanged].contains(reason)
+        case .paused(let reason): !reason.yieldsNowPlaying
         case .idle, .failed, .noVoice: false
         }
     }
