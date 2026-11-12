@@ -88,12 +88,16 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     let model = ctx.model
                     let id = try Self.folderID(args, "id", in: model)
-                    if (try args.optionalBool("confirm")) == true {
+                    let confirmed = (try args.optionalBool("confirm")) == true
+                    if confirmed {
                         model.deleteFolder(id)
                     } else {
                         model.requestDeleteFolder(id)
                     }
                     await model.settleFolderWork()
+                    if confirmed, let pending = model.pendingFolderDelete, model.libraryFolders.folder(id: pending.id) == nil {
+                        model.cancelFolderDelete()
+                    }
                     return .object(["pendingFolderDelete": Self.pendingDeleteState(model), "folders": Self.foldersState(model)])
                 }
             ),
