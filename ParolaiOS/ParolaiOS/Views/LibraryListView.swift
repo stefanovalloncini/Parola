@@ -68,7 +68,10 @@ struct LibraryListView: View {
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Title", text: $renameText)
             Button("Rename") {
-                if let renaming { model.renameEntry(renaming.id, to: renameText) }
+                if let renaming {
+                    let name = renameText
+                    Task { await model.renameEntry(renaming.id, to: name) }
+                }
                 renaming = nil
             }
             Button("Cancel", role: .cancel) { renaming = nil }

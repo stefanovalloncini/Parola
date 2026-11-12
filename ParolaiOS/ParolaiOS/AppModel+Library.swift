@@ -112,15 +112,13 @@ extension AppModel {
         }
     }
 
-    func renameEntry(_ id: LibraryEntry.ID, to name: String) {
-        Task {
-            do {
-                try await library.renameEntry(id, to: name)
-            } catch {
-                lastError = FailureText.message(for: error)
-            }
-            refreshLibrary()
+    func renameEntry(_ id: LibraryEntry.ID, to name: String) async {
+        do {
+            try await library.renameEntry(id, to: name)
+        } catch {
+            lastError = FailureText.message(for: error)
         }
+        refreshLibrary()
     }
 
     func transcriptText(for id: LibraryEntry.ID) async -> String? {

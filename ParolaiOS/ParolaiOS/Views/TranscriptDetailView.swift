@@ -10,6 +10,8 @@ struct TranscriptDetailView: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var loaded: LoadedEntry?
+    /// Kept apart from `loaded`: after a rename the reloaded entry compares equal to the old one (LibraryEntry compares by id).
+    @State private var title = ""
     @State private var loadError: String?
     @State private var showingChat: Bool = false
     @State private var showingSpeakers: Bool = false
@@ -65,7 +67,7 @@ struct TranscriptDetailView: View {
                     }
                     .alert("Rename", isPresented: $renaming) {
                         TextField("Title", text: $renameText)
-                        Button("Rename") { model.renameEntry(entryID, to: renameText) }
+                        Button("Rename") { rename(to: renameText) }
                         Button("Cancel", role: .cancel) {}
                     }
                     .confirmationDialog("Delete this transcript?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -110,16 +112,15 @@ struct TranscriptDetailView: View {
     private func content(_ loaded: LoadedEntry) -> some View {
         let showSpeaker = Self.showsSpeakerLabels(speakerCount: speakers.count)
         return TranscriptScrollView(
-            header: {
-                TranscriptHeader(
-                    entry: loaded.entry,
-                    transcript: loaded.document.transcript,
-                    speakerCount: speakers.count,
-                    speakers: speakers,
-                    showsSpeakerChips: showSpeaker,
-                    selectedSpeaker: $selectedSpeaker
-                )
-            },
+            header: TranscriptHeader(
+                entry: loaded.entry,
+                title: title,
+                transcript: loaded.document.transcript,
+                speakerCount: speakers.count,
+                speakers: speakers,
+                showsSpeakerChips: showSpeaker,
+                selectedSpeaker: $selectedSpeaker
+            ),
             segments: filtered,
             isEmpty: transcriptIsEmpty,
             offersTranscribe: Self.isUntranscribed(loaded.document),
@@ -166,7 +167,7 @@ struct TranscriptDetailView: View {
     @ToolbarContentBuilder
     private func toolbarContent(_ loaded: LoadedEntry) -> some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Text(LibraryEntryDisplay.listTitle(for: loaded.entry, showsAITitle: true))
+            Text(title)
                 .font(.headline)
                 .lineLimit(1)
                 .opacity(titleVisible ? 1 : 0)
@@ -266,6 +267,14 @@ struct TranscriptDetailView: View {
         }
     }
 
+    private func rename(to name: String) {
+        Task {
+            await model.renameEntry(entryID, to: name)
+            guard let reloaded = try? await model.library.load(entryID), reloaded.entry.id == loaded?.entry.id else { return }
+            install(reloaded)
+        }
+    }
+
     private func toggleFavorite(_ segmentID: Int) {
         let makeFavorite = !favorites.contains(segmentID)
         if makeFavorite { favorites.insert(segmentID) } else { favorites.remove(segmentID) }
@@ -281,6 +290,7 @@ struct TranscriptDetailView: View {
 
     private func install(_ entry: LoadedEntry) {
         loaded = entry
+        title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: true)
         let transcript = entry.document.transcript
         shareTextTask?.cancel()
         shareTextTask = Task {
@@ -329,6 +339,7 @@ struct TranscriptDetailView: View {
 
 private struct TranscriptHeader: View {
     let entry: LibraryEntry
+    let title: String
     let transcript: Transcript
     let speakerCount: Int
     let speakers: [String]
@@ -337,7 +348,7 @@ private struct TranscriptHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
-            Text(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true))
+            Text(title)
                 .font(.title2.weight(.bold))
                 .tracking(-0.3)
                 .lineLimit(3)
@@ -439,7 +450,7 @@ private struct FindBar: View {
 }
 
 private struct TranscriptScrollView<Header: View>: View {
-    @ViewBuilder let header: () -> Header
+    let header: Header
     let segments: [TranscriptSegment]
     let isEmpty: Bool
     let offersTranscribe: Bool
@@ -463,7 +474,7 @@ private struct TranscriptScrollView<Header: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header()
+                    header
                         .padding(.bottom, DS.Spacing.large)
                     if isEmpty, offersTranscribe {
                         ContentUnavailableView {
