@@ -30393,6 +30393,72 @@
           }
         }
       }
+    },
+    "Nothing Dictated in the Last Day": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura nell'ultimo giorno"
+          }
+        }
+      }
+    },
+    "Nothing Dictated in the Last 7 Days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura negli ultimi 7 giorni"
+          }
+        }
+      }
+    },
+    "Nothing Dictated in the Last 30 Days": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura negli ultimi 30 giorni"
+          }
+        }
+      }
+    },
+    "No Dictations in History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna dettatura nella cronologia"
+          }
+        }
+      }
+    },
+    "The dictations you saved to the library are under Saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dettature che hai salvato nella libreria sono in Salvate."
+          }
+        }
+      }
+    },
+    "Show Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra Salvate"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

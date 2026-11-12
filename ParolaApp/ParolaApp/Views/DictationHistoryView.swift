@@ -195,6 +195,8 @@ struct DictationHistoryPage: View {
     private var content: some View {
         if !model.dictationHistoryIsOn {
             pageWithMessage { offState }
+        } else if keptCount == 0, model.libraryCounts.count(of: .dictation) > 0 {
+            pageWithMessage { nothingRecentState }
         } else if keptCount == 0 {
             pageWithMessage { emptyState }
         } else if groups.isEmpty {
@@ -247,6 +249,30 @@ struct DictationHistoryPage: View {
             .axLeaf("Button.DictationSettings")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var nothingRecentState: some View {
+        EmptyStateView(
+            systemImage: "clock.arrow.circlepath",
+            title: nothingRecentTitle,
+            message: "The dictations you saved to the library are under Saved."
+        ) {
+            Button { model.dictationsPage = .saved } label: {
+                Label("Show Saved", systemImage: "tray.full")
+            }
+            .buttonStyle(DSPillButtonStyle(kind: .primary))
+            .axLeaf("Button.ShowSaved")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var nothingRecentTitle: LocalizedStringKey {
+        switch model.dictationHistoryRetention {
+        case .oneDay: "Nothing Dictated in the Last Day"
+        case .sevenDays: "Nothing Dictated in the Last 7 Days"
+        case .thirtyDays: "Nothing Dictated in the Last 30 Days"
+        case .forever: "No Dictations in History"
+        }
     }
 
     private var emptyState: some View {
