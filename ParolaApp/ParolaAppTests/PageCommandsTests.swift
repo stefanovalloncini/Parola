@@ -177,6 +177,24 @@ struct PageCommandsTests {
         #expect(!PageListMenus.library(model).groupsByDateApplies)
     }
 
+    @Test("the library sort order survives a relaunch and a settings reload")
+    func librarySortOrderPersists() {
+        let defaults = temporaryDefaults()
+        let first = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sortorder"))
+        first.librarySortOrder = .longest
+
+        let relaunched = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("sortorder"))
+        #expect(relaunched.librarySortOrder == .longest)
+
+        defaults.set(LibrarySortOrder.titleAZ.rawValue, forKey: "librarySortOrder")
+        relaunched.reloadSettings()
+        #expect(relaunched.librarySortOrder == .titleAZ)
+
+        defaults.set("sideways", forKey: "librarySortOrder")
+        relaunched.reloadSettings()
+        #expect(relaunched.librarySortOrder == .newest)
+    }
+
     @Test("Recently Deleted and the Queue hand their header's sort, and Recently Deleted its kind, to the View menu")
     func pageStateMenusWriteThroughTheirBindings() {
         var deletedSort = RecentlyDeletedSort.deletedEarliest

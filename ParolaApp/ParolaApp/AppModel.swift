@@ -1565,6 +1565,7 @@ final class AppModel {
         self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
+        self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
         self.lastRecordSource = RecordSource(rawValue: defaults.string(.lastRecordSource)) ?? .microphone
         self.queueSaveToFolder = UUID(uuidString: defaults.string(.queueSaveToFolder))
         introduction.reloadFromDefaults()
@@ -2204,9 +2205,10 @@ final class AppModel {
     var libraryOriginEntryID: LibraryEntry.ID?
     var librarySortOrder: LibrarySortOrder = .newest {
         didSet {
+            defaults.set(librarySortOrder.rawValue, for: .librarySortOrder)
             reapplyLibrarySort()
             // This is the one order that reads a field `sameEntries` masks, so it sorts on manifests it must re-read first.
-            if librarySortOrder == .lastOpened { refreshLibrary() }
+            if librarySortOrder == .lastOpened, !isReloadingSettings { refreshLibrary() }
         }
     }
     var libraryGroupsByDate: Bool = SettingKey.libraryGroupsByDate.defaultBool { didSet { defaults.set(libraryGroupsByDate, for: .libraryGroupsByDate) } }

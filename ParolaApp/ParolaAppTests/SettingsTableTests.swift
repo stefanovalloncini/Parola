@@ -61,7 +61,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource", "queueSaveToFolder",
+        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
@@ -157,7 +157,7 @@ struct SettingsTableTests {
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "presenter.fontSize",
-        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "lastRecordSource", "queueSaveToFolder",
+        "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
     ]
 
@@ -175,7 +175,7 @@ struct SettingsTableTests {
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
         "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
-        "duplicateImportPolicy", "libraryGroupsByDate", "recordingStopAction",
+        "duplicateImportPolicy", "libraryGroupsByDate", "librarySortOrder", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 137)
-        #expect(expected.count == 129)
+        #expect(Self.tableKeys.count == 138)
+        #expect(expected.count == 130)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -313,6 +313,7 @@ struct SettingsTableTests {
             "pinnedModel": .string(""),
             "autostartSummary": .bool(false),
             "libraryGroupsByDate": .bool(true),
+            "librarySortOrder": .string("newest"),
             "lastRecordSource": .string("microphone"),
             "queueSaveToFolder": .string(""),
             "lastFindQuery": .string(""),
