@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import Parola
 import ParolaCore
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 @Suite("Failure text", .timeLimit(.minutes(1)))
 struct FailureTextTests {
@@ -67,6 +70,26 @@ struct FailureTextTests {
         #expect(FailureText.message(for: LibraryStore.LibraryError.notFound("x"), bundle: it) == "Questa trascrizione non è nella libreria.")
         #expect(FailureText.message(for: CardMetadataService.Failure.tooShort, bundle: it)
             == "La trascrizione è troppo corta per un titolo e un riepilogo.")
+    }
+
+    @Test("Apple Intelligence errors read as plain words in Italian, never as a type name and code")
+    func appleIntelligenceErrors() throws {
+        let it = try bundle("it")
+        let bridged = NSError(domain: "FoundationModels.LanguageModelSession.GenerationError", code: -1)
+        #expect(FailureText.message(for: bridged, bundle: it) == "Apple Intelligence non è riuscita a finire. Riprova.")
+        #expect(FailureText.message(for: TranscriptChatSession.FailureReason.modelError(bridged), bundle: it)
+            == "Chat non riuscita: Apple Intelligence non è riuscita a finire. Riprova.")
+        #if canImport(FoundationModels)
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "test")
+        #expect(FailureText.message(for: LanguageModelSession.GenerationError.exceededContextWindowSize(context), bundle: it)
+            == "Questa trascrizione è troppo lunga per Apple Intelligence.")
+        #expect(FailureText.message(for: LanguageModelSession.GenerationError.guardrailViolation(context), bundle: it)
+            == "Apple Intelligence non ha voluto rispondere a questa richiesta.")
+        #expect(FailureText.message(for: LanguageModelSession.GenerationError.rateLimited(context), bundle: it)
+            == "Apple Intelligence è occupata. Riprova tra poco.")
+        #expect(FailureText.message(for: LanguageModelSession.GenerationError.decodingFailure(context), bundle: it)
+            == "Apple Intelligence non è riuscita a finire. Riprova.")
+        #endif
     }
 
     @Test("an error it doesn't know keeps its own description")

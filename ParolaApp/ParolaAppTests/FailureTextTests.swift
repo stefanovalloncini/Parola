@@ -332,6 +332,19 @@ struct FailureTextTests {
 
 @Suite("AI failures read in the UI's language", .timeLimit(.minutes(1)))
 struct AIFailureLanguageTests {
+    @Test("Apple Intelligence errors read as plain words, never as a type name and code")
+    func appleIntelligenceErrors() throws {
+        let it = try bundle("it")
+        let bridged = NSError(domain: "FoundationModels.LanguageModelSession.GenerationError", code: -1)
+        #expect(FailureText.message(for: bridged, bundle: it) == "Apple Intelligence non è riuscita a finire. Riprova.")
+        #if canImport(FoundationModels)
+        let en = try bundle("en")
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "test")
+        #expect(FailureText.message(for: LanguageModelSession.GenerationError.exceededContextWindowSize(context), bundle: en)
+            == "This transcript is too long for Apple Intelligence.")
+        #endif
+    }
+
     private struct FailingModel: ParolaCore.LanguageModel {
         let error: any Error
         func respond(history: [ChatTurn]) async throws -> String { throw error }

@@ -1,5 +1,8 @@
 import Foundation
 import ParolaCore
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 /// A failure already worded for the person, for code in ParolaCore that shows `localizedDescription` as it is.
 struct PresentedFailure: LocalizedError {
@@ -42,8 +45,57 @@ enum FailureText {
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
         case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
         case let error as StreamingCaptureFailed: return reason(error.text, bundle: bundle)
-        default: return reason(error.localizedDescription, bundle: bundle)
+        default:
+            if let text = appleIntelligence(error, bundle: bundle) { return text }
+            return reason(error.localizedDescription, bundle: bundle)
         }
+    }
+
+    /// Apple Intelligence's own errors read as a type name and a code, so each kind gets words here.
+    nonisolated static func appleIntelligence(_ error: any Error, bundle: Bundle = .main) -> String? {
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), let failure = error as? LanguageModelError {
+            switch failure {
+            case .contextSizeExceeded: return aiTooLong(bundle)
+            case .rateLimited: return aiBusy(bundle)
+            case .guardrailViolation, .refusal: return aiDeclined(bundle)
+            case .unsupportedLanguageOrLocale: return aiLanguage(bundle)
+            default: return aiFailed(bundle)
+            }
+        }
+        if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *), let failure = error as? LanguageModelSession.GenerationError {
+            switch failure {
+            case .exceededContextWindowSize: return aiTooLong(bundle)
+            case .assetsUnavailable: return reason(FixedFailureText.appleIntelligencePreparing, bundle: bundle)
+            case .rateLimited, .concurrentRequests: return aiBusy(bundle)
+            case .guardrailViolation, .refusal: return aiDeclined(bundle)
+            case .unsupportedLanguageOrLocale: return aiLanguage(bundle)
+            default: return aiFailed(bundle)
+            }
+        }
+        #endif
+        guard (error as NSError).domain.hasPrefix("FoundationModels.") else { return nil }
+        return aiFailed(bundle)
+    }
+
+    private nonisolated static func aiTooLong(_ bundle: Bundle) -> String {
+        String(localized: "This transcript is too long for Apple Intelligence.", bundle: bundle)
+    }
+
+    private nonisolated static func aiBusy(_ bundle: Bundle) -> String {
+        String(localized: "Apple Intelligence is busy. Try again in a moment.", bundle: bundle)
+    }
+
+    private nonisolated static func aiDeclined(_ bundle: Bundle) -> String {
+        String(localized: "Apple Intelligence wouldn't answer this request.", bundle: bundle)
+    }
+
+    private nonisolated static func aiLanguage(_ bundle: Bundle) -> String {
+        String(localized: "Apple Intelligence doesn't support this language yet.", bundle: bundle)
+    }
+
+    private nonisolated static func aiFailed(_ bundle: Bundle) -> String {
+        String(localized: "Apple Intelligence couldn't finish. Try again.", bundle: bundle)
     }
 
     /// For a card whose title already says the summary or chat failed: Core's "Summary failed:" and "Chat failed:" lead-ins are left off.

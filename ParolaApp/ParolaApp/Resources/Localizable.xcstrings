@@ -1,6 +1,61 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This transcript is too long for Apple Intelligence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione è troppo lunga per Apple Intelligence."
+          }
+        }
+      }
+    },
+    "Apple Intelligence is busy. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence è occupata. Riprova tra poco."
+          }
+        }
+      }
+    },
+    "Apple Intelligence wouldn't answer this request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence non ha voluto rispondere a questa richiesta."
+          }
+        }
+      }
+    },
+    "Apple Intelligence doesn't support this language yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence non supporta ancora questa lingua."
+          }
+        }
+      }
+    },
+    "Apple Intelligence couldn't finish. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence non è riuscita a finire. Riprova."
+          }
+        }
+      }
+    },
     "Dictation stopped when your Mac locked or went to sleep. Parola didn't type anything.": {
       "extractionState": "manual",
       "localizations": {
