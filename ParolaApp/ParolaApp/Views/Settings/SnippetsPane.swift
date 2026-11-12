@@ -4,6 +4,7 @@ import ParolaDictation
 
 struct SnippetsPane: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var query = RuleListQuery()
     @State private var selection: Snippet.ID?
 
@@ -66,7 +67,7 @@ struct SnippetsPane: View {
     }
 
     private func remove(_ id: Snippet.ID) {
-        model.snippets.removeAll { $0.id == id }
+        model.removeRule(id, from: \.snippets, undoManager: undoManager, actionName: String(localized: "Remove Snippet"))
         if selection == id { selection = nil }
     }
 

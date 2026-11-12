@@ -578,4 +578,38 @@ struct RuleListPanesTests {
         #expect(RuleListQuery(sort: .disabledFirst).arrange(rules, fields: fields, isEnabled: isOn) == [rules[1], rules[2], rules[0], rules[3]])
         #expect(RuleListQuery(sort: .enabledFirst).arrange(rules, fields: fields, isEnabled: isOn) == [rules[0], rules[3], rules[1], rules[2]])
     }
+
+    @Test("removing a rule is an undo step that puts it back in its place, on disk too, and redo takes it out again")
+    func removeUndoRedo() {
+        let defaults = temporaryDefaults()
+        let model = makeModel(defaults)
+        let rules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: $0.uppercased()) }
+        model.findReplaceRules = rules
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+
+        model.removeRule(rules[1].id, from: \.findReplaceRules, undoManager: undo, actionName: "Remove Rule")
+        #expect(model.findReplaceRules.map(\.find) == ["one", "three"])
+        #expect(undo.undoActionName == "Remove Rule")
+
+        undo.undo()
+        #expect(model.findReplaceRules == rules)
+        #expect(makeModel(defaults).findReplaceRules == rules)
+
+        undo.redo()
+        #expect(model.findReplaceRules.map(\.find) == ["one", "three"])
+    }
+
+    @Test("a dragged Find & Replace rule keeps its new place after a relaunch")
+    func movedRuleOrderIsSaved() {
+        let defaults = temporaryDefaults()
+        let model = makeModel(defaults)
+        model.findReplaceRules = ["one", "two", "three"].map { FindReplaceRule(find: $0, replace: "") }
+
+        model.moveFindReplaceRules(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+
+        #expect(model.findReplaceRules.map(\.find) == ["three", "one", "two"])
+        #expect(makeModel(defaults).findReplaceRules.map(\.find) == ["three", "one", "two"])
+    }
 }
+

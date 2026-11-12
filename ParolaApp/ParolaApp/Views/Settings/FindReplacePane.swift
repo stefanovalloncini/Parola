@@ -4,6 +4,7 @@ import ParolaCore
 
 struct FindReplacePane: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var query = RuleListQuery()
     @State private var selection: FindReplaceRule.ID?
 
@@ -18,7 +19,8 @@ struct FindReplacePane: View {
                 } else {
                     RuleListRows(
                         visible, selection: $selection, leaf: "FindReplace.Row", label: { "\($0.find) → \($0.replace)" },
-                        removeLabel: "Remove Rule", onRemove: remove
+                        removeLabel: "Remove Rule", onRemove: remove,
+                        onMove: query.narrowsTheList ? nil : { model.moveFindReplaceRules(fromOffsets: $0, toOffset: $1) }
                     ) { rule in
                         if let binding = binding(for: rule.id) {
                             FindReplaceRuleRow(rule: binding)
@@ -88,7 +90,7 @@ struct FindReplacePane: View {
     }
 
     private func remove(_ id: FindReplaceRule.ID) {
-        model.findReplaceRules.removeAll { $0.id == id }
+        model.removeRule(id, from: \.findReplaceRules, undoManager: undoManager, actionName: String(localized: "Remove Rule"))
         if selection == id { selection = nil }
     }
 

@@ -8,6 +8,7 @@ private struct AddedNotice {
 
 struct IgnoredSegmentsPane: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var query = RuleListQuery()
     @State private var selection: IgnoredSegmentRule.ID?
     @State private var addedNotice: AddedNotice?
@@ -80,7 +81,7 @@ struct IgnoredSegmentsPane: View {
     }
 
     private func remove(_ id: IgnoredSegmentRule.ID) {
-        model.ignoredSegmentRules.removeAll { $0.id == id }
+        model.removeRule(id, from: \.ignoredSegmentRules, undoManager: undoManager, actionName: String(localized: "Remove Pattern"))
         if selection == id { selection = nil }
     }
 

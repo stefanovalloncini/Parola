@@ -4,6 +4,7 @@ import ParolaDictation
 
 struct CorrectionsPane: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
     @State private var query = RuleListQuery()
     @State private var selection: CorrectionRule.ID?
 
@@ -54,7 +55,7 @@ struct CorrectionsPane: View {
     }
 
     private func remove(_ id: CorrectionRule.ID) {
-        model.correctionRules.removeAll { $0.id == id }
+        model.removeRule(id, from: \.correctionRules, undoManager: undoManager, actionName: String(localized: "Remove Correction"))
         if selection == id { selection = nil }
     }
 

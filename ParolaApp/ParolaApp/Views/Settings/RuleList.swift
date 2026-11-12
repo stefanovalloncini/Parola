@@ -29,6 +29,7 @@ struct RuleListRows<Item: Identifiable, Row: View>: View where Item.ID: Sendable
     private let removeLabel: LocalizedStringKey
     private let asksBeforeRemoving: Bool
     private let onRemove: (Item.ID) -> Void
+    private let onMove: ((IndexSet, Int) -> Void)?
     private let row: (Item) -> Row
 
     @FocusState private var focused: Item.ID?
@@ -38,7 +39,7 @@ struct RuleListRows<Item: Identifiable, Row: View>: View where Item.ID: Sendable
     init(
         _ items: [Item], selection: Binding<Item.ID?>, leaf: String, label: @escaping (Item) -> String,
         removeLabel: LocalizedStringKey, asksBeforeRemoving: Bool = false, onRemove: @escaping (Item.ID) -> Void,
-        @ViewBuilder row: @escaping (Item) -> Row
+        onMove: ((IndexSet, Int) -> Void)? = nil, @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.items = items
         self._selection = selection
@@ -47,6 +48,7 @@ struct RuleListRows<Item: Identifiable, Row: View>: View where Item.ID: Sendable
         self.removeLabel = removeLabel
         self.asksBeforeRemoving = asksBeforeRemoving
         self.onRemove = onRemove
+        self.onMove = onMove
         self.row = row
     }
 
@@ -84,6 +86,7 @@ struct RuleListRows<Item: Identifiable, Row: View>: View where Item.ID: Sendable
                 .accessibilityAction(named: Text(removeLabel)) { onRemove(id) }
                 .axLeaf(leaf)
         }
+        .onMove(perform: onMove)
     }
 
     /// With nothing chosen, the first arrow chooses the row that has the keyboard.
