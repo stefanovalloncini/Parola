@@ -102,6 +102,30 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "installMockSpeakerRelabeler",
+                area: .test,
+                summary: "Detect Speakers Again labels lines in turn instead of running the diarizer. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "failure", kind: .string(), required: false, summary: "Fail every run with this message"),
+                ],
+                handler: { args, ctx in
+                    let failure = try args.optionalString("failure")
+                    ctx.model.speakerRelabelerOverride = { transcript, _, count in
+                        if let failure { throw NSError(domain: "MockSpeakerRelabeler", code: 1, userInfo: [NSLocalizedDescriptionKey: failure]) }
+                        var labelled = transcript
+                        labelled.segments = transcript.segments.enumerated().map { index, segment in
+                            var copy = segment
+                            copy.speaker = String(format: "SPEAKER_%02d", index % max(1, count ?? 2))
+                            return copy
+                        }
+                        return labelled
+                    }
+                    return .object(["installed": .bool(true), "fails": .bool(failure != nil)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "installMockTranslator",
                 area: .test,
                 summary: "Installs a translator that never touches the Translation framework. Test-mode only.",
@@ -226,6 +250,9 @@ extension ParolaAutomationServer {
                     }
                     if scope == "translator" || scope == "all" {
                         MockTranslatorRegistry.shared.clear()
+                    }
+                    if scope == "all" {
+                        ctx.model.speakerRelabelerOverride = nil
                     }
                     if scope == "speech" || scope == "all" {
                         ctx.model.readAloud.mockVoice?.clear()
