@@ -336,6 +336,10 @@ final class ToolbarFitModel {
         if let held { apply(held, holding: false) }
     }
 
+    var current: ToolbarFitReading {
+        ToolbarFitReading(tier: tier, titleFits: titleFits, spare: spare)
+    }
+
     func setSearchActive(_ active: Bool) {
         if searchActive != active { searchActive = active }
     }
@@ -382,6 +386,7 @@ struct ToolbarFitReading: Equatable {
 /// Reports the detail column's width to the fit model, which turns it into a tier and whether the compact title fits; while a window is dragged to size only folds land before the drag ends.
 struct ToolbarFitProbe: View {
     @Environment(AppModel.self) private var model
+    @State private var relayout = WindowRelayout()
 
     var body: some View {
         let _ = BodyProbe.hit("ToolbarFitProbe", model)
@@ -392,12 +397,59 @@ struct ToolbarFitProbe: View {
                 .onGeometryChange(for: CGRect.self) { proxy in
                     proxy.frame(in: .global)
                 } action: { frame in
-                    if model.fitsMainWindow(frame) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) }
+                    if model.fitsMainWindow(frame) { relayoutOnChange(of: fit) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) } }
                 }
-                .onChange(of: key, initial: true) { _, newKey in fit.setKey(newKey) }
-                .onReceive(LiveResize.didEnd) { _ in fit.settle() }
+                .onChange(of: key, initial: true) { _, newKey in relayoutOnChange(of: fit) { fit.setKey(newKey) } }
+                .onReceive(LiveResize.didEnd) { _ in relayoutOnChange(of: fit) { fit.settle() } }
         }
+        .background(WindowRelayoutView(relayout: relayout))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// SwiftUI hands NSToolbar the items a fit change makes only while the window lays out, so a change made late in a layout pass can wait for a layout a still window never runs.
+    private func relayoutOnChange(of fit: ToolbarFitModel, _ change: () -> Void) {
+        let before = fit.current
+        change()
+        if fit.current != before { relayout.request() }
+    }
+}
+
+/// Lays the window holding its view out again on a later turn of the run loop, once however often it is asked before then.
+@MainActor
+private final class WindowRelayout {
+    weak var view: NSView?
+    private var requested = false
+
+    /// On the run loop rather than the main queue, so it also lands while code already running on the main queue spins the loop.
+    func request() {
+        guard !requested else { return }
+        requested = true
+        let loop = CFRunLoopGetMain()
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
+            MainActor.assumeIsolated { self?.layOut() }
+        }
+        CFRunLoopWakeUp(loop)
+    }
+
+    private func layOut() {
+        requested = false
+        guard let content = view?.window?.contentView else { return }
+        content.needsLayout = true
+        content.layoutSubtreeIfNeeded()
+    }
+}
+
+private struct WindowRelayoutView: NSViewRepresentable {
+    let relayout: WindowRelayout
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        relayout.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        relayout.view = view
     }
 }
