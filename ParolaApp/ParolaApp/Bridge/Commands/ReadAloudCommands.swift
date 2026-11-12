@@ -1,4 +1,5 @@
 import Foundation
+import MediaPlayer
 import ParolaCore
 import ParolaSpeech
 
@@ -404,7 +405,50 @@ extension ParolaAutomationServer {
                     return .object(["installed": .bool(true), "pack": .string(pack.id), "installedPacks": .array(voice.installedPacks.sorted().map { .string($0) })])
                 }
             ),
+
+            AutomationCommand(
+                name: "nowPlaying",
+                area: .test,
+                summary: "Test mode: what the reading shows on Now Playing, and a play/pause key, AirPods or Control Center command sent to it. Replies {published, title, unitIndex, unitCount, isPlaying, withdrawCount, handled}; handled is the command's answer: success, commandFailed or noItem (nothing published, so the key goes to another app).",
+                kind: .mutating,
+                args: [
+                    .init(name: "command", kind: .string(enum: ["play", "pause", "toggle", "next", "previous"]), required: false, summary: "A command to send"),
+                ],
+                handler: { args, ctx in
+                    var fields: [String: AutomationValue] = ["published": .bool(false), "withdrawCount": .int(0)]
+                    guard let fake = ctx.model.readAloud.nowPlayingPublisher as? RecordingNowPlaying else { return .object(fields) }
+                    if let raw = try args.optionalString("command") {
+                        let command: NowPlayingCommand
+                        switch raw {
+                        case "play": command = .play
+                        case "pause": command = .pause
+                        case "next": command = .next
+                        case "previous": command = .previous
+                        default: command = .toggle
+                        }
+                        fields["handled"] = .string(Self.nowPlayingAnswer(fake.fire(command)))
+                    }
+                    fields["published"] = .bool(fake.isPublished)
+                    fields["withdrawCount"] = .int(fake.withdrawCount)
+                    if fake.isPublished, let last = fake.publications.last {
+                        fields["title"] = .string(last.title)
+                        fields["unitIndex"] = .int(last.unitIndex)
+                        fields["unitCount"] = .int(last.unitCount)
+                        fields["isPlaying"] = .bool(last.isPlaying)
+                    }
+                    return .object(fields)
+                }
+            ),
         ]
+    }
+
+    static func nowPlayingAnswer(_ status: MPRemoteCommandHandlerStatus) -> String {
+        switch status {
+        case .success: "success"
+        case .commandFailed: "commandFailed"
+        case .noActionableNowPlayingItem: "noItem"
+        default: "other"
+        }
     }
 
     static func startName(_ start: VoiceDownloadStart) -> String {

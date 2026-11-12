@@ -840,6 +840,13 @@ final class ReadAloudController {
     var nowPlayingPublisher: (any NowPlayingPublishing)? { system?.nowPlaying }
     var outputSink: (any ReadAloudOutputSink)? { system?.sink }
 
+    /// Test mode: tells a sandbox's reader what the Mac told it, on the reader's own centre; never on the real workspace one.
+    func postSystemEvent(_ name: Notification.Name) {
+        let center = environment.systemNotifications()
+        guard center !== NSWorkspace.shared.notificationCenter else { return }
+        center.post(name: name, object: nil)
+    }
+
     // MARK: - Session
 
     private func ensureSystem() throws -> (sink: any ReadAloudOutputSink, nowPlaying: any NowPlayingPublishing) {

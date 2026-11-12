@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import ParolaSpeech
 import Testing
 @testable import Parola
 
@@ -12,6 +14,19 @@ struct ReadAloudEnvironmentTests {
         let environment = ReadAloudEnvironment.make(for: bootstrap)
 
         #expect(environment.mockVoice != nil)
+    }
+
+    @Test("a sandbox reading with real voices still plays into the offline output, with the Now Playing fake and its own sleep notices")
+    func realVoicesStaySilent() throws {
+        let bootstrap = try #require(AppBootstrap.test(from: ["Parola", "--test-mode", "--real-voices"]))
+        #expect(bootstrap.readsWithRealVoices)
+
+        let environment = ReadAloudEnvironment.realVoicesSilently()
+
+        #expect(try environment.sink() is PumpedOfflineSink)
+        #expect(environment.nowPlaying() is RecordingNowPlaying)
+        #expect(environment.systemNotifications() !== NSWorkspace.shared.notificationCenter)
+        #expect(environment.mockVoice == nil)
     }
 
     @Test("a voice change only marks the list stale; the next read re-reads it once")

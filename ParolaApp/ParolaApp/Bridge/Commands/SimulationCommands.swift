@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 extension ParolaAutomationServer {
@@ -59,7 +60,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "simulateSystemSleep",
                 area: .test,
-                summary: "Runs what the Mac's sleep or wake does to the take and to Live Captions, with the slept length given instead of waited for. It never puts the Mac to sleep. Replies {phase, recording}.",
+                summary: "Runs what the Mac's sleep or wake does to the take, to Live Captions and to a reading, with the slept length given instead of waited for. It never puts the Mac to sleep. Replies {phase, recording}.",
                 kind: .mutating,
                 args: [
                     .init(name: "phase", kind: .string(enum: ["sleep", "wake"]), required: true, summary: "sleep pauses the take and stops the captions; wake brings them back"),
@@ -69,7 +70,9 @@ extension ParolaAutomationServer {
                     let phase = try args.string("phase")
                     if phase == "sleep" {
                         ctx.model.systemWillSleep(at: Date())
+                        ctx.model.readAloud.postSystemEvent(NSWorkspace.willSleepNotification)
                     } else {
+                        ctx.model.readAloud.postSystemEvent(NSWorkspace.didWakeNotification)
                         await ctx.model.systemDidWake(asleepFor: try args.optionalDouble("asleepSeconds") ?? 60)
                     }
                     return .object([

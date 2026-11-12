@@ -35,6 +35,8 @@ struct AppBootstrap: @unchecked Sendable {
     let physicalMemory: UInt64?
     /// Test mode only: stands in for the language of the keyboard layout, which a sandbox or a test never reads from the real input source.
     let keyboardLanguage: String?
+    /// Test mode only: Read Aloud renders with the Mac's own voices and the voices in `--models`, into the silent output.
+    let readsWithRealVoices: Bool
 
     init(
         mode: Mode,
@@ -56,7 +58,8 @@ struct AppBootstrap: @unchecked Sendable {
         parolaOnlyLinkTools: Bool = false,
         freeSpace: Int64? = nil,
         physicalMemory: UInt64? = nil,
-        keyboardLanguage: String? = nil
+        keyboardLanguage: String? = nil,
+        readsWithRealVoices: Bool = false
     ) {
         self.mode = mode
         self.library = library
@@ -78,6 +81,7 @@ struct AppBootstrap: @unchecked Sendable {
         self.freeSpace = freeSpace
         self.physicalMemory = physicalMemory
         self.keyboardLanguage = keyboardLanguage
+        self.readsWithRealVoices = readsWithRealVoices
     }
 
     static let normal: AppBootstrap = AppBootstrap(
@@ -112,7 +116,8 @@ struct AppBootstrap: @unchecked Sendable {
             parolaOnlyLinkTools: map["--link-tools"] == "parola-only",
             freeSpace: map["--test-free-space"].flatMap { Int64($0) },
             physicalMemory: map["--test-memory"].flatMap { UInt64($0) },
-            keyboardLanguage: map["--test-keyboard-language"]
+            keyboardLanguage: map["--test-keyboard-language"],
+            readsWithRealVoices: args.contains("--real-voices")
         )
         #else
         return nil

@@ -54,7 +54,25 @@ struct ReadAloudEnvironment {
         if bootstrap.mode == .normal, bootstrap.sideEffects.contains(.readAloudSystem), !underTest {
             return live()
         }
+        if bootstrap.mode == .test, bootstrap.readsWithRealVoices, !underTest {
+            return realVoicesSilently()
+        }
         return silent()
+    }
+
+    /// A sandbox that renders with the Mac's voices and its own models folder's voices, into the offline output and the Now Playing fake.
+    static func realVoicesSilently(clock: any Clock<Duration> = ContinuousClock()) -> ReadAloudEnvironment {
+        var environment = live()
+        let systemNotifications = NotificationCenter()
+        environment.sink = { PumpedOfflineSink(output: try ReadAloudOutput(offline: true, monitor: nil), clock: clock) }
+        environment.nowPlaying = { RecordingNowPlaying() }
+        environment.systemNotifications = { systemNotifications }
+        environment.clock = clock
+        environment.personalVoiceStatus = { .unsupported }
+        environment.requestPersonalVoice = { .unsupported }
+        environment.openURL = { _ in true }
+        environment.activity = .inert
+        return environment
     }
 
     static func live() -> ReadAloudEnvironment {
