@@ -172,6 +172,10 @@ private struct QuickSearchSection: View {
                         palette.select(row.id)
                         palette.activate(.here)
                     }
+                    .accessibilityAction {
+                        palette.select(row.id)
+                        palette.activate(.here)
+                    }
             }
         }
         .accessibilityElement(children: .contain)

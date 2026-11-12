@@ -52,7 +52,7 @@ struct SearchResultsHeader: View {
     }
 
     private var hitsText: String? {
-        guard let hits, recordings > 0, !words.isEmpty else { return nil }
+        guard let hits, hits > 0, recordings > 0, !words.isEmpty else { return nil }
         return hitsAreExact ? String(localized: "\(hits) hits for “\(words)”") : String(localized: "about \(hits) hits for “\(words)”")
     }
 }

@@ -106,18 +106,39 @@ struct DictationsPagePicker: View {
         }
     }
 
+    // Drawn in SwiftUI: with an accessibility client attached, a system segmented control in this header hung the app when the page went away.
     private func picker(_ model: AppModel) -> some View {
-        @Bindable var model = model
-        return Picker("Dictations", selection: $model.dictationsPage) {
-            Text("History").tag(DictationsPage.history)
-            Text("Saved").tag(DictationsPage.saved)
+        HStack(spacing: 1) {
+            segment("History", page: .history, model: model)
+            segment("Saved", page: .saved, model: model)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(DS.Palette.pillFill))
         .fixedSize()
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Dictations")
         .axLeaf("Picker.DictationsPage")
+    }
+
+    private func segment(_ title: LocalizedStringKey, page: DictationsPage, model: AppModel) -> some View {
+        let selected = model.dictationsPage == page
+        return Button { model.dictationsPage = page } label: {
+            Text(title)
+                .font(DS.Font.secondary)
+                .foregroundStyle(selected ? DS.Color.primaryText : DS.Color.secondaryText)
+                .padding(.horizontal, 10)
+                .frame(height: 18)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                            .fill(DS.Palette.page)
+                            .shadow(color: .black.opacity(0.12), radius: 0.5, y: 0.5)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
