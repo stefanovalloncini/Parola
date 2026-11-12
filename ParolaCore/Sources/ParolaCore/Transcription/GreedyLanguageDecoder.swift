@@ -92,13 +92,16 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
 
     private var inner: any TextDecoding
     private let hearing: WindowHearing?
+    /// The language of the window a decode retries part of, kept unless the part is heard clearly in another.
+    private let kept: String?
     /// Hearing reads only the first position of its inputs and writes nothing back, so one set serves every window.
     private var hearingInputs: DecodingInputs?
     private var languageTokens: [(token: Int, code: String)]?
 
-    init(wrapping inner: any TextDecoding, hearing: WindowHearing? = nil) {
+    init(wrapping inner: any TextDecoding, hearing: WindowHearing? = nil, keeping kept: String? = nil) {
         self.inner = inner
         self.hearing = hearing
+        self.kept = kept
     }
 
     var tokenizer: WhisperTokenizer? {
@@ -159,8 +162,9 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
             )
         }
         if case .detections(let windows) = hearing { windows.record(.init(text: "", probabilities: heard)) }
+        let language = kept.map { best.value < LanguageSwitches.switchCertainty ? $0 : best.key } ?? best.key
         return DecodingResult(
-            language: Constants.languageCodes.contains(best.key) ? best.key : Constants.defaultLanguageCode,
+            language: Constants.languageCodes.contains(language) ? language : Constants.defaultLanguageCode,
             languageProbs: heard.mapValues { Float(log($0)) },
             tokens: [], tokenLogProbs: [], text: "", avgLogProb: 0, noSpeechProb: 0, temperature: 0, compressionRatio: 0
         )
@@ -217,9 +221,11 @@ final class GreedyLanguageDecoder: TextDecoding, @unchecked Sendable {
 }
 
 /// A kit whose decodes hear the language greedily, so a run that leaves it to Whisper doesn't draw one per retry, and
-/// hear each window's language while a run asks for it through `windows`.
+/// hear each window's language while a run asks for it through `windows`. A decode that retries part of a window keeps
+/// the window's language through `kept`, since a part heard on its own can come out as any language.
 final class LanguageHearingKit: WhisperKit {
     @TaskLocal static var windows: WindowLanguages?
+    @TaskLocal static var kept: String?
 
     override func setupTranscribeTask(
         currentTimings: TranscriptionTimings,
@@ -234,7 +240,9 @@ final class LanguageHearingKit: WhisperKit {
         super.setupTranscribeTask(
             currentTimings: currentTimings, progress: progress, audioProcessor: audioProcessor, audioEncoder: audioEncoder,
             featureExtractor: featureExtractor, segmentSeeker: segmentSeeker,
-            textDecoder: GreedyLanguageDecoder(wrapping: textDecoder, hearing: Self.windows.map { .pinnedWindows($0) }),
+            textDecoder: GreedyLanguageDecoder(
+                wrapping: textDecoder, hearing: Self.windows.map { .pinnedWindows($0) }, keeping: Self.kept
+            ),
             tokenizer: tokenizer
         )
     }

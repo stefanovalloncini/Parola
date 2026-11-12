@@ -235,15 +235,18 @@ actor WhisperKitTranscriber: Transcriber {
         }
         var raw: [TranscriptionSegment] = []
         for result in outcomes {
-            var segments = result.segments
-            if let timeTokenBegin {
-                segments = try await SkippedOpeningRescue.rescued(
-                    segments, in: samples, options: options, speechFloor: floor, timeTokenBegin: timeTokenBegin, decode: redecode
+            let kept = options.language == nil ? result.language : nil
+            raw += try await LanguageHearingKit.$kept.withValue(kept) {
+                var segments = result.segments
+                if let timeTokenBegin {
+                    segments = try await SkippedOpeningRescue.rescued(
+                        segments, in: samples, options: options, speechFloor: floor, timeTokenBegin: timeTokenBegin, decode: redecode
+                    )
+                }
+                return try await BlankFallbackRescue.rescued(
+                    segments, in: samples, options: options, speechFloor: floor, decode: redecode
                 )
             }
-            raw += try await BlankFallbackRescue.rescued(
-                segments, in: samples, options: options, speechFloor: floor, decode: redecode
-            )
         }
         if let switches {
             raw = try await LanguageSwitches.redecoded(

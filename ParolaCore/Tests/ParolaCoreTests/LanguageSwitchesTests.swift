@@ -295,6 +295,8 @@ private struct LanguageStubTokenizer: WhisperTokenizer {
 /// A decoder whose one step after start-of-transcript gives Italian twice the logit of English, and which would sample
 /// a language at random if asked to.
 private final class LanguageStepDecoder: TextDecoding {
+    /// Against English's 1: 2 hears Italian at 0.73, 1.5 at 0.62.
+    var italianLogit: Float = 2
     var tokenizer: WhisperTokenizer? = LanguageStubTokenizer()
     var isModelMultilingual = true
     var logitsFilters: [any LogitsFiltering]? = []
@@ -309,7 +311,7 @@ private final class LanguageStepDecoder: TextDecoding {
     func predictLogits(_ inputs: any TextDecoderInputType) async throws -> TextDecoderOutputType? {
         let logits = try MLMultiArray(shape: [1, 1, 220], dataType: .float16, initialValue: -10)
         logits[LanguageStubTokenizer.english] = 1
-        logits[LanguageStubTokenizer.italian] = 2
+        logits[LanguageStubTokenizer.italian] = NSNumber(value: italianLogit)
         return TextDecoderMLMultiArrayOutputType(logits: logits)
     }
 
@@ -349,5 +351,22 @@ struct GreedyLanguageDecoderTests {
         #expect(windows.count == 3)
         #expect(abs((windows.first?.probabilities["it"] ?? 0) - 0.731) < 0.01)
         #expect(abs((windows.first?.probabilities["en"] ?? 0) - 0.269) < 0.01)
+    }
+
+    @Test("a decode retrying part of a window keeps the window's language unless it hears another clearly")
+    func retryKeepsTheWindowsLanguage() async throws {
+        let encoded = try MLMultiArray(shape: [1, 2, 1, 3], dataType: .float16, initialValue: 0)
+        let options = DecodingOptions()
+        func heard(italianLogit: Float, keeping kept: String?) async throws -> String {
+            let step = LanguageStepDecoder()
+            step.italianLogit = italianLogit
+            let decoder = GreedyLanguageDecoder(wrapping: step, keeping: kept)
+            let inputs = try decoder.prepareDecoderInputs(withPrompt: [SpecialTokens.stub.startOfTranscriptToken])
+            let sampler = GreedyTokenSampler(temperature: 0, eotToken: SpecialTokens.stub.endToken, decodingOptions: options)
+            return try await decoder.detectLanguage(from: encoded, using: inputs, sampler: sampler, options: options, temperature: 0).language
+        }
+        #expect(try await heard(italianLogit: 1.5, keeping: "en") == "en")
+        #expect(try await heard(italianLogit: 1.5, keeping: nil) == "it")
+        #expect(try await heard(italianLogit: 2, keeping: "en") == "it")
     }
 }
