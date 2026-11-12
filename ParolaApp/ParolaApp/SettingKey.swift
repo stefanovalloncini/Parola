@@ -494,10 +494,13 @@ extension SettingKey {
     /// The keys a backup holds, sorted.
     static let backedUpKeys: [String] = allCases.filter {
         switch $0.descriptor.home {
-        case .pane, .noPane: true
+        case .pane, .noPane: !thisMacOnly.contains($0)
         case .dragSpot, .notBackedUp: false
         }
     }.map(\.rawValue).sorted()
+
+    /// Settings that name this Mac's hardware: a backup restored on another Mac would point at a device it doesn't have.
+    static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID]
 
     /// The keys a pane's Reset leaves alone: the lists people make.
     static let paneResetSurvivors: Set<String> = Set(allCases.filter(\.descriptor.survivesPaneReset).map(\.rawValue))

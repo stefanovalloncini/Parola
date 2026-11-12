@@ -309,7 +309,7 @@ struct SettingsExportServiceTests {
             UserDefaults.standard.removePersistentDomain(forName: dstName)
         }
 
-        let keys = Set(SettingsPaneScope.allCases.flatMap(\.defaultsKeys))
+        let keys = Set(SettingsPaneScope.allCases.flatMap(\.defaultsKeys)).subtracting(SettingKey.thisMacOnly.map(\.rawValue))
         for key in keys {
             src.set("sentinel-\(key)", forKey: key)
         }
@@ -352,6 +352,22 @@ struct SettingsExportServiceTests {
 
         #expect(dst.object(forKey: "notASetting") == nil)
         #expect(dst.string(forKey: "appTheme") == "graphite")
+    }
+
+    @Test("this Mac's microphone stays out of a backup, and one in a file is not applied")
+    func microphoneStaysOnThisMac() {
+        let (src, srcName) = makeSuite()
+        let (dst, dstName) = makeSuite()
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: srcName)
+            UserDefaults.standard.removePersistentDomain(forName: dstName)
+        }
+        src.set("BuiltInMicrophoneDevice", forKey: SettingKey.inputDeviceUID.rawValue)
+        dst.set("USBHeadset", forKey: SettingKey.inputDeviceUID.rawValue)
+
+        #expect(SettingsExportService.exportPayload(defaults: src)[SettingKey.inputDeviceUID.rawValue] == nil)
+        SettingsExportService.apply([SettingKey.inputDeviceUID.rawValue: "BuiltInMicrophoneDevice"], defaults: dst)
+        #expect(dst.string(forKey: SettingKey.inputDeviceUID.rawValue) == "USBHeadset")
     }
 
     @Test("export skips keys with no stored value")

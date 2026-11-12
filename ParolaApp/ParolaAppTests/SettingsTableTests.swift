@@ -71,7 +71,7 @@ struct SettingsTableTests {
     private static let neverExported: Set<String> = [
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
-        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "inputDeviceUID",
     ]
 
     private static let keptOutsideTheTable = [
@@ -203,7 +203,7 @@ struct SettingsTableTests {
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
         #expect(Self.tableKeys.count == 138)
-        #expect(expected.count == 130)
+        #expect(expected.count == 129)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
