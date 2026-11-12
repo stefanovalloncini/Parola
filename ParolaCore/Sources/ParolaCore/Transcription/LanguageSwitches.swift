@@ -1,5 +1,6 @@
 import Foundation
 import NaturalLanguage
+import os
 @preconcurrency import WhisperKit
 
 /// One probe pins a whole file to one language, and Whisper handed the wrong language token translates into it, or
@@ -33,6 +34,19 @@ enum LanguageSwitches {
     static let pauseReach = 1.0
     /// One decode window, so a stretch decoded again keeps its own context.
     static let longestStretch = 28.0
+
+    /// A window a live decode already heard, in the seconds of the audio a check reads.
+    struct HeardWindow: Sendable, Equatable {
+        var start: Double
+        var end: Double
+        var probabilities: [String: Double]
+
+        /// The window's samples, when it lies within `count` of them.
+        func samples(within count: Int, sampleRate: Int) -> Range<Int>? {
+            let lower = Int((start * Double(sampleRate)).rounded()), upper = Int((end * Double(sampleRate)).rounded())
+            return lower >= 0 && upper <= count && lower < upper ? lower..<upper : nil
+        }
+    }
 
     /// `windows` are the languages each decoded window was heard in, for the short turns nothing in the text gives away.
     static func redecoded(
@@ -149,39 +163,49 @@ enum LanguageSwitches {
     /// the start of the next, so a line can be a translation with nothing in its text to show it. When the decode's
     /// window leaves its language in doubt, the lines it is about to print are heard for theirs, and a run heard in
     /// another is decoded again in it. `bounds` are where the lines around them end and start, for the pause reach.
+    /// `windows` are what the decodes since lines last printed heard, so audio one of them already heard isn't again.
     static func heard(
         _ lines: [TranscriptionSegment],
         in samples: [Float],
         decodedAs: String,
         among candidates: Set<String>,
         bounds: (before: Double?, after: Double?) = (nil, nil),
+        windows: [HeardWindow] = [],
         options: DecodingOptions,
         sampleRate: Int = WhisperKit.sampleRate,
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         var heard = Hearing(count: lines.count)
+        let detects = OSAllocatedUnfairLock(initialState: 0)
+        let counted: Detect = { samples in
+            detects.withLock { $0 += 1 }
+            return try await detect(samples)
+        }
         for (index, line) in lines.enumerated() {
             let started = ContinuousClock.now
+            let detectsBefore = detects.withLock { $0 }
             // Heard over the audio it would be decoded again over, so that decode reuses the detect's encoder pass.
             try await heard.hear(
                 line, at: index, in: samples, among: candidates, over: reach(of: index..<index + 1, in: lines, bounds: bounds),
-                sampleRate: sampleRate, detect: detect
+                windows: windows, sampleRate: sampleRate, detect: counted
             )
             StopTrace.ended(.heardLine, since: started, [
                 .audioSeconds: .seconds(Double(line.end - line.start)),
                 .language: .safe(LanguageToken(heard.languages[index] ?? "")), .count: .int(heard.turns[index] == nil ? 1 : 2),
+                .analyzed: .int(detects.withLock { $0 } - detectsBefore),
             ])
         }
         guard heard.switches(from: decodedAs) else { return lines }
         return try await decodedAgain(
             lines, heard: filled(heard.languages, default: decodedAs), turns: heard.turns, decodedAs: decodedAs, in: samples,
-            bounds: bounds, options: options, sampleRate: sampleRate, decode: decode
+            bounds: bounds, windows: windows, options: options, sampleRate: sampleRate, decode: decode
         )
     }
 
     /// Each run of lines heard in another language than `decodedAs`, decoded again in it, and each line holding two
-    /// turns decoded again as two, either side of its turn change; the rest as they came.
+    /// turns decoded again as two, either side of its turn change; the rest as they came. Audio a live decode's window
+    /// held the same speech as is decoded over that window's very samples, so the decode reuses its encoder pass.
     private static func decodedAgain(
         _ segments: [TranscriptionSegment],
         heard: [String],
@@ -189,10 +213,18 @@ enum LanguageSwitches {
         decodedAs: String,
         in samples: [Float],
         bounds: (before: Double?, after: Double?) = (nil, nil),
+        windows: [HeardWindow] = [],
         options: DecodingOptions,
         sampleRate: Int,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
+        func decoded(_ span: Range<Int>, in language: String) async throws -> [TranscriptionSegment]? {
+            let over = sameSpeech(as: span, in: samples, among: windows, sampleRate: sampleRate)?
+                .samples(within: samples.count, sampleRate: sampleRate)
+            return try await Self.decoded(
+                samples, span, over: over, in: language, options: options, sampleRate: sampleRate, decode: decode
+            )
+        }
         var out: [TranscriptionSegment] = []
         for stretch in stretches(of: segments, heard: heard, turns: turns) {
             let lines = Array(segments[stretch.range])
@@ -206,12 +238,8 @@ enum LanguageSwitches {
             if let turn = turns[stretch.range.lowerBound] {
                 defer { StopTrace.ended(.turnDecode, since: started, [.audioSeconds: seconds]) }
                 let change = min(span.upperBound, max(span.lowerBound, Int(turn.at * Double(sampleRate))))
-                let first = try await decoded(
-                    samples, span.lowerBound..<change, in: turn.first, options: options, sampleRate: sampleRate, decode: decode
-                )
-                let second = try await decoded(
-                    samples, change..<span.upperBound, in: turn.second, options: options, sampleRate: sampleRate, decode: decode
-                )
+                let first = try await decoded(span.lowerBound..<change, in: turn.first)
+                let second = try await decoded(change..<span.upperBound, in: turn.second)
                 if let first, let second {
                     out += first + second
                 } else {
@@ -224,23 +252,24 @@ enum LanguageSwitches {
                 continue
             }
             defer { StopTrace.ended(.languageDecode, since: started, [.audioSeconds: seconds, .language: .safe(LanguageToken(stretch.language))]) }
-            out += try await decoded(
-                samples, span, in: stretch.language, options: options, sampleRate: sampleRate, decode: decode
-            ) ?? lines
+            out += try await decoded(span, in: stretch.language) ?? lines
         }
         return out
     }
 
     /// A span decoded in `language`, its lines on the recording's clock; nil when the decode failed or wrote nothing.
+    /// `over` is audio holding the same speech to decode in its place; the lines still end within the span.
     private static func decoded(
         _ samples: [Float],
         _ span: Range<Int>,
+        over: Range<Int>? = nil,
         in language: String,
         options: DecodingOptions,
         sampleRate: Int,
         decode: Decode
     ) async throws -> [TranscriptionSegment]? {
         guard !span.isEmpty else { return nil }
+        let read = over ?? span
         var spoken = options
         spoken.language = language
         spoken.detectLanguage = false
@@ -248,18 +277,18 @@ enum LanguageSwitches {
         spoken.chunkingStrategy = nil
         let again: [TranscriptionSegment]
         do {
-            again = try await decode(Array(samples[span]), spoken)
+            again = try await decode(Array(samples[read]), spoken)
         } catch {
             if error is CancellationError || Task.isCancelled { throw error }
             ParolaLog.error(.engineWhisperKit, "decoding a stretch in its own language failed", [.error: .error(error)])
             return nil
         }
         guard again.contains(where: { !SpokenText.normalized($0.text).isEmpty }) else { return nil }
-        let spanEnd = Float(span.upperBound) / Float(sampleRate)
+        let spanStart = Float(span.lowerBound) / Float(sampleRate), spanEnd = Float(span.upperBound) / Float(sampleRate)
         return again.map {
-            var line = BlankFallbackRescue.shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate)
+            var line = BlankFallbackRescue.shifted($0, bySamples: read.lowerBound, sampleRate: sampleRate)
             line.end = min(line.end, spanEnd)
-            line.start = min(line.start, line.end)
+            line.start = min(max(line.start, spanStart), line.end)
             return line
         }
     }
@@ -297,21 +326,47 @@ enum LanguageSwitches {
         in samples: [Float],
         among candidates: Set<String>,
         certainty: Double,
+        windows: [HeardWindow] = [],
         sampleRate: Int,
         detect: Detect
     ) async throws -> String? {
         guard end - start >= minimumDetectSeconds,
               let span = Self.samples(from: start, to: end, sampleCount: samples.count, sampleRate: sampleRate) else { return nil }
         let probabilities: [String: Double]
-        do {
-            probabilities = try await detect(Array(samples[span]))
-        } catch {
-            if error is CancellationError || Task.isCancelled { throw error }
-            return nil
+        if let window = sameSpeech(as: span, in: samples, among: windows, sampleRate: sampleRate) {
+            probabilities = window.probabilities
+        } else {
+            do {
+                probabilities = try await detect(Array(samples[span]))
+            } catch {
+                if error is CancellationError || Task.isCancelled { throw error }
+                return nil
+            }
         }
         guard let best = candidates.max(by: { (probabilities[$0] ?? 0, $1) < (probabilities[$1] ?? 0, $0) }),
               (probabilities[best] ?? 0) >= certainty else { return nil }
         return best
+    }
+
+    /// The latest window holding the same speech as `span`: what one holds and the other doesn't is as quiet as a pause.
+    static func sameSpeech(
+        as span: Range<Int>, in samples: [Float], among windows: [HeardWindow], sampleRate: Int
+    ) -> HeardWindow? {
+        guard !windows.isEmpty else { return nil }
+        let frame = max(1, Int(TurnChange.frameSeconds * Double(sampleRate)))
+        guard let speech = WhisperChunks.percentile(WhisperChunks.frameLevels(Array(samples[span]), frame: frame), 0.9)
+        else { return nil }
+        func quiet(_ from: Int, _ to: Int) -> Bool {
+            let range = min(from, to)..<max(from, to)
+            guard range.count >= frame else { return true }
+            let levels = WhisperChunks.frameLevels(Array(samples[range]), frame: frame)
+                + WhisperChunks.frameLevels(Array(samples[(range.upperBound - frame)..<range.upperBound]), frame: frame)
+            return levels.allSatisfy { $0 < speech - TurnChange.pauseBelowSpeech }
+        }
+        return windows.last { window in
+            guard let held = window.samples(within: samples.count, sampleRate: sampleRate) else { return false }
+            return quiet(held.lowerBound, span.lowerBound) && quiet(span.upperBound, held.upperBound)
+        }
     }
 
     /// A line too short to hear takes the language of the line before it, or after it at the start.

@@ -328,12 +328,17 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         if let check = decoder.confirming {
             confirming = { lines, context in try await slot.run { try await check(lines, context) } }
         }
+        var hearingAhead: StreamingRealtimeLoop.HearAhead?
+        if let hear = decoder.hearingAhead {
+            hearingAhead = { window, start, printedEnd in _ = try? await slot.run { await hear(window, start, printedEnd) } }
+        }
         return StreamingRealtimeLoop.Decoder(
             options: decoder.options,
             transcribe: { samples, decodeOptions, progress in
                 try await slot.run { try await transcribe(samples, decodeOptions, progress) }
             },
-            confirming: confirming
+            confirming: confirming,
+            hearingAhead: hearingAhead
         )
     }
 
@@ -341,13 +346,14 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         over lease: StreamingModelLease, options: TranscriptionOptions, purpose: StreamingPurpose
     ) throws -> StreamingRealtimeLoop.Decoder {
         switch lease.payload {
-        case .whisper: try whisperDecoder(over: lease, options: options)
+        case .whisper: try whisperDecoder(over: lease, options: options, hearsAhead: purpose == .dictation)
         case .parakeet: try ParakeetStreamingDecoder.over(lease: lease, options: options, clampsToModelWindow: purpose != .dictation)
         }
     }
 
+    /// `hearsAhead` hears turns while the person goes on, for a Stop that waits on the check; captions check as they go.
     static func whisperDecoder(
-        over lease: StreamingModelLease, options: TranscriptionOptions
+        over lease: StreamingModelLease, options: TranscriptionOptions, hearsAhead: Bool = false
     ) throws -> StreamingRealtimeLoop.Decoder {
         let modelName = lease.modelName
         guard case .whisper(let shared) = lease.payload else {
@@ -385,7 +391,8 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             isModelMultilingual: textDecoder.isModelMultilingual
         )
         let encoder = RecentEncodings(wrapping: kit.audioEncoder)
-        nonisolated(unsafe) let transcriber = TranscribeTask(
+        nonisolated(unsafe) let transcriber = WindowNotingTask(
+            noting: heardWindows,
             currentTimings: TranscriptionTimings(),
             progress: Progress(),
             audioEncoder: encoder,
@@ -414,24 +421,41 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             defer { withExtendedLifetime(lease) {} }
             return try await Self.withLiveComputePolicy { try await detect(samples) }
         }
+        let hearingAhead: StreamingRealtimeLoop.HearAhead = { window, start, printedEnd in
+            let rate = Double(WhisperKit.sampleRate)
+            guard let from = heardSinceConfirm.withLock({ $0.hearingAhead(from: max(start, printedEnd)) }),
+                  let turn = TurnChange.finishedTurn(in: window, from: Int(((from - start) * rate).rounded())),
+                  let probabilities = try? await heardDetect(Array(window[turn])), !probabilities.isEmpty else { return }
+            let inTake = start + Double(turn.lowerBound) / rate...start + Double(turn.upperBound) / rate
+            heardSinceConfirm.withLock { $0.heardAhead(WindowLanguages.Heard(text: "", probabilities: probabilities, inTake: inTake)) }
+        }
         return StreamingRealtimeLoop.Decoder(
             options: decoding,
             transcribe: { samples, decodeOptions, progress in
                 _ = heardWindows.drain()
                 let result = try await rescuing(samples, decodeOptions, progress)
                 let text = result.segments.map(\.text).joined()
-                let windows = heardWindows.drain().map { WindowLanguages.Heard(text: text, probabilities: $0.probabilities) }
+                let windows = heardWindows.drain().map { window in
+                    var window = window
+                    window.text = text
+                    return window
+                }
                 heardSinceConfirm.withLock { $0.decoded(result.language, text: text, windows: windows) }
                 return result
             },
             confirming: { lines, context in
-                guard let candidates = heardSinceConfirm.withLock({ $0.confirming(as: context.language) }) else { return lines }
+                let printedEnd = Double(lines.map(\.end).max() ?? 0)
+                let (candidates, windows) = heardSinceConfirm.withLock {
+                    ($0.confirming(as: context.language), $0.printing(through: printedEnd))
+                }
+                guard let candidates else { return lines }
                 return try await Self.heard(
-                    lines, in: context, among: candidates, options: heardOptions, detect: heardDetect
+                    lines, in: context, among: candidates, windows: windows, options: heardOptions, detect: heardDetect
                 ) { samples, options in
                     try await rescuing(samples, options, { _ in nil }).segments
                 }
-            }
+            },
+            hearingAhead: hearsAhead ? hearingAhead : nil
         )
     }
 
@@ -441,6 +465,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     struct HeardDecodes: Sendable {
         private var windows: [WindowLanguages.Heard] = []
         private var languages: Set<String> = []
+        /// Every window the decodes since lines last printed heard, with where it was in the take.
+        private var placed: [WindowLanguages.Heard] = []
+        private var lastLanguage: String?
+        /// Where in the take the turns heard ahead end.
+        private var heardAheadTo = -Double.infinity
         /// A decode can come out in a language nobody speaks over noise; only these are heard for.
         private let speaks: Set<String>
 
@@ -452,6 +481,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         /// dictation's first second came out empty and English, and the Stop then heard every line for nothing.
         mutating func decoded(_ language: String, text: String, windows: [WindowLanguages.Heard]) {
             self.windows = windows
+            lastLanguage = language
+            for window in windows where window.inTake != nil && !placed.contains(where: { $0.inTake == window.inTake }) {
+                placed.append(window)
+            }
+            placed = Array(placed.suffix(Self.placedKept))
             guard text.split(whereSeparator: \.isWhitespace).count >= LanguageSwitches.minimumWindowWords else { return }
             languages.insert(language)
         }
@@ -464,6 +498,30 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             if !others.isEmpty { candidates.formUnion(others.union([language])) }
             return candidates.count > 1 ? candidates : nil
         }
+
+        /// The windows heard since lines last printed, for the lines about to print, which end at `end`; only those
+        /// wholly after them are kept.
+        mutating func printing(through end: Double) -> [WindowLanguages.Heard] {
+            defer { placed.removeAll { ($0.inTake?.lowerBound ?? end) < end } }
+            return placed
+        }
+
+        /// Where to hear a finished turn from, while the decodes since lines last printed leave their language in doubt;
+        /// nil when nothing does. In a take in one language this costs nothing.
+        func hearingAhead(from start: Double) -> Double? {
+            guard let lastLanguage else { return nil }
+            var inDoubt = LanguageSwitches.doubtful(windows, decodedAs: lastLanguage, speaks: speaks) != nil
+            inDoubt = inDoubt || !languages.intersection(speaks).subtracting([lastLanguage]).isEmpty
+            return inDoubt ? max(start, heardAheadTo) : nil
+        }
+
+        mutating func heardAhead(_ turn: WindowLanguages.Heard) {
+            placed.append(turn)
+            placed = Array(placed.suffix(Self.placedKept))
+            heardAheadTo = max(heardAheadTo, turn.inTake?.upperBound ?? heardAheadTo)
+        }
+
+        private static let placedKept = 32
     }
 
     /// A decode's lines heard for their language over its window; the window's seconds are the take's.
@@ -471,11 +529,19 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         _ lines: [TranscriptionSegment],
         in context: StreamingRealtimeLoop.ConfirmContext,
         among candidates: Set<String>,
+        windows: [WindowLanguages.Heard] = [],
         options: DecodingOptions,
         detect: LanguageSwitches.Detect,
         decode: @escaping LanguageSwitches.Decode
     ) async throws -> [TranscriptionSegment] {
         let offset = Float(context.windowStart)
+        let heardWindows = windows.compactMap { window in
+            window.inTake.map {
+                LanguageSwitches.HeardWindow(
+                    start: $0.lowerBound - context.windowStart, end: $0.upperBound - context.windowStart, probabilities: window.probabilities
+                )
+            }
+        }
         func moved(_ line: TranscriptionSegment, by seconds: Float) -> TranscriptionSegment {
             var line = line
             line.start += seconds
@@ -491,7 +557,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let heard = try await LanguageSwitches.heard(
             lines.map { moved($0, by: -offset) }, in: context.window, decodedAs: context.language, among: candidates,
             bounds: (context.before.map { $0 - context.windowStart }, context.after.map { $0 - context.windowStart }),
-            options: options, detect: detect, decode: decode
+            windows: heardWindows, options: options, detect: detect, decode: decode
         )
         return heard.map { moved($0, by: offset) }
     }

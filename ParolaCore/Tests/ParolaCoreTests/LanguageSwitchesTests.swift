@@ -223,6 +223,23 @@ struct LiveLanguageSwitchesTests {
         #expect(heard.confirming(as: "en") == nil)
     }
 
+    @Test("windows go with the next lines that print; a turn heard ahead of them, only in doubt, stays for the lines after")
+    func heardWindowsGoWithTheNextPrint() {
+        let placed = WindowLanguages.Heard(text: " Let me check the numbers first.", probabilities: ["en": 0.95], inTake: 0...3.4)
+        let unplaced = WindowLanguages.Heard(text: placed.text, probabilities: ["en": 0.95])
+        var heard = StreamingTranscriptionSession.HeardDecodes(speaks: ["en", "it"])
+        heard.decoded("en", text: placed.text, windows: [placed, placed, unplaced])
+        #expect(heard.hearingAhead(from: 0) == nil)
+        heard.decoded("it", text: " Poi controllo i numeri del mese.", windows: [])
+        #expect(heard.hearingAhead(from: 0) == 0)
+        let ahead = WindowLanguages.Heard(text: "", probabilities: ["it": 0.9], inTake: 3.1...6.2)
+        heard.heardAhead(ahead)
+        #expect(heard.hearingAhead(from: 0) == 6.2)
+        #expect(heard.printing(through: 3) == [placed, ahead])
+        #expect(heard.printing(through: 6.5) == [ahead])
+        #expect(heard.printing(through: 6.5).isEmpty)
+    }
+
     @Test("a decode that came out as a word or two puts nothing in doubt")
     func nearlyEmptyDecodeCountsForNothing() {
         // it-short dictated and stopped at once: the first second came out empty and English, then every decode was a

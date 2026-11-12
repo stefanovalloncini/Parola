@@ -57,6 +57,36 @@ enum TurnChange {
     }
 }
 
+extension TurnChange {
+    /// The samples from `start` to the middle of the first pause after a detect's worth of speech, once speech goes on
+    /// past it: a turn the person finished, whatever follows. Nil while there is none.
+    static func finishedTurn(in samples: [Float], from start: Int, sampleRate: Int = WhisperKit.sampleRate) -> Range<Int>? {
+        let frame = max(1, Int(frameSeconds * Double(sampleRate)))
+        let lower = max(0, start)
+        guard samples.count - lower >= 3 * frame else { return nil }
+        let levels = WhisperChunks.frameLevels(Array(samples[lower...]), frame: frame)
+        guard let speech = WhisperChunks.percentile(levels, 0.9) else { return nil }
+        let quiet = levels.map { $0 < speech - pauseBelowSpeech }
+        let edge = Int((LanguageSwitches.minimumDetectSeconds / frameSeconds).rounded(.up))
+        let shortest = Int((minimumPauseSeconds / frameSeconds).rounded(.up))
+        var spoken = 0
+        var index = 0
+        while index < quiet.count {
+            guard quiet[index] else {
+                spoken += 1
+                index += 1
+                continue
+            }
+            let end = quiet[index...].firstIndex(of: false) ?? quiet.count
+            if end - index >= shortest, spoken >= edge, end < quiet.count {
+                return lower..<lower + (index + end) * frame / 2
+            }
+            index = end
+        }
+        return nil
+    }
+}
+
 extension LanguageSwitches {
     /// A line holding two turns: `first` up to `at`, `second` after it.
     struct Turns: Equatable, Sendable {
@@ -87,6 +117,7 @@ extension LanguageSwitches {
             in samples: [Float],
             among candidates: Set<String>,
             over reach: (start: Double, end: Double)? = nil,
+            windows: [HeardWindow] = [],
             certainty: Double = LanguageSwitches.switchCertainty,
             sampleRate: Int,
             detect: Detect
@@ -96,7 +127,8 @@ extension LanguageSwitches {
             let from = min(start, reach?.start ?? start), to = max(end, reach?.end ?? end)
             func heard(from start: Double, to end: Double) async throws -> String? {
                 try await LanguageSwitches.language(
-                    from: start, to: end, in: samples, among: candidates, certainty: certainty, sampleRate: sampleRate, detect: detect
+                    from: start, to: end, in: samples, among: candidates, certainty: certainty, windows: windows,
+                    sampleRate: sampleRate, detect: detect
                 )
             }
             guard let change = TurnChange.at(in: samples, from: start, to: end, sampleRate: sampleRate) else {

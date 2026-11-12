@@ -131,6 +131,56 @@ struct TurnChangeTests {
         #expect(decodedAudio == heardAudio)
     }
 
+    /// dict-mix-en-it-en at the Stop: a decode at 23.4 s had heard the first line whole, and the Stop heard it again.
+    @Test("a line a decode's window already heard whole isn't heard again; a line that grew past its window is")
+    func windowsHeardWholeAreNotHeardAgain() async throws {
+        let audio = speech(seconds: 10, pauses: [0..<0.5, 3..<4, 7..<10])
+        let lines = [
+            TranscriptionSegment(start: 20.5, end: 23, text: " Let me check the numbers first."),
+            TranscriptionSegment(start: 24, end: 27, text: italianLine.text),
+        ]
+        let context = StreamingRealtimeLoop.ConfirmContext(window: audio, windowStart: 20, language: "it", before: nil, after: nil)
+        func heard(_ windows: [WindowLanguages.Heard]) async throws -> (out: [String], detections: Int) {
+            let engine = TurnsEngine(english: [0..<3.5])
+            let out = try await StreamingTranscriptionSession.heard(
+                lines, in: context, among: ["it", "en"], windows: windows, options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out.map(\.text), await engine.detections.count)
+        }
+        let english = ["en": 0.9, "it": 0.05]
+        let whole = try await heard([WindowLanguages.Heard(text: "", probabilities: english, inTake: 20...23.4)])
+        #expect(whole.detections == 1)
+        #expect(whole.out == [" Let's move on to the next point.", italianLine.text])
+        let cut = WindowLanguages.Heard(text: "", probabilities: english, inTake: 20...22.2)
+        let intoNext = WindowLanguages.Heard(text: "", probabilities: english, inTake: 20...24.6)
+        #expect(try await heard([cut, intoNext]).detections == 2)
+    }
+
+    /// The turn is decoded again over the window's own audio, whose encoder pass the live decode already made.
+    @Test("a window that ended in a line's pause stands for the turn before it, and its audio is what is decoded again")
+    func windowEndingInThePauseHearsTheFirstTurn() async throws {
+        let engine = TurnsEngine(english: [0..<80.5])
+        let decoded = AudioLog()
+        let firstTurn = LanguageSwitches.HeardWindow(start: 75.5, end: 80.5, probabilities: ["en": 0.9, "it": 0.08])
+        let out = try await LanguageSwitches.heard(
+            [italianLine], in: shortTurn, decodedAs: "it", among: ["it", "en"], bounds: (75, nil), windows: [firstTurn],
+            options: options, detect: { await engine.detect($0) },
+            decode: { await decoded.add($0); return await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == [" Let's move on to the next point.", italianLine.text])
+        #expect(await engine.detections.count == 1)
+        #expect(await decoded.audio.first == Array(shortTurn[Int(75.5 * Double(rate))..<Int(80.5 * Double(rate))]))
+        #expect(out[0].start >= 75.5 && out[0].end <= out[1].start)
+    }
+
+    @Test("a turn is heard ahead once speech goes on past its pause, and not before")
+    func finishedTurnNeedsSpeechAfterItsPause() {
+        let turn = TurnChange.finishedTurn(in: speech(seconds: 7, pauses: [0..<0.5, 2.9..<3.25]), from: 0)
+        #expect(turn.map { $0.lowerBound == 0 && abs(Double($0.upperBound) / Double(rate) - 3.05) < 0.06 } == true)
+        #expect(TurnChange.finishedTurn(in: speech(seconds: 7, pauses: [0..<0.5, 2.9..<7]), from: 0) == nil)
+    }
+
     @Test("a turn changes only at a clear pause with a second of speech either side")
     func turnChangeNeedsAClearPause() {
         let clear = speech(seconds: 28, pauses: [0..<20.5, 23..<23.6])

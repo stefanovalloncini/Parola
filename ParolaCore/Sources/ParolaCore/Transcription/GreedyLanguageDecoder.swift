@@ -9,24 +9,67 @@ final class WindowLanguages: Sendable {
         var text: String
         /// Whisper's language probabilities for the window, the likeliest few.
         var probabilities: [String: Double]
+        /// Where in the take the window's audio was, for a window a live decode read.
+        var inTake: ClosedRange<Double>?
 
         var language: String? { probabilities.max { $0.value < $1.value }?.key }
     }
 
-    private let heard = OSAllocatedUnfairLock(initialState: [Heard]())
-
-    func record(_ window: Heard) {
-        heard.withLock { $0.append(window) }
+    private struct State {
+        var heard: [Heard] = []
+        var window: ClosedRange<Double>?
     }
 
-    var all: [Heard] { heard.withLock { $0 } }
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    /// The window the decode reads next, in the take's seconds; what is heard until the next one was heard over it.
+    func entered(_ window: ClosedRange<Double>?) {
+        state.withLock { $0.window = window }
+    }
+
+    func record(_ window: Heard) {
+        state.withLock { state in
+            var window = window
+            window.inTake = window.inTake ?? state.window
+            state.heard.append(window)
+        }
+    }
+
+    var all: [Heard] { state.withLock { $0.heard } }
 
     /// What was heard since the last call.
     func drain() -> [Heard] {
-        heard.withLock { heard in
-            defer { heard.removeAll() }
-            return heard
+        state.withLock { state in
+            defer { state = State() }
+            return state.heard
         }
+    }
+}
+
+/// Tells the windows it decodes to `windows` as it reaches them, so a language heard over one is kept with where it was.
+final class WindowNotingTask: TranscribeTask {
+    private let windows: WindowLanguages
+
+    init(
+        noting windows: WindowLanguages,
+        currentTimings: TranscriptionTimings,
+        progress: Progress,
+        audioEncoder: any AudioEncoding,
+        featureExtractor: any FeatureExtracting,
+        segmentSeeker: any SegmentSeeking,
+        textDecoder: any TextDecoding,
+        tokenizer: any WhisperTokenizer
+    ) {
+        self.windows = windows
+        super.init(
+            currentTimings: currentTimings, progress: progress, audioEncoder: audioEncoder, featureExtractor: featureExtractor,
+            segmentSeeker: segmentSeeker, textDecoder: textDecoder, tokenizer: tokenizer
+        )
+    }
+
+    override func windowPreprocess(for paddedAudio: any AudioProcessorOutputType, seek: Int, segmentSize: Int) async {
+        let rate = Double(WhisperKit.sampleRate)
+        windows.entered(StreamingRealtimeLoop.decodedFrom.map { $0 + Double(seek) / rate...$0 + Double(seek + segmentSize) / rate })
     }
 }
 

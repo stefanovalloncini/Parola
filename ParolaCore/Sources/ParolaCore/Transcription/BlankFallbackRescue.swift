@@ -100,7 +100,10 @@ enum BlankFallbackRescue {
             result.segments = try await rescued(result.segments, in: samples, options: options) { window, greedy in
                 let started = ContinuousClock.now
                 defer { StopTrace.ended(.rescueDecode, since: started, [.audioSeconds: .seconds(Double(window.count) / Double(WhisperKit.sampleRate))]) }
-                return try await transcribe(window, greedy, progress).segments
+                // A slice of the decode's audio, so the windows it reads aren't where the take's are.
+                return try await StreamingRealtimeLoop.$decodedFrom.withValue(nil) {
+                    try await transcribe(window, greedy, progress).segments
+                }
             }
             return result
         }

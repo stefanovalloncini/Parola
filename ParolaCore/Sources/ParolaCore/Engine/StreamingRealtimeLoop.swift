@@ -54,15 +54,25 @@ actor StreamingRealtimeLoop {
         var after: Double?
     }
 
+    /// Audio heard before a decode, past the printed lines: the window, where it starts and where those lines end, in
+    /// the take's seconds.
+    typealias HearAhead = @Sendable (_ window: [Float], _ windowStart: Double, _ printedEnd: Double) async -> Void
+
     struct Decoder: Sendable {
         var options: DecodingOptions
         var transcribe: Transcribe
         var confirming: Confirming?
+        /// Lets the check hear what the person finished saying while they go on, so the Stop doesn't have to.
+        var hearingAhead: HearAhead?
 
-        init(options: DecodingOptions, transcribe: @escaping Transcribe, confirming: Confirming? = nil) {
+        init(
+            options: DecodingOptions, transcribe: @escaping Transcribe, confirming: Confirming? = nil,
+            hearingAhead: HearAhead? = nil
+        ) {
             self.options = options
             self.transcribe = transcribe
             self.confirming = confirming
+            self.hearingAhead = hearingAhead
         }
     }
 
@@ -151,6 +161,9 @@ actor StreamingRealtimeLoop {
         var limit: PendingLimit?
         var dropped = 0
     }
+
+    /// Where in the take the audio handed to the running decode starts, in seconds.
+    @TaskLocal static var decodedFrom: Double?
 
     // Trimming old entries is safe: VAD only reads a recent suffix (baseline over the last 20, voice check over the new-audio span).
     private static let maxEnergyEntries = 4096
@@ -679,6 +692,11 @@ actor StreamingRealtimeLoop {
             markWaitingForSpeech()
             return try await deps.tick()
         }
+        if let hearingAhead = decoder.hearingAhead {
+            await hearingAhead(window, Double(windowStartSample) / Double(config.sampleRate), retainedFloorSeconds)
+            // A stop during it leaves the new audio to the flush, which decodes it with the tail.
+            if stopRequested { return }
+        }
         let previousTotal = lastTranscribedTotal
         lastTranscribedTotal = totalSamples
         do {
@@ -751,19 +769,21 @@ actor StreamingRealtimeLoop {
         let decodeStarted = ContinuousClock.now
         decoding = true
         defer { decoding = false }
-        let result = try await decoder.transcribe(decoded, options) { [options] progress in
-            if yieldsToFinalFlush, self.stopInterruptsDecode() {
-                stopSignal.withLock { $0.interruptedDecode = true }
-                return false
+        let result = try await Self.$decodedFrom.withValue(offsetSeconds) {
+            try await decoder.transcribe(decoded, options) { [options] progress in
+                if yieldsToFinalFlush, self.stopInterruptsDecode() {
+                    stopSignal.withLock { $0.interruptedDecode = true }
+                    return false
+                }
+                if emitProgressPartials {
+                    onPartial(progress.text.trimmingCharacters(in: .whitespaces))
+                }
+                return Self.shouldStopEarly(
+                    progress: progress,
+                    options: options,
+                    compressionCheckWindow: compressionCheckWindow
+                )
             }
-            if emitProgressPartials {
-                onPartial(progress.text.trimmingCharacters(in: .whitespaces))
-            }
-            return Self.shouldStopEarly(
-                progress: progress,
-                options: options,
-                compressionCheckWindow: compressionCheckWindow
-            )
         }
         if yieldsToFinalFlush, stopSignal.withLock({ $0.interruptedDecode }) {
             return true
