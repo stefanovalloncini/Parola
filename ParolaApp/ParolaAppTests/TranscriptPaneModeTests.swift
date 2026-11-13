@@ -74,4 +74,23 @@ struct TranscriptPaneModeTests {
         model.setTranscriptPaneMode(.chat)
         #expect(model.transcriptPaneMode == .transcript, "AI is off, so chat is refused the same way for every caller")
     }
+
+    @Test("a layout leaving for Summary or Chat keeps its rows for the switch back, once, and only for the same rows")
+    func rowsKeptForTheSwitchBack() {
+        let model = makeModel()
+        model.transcript = makeTranscript()
+        let host = TranscriptHost.main(model)
+        #expect(host.rowsKeptForPaneSwitch == nil)
+
+        model.transcriptPaneMode = .summary
+        host.rowsKeptForPaneSwitch?.keep(["kept"], for: 1)
+        #expect(host.keptRows?.take([String].self, for: 2) == nil)
+        #expect(host.keptRows?.take([String].self, for: 1) == nil)
+
+        model.transcriptPaneMode = .chat
+        host.rowsKeptForPaneSwitch?.keep(["kept"], for: 1)
+        model.transcriptPaneMode = .transcript
+        #expect(host.keptRows?.take([String].self, for: 1) == ["kept"])
+        #expect(host.keptRows?.take([String].self, for: 1) == nil)
+    }
 }

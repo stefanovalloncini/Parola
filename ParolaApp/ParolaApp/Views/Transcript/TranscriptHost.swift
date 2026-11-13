@@ -160,6 +160,33 @@ enum TranscriptHost {
     func readingScrolledByUser() {
         if case .main(let model) = self { model.readingScrolledByUser() }
     }
+
+    /// Where a layout leaving for the Summary or Chat pane keeps its rows; nil while it leaves for anything else.
+    var rowsKeptForPaneSwitch: KeptTranscriptRows? {
+        guard case .main(let model) = self, model.transcriptPaneMode != .transcript else { return nil }
+        return model.keptTranscriptRows
+    }
+
+    var keptRows: KeptTranscriptRows? {
+        if case .main(let model) = self { model.keptTranscriptRows } else { nil }
+    }
+}
+
+/// A long transcript builds its rows off the main actor; kept across Summary or Chat, the switch back draws them at once.
+@MainActor
+final class KeptTranscriptRows {
+    private var kept: (matches: (Any) -> Bool, rows: Any)?
+
+    func keep<Key: Equatable, Rows>(_ rows: Rows, for key: Key) {
+        kept = ({ ($0 as? Key) == key }, rows)
+    }
+
+    /// The rows kept for `key`, once.
+    func take<Key: Equatable, Rows>(_: Rows.Type, for key: Key) -> Rows? {
+        defer { kept = nil }
+        guard let kept, kept.matches(key) else { return nil }
+        return kept.rows as? Rows
+    }
 }
 
 /// The wait both layouts make for the row or chunk a search result named: it exists only once the derive or the build lands.

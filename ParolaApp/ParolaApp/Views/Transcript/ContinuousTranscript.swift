@@ -105,6 +105,21 @@ struct ContinuousChunks: View {
         let inTranslation: Bool
     }
 
+    /// What the chunks on screen were built from, so chunks kept across a pane switch come back only for the same text.
+    private struct ChunksSource: Equatable {
+        let entryID: LibraryEntry.ID?
+        let signature: Int
+        let themeRevision: Int
+    }
+
+    private struct KeptChunks {
+        let chunks: [Chunk]
+        let chunkIndexBySegment: [TranscriptSegment.ID: Int]
+        let highlightedSegmentID: TranscriptSegment.ID?
+        let nowChunkID: Chunk.ID?
+        let paintedReading: [PaintedReading]
+    }
+
     let host: TranscriptHost
     let scrollProxy: ScrollViewProxy
     /// The width of each column when a translation sits beside its original; nil stacks the pair.
@@ -127,6 +142,7 @@ struct ContinuousChunks: View {
     @State private var hasLanded = false
     @State private var revealAwaitingChunk: TranscriptSegment.ID?
     @State private var gate = BuildGate()
+    @State private var builtFrom: ChunksSource?
     @State private var buildTask: Task<Void, Never>?
     @State private var assigningChunkID: Chunk.ID?
     @State private var renamingSpeaker: String?
@@ -154,6 +170,15 @@ struct ContinuousChunks: View {
         })
         .onAppear { rebuildChunks() }
         .onDisappear {
+            if let builtFrom {
+                host.rowsKeptForPaneSwitch?.keep(
+                    KeptChunks(
+                        chunks: chunks, chunkIndexBySegment: chunkIndexBySegment, highlightedSegmentID: highlightedSegmentID,
+                        nowChunkID: nowChunkID, paintedReading: paintedReading
+                    ),
+                    for: builtFrom
+                )
+            }
             let top = chunks.first { visible.ids.contains($0.id) }
             host.playback.noteLayoutAnchor(top.flatMap { $0.id > 0 ? $0.firstSegmentID : nil }, in: host.entryID)
         }
@@ -307,6 +332,7 @@ struct ContinuousChunks: View {
         guard let transcript = host.transcript else {
             buildTask?.cancel()
             gate.reset()
+            builtFrom = nil
             nowChunkID = nil
             chunks = []
             chunkIndexBySegment = [:]
@@ -327,6 +353,11 @@ struct ContinuousChunks: View {
             segments: segments, useSpeakerColor: showsNames, favoritesOnly: favoritesOnly,
             favorites: favorites, translations: translations
         )
+        let source = ChunksSource(entryID: host.entryID, signature: signature, themeRevision: model.themeRevision)
+        if !force, let kept = host.keptRows?.take(KeptChunks.self, for: source) {
+            restore(kept, from: source)
+            return
+        }
         guard force || gate.needsRebuild(for: signature) else { return }
         buildTask?.cancel()
         // DS's resolved palette is main-actor storage; read it here so the detached build never touches it.
@@ -340,7 +371,7 @@ struct ContinuousChunks: View {
                     favoriteColor: accent, favorites: favorites, translations: translations,
                     translationColor: secondaryText
                 ),
-                signature: signature
+                source: source
             )
         } else {
             buildTask = Task {
@@ -353,7 +384,7 @@ struct ContinuousChunks: View {
                     translations: translations,
                     translationColor: secondaryText,
                     signature: signature,
-                    apply: apply
+                    apply: { built, _ in apply(built, source: source) }
                 )
             }
         }
@@ -382,12 +413,28 @@ struct ContinuousChunks: View {
         apply(built, signature)
     }
 
-    private func apply(_ built: [Chunk], signature: Int) {
+    private func apply(_ built: [Chunk], source: ChunksSource) {
         chunks = built
         chunkIndexBySegment = Self.chunkIndexBySegment(for: built)
         highlightedSegmentID = nil
         paintedReading = []
-        gate.applied(signature)
+        gate.applied(source.signature)
+        builtFrom = source
+        applyHighlight()
+        applyReadingHighlight()
+        landOnCurrentSegment()
+    }
+
+    /// The highlights come back as they were painted, then move to where the playhead and the reading are now.
+    private func restore(_ kept: KeptChunks, from source: ChunksSource) {
+        buildTask?.cancel()
+        chunks = kept.chunks
+        chunkIndexBySegment = kept.chunkIndexBySegment
+        highlightedSegmentID = kept.highlightedSegmentID
+        nowChunkID = kept.nowChunkID
+        paintedReading = kept.paintedReading
+        gate.applied(source.signature)
+        builtFrom = source
         applyHighlight()
         applyReadingHighlight()
         landOnCurrentSegment()

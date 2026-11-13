@@ -243,6 +243,7 @@ final class AppModel {
     var editingSegmentNote: SegmentNoteTarget?
     @ObservationIgnored let playback = TranscriptPlayback()
     @ObservationIgnored let find: TranscriptFinder
+    @ObservationIgnored let keptTranscriptRows = KeptTranscriptRows()
 
     var liveSegments: [TranscriptSegment] = []
     @ObservationIgnored var liveLineTidier = LiveLineTidier(language: nil)

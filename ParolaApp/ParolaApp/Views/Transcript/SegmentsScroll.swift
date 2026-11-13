@@ -8,6 +8,15 @@ struct SegmentsScroll: View {
         var visible: [TranscriptSegment] = []
     }
 
+    /// What a derive was made from, so rows kept across a pane switch come back only for the same rows.
+    private struct DerivedSource: Equatable {
+        let entryID: LibraryEntry.ID?
+        let segments: [TranscriptSegment]
+        let speakerFilter: String?
+        let favoritesOnly: Bool
+        let favorites: Set<Int>
+    }
+
     private struct DerivedKey: Equatable {
         let transcriptVersion: Int
         let entryID: LibraryEntry.ID?
@@ -30,6 +39,7 @@ struct SegmentsScroll: View {
     @Environment(\.transcriptTextStep) private var textStep
     @State private var hoveredSpeaker: String?
     @State private var derived = Derived()
+    @State private var derivedSource: DerivedSource?
     @State private var qcByID: [Int: [SubtitleQC.Issue]] = [:]
     @State private var deriveTask: Task<Void, Never>?
     @State private var qcTask: Task<Void, Never>?
@@ -168,6 +178,7 @@ struct SegmentsScroll: View {
             .onChange(of: qcKey, initial: true) { _, key in recomputeQC(for: key) }
             .onChange(of: showsFocusRing ? focusedRow : nil) { _, id in host.playback.keyFocusedSegmentID = id }
             .onDisappear {
+                if let derivedSource { host.rowsKeptForPaneSwitch?.keep(derived, for: derivedSource) }
                 deriveTask?.cancel()
                 qcTask?.cancel()
                 host.playback.keyFocusedSegmentID = nil
@@ -266,13 +277,23 @@ struct SegmentsScroll: View {
         deriveTask?.cancel()
         guard let segments = host.transcript?.segments else {
             derived = Derived()
+            derivedSource = nil
             return
         }
         let speakerFilter = key.speakerFilter
         let favorites = key.favorites
         let favoritesOnly = key.favoritesOnly
+        let source = DerivedSource(
+            entryID: key.entryID, segments: segments, speakerFilter: speakerFilter, favoritesOnly: favoritesOnly, favorites: favorites
+        )
+        if let kept = host.keptRows?.take(Derived.self, for: source) {
+            derived = kept
+            derivedSource = source
+            return
+        }
         guard segments.count > TranscriptDerive.synchronousCap else {
             derived = Self.derive(segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
+            derivedSource = source
             return
         }
         deriveTask = Task {
@@ -281,6 +302,7 @@ struct SegmentsScroll: View {
             }.value
             guard !Task.isCancelled else { return }
             derived = computed
+            derivedSource = source
         }
     }
 
