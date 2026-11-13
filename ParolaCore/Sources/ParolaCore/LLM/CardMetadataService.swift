@@ -43,6 +43,19 @@ public struct CardMetadata: Sendable, Equatable {
         }
     }
 
+    /// Whether a field reads as the model apologising instead of answering.
+    static func looksLikeRefusal(_ text: String) -> Bool {
+        let opening = text.lowercased()
+            .replacingOccurrences(of: "’", with: "'")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”«» "))
+        return refusalOpenings.contains { opening.hasPrefix($0) }
+    }
+
+    private static let refusalOpenings = [
+        "i'm sorry", "i am sorry", "i apologize", "i can't", "i cannot", "i'm unable", "i am unable", "i won't", "as an ai",
+        "mi dispiace", "spiacente", "non posso", "non sono in grado",
+    ]
+
     /// The non-empty lines of `raw` once code fences, braces and backticks are gone.
     static func plainLines(_ raw: String) -> [String] {
         let withoutFences = raw.replacingOccurrences(of: "```[A-Za-z]*", with: "", options: .regularExpression)
@@ -100,33 +113,40 @@ public enum CardMetadataService {
             let model = try await makeModel(textInstructions(prompts, avoiding: avoiding))
             return parse(try await model.respond(to: excerpt))
         }
-        let asText: @Sendable () async throws -> CardMetadata = {
-            let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
-            return parse(try await model.respond(to: excerpt))
-        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *),
            !(await LanguageModelFactory.onDeviceIsMocked()) {
             return try await answer(
                 structured: { try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding) },
-                orAsText: asText
+                asJSON: { try await respondAsJSON(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding) }
             )
         }
         #endif
-        return try await asText()
+        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
+        return parse(try await model.respond(to: excerpt))
     }
 
-    /// The on-device model refuses a structured answer for some talks about attacks and exploits, and writes the same two lines as text.
+    /// The on-device model refuses a structured card for some talks about attacks, yet writes it as JSON; that counts only if it parses and doesn't apologise.
     static func answer(
         structured: @Sendable () async throws -> CardMetadata,
-        orAsText asText: @Sendable () async throws -> CardMetadata
+        asJSON: @Sendable () async throws -> String
     ) async throws -> CardMetadata {
         do {
             return try await structured()
         } catch where LanguageModelFactory.isDeclined(error) {
-            ParolaLog.notice(.ai, "card metadata declined as a structured answer, asking for text", [.error: .error(error)])
-            return try await asText()
+            try Task.checkCancellation()
+            ParolaLog.notice(.ai, "card metadata declined as a structured answer, asking for JSON", [.error: .error(error)])
+            guard let card = jsonCard(in: try await asJSON()) else { throw error }
+            return card
         }
+    }
+
+    static func jsonCard(in reply: String) -> CardMetadata? {
+        guard let fields = jsonFields(in: reply), let title = fields["title"], let summary = fields["summary"],
+              !CardMetadata.looksLikeRefusal(title), !CardMetadata.looksLikeRefusal(summary)
+        else { return nil }
+        let card = CardMetadata(title: CardMetadata.sanitizedTitle(title), summary: CardMetadata.sanitizedSummary(summary))
+        return card.title.isEmpty || card.summary.isEmpty ? nil : card
     }
 
     /// The opening of a transcript up to twice the budget, as before; of a longer one, `excerptWindows` stretches from its opening to its close.
@@ -187,13 +207,26 @@ public enum CardMetadataService {
     }
 
     static func textInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
-        let title = prompts.title ?? "a title of 3 to 6 words"
-        let summary = prompts.summary ?? "one sentence of at most 140 characters saying what the recording is about"
-        var instructions = "Reply with exactly two lines in the language of the transcript. Line 1: \(title). Line 2: \(summary). No quotes, no labels, no preamble."
-        if let previous = previousTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !previous.isEmpty {
-            instructions += " Don't reuse the title \"\(previous)\"; word it differently."
-        }
-        return instructions
+        let instructions = "Reply with exactly two lines in the language of the transcript. Line 1: \(titleAsk(prompts)). Line 2: \(summaryAsk(prompts)). No quotes, no labels, no preamble."
+        return instructions + avoidingSentence(previousTitle)
+    }
+
+    static func jsonInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
+        let instructions = #"Reply with only a JSON object with two string keys, in the language of the transcript: "title", \#(titleAsk(prompts)); "summary", \#(summaryAsk(prompts)). No other text."#
+        return instructions + avoidingSentence(previousTitle)
+    }
+
+    private static func titleAsk(_ prompts: CardMetadataPrompts) -> String {
+        prompts.title ?? "a title of 3 to 6 words"
+    }
+
+    private static func summaryAsk(_ prompts: CardMetadataPrompts) -> String {
+        prompts.summary ?? "one sentence of at most 140 characters saying what the recording is about"
+    }
+
+    private static func avoidingSentence(_ previousTitle: String?) -> String {
+        guard let previous = previousTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !previous.isEmpty else { return "" }
+        return " Don't reuse the title \"\(previous)\"; word it differently."
     }
 
     #if canImport(FoundationModels)
@@ -206,13 +239,28 @@ public enum CardMetadataService {
     ) async throws -> CardMetadata {
         try LanguageModelFactory.requireOnDevice()
         let session = LanguageModelSession(instructions: textInstructions(prompts, avoiding: previousTitle))
-        // Temperature 1 is the top of the range the SDK documents.
-        let options = freshWording ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1) : GenerationOptions()
-        let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self, options: options)
+        let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self, options: options(freshWording: freshWording))
         return CardMetadata(
             title: CardMetadata.sanitizedTitle(response.content.title),
             summary: CardMetadata.sanitizedSummary(response.content.summary)
         )
+    }
+
+    @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
+    private static func respondAsJSON(
+        excerpt: String,
+        prompts: CardMetadataPrompts,
+        freshWording: Bool,
+        avoiding previousTitle: String?
+    ) async throws -> String {
+        let session = LanguageModelSession(instructions: jsonInstructions(prompts, avoiding: previousTitle))
+        return try await session.respond(to: excerpt, options: options(freshWording: freshWording)).content
+    }
+
+    /// Temperature 1 is the top of the range the SDK documents.
+    @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
+    static func options(freshWording: Bool) -> GenerationOptions {
+        freshWording ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1) : GenerationOptions()
     }
     #endif
 }

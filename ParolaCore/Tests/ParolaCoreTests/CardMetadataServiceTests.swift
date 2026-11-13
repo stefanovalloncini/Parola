@@ -177,6 +177,28 @@ struct CardMetadataServiceTests {
         #expect(prompt.hasSuffix("w2999"))
     }
 
+    @Test("the JSON request carries the same custom prompts and the title to avoid")
+    func jsonInstructions() {
+        let prompts = CardMetadataPrompts(title: "a title mentioning the client's name", summary: "a summary noting the next steps")
+        let instructions = CardMetadataService.jsonInstructions(prompts, avoiding: "Riunione fornitori")
+        #expect(instructions.contains("JSON"))
+        #expect(instructions.contains("a title mentioning the client's name"))
+        #expect(instructions.contains("a summary noting the next steps"))
+        #expect(instructions.contains("Riunione fornitori"))
+        #expect(CardMetadataService.jsonInstructions(CardMetadataPrompts()).contains("3 to 6 words"))
+    }
+
+    @Test("an apology reads as a refusal, a title that merely starts with I doesn't")
+    func refusalLooks() {
+        for text in ["I'm sorry, but I can't help with that request.", "I cannot respond to this.", "I can’t help with that.",
+                     "As an AI, I don't summarise this.", "Mi dispiace, non posso aiutarti.", "Non posso rispondere.", "\"I'm sorry\""] {
+            #expect(CardMetadata.looksLikeRefusal(text), "\(text)")
+        }
+        for text in ["Introduction to Cryptography", "I Robot and Asimov's laws", "Incident review"] {
+            #expect(!CardMetadata.looksLikeRefusal(text), "\(text)")
+        }
+    }
+
     private final class Calls: Sendable {
         private let names = OSAllocatedUnfairLock(initialState: [String]())
         func record(_ name: String) { names.withLock { $0.append(name) } }
@@ -184,10 +206,10 @@ struct CardMetadataServiceTests {
     }
 
     #if canImport(FoundationModels)
-    @Test("a refused or blocked structured card is asked again as text; any other failure is not")
-    func declinedStructuredCardFallsBackToText() async throws {
+    @Test("a refused or blocked structured card is asked again as JSON; any other failure is not")
+    func declinedStructuredCardFallsBackToJSON() async throws {
         guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
-        let fromText = CardMetadata(title: "Cyber Security Impact", summary: "How computer security affects daily life.")
+        let reply = #"{"title": "**Cyber Security Impact**", "summary": "How computer security affects daily life."}"#
         let declined: [any Error] = [
             LanguageModelError.refusal(.init(explanation: "", debugDescription: "May contain sensitive content")),
             LanguageModelError.guardrailViolation(.init(debugDescription: "")),
@@ -196,10 +218,10 @@ struct CardMetadataServiceTests {
             let calls = Calls()
             let meta = try await CardMetadataService.answer(
                 structured: { calls.record("structured"); throw error },
-                orAsText: { calls.record("text"); return fromText }
+                asJSON: { calls.record("json"); return "```json\n\(reply)\n```" }
             )
-            #expect(meta == fromText)
-            #expect(calls.all == ["structured", "text"])
+            #expect(meta == CardMetadata(title: "Cyber Security Impact", summary: "How computer security affects daily life."))
+            #expect(calls.all == ["structured", "json"])
         }
 
         let busy = LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: ""))
@@ -207,14 +229,60 @@ struct CardMetadataServiceTests {
         await #expect(throws: LanguageModelError.self) {
             _ = try await CardMetadataService.answer(
                 structured: { calls.record("structured"); throw busy },
-                orAsText: { calls.record("text"); return fromText }
+                asJSON: { calls.record("json"); return reply }
             )
         }
         #expect(calls.all == ["structured"])
 
         let structured = CardMetadata(title: "Weekly sync", summary: "Plans for the week.")
-        let answered = try await CardMetadataService.answer(structured: { structured }, orAsText: { fromText })
+        let answered = try await CardMetadataService.answer(structured: { structured }, asJSON: { reply })
         #expect(answered == structured)
+    }
+
+    @Test("a JSON answer that apologises, isn't JSON or misses a field keeps the first refusal")
+    func refusedJSONKeepsTheRefusal() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let refusal = LanguageModelError.refusal(.init(explanation: "", debugDescription: "May contain sensitive content"))
+        let replies = [
+            "I'm sorry, but I can't help with that request.",
+            "Cyber Security Impact\nHow computer security affects daily life.",
+            #"{"title": "I'm sorry", "summary": "I can't help with that request."}"#,
+            #"{"title": "Cyber Security Impact", "summary": "Mi dispiace, non posso aiutarti."}"#,
+            #"{"title": "Cyber Security Impact"}"#,
+            #"{"title": "", "summary": "How computer security affects daily life."}"#,
+        ]
+        for reply in replies {
+            let thrown = await #expect(throws: LanguageModelError.self) {
+                _ = try await CardMetadataService.answer(structured: { throw refusal }, asJSON: { reply })
+            }
+            if case .refusal? = thrown {} else { Issue.record("\(reply) didn't keep the refusal") }
+        }
+    }
+
+    @Test("a run abandoned while the structured card was refused never asks again")
+    func cancelledRunAsksNothingMore() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let refusal = LanguageModelError.refusal(.init(explanation: "", debugDescription: ""))
+        let calls = Calls()
+        let run = Task {
+            try await CardMetadataService.answer(
+                structured: {
+                    calls.record("structured")
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    throw refusal
+                },
+                asJSON: { calls.record("json"); return "{}" }
+            )
+        }
+        await #expect(throws: CancellationError.self) { _ = try await run.value }
+        #expect(calls.all == ["structured"])
+    }
+
+    @Test("asking again for fresh wording samples the JSON fallback as freely as the structured card")
+    func freshWordingOptions() {
+        guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
+        #expect(CardMetadataService.options(freshWording: true) == GenerationOptions(samplingMode: .random(top: 40), temperature: 1))
+        #expect(CardMetadataService.options(freshWording: false) == GenerationOptions())
     }
 
     @Test("only a refusal or a safety stop counts as declined")
