@@ -10,8 +10,9 @@ struct MeetingPromptBanner: View {
     nonisolated static let maxWidth: CGFloat = 520
     nonisolated static let iconSide: CGFloat = 20
 
-    static func animation(reduceMotion: Bool) -> Animation {
-        .easeOut(duration: reduceMotion ? 0.2 : 0.3)
+    /// Under Reduce Motion the page doesn't slide down to make room; the bar is simply there.
+    static func animation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: 0.3)
     }
 
     var body: some View {
