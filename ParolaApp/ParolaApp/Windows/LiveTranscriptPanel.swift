@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The floating Live Transcript of a take with live text: shown with the pill's rule while Parola isn't frontmost, or whenever the user opens it, until it is closed or the take ends. Unpinned it stays off full-screen Spaces, and the pill stands in for it wherever it can't be seen.
+/// The floating Live Transcript of a take with live text: shown with the pill's rule while Parola isn't frontmost, or whenever the user opens it, until it is closed or the take ends. Unpinned it keeps to the desktop Space it came up on, and the pill stands in for it wherever it can't be seen.
 @MainActor
 final class LiveTranscriptPanel {
     nonisolated static let autosaveName = "LiveTranscript"
@@ -37,9 +37,9 @@ final class LiveTranscriptPanel {
         hasLiveTake && (openedByHand || (!appActive && pillEnabled && !closedBefore))
     }
 
-    /// Keep on Top means the same over a full-screen app as anywhere else: only a pinned panel joins a full-screen Space.
+    /// Keep on Top means the same over a full-screen app as anywhere else: only a pinned panel joins a full-screen Space. A non-activating panel that joins all Spaces lands on full-screen ones too, so unpinned it keeps to one.
     nonisolated static func collectionBehavior(pinned: Bool) -> NSWindow.CollectionBehavior {
-        pinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.canJoinAllSpaces]
+        pinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
     }
 
     var watchesSpaces: Bool { spaceObserver != nil }

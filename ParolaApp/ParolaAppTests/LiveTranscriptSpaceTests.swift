@@ -52,11 +52,10 @@ private struct SpaceRig {
 @MainActor
 @Suite("Live transcript panel and Spaces", .serialized)
 struct LiveTranscriptSpaceTests {
-    @Test("only a pinned panel may join a full-screen Space")
+    @Test("only a pinned panel joins every Space, full-screen ones too; unpinned it keeps to one desktop Space")
     func pinDecidesFullScreen() {
-        #expect(LiveTranscriptPanel.collectionBehavior(pinned: true).contains(.fullScreenAuxiliary))
-        #expect(!LiveTranscriptPanel.collectionBehavior(pinned: false).contains(.fullScreenAuxiliary))
-        #expect(LiveTranscriptPanel.collectionBehavior(pinned: false).contains(.canJoinAllSpaces))
+        #expect(LiveTranscriptPanel.collectionBehavior(pinned: true) == [.canJoinAllSpaces, .fullScreenAuxiliary])
+        #expect(LiveTranscriptPanel.collectionBehavior(pinned: false) == [])
     }
 
     @Test("unpinned, the pill stands in for the panel on a full-screen Space, and hands back on a desktop")
