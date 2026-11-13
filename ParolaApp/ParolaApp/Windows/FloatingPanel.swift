@@ -70,6 +70,11 @@ final class FloatingPanel: NSPanel {
     func host<Content: View>(_ rootView: Content) {
         let hosting = NSHostingView(rootView: rootView.modifier(FloatingDrag()).environment(presence))
         if kind == .hud { hosting.sizingOptions = [] }
+        if kind != .utility {
+            let tracking = AlwaysTracking(frame: hosting.bounds)
+            tracking.autoresizingMask = [.width, .height]
+            hosting.addSubview(tracking)
+        }
         contentView = hosting
     }
 
@@ -120,6 +125,19 @@ final class FloatingPanel: NSPanel {
             }
         }
     }
+}
+
+/// A HUD or overlay shows while another app is in front, where SwiftUI's `.onHover` hears nothing until the window holds a tracking area that is always active.
+private final class AlwaysTracking: NSView {
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func mouseEntered(with event: NSEvent) {}
+    override func mouseExited(with event: NSEvent) {}
 }
 
 /// Whether the panel is up, for the face inside it to scale in and out with, and whether a drag on the face moves it.
