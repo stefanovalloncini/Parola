@@ -161,6 +161,30 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("the full pass's line names the language check after the decode, and neither count goes back down")
+        func passLineNamesTheLanguageCheck() async {
+            let model = makeModel()
+            let id = "live-pass-entry"
+            model.livePassRun = 7
+            model.livePassStates[id] = .running(nil)
+            let handlers = model.makeLivePassHandlers(for: id, duration: 100, run: 7)
+
+            handlers.onProgress?(50)
+            handlers.onProgress?(30)
+            await settle()
+            #expect(model.livePassStates[id] == .running(0.5))
+
+            handlers.onStage?(.checkingLanguages)
+            handlers.onProgress?(10)
+            handlers.onProgress?(5)
+            await settle()
+            #expect(model.livePassStates[id] == .checkingLanguages(0.1))
+
+            #expect(LivePassLine.text(for: .checkingLanguages(0.42)) == "Checking for other languages… · 42%")
+            #expect(LivePassLine.text(for: .checkingLanguages(nil)) == "Checking for other languages…")
+            #expect(ParolaAutomationServer.livePassReading(.checkingLanguages(0.42)) == ("checkingLanguages", 0.42))
+        }
+
         @Test("a take whose mic track is still unfolded keeps its live text and runs no pass")
         func unfoldedMicTrackRunsNoPass() async throws {
             let model = makeModel()

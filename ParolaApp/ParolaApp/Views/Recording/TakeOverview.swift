@@ -1,4 +1,5 @@
 import SwiftUI
+import ParolaCore
 
 /// The whole take across the band, squeezed or stretched to fit its width; the bars its run has read turn to the accent.
 struct TakeOverview: View {
@@ -29,19 +30,23 @@ struct TakeOverview: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // A Canvas element carries no value; a text stand-in reads how far the take's run has read, or before that the take's length.
         .accessibilityRepresentation {
-            let spoken = Self.spoken(elapsed: layout.elapsed, progress: progress)
+            let spoken = Self.spoken(elapsed: layout.elapsed, progress: progress, stage: model.takeTranscribeStage)
             Text(verbatim: spoken.value)
                 .accessibilityLabel(Text(verbatim: spoken.label))
                 .accessibilityValue(Text(verbatim: spoken.value))
         }
     }
 
-    /// The label names what the value is: the run's progress while it reads the take, the take's length before.
+    /// The label names what the value is: the run's progress while it reads the take, or checks it for other languages
+    /// after, the take's length before.
     nonisolated static func spoken(
-        elapsed: Double, progress: Double?, bundle: Bundle = .main, locale: Locale = AppFormat.locale
+        elapsed: Double, progress: Double?, stage: TranscribeStage? = nil, bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> (label: String, value: String) {
         if let progress {
-            return (String(localized: "Transcription progress", bundle: bundle), AppFormat.percent(progress, locale: locale))
+            let label = stage == .checkingLanguages
+                ? String(localized: "Checking for other languages", bundle: bundle)
+                : String(localized: "Transcription progress", bundle: bundle)
+            return (label, AppFormat.percent(progress, locale: locale))
         }
         return (String(localized: "Recording length", bundle: bundle), AppFormat.spokenDuration(seconds: Int(elapsed), locale: locale))
     }

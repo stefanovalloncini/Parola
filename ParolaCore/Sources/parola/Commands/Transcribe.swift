@@ -209,9 +209,7 @@ struct Transcribe: AsyncParsableCommand {
 
         emitter.progress(.transcribing, detail: sourceURL.lastPathComponent)
         let check = LanguageCheckProgress(
-            duration: await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil,
-            bar: mcp ? nil : ProgressReporter(label: "checking for other languages"),
-            emitter: emitter
+            source: source, bar: mcp ? nil : ProgressReporter(label: "checking for other languages"), emitter: emitter
         )
         var transcript = try await withStdoutRedirectedToStderr {
             try await session.transcribe(
@@ -222,7 +220,10 @@ struct Transcribe: AsyncParsableCommand {
                     emitter.progress(.downloading, fraction: p, detail: modelName)
                 },
                 progressHandler: { check.reached($0) },
-                stageHandler: { check.entered($0) }
+                stageHandler: { stage in
+                    progress.finish()
+                    check.entered(stage)
+                }
             )
         }
         check.entered(nil)
@@ -334,7 +335,7 @@ struct Transcribe: AsyncParsableCommand {
                 if let job = jobByID[id] { stderr("✘ \(job.url.lastPathComponent): \(reason)") }
             case .cancelled(let id):
                 if let job = jobByID[id] { stderr("⨯ \(job.url.lastPathComponent): cancelled") }
-            case .progress:
+            case .progress, .checkingLanguages:
                 break
             case .finished:
                 if verbose { stderr("Batch done (\(urls.count) files).") }
@@ -344,20 +345,22 @@ struct Transcribe: AsyncParsableCommand {
 }
 
 /// The language check reports how far it has got on the file's own seconds; only it gets a bar, since a decode streams no
-/// progress the CLI shows. Each whole percent goes out once.
+/// progress the CLI shows. The file's length is read when the check starts, and each whole percent goes out once.
 private struct LanguageCheckProgress: Sendable {
     private struct State {
         var checking = false
+        var duration: Double?
+        var reached: Double?
         var percent = -1
     }
 
-    let duration: Double?
+    let source: any AudioSource
     let bar: ProgressReporter?
     let emitter: MCPProgressEmitter
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(duration: Double?, bar: ProgressReporter?, emitter: MCPProgressEmitter) {
-        self.duration = duration
+    init(source: any AudioSource, bar: ProgressReporter?, emitter: MCPProgressEmitter) {
+        self.source = source
         self.bar = bar
         self.emitter = emitter
     }
@@ -369,18 +372,31 @@ private struct LanguageCheckProgress: Sendable {
             return state.checking != checking
         }
         guard changed else { return }
-        if checking { reached(0) } else { bar?.finish() }
+        guard checking else {
+            bar?.finish()
+            return
+        }
+        Task { [source] in
+            let duration = await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil
+            let latest = state.withLock { state in
+                state.duration = duration
+                return state.reached ?? 0
+            }
+            reached(latest)
+        }
     }
 
     func reached(_ seconds: Double) {
-        guard let duration, duration > 0 else { return }
-        let fraction = min(1, max(0, seconds / duration))
-        let fresh = state.withLock { state in
-            guard state.checking, Int(fraction * 100) != state.percent else { return false }
+        let fraction: Double? = state.withLock { state in
+            guard state.checking else { return nil }
+            state.reached = seconds
+            guard let duration = state.duration, duration > 0 else { return nil }
+            let fraction = min(1, max(0, seconds / duration))
+            guard Int(fraction * 100) != state.percent else { return nil }
             state.percent = Int(fraction * 100)
-            return true
+            return fraction
         }
-        guard fresh else { return }
+        guard let fraction else { return }
         bar?.update(fraction)
         emitter.progress(.checkingLanguages, fraction: fraction)
     }

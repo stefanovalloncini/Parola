@@ -164,6 +164,29 @@ struct TurnChangeTests {
         #expect(pausedBetween.out == [" Let's move on to the next point.", " Let's move on to the next point.", italianLine.text])
     }
 
+    @Test("a line more than the reach of speech before a turn heard in another language isn't heard either")
+    func shortTurnsBeforeATurnAreHeardOnlyWithinReach() async throws {
+        let far = TranscriptionSegment(start: 10, end: 25, text: " Internet riunisce in sé alcuni elementi.")
+        let between = [
+            TranscriptionSegment(start: 27, end: 45, text: " Si tratta di spiagge adatte alle famiglie."),
+            TranscriptionSegment(start: 46, end: 64, text: " Tuttavia, lo spazio Schengen funziona come un unico paese."),
+        ]
+        let remark = TranscriptionSegment(start: 65.5, end: 68.1, text: " Ok, that sounds good to me.")
+        let lines = [far] + between + [remark]
+        let windows = lines.map { line in
+            let heard = line.text == remark.text ? ["en": 0.52, "it": 0.46] : ["it": 0.99, "en": 0.01]
+            return WindowLanguages.Heard(text: line.text, probabilities: heard)
+        }
+        let engine = TurnsEngine(english: [9..<14, 65..<69])
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: speech(seconds: 80, pauses: [13.5..<14.3, 64..<65.6]), pinned: "it", windows: windows,
+            speaks: ["en", "it"], options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(await engine.detections.count == 1)
+        #expect(out.map(\.text) == ([far] + between).map(\.text) + [" Let's move on to the next point."])
+    }
+
     @Test("a line that pauses in one language is heard either side and prints as decoded")
     func oneLanguageStays() async throws {
         let engine = TurnsEngine(english: [])

@@ -1,9 +1,12 @@
 import Foundation
+import os
 import ParolaCore
 
 enum LivePassState: Equatable, Sendable {
     case waiting
     case running(Double?)
+    /// After the decode: Whisper hearing the take for turns in another language.
+    case checkingLanguages(Double?)
     case failed
 }
 
@@ -158,11 +161,7 @@ extension AppModel {
         do {
             let loaded = try await library.load(pass.entryID)
             guard let audio = loaded.document.audioURL else { throw LivePassNeedsAudio() }
-            let duration = pass.audioDuration
-            let handlers = TranscribeHandlers(onProgress: { [weak self] seconds in
-                guard let duration, duration > 0 else { return }
-                Task { @MainActor in self?.noteLivePassProgress(min(1, seconds / duration), of: pass.entryID, run: run) }
-            })
+            let handlers = makeLivePassHandlers(for: pass.entryID, duration: pass.audioDuration, run: run)
             let result = try await transcribeTakeAudio(
                 url: audio, engineFile: &engineFile, source: pass.source, options: pass.options, handlers: handlers
             )
@@ -178,9 +177,38 @@ extension AppModel {
         }
     }
 
-    private func noteLivePassProgress(_ fraction: Double, of entryID: LibraryEntry.ID, run: Int) {
-        guard livePassRun == run, case .running = livePassStates[entryID] else { return }
-        livePassStates[entryID] = .running(fraction)
+    /// The engine calls these in order, so a reading taken after the check began is the check's own.
+    func makeLivePassHandlers(for entryID: LibraryEntry.ID, duration: TimeInterval?, run: Int) -> TranscribeHandlers {
+        let checking = OSAllocatedUnfairLock(initialState: false)
+        return TranscribeHandlers(
+            onProgress: { [weak self] seconds in
+                guard let duration, duration > 0 else { return }
+                let inCheck = checking.withLock { $0 }
+                Task { @MainActor in self?.noteLivePassProgress(min(1, seconds / duration), checking: inCheck, of: entryID, run: run) }
+            },
+            onStage: { [weak self] stage in
+                guard stage == .checkingLanguages else { return }
+                checking.withLock { $0 = true }
+                Task { @MainActor in self?.noteLivePassProgress(nil, checking: true, of: entryID, run: run) }
+            }
+        )
+    }
+
+    /// Each stage's fraction only climbs; the language check counts from zero again, under its own words.
+    private func noteLivePassProgress(_ fraction: Double?, checking: Bool, of entryID: LibraryEntry.ID, run: Int) {
+        guard livePassRun == run, let state = livePassStates[entryID] else { return }
+        func climbed(_ shown: Double?) -> Double? {
+            guard let fraction else { return shown }
+            return max(shown ?? 0, fraction)
+        }
+        let next: LivePassState
+        switch (state, checking) {
+        case (.running(let shown), false): next = .running(climbed(shown))
+        case (.running, true): next = .checkingLanguages(fraction)
+        case (.checkingLanguages(let shown), true): next = .checkingLanguages(climbed(shown))
+        default: return
+        }
+        if next != state { livePassStates[entryID] = next }
     }
 
     private func endLivePassRun() {

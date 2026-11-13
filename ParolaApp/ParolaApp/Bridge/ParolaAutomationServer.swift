@@ -800,6 +800,7 @@ final class ParolaAutomationServer {
         switch state {
         case .waiting: ("waiting", nil)
         case .running(let fraction): ("running", fraction)
+        case .checkingLanguages(let fraction): ("checkingLanguages", fraction)
         case .failed: ("failed", nil)
         }
     }

@@ -147,6 +147,44 @@ struct LanguageSwitchesTests {
         #expect(stages.withLock { $0 } == [.checkingLanguages])
         #expect(seconds.withLock { $0 }.map { ($0 * 10).rounded() / 10 } == [0, 5, 10])
         #expect(WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: TranscribeHandlers()) == nil)
+        let progressOnly = TranscribeHandlers(onProgress: { value in seconds.withLock { $0.append(value) } })
+        #expect(WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: progressOnly) == nil,
+                "a run that can't name the stage would see its progress start again from zero")
+    }
+
+    @Test("a check that hears no switch still counts up to the end")
+    func checkWithNoSwitchEndsAtOne() async throws {
+        let engine = Engine()
+        let lines = [pinnedToEnglish[2], pinnedToEnglish[4]]
+        let window = WindowLanguages.Heard(text: lines.map(\.text).joined(), probabilities: ["en": 0.65, "it": 0.27])
+        let reports = OSAllocatedUnfairLock(initialState: [Double]())
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: clock(seconds: 100), pinned: "en", windows: [window], speaks: ["en", "it"], options: options,
+            progress: { fraction in reports.withLock { $0.append(fraction) } },
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.map(\.text) == lines.map(\.text))
+        #expect(await engine.detections.count == 2)
+        let counted = reports.withLock { $0 }
+        #expect(counted.first == 0 && counted.last == 1 && counted == counted.sorted())
+    }
+
+    @Test("a line past the reach stays in the pinned language, though the line before it took another")
+    func linesPastTheReachKeepThePinnedLanguage() async throws {
+        let engine = UnclearEngine()
+        let lines = [
+            TranscriptionSegment(start: 0.6, end: 14.6, text: " la serie di edifici che formano lo skyline di hong kong è stata paragonata"),
+            TranscriptionSegment(start: 15, end: 35, text: " The Brahmin gave himself up as lost, but again he prayed the tiger."),
+            TranscriptionSegment(start: 35, end: 55, text: " Wilder was rather surly after the ladies had floated away from the scene."),
+            TranscriptionSegment(start: 55, end: 70, text: " At best he would get off with a Scotch verdict of not proven."),
+        ]
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: clock(seconds: 80), pinned: "en", options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(await engine.detections.count == 3)
+        #expect(await engine.decodes.map(\.language) == ["it", "it", "it"], "unclear lines take the turn before them")
+        #expect(out.last?.text == lines[3].text)
     }
 
     @Test("a line that only reads as another language, over audio in the pinned one, changes nothing")
@@ -184,6 +222,24 @@ private let meetingWindows: [WindowLanguages.Heard] = [
     ),
     .init(text: " Finally, the office move. The new building is ready in the middle of the month,", probabilities: ["en": 0.99]),
 ]
+
+/// Italian over the first turn, too unclear to tell from 14 s to 55 s, English after.
+private actor UnclearEngine {
+    var detections: [Double] = []
+    var decodes: [(start: Double, language: String?)] = []
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        let start = startOf(window)
+        detections.append(start)
+        if start < 14 { return ["it": 0.93, "en": 0.04] }
+        return start < 55 ? ["en": 0.4, "it": 0.35] : ["en": 0.96]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        decodes.append((startOf(window), options.language))
+        return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: " Una frase in italiano.")]
+    }
+}
 
 private actor MeetingEngine {
     var detections: [Double] = []

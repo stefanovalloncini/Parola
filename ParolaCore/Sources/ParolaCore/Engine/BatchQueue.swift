@@ -66,6 +66,8 @@ public struct BatchJobInput: Sendable {
 public enum BatchEvent: Sendable {
     case started(jobID: UUID)
     case progress(jobID: UUID, fraction: Double)
+    /// The job's run hears its file for turns in another language after the decode; progress after it is the check's.
+    case checkingLanguages(jobID: UUID)
     case completed(jobID: UUID, transcript: Transcript)
     /// `reason` is the line the CLI prints; `error` lets a front end word the failure itself.
     case failed(jobID: UUID, reason: String, error: (any Error)?)
@@ -188,7 +190,8 @@ public actor BatchQueue {
                     source: source,
                     options: input.options,
                     downloadProgress: downloadProgress,
-                    progressHandler: forwarder
+                    progressHandler: forwarder.progress,
+                    stageHandler: forwarder.stage
                 )
                 if input.source != job.url { transcript.sourceURL = job.url }
                 completed += 1
@@ -218,15 +221,21 @@ public actor BatchQueue {
         continuation.finish()
     }
 
-    /// Throttled to whole percents; a file whose duration we can't read gets no handler at all.
+    /// Throttled to whole percents, and from zero again for the language check; a file whose duration we can't read gets
+    /// no progress, only the check's stage.
     private static func progressForwarder(
         jobID: UUID,
         duration: Double?,
         continuation: AsyncStream<BatchEvent>.Continuation
-    ) -> (@Sendable (Double) -> Void)? {
-        guard let duration, duration > 0 else { return nil }
+    ) -> (progress: (@Sendable (Double) -> Void)?, stage: @Sendable (TranscribeStage) -> Void) {
         let lastPercent = OSAllocatedUnfairLock(initialState: -1)
-        return { seconds in
+        let stage: @Sendable (TranscribeStage) -> Void = { stage in
+            guard stage == .checkingLanguages else { return }
+            lastPercent.withLock { $0 = -1 }
+            continuation.yield(.checkingLanguages(jobID: jobID))
+        }
+        guard let duration, duration > 0 else { return (nil, stage) }
+        return ({ seconds in
             let fraction = min(1, max(0, seconds / duration))
             let percent = Int(fraction * 100)
             let advanced = lastPercent.withLock { last in
@@ -236,7 +245,7 @@ public actor BatchQueue {
             }
             guard advanced else { return }
             continuation.yield(.progress(jobID: jobID, fraction: fraction))
-        }
+        }, stage)
     }
 
     // The session is shared; a stale termination must not cancel work it now runs for someone else.

@@ -58,6 +58,7 @@ enum LanguageSwitches {
     }
 
     /// `windows` are the languages each decoded window was heard in, for the short turns nothing in the text gives away.
+    /// `progress` hears from a check only once it starts hearing audio, and then up to 1, however the check ends.
     static func redecoded(
         _ segments: [TranscriptionSegment],
         in samples: [Float],
@@ -70,10 +71,30 @@ enum LanguageSwitches {
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
+        var meter = CheckMeter(report: progress)
+        let out = try await checked(
+            segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options, sampleRate: sampleRate,
+            meter: &meter, detect: detect, decode: decode
+        )
+        meter.finish()
+        return out
+    }
+
+    private static func checked(
+        _ segments: [TranscriptionSegment],
+        in samples: [Float],
+        pinned: String,
+        windows: [WindowLanguages.Heard],
+        speaks: Set<String>,
+        options: DecodingOptions,
+        sampleRate: Int,
+        meter: inout CheckMeter,
+        detect: Detect,
+        decode: Decode
+    ) async throws -> [TranscriptionSegment] {
         let readAs = segments.map { textLanguage(of: $0.text) }
         let others = Set(readAs.compactMap { $0 }).subtracting([pinned])
         let read = segments.indices.filter { readAs[$0].map(others.contains) == true }
-        var meter = CheckMeter(lines: read.count + segments.count, report: progress)
         guard !others.isEmpty else {
             return try await heardInWindows(
                 segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
@@ -82,7 +103,7 @@ enum LanguageSwitches {
         }
         let candidates = others.union([pinned])
 
-        meter.start()
+        meter.start(walking: read.count + segments.count)
         var heard: [String?] = Array(repeating: nil, count: segments.count)
         for index in read {
             heard[index] = try await language(of: segments[index], in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
@@ -161,32 +182,46 @@ enum LanguageSwitches {
     }
 
     /// How far a file's check has got: hearing walks the lines once, plus the lines read as another language heard
-    /// first, and the decodes in another language after it take the last tenth.
+    /// first, and the decodes in another language after it take the last tenth. A check that started ends at 1.
     private struct CheckMeter {
         static let hearingShare = 0.9
-        private let lines: Int
         private let report: Progress?
+        private var lines = 1
         private var walkedLines = 0
         private var hasStarted = false
+        private var reported = 0.0
 
-        init(lines: Int, report: Progress?) {
-            self.lines = max(1, lines)
+        init(report: Progress?) {
             self.report = report
         }
 
-        mutating func start() {
+        /// The first start counts the lines; a later one, from the windows after the text, walks on from there.
+        mutating func start(walking lines: Int) {
             guard !hasStarted else { return }
             hasStarted = true
-            report?(0)
+            self.lines = max(1, lines)
+            say(0)
         }
 
         mutating func walked() {
+            guard hasStarted else { return }
             walkedLines += 1
-            report?(Self.hearingShare * Double(min(walkedLines, lines)) / Double(lines))
+            say(Self.hearingShare * Double(min(walkedLines, lines)) / Double(lines))
         }
 
-        func decoded(_ fraction: Double) {
-            report?(Self.hearingShare + (1 - Self.hearingShare) * min(1, max(0, fraction)))
+        mutating func decoded(_ fraction: Double) {
+            guard hasStarted else { return }
+            say(Self.hearingShare + (1 - Self.hearingShare) * min(1, max(0, fraction)))
+        }
+
+        mutating func finish() {
+            guard hasStarted, reported < 1 else { return }
+            say(1)
+        }
+
+        private mutating func say(_ fraction: Double) {
+            reported = fraction
+            report?(fraction)
         }
     }
 
@@ -208,7 +243,7 @@ enum LanguageSwitches {
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         guard let inFile = doubtful(windows, decodedAs: pinned, speaks: speaks) else { return segments }
-        meter.start()
+        meter.start(walking: segments.count)
         let decodedIn: [WindowDoubt?] = segments.map { line in
             let text = line.text.trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }) else { return nil }

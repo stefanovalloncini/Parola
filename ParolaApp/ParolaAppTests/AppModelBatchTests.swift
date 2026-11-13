@@ -1017,6 +1017,27 @@ struct AppModelBatchTests {
         #expect(model.batchProgress.fraction(for: model.batchJobs[1].id) == 0)
     }
 
+    @Test("a job checking its file for other languages says so and counts its own bar up from zero")
+    func languageCheckRestartsTheJobsBar() async {
+        let model = makeModel()
+        model.batchJobs = [Self.makeJob("a", status: .transcribing)]
+        let id = model.batchJobs[0].id
+
+        await model.handleBatchEvent(.progress(jobID: id, fraction: 1))
+        await model.handleBatchEvent(.checkingLanguages(jobID: id))
+        #expect(model.batchProgress.fraction(for: id) == 0)
+        #expect(model.batchProgress.box(for: id).checksLanguages)
+
+        await model.handleBatchEvent(.progress(jobID: id, fraction: 0.42))
+        let box = model.batchProgress.box(for: id)
+        let line = BatchJobStatus.text(
+            status: .transcribing, progress: box.fraction, error: nil, segmentCount: 0, checksLanguages: box.checksLanguages
+        )
+        #expect(line.hasPrefix("Checking for other languages · ") && line.contains("42"))
+        #expect(BatchJobStatus.text(status: .transcribing, progress: 0, error: nil, segmentCount: 0, checksLanguages: true)
+            == "Checking for other languages…")
+    }
+
     @Test("a progress tick leaves the job list and every other row's bar alone")
     func batchProgressTouchesOnlyItsOwnBar() async {
         let model = makeModel()

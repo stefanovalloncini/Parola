@@ -147,7 +147,7 @@ struct BatchQueueTests {
             case .cancelled(let id): cancelledID = id
             case .failed: sawFailed = true
             case .finished: sawFinished = true
-            case .completed, .progress: break
+            case .completed, .progress, .checkingLanguages: break
             }
         }
 
@@ -215,7 +215,7 @@ struct BatchQueueTests {
             case .completed: ordered.append("completed")
             case .failed: ordered.append("failed")
             case .cancelled: ordered.append("cancelled")
-            case .progress: ordered.append("progress")
+            case .progress, .checkingLanguages: ordered.append("progress")
             case .finished: ordered.append("finished")
             }
         }
@@ -241,7 +241,7 @@ struct BatchQueueTests {
             switch event {
             case .started(let id): started.append(id)
             case .completed(let id, _): completed.append(id)
-            case .failed(let id, _, _), .cancelled(let id), .progress(let id, _): mentioned.insert(id)
+            case .failed(let id, _, _), .cancelled(let id), .progress(let id, _), .checkingLanguages(let id): mentioned.insert(id)
             case .finished: break
             }
         }

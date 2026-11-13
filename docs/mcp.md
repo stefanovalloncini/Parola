@@ -250,10 +250,13 @@ echoing the token verbatim:
 ```
 
 `progress` is a percent on a 0–100 scale and rises strictly. `message` names
-the current stage: `Downloading <model>`, `Preparing audio`, or
-`Transcribing with <model>`. When the run has to fetch a model first, that
+the current stage: `Downloading <model>`, `Preparing audio`,
+`Transcribing with <model>`, `Checking for other languages`, or
+`Detecting speakers`. When the run has to fetch a model first, that
 download takes the leading 30 points and the numbers keep climbing into the
-transcription.
+transcription. A Whisper run with no language set can check the file for
+turns in another language after the decode; it keeps 90–99 for that check, so
+the transcription itself stops at 90 even when no check runs.
 
 Every notification for a call is written before that call's response. A call
 with no token gets no notifications. A cancelled call stops producing them.

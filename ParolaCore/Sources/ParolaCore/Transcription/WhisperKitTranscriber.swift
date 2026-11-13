@@ -260,9 +260,10 @@ actor WhisperKitTranscriber: Transcriber {
         return raw.enumerated().map { WhisperSegmentMapping.segment($1, id: $0) }
     }
 
-    /// The check's own stage, entered as it starts hearing, and its progress on the recording's seconds.
+    /// The check's own stage, entered as it starts hearing, and its progress on the recording's seconds. A run that can't
+    /// show the stage hears nothing of the check: its progress would start again from zero with nothing to say why.
     static func checkProgress(of samples: [Float], handlers: TranscribeHandlers) -> LanguageSwitches.Progress? {
-        guard !handlers.observesNothing else { return nil }
+        guard let onStage = handlers.onStage else { return nil }
         let seconds = Double(samples.count) / Double(WhisperKit.sampleRate)
         let entered = OSAllocatedUnfairLock(initialState: false)
         return { fraction in
@@ -270,7 +271,7 @@ actor WhisperKitTranscriber: Transcriber {
                 defer { entered = true }
                 return !entered
             }
-            if entering { handlers.onStage?(.checkingLanguages) }
+            if entering { onStage(.checkingLanguages) }
             handlers.onProgress?(fraction * seconds)
         }
     }

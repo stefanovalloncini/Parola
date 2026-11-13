@@ -199,7 +199,7 @@ struct ProgressNotificationTests {
         let log = NotificationLog()
 
         let response = try await fixture.server.handle(
-            fixture.transcribeCall(id: 1, meta: #"{"progressToken":"tok-1"}"#),
+            fixture.transcribeCall(id: 1, meta: #"{"progressToken":"tok-1"}"#, language: "en"),
             notify: { log.append($0) }
         )
         #expect(response != nil)
@@ -208,11 +208,26 @@ struct ProgressNotificationTests {
         #expect(!values.isEmpty)
         #expect(values == values.sorted())
         #expect(Set(values).count == values.count)
-        #expect(values.last == 90)
+        #expect(values.last == 99)
         for notification in log.notifications {
             let params = try #require(try object(notification)["params"] as? [String: Any])
             #expect(params["progressToken"] as? String == "tok-1")
         }
+    }
+
+    @Test("a run left to find its language keeps the last points for the language check")
+    func autoLanguageRunLeavesRoomForTheCheck() async throws {
+        let fixture = try await MockEngineFixture()
+        defer { fixture.tearDown() }
+        let log = NotificationLog()
+
+        _ = try await fixture.server.handle(
+            fixture.transcribeCall(id: 1, meta: #"{"progressToken":"tok-1"}"#),
+            notify: { log.append($0) }
+        )
+
+        let values = try log.notifications.map { try progressValue(in: $0) }
+        #expect(values.last == 90, "the mock never checks, so it stops where the check would start")
     }
 
     @Test("the same transcribe without a token sends no notifications")
@@ -245,12 +260,12 @@ struct ProgressNotificationTests {
         ]
         #expect(steps == steps.sorted())
         #expect(Set(steps).count == steps.count)
-        #expect(steps.last == 90)
+        #expect(steps.last == 99)
     }
 
     @Test("the language check climbs on from where the transcription ended")
     func mapClimbsThroughTheLanguageCheck() {
-        let map = TranscribeProgressMap(model: "openai_whisper-tiny", duration: 100, downloadsModel: false)
+        let map = TranscribeProgressMap(model: "openai_whisper-tiny", duration: 100, downloadsModel: false, checksLanguages: true)
         let steps = [
             map.transcribed(seconds: 100).percent,
             map.checked(seconds: 50).percent,
@@ -267,7 +282,7 @@ struct ProgressNotificationTests {
         let map = TranscribeProgressMap(model: "openai_whisper-tiny", duration: 60, downloadsModel: false)
         #expect(map.entering(.preparingAudio).percent == 2)
         #expect(map.entering(.transcribing).percent == 5)
-        #expect(map.transcribed(seconds: 30).percent == 47)
+        #expect(map.transcribed(seconds: 30).percent == 52)
     }
 
     @Test("an unknown duration parks progress at the transcription floor")
@@ -403,10 +418,12 @@ private struct MockEngineFixture {
         )
     }
 
-    func transcribeCall(id: Int, meta: String? = nil) -> JSONRPCRequest {
+    func transcribeCall(id: Int, meta: String? = nil, language: String? = nil) -> JSONRPCRequest {
+        var arguments: [String: Any] = ["path": audioURL.path, "model": "openai_whisper-tiny"]
+        arguments["language"] = language
         var params: [String: Any] = [
             "name": "parola_transcribe",
-            "arguments": ["path": audioURL.path, "model": "openai_whisper-tiny"] as [String: Any],
+            "arguments": arguments,
         ]
         if let meta, let decoded = try? JSONSerialization.jsonObject(with: Data(meta.utf8)) as? [String: Any] {
             params["_meta"] = decoded

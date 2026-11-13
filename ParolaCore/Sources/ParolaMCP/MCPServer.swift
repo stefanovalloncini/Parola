@@ -228,7 +228,8 @@ public actor MCPServer {
         let map = TranscribeProgressMap(
             model: plan.model,
             duration: await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil,
-            downloadsModel: plan.needsDownload
+            downloadsModel: plan.needsDownload,
+            checksLanguages: options.mayCheckLanguages(model: plan.model)
         )
         let reporter = progress.reporter()
         let checking = OSAllocatedUnfairLock(initialState: false)

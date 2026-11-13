@@ -8602,6 +8602,39 @@
         }
       }
     },
+    "Checking for other languages… · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco altre lingue… · %@"
+          }
+        }
+      }
+    },
+    "Checking for other languages · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco altre lingue · %@"
+          }
+        }
+      }
+    },
+    "Checking for other languages": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco altre lingue"
+          }
+        }
+      }
+    },
     "Checking for other languages…": {
       "extractionState": "manual",
       "localizations": {

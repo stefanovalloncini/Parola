@@ -59,3 +59,13 @@ public struct TranscriptionOptions: Sendable {
 
     public static let `default` = TranscriptionOptions()
 }
+
+public extension TranscriptionOptions {
+    /// Whether a run of `model` can check its file for turns in another language after the decode, the
+    /// `checkingLanguages` stage: Whisper on a multilingual model, transcribing, with the language left to it.
+    func mayCheckLanguages(model: String) -> Bool {
+        guard language == nil, task == .transcribe,
+              (ModelCatalog.variant(id: model)?.engineID ?? .whisperKit) == .whisperKit else { return false }
+        return ModelCatalog.staticCapabilities(forID: model)?.supportedLanguages.isEnglishOnly != true
+    }
+}
