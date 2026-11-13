@@ -4,6 +4,7 @@ import ParolaCore
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var windowUndoManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pageDrawsItsTop = false
 
     var body: some View {
@@ -39,6 +40,8 @@ struct ContentView: View {
             ContentRoutes()
                 .scrollEdgeEffectStyle(.hard, for: .top)
                 .headerBand()
+                .safeAreaInset(edge: .top, spacing: 0) { MeetingPromptBanner() }
+                .animation(MeetingPromptBanner.animation(reduceMotion: reduceMotion), value: model.meetingDetectedApp != nil)
                 .modifier(DropOverlay())
                 .toolbar { ContentToolbar() }
                 .background(ToolbarFitProbe())

@@ -33,7 +33,6 @@ struct ContentRoutes: View {
         .overlayPreferenceValue(ToastAnchorKey.self) { anchor in
             ToastLayer(anchor: anchor)
         }
-        .overlay { MeetingPromptBanner() }
     }
 
     @ViewBuilder

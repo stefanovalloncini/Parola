@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// "Zoom call started — Record it with Parola?" as a card over the top of the page, so the window stays usable and keeps its focus.
+/// "Zoom call started — Record it with Parola?" as a bar at the top of the page: the page starts under it and scrolls beneath it, and the window keeps its focus.
 struct MeetingPromptBanner: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,16 +10,20 @@ struct MeetingPromptBanner: View {
     nonisolated static let maxWidth: CGFloat = 520
     nonisolated static let iconSide: CGFloat = 20
 
+    static func animation(reduceMotion: Bool) -> Animation {
+        .easeOut(duration: reduceMotion ? 0.2 : 0.3)
+    }
+
     var body: some View {
         ZStack {
             if model.meetingDetectedApp != nil {
                 card
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
+                    .padding(.top, DS.Spacing.regular)
+                    .padding(.bottom, DS.Spacing.snug)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .animation(.easeOut(duration: reduceMotion ? 0.2 : 0.3), value: model.meetingDetectedApp != nil)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, DS.Spacing.regular)
+        .frame(maxWidth: .infinity)
         .onChange(of: model.meetingDetectedApp, initial: true) { _, name in
             guard let name else { return }
             snapshot = name
