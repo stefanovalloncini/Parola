@@ -131,6 +131,26 @@ struct FileHandlerCoalescingTests {
         #expect(model.fileTranscribeFraction == 0.6)
     }
 
+    @Test("the language check's progress counts from zero again")
+    func languageCheckRestartsTheFraction() async {
+        let model = makeModel()
+        model.mediaDurationSeconds = 100
+        let coalescer = model.makeFileProgressCoalescer(runToken: model.fileRunGeneration)
+
+        coalescer.send(100)
+        await settle({ coalescer.hopCount }, past: 0)
+        #expect(model.fileTranscribeFraction == 1)
+
+        coalescer.send(20)
+        await settle({ coalescer.hopCount }, past: 1)
+        #expect(model.fileTranscribeFraction == 1, "a late reading never moves the transcription back")
+
+        model.fileTranscribeStage = .checkingLanguages
+        coalescer.send(20)
+        await settle({ coalescer.hopCount }, past: 2)
+        #expect(model.fileTranscribeFraction == 0.2)
+    }
+
     @Test("a burst from an abandoned run never reaches the pane")
     func staleRunBurstIsDropped() async {
         let model = makeModel()

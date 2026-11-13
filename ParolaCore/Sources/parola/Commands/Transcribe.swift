@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import os
 import ParolaCore
 
 struct Transcribe: AsyncParsableCommand {
@@ -207,6 +208,11 @@ struct Transcribe: AsyncParsableCommand {
         }
 
         emitter.progress(.transcribing, detail: sourceURL.lastPathComponent)
+        let check = LanguageCheckProgress(
+            duration: await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil,
+            bar: mcp ? nil : ProgressReporter(label: "checking for other languages"),
+            emitter: emitter
+        )
         var transcript = try await withStdoutRedirectedToStderr {
             try await session.transcribe(
                 source: source,
@@ -214,9 +220,12 @@ struct Transcribe: AsyncParsableCommand {
                 downloadProgress: { p in
                     progress.update(p)
                     emitter.progress(.downloading, fraction: p, detail: modelName)
-                }
+                },
+                progressHandler: { check.reached($0) },
+                stageHandler: { check.entered($0) }
             )
         }
+        check.entered(nil)
         progress.finish()
         transcript = TranscriptPostProcessor.orthographyOnly.apply(transcript)
         if case .youtube(let url) = input { transcript.sourceURL = link?.webpageURL ?? url }
@@ -331,6 +340,49 @@ struct Transcribe: AsyncParsableCommand {
                 if verbose { stderr("Batch done (\(urls.count) files).") }
             }
         }
+    }
+}
+
+/// The language check reports how far it has got on the file's own seconds; only it gets a bar, since a decode streams no
+/// progress the CLI shows. Each whole percent goes out once.
+private struct LanguageCheckProgress: Sendable {
+    private struct State {
+        var checking = false
+        var percent = -1
+    }
+
+    let duration: Double?
+    let bar: ProgressReporter?
+    let emitter: MCPProgressEmitter
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(duration: Double?, bar: ProgressReporter?, emitter: MCPProgressEmitter) {
+        self.duration = duration
+        self.bar = bar
+        self.emitter = emitter
+    }
+
+    func entered(_ stage: TranscribeStage?) {
+        let checking = stage == .checkingLanguages
+        let changed = state.withLock { state in
+            defer { state.checking = checking }
+            return state.checking != checking
+        }
+        guard changed else { return }
+        if checking { reached(0) } else { bar?.finish() }
+    }
+
+    func reached(_ seconds: Double) {
+        guard let duration, duration > 0 else { return }
+        let fraction = min(1, max(0, seconds / duration))
+        let fresh = state.withLock { state in
+            guard state.checking, Int(fraction * 100) != state.percent else { return false }
+            state.percent = Int(fraction * 100)
+            return true
+        }
+        guard fresh else { return }
+        bar?.update(fraction)
+        emitter.progress(.checkingLanguages, fraction: fraction)
     }
 }
 

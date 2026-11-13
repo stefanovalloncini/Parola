@@ -8602,6 +8602,17 @@
         }
       }
     },
+    "Checking for other languages…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco altre lingue…"
+          }
+        }
+      }
+    },
     "Detecting speakers…": {
       "extractionState": "manual",
       "localizations": {

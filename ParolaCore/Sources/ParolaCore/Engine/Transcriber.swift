@@ -1,17 +1,20 @@
 import Foundation
 
 /// Coarse phase of a transcribe call: `preparingAudio` covers the engine's internal decode and
-/// chunking before inference, `transcribing` starts with its first output, and
-/// `detectingSpeakers` follows the engine when the run asked for speakers.
+/// chunking before inference, `transcribing` starts with its first output, `checkingLanguages`
+/// hears a run Whisper wrote in one language for turns in another, and `detectingSpeakers`
+/// follows the engine when the run asked for speakers.
 public enum TranscribeStage: Sendable {
     case preparingAudio
     case transcribing
+    case checkingLanguages
     case detectingSpeakers
 }
 
 /// Observation hooks for a transcribe run. Engines call whichever hooks they can honor;
 /// a default-initialized value observes nothing. `onProgress` reports the latest
-/// transcribed second of the source audio.
+/// transcribed second of the source audio; in `checkingLanguages` it starts again from zero
+/// and reports how far the check has got, on the same scale.
 public struct TranscribeHandlers: Sendable {
     public var onPartial: (@Sendable (String) -> Void)?
     public var onProgress: (@Sendable (Double) -> Void)?

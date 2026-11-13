@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ParolaCore
 
 /// JSON-RPC handler for the Parola MCP server. Owns the engine session and proxies app-bridge calls.
@@ -230,13 +231,19 @@ public actor MCPServer {
             downloadsModel: plan.needsDownload
         )
         let reporter = progress.reporter()
+        let checking = OSAllocatedUnfairLock(initialState: false)
         do {
             let transcript = try await session.transcribe(
                 source: source,
                 options: options,
                 downloadProgress: { reporter.report(map.downloading($0)) },
-                progressHandler: { reporter.report(map.transcribed(seconds: $0)) },
-                stageHandler: { reporter.report(map.entering($0)) }
+                progressHandler: { seconds in
+                    reporter.report(checking.withLock { $0 } ? map.checked(seconds: seconds) : map.transcribed(seconds: seconds))
+                },
+                stageHandler: { stage in
+                    checking.withLock { $0 = stage == .checkingLanguages }
+                    reporter.report(map.entering(stage))
+                }
             )
             await reporter.finish()
             return transcript

@@ -3792,9 +3792,16 @@ final class AppModel {
     @MainActor private final class ProgressThrottle {
         var lastPercent = -1
         var lastFraction: Double = 0
+        var checking = false
 
         /// The fraction to show for `seconds` of `duration`, never lower than the last; nil while it rounds to the percent already shown.
-        func advance(to seconds: Double, of duration: Double) -> Double? {
+        /// The language check counts from zero again.
+        func advance(to seconds: Double, of duration: Double, during stage: TranscribeStage?) -> Double? {
+            if stage == .checkingLanguages, !checking {
+                checking = true
+                lastPercent = -1
+                lastFraction = 0
+            }
             guard duration > 0 else { return nil }
             let fraction = min(1, max(lastFraction, seconds / duration))
             let percent = Int(fraction * 100)
@@ -3814,7 +3821,7 @@ final class AppModel {
         let throttle = ProgressThrottle()
         return MainActorCoalescer { [weak self] seconds in
             guard let self, self.fileRunGeneration == runToken, let duration = self.mediaDurationSeconds,
-                  let fraction = throttle.advance(to: seconds, of: duration) else { return }
+                  let fraction = throttle.advance(to: seconds, of: duration, during: self.fileTranscribeStage) else { return }
             self.fileTranscribeFraction = fraction
         }
     }
@@ -6113,7 +6120,8 @@ final class AppModel {
         let throttle = ProgressThrottle()
         return MainActorCoalescer { [weak self] seconds in
             guard let self, self.takeTranscription?.run == run, let session = self.recording, session.takeID == takeID,
-                  let length = session.endedElapsed, let fraction = throttle.advance(to: seconds, of: length) else { return }
+                  let length = session.endedElapsed,
+                  let fraction = throttle.advance(to: seconds, of: length, during: self.takeTranscribeStage) else { return }
             self.updateSession(of: takeID) { $0.transcribing(progress: fraction) }
         }
     }

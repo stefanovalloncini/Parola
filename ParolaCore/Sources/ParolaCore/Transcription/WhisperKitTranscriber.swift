@@ -187,10 +187,11 @@ actor WhisperKitTranscriber: Transcriber {
             }
             return detected.langProbs.mapValues { exp(Double($0)) }
         }
+        let checking = Self.checkProgress(of: samples, handlers: handlers)
         let segments = try await Self.segments(
             of: outcomes, in: samples, options: decodeOptions, energies: energies,
             timeTokenBegin: kit.tokenizer?.specialTokens.timeTokenBegin,
-            switches: probedPin.map { (pinned: $0, detect: detect, windows: windows?.all ?? []) }
+            switches: probedPin.map { (pinned: $0, detect: detect, windows: windows?.all ?? [], progress: checking) }
         ) { window, greedy in
             let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
                 await decoder.transcribe(audioArrays: [window], decodeOptions: greedy, callback: nil)
@@ -224,7 +225,9 @@ actor WhisperKitTranscriber: Transcriber {
         options: DecodingOptions,
         energies: [ProbeWindowEnergy],
         timeTokenBegin: Int? = nil,
-        switches: (pinned: String, detect: LanguageSwitches.Detect, windows: [WindowLanguages.Heard])? = nil,
+        switches: (
+            pinned: String, detect: LanguageSwitches.Detect, windows: [WindowLanguages.Heard], progress: LanguageSwitches.Progress?
+        )? = nil,
         redecode: @escaping BlankFallbackRescue.Decode
     ) async throws -> [TranscriptSegment] {
         let floor = SilentRepetitions.floor(forWindows: energies.map(\.energy))
@@ -250,11 +253,26 @@ actor WhisperKitTranscriber: Transcriber {
         }
         if let switches {
             raw = try await LanguageSwitches.redecoded(
-                raw, in: samples, pinned: switches.pinned, windows: switches.windows, options: options, detect: switches.detect,
-                decode: rescue
+                raw, in: samples, pinned: switches.pinned, windows: switches.windows, options: options,
+                progress: switches.progress, detect: switches.detect, decode: rescue
             )
         }
         return raw.enumerated().map { WhisperSegmentMapping.segment($1, id: $0) }
+    }
+
+    /// The check's own stage, entered as it starts hearing, and its progress on the recording's seconds.
+    static func checkProgress(of samples: [Float], handlers: TranscribeHandlers) -> LanguageSwitches.Progress? {
+        guard !handlers.observesNothing else { return nil }
+        let seconds = Double(samples.count) / Double(WhisperKit.sampleRate)
+        let entered = OSAllocatedUnfairLock(initialState: false)
+        return { fraction in
+            let entering = entered.withLock { entered in
+                defer { entered = true }
+                return !entered
+            }
+            if entering { handlers.onStage?(.checkingLanguages) }
+            handlers.onProgress?(fraction * seconds)
+        }
     }
 
     /// Leans on WhisperKit's own silence/fallback defaults rather than restating them here — see

@@ -89,6 +89,7 @@ struct ProgressReporter: Sendable {
 
 /// One 0–100 scale for a transcribe run. A model download, when the run needs one, takes the
 /// leading 30 points so the numbers keep climbing as the download rolls into the transcription.
+/// The last points before 99 are the language check's, which only some runs make.
 struct TranscribeProgressMap: Sendable {
     let model: String
     let duration: Double?
@@ -107,21 +108,29 @@ struct TranscribeProgressMap: Sendable {
             ProgressSample(percent: downloadCeiling + 2, message: "Preparing audio")
         case .transcribing:
             ProgressSample(percent: transcribeFloor, message: transcribingMessage)
+        case .checkingLanguages:
+            ProgressSample(percent: Self.checkFloor, message: Self.checkingMessage)
         case .detectingSpeakers:
-            ProgressSample(percent: Self.transcribeCeiling, message: "Detecting speakers")
+            ProgressSample(percent: Self.ceiling, message: "Detecting speakers")
         }
     }
 
     func transcribed(seconds: Double) -> ProgressSample {
-        guard let duration, duration > 0 else {
-            return ProgressSample(percent: transcribeFloor, message: transcribingMessage)
-        }
-        let span = Double(Self.transcribeCeiling - transcribeFloor)
-        let percent = transcribeFloor + Int(Self.clamped(seconds / duration) * span)
-        return ProgressSample(percent: percent, message: transcribingMessage)
+        ProgressSample(percent: percent(of: seconds, from: transcribeFloor, to: Self.checkFloor), message: transcribingMessage)
     }
 
-    private static let transcribeCeiling = 99
+    func checked(seconds: Double) -> ProgressSample {
+        ProgressSample(percent: percent(of: seconds, from: Self.checkFloor, to: Self.ceiling), message: Self.checkingMessage)
+    }
+
+    private func percent(of seconds: Double, from floor: Int, to ceiling: Int) -> Int {
+        guard let duration, duration > 0 else { return floor }
+        return floor + Int(Self.clamped(seconds / duration) * Double(ceiling - floor))
+    }
+
+    private static let checkFloor = 90
+    private static let ceiling = 99
+    private static let checkingMessage = "Checking for other languages"
 
     private var downloadCeiling: Int { downloadsModel ? 30 : 0 }
     private var transcribeFloor: Int { downloadCeiling + 5 }

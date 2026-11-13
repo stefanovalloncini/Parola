@@ -75,6 +75,12 @@ struct TranscribingPane: View {
             updateETA(for: newValue)
             if isFinishing { withAnimation(.easeOut(duration: 0.25)) { isFinishing = false } }
         }
+        .onChange(of: stage) { _, newValue in
+            guard newValue == .checkingLanguages else { return }
+            eta.reset()
+            etaDeadline = nil
+            isFinishing = false
+        }
         .onChange(of: file) { _, _ in
             startDate = Date()
             shown = ""
@@ -99,7 +105,7 @@ struct TranscribingPane: View {
             withAnimation(.easeOut(duration: 0.4)) { bodyText = StreamingReveal.attributed(settled: window, fresh: "") }
         }
         .task(id: progress) {
-            guard let progress, progress >= Self.finishingProgressThreshold else { return }
+            guard let progress, progress >= Self.finishingProgressThreshold, !checksLanguages else { return }
             try? await Task.sleep(for: .seconds(Self.finishingStallSeconds))
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.3)) { isFinishing = true }
@@ -135,6 +141,7 @@ struct TranscribingPane: View {
     }
 
     private var detectsSpeakers: Bool { stage == .detectingSpeakers }
+    private var checksLanguages: Bool { stage == .checkingLanguages }
 
     @ViewBuilder
     private var readout: some View {
@@ -146,6 +153,9 @@ struct TranscribingPane: View {
                 .transition(.opacity)
         } else if let progress {
             HStack(spacing: DS.Spacing.tight) {
+                if checksLanguages {
+                    Text("Checking for other languages…")
+                }
                 Text(AppFormat.percent(progress))
                     .contentTransition(.numericText())
                     .animation(reduceMotion ? nil : DS.Motion.progress, value: progress)

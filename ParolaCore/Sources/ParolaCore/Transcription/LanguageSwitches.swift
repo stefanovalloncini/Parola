@@ -11,6 +11,8 @@ enum LanguageSwitches {
     /// Language probabilities of a stretch of audio, keyed by Whisper's language code.
     typealias Detect = @Sendable ([Float]) async throws -> [String: Double]
     typealias Decode = BlankFallbackRescue.Decode
+    /// How far a file's check has got, from 0 to 1. Its first call says the check is hearing audio.
+    typealias Progress = @Sendable (Double) -> Void
 
     /// Shorter text reads as anything to the recognizer.
     static let minimumGuessLetters = 24
@@ -64,23 +66,27 @@ enum LanguageSwitches {
         speaks: Set<String> = spokenLanguages,
         options: DecodingOptions,
         sampleRate: Int = WhisperKit.sampleRate,
+        progress: Progress? = nil,
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         let readAs = segments.map { textLanguage(of: $0.text) }
         let others = Set(readAs.compactMap { $0 }).subtracting([pinned])
         let read = segments.indices.filter { readAs[$0].map(others.contains) == true }
+        var meter = CheckMeter(lines: read.count + segments.count, report: progress)
         guard !others.isEmpty else {
             return try await heardInWindows(
                 segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
-                sampleRate: sampleRate, detect: detect, decode: decode
+                sampleRate: sampleRate, meter: &meter, detect: detect, decode: decode
             )
         }
         let candidates = others.union([pinned])
 
+        meter.start()
         var heard: [String?] = Array(repeating: nil, count: segments.count)
         for index in read {
             heard[index] = try await language(of: segments[index], in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+            meter.walked()
         }
         guard heard.contains(where: { $0.map(others.contains) == true }) else {
             ParolaLog.debug(
@@ -89,18 +95,18 @@ enum LanguageSwitches {
             )
             return try await heardInWindows(
                 segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
-                sampleRate: sampleRate, detect: detect, decode: decode
+                sampleRate: sampleRate, meter: &meter, detect: detect, decode: decode
             )
         }
         let reached = try await reaching(
-            segments, heardFirst: read, switched: { heard[$0].map(others.contains) == true }
+            segments, heardFirst: read, switched: { heard[$0].map(others.contains) == true }, meter: &meter
         ) { index in
             heard[index] = try await language(of: segments[index], in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
         }
 
         let out = try await decodedAgain(
             segments, heard: filled(zip(heard, reached).map { $1 ? $0 : pinned }, default: pinned), decodedAs: pinned,
-            in: samples, options: options, sampleRate: sampleRate, decode: decode
+            in: samples, options: options, sampleRate: sampleRate, progress: { meter.decoded($0) }, decode: decode
         )
         ParolaLog.info(
             .engineWhisperKit, "decoded the stretches in another language again",
@@ -118,6 +124,7 @@ enum LanguageSwitches {
         heardFirst: [Int] = [],
         seeds: (Int) -> Bool = { _ in false },
         switched: (Int) -> Bool,
+        meter: inout CheckMeter,
         hear: (Int) async throws -> Void
     ) async throws -> [Bool] {
         func spoken(_ index: Int) -> Double { Double(max(0, segments[index].end - segments[index].start)) }
@@ -131,6 +138,7 @@ enum LanguageSwitches {
             }
             guard switched(index) else {
                 reachLeft -= spoken(index)
+                meter.walked()
                 continue
             }
             reachLeft = switchReach
@@ -147,8 +155,39 @@ enum LanguageSwitches {
                 reachedBack = switched(back) ? 0 : reachedBack + spoken(back)
                 back -= 1
             }
+            meter.walked()
         }
         return reached
+    }
+
+    /// How far a file's check has got: hearing walks the lines once, plus the lines read as another language heard
+    /// first, and the decodes in another language after it take the last tenth.
+    private struct CheckMeter {
+        static let hearingShare = 0.9
+        private let lines: Int
+        private let report: Progress?
+        private var walkedLines = 0
+        private var hasStarted = false
+
+        init(lines: Int, report: Progress?) {
+            self.lines = max(1, lines)
+            self.report = report
+        }
+
+        mutating func start() {
+            guard !hasStarted else { return }
+            hasStarted = true
+            report?(0)
+        }
+
+        mutating func walked() {
+            walkedLines += 1
+            report?(Self.hearingShare * Double(min(walkedLines, lines)) / Double(lines))
+        }
+
+        func decoded(_ fraction: Double) {
+            report?(Self.hearingShare + (1 - Self.hearingShare) * min(1, max(0, fraction)))
+        }
     }
 
     /// A short turn in another language comes out translated into the pinned one, so its text gives nothing away; the
@@ -164,10 +203,12 @@ enum LanguageSwitches {
         speaks: Set<String>,
         options: DecodingOptions,
         sampleRate: Int,
+        meter: inout CheckMeter,
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         guard let inFile = doubtful(windows, decodedAs: pinned, speaks: speaks) else { return segments }
+        meter.start()
         let decodedIn: [WindowDoubt?] = segments.map { line in
             let text = line.text.trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }) else { return nil }
@@ -176,7 +217,7 @@ enum LanguageSwitches {
         var heard = Hearing(count: segments.count)
         var switched = Array(repeating: false, count: segments.count)
         let reached = try await reaching(
-            segments, seeds: { decodedIn[$0]?.isInDoubt == true }, switched: { switched[$0] }
+            segments, seeds: { decodedIn[$0]?.isInDoubt == true }, switched: { switched[$0] }, meter: &meter
         ) { index in
             switch decodedIn[index] {
             case .among(let candidates):
@@ -200,7 +241,7 @@ enum LanguageSwitches {
         )
         return try await decodedAgain(
             segments, heard: heard.languages.map { $0 ?? pinned }, turns: heard.turns, decodedAs: pinned, in: samples,
-            options: options, sampleRate: sampleRate, decode: decode
+            options: options, sampleRate: sampleRate, progress: { meter.decoded($0) }, decode: decode
         )
     }
 
@@ -350,6 +391,7 @@ enum LanguageSwitches {
         windows: [HeardWindow] = [],
         options: DecodingOptions,
         sampleRate: Int,
+        progress: (Double) -> Void = { _ in },
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         func decoded(_ span: Range<Int>, in language: String) async throws -> [TranscriptionSegment]? {
@@ -361,6 +403,7 @@ enum LanguageSwitches {
         }
         var out: [TranscriptionSegment] = []
         for stretch in stretches(of: segments, heard: heard, turns: turns) {
+            defer { progress(Double(stretch.range.upperBound) / Double(segments.count)) }
             let lines = Array(segments[stretch.range])
             guard let span = span(of: stretch.range, in: segments, bounds: bounds, sampleCount: samples.count, sampleRate: sampleRate)
             else {

@@ -66,6 +66,17 @@ struct BridgeStateDetailTests {
         #expect(detail["stage"] == .string("preparingAudio"))
     }
 
+    @Test("the language check after the transcription is named for what it does")
+    func checkingLanguagesStageName() throws {
+        let (model, server) = try makeRig()
+        model.phase = .transcribing(file: URL(fileURLWithPath: "/tmp/take.wav"))
+        model.fileTranscribeStage = .checkingLanguages
+
+        let detail = try object(server.snapshotState(), "phaseDetail")
+
+        #expect(detail["stage"] == .string("checkingLanguages"))
+    }
+
     @Test("phases other than transcribing keep their own detail shape")
     func downloadDetailUnchanged() throws {
         let (model, server) = try makeRig()

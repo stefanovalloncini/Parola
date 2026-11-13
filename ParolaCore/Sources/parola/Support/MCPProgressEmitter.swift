@@ -6,6 +6,7 @@ public struct MCPProgressEmitter: Sendable {
         case downloading
         case loading
         case transcribing
+        case checkingLanguages
         case exporting
         case finished
     }

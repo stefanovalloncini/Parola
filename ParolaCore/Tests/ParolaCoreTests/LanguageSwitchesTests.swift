@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import CoreML
+import os
 @preconcurrency import WhisperKit
 @testable import ParolaCore
 
@@ -93,7 +94,7 @@ struct LanguageSwitchesTests {
         #expect(await engine.detections.isEmpty)
     }
 
-    @Test("lines are heard only within a reach of speech from a turn heard in another language")
+    @Test("lines are heard only within a reach of speech from a turn heard in another language, and the check counts up")
     func onlyLinesNearATurnAreHeard() async throws {
         let engine = Engine()
         let lines = [
@@ -103,8 +104,10 @@ struct LanguageSwitchesTests {
             TranscriptionSegment(start: 40, end: 55, text: " He drank his liquor doggedly, and said nothing more about it."),
             TranscriptionSegment(start: 55, end: 70, text: " At best he would get off with a Scotch verdict of not proven."),
         ]
+        let reports = OSAllocatedUnfairLock(initialState: [Double]())
         let out = try await LanguageSwitches.redecoded(
             lines, in: clock(seconds: 80), pinned: "en", options: options,
+            progress: { fraction in reports.withLock { $0.append(fraction) } },
             detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
         )
         #expect(out.first?.text.hasPrefix(" La serie") == true)
@@ -112,6 +115,38 @@ struct LanguageSwitchesTests {
         let detections = await engine.detections
         #expect(detections.count == 4)
         #expect(detections.allSatisfy { $0 < 55 }, "the last line is past the reach of the Italian turn")
+        let counted = reports.withLock { $0 }
+        #expect(counted.first == 0 && counted.last == 1 && counted == counted.sorted())
+    }
+
+    @Test("a file with nothing in doubt never enters the check")
+    func nothingInDoubtReportsNoCheck() async throws {
+        let engine = Engine()
+        let reports = OSAllocatedUnfairLock(initialState: 0)
+        _ = try await LanguageSwitches.redecoded(
+            pinnedToEnglish[1...2].map { $0 }, in: clock(seconds: 40), pinned: "en",
+            windows: [WindowLanguages.Heard(text: pinnedToEnglish[1].text, probabilities: ["en": 0.99])], speaks: ["en", "it"],
+            options: options, progress: { _ in reports.withLock { $0 += 1 } },
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(reports.withLock { $0 } == 0)
+    }
+
+    @Test("the check enters its own stage once and counts on the recording's seconds")
+    func checkReportsItsStage() {
+        let stages = OSAllocatedUnfairLock(initialState: [TranscribeStage]())
+        let seconds = OSAllocatedUnfairLock(initialState: [Double]())
+        let handlers = TranscribeHandlers(
+            onProgress: { value in seconds.withLock { $0.append(value) } },
+            onStage: { stage in stages.withLock { $0.append(stage) } }
+        )
+        let progress = WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: handlers)
+        progress?(0)
+        progress?(0.5)
+        progress?(1)
+        #expect(stages.withLock { $0 } == [.checkingLanguages])
+        #expect(seconds.withLock { $0 }.map { ($0 * 10).rounded() / 10 } == [0, 5, 10])
+        #expect(WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: TranscribeHandlers()) == nil)
     }
 
     @Test("a line that only reads as another language, over audio in the pinned one, changes nothing")

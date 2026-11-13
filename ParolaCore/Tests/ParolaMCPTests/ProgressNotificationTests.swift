@@ -208,7 +208,7 @@ struct ProgressNotificationTests {
         #expect(!values.isEmpty)
         #expect(values == values.sorted())
         #expect(Set(values).count == values.count)
-        #expect(values.last == 99)
+        #expect(values.last == 90)
         for notification in log.notifications {
             let params = try #require(try object(notification)["params"] as? [String: Any])
             #expect(params["progressToken"] as? String == "tok-1")
@@ -245,7 +245,21 @@ struct ProgressNotificationTests {
         ]
         #expect(steps == steps.sorted())
         #expect(Set(steps).count == steps.count)
-        #expect(steps.last == 99)
+        #expect(steps.last == 90)
+    }
+
+    @Test("the language check climbs on from where the transcription ended")
+    func mapClimbsThroughTheLanguageCheck() {
+        let map = TranscribeProgressMap(model: "openai_whisper-tiny", duration: 100, downloadsModel: false)
+        let steps = [
+            map.transcribed(seconds: 100).percent,
+            map.checked(seconds: 50).percent,
+            map.checked(seconds: 100).percent,
+            map.entering(.detectingSpeakers).percent,
+        ]
+        #expect(steps == [90, 94, 99, 99])
+        #expect(map.entering(.checkingLanguages).percent == 90)
+        #expect(map.checked(seconds: 50).message == "Checking for other languages")
     }
 
     @Test("a run that skips the download starts near zero")
@@ -253,7 +267,7 @@ struct ProgressNotificationTests {
         let map = TranscribeProgressMap(model: "openai_whisper-tiny", duration: 60, downloadsModel: false)
         #expect(map.entering(.preparingAudio).percent == 2)
         #expect(map.entering(.transcribing).percent == 5)
-        #expect(map.transcribed(seconds: 30).percent == 52)
+        #expect(map.transcribed(seconds: 30).percent == 47)
     }
 
     @Test("an unknown duration parks progress at the transcription floor")
