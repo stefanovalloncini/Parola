@@ -49,6 +49,8 @@ extension ParolaAutomationServer {
                             ]),
                             "isKey": .bool(win.isKeyWindow),
                             "isMain": .bool(win.isMainWindow),
+                            "ignoresMouseEvents": .bool(win.ignoresMouseEvents),
+                            "movableByBackground": .bool(win.isMovableByWindowBackground),
                         ])
                     })
                 }
