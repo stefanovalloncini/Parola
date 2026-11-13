@@ -15,13 +15,13 @@ public struct CardMetadata: Sendable, Equatable {
 
     public static func sanitizedTitle(_ raw: String) -> String {
         guard let line = firstPlainLine(of: raw) else { return "" }
-        let title = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”.,;: "))
+        let title = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”.,;:*# "))
         return String(title.prefix(80))
     }
 
     public static func sanitizedSummary(_ raw: String) -> String {
         guard let line = firstPlainLine(of: raw) else { return "" }
-        let summary = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“” "))
+        let summary = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”* "))
         return String(summary.prefix(160))
     }
 
@@ -80,14 +80,33 @@ public enum CardMetadataService {
             let model = try await makeModel(textInstructions(prompts, avoiding: avoiding))
             return parse(try await model.respond(to: excerpt))
         }
+        let asText: @Sendable () async throws -> CardMetadata = {
+            let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
+            return parse(try await model.respond(to: excerpt))
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *),
            !(await LanguageModelFactory.onDeviceIsMocked()) {
-            return try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding)
+            return try await answer(
+                structured: { try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding) },
+                orAsText: asText
+            )
         }
         #endif
-        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
-        return parse(try await model.respond(to: excerpt))
+        return try await asText()
+    }
+
+    /// The on-device model refuses a structured answer for some talks about attacks and exploits, and writes the same two lines as text.
+    static func answer(
+        structured: @Sendable () async throws -> CardMetadata,
+        orAsText asText: @Sendable () async throws -> CardMetadata
+    ) async throws -> CardMetadata {
+        do {
+            return try await structured()
+        } catch where LanguageModelFactory.isDeclined(error) {
+            ParolaLog.notice(.ai, "card metadata declined as a structured answer, asking for text", [.error: .error(error)])
+            return try await asText()
+        }
     }
 
     static func parse(_ reply: String) -> CardMetadata {

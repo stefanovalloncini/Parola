@@ -256,6 +256,25 @@ public enum LanguageModelFactory {
         return false
     }
 
+    /// Whether the on-device model refused to answer or its safety check stopped the request.
+    public static func isDeclined(_ error: any Error) -> Bool {
+        #if canImport(FoundationModels)
+        if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), let failure = error as? LanguageModelError {
+            switch failure {
+            case .refusal, .guardrailViolation: return true
+            default: return false
+            }
+        }
+        if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *), let failure = error as? LanguageModelSession.GenerationError {
+            switch failure {
+            case .refusal, .guardrailViolation: return true
+            default: return false
+            }
+        }
+        #endif
+        return false
+    }
+
     #if canImport(FoundationModels)
     /// Human, actionable copy for each reason Apple Intelligence can be unavailable.
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)

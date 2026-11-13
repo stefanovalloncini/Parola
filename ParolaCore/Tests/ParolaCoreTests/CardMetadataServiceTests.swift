@@ -1,12 +1,15 @@
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import os
 import Testing
 @testable import ParolaCore
 
 @Suite("Card metadata service", .serialized)
 struct CardMetadataServiceTests {
-    private func transcript(_ text: String) -> Transcript {
-        Transcript(
+    private func transcript(_ text: String) -> ParolaCore.Transcript {
+        ParolaCore.Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: text)],
             language: "it", modelName: "m", sourceURL: URL(fileURLWithPath: "/tmp/a.wav")
         )
@@ -65,6 +68,67 @@ struct CardMetadataServiceTests {
         #expect(CardMetadata.sanitizedSummary(String(repeating: "x", count: 200)).count == 160)
     }
 
+    @Test("a text reply's Markdown emphasis stays off the card")
+    func sanitizersDropMarkdown() {
+        let meta = CardMetadataService.parse("**Cyber Security Impact**  \nThe recording discusses how computer security affects daily life.")
+        #expect(meta == CardMetadata(title: "Cyber Security Impact", summary: "The recording discusses how computer security affects daily life."))
+        #expect(CardMetadata.sanitizedTitle("## Weekly sync") == "Weekly sync")
+    }
+
+    private final class Calls: Sendable {
+        private let names = OSAllocatedUnfairLock(initialState: [String]())
+        func record(_ name: String) { names.withLock { $0.append(name) } }
+        var all: [String] { names.withLock { $0 } }
+    }
+
+    #if canImport(FoundationModels)
+    @Test("a refused or blocked structured card is asked again as text; any other failure is not")
+    func declinedStructuredCardFallsBackToText() async throws {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let fromText = CardMetadata(title: "Cyber Security Impact", summary: "How computer security affects daily life.")
+        let declined: [any Error] = [
+            LanguageModelError.refusal(.init(explanation: "", debugDescription: "May contain sensitive content")),
+            LanguageModelError.guardrailViolation(.init(debugDescription: "")),
+        ]
+        for error in declined {
+            let calls = Calls()
+            let meta = try await CardMetadataService.answer(
+                structured: { calls.record("structured"); throw error },
+                orAsText: { calls.record("text"); return fromText }
+            )
+            #expect(meta == fromText)
+            #expect(calls.all == ["structured", "text"])
+        }
+
+        let busy = LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: ""))
+        let calls = Calls()
+        await #expect(throws: LanguageModelError.self) {
+            _ = try await CardMetadataService.answer(
+                structured: { calls.record("structured"); throw busy },
+                orAsText: { calls.record("text"); return fromText }
+            )
+        }
+        #expect(calls.all == ["structured"])
+
+        let structured = CardMetadata(title: "Weekly sync", summary: "Plans for the week.")
+        let answered = try await CardMetadataService.answer(structured: { structured }, orAsText: { fromText })
+        #expect(answered == structured)
+    }
+
+    @Test("only a refusal or a safety stop counts as declined")
+    func declinedCases() {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        #expect(LanguageModelFactory.isDeclined(LanguageModelError.refusal(.init(explanation: "", debugDescription: ""))))
+        #expect(LanguageModelFactory.isDeclined(LanguageModelError.guardrailViolation(.init(debugDescription: ""))))
+        #expect(!LanguageModelFactory.isDeclined(LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: ""))))
+        #expect(!LanguageModelFactory.isDeclined(LanguageModelError.timeout(.init(debugDescription: ""))))
+        #expect(!LanguageModelFactory.isDeclined(LanguageModelError.contextSizeExceeded(.init(contextSize: 4096, tokenCount: 5000, debugDescription: ""))))
+        #expect(!LanguageModelFactory.isDeclined(LanguageModelError.unsupportedLanguageOrLocale(.init(languageCode: .japanese, debugDescription: ""))))
+        #expect(!LanguageModelFactory.isDeclined(CancellationError()))
+        #expect(!LanguageModelFactory.isDeclined(CardMetadataService.Failure.tooShort))
+    }
+    #endif
+
     @Test("reads a JSON reply, fenced or not, and a fenced two-line reply")
     func readsJSONReply() {
         let expected = CardMetadata(title: "Riunione fornitori", summary: "Distinta base e ordini al magazzino per i sensori.")
@@ -96,7 +160,7 @@ struct CardMetadataServiceTests {
         #expect(defaultInstructions.contains("140 characters"))
     }
 
-    private struct StubModel: LanguageModel {
+    private struct StubModel: ParolaCore.LanguageModel {
         let reply: String
         let seen: Seen
 
