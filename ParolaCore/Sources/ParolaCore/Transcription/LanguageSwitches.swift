@@ -5,7 +5,8 @@ import os
 
 /// One probe pins a whole file to one language, and Whisper handed the wrong language token translates into it, or
 /// writes the other language without case or punctuation. Lines that read as another language are the cheap evidence;
-/// when their audio agrees, every line is heard for its language and the stretches in another one are decoded again in it.
+/// when their audio agrees, the lines around them are heard for their language and the stretches in another one are
+/// decoded again in it.
 enum LanguageSwitches {
     /// Language probabilities of a stretch of audio, keyed by Whisper's language code.
     typealias Detect = @Sendable ([Float]) async throws -> [String: Double]
@@ -37,6 +38,9 @@ enum LanguageSwitches {
     static let pauseReach = 1.0
     /// One decode window, so a stretch decoded again keeps its own context.
     static let longestStretch = 28.0
+    /// A file switches language around the turns heard in another one: a line further than this from every such turn
+    /// is left as decoded. About one decode window, so the turns of a conversation in two languages reach each other.
+    static let switchReach = 30.0
 
     /// A window a live decode already heard, in the seconds of the audio a check reads.
     struct HeardWindow: Sendable, Equatable {
@@ -65,6 +69,7 @@ enum LanguageSwitches {
     ) async throws -> [TranscriptionSegment] {
         let readAs = segments.map { textLanguage(of: $0.text) }
         let others = Set(readAs.compactMap { $0 }).subtracting([pinned])
+        let read = segments.indices.filter { readAs[$0].map(others.contains) == true }
         guard !others.isEmpty else {
             return try await heardInWindows(
                 segments, in: samples, pinned: pinned, windows: windows, speaks: speaks, options: options,
@@ -74,7 +79,7 @@ enum LanguageSwitches {
         let candidates = others.union([pinned])
 
         var heard: [String?] = Array(repeating: nil, count: segments.count)
-        for index in segments.indices where readAs[index].map(others.contains) == true {
+        for index in read {
             heard[index] = try await language(of: segments[index], in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
         }
         guard heard.contains(where: { $0.map(others.contains) == true }) else {
@@ -87,23 +92,70 @@ enum LanguageSwitches {
                 sampleRate: sampleRate, detect: detect, decode: decode
             )
         }
-        for index in segments.indices where heard[index] == nil {
+        let reached = try await reaching(
+            segments, heardFirst: read, switched: { heard[$0].map(others.contains) == true }
+        ) { index in
             heard[index] = try await language(of: segments[index], in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
         }
 
         let out = try await decodedAgain(
-            segments, heard: filled(heard, default: pinned), decodedAs: pinned, in: samples, options: options,
-            sampleRate: sampleRate, decode: decode
+            segments, heard: filled(zip(heard, reached).map { $1 ? $0 : pinned }, default: pinned), decodedAs: pinned,
+            in: samples, options: options, sampleRate: sampleRate, decode: decode
         )
-        ParolaLog.info(.engineWhisperKit, "decoded the stretches in another language again", [.count: .int(others.count)])
+        ParolaLog.info(
+            .engineWhisperKit, "decoded the stretches in another language again",
+            [.count: .int(others.count), .analyzed: .int(reached.count(where: { $0 }))]
+        )
         return out
+    }
+
+    /// Walks the lines in order and hears each one that `seeds` picks out or that lies within `switchReach` of speech of
+    /// a line `switched` says was heard in another language, before or after it, so turns heard reach on to the lines
+    /// around them. Pauses between lines don't count. `heardFirst` were heard already. Which lines it reached, those
+    /// included.
+    private static func reaching(
+        _ segments: [TranscriptionSegment],
+        heardFirst: [Int] = [],
+        seeds: (Int) -> Bool = { _ in false },
+        switched: (Int) -> Bool,
+        hear: (Int) async throws -> Void
+    ) async throws -> [Bool] {
+        func spoken(_ index: Int) -> Double { Double(max(0, segments[index].end - segments[index].start)) }
+        var reached = Array(repeating: false, count: segments.count)
+        for index in heardFirst { reached[index] = true }
+        var reachLeft = -Double.infinity
+        for index in segments.indices {
+            if !reached[index], seeds(index) || reachLeft >= 0 {
+                reached[index] = true
+                try await hear(index)
+            }
+            guard switched(index) else {
+                reachLeft -= spoken(index)
+                continue
+            }
+            reachLeft = switchReach
+            var reachedBack = 0.0
+            var back = index - 1
+            while back >= 0, reachedBack <= switchReach {
+                if reached[back] {
+                    // Its own turn already reached back from it.
+                    if switched(back) { break }
+                } else {
+                    reached[back] = true
+                    try await hear(back)
+                }
+                reachedBack = switched(back) ? 0 : reachedBack + spoken(back)
+                back -= 1
+            }
+        }
+        return reached
     }
 
     /// A short turn in another language comes out translated into the pinned one, so its text gives nothing away; the
     /// window it was decoded in does, as Whisper hears each window's language from the audio it already encoded. The
     /// lines of a window heard as another language, or not clearly as the pinned one, are heard one by one, and those
-    /// heard clearly in another language are decoded again in it. Once a line was, the file holds turns in both, and a
-    /// line from a window sure of its language can still have dropped a short turn at a pause: that side is heard too.
+    /// heard clearly in another language are decoded again in it. Around a line that was, a line from a window sure of
+    /// its language can still have dropped a short turn at a pause: that side is heard too.
     private static func heardInWindows(
         _ segments: [TranscriptionSegment],
         in samples: [Float],
@@ -116,31 +168,50 @@ enum LanguageSwitches {
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
         guard let inFile = doubtful(windows, decodedAs: pinned, speaks: speaks) else { return segments }
+        let decodedIn: [WindowDoubt?] = segments.map { line in
+            let text = line.text.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }) else { return nil }
+            return doubtful([window], decodedAs: pinned, speaks: speaks).map { .among($0) } ?? .sure
+        }
         var heard = Hearing(count: segments.count)
-        var sure: [Int] = []
-        for index in segments.indices {
-            let text = segments[index].text.trimmingCharacters(in: .whitespaces)
-            guard !text.isEmpty, let window = windows.last(where: { $0.text.contains(text) }) else { continue }
-            guard let candidates = doubtful([window], decodedAs: pinned, speaks: speaks) else {
-                sure.append(index)
-                continue
+        var switched = Array(repeating: false, count: segments.count)
+        let reached = try await reaching(
+            segments, seeds: { decodedIn[$0]?.isInDoubt == true }, switched: { switched[$0] }
+        ) { index in
+            switch decodedIn[index] {
+            case .among(let candidates):
+                try await heard.hear(segments[index], at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+                switched[index] = heard.turns[index] != nil || heard.languages[index].map { $0 != pinned } == true
+            case .sure:
+                try await heard.hearShortTurn(
+                    segments[index], at: index, decodedAs: pinned, in: samples, among: inFile, sampleRate: sampleRate, detect: detect
+                )
+            case nil:
+                break
             }
-            try await heard.hear(segments[index], at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
         }
         guard heard.switches(from: pinned) else { return segments }
-        for index in sure {
-            try await heard.hearShortTurn(
-                segments[index], at: index, decodedAs: pinned, in: samples, among: inFile, sampleRate: sampleRate, detect: detect
-            )
-        }
         ParolaLog.info(
             .engineWhisperKit, "heard short turns in another language",
-            [.count: .int(heard.languages.count(where: { $0 != nil && $0 != pinned }) + heard.turns.count)]
+            [
+                .count: .int(heard.languages.count(where: { $0 != nil && $0 != pinned }) + heard.turns.count),
+                .analyzed: .int(reached.count(where: { $0 })),
+            ]
         )
         return try await decodedAgain(
             segments, heard: heard.languages.map { $0 ?? pinned }, turns: heard.turns, decodedAs: pinned, in: samples,
             options: options, sampleRate: sampleRate, decode: decode
         )
+    }
+
+    /// What the window a line was decoded in made of its language: sure of it, or in doubt among these.
+    private enum WindowDoubt {
+        case sure
+        case among(Set<String>)
+
+        var isInDoubt: Bool {
+            if case .among = self { true } else { false }
+        }
     }
 
     /// Whether a window was heard as another language, or not clearly enough as the pinned one. A window that came out

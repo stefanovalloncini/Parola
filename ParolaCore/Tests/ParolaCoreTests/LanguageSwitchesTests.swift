@@ -93,6 +93,27 @@ struct LanguageSwitchesTests {
         #expect(await engine.detections.isEmpty)
     }
 
+    @Test("lines are heard only within a reach of speech from a turn heard in another language")
+    func onlyLinesNearATurnAreHeard() async throws {
+        let engine = Engine()
+        let lines = [
+            TranscriptionSegment(start: 0.6, end: 14.6, text: " la serie di edifici che formano lo skyline di hong kong è stata paragonata"),
+            pinnedToEnglish[2],
+            TranscriptionSegment(start: 27, end: 40, text: " Wilder was rather surly after the ladies had floated away from the scene."),
+            TranscriptionSegment(start: 40, end: 55, text: " He drank his liquor doggedly, and said nothing more about it."),
+            TranscriptionSegment(start: 55, end: 70, text: " At best he would get off with a Scotch verdict of not proven."),
+        ]
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: clock(seconds: 80), pinned: "en", options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.first?.text.hasPrefix(" La serie") == true)
+        #expect(out.dropFirst().map(\.text) == lines.dropFirst().map(\.text))
+        let detections = await engine.detections
+        #expect(detections.count == 4)
+        #expect(detections.allSatisfy { $0 < 55 }, "the last line is past the reach of the Italian turn")
+    }
+
     @Test("a line that only reads as another language, over audio in the pinned one, changes nothing")
     func textAloneIsNotEnough() async throws {
         let engine = Engine()

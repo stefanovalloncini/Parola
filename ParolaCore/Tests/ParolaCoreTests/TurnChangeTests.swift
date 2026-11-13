@@ -133,6 +133,37 @@ struct TurnChangeTests {
         #expect(await italianOnly.detections.count == 1)
     }
 
+    /// The lecture of 2026-11-13: a turn heard near the end of a 75-minute take had every other line of it heard again,
+    /// 244 encoder passes, and the two it changed were an accent heard as Italian.
+    @Test("a short turn is looked for only within a reach of speech from a turn heard in another language")
+    func shortTurnsAreHeardOnlyNearATurn() async throws {
+        let remark = TranscriptionSegment(start: 53.5, end: 56.1, text: " Ok, that sounds good to me.")
+        let between = [
+            TranscriptionSegment(start: 57, end: 75, text: " Si tratta di spiagge adatte alle famiglie."),
+            TranscriptionSegment(start: 76, end: 94, text: " Tuttavia, lo spazio Schengen funziona come un unico paese."),
+        ]
+        let far = TranscriptionSegment(start: 120, end: 135, text: " Internet riunisce in sé alcuni elementi.")
+        let audio = speech(seconds: 140, pauses: [52..<53.6, 119..<120, 123.5..<124.3])
+        func checked(_ lines: [TranscriptionSegment]) async throws -> (out: [String], detections: Int) {
+            let windows = lines.map { line in
+                let heard = line.text == remark.text ? ["en": 0.52, "it": 0.46] : ["it": 0.99, "en": 0.01]
+                return WindowLanguages.Heard(text: line.text, probabilities: heard)
+            }
+            let engine = TurnsEngine(english: [53..<57, 119..<124])
+            let out = try await LanguageSwitches.redecoded(
+                lines, in: audio, pinned: "it", windows: windows, speaks: ["en", "it"], options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out.map(\.text), await engine.detections.count)
+        }
+        let apart = try await checked([remark] + between + [far])
+        #expect(apart.detections == 1)
+        #expect(apart.out == [" Let's move on to the next point."] + (between + [far]).map(\.text))
+        let pausedBetween = try await checked([remark, far])
+        #expect(pausedBetween.detections == 2, "a pause between two lines is no speech, however long")
+        #expect(pausedBetween.out == [" Let's move on to the next point.", " Let's move on to the next point.", italianLine.text])
+    }
+
     @Test("a line that pauses in one language is heard either side and prints as decoded")
     func oneLanguageStays() async throws {
         let engine = TurnsEngine(english: [])
