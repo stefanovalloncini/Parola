@@ -1,5 +1,8 @@
 import AVFoundation
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import Testing
 @testable import ParolaCore
 
@@ -145,6 +148,16 @@ struct LogErrorKindTests {
         #expect(load.hasSuffix(".0"))
         #expect(decode.hasSuffix(".1"))
     }
+
+    #if canImport(FoundationModels)
+    @Test("an Apple Intelligence error renders its case name, not a bare number")
+    func appleIntelligenceCaseName() {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let refusal = LanguageModelError.refusal(.init(explanation: "board-meeting", debugDescription: "May contain sensitive content"))
+        #expect(LogErrorKind.describe(refusal) == "LanguageModelError.refusal")
+        #expect(LogErrorKind.describe(LanguageModelError.guardrailViolation(.init(debugDescription: ""))) == "LanguageModelError.guardrailViolation")
+    }
+    #endif
 
     @Test("LogValue.error routes through the sanitizer")
     func logValueUsesSanitizer() {
