@@ -422,6 +422,27 @@ struct RecordingSurfaceTests {
         #expect(!offersPill())
     }
 
+    @Test("VoiceOver can put the pill away from its clock, as the × does on hover")
+    func hideFromVoiceOver() async throws {
+        let audio = try tempWAV("pill-hide-ax")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("pill-hide-ax")
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+        defer { model.endTestTake() }
+        var hidden = 0
+        let face = RecordingPillFace(model: model, isOnScreen: true, onShowParola: {}, onStop: { _ in }, onHide: { hidden += 1 }, onSize: { _ in })
+        let hosted = HostedWindow(face.environment(model), width: 400, height: 80)
+        defer { hosted.close() }
+        @MainActor func clock() -> HostedAccessibility.Element? {
+            HostedAccessibility.elements(in: hosted.host).first { $0.identifier?.hasSuffix("RecordingPill.Button.ShowParola") == true }
+        }
+        let drawn = await waitUntil { clock()?.actions.contains("Hide Recording Pill") == true }
+        #expect(drawn, "the clock offers \(clock()?.actions ?? [])")
+        let element = try #require(clock())
+        #expect(HostedAccessibility.perform("Hide Recording Pill", on: element))
+        #expect(hidden == 1)
+    }
+
     @Test("Show Parola puts the Stage up before the window comes forward")
     func showParola() throws {
         let audio = try tempWAV("show-parola")

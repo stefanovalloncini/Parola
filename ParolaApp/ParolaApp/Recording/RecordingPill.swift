@@ -286,6 +286,7 @@ struct RecordingPillFace: View {
     private func face(_ take: RecordingSession, warning: TakeRemote.Warning?) -> some View {
         HStack(spacing: 0) {
             PillClock(model: model, take: take, warning: warning, ticks: isOnScreen && take.state == .recording, onShowParola: onShowParola)
+                .accessibilityAction(named: Text("Hide Recording Pill"), onHide)
             LiveLevelBars(
                 model: model,
                 style: .pill,
