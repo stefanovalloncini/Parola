@@ -269,11 +269,13 @@ extension AppModel {
     }
 
     /// Writes the card title and one-line summary for a saved entry, honoring the generation toggle.
-    /// Best-effort: failures only log. Returns the written metadata, or nil when skipped or failed.
+    /// Best-effort: a failure leaves its reason under Regenerate. Returns the written metadata, or nil when skipped or failed.
     @discardableResult
     func generateCardMetadata(for id: LibraryEntry.ID, transcript: Transcript) async -> CardMetadata? {
         guard generatesCardMetadata else { return nil }
-        return await writeCardMetadata(for: id, transcript: transcript).written
+        let run = await runCardMetadata(for: id, transcript: transcript, freshWording: false)
+        recordCardFailure(run, for: id)
+        return run.outcome.written
     }
 
     /// An explicit user request from the inspector's Details: bypasses the generation toggle, still needs the AI feature.
@@ -295,6 +297,7 @@ extension AppModel {
         let run = await AsyncTimeout.run(cardMetadataTimeout * 2, clock: clock) { [weak self] in
             await self?.runCardMetadata(for: id, transcript: transcript, freshWording: true, previousTitle: before?.aiTitle) ?? CardMetadataRun(outcome: .skipped)
         } ?? CardMetadataRun(outcome: .failed)
+        recordCardFailure(run, for: id)
         reportRegeneration(run, for: id, before: before)
         return run.outcome.written
     }
@@ -306,6 +309,25 @@ extension AppModel {
     var cardMetadataNoteOnScreen: CardMetadataNote? {
         guard let note = cardMetadataNote, note.entryID == selectedEntryID else { return nil }
         return note
+    }
+
+    var cardFailureOnScreen: String? {
+        selectedEntryID.flatMap { cardFailures[$0] }
+    }
+
+    func recordCardFailure(_ run: CardMetadataRun, for id: LibraryEntry.ID) {
+        guard Self.cardFailureIsWorthNoting(run.outcome, error: run.error) else { return }
+        cardFailures[id] = Self.cardMetadataNote(for: id, after: run.error).text
+    }
+
+    /// A run that wrote nothing for a reason the person can act on or should know: not a short transcript, a Mac without the model, or a cancelled press.
+    nonisolated static func cardFailureIsWorthNoting(_ outcome: CardMetadataOutcome, error: (any Error)?) -> Bool {
+        if error is CancellationError { return false }
+        switch outcome {
+        case .written: return false
+        case .failed: return true
+        case .skipped: return error.map(LanguageModelFactory.isDeclined) ?? false
+        }
     }
 
     /// Counted, so a card in the queue and a press on the same entry can overlap without one clearing the other's spinner.
@@ -330,7 +352,7 @@ extension AppModel {
         let text: String
     }
 
-    private struct CardMetadataRun: Sendable {
+    struct CardMetadataRun: Sendable {
         var outcome: CardMetadataOutcome
         var error: (any Error)?
     }
@@ -377,7 +399,7 @@ extension AppModel {
 
     enum CardMetadataOutcome: Sendable {
         case written(CardMetadata)
-        /// Nothing a second try could change: the AI feature is off or the transcript is too short.
+        /// Nothing a second try could change: the AI feature is off, the transcript is too short or the model declined it.
         case skipped
         case failed
 
@@ -391,7 +413,7 @@ extension AppModel {
         await runCardMetadata(for: id, transcript: transcript, freshWording: false).outcome
     }
 
-    private func runCardMetadata(
+    func runCardMetadata(
         for id: LibraryEntry.ID,
         transcript: Transcript,
         freshWording: Bool,
@@ -404,6 +426,7 @@ extension AppModel {
             if let entry = try? await library.setCardMetadata(aiTitle: meta.title, shortSummary: meta.summary, for: id) {
                 landCardMetadata(entry)
             }
+            cardFailures[id] = nil
             return CardMetadataRun(outcome: .written(meta))
         }
         let prompts = CardMetadataPrompts(
@@ -423,20 +446,24 @@ extension AppModel {
             // A run the timeout gave up on must not land on top of a manual regenerate.
             guard !Task.isCancelled, meta.isComplete else { return CardMetadataRun(outcome: .failed) }
             landCardMetadata(try await library.setCardMetadata(aiTitle: meta.title, shortSummary: meta.summary, for: id))
+            cardFailures[id] = nil
             return CardMetadataRun(outcome: .written(meta))
         } catch {
             let outcome = Self.cardOutcome(after: error, modelOutOfReach: LanguageModelFactory.onDeviceIsOutOfReach())
-            if case .failed = outcome { ParolaLog.notice(.ai, "card metadata skipped", [.error: .error(error)]) }
+            if Self.cardFailureIsWorthNoting(outcome, error: error) {
+                ParolaLog.notice(.ai, "card metadata skipped", [.error: .error(error)])
+            }
             return CardMetadataRun(outcome: outcome, error: error)
         }
     }
 
-    /// Only a failure a later try could change is worth one: not a short transcript, not a Mac the model can't run on.
+    /// Only a failure a later try could change is worth one: not a short transcript, a Mac the model can't run on, or a card the model declined.
     nonisolated static func cardOutcome(after error: any Error, modelOutOfReach: Bool) -> CardMetadataOutcome {
         if let failure = error as? CardMetadataService.Failure, failure == .tooShort || failure == .featureDisabled {
             return .skipped
         }
         if error is LanguageModelFactory.Failure, modelOutOfReach { return .skipped }
+        if LanguageModelFactory.isDeclined(error) { return .skipped }
         return .failed
     }
 

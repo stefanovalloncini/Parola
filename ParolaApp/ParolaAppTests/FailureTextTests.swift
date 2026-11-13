@@ -446,6 +446,11 @@ struct AIFailureLanguageTests {
             (.timeout(.init(debugDescription: "")),
              "Apple Intelligence couldn't finish. Try again.", "Apple Intelligence non è riuscita a finire. Riprova."),
         ]
+        let busy = AppModel.cardMetadataNote(for: "entry", after: LanguageModelSession.Error.concurrentRequests, bundle: it)
+        #expect(busy.text == "Apple Intelligence è occupata. Riprova tra poco.")
+        #expect(FailureText.message(for: LanguageModelSession.Error.concurrentRequests, bundle: en) == "Apple Intelligence is busy. Try again in a moment.")
+        #expect(FailureText.message(for: SystemLanguageModel.Error.assetsUnavailable(.init(debugDescription: "")), bundle: en)
+            == "Apple Intelligence is still preparing its model. Try again in a little while.")
         for failure in cases {
             let english = AppModel.cardMetadataNote(for: "entry", after: failure.error, bundle: en)
             #expect(english.text == failure.english)

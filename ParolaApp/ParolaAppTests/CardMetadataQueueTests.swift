@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import os
 import Testing
 @testable import Parola
@@ -44,8 +47,8 @@ struct CardMetadataQueueTests {
         return model
     }
 
-    private func transcript(_ text: String) -> Transcript {
-        Transcript(
+    private func transcript(_ text: String) -> ParolaCore.Transcript {
+        ParolaCore.Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: text)],
             language: "en",
             modelName: "stub"
@@ -100,6 +103,7 @@ struct CardMetadataQueueTests {
 
         #expect(tracker.total == 2)
         #expect(try await model.library.load(entry.id).entry.aiTitle == "Second try")
+        #expect(model.cardFailures[entry.id] == nil)
     }
 
     @Test("a card that fails twice is left alone after its one retry")
@@ -119,6 +123,12 @@ struct CardMetadataQueueTests {
         #expect(tracker.total == 2)
         #expect(model.cardRetryIDs.isEmpty)
         #expect(try await model.library.load(entry.id).entry.aiTitle == nil)
+        #expect(model.cardFailures[entry.id] == String(localized: "Couldn't write a title and summary. Try again."))
+
+        model.cardMetadataOperation = { _ in CardMetadata(title: "At last", summary: "It worked.") }
+        model.enqueueCardMetadata(for: entry.id, transcript: transcript("hopeless"))
+        await model.awaitCardMetadataQueue()
+        #expect(model.cardFailures[entry.id] == nil)
     }
 
     @Test("cards still waiting when the toggle goes off don't run")
@@ -157,6 +167,28 @@ struct CardMetadataQueueTests {
         #expect(!AppModel.cardOutcome(after: unavailable, modelOutOfReach: false).isSkipped)
         #expect(AppModel.cardOutcome(after: CardMetadataService.Failure.tooShort, modelOutOfReach: false).isSkipped)
         #expect(!AppModel.cardOutcome(after: CancellationError(), modelOutOfReach: true).isSkipped)
+    }
+
+    #if canImport(FoundationModels)
+    @Test("a card the model declined even as JSON is skipped, not retried, and its reason is kept")
+    func declinedCardIsSkipped() {
+        guard #available(macOS 27.0, *) else { return }
+        let refusal = LanguageModelError.refusal(.init(explanation: "", debugDescription: ""))
+        let outcome = AppModel.cardOutcome(after: refusal, modelOutOfReach: false)
+        #expect(outcome.isSkipped)
+        #expect(AppModel.cardFailureIsWorthNoting(outcome, error: refusal))
+        #expect(!AppModel.cardOutcome(after: LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "")), modelOutOfReach: false).isSkipped)
+    }
+    #endif
+
+    @Test("only a run that wrote nothing for a reason worth knowing leaves one under the button")
+    func failuresWorthNoting() {
+        #expect(AppModel.cardFailureIsWorthNoting(.failed, error: nil))
+        #expect(AppModel.cardFailureIsWorthNoting(.failed, error: URLError(.timedOut)))
+        #expect(!AppModel.cardFailureIsWorthNoting(.failed, error: CancellationError()))
+        #expect(!AppModel.cardFailureIsWorthNoting(.skipped, error: CardMetadataService.Failure.tooShort))
+        #expect(!AppModel.cardFailureIsWorthNoting(.skipped, error: LanguageModelFactory.Failure.notAvailable("Apple Intelligence is off.")))
+        #expect(!AppModel.cardFailureIsWorthNoting(.written(CardMetadata(title: "A", summary: "B")), error: nil))
     }
 
     @Test("auto-export doesn't wait for the card, and the landing still writes it")

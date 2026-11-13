@@ -1152,6 +1152,8 @@ final class AppModel {
     var chaptersError: String?
     var cardMetadataRuns: [LibraryEntry.ID: Int] = [:]
     var cardMetadataNote: CardMetadataNote?
+    /// Why the last card run for an entry wrote nothing, kept until a run writes one.
+    var cardFailures: [LibraryEntry.ID: String] = [:]
     var entrySpeakerFilters: [String: String] = [:]
     var favoritesOnly: Bool = false
 

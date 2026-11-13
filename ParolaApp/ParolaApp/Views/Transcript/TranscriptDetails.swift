@@ -88,6 +88,12 @@ struct TranscriptDetails: View {
                 regenerateButton
                 if let note = model.cardMetadataNoteOnScreen {
                     cardMetadataNote(note)
+                } else if let failure = model.cardFailureOnScreen {
+                    Text(failure)
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Info.Text.CardFailure")
                 }
             }
 

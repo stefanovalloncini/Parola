@@ -211,6 +211,24 @@ struct CardMetadataTests {
         #expect(model.cardMetadataNote == nil)
     }
 
+    @Test("why a card wrote nothing stays under the button after the press's line goes, until a run writes one")
+    func failureReasonStaysUntilACardIsWritten() async throws {
+        let model = makeModel(temporaryDefaults())
+        let entry = try await selectNewEntry(model, transcript: longTranscript())
+        model.cardMetadataOperation = { _ in nil }
+
+        model.regenerateCardMetadata()
+        await waitUntil { model.cardMetadataNoteOnScreen != nil && !model.isWritingCardMetadata }
+        model.installStoredTranscript(longTranscript())
+        #expect(model.cardMetadataNoteOnScreen == nil)
+        #expect(model.cardFailureOnScreen == String(localized: "Couldn't write a title and summary. Try again."))
+
+        model.cardMetadataOperation = { _ in CardMetadata(title: "Piano vendite", summary: "Quote per canale.") }
+        model.regenerateCardMetadata()
+        await waitUntil { model.libraryEntry(id: entry.id)?.aiTitle == "Piano vendite" && !model.isWritingCardMetadata }
+        #expect(model.cardFailureOnScreen == nil)
+    }
+
     @Test("a press that comes back with the same title and summary says so")
     func repeatedCardSaysSo() async throws {
         let model = makeModel(temporaryDefaults())

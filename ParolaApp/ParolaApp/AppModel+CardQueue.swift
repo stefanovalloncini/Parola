@@ -40,9 +40,11 @@ extension AppModel {
             var outcome: CardMetadataOutcome = .skipped
             // The toggle may have gone off while this card waited its turn.
             if forced || self.generatesCardMetadata, let source = await self.cardSource(transcript, for: id) {
-                outcome = await AsyncTimeout.run(timeout, clock: clock) { [weak self] in
-                    await self?.writeCardMetadata(for: id, transcript: source) ?? .skipped
-                } ?? .failed
+                let run = await AsyncTimeout.run(timeout, clock: clock) { [weak self] in
+                    await self?.runCardMetadata(for: id, transcript: source, freshWording: false) ?? CardMetadataRun(outcome: .skipped)
+                } ?? CardMetadataRun(outcome: .failed)
+                self.recordCardFailure(run, for: id)
+                outcome = run.outcome
             }
             if case .failed = outcome, !isRetry {
                 self.cardRetryIDs.append(id)
