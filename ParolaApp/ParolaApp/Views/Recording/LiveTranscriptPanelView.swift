@@ -202,6 +202,14 @@ private struct LiveTranscriptHeader: View {
             .accessibilityLabel("Keep on Top")
             .accessibilityValue(model.liveTranscriptKeepOnTop ? "On" : "Off")
             .axLeaf("Button.KeepOnTop")
+            Button { model.closeLiveTranscript() } label: {
+                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+            .buttonStyle(.plain)
+            .help("Hide Live Transcript")
+            .accessibilityLabel("Hide Live Transcript")
+            .axLeaf("Button.HideLiveTranscript")
             Button { TakeRemote.stopOrCancel(model, cancels: take.isArming) } label: { DS.Floating.takeStop }
                 .buttonStyle(.plain)
                 .disabled(take.state == .finishing)
