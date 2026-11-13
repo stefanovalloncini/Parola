@@ -58,6 +58,24 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "simulateMeetingCall",
+                area: .test,
+                summary: "Starts a call in the named app the way the meeting detector does, which raises the call banner; without an app, Not Now on the banner. Test-mode only.",
+                kind: .mutating,
+                args: [
+                    .init(name: "app", kind: .string(), required: false, summary: "App name, e.g. Microsoft Teams"),
+                ],
+                handler: { args, ctx in
+                    if let app = try args.optionalString("app") {
+                        ctx.model.meetingCallStarted(app)
+                    } else {
+                        ctx.model.dismissMeetingPrompt()
+                    }
+                    return .object(["meetingDetectedApp": ctx.model.meetingDetectedApp.map { .string($0) } ?? .null])
+                }
+            ),
+
+            AutomationCommand(
                 name: "simulateSystemSleep",
                 area: .test,
                 summary: "Runs what the Mac's sleep or wake does to the take, to Live Captions and to a reading, with the slept length given instead of waited for. It never puts the Mac to sleep. Replies {phase, recording}.",
