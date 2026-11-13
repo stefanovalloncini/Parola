@@ -68,11 +68,39 @@ struct CardMetadataServiceTests {
         #expect(CardMetadata.sanitizedSummary(String(repeating: "x", count: 200)).count == 160)
     }
 
-    @Test("a text reply's Markdown emphasis stays off the card")
-    func sanitizersDropMarkdown() {
+    @Test("Markdown comes off as patterns, so titles with # or * in them survive")
+    func markdownPatterns() {
         let meta = CardMetadataService.parse("**Cyber Security Impact**  \nThe recording discusses how computer security affects daily life.")
         #expect(meta == CardMetadata(title: "Cyber Security Impact", summary: "The recording discusses how computer security affects daily life."))
         #expect(CardMetadata.sanitizedTitle("## Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("Introduction to C#") == "Introduction to C#")
+        #expect(CardMetadata.sanitizedTitle("F# for data work") == "F# for data work")
+        #expect(CardMetadata.sanitizedTitle("Learning F#") == "Learning F#")
+        #expect(CardMetadata.sanitizedTitle("#1 Priority for Q3") == "#1 Priority for Q3")
+        #expect(CardMetadata.sanitizedTitle("Intro to **Cryptography**") == "Intro to Cryptography")
+        #expect(CardMetadata.sanitizedTitle("__Weekly sync__") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("*Weekly sync*") == "Weekly sync")
+        #expect(CardMetadata.sanitizedSummary("**Plans** for the week, by **team**.") == "Plans for the week, by team.")
+    }
+
+    @Test("labels, numbering and «» quotes come off a reply's lines")
+    func labelsAndNumbering() {
+        #expect(CardMetadata.sanitizedTitle("Line 1: Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("**Title:** Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("**Title**: Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("Titolo: Riunione fornitori") == "Riunione fornitori")
+        #expect(CardMetadata.sanitizedTitle("1. Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("2) Weekly sync") == "Weekly sync")
+        #expect(CardMetadata.sanitizedTitle("«Riunione fornitori»") == "Riunione fornitori")
+        #expect(CardMetadata.sanitizedTitle("2001: A Space Odyssey") == "2001: A Space Odyssey")
+        #expect(CardMetadata.sanitizedSummary("Summary: Plans for the week.") == "Plans for the week.")
+        #expect(CardMetadata.sanitizedSummary("Riassunto: Ordini al magazzino.") == "Ordini al magazzino.")
+        #expect(CardMetadata.sanitizedSummary("Line 2: Plans for the week.") == "Plans for the week.")
+
+        let expected = CardMetadata(title: "Weekly sync", summary: "Plans for the week.")
+        #expect(CardMetadataService.parse("Here's a title and a summary:\nWeekly sync\nPlans for the week.") == expected)
+        #expect(CardMetadataService.parse("**Title:**\nWeekly sync\n**Summary:**\nPlans for the week.") == expected)
+        #expect(CardMetadataService.parse("1. Weekly sync\n2. Plans for the week.") == expected)
     }
 
     @Test("a take up to twice the budget sends its opening, as before")

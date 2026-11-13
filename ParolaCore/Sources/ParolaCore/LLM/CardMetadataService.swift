@@ -15,14 +15,32 @@ public struct CardMetadata: Sendable, Equatable {
 
     public static func sanitizedTitle(_ raw: String) -> String {
         guard let line = firstPlainLine(of: raw) else { return "" }
-        let title = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”.,;:*# "))
+        let edges = CharacterSet(charactersIn: "\"'“”«».,;: ")
+        let title = withoutMarkup(line.trimmingCharacters(in: edges)).trimmingCharacters(in: edges)
         return String(title.prefix(80))
     }
 
     public static func sanitizedSummary(_ raw: String) -> String {
         guard let line = firstPlainLine(of: raw) else { return "" }
-        let summary = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”* "))
+        let edges = CharacterSet(charactersIn: "\"'“”«» ")
+        let summary = withoutMarkup(line.trimmingCharacters(in: edges)).trimmingCharacters(in: edges)
         return String(summary.prefix(160))
+    }
+
+    /// A line without the Markdown and the label or number a model puts before its answer: "## ", "**…**", "Title:", "Line 1:", "1. ".
+    static func withoutMarkup(_ line: String) -> String {
+        let patterns: [(String, String)] = [
+            (#"^#{1,6}\s+"#, ""),
+            (#"\*\*(.+?)\*\*"#, "$1"),
+            (#"^__(.+)__$"#, "$1"),
+            (#"^\*([^*].*)\*$"#, "$1"),
+            (#"^\d+[.)]\s+"#, ""),
+            (#"^(?i:line\s*\d+|title|titolo|summary|riassunto|sommario)\s*:\s*"#, ""),
+        ]
+        return patterns.reduce(line) { text, pattern in
+            text.replacingOccurrences(of: pattern.0, with: pattern.1, options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+        }
     }
 
     /// The non-empty lines of `raw` once code fences, braces and backticks are gone.
@@ -145,11 +163,18 @@ public enum CardMetadataService {
                 summary: CardMetadata.sanitizedSummary(fields["summary"] ?? "")
             )
         }
-        let lines = CardMetadata.plainLines(reply)
+        let lines = CardMetadata.plainLines(withoutLeadIns(reply))
         return CardMetadata(
             title: CardMetadata.sanitizedTitle(lines.first ?? ""),
             summary: CardMetadata.sanitizedSummary(lines.dropFirst().first ?? "")
         )
+    }
+
+    /// Drops lines like "Here's a title:" or "**Summary:**" that only announce what follows.
+    private static func withoutLeadIns(_ reply: String) -> String {
+        reply.split(whereSeparator: \.isNewline)
+            .filter { !$0.trimmingCharacters(in: CharacterSet(charactersIn: "*_ \t")).hasSuffix(":") }
+            .joined(separator: "\n")
     }
 
     private static func jsonFields(in reply: String) -> [String: String]? {
