@@ -220,6 +220,10 @@ struct RecordingCommands: View {
         Button(model.liveTranscriptPanelShown ? "Hide Live Transcript" : "Show Live Transcript") { model.toggleLiveTranscript() }
         .disabled(!model.liveTranscriptTakeIsOn)
         .axLeaf("Menu.Recording.LiveTranscript")
+        if model.showRecordingPill, model.recordingPillHiddenForTake {
+            Button("Show Recording Pill") { model.showRecordingPillAgain() }
+                .axLeaf("Menu.Recording.ShowPill")
+        }
         Divider()
         Button("Show Recording") {
             TakeRemote.showParola(model) { model.showMainWindow { openWindow(id: MainWindowScene.id) } }
