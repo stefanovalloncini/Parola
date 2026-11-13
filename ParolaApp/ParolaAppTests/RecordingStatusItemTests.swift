@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
@@ -445,6 +446,28 @@ struct RecordingSurfaceTests {
         #expect(hidden == 1)
     }
 
+    @Test("the pointer over the panel, as another app's mouse moves tell it, reveals the × and Pause where hover is silent")
+    func pointerRevealsControls() async throws {
+        let audio = try tempWAV("pill-pointer")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("pill-pointer")
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+        defer { model.endTestTake() }
+        let pointer = PillPointer()
+        let hosted = HostedWindow(PointerFace(model: model, pointer: pointer).environment(model), width: 400, height: 80)
+        defer { hosted.close() }
+        @MainActor func shows(_ suffix: String) -> Bool {
+            HostedAccessibility.elements(in: hosted.host).contains { $0.identifier?.hasSuffix(suffix) == true }
+        }
+        let drawn = await waitUntil { shows("RecordingPill.Button.Stop") }
+        #expect(drawn)
+        #expect(!shows("RecordingPill.Button.HidePill"))
+
+        pointer.inside = true
+        let revealed = await waitUntil { shows("RecordingPill.Button.HidePill") && shows("RecordingPill.Button.Pause") }
+        #expect(revealed)
+    }
+
     @Test("Show Parola puts the Stage up before the window comes forward")
     func showParola() throws {
         let audio = try tempWAV("show-parola")
@@ -733,5 +756,15 @@ private final class FakeTakeHost: TakeMenuHost {
     func clearTake() {
         guard hasTake else { return }
         clears += 1
+    }
+}
+
+/// The pill's face fed by a pointer signal, as `RecordingPillView` feeds it.
+private struct PointerFace: View {
+    let model: AppModel
+    let pointer: PillPointer
+
+    var body: some View {
+        RecordingPillFace(model: model, isOnScreen: true, onShowParola: {}, onStop: { _ in }, onSize: { _ in }, pointerInside: pointer.inside)
     }
 }

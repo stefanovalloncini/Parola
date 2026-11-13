@@ -11,6 +11,8 @@ final class RecordingPill {
     private let appIsActive: @MainActor () -> Bool
     private var panel: FloatingPanel?
     private var moveObserver: (any NSObjectProtocol)?
+    private var pointerMonitor: Any?
+    private let pointer = PillPointer()
     private var placing = false
     private var failure = OutOfSightFailure()
     private(set) var appActive = true
@@ -84,12 +86,33 @@ final class RecordingPill {
         self.panel = panel
         place(panel)
         panel.show()
+        watchPointer(true)
     }
 
     private func hide() {
         guard isShown else { return }
         isShown = false
+        watchPointer(false)
         panel?.hide()
+    }
+
+    /// A full-screen Space doesn't tell a background panel the pointer came in, so the moves the app in front gets say it instead. Mouse moves need no Accessibility permission.
+    private func watchPointer(_ watching: Bool) {
+        if watching, pointerMonitor == nil {
+            pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.pointerMoved() }
+            }
+        } else if !watching, let pointerMonitor {
+            NSEvent.removeMonitor(pointerMonitor)
+            self.pointerMonitor = nil
+            pointer.inside = false
+        }
+    }
+
+    private func pointerMoved() {
+        guard let panel, isShown else { return }
+        let inside = panel.frame.contains(NSEvent.mouseLocation)
+        if pointer.inside != inside { pointer.inside = inside }
     }
 
     private func makePanel(_ model: AppModel) -> FloatingPanel {
@@ -100,7 +123,8 @@ final class RecordingPill {
                 onShowParola: { [weak self] in self?.showParola() },
                 onStop: { TakeRemote.stopOrCancel(model, cancels: $0) },
                 onHide: { model.hideRecordingPillForTake() },
-                onSize: { [weak self] in self?.fit($0) }
+                onSize: { [weak self] in self?.fit($0) },
+                pointer: pointer
             )
             .floatingFace(anchor: .leading)
         )
@@ -157,14 +181,23 @@ struct RecordingPillView: View {
     let onStop: (_ cancels: Bool) -> Void
     let onHide: () -> Void
     let onSize: (CGSize) -> Void
+    let pointer: PillPointer
     @State private var isOnScreen = true
 
     var body: some View {
         RecordingPillFace(
-            model: model, isOnScreen: isOnScreen, onShowParola: onShowParola, onStop: onStop, onHide: onHide, onSize: onSize
+            model: model, isOnScreen: isOnScreen, onShowParola: onShowParola, onStop: onStop, onHide: onHide, onSize: onSize,
+            pointerInside: pointer.inside
         )
         .background(WindowShownReader { isOnScreen = $0 })
     }
+}
+
+/// Whether the pointer is over the pill's panel, as the moves another app gets tell it.
+@MainActor
+@Observable
+final class PillPointer {
+    var inside = false
 }
 
 /// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Pause slides in beside it and a × at its corner puts it away for the take.
@@ -177,6 +210,8 @@ struct RecordingPillFace: View {
     let onStop: (_ cancels: Bool) -> Void
     var onHide: () -> Void = {}
     let onSize: (CGSize) -> Void
+    /// The pointer over the panel by the moves another app gets, for where `.onHover` hears nothing.
+    var pointerInside = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var revealsControls = false
@@ -204,6 +239,7 @@ struct RecordingPillFace: View {
             } else {
                 chrome(face(take, warning: warning), warned: warning != nil, hidable: true)
                     .onHover { hoverChanged($0, take: take) }
+                    .onChange(of: pointerInside) { _, inside in hoverChanged(inside, take: take) }
             }
         }
     }
