@@ -4,6 +4,7 @@ import Foundation
 
 /// Folds a meeting's two recordings into one take: the Mac's audio on the left, your microphone on the right,
 /// and a mono mix of both for an engine that hears one channel, the two averaged so loud overlapping speech never clips.
+/// The mix leaves the microphone out wherever it only hears the call coming back through the speakers.
 public enum MeetingTakeMixer {
     /// A microphone that ends short of the Mac audio by less than this fraction ran on a slower clock, so it is
     /// stretched to end with it; one shorter still stopped early, and one longer ran past, and both are only lined up.
@@ -35,6 +36,7 @@ public enum MeetingTakeMixer {
             tolerance: micStoppedEarly ? 0 : driftTolerance,
             trimsOverrun: trimsMicOverrun
         )
+        let gate = try mono.flatMap { _ in MicGate(levels: try levels(mac: mac, mic: mic, plan: plan, rate: rate)) }
         var left = try MonoFileReader(file: macFile)
         var right = StretchedReader(source: try MonoFileReader(file: micFile), plan: plan)
         let writer = try MixWriter(stereo: stereo, mono: mono, rate: rate)
@@ -43,13 +45,48 @@ public enum MeetingTakeMixer {
             let count = min(chunkFrames, plan.outputFrames - written)
             let macSamples = try left.next(count)
             let micSamples = try right.next(count, startingAt: written)
-            try writer.write(left: macSamples, right: micSamples)
+            let micGains = gate?.gains(from: written, count: count, sampleRate: rate)
+            try writer.write(left: macSamples, right: micSamples, micGains: micGains)
             written += count
         }
     }
 
+    /// Both sides' levels laid out as the fold lays them, read once ahead of it for the mono mix's gate.
+    private static func levels(mac: URL, mic: URL, plan: MixPlan, rate: Double) throws -> SideLevels {
+        var left = try MonoFileReader(file: AVAudioFile(forReading: mac))
+        var right = StretchedReader(source: try MonoFileReader(file: AVAudioFile(forReading: mic)), plan: plan)
+        var builder = SideLevels.Builder(sampleRate: rate)
+        var read = 0
+        while read < plan.outputFrames {
+            let count = min(chunkFrames, plan.outputFrames - read)
+            let macSamples = try left.next(count)
+            let micSamples = try right.next(count, startingAt: read)
+            macSamples.withUnsafeBufferPointer { macFrames in
+                micSamples.withUnsafeBufferPointer { builder.add(mac: macFrames, mic: $0) }
+            }
+            read += count
+        }
+        return builder.levels
+    }
+
     /// The mono mix of a meeting's stereo take, for an engine run on it again.
     public static func downmix(stereo: URL, into mono: URL) throws {
+        try downmix(stereo: stereo, into: mono, gate: gate(of: stereo))
+    }
+
+    /// The mono mix with your mic left out where it only echoes the call, for WhisperKit, which otherwise sums a take's
+    /// sides itself; false, with nothing written, when the mic never echoes the call, as with headphones.
+    public static func echolessDownmix(stereo: URL, into mono: URL) throws -> Bool {
+        guard let gate = try gate(of: stereo) else { return false }
+        try downmix(stereo: stereo, into: mono, gate: gate)
+        return true
+    }
+
+    private static func gate(of stereo: URL) throws -> MicGate? {
+        try SideLevels(reading: stereo).flatMap { MicGate(levels: $0) }
+    }
+
+    private static func downmix(stereo: URL, into mono: URL, gate: MicGate?) throws {
         let file = try AVAudioFile(forReading: stereo)
         let format = file.processingFormat
         guard let output = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false),
@@ -59,15 +96,30 @@ public enum MeetingTakeMixer {
         }
         let target = try AVAudioFile(forWriting: mono, settings: output.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
         let channels = Int(format.channelCount)
+        var read = 0
         while file.framePosition < file.length {
             chunk.frameLength = 0
             try file.read(into: chunk, frameCount: AVAudioFrameCount(chunkFrames))
             let frames = Int(chunk.frameLength)
             guard frames > 0, let source = chunk.floatChannelData, let sink = mixed.floatChannelData?[0] else { break }
-            Self.average(source, channels: channels, frames: frames, into: sink)
+            if let gate, channels == 2 {
+                let gains = gate.gains(from: read, count: frames, sampleRate: format.sampleRate)
+                Self.average(mac: source[0], mic: source[1], gains: gains, into: sink)
+            } else {
+                Self.average(source, channels: channels, frames: frames, into: sink)
+            }
             mixed.frameLength = AVAudioFrameCount(frames)
             try target.write(from: mixed)
+            read += frames
         }
+    }
+
+    /// Half the Mac side plus half the mic times its gate's gain, so the call's level never moves as the mic fades.
+    static func average(mac: UnsafePointer<Float>, mic: UnsafePointer<Float>, gains: [Float], into sink: UnsafeMutablePointer<Float>) {
+        let length = vDSP_Length(gains.count)
+        vDSP_vmul(mic, 1, gains, 1, sink, 1, length)
+        var half: Float = 0.5
+        vDSP_vasm(mac, 1, sink, 1, &half, sink, 1, length)
     }
 
     /// Whether a file holds two channels, as a meeting's take does once its microphone is mixed in.
@@ -269,8 +321,9 @@ struct MixWriter {
         self.monoBuffer = monoBuffer
     }
 
-    func write(left: [Float], right: [Float]) throws {
-        let frames = min(left.count, right.count)
+    /// `micGains`, when given, scales the microphone in the mono mix only; the stereo file keeps it as recorded.
+    func write(left: [Float], right: [Float], micGains: [Float]? = nil) throws {
+        let frames = min(left.count, right.count, micGains?.count ?? .max)
         guard frames > 0, let channels = stereoBuffer.floatChannelData, let mixed = monoBuffer.floatChannelData?[0] else { return }
         left.withUnsafeBufferPointer { leftSamples in
             right.withUnsafeBufferPointer { rightSamples in
@@ -286,7 +339,10 @@ struct MixWriter {
                 if !hasNaN, leftPeak <= MeetingTakeMixer.limiterKnee, rightPeak <= MeetingTakeMixer.limiterKnee {
                     channels[0].update(from: leftSamples.baseAddress!, count: frames)
                     channels[1].update(from: rightSamples.baseAddress!, count: frames)
-                    if mono != nil {
+                    if mono != nil, let micGains {
+                        let gains = Array(micGains.prefix(frames))
+                        MeetingTakeMixer.average(mac: leftSamples.baseAddress!, mic: rightSamples.baseAddress!, gains: gains, into: mixed)
+                    } else if mono != nil {
                         var half: Float = 0.5
                         vDSP_vasm(leftSamples.baseAddress!, 1, rightSamples.baseAddress!, 1, &half, mixed, 1, vDSP_Length(frames))
                     }
@@ -296,7 +352,7 @@ struct MixWriter {
                         let rightLimited = MeetingTakeMixer.limited(rightSamples[frame])
                         channels[0][frame] = leftLimited
                         channels[1][frame] = rightLimited
-                        mixed[frame] = (leftLimited + rightLimited) / 2
+                        mixed[frame] = (leftLimited + rightLimited * (micGains?[frame] ?? 1)) / 2
                     }
                 }
             }

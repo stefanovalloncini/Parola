@@ -153,3 +153,101 @@ struct SpeakerEchoTests {
     }
 }
 
+@Suite("Mic gate in a meeting's mono mix")
+struct MicGateTests {
+    private struct Fold {
+        let mac: [Float]
+        let mic: [Float]
+        let mono: [Float]
+        let downmixed: [Float]
+        /// What WhisperKit gets in the take's place: nil when the mic never echoes the call.
+        let echoless: [Float]?
+        let gate: MicGate?
+    }
+
+    private func fold(mac: [Float], mic: [Float]) throws -> Fold {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-test-gate-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let macFile = try TestAudio.write(channels: [mac], sampleRate: rate, to: dir.appendingPathComponent("mac.wav"))
+        let micFile = try TestAudio.write(channels: [mic], sampleRate: rate, to: dir.appendingPathComponent("mic.wav"))
+        let stereo = dir.appendingPathComponent("stereo.wav")
+        let mono = dir.appendingPathComponent("mono.wav")
+        let again = dir.appendingPathComponent("again.wav")
+        let echoless = dir.appendingPathComponent("echoless.wav")
+        let start = Date()
+        try MeetingTakeMixer.mix(mac: macFile, mic: micFile, macStart: start, micStart: start, into: stereo, mono: mono)
+        try MeetingTakeMixer.downmix(stereo: stereo, into: again)
+        let madeEcholess = try MeetingTakeMixer.echolessDownmix(stereo: stereo, into: echoless)
+        #expect(madeEcholess == FileManager.default.fileExists(atPath: echoless.path))
+        let levels = try #require(try SideLevels(reading: stereo))
+        return Fold(
+            mac: mac, mic: mic, mono: try TestAudio.read(mono).channels[0], downmixed: try TestAudio.read(again).channels[0],
+            echoless: madeEcholess ? try TestAudio.read(echoless).channels[0] : nil, gate: MicGate(levels: levels)
+        )
+    }
+
+    /// How far the mono mix strays from half the Mac side plus `micShare` of half the mic, between two times.
+    private func stray(_ fold: Fold, micShare: Float, from start: Double, to end: Double, in mono: [Float]? = nil) -> Float {
+        let mixed = mono ?? fold.mono
+        return (Int(start * rate)..<Int(end * rate)).map { abs(mixed[$0] - (fold.mac[$0] + micShare * fold.mic[$0]) / 2) }.max() ?? 1
+    }
+
+    @Test("where the mic only echoes the call the mix holds the call alone, and where you speak your voice is in it")
+    func echoOutYouIn() throws {
+        let remote = voice(seconds: 10, hz: 220, amplitude: 0.1, seed: 20)
+        let mine = voice(seconds: 5, hz: 330, amplitude: 0.1, seed: 21)
+        let mac = remote + silence(seconds: 5)
+        let mic = adding(echo(of: mac, delay: 0.12, decibels: 0), silence(seconds: 10) + mine, roomNoise(count: mac.count, seed: 22))
+
+        let folded = try fold(mac: mac, mic: mic)
+
+        #expect(stray(folded, micShare: 0, from: 0.5, to: 9.5) == 0, "the call alone")
+        #expect(stray(folded, micShare: 1, from: 10.2, to: 14.5) < 0.0001, "the call and your mic, as recorded")
+        #expect(stray(folded, micShare: 0, from: 0.5, to: 9.5, in: folded.downmixed) < 0.0001, "a downmix of the take gates the same")
+        #expect(stray(folded, micShare: 1, from: 10.2, to: 14.5, in: folded.downmixed) < 0.0001)
+        #expect(folded.echoless == folded.downmixed, "WhisperKit gets the same mix")
+    }
+
+    @Test("your voice over the call stays in the mix, and the call's echo around it stays out")
+    func doubleTalkStaysIn() throws {
+        let remote = voice(seconds: 20, hz: 220, amplitude: 0.1, seed: 23)
+        let mine = silence(seconds: 12) + voice(seconds: 4, hz: 330, amplitude: 0.4, seed: 24) + silence(seconds: 4)
+        let mic = adding(echo(of: remote, delay: 0.12, decibels: 0), mine, roomNoise(count: remote.count, seed: 25))
+
+        let folded = try fold(mac: remote, mic: mic)
+
+        #expect(stray(folded, micShare: 0, from: 1, to: 11) == 0)
+        #expect(stray(folded, micShare: 1, from: 12.2, to: 15.6) < 0.0001)
+        #expect(stray(folded, micShare: 0, from: 17, to: 19.5) == 0)
+    }
+
+    @Test("the mic fades in and out over ten milliseconds, never in a step")
+    func fadesNeverStep() throws {
+        let remote = voice(seconds: 10, hz: 220, amplitude: 0.1, seed: 26)
+        let mine = voice(seconds: 5, hz: 330, amplitude: 0.1, seed: 27)
+        let mac = remote + silence(seconds: 5)
+        let mic = adding(echo(of: mac, delay: 0.12, decibels: 0), silence(seconds: 10) + mine, roomNoise(count: mac.count, seed: 28))
+
+        let gate = try #require(try fold(mac: mac, mic: mic).gate)
+        let gains = gate.gains(from: 0, count: mac.count, sampleRate: rate)
+
+        #expect(gains.contains(0) && gains.contains(1))
+        let steepest = zip(gains, gains.dropFirst()).map { abs($1 - $0) }.max() ?? 1
+        #expect(steepest <= 1 / 160 + 0.0001)
+    }
+
+    @Test("with headphones the mix is the two sides averaged, as recorded, and WhisperKit reads the take itself")
+    func headphonesAsRecorded() throws {
+        let remote = voice(seconds: 10, hz: 220, amplitude: 0.1, seed: 29) + silence(seconds: 5)
+            + voice(seconds: 5, hz: 220, amplitude: 0.1, seed: 30)
+        let mine = silence(seconds: 10) + voice(seconds: 10, hz: 330, amplitude: 0.1, seed: 31)
+        let mic = adding(mine, roomNoise(count: remote.count, seed: 32))
+
+        let folded = try fold(mac: remote, mic: mic)
+
+        #expect(folded.gate == nil)
+        #expect(stray(folded, micShare: 1, from: 0, to: 19.9) < 0.000001)
+        #expect(folded.echoless == nil, "WhisperKit reads the take as it is")
+    }
+}

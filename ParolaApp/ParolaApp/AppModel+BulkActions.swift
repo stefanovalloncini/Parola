@@ -73,9 +73,9 @@ extension AppModel {
         let plain = BatchJobInput(source: job.url, options: options)
         guard let rerun = batchReruns[job.id], await isMeetingStereo(job.url, source: rerun.source) else { return plain }
         var source = job.url
-        if engineNeedsMonoMix(model: options.model) {
-            source = try await meetingEngineInput(for: job.url)
-            batchMeetingScratch[job.id] = source
+        if let engineFile = try await meetingEngineFile(for: job.url, model: options.model) {
+            source = engineFile
+            batchMeetingScratch[job.id] = engineFile
         }
         return BatchJobInput(source: source, options: meetingOptions(options, stereo: job.url))
     }

@@ -76,29 +76,50 @@ struct SideLevels {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         guard format.channelCount >= 2 else { return nil }
-        let windowFrames = max(1, Int(format.sampleRate * Self.window))
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(windowFrames * 64)) else {
+        var builder = Builder(sampleRate: format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(builder.windowFrames * 64)) else {
             throw ParolaError.audioLoadFailed(url, underlying: "could not build a read buffer")
         }
-        var mac: [Double] = []
-        var mic: [Double] = []
-        var macSum = 0.0
-        var micSum = 0.0
-        var filled = 0
         while file.framePosition < file.length {
             buffer.frameLength = 0
             try file.read(into: buffer, frameCount: buffer.frameCapacity)
             let frames = Int(buffer.frameLength)
             guard frames > 0, let data = buffer.floatChannelData else { break }
+            builder.add(mac: UnsafeBufferPointer(start: data[0], count: frames), mic: UnsafeBufferPointer(start: data[1], count: frames))
+        }
+        self = builder.levels
+    }
+
+    static func windowFrames(at sampleRate: Double) -> Int {
+        max(1, Int(sampleRate * window))
+    }
+
+    /// Takes both sides a chunk at a time, as a file read or a fold hands them over.
+    struct Builder {
+        let windowFrames: Int
+        private var mac: [Double] = []
+        private var mic: [Double] = []
+        private var macSum = 0.0
+        private var micSum = 0.0
+        private var filled = 0
+
+        init(sampleRate: Double) {
+            windowFrames = SideLevels.windowFrames(at: sampleRate)
+        }
+
+        /// Both sides' next frames, as many on each.
+        mutating func add(mac macFrames: UnsafeBufferPointer<Float>, mic micFrames: UnsafeBufferPointer<Float>) {
+            guard let macBase = macFrames.baseAddress, let micBase = micFrames.baseAddress else { return }
+            let frames = min(macFrames.count, micFrames.count)
             var position = 0
             while position < frames {
                 let count = min(windowFrames - filled, frames - position)
-                var leftSquares: Float = 0
-                var rightSquares: Float = 0
-                vDSP_svesq(data[0] + position, 1, &leftSquares, vDSP_Length(count))
-                vDSP_svesq(data[1] + position, 1, &rightSquares, vDSP_Length(count))
-                macSum += Double(leftSquares)
-                micSum += Double(rightSquares)
+                var macSquares: Float = 0
+                var micSquares: Float = 0
+                vDSP_svesq(macBase + position, 1, &macSquares, vDSP_Length(count))
+                vDSP_svesq(micBase + position, 1, &micSquares, vDSP_Length(count))
+                macSum += Double(macSquares)
+                micSum += Double(micSquares)
                 filled += count
                 position += count
                 guard filled == windowFrames else { continue }
@@ -109,12 +130,12 @@ struct SideLevels {
                 filled = 0
             }
         }
-        if filled > 0 {
-            mac.append(macSum / Double(filled))
-            mic.append(micSum / Double(filled))
+
+        /// What came in, a last short window included.
+        var levels: SideLevels {
+            guard filled > 0 else { return SideLevels(mac: mac, mic: mic) }
+            return SideLevels(mac: mac + [macSum / Double(filled)], mic: mic + [micSum / Double(filled)])
         }
-        self.mac = mac
-        self.mic = mic
     }
 
     /// The side rule for the windows under a span of the take, with the echo estimated over the minute around it.
@@ -190,6 +211,15 @@ struct SpeakerEcho: Equatable {
     func meanSquare(over echoed: ArraySlice<Double>) -> Double {
         guard gain > 0 else { return 0 }
         return pow(10, Self.headroom / 10) * gain * SpeakerSideAttribution.mean(echoed)
+    }
+
+    /// The most mean square the echo adds to one window: from the louder of the two Mac-side windows a lag earlier, as the
+    /// lag falls between them.
+    func meanSquare(at window: Int, in mac: [Double]) -> Double {
+        guard gain > 0 else { return 0 }
+        var loudest = 0.0
+        for index in (window - lag - 1)...(window - lag) where mac.indices.contains(index) { loudest = max(loudest, mac[index]) }
+        return pow(10, Self.headroom / 10) * gain * loudest
     }
 
     private static func correlation(_ pairs: [(mac: Double, mic: Double)]) -> Double {

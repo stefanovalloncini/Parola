@@ -237,7 +237,7 @@ extension AppModel {
                 ? .loadingModel(name: modelName)
                 : .downloadingModel(name: modelName, progress: 0)
             let meeting = await isMeetingStereo(audioURL, source: loaded.entry.manifest.source)
-            if meeting, engineNeedsMonoMix(model: modelName) { engineFile = try await meetingEngineInput(for: audioURL) }
+            if meeting { engineFile = try await meetingEngineFile(for: audioURL, model: modelName) }
             modelResidency.sessionRunBegan()
             defer { modelResidency.sessionRunEnded() }
             let result = try await session.transcribe(

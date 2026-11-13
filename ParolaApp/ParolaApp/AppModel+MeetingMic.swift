@@ -670,7 +670,8 @@ extension AppModel {
         return mixed
     }
 
-    /// The engines other than WhisperKit get a mono mix of a meeting's sides; WhisperKit sums the channels itself.
+    /// The engines other than WhisperKit get a mono mix of a meeting's sides; WhisperKit sums the channels itself, unless the
+    /// mic heard the call through the speakers.
     func engineNeedsMonoMix(model: String? = nil) -> Bool {
         ModelCatalog.variant(id: model ?? selectedModel)?.engineID != .whisperKit
     }
@@ -761,6 +762,35 @@ extension AppModel {
             discardMeetingScratch([mono])
             throw error
         }
+    }
+
+    /// What WhisperKit reads for a meeting's stereo take: the mono mix with your mic left out where it only echoes the call,
+    /// or nil to read the take as it is, when the mic never echoes it or there's no room for the mix.
+    func meetingEcholessInput(for stereo: URL) async -> URL? {
+        guard await hasRoom(for: Self.fileBytes(stereo)) else { return nil }
+        let mono = meetingScratchURL()
+        meetingScratchInUse.insert(mono)
+        let folder = inflightRecordingsURL
+        do {
+            let made = try await Self.offMainIO {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                return try MeetingTakeMixer.echolessDownmix(stereo: stereo, into: mono)
+            }
+            if made { return mono }
+        } catch {
+            ParolaLog.error(
+                .audioRecording, "a meeting's echoless mix could not be made; WhisperKit reads the take", [.error: .error(error)]
+            )
+        }
+        discardMeetingScratch([mono])
+        return nil
+    }
+
+    /// The file an engine reads for a meeting's stereo take in its place, if any: the mono mix an engine that hears one
+    /// channel needs, or for WhisperKit the echoless mix when the take has one.
+    func meetingEngineFile(for stereo: URL, model: String? = nil) async throws -> URL? {
+        if engineNeedsMonoMix(model: model) { return try await meetingEngineInput(for: stereo) }
+        return await meetingEcholessInput(for: stereo)
     }
 
     /// A run on a meeting's stereo take labels your side as the engine finishes, before sentences join.
