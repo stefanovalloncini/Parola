@@ -193,14 +193,14 @@ private struct LiveTranscriptHeader: View {
             .help("Copy All")
             .accessibilityLabel("Copy All")
             .axLeaf("Button.CopyAll")
-            Button { model.liveTranscriptKeepOnTop.toggle() } label: {
-                Image(systemName: model.liveTranscriptKeepOnTop ? "pin.fill" : "pin")
-                    .foregroundStyle(model.liveTranscriptKeepOnTop ? DS.Color.accentInk : DS.Color.secondaryText)
+            Button { model.toggleLiveTranscriptPin() } label: {
+                Image(systemName: model.liveTranscriptPinned ? "pin.fill" : "pin")
+                    .foregroundStyle(model.liveTranscriptPinned ? DS.Color.accentInk : DS.Color.secondaryText)
             }
             .buttonStyle(.plain)
             .help("Keep on Top")
             .accessibilityLabel("Keep on Top")
-            .accessibilityValue(model.liveTranscriptKeepOnTop ? "On" : "Off")
+            .accessibilityValue(model.liveTranscriptPinned ? "On" : "Off")
             .axLeaf("Button.KeepOnTop")
             Button { model.closeLiveTranscript() } label: {
                 Image(systemName: "arrow.down.right.and.arrow.up.left")

@@ -219,7 +219,7 @@ extension ParolaAutomationServer {
                         "behind": .bool(model.recording?.liveBehind ?? false),
                         "panelShown": .bool(model.liveTranscriptPanelShown),
                         "keepOnTop": .bool(model.liveTranscriptKeepOnTop),
-                        "overFullScreen": .bool(model.liveTranscriptOverFullScreen),
+                        "pinned": .bool(model.liveTranscriptPinned),
                         "passes": .array(passes),
                     ])
                 }

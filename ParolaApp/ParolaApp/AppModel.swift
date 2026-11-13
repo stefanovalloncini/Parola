@@ -318,8 +318,10 @@ final class AppModel {
     var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
         didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
     }
-    /// The app in front, not Parola, fills the panel's screen as a full-screen app does.
-    var liveTranscriptOverFullScreen = false
+    /// The take whose panel was opened where, unpinned, it couldn't be seen: it stays pinned for that take only.
+    var liveTranscriptTakePin: Int?
+    /// Whether the panel, as it is pinned now, is or would be on the active Space; the panel's controller answers.
+    @ObservationIgnored var liveTranscriptOnActiveSpace: @MainActor () -> Bool = { true }
     /// The take whose pill was put away with its ×; the next take brings the pill back.
     var recordingPillHiddenTake: Int?
     /// Where each take's full pass stands, by entry; a pass leaves when it replaces the live transcript or is dropped.

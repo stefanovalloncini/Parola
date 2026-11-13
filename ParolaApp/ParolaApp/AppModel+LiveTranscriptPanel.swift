@@ -11,16 +11,31 @@ extension AppModel {
         }
     }
 
-    /// Recording ▸ Show Live Transcript, the facts line, the pill's expand button and the status item all come here. Over a full-screen app only a pinned panel shows, so asking for it there pins it.
+    /// Recording ▸ Show Live Transcript, the facts line, the pill's expand button and the status item all come here. Asked for where an unpinned panel can't be seen, as over a full-screen app, it is pinned for this take.
     func showLiveTranscript() {
         guard liveTranscriptTakeIsOn else { return }
-        if liveTranscriptOverFullScreen, !liveTranscriptKeepOnTop { liveTranscriptKeepOnTop = true }
+        if !liveTranscriptPinned, !liveTranscriptOnActiveSpace() { liveTranscriptTakePin = recording?.takeID }
         liveTranscriptPanelClosed = false
         liveTranscriptOpenedByHand = true
     }
 
     func toggleLiveTranscript() {
         if liveTranscriptPanelShown { closeLiveTranscript() } else { showLiveTranscript() }
+    }
+
+    /// Keep on Top, or the pin this take got when its panel was opened.
+    var liveTranscriptPinned: Bool {
+        liveTranscriptKeepOnTop || (liveTranscriptTakePin != nil && liveTranscriptTakePin == recording?.takeID)
+    }
+
+    /// The pin button: unpinning drops this take's pin and Keep on Top together.
+    func toggleLiveTranscriptPin() {
+        if liveTranscriptPinned {
+            liveTranscriptTakePin = nil
+            if liveTranscriptKeepOnTop { liveTranscriptKeepOnTop = false }
+        } else {
+            liveTranscriptKeepOnTop = true
+        }
     }
 
     /// A take that landed while its panel was up: the panel stays and says where the take went, until that notice goes.

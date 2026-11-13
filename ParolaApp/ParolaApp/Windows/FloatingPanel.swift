@@ -73,10 +73,11 @@ final class FloatingPanel: NSPanel {
         contentView = hosting
     }
 
-    func show() {
+    /// A utility panel is made key unless `makingKey` is off; a HUD or overlay never is.
+    func show(makingKey: Bool = true) {
         let reduce = Self.reducesMotion
         if !isVisible { alphaValue = 0 }
-        if kind == .utility { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
+        if kind == .utility, makingKey { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
         presence.isShown = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = reduce ? 0.12 : 0.18
