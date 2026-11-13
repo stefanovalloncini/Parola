@@ -20,6 +20,7 @@ struct LiveCaptionsView: View {
             .padding(.vertical, DS.Spacing.medium)
             .frame(minWidth: 480, maxWidth: .infinity, minHeight: captionHeight + 2 * DS.Spacing.medium, maxHeight: .infinity)
             .background { surface }
+            .contentShape(Self.shape)
             .overlay {
                 if contrast == .increased { Self.shape.strokeBorder(.white.opacity(0.35), lineWidth: 1) }
             }
