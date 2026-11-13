@@ -22,11 +22,11 @@ final class RecordingPill {
         self.appIsActive = appIsActive
     }
 
-    /// A take that failed, or stopped on its own, while the pill showed it stays, as stopped, until Parola comes to the front, even when the × put the pill away.
+    /// A take that failed, or stopped on its own, while the pill showed it stays, as stopped, until Parola comes to the front. A failure, or a call that ended and counts down to Stop, shows even when the × put the pill away.
     nonisolated static func shouldShow(
-        appActive: Bool, takeRunning: Bool, enabled: Bool, failureHeld: Bool = false, hiddenForTake: Bool = false
+        appActive: Bool, takeRunning: Bool, enabled: Bool, failureHeld: Bool = false, hiddenForTake: Bool = false, callEnded: Bool = false
     ) -> Bool {
-        !appActive && ((takeRunning && !hiddenForTake) || failureHeld) && enabled
+        !appActive && ((takeRunning && (!hiddenForTake || callEnded)) || failureHeld) && enabled
     }
 
     /// Where the user left it while that spot is still on a screen; else bottom centre of the main screen, above where the dictation overlay sits.
@@ -65,9 +65,11 @@ final class RecordingPill {
         let enabled = model.showRecordingPill
         let held = failure.holds(model.recording, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
         let hidden = model.recordingPillHiddenForTake
+        let callEnded = model.recording.flatMap { TakeRemote.callEnd(for: $0, in: model) } != nil
         let panelShows = model.liveTranscriptPanelShown
-        if !panelShows,
-           Self.shouldShow(appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held, hiddenForTake: hidden) {
+        if !panelShows, Self.shouldShow(
+            appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held, hiddenForTake: hidden, callEnded: callEnded
+        ) {
             show(model)
         } else {
             hide()

@@ -195,10 +195,12 @@ struct RecordingStatusItemTests {
         #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: true, enabled: false))
     }
 
-    @Test("the pill's × puts it away for the take, but a failure it holds still shows")
+    @Test("the pill's × puts it away for the take, but a failure it holds, or a call that ended, still shows")
     func pillHiddenForTake() {
         #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: true, enabled: true, hiddenForTake: true))
         #expect(RecordingPill.shouldShow(appActive: false, takeRunning: false, enabled: true, failureHeld: true, hiddenForTake: true))
+        #expect(RecordingPill.shouldShow(appActive: false, takeRunning: true, enabled: true, hiddenForTake: true, callEnded: true))
+        #expect(!RecordingPill.shouldShow(appActive: true, takeRunning: true, enabled: true, hiddenForTake: true, callEnded: true))
         #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: false, enabled: false, failureHeld: true, hiddenForTake: true))
     }
 
