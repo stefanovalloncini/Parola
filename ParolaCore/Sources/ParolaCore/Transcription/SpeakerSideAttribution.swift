@@ -13,24 +13,31 @@ public struct SpeakerSides: Sendable {
     }
 }
 
-/// Tells a meeting's segments apart by side: one clearly louder on your microphone (the right channel) than in
-/// the Mac's audio (the left) is yours, and takes `meLabel`; every other segment keeps the speaker it had.
+/// Tells a meeting's segments apart by side: one where your microphone (the right channel) is clearly louder than the Mac's
+/// audio (the left), once the Mac's own sound coming back through the speakers is taken out of it, is yours and takes
+/// `meLabel`; every other segment keeps the speaker it had.
 public enum SpeakerSideAttribution {
     /// How much louder your side has to be, in decibels.
     public static let dominance: Double = 6
     /// The level your side must reach, in dBFS, so room noise under a silent stretch never counts as you.
     public static let floor: Double = -45
 
-    /// The side rule over two mean-square series on the same windows: the mic reaches the floor and beats the Mac side by the margin.
-    static func micDominates(mic: ArraySlice<Double>, mac: ArraySlice<Double>) -> Bool {
+    /// The side rule over mean-square series on the same windows: what the mic holds beyond the echo of `echoed` reaches the
+    /// floor and beats the Mac side by the margin.
+    static func micDominates(
+        mic: ArraySlice<Double>, mac: ArraySlice<Double>, echoed: ArraySlice<Double> = [], echo: SpeakerEcho = .none
+    ) -> Bool {
         guard !mic.isEmpty, !mac.isEmpty else { return false }
-        let micLevel = decibels(mic)
-        return micLevel >= floor && micLevel - decibels(mac) >= dominance
+        let own = decibels(mean(mic) - echo.meanSquare(over: echoed))
+        return own >= floor && own - decibels(mean(mac)) >= dominance
     }
 
-    private static func decibels(_ meanSquares: ArraySlice<Double>) -> Double {
-        let mean = meanSquares.reduce(0, +) / Double(meanSquares.count)
-        return 10 * log10(max(mean, 1e-12))
+    static func mean(_ meanSquares: ArraySlice<Double>) -> Double {
+        meanSquares.isEmpty ? 0 : meanSquares.reduce(0, +) / Double(meanSquares.count)
+    }
+
+    static func decibels(_ meanSquare: Double) -> Double {
+        10 * log10(max(meanSquare, 1e-12))
     }
 
     public static func label(segments: [TranscriptSegment], stereo: URL, meLabel: String) throws -> [TranscriptSegment] {
@@ -52,9 +59,17 @@ public enum SpeakerSideAttribution {
 /// Each side's mean square level, a twentieth of a second at a time.
 struct SideLevels {
     static let window: Double = 0.05
+    /// How many windows around a span its echo is estimated from: a minute, long enough to hold plenty of the Mac side and
+    /// short enough to follow the speaker volume when it changes mid-call.
+    static let echoContext = 1_200
 
     let mac: [Double]
     let mic: [Double]
+
+    init(mac: [Double], mic: [Double]) {
+        self.mac = mac
+        self.mic = mic
+    }
 
     /// Nil for a file with one channel, which has no sides to compare.
     init?(reading url: URL) throws {
@@ -102,10 +117,95 @@ struct SideLevels {
         self.mic = mic
     }
 
+    /// The side rule for the windows under a span of the take, with the echo estimated over the minute around it.
     func micDominates(from start: TimeInterval, to end: TimeInterval) -> Bool {
         let first = max(0, Int(start / Self.window))
         let last = min(mac.count, Int((end / Self.window).rounded(.up)))
         guard last > first else { return false }
-        return SpeakerSideAttribution.micDominates(mic: mic[first..<last], mac: mac[first..<last])
+        let lower = max(0, min((first + last - Self.echoContext) / 2, mac.count - Self.echoContext))
+        return micDominates(first..<last, echoFrom: lower..<(lower + Self.echoContext))
+    }
+
+    /// The side rule for a span of windows, with the echo estimated over `context`; each side's levels end where its audio does.
+    func micDominates(_ span: Range<Int>, echoFrom context: Range<Int>) -> Bool {
+        let echo = SpeakerEcho(mac: mac[context.clamped(to: mac.indices)], mic: mic[context.clamped(to: mic.indices)])
+        let echoed = (span.lowerBound - echo.lag)..<(span.upperBound - echo.lag)
+        return SpeakerSideAttribution.micDominates(
+            mic: mic[span.clamped(to: mic.indices)], mac: mac[span.clamped(to: mac.indices)],
+            echoed: mac[echoed.clamped(to: mac.indices)], echo: echo
+        )
+    }
+}
+
+/// How the Mac side comes back into your mic through the speakers: its level times `gain`, `lag` windows later. A gain of
+/// zero is a mic that doesn't follow the Mac side, as with headphones, and leaves the sides compared as recorded.
+struct SpeakerEcho: Equatable {
+    static let none = SpeakerEcho(gain: 0, lag: 0)
+    /// The lags searched, in 50 ms windows: up to 300 ms of output latency and speaker-to-mic path, and the sides' alignment either way.
+    static let lags = -2...6
+    /// Mac-side windows below this level, in dBFS, are too quiet to show an echo over room noise.
+    static let audible: Double = -40
+    /// How many audible Mac-side windows an estimate needs.
+    static let minimumWindows = 20
+    /// How closely the mic's level has to follow the Mac side's before what it hears counts as an echo.
+    static let minimumCorrelation = 0.3
+    /// How much the Mac side's level has to move, as a standard deviation in decibels, for the mic following it to mean
+    /// anything: a call's speech swings by six or more, a steady tone by a fraction of one.
+    static let minimumSwing: Double = 3
+    /// How far over its typical level, in decibels, a stretch's echo may run before what's left of the mic counts as you.
+    static let headroom: Double = 6
+
+    let gain: Double
+    let lag: Int
+
+    init(gain: Double, lag: Int) {
+        self.gain = gain
+        self.lag = lag
+    }
+
+    /// The echo between two mean-square series on the same windows: the lag where the mic's level follows the Mac side's
+    /// closest, and the median gap between them there.
+    init(mac: ArraySlice<Double>, mic: ArraySlice<Double>) {
+        let indices = max(mac.startIndex, mic.startIndex)..<min(mac.endIndex, mic.endIndex)
+        let macLevels = indices.map { SpeakerSideAttribution.decibels(mac[$0]) }
+        let micLevels = indices.map { max(SpeakerSideAttribution.decibels(mic[$0]), -90) }
+        func pairs(at lag: Int) -> [(mac: Double, mic: Double)] {
+            let lower = max(0, lag)
+            let upper = min(micLevels.count, micLevels.count + lag)
+            guard upper > lower else { return [] }
+            return (lower..<upper).compactMap { index in
+                macLevels[index - lag] >= Self.audible ? (macLevels[index - lag], micLevels[index]) : nil
+            }
+        }
+        let best = Self.lags.map { (lag: $0, correlation: Self.correlation(pairs(at: $0))) }.max { $0.correlation < $1.correlation }
+        guard let best, best.correlation >= Self.minimumCorrelation else {
+            self = .none
+            return
+        }
+        let gaps = pairs(at: best.lag).map { $0.mic - $0.mac }.sorted()
+        self.init(gain: pow(10, gaps[gaps.count / 2] / 10), lag: best.lag)
+    }
+
+    /// The most mean square the echo of `echoed`, the Mac side's levels one lag earlier, adds to the mic.
+    func meanSquare(over echoed: ArraySlice<Double>) -> Double {
+        guard gain > 0 else { return 0 }
+        return pow(10, Self.headroom / 10) * gain * SpeakerSideAttribution.mean(echoed)
+    }
+
+    private static func correlation(_ pairs: [(mac: Double, mic: Double)]) -> Double {
+        guard pairs.count >= minimumWindows else { return -1 }
+        let count = Double(pairs.count)
+        let macMean = pairs.reduce(0) { $0 + $1.mac } / count
+        let micMean = pairs.reduce(0) { $0 + $1.mic } / count
+        var shared = 0.0
+        var macSpread = 0.0
+        var micSpread = 0.0
+        for pair in pairs {
+            shared += (pair.mac - macMean) * (pair.mic - micMean)
+            macSpread += (pair.mac - macMean) * (pair.mac - macMean)
+            micSpread += (pair.mic - micMean) * (pair.mic - micMean)
+        }
+        guard (macSpread / count).squareRoot() >= minimumSwing, micSpread > 0 else { return -1 }
+        return shared / (macSpread * micSpread).squareRoot()
     }
 }

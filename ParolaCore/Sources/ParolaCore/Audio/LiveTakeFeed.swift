@@ -184,17 +184,22 @@ public final class LiveTakeFeed: Sendable {
         }
     }
 
-    /// Whether your mic dominates the span under the side rule; false where the feed holds no levels.
+    /// Whether your mic dominates the span under the side rule, with the echo estimated over the minute up to its end;
+    /// false where the feed holds no levels.
     func micDominates(from start: TimeInterval, to end: TimeInterval) -> Bool {
         let window = Double(Self.windowSamples) / Double(Self.sampleRate)
         let first = max(0, Int(start / window))
         let last = Int((end / window).rounded(.up))
         guard last > first else { return false }
-        return mixer.withLock {
-            SpeakerSideAttribution.micDominates(
-                mic: $0.mic.levels.series(from: first, to: last), mac: $0.mac.levels.series(from: first, to: last)
+        let (lower, levels) = mixer.withLock { mixer in
+            let lower = max(last - SideLevels.echoContext, mixer.mac.levels.firstWindow, mixer.mic.levels.firstWindow, 0)
+            let levels = SideLevels(
+                mac: Array(mixer.mac.levels.series(from: lower, to: last)), mic: Array(mixer.mic.levels.series(from: lower, to: last))
             )
+            return (lower, levels)
         }
+        guard last > max(first, lower) else { return false }
+        return levels.micDominates((max(first, lower) - lower)..<(last - lower), echoFrom: 0..<(last - lower))
     }
 
     /// The mono mix for the span, clipped to the last 90 s the feed keeps; nil when none of it is left.
