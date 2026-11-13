@@ -293,6 +293,7 @@ struct RecordingPillFace: View {
             .padding(.leading, DS.Spacing.regular)
             .padding(.trailing, Self.controlInset)
             .frame(height: DS.Floating.capsuleHeight)
+            .background(Capsule().fill(DS.Floating.pressFloor))
             .glassEffect(.regular, in: Capsule())
             .overlay {
                 if warned {

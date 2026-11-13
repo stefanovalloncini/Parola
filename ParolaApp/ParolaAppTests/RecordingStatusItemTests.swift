@@ -468,6 +468,24 @@ struct RecordingSurfaceTests {
         #expect(revealed)
     }
 
+    @Test("the pill's empty glass is drawn, faintly, so a press there stays on the pill")
+    func glassCatchesPresses() async throws {
+        let audio = try tempWAV("pill-floor")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("pill-floor")
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio), startedAt: Date(timeIntervalSinceNow: -30))
+        defer { model.endTestTake() }
+        let renderer = ImageRenderer(content: RecordingPillFace(model: model, isOnScreen: false, onShowParola: {}, onStop: { _ in }, onSize: { _ in }).environment(model))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let inset = RecordingPillFace.hideOverhang
+        let gap = try #require(bitmap.colorAt(x: Int((inset + 8) * 2), y: Int((inset + DS.Floating.capsuleHeight / 2) * 2)))
+        #expect(gap.alphaComponent > 0, "between the capsule's end and its light")
+        let margin = try #require(bitmap.colorAt(x: 0, y: 0))
+        #expect(margin.alphaComponent == 0, "the room left for the × stays clear")
+    }
+
     @Test("Show Parola puts the Stage up before the window comes forward")
     func showParola() throws {
         let audio = try tempWAV("show-parola")

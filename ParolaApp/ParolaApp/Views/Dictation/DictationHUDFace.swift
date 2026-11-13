@@ -78,7 +78,7 @@ struct DictationHUDFace: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                shape.fill(.clear)
+                shape.fill(DS.Floating.pressFloor)
                     .glassEffect(.regular, in: shape)
                     .opacity(max(0.4, min(1, opacity)))
             }

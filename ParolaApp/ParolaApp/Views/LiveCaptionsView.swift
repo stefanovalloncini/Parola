@@ -36,7 +36,7 @@ struct LiveCaptionsView: View {
         if reduceTransparency {
             Self.shape.fill(Color.black.opacity(0.88))
         } else {
-            Self.shape.fill(.clear).glassEffect(.regular.tint(.black.opacity(backingTint)), in: Self.shape)
+            Self.shape.fill(DS.Floating.pressFloor).glassEffect(.regular.tint(.black.opacity(backingTint)), in: Self.shape)
         }
     }
 
