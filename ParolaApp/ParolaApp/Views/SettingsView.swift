@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ParolaCore
 
@@ -219,12 +220,38 @@ struct SettingsIconTile: View {
     var body: some View {
         Image(systemName: symbol)
             .symbolVariant(.fill)
-            .font(.system(size: side * 0.55, weight: .medium))
+            .font(.system(size: Self.glyphSize(symbol, side: side), weight: .medium))
             .foregroundStyle(.white)
             .frame(width: side, height: side)
             .background(color.gradient, in: RoundedRectangle(cornerRadius: side * 0.25, style: .continuous))
             .accessibilityHidden(true)
     }
+
+    /// The box a glyph keeps inside the tile, leaving a margin to the edge as System Settings does.
+    nonisolated static func glyphBox(side: CGFloat) -> CGSize {
+        CGSize(width: side * 0.7, height: side * 0.7)
+    }
+
+    /// A glyph that fits the box at `side * 0.55` keeps that size; a wide or badged one is drawn smaller until it fits.
+    static func glyphSize(_ symbol: String, side: CGFloat) -> CGFloat {
+        let key = "\(symbol)@\(side)"
+        if let fitted = fittedSizes[key] { return fitted }
+        let size = side * 0.55
+        let box = glyphBox(side: side)
+        let drawn = drawnSize(symbol, pointSize: size)
+        let scale = drawn.width > 0 && drawn.height > 0 ? min(1, box.width / drawn.width, box.height / drawn.height) : 1
+        fittedSizes[key] = size * scale
+        return size * scale
+    }
+
+    /// The glyph as `.symbolVariant(.fill)` draws it: the filled form where the symbol has one.
+    static func drawnSize(_ symbol: String, pointSize: CGFloat) -> CGSize {
+        let filled = NSImage(systemSymbolName: symbol + ".fill", accessibilityDescription: nil)
+        let image = filled ?? NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return image?.withSymbolConfiguration(.init(pointSize: pointSize, weight: .medium))?.size ?? .zero
+    }
+
+    private static var fittedSizes: [String: CGFloat] = [:]
 }
 
 // MARK: - Detail

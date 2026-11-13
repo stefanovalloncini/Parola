@@ -88,6 +88,22 @@ struct SettingsSidebarCatalogTests {
         #expect(SettingsSidebarCatalog.matches(route: .exportFormats, query: "srt"))
         #expect(!SettingsSidebarCatalog.matches(route: .advanced, query: "srt"))
     }
+
+    @Test("every sidebar glyph stays inside its tile with a margin, and the plain ones keep today's size")
+    @MainActor
+    func glyphsFitTheirTiles() {
+        let box = SettingsIconTile.glyphBox(side: 20)
+        for route in SettingsRoute.allCases {
+            let size = SettingsIconTile.glyphSize(route.symbol, side: 20)
+            let drawn = SettingsIconTile.drawnSize(route.symbol, pointSize: size)
+            #expect(drawn.width <= box.width + 1 && drawn.height <= box.height + 1, "\(route.symbol) draws \(drawn) in a \(box) box")
+        }
+        for symbol in ["mic", "command", "gearshape", "waveform", "cpu"] {
+            #expect(abs(SettingsIconTile.glyphSize(symbol, side: 20) - 20 * 0.55) < 0.001, "\(symbol) keeps its size")
+        }
+        #expect(SettingsIconTile.glyphSize("person.2.wave.2", side: 20) < 11)
+        #expect(SettingsIconTile.glyphSize("folder.badge.gearshape", side: 20) < 11)
+    }
 }
 
 @Suite("Settings pane summaries")
