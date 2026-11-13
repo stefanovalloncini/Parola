@@ -70,6 +70,7 @@ extension ParolaAutomationServer {
                         ctx.model.meetingCallStarted(app)
                     } else {
                         ctx.model.dismissMeetingPrompt()
+                        ctx.model.detectedMeetingAppName = nil
                     }
                     return .object(["meetingDetectedApp": ctx.model.meetingDetectedApp.map { .string($0) } ?? .null])
                 }
