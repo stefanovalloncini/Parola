@@ -59,9 +59,9 @@ public enum SpeakerSideAttribution {
 /// Each side's mean square level, a twentieth of a second at a time.
 struct SideLevels {
     static let window: Double = 0.05
-    /// How many windows around a span its echo is estimated from: a minute, long enough to hold plenty of the Mac side and
-    /// short enough to follow the speaker volume when it changes mid-call.
-    static let echoContext = 1_200
+    /// How many windows around a span its echo is estimated from: half a minute, long enough to hold plenty of the Mac side
+    /// and short enough to follow the speaker volume, or a louder voice on the call, when it changes.
+    static let echoContext = 600
 
     let mac: [Double]
     let mic: [Double]
@@ -138,7 +138,7 @@ struct SideLevels {
         }
     }
 
-    /// The side rule for the windows under a span of the take, with the echo estimated over the minute around it.
+    /// The side rule for the windows under a span of the take, with the echo estimated over the half minute around it.
     func micDominates(from start: TimeInterval, to end: TimeInterval) -> Bool {
         let first = max(0, Int(start / Self.window))
         let last = min(mac.count, Int((end / Self.window).rounded(.up)))
@@ -173,8 +173,8 @@ struct SpeakerEcho: Equatable {
     /// How much the Mac side's level has to move, as a standard deviation in decibels, for the mic following it to mean
     /// anything: a call's speech swings by six or more, a steady tone by a fraction of one.
     static let minimumSwing: Double = 3
-    /// How far over its typical level, in decibels, a stretch's echo may run before what's left of the mic counts as you.
-    static let headroom: Double = 6
+    /// How far over its typical level, in decibels, a segment's echo may run before what's left of the mic counts as you.
+    static let headroom: Double = 3
 
     let gain: Double
     let lag: Int
@@ -213,13 +213,11 @@ struct SpeakerEcho: Equatable {
         return pow(10, Self.headroom / 10) * gain * SpeakerSideAttribution.mean(echoed)
     }
 
-    /// The most mean square the echo adds to one window: from the louder of the two Mac-side windows a lag earlier, as the
-    /// lag falls between them.
-    func meanSquare(at window: Int, in mac: [Double]) -> Double {
-        guard gain > 0 else { return 0 }
+    /// The loudest of the Mac-side windows a lag before `window` and on either side of it, as the lag falls between windows.
+    func loudestSource(of window: Int, in mac: [Double]) -> Double {
         var loudest = 0.0
-        for index in (window - lag - 1)...(window - lag) where mac.indices.contains(index) { loudest = max(loudest, mac[index]) }
-        return pow(10, Self.headroom / 10) * gain * loudest
+        for index in (window - lag - 1)...(window - lag + 1) where mac.indices.contains(index) { loudest = max(loudest, mac[index]) }
+        return loudest
     }
 
     private static func correlation(_ pairs: [(mac: Double, mic: Double)]) -> Double {

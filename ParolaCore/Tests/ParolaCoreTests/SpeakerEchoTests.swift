@@ -48,7 +48,9 @@ private func withTake<T>(mac: [Float], mic: [Float], _ body: (URL) throws -> T) 
 }
 
 private func segments(_ spans: [(Double, Double)]) -> [TranscriptSegment] {
-    spans.enumerated().map { TranscriptSegment(id: $0.offset, start: $0.element.0, end: $0.element.1, text: "line \($0.offset)", speaker: "Speaker 1") }
+    spans.enumerated().map { index, span in
+        TranscriptSegment(id: index, start: span.0, end: span.1, text: "line \(index)", speaker: "Speaker 1")
+    }
 }
 
 @Suite("Speaker echo")
@@ -59,7 +61,8 @@ struct SpeakerEchoTests {
         let mine = voice(seconds: 30, hz: 330, amplitude: 0.2, seed: 2)
         let noise = roomNoise(count: remote.count, seed: 3)
 
-        let speakers = try withTake(mac: remote, mic: adding(echo(of: remote, delay: 0.12, decibels: -3), noise)) { try SideLevels(reading: $0) }
+        let echoed = adding(echo(of: remote, delay: 0.12, decibels: -3), noise)
+        let speakers = try withTake(mac: remote, mic: echoed) { try SideLevels(reading: $0) }
         let headphones = try withTake(mac: remote, mic: adding(mine, noise)) { try SideLevels(reading: $0) }
 
         let heard = SpeakerEcho(mac: try #require(speakers).mac[...], mic: try #require(speakers).mic[...])
@@ -76,7 +79,8 @@ struct SpeakerEchoTests {
 
         let labelled = try withTake(mac: remote, mic: mic) { stereo in
             let levels = try #require(try SideLevels(reading: stereo))
-            #expect(SpeakerSideAttribution.micDominates(mic: levels.mic[100..<200], mac: levels.mac[100..<200]), "the plain rule calls the echo you")
+            let plainRule = SpeakerSideAttribution.micDominates(mic: levels.mic[100..<200], mac: levels.mac[100..<200])
+            #expect(plainRule, "the plain rule calls the echo you")
             return try SpeakerSideAttribution.label(segments: segments(spans), stereo: stereo, meLabel: "Me")
         }
 
@@ -193,7 +197,7 @@ struct MicGateTests {
         return (Int(start * rate)..<Int(end * rate)).map { abs(mixed[$0] - (fold.mac[$0] + micShare * fold.mic[$0]) / 2) }.max() ?? 1
     }
 
-    @Test("where the mic only echoes the call the mix holds the call alone, and where you speak your voice is in it")
+    @Test("where the mic only echoes the call the mix turns it well down, and where you speak your voice is in it")
     func echoOutYouIn() throws {
         let remote = voice(seconds: 10, hz: 220, amplitude: 0.1, seed: 20)
         let mine = voice(seconds: 5, hz: 330, amplitude: 0.1, seed: 21)
@@ -202,14 +206,14 @@ struct MicGateTests {
 
         let folded = try fold(mac: mac, mic: mic)
 
-        #expect(stray(folded, micShare: 0, from: 0.5, to: 9.5) == 0, "the call alone")
+        #expect(stray(folded, micShare: MicGate.ducked, from: 0.5, to: 9.5) < 0.0001, "the call, its echo 15 dB down")
         #expect(stray(folded, micShare: 1, from: 10.2, to: 14.5) < 0.0001, "the call and your mic, as recorded")
-        #expect(stray(folded, micShare: 0, from: 0.5, to: 9.5, in: folded.downmixed) < 0.0001, "a downmix of the take gates the same")
+        #expect(stray(folded, micShare: MicGate.ducked, from: 0.5, to: 9.5, in: folded.downmixed) < 0.0001, "a downmix gates the same")
         #expect(stray(folded, micShare: 1, from: 10.2, to: 14.5, in: folded.downmixed) < 0.0001)
         #expect(folded.echoless == folded.downmixed, "WhisperKit gets the same mix")
     }
 
-    @Test("your voice over the call stays in the mix, and the call's echo around it stays out")
+    @Test("your voice over the call stays in the mix, and the call's echo around it is turned down")
     func doubleTalkStaysIn() throws {
         let remote = voice(seconds: 20, hz: 220, amplitude: 0.1, seed: 23)
         let mine = silence(seconds: 12) + voice(seconds: 4, hz: 330, amplitude: 0.4, seed: 24) + silence(seconds: 4)
@@ -217,12 +221,67 @@ struct MicGateTests {
 
         let folded = try fold(mac: remote, mic: mic)
 
-        #expect(stray(folded, micShare: 0, from: 1, to: 11) == 0)
+        #expect(stray(folded, micShare: MicGate.ducked, from: 1, to: 11) < 0.0001)
         #expect(stray(folded, micShare: 1, from: 12.2, to: 15.6) < 0.0001)
-        #expect(stray(folded, micShare: 0, from: 17, to: 19.5) == 0)
+        #expect(stray(folded, micShare: MicGate.ducked, from: 17, to: 19.5) < 0.0001)
     }
 
-    @Test("the mic fades in and out over ten milliseconds, never in a step")
+    @Test("your voice at the call's own level, which levels can't tell from the echo, is turned down with it, never cut")
+    func doubleTalkAtTheCallsLevel() throws {
+        let remote = voice(seconds: 20, hz: 220, amplitude: 0.1, seed: 33)
+        let mine = silence(seconds: 12) + voice(seconds: 4, hz: 330, amplitude: 0.1, seed: 34) + silence(seconds: 4)
+        let mic = adding(echo(of: remote, delay: 0.12, decibels: 0), mine, roomNoise(count: remote.count, seed: 35))
+
+        let gate = try #require(try fold(mac: remote, mic: mic).gate)
+        let gains = gate.gains(from: Int(12.2 * rate), count: Int(3.6 * rate), sampleRate: rate)
+
+        #expect(gains.min() ?? 0 >= MicGate.ducked - 0.0001)
+    }
+
+    @Test("with the echo 10 dB over the call, your voice over it is still you and mostly up in the mix, and the echo around it is down")
+    func loudEcho() throws {
+        let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 36)
+        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.5, seed: 37) + silence(seconds: 4)
+        let mic = adding(echo(of: remote, delay: 0.12, decibels: 10), mine, roomNoise(count: remote.count, seed: 38))
+
+        let folded = try fold(mac: remote, mic: mic)
+        let labelled = try withTake(mac: remote, mic: mic) { stereo in
+            try SpeakerSideAttribution.label(
+                segments: segments([(0, 10), (10, 20), (20, 30), (30, 36), (36, 40)]), stereo: stereo, meLabel: "Me"
+            )
+        }
+
+        #expect(labelled.map(\.speaker) == ["Speaker 1", "Speaker 1", "Speaker 1", "Me", "Speaker 1"])
+        #expect(stray(folded, micShare: MicGate.ducked, from: 1, to: 29) < 0.0001)
+        let yours = try #require(folded.gate).gains(from: Int(30.2 * rate), count: Int(5.4 * rate), sampleRate: rate)
+        #expect(yours.min() ?? 0 >= MicGate.ducked - 0.0001)
+        #expect(yours.reduce(0, +) / Float(yours.count) > 0.5)
+    }
+
+    @Test("when the speakers get louder mid-take, the echo after is still told from you and turned down")
+    func echoGainChanges() throws {
+        let quieter = voice(seconds: 30, hz: 220, amplitude: 0.1, seed: 39)
+        let louder = voice(seconds: 36, hz: 220, amplitude: 0.1, seed: 40)
+        let mac = quieter + silence(seconds: 4) + silence(seconds: 6) + louder + silence(seconds: 4)
+        let echoed = echo(of: quieter + silence(seconds: 10), delay: 0.12, decibels: 0)
+            + echo(of: louder + silence(seconds: 4), delay: 0.12, decibels: 10)
+        let mine = silence(seconds: 30) + voice(seconds: 4, hz: 330, amplitude: 0.1, seed: 41) + silence(seconds: 42)
+            + voice(seconds: 4, hz: 330, amplitude: 0.1, seed: 42)
+        let mic = adding(echoed, mine, roomNoise(count: mac.count, seed: 43))
+
+        let folded = try fold(mac: mac, mic: mic)
+        let labelled = try withTake(mac: mac, mic: mic) { stereo in
+            try SpeakerSideAttribution.label(
+                segments: segments([(5, 15), (15, 25), (30, 34), (50, 60), (60, 70), (76, 80)]), stereo: stereo, meLabel: "Me"
+            )
+        }
+
+        #expect(labelled.map(\.speaker) == ["Speaker 1", "Speaker 1", "Me", "Speaker 1", "Speaker 1", "Me"])
+        #expect(stray(folded, micShare: MicGate.ducked, from: 5, to: 25) < 0.0001)
+        #expect(stray(folded, micShare: MicGate.ducked, from: 50, to: 70) < 0.0001)
+    }
+
+    @Test("the mic comes up and goes down over ten milliseconds, never in a step")
     func fadesNeverStep() throws {
         let remote = voice(seconds: 10, hz: 220, amplitude: 0.1, seed: 26)
         let mine = voice(seconds: 5, hz: 330, amplitude: 0.1, seed: 27)
@@ -232,9 +291,9 @@ struct MicGateTests {
         let gate = try #require(try fold(mac: mac, mic: mic).gate)
         let gains = gate.gains(from: 0, count: mac.count, sampleRate: rate)
 
-        #expect(gains.contains(0) && gains.contains(1))
+        #expect(gains.contains(MicGate.ducked) && gains.contains(1))
         let steepest = zip(gains, gains.dropFirst()).map { abs($1 - $0) }.max() ?? 1
-        #expect(steepest <= 1 / 160 + 0.0001)
+        #expect(steepest <= (1 - MicGate.ducked) / 160 + 0.0001)
     }
 
     @Test("with headphones the mix is the two sides averaged, as recorded, and WhisperKit reads the take itself")

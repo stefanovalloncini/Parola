@@ -276,7 +276,7 @@ extension AppModel {
     ) async throws -> Transcript {
         var meeting = engineFile != nil
         if !meeting { meeting = await isMeetingStereo(url, source: source) }
-        if meeting, engineFile == nil { engineFile = try await meetingEngineFile(for: url) }
+        if meeting, engineFile == nil { engineFile = try await meetingEngineFile(for: url, model: options.model) }
         modelResidency.sessionRunBegan()
         defer { modelResidency.sessionRunEnded() }
         let result = try await session.transcribe(

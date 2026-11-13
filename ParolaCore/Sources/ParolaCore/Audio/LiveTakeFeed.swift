@@ -184,7 +184,7 @@ public final class LiveTakeFeed: Sendable {
         }
     }
 
-    /// Whether your mic dominates the span under the side rule, with the echo estimated over the minute up to its end;
+    /// Whether your mic dominates the span under the side rule, with the echo estimated over the half minute up to its end;
     /// false where the feed holds no levels.
     func micDominates(from start: TimeInterval, to end: TimeInterval) -> Bool {
         let window = Double(Self.windowSamples) / Double(Self.sampleRate)
