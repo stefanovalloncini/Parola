@@ -63,6 +63,12 @@ enum FailureText {
             default: return aiFailed(bundle)
             }
         }
+        if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), let failure = error as? LanguageModelSession.Error {
+            return failure == .concurrentRequests ? aiBusy(bundle) : aiFailed(bundle)
+        }
+        if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), error is SystemLanguageModel.Error {
+            return reason(FixedFailureText.appleIntelligencePreparing, bundle: bundle)
+        }
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *), let failure = error as? LanguageModelSession.GenerationError {
             switch failure {
             case .exceededContextWindowSize: return aiTooLong(bundle)

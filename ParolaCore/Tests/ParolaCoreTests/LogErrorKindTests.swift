@@ -156,6 +156,12 @@ struct LogErrorKindTests {
         let refusal = LanguageModelError.refusal(.init(explanation: "board-meeting", debugDescription: "May contain sensitive content"))
         #expect(LogErrorKind.describe(refusal) == "LanguageModelError.refusal")
         #expect(LogErrorKind.describe(LanguageModelError.guardrailViolation(.init(debugDescription: ""))) == "LanguageModelError.guardrailViolation")
+        #expect(LogErrorKind.describe(LanguageModelSession.Error.concurrentRequests) == "LanguageModelSession.Error.concurrentRequests")
+        #expect(LogErrorKind.describe(SystemLanguageModel.Error.assetsUnavailable(.init(debugDescription: "")))
+            == "SystemLanguageModel.Error.assetsUnavailable")
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "board-meeting")
+        #expect(LogErrorKind.describe(LanguageModelSession.GenerationError.rateLimited(context)) == "GenerationError.rateLimited")
+        #expect(LogErrorKind.describe(LanguageModelSession.GenerationError.concurrentRequests(context)) == "GenerationError.concurrentRequests")
     }
     #endif
 
