@@ -27292,6 +27292,17 @@
         }
       }
     },
+    "Apple Intelligence wouldn't write a title and summary for this transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence non ha voluto scrivere titolo e riassunto per questa trascrizione."
+          }
+        }
+      }
+    },
     "Same title and summary as before.": {
       "extractionState": "manual",
       "localizations": {

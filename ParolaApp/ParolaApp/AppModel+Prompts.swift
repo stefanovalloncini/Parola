@@ -358,7 +358,13 @@ extension AppModel {
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
         case let failure as OllamaError:
             return CardMetadataNote(entryID: id, tone: .problem, text: FailureText.message(for: failure, bundle: bundle))
+        case let error? where LanguageModelFactory.isDeclined(error):
+            let text = String(localized: "Apple Intelligence wouldn't write a title and summary for this transcript.", bundle: bundle)
+            return CardMetadataNote(entryID: id, tone: .problem, text: text)
         default:
+            if let error, let reason = FailureText.appleIntelligence(error, bundle: bundle) {
+                return CardMetadataNote(entryID: id, tone: .problem, text: reason)
+            }
             let text = String(localized: "Couldn't write a title and summary. Try again.", bundle: bundle)
             return CardMetadataNote(entryID: id, tone: .problem, text: text)
         }

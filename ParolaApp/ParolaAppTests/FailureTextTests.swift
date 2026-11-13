@@ -425,4 +425,34 @@ struct AIFailureLanguageTests {
             #expect(FailureText.message(for: asked, bundle: it) == "Chat non riuscita: \(failure.italian)")
         }
     }
+
+    #if canImport(FoundationModels)
+    @Test("the title note says why Apple Intelligence wrote no card, never a type name and code")
+    func titleNoteForAppleIntelligence() throws {
+        guard #available(macOS 27.0, *) else { return }
+        let en = try bundle("en")
+        let it = try bundle("it")
+        let declined = (
+            "Apple Intelligence wouldn't write a title and summary for this transcript.",
+            "Apple Intelligence non ha voluto scrivere titolo e riassunto per questa trascrizione."
+        )
+        let cases: [(error: LanguageModelError, english: String, italian: String)] = [
+            (.refusal(.init(explanation: "", debugDescription: "May contain sensitive content")), declined.0, declined.1),
+            (.guardrailViolation(.init(debugDescription: "")), declined.0, declined.1),
+            (.rateLimited(.init(resetDate: nil, debugDescription: "")),
+             "Apple Intelligence is busy. Try again in a moment.", "Apple Intelligence è occupata. Riprova tra poco."),
+            (.unsupportedLanguageOrLocale(.init(languageCode: .japanese, debugDescription: "")),
+             "Apple Intelligence doesn't support this language yet.", "Apple Intelligence non supporta ancora questa lingua."),
+            (.timeout(.init(debugDescription: "")),
+             "Apple Intelligence couldn't finish. Try again.", "Apple Intelligence non è riuscita a finire. Riprova."),
+        ]
+        for failure in cases {
+            let english = AppModel.cardMetadataNote(for: "entry", after: failure.error, bundle: en)
+            #expect(english.text == failure.english)
+            #expect(english.tone == .problem)
+            #expect(AppModel.cardMetadataNote(for: "entry", after: failure.error, bundle: it).text == failure.italian)
+        }
+        #expect(AppModel.cardMetadataNote(for: "entry", after: nil, bundle: en).text == "Couldn't write a title and summary. Try again.")
+    }
+    #endif
 }
