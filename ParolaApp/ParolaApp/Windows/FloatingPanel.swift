@@ -142,7 +142,9 @@ private struct FloatingDrag: ViewModifier {
     @Environment(FloatingPresence.self) private var presence: FloatingPresence?
 
     func body(content: Content) -> some View {
-        content.gesture(WindowDragGesture(), isEnabled: presence?.isMovable ?? false)
+        content
+            .gesture(WindowDragGesture(), isEnabled: presence?.isMovable ?? false)
+            .allowsWindowActivationEvents(presence?.isMovable ?? false)
     }
 }
 
