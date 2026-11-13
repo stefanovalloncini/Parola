@@ -281,6 +281,7 @@ private struct DropCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title) private var iconSize: CGFloat = 28
+    @State private var bounces = 0
 
     private static let shape = RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous)
 
@@ -289,7 +290,10 @@ private struct DropCard: View {
             Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(isHot ? DS.Color.accentInk : DS.Color.secondaryText)
-                .symbolEffect(.bounce, value: reduceMotion ? false : isHot)
+                .symbolEffect(.bounce, value: bounces)
+                .onChange(of: isHot) { _, hot in
+                    if hot, !reduceMotion { bounces += 1 }
+                }
             Text(title)
                 .font(DS.Font.heading)
                 .foregroundStyle(DS.Color.primaryText)
