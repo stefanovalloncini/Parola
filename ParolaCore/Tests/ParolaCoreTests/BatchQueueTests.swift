@@ -147,7 +147,7 @@ struct BatchQueueTests {
             case .cancelled(let id): cancelledID = id
             case .failed: sawFailed = true
             case .finished: sawFinished = true
-            case .completed, .progress, .checkingLanguages: break
+            case .completed, .progress, .stage: break
             }
         }
 
@@ -215,7 +215,7 @@ struct BatchQueueTests {
             case .completed: ordered.append("completed")
             case .failed: ordered.append("failed")
             case .cancelled: ordered.append("cancelled")
-            case .progress, .checkingLanguages: ordered.append("progress")
+            case .progress, .stage: ordered.append("progress")
             case .finished: ordered.append("finished")
             }
         }
@@ -241,7 +241,7 @@ struct BatchQueueTests {
             switch event {
             case .started(let id): started.append(id)
             case .completed(let id, _): completed.append(id)
-            case .failed(let id, _, _), .cancelled(let id), .progress(let id, _), .checkingLanguages(let id): mentioned.insert(id)
+            case .failed(let id, _, _), .cancelled(let id), .progress(let id, _), .stage(let id, _): mentioned.insert(id)
             case .finished: break
             }
         }
@@ -298,6 +298,25 @@ struct BatchQueueTests {
             }
         }
         #expect(percents == [25, 50, 100])
+    }
+
+    @Test("every stage reaches the stream, and the language check counts its percents from zero again")
+    func stagesReachTheStream() async throws {
+        let setup = try await makeQueue(behavior: .checkLanguages(decode: [1.0, 2.0], check: [1.0, 2.0]))
+        let events = await setup.queue.process(
+            jobs: [BatchJob(url: setup.audioURL)],
+            options: TranscriptionOptions(model: "openai_whisper-tiny")
+        )
+
+        var seen: [String] = []
+        for await event in events {
+            switch event {
+            case .stage(_, let stage): seen.append("\(stage)")
+            case .progress(_, let fraction): seen.append("\(Int((fraction * 100).rounded()))")
+            default: break
+            }
+        }
+        #expect(seen == ["preparingAudio", "transcribing", "50", "100", "checkingLanguages", "50", "100"])
     }
 
     @Test("progress that repeats a whole percent is dropped instead of flooding the stream")
@@ -413,6 +432,7 @@ actor StubTranscriber: Transcriber {
         case hang
         case returnAfterCancel
         case reportProgress([Double])
+        case checkLanguages(decode: [Double], check: [Double])
     }
 
     static let engineID = EngineID("stub-engine")
@@ -438,6 +458,13 @@ actor StubTranscriber: Transcriber {
             return result(for: url)
         case .reportProgress(let seconds):
             for value in seconds { handlers.onProgress?(value) }
+            return result(for: url)
+        case .checkLanguages(let decode, let check):
+            handlers.onStage?(.preparingAudio)
+            handlers.onStage?(.transcribing)
+            for value in decode { handlers.onProgress?(value) }
+            handlers.onStage?(.checkingLanguages)
+            for value in check { handlers.onProgress?(value) }
             return result(for: url)
         case .cancel:
             throw CancellationError()

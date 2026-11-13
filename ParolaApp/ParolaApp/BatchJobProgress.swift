@@ -7,7 +7,9 @@ import ParolaCore
 @Observable
 final class BatchJobProgress {
     fileprivate(set) var fraction: Double = 0
-    fileprivate(set) var checksLanguages = false
+    fileprivate(set) var stage: TranscribeStage?
+
+    var checksLanguages: Bool { stage == .checkingLanguages }
 }
 
 /// Per-job progress, kept out of `batchJobs` so a tick never touches the list the pages and menus read.
@@ -34,16 +36,21 @@ final class BatchProgressBoard {
     }
 
     /// The language check after the decode starts its own bar.
-    func checkLanguages(_ id: BatchJob.ID) {
+    func enter(_ stage: TranscribeStage, for id: BatchJob.ID) {
         let box = box(for: id)
-        box.checksLanguages = true
-        box.fraction = 0
+        guard box.stage != stage else { return }
+        box.stage = stage
+        if stage == .checkingLanguages { box.fraction = 0 }
+    }
+
+    func stage(for id: BatchJob.ID) -> TranscribeStage? {
+        boxes[id]?.stage
     }
 
     func reset(_ id: BatchJob.ID) {
-        guard let box = boxes[id], box.fraction != 0 || box.checksLanguages else { return }
+        guard let box = boxes[id], box.fraction != 0 || box.stage != nil else { return }
         box.fraction = 0
-        box.checksLanguages = false
+        box.stage = nil
     }
 
     func retain(_ ids: Set<BatchJob.ID>) {

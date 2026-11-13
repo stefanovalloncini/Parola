@@ -155,7 +155,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getBatchJobs",
                 area: .batch,
-                summary: "Returns the current batch jobs.",
+                summary: "Returns the current batch jobs, with the running job's stage.",
                 kind: .sync,
                 handler: { _, ctx in
                     .array(ctx.model.batchJobs.map { job in
@@ -164,6 +164,9 @@ extension ParolaAutomationServer {
                             "url": .string(job.url.path),
                             "status": .string(job.status.rawValue),
                             "progress": .double(ctx.model.batchProgress.fraction(for: job.id)),
+                            "stage": job.status == .transcribing
+                                ? ctx.model.batchProgress.stage(for: job.id).map { .string(Self.stageName($0)) } ?? .null
+                                : .null,
                             "error": .string(job.error ?? ""),
                             "hasTranscript": .bool(job.transcript != nil || job.entryID != nil),
                             "entryID": job.entryID.map(AutomationValue.string) ?? .null,

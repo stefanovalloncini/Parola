@@ -314,7 +314,7 @@ Rows named without the `parola_app_` prefix are raw bridge commands, called thro
 | `previewDropZone` | payload, count, half | Test mode only: shapes the drop overlay without a drag so it can be captured. |
 | `parola_app_clear_batch` | — | Cancel and remove all queued jobs. |
 | `parola_app_select_batch_job` | **id** | Open a finished job's transcript, as its Open button does: its library entry, or its own copy while the save is in flight. Replies once the entry has loaded. |
-| `parola_app_get_batch_jobs` | — | All jobs: id, file, status (pending/transcribing/done/failed/cancelled), progress, error. |
+| `parola_app_get_batch_jobs` | — | All jobs: id, file, status (pending/transcribing/done/failed/cancelled), progress, stage, error. `stage` names the running job's step as `phaseDetail.stage` does (`preparingAudio`, `transcribing`, `checkingLanguages`, `detectingSpeakers`), and is `null` until the engine reports one and for every job that isn't running. `progress` goes back to 0 when the stage turns `checkingLanguages`: from there it is the check's own. |
 | `parola_app_summarize_latest_entry` | options | Run the summarizer against the most recent library entry, on the model picked for summaries. `options` merges `SummaryOptions` fields over the saved ones for this run only. |
 | `parola_app_reveal_cache_directory` | — | Open Finder showing the model cache directory. |
 

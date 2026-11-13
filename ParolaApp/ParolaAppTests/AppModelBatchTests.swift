@@ -1024,7 +1024,7 @@ struct AppModelBatchTests {
         let id = model.batchJobs[0].id
 
         await model.handleBatchEvent(.progress(jobID: id, fraction: 1))
-        await model.handleBatchEvent(.checkingLanguages(jobID: id))
+        await model.handleBatchEvent(.stage(jobID: id, stage: .checkingLanguages))
         #expect(model.batchProgress.fraction(for: id) == 0)
         #expect(model.batchProgress.box(for: id).checksLanguages)
 
@@ -1036,6 +1036,32 @@ struct AppModelBatchTests {
         #expect(line.hasPrefix("Checking for other languages · ") && line.contains("42"))
         #expect(BatchJobStatus.text(status: .transcribing, progress: 0, error: nil, segmentCount: 0, checksLanguages: true)
             == "Checking for other languages…")
+    }
+
+    @Test("the bridge's batch jobs carry the running job's stage, named as the file and take stages are")
+    func bridgeJobsCarryTheStage() async throws {
+        let model = makeModel()
+        model.batchJobs = [Self.makeJob("a", status: .transcribing), Self.makeJob("b", status: .done)]
+        let running = model.batchJobs[0].id
+        await model.handleBatchEvent(.stage(jobID: model.batchJobs[1].id, stage: .detectingSpeakers))
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let command = try #require(server.batchCommands().first { $0.name == "getBatchJobs" })
+        func stages() async throws -> [AutomationValue?] {
+            guard case .array(let jobs) = try await command.handler(AutomationArgs([:]), context) else { return [] }
+            return jobs.map { job in
+                guard case .object(let fields) = job else { return nil }
+                return fields["stage"]
+            }
+        }
+
+        #expect(try await stages() == [.null, .null])
+        await model.handleBatchEvent(.stage(jobID: running, stage: .transcribing))
+        #expect(try await stages() == [.string("transcribing"), .null])
+        await model.handleBatchEvent(.progress(jobID: running, fraction: 1))
+        await model.handleBatchEvent(.stage(jobID: running, stage: .checkingLanguages))
+        #expect(try await stages() == [.string("checkingLanguages"), .null])
+        #expect(model.batchProgress.fraction(for: running) == 0)
     }
 
     @Test("a progress tick leaves the job list and every other row's bar alone")

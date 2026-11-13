@@ -75,9 +75,9 @@ extension AppModel {
             guard !isCancelled(id) else { return }
             if batchModelDownload != nil { batchModelDownload = nil }
             batchProgress.advance(id, to: fraction)
-        case .checkingLanguages(let id):
+        case .stage(let id, let stage):
             guard !isCancelled(id) else { return }
-            batchProgress.checkLanguages(id)
+            batchProgress.enter(stage, for: id)
         case .completed(let id, let transcript):
             guard !isCancelled(id) else { return }
             let processed = await postProcessDetached(transcript)

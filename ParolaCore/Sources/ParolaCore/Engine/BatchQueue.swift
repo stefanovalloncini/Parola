@@ -66,8 +66,8 @@ public struct BatchJobInput: Sendable {
 public enum BatchEvent: Sendable {
     case started(jobID: UUID)
     case progress(jobID: UUID, fraction: Double)
-    /// The job's run hears its file for turns in another language after the decode; progress after it is the check's.
-    case checkingLanguages(jobID: UUID)
+    /// The job's run entered `stage`; progress after `checkingLanguages` is the check's, from zero.
+    case stage(jobID: UUID, stage: TranscribeStage)
     case completed(jobID: UUID, transcript: Transcript)
     /// `reason` is the line the CLI prints; `error` lets a front end word the failure itself.
     case failed(jobID: UUID, reason: String, error: (any Error)?)
@@ -222,7 +222,7 @@ public actor BatchQueue {
     }
 
     /// Throttled to whole percents, and from zero again for the language check; a file whose duration we can't read gets
-    /// no progress, only the check's stage.
+    /// no progress, only its stages.
     private static func progressForwarder(
         jobID: UUID,
         duration: Double?,
@@ -230,9 +230,8 @@ public actor BatchQueue {
     ) -> (progress: (@Sendable (Double) -> Void)?, stage: @Sendable (TranscribeStage) -> Void) {
         let lastPercent = OSAllocatedUnfairLock(initialState: -1)
         let stage: @Sendable (TranscribeStage) -> Void = { stage in
-            guard stage == .checkingLanguages else { return }
-            lastPercent.withLock { $0 = -1 }
-            continuation.yield(.checkingLanguages(jobID: jobID))
+            if stage == .checkingLanguages { lastPercent.withLock { $0 = -1 } }
+            continuation.yield(.stage(jobID: jobID, stage: stage))
         }
         guard let duration, duration > 0 else { return (nil, stage) }
         return ({ seconds in
