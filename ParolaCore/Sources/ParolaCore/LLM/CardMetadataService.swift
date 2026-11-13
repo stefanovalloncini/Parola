@@ -111,9 +111,9 @@ public enum CardMetadataService {
         }
     }
 
-    /// All of a short transcript, or `excerptWindows` stretches from a long one's opening to its close.
+    /// The opening of a transcript up to twice the budget, as before; of a longer one, `excerptWindows` stretches from its opening to its close.
     static func excerpt(of text: String, budget: Int = excerptCharacters, windows: Int = excerptWindows) -> String {
-        guard text.count > budget, windows > 1 else { return String(text.prefix(budget)) }
+        guard text.count > budget * 2, windows > 1 else { return String(text.prefix(budget)) }
         let characters = Array(text)
         let width = (budget - excerptGap.count * (windows - 1)) / windows
         let lastStart = characters.count - width

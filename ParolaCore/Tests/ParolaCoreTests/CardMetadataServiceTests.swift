@@ -75,13 +75,17 @@ struct CardMetadataServiceTests {
         #expect(CardMetadata.sanitizedTitle("## Weekly sync") == "Weekly sync")
     }
 
-    @Test("a take that fits the budget is sent whole, as before")
-    func shortTakeExcerptIsTheWholeText() {
+    @Test("a take up to twice the budget sends its opening, as before")
+    func shortTakeExcerptIsTheOpening() {
         let budget = CardMetadataService.excerptCharacters
         let fits = String(repeating: "parola ", count: budget / 7).trimmingCharacters(in: .whitespaces)
         #expect(CardMetadataService.excerpt(of: fits) == fits)
         let exact = String(repeating: "x", count: budget)
         #expect(CardMetadataService.excerpt(of: exact) == exact)
+        let justOver = String(repeating: "y", count: budget) + "z"
+        #expect(CardMetadataService.excerpt(of: justOver) == String(justOver.prefix(budget)))
+        let twice = String(repeating: "parola ", count: budget * 2 / 7)
+        #expect(CardMetadataService.excerpt(of: twice) == String(twice.prefix(budget)))
     }
 
     @Test("a long take sends whole-word stretches from its opening to its close, within the same budget")
@@ -103,6 +107,32 @@ struct CardMetadataServiceTests {
         }
         let middle = try #require(numbers[1].first)
         #expect((800...1200).contains(middle))
+    }
+
+    @Test("a long take with no spaces still spreads, cut by characters")
+    func longTakeWithoutWhitespace() {
+        let text = String(repeating: "あいうえおかきくけこ", count: 800)
+        let excerpt = CardMetadataService.excerpt(of: text)
+        #expect(excerpt.count <= CardMetadataService.excerptCharacters)
+        let windows = excerpt.components(separatedBy: CardMetadataService.excerptGap)
+        #expect(windows.count == CardMetadataService.excerptWindows)
+        #expect(windows.allSatisfy { !$0.isEmpty && text.contains($0) })
+        #expect(text.hasPrefix(windows[0]))
+        #expect(text.hasSuffix(windows[3]))
+    }
+
+    @Test("emoji and combining accents are never split")
+    func excerptKeepsGraphemesWhole() {
+        let family = "👩‍👩‍👧‍👦"
+        let cafe = "cafe\u{301}"
+        let words = (0..<3000).map { $0.isMultiple(of: 2) ? family : cafe }
+        let excerpt = CardMetadataService.excerpt(of: words.joined(separator: " "))
+        #expect(excerpt.count <= CardMetadataService.excerptCharacters)
+        for window in excerpt.components(separatedBy: CardMetadataService.excerptGap) {
+            #expect(window.split(separator: " ").allSatisfy { $0 == family || $0 == cafe })
+        }
+        let packed = String(repeating: family, count: 7000)
+        #expect(CardMetadataService.excerpt(of: packed).filter { $0 != "\n" && $0 != "…" }.allSatisfy { String($0) == family })
     }
 
     @Test("the model picked for titles reads the spread excerpt of a long take")
