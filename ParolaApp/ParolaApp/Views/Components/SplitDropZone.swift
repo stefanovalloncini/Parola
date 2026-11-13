@@ -291,7 +291,7 @@ private struct DropCard: View {
                 .font(.system(size: iconSize, weight: .regular))
                 .foregroundStyle(isHot ? DS.Color.accentInk : DS.Color.secondaryText)
                 .symbolEffect(.bounce, value: bounces)
-                .onChange(of: isHot) { _, hot in
+                .onChange(of: isHot, initial: true) { _, hot in
                     if hot, !reduceMotion { bounces += 1 }
                 }
             Text(title)
