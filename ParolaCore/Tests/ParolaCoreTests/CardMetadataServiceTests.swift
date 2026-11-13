@@ -75,6 +75,50 @@ struct CardMetadataServiceTests {
         #expect(CardMetadata.sanitizedTitle("## Weekly sync") == "Weekly sync")
     }
 
+    @Test("a take that fits the budget is sent whole, as before")
+    func shortTakeExcerptIsTheWholeText() {
+        let budget = CardMetadataService.excerptCharacters
+        let fits = String(repeating: "parola ", count: budget / 7).trimmingCharacters(in: .whitespaces)
+        #expect(CardMetadataService.excerpt(of: fits) == fits)
+        let exact = String(repeating: "x", count: budget)
+        #expect(CardMetadataService.excerpt(of: exact) == exact)
+    }
+
+    @Test("a long take sends whole-word stretches from its opening to its close, within the same budget")
+    func longTakeExcerptSpreadsAcrossTheTake() throws {
+        let words = (0..<3000).map { "w\($0)" }
+        let excerpt = CardMetadataService.excerpt(of: words.joined(separator: " "))
+        #expect(excerpt.count <= CardMetadataService.excerptCharacters)
+
+        let windows = excerpt.components(separatedBy: CardMetadataService.excerptGap)
+        #expect(windows.count == CardMetadataService.excerptWindows)
+        let numbers = try windows.map { window in
+            try window.split(separator: " ").map { try #require(Int($0.dropFirst())) }
+        }
+        #expect(numbers.first?.first == 0)
+        #expect(numbers.last?.last == 2999)
+        for (window, next) in zip(numbers, numbers.dropFirst()) {
+            #expect(window == Array(try #require(window.first)...(try #require(window.last))))
+            #expect(try #require(window.last) < (try #require(next.first)) - 1)
+        }
+        let middle = try #require(numbers[1].first)
+        #expect((800...1200).contains(middle))
+    }
+
+    @Test("the model picked for titles reads the spread excerpt of a long take")
+    func longTakeReachesTheModelSpread() async throws {
+        let seen = StubModel.Seen()
+        let words = (0..<3000).map { "w\($0)" }
+        let long = ParolaCore.Transcript(
+            segments: words.enumerated().map { TranscriptSegment(id: $0.offset, start: Double($0.offset), end: Double($0.offset + 1), text: $0.element) },
+            language: "en", modelName: "m", sourceURL: URL(fileURLWithPath: "/tmp/a.wav")
+        )
+        _ = try await CardMetadataService.generate(for: long, features: .all, makeModel: { _ in StubModel(reply: "A\nB", seen: seen) })
+        let prompt = try #require(seen.all.first)
+        #expect(prompt == CardMetadataService.excerpt(of: long.text))
+        #expect(prompt.hasSuffix("w2999"))
+    }
+
     private final class Calls: Sendable {
         private let names = OSAllocatedUnfairLock(initialState: [String]())
         func record(_ name: String) { names.withLock { $0.append(name) } }

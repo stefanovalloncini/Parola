@@ -59,6 +59,8 @@ public enum CardMetadataService {
 
     public static let minimumCharacters = 40
     static let excerptCharacters = 3000
+    static let excerptWindows = 4
+    static let excerptGap = "\n…\n"
 
     /// `freshWording` is for someone who asked again: the on-device model samples more freely than a plain run does,
     /// and `previousTitle` is the one to steer away from. `makeModel` is the model picked for the task when it isn't
@@ -74,7 +76,7 @@ public enum CardMetadataService {
         guard features.isEnabled(.ai) else { throw Failure.featureDisabled }
         let text = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= minimumCharacters else { throw Failure.tooShort }
-        let excerpt = String(text.prefix(excerptCharacters))
+        let excerpt = Self.excerpt(of: text)
         let avoiding = freshWording ? previousTitle : nil
         if let makeModel {
             let model = try await makeModel(textInstructions(prompts, avoiding: avoiding))
@@ -107,6 +109,33 @@ public enum CardMetadataService {
             ParolaLog.notice(.ai, "card metadata declined as a structured answer, asking for text", [.error: .error(error)])
             return try await asText()
         }
+    }
+
+    /// All of a short transcript, or `excerptWindows` stretches from a long one's opening to its close.
+    static func excerpt(of text: String, budget: Int = excerptCharacters, windows: Int = excerptWindows) -> String {
+        guard text.count > budget, windows > 1 else { return String(text.prefix(budget)) }
+        let characters = Array(text)
+        let width = (budget - excerptGap.count * (windows - 1)) / windows
+        let lastStart = characters.count - width
+        return (0..<windows).map { index in
+            let start = lastStart * index / (windows - 1)
+            return wholeWords(characters, from: start, to: start + width)
+        }
+        .joined(separator: excerptGap)
+    }
+
+    private static func wholeWords(_ characters: [Character], from start: Int, to end: Int) -> String {
+        var lower = start
+        var upper = end
+        if lower > 0, !characters[lower - 1].isWhitespace,
+           let space = characters[lower..<upper].firstIndex(where: \.isWhitespace) {
+            lower = space + 1
+        }
+        if upper < characters.count, !characters[upper].isWhitespace,
+           let space = characters[lower..<upper].lastIndex(where: \.isWhitespace) {
+            upper = space
+        }
+        return String(characters[lower..<upper]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func parse(_ reply: String) -> CardMetadata {
