@@ -198,11 +198,13 @@ goes on with it, and a take with nothing else recording stops and lands as Stop 
 `pillHidden` turns true once the pill's × puts it away for the take; the next take starts with it false.
 `hasLiveText` is true while a Mac take shows its live transcript (system audio, a meeting or one app) and `liveBehind`
 while that session has more than 20 s of heard audio it hasn't decoded. `getLiveTranscript` replies
-`{lines: [{id, speaker, text, start, end}], partial, behind, panelShown, keepOnTop, pinned, passes: [{entryID, state, fraction}]}`: the
+`{lines: [{id, speaker, text, start, end}], partial, behind, panelShown, keepOnTop, pinned, desktopInFront, passes: [{entryID, state, fraction}]}`: the
 live lines with the speakers they carry, the unsettled tail, and the full passes (`waiting`, `running` with a 0–1
 `fraction`, `failed`) that will replace a landed take's live transcript. `panelShown` is true while the panel can be seen
 on the active Space; unpinned it stays off full-screen Spaces and the pill stands in for it there. `pinned` is
-`keepOnTop`, or the pin a take gets when its panel is opened where an unpinned one can't be seen; it ends with the take. `setLiveTranscriptPanel {on}` shows or hides the
+`keepOnTop`, or the pin a take gets when its panel is opened where an unpinned one can't be seen; it ends with the take.
+`desktopInFront` says, while a take runs unpinned, whether the Space in front on the panel's display is a desktop (an
+unpinned panel only comes up on one), and is `null` otherwise. `setLiveTranscriptPanel {on}` shows or hides the
 floating panel. The `meetingLiveTranscript` and `liveTextModel` settings turn the live transcript on and pick its model.
 The `recordingStopAction` setting (`transcribe` / `saveAudioOnly`) decides what Stop does with a take started from the app: with `saveAudioOnly` it saves the audio without words and opens the entry. `startRecording` always transcribes; `simulateHotkey` with `mic.start` starts the take the Record button starts.
 `simulateMeetingCall {app}` (test mode) starts a call in that app the way the meeting detector does, which raises the call banner (`meetingDetectedApp`); without `app` it answers Not Now and forgets the call, so the Record menu stops offering it.

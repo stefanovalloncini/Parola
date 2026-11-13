@@ -322,6 +322,8 @@ final class AppModel {
     var liveTranscriptTakePin: Int?
     /// Whether the panel, as it is pinned now, is or would be on the active Space; the panel's controller answers.
     @ObservationIgnored var liveTranscriptOnActiveSpace: @MainActor () -> Bool = { true }
+    /// Whether the Space in front on the panel's display is a desktop, while a take runs unpinned; nil otherwise.
+    @ObservationIgnored var liveTranscriptDesktopInFront: @MainActor () -> Bool? = { nil }
     /// The take whose pill was put away with its ×; the next take brings the pill back.
     var recordingPillHiddenTake: Int?
     /// Where each take's full pass stands, by entry; a pass leaves when it replaces the live transcript or is dropped.

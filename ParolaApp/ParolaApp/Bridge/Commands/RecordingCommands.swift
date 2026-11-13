@@ -220,6 +220,7 @@ extension ParolaAutomationServer {
                         "panelShown": .bool(model.liveTranscriptPanelShown),
                         "keepOnTop": .bool(model.liveTranscriptKeepOnTop),
                         "pinned": .bool(model.liveTranscriptPinned),
+                        "desktopInFront": model.liveTranscriptDesktopInFront().map { .bool($0) } ?? .null,
                         "passes": .array(passes),
                     ])
                 }
