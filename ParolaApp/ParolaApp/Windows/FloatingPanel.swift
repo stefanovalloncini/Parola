@@ -20,6 +20,11 @@ final class FloatingPanel: NSPanel {
     let kind: Kind
     private let presence = FloatingPresence()
 
+    /// SwiftUI content never hands a background drag to AppKit, so the face's own drag gesture follows this.
+    override var isMovableByWindowBackground: Bool {
+        didSet { presence.isMovable = isMovableByWindowBackground }
+    }
+
     static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// A unit-test host orders its panels in, since the controllers read `isVisible`, but keeps them clear and click-through so none reaches the screen.
@@ -53,6 +58,7 @@ final class FloatingPanel: NSPanel {
             titlebarAppearsTransparent = true
             titleVisibility = .hidden
         }
+        presence.isMovable = isMovableByWindowBackground
         if let autosaveName {
             let restored = setFrameUsingName(autosaveName)
             setFrameAutosaveName(autosaveName)
@@ -62,7 +68,7 @@ final class FloatingPanel: NSPanel {
 
     /// The panel's content. A HUD keeps its frame to whoever places it, so SwiftUI never resizes the panel under that.
     func host<Content: View>(_ rootView: Content) {
-        let hosting = NSHostingView(rootView: rootView.environment(presence))
+        let hosting = NSHostingView(rootView: rootView.modifier(FloatingDrag()).environment(presence))
         if kind == .hud { hosting.sizingOptions = [] }
         contentView = hosting
     }
@@ -115,17 +121,27 @@ final class FloatingPanel: NSPanel {
     }
 }
 
-/// Whether the panel is up, for the face inside it to scale in and out with.
+/// Whether the panel is up, for the face inside it to scale in and out with, and whether a drag on the face moves it.
 @MainActor
 @Observable
 final class FloatingPresence {
     var isShown = false
+    var isMovable = false
 }
 
 extension View {
     /// Scales a floating face from 0.94 as its panel appears; a cross-fade alone under Reduce Motion.
     func floatingFace(anchor: UnitPoint = .center) -> some View {
         modifier(FloatingFace(anchor: anchor))
+    }
+}
+
+/// A press on one of the face's buttons still clicks it; one that travels moves the panel.
+private struct FloatingDrag: ViewModifier {
+    @Environment(FloatingPresence.self) private var presence: FloatingPresence?
+
+    func body(content: Content) -> some View {
+        content.gesture(WindowDragGesture(), isEnabled: presence?.isMovable ?? false)
     }
 }
 
