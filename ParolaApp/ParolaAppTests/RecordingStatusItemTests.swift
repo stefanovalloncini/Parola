@@ -195,6 +195,25 @@ struct RecordingStatusItemTests {
         #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: true, enabled: false))
     }
 
+    @Test("the pill's × puts it away for the take, but a failure it holds still shows")
+    func pillHiddenForTake() {
+        #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: true, enabled: true, hiddenForTake: true))
+        #expect(RecordingPill.shouldShow(appActive: false, takeRunning: false, enabled: true, failureHeld: true, hiddenForTake: true))
+        #expect(!RecordingPill.shouldShow(appActive: false, takeRunning: false, enabled: false, failureHeld: true, hiddenForTake: true))
+    }
+
+    @Test("while the pill is put away the menu offers it back, ahead of Show Recording")
+    @MainActor
+    func showPillInTheMenu() {
+        var take = capturingTake()
+        _ = take.markCapturing(at: .now)
+        let controls = RecordingStatusItem.controls(for: take, liveTranscriptShown: false, pillHidden: true)
+        #expect(controls.map(\.title)
+            == ["Stop Recording", "Pause", "Add Marker", "Discard…", "Show Live Transcript", "Show Recording Pill", "Show Recording"])
+        let menu = RecordingStatusItem.menu(controls, target: nil)
+        #expect(menu.items.suffix(3).map { $0.isSeparatorItem ? "—" : $0.title } == ["Show Recording Pill", "—", "Show Recording"])
+    }
+
     @Test("the pill sits where it was left, or bottom centre of the main screen, above the dictation overlay, when that spot is gone")
     func placement() {
         let size = NSSize(width: 160, height: 42)
@@ -222,6 +241,9 @@ struct RecordingStatusItemTests {
         let it = try italianBundle()
         let italian = Locale(identifier: "it_IT")
         #expect(RecordingStatusItem.showParolaControl(bundle: it).title == "Mostra registrazione")
+        var running = capturingTake()
+        _ = running.markCapturing(at: .now)
+        #expect(RecordingStatusItem.controls(for: running, pillHidden: true, bundle: it).map(\.title).contains("Mostra la pillola di registrazione"))
         let start = Date(timeIntervalSinceReferenceDate: 1_000)
         var take = capturingTake()
         #expect(TakeRemote.spokenStatus(for: take, at: start, bundle: it, locale: italian) == "Preparazione della registrazione")
@@ -362,6 +384,42 @@ struct RecordingSurfaceTests {
         model.endTestTake()
         let gone = await waitUntil { !pill.isShown }
         #expect(gone)
+    }
+
+    @Test("the pill's × puts it away while the take records on; the menu bar item brings it back, and so does the next take")
+    func pillHiddenUntilTheNextTake() async throws {
+        let audio = try tempWAV("pill-hidden")
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let model = makeRecordingModel("pill-hidden")
+        let pill = RecordingPill(makesPanel: false, appIsActive: { false })
+        pill.bind(model, appActive: false)
+        let item = RecordingStatusItem(statusBar: nil, appIsActive: { false })
+        item.bind(model)
+        @MainActor func offersPill() -> Bool { item.face?.controls.contains { $0.title == "Show Recording Pill" } == true }
+
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio))
+        let shown = await waitUntil { pill.isShown && item.face != nil }
+        #expect(shown)
+        #expect(!offersPill())
+
+        model.hideRecordingPillForTake()
+        let hidden = await waitUntil { !pill.isShown && offersPill() }
+        #expect(hidden)
+        #expect(model.takeIsRunning)
+
+        model.showRecordingPillAgain()
+        let back = await waitUntil { pill.isShown && !offersPill() }
+        #expect(back)
+
+        model.hideRecordingPillForTake()
+        let hiddenAgain = await waitUntil { !pill.isShown }
+        #expect(hiddenAgain)
+        model.endTestTake()
+        model.installTestTake(source: .microphone, liveSource: StubSource(url: audio))
+        defer { model.endTestTake() }
+        let nextTake = await waitUntil { pill.isShown && item.face != nil }
+        #expect(nextTake)
+        #expect(!offersPill())
     }
 
     @Test("Show Parola puts the Stage up before the window comes forward")

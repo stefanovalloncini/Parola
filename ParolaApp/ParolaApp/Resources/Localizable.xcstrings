@@ -30602,6 +30602,39 @@
           }
         }
       }
+    },
+    "Show Recording Pill": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la pillola di registrazione"
+          }
+        }
+      }
+    },
+    "Hide Recording Pill": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi la pillola di registrazione"
+          }
+        }
+      }
+    },
+    "Hide the pill for this recording": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi la pillola per questa registrazione"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

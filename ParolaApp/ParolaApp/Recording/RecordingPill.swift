@@ -22,9 +22,11 @@ final class RecordingPill {
         self.appIsActive = appIsActive
     }
 
-    /// A take that failed, or stopped on its own, while the pill showed it stays, as stopped, until Parola comes to the front.
-    nonisolated static func shouldShow(appActive: Bool, takeRunning: Bool, enabled: Bool, failureHeld: Bool = false) -> Bool {
-        !appActive && (takeRunning || failureHeld) && enabled
+    /// A take that failed, or stopped on its own, while the pill showed it stays, as stopped, until Parola comes to the front, even when the × put the pill away.
+    nonisolated static func shouldShow(
+        appActive: Bool, takeRunning: Bool, enabled: Bool, failureHeld: Bool = false, hiddenForTake: Bool = false
+    ) -> Bool {
+        !appActive && ((takeRunning && !hiddenForTake) || failureHeld) && enabled
     }
 
     /// Where the user left it while that spot is still on a screen; else bottom centre of the main screen, above where the dictation overlay sits.
@@ -62,8 +64,10 @@ final class RecordingPill {
         let running = model.takeIsRunning
         let enabled = model.showRecordingPill
         let held = failure.holds(model.recording, stoppedOnItsOwn: model.takeStoppedOnItsOwn, appActive: appIsActive())
+        let hidden = model.recordingPillHiddenForTake
         let panelShows = model.liveTranscriptPanelShown
-        if !panelShows, Self.shouldShow(appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held) {
+        if !panelShows,
+           Self.shouldShow(appActive: appActive, takeRunning: running, enabled: enabled, failureHeld: held, hiddenForTake: hidden) {
             show(model)
         } else {
             hide()
@@ -93,6 +97,7 @@ final class RecordingPill {
                 model: model,
                 onShowParola: { [weak self] in self?.showParola() },
                 onStop: { TakeRemote.stopOrCancel(model, cancels: $0) },
+                onHide: { model.hideRecordingPillForTake() },
                 onSize: { [weak self] in self?.fit($0) }
             )
             .floatingFace(anchor: .leading)
@@ -148,16 +153,19 @@ struct RecordingPillView: View {
     let model: AppModel
     let onShowParola: () -> Void
     let onStop: (_ cancels: Bool) -> Void
+    let onHide: () -> Void
     let onSize: (CGSize) -> Void
     @State private var isOnScreen = true
 
     var body: some View {
-        RecordingPillFace(model: model, isOnScreen: isOnScreen, onShowParola: onShowParola, onStop: onStop, onSize: onSize)
-            .background(WindowShownReader { isOnScreen = $0 })
+        RecordingPillFace(
+            model: model, isOnScreen: isOnScreen, onShowParola: onShowParola, onStop: onStop, onHide: onHide, onSize: onSize
+        )
+        .background(WindowShownReader { isOnScreen = $0 })
     }
 }
 
-/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; Pause slides in beside it while the pointer is over the pill.
+/// The pill's face: the take's light and clock, which a click answers with Parola, fourteen bars of level, and a red Stop circle; while the pointer is over the pill Pause slides in beside it and a × at its corner puts it away for the take.
 struct RecordingPillFace: View {
     let model: AppModel
     /// Off while the panel is hidden, so the clock, the light and the meter stop drawing.
@@ -165,17 +173,22 @@ struct RecordingPillFace: View {
     let onShowParola: () -> Void
     /// Told whether the button read Cancel when it was clicked.
     let onStop: (_ cancels: Bool) -> Void
+    var onHide: () -> Void = {}
     let onSize: (CGSize) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
-    @State private var revealsPause = false
+    @State private var revealsControls = false
     @State private var hiding: Task<Void, Never>?
 
     var body: some View {
-        faces.animation(
-            reduceMotion ? DS.Motion.crossfade : DS.Motion.floatResize,
-            value: model.recording.flatMap { TakeRemote.callEnd(for: $0, in: model) } != nil
-        )
+        faces
+            .animation(
+                reduceMotion ? DS.Motion.crossfade : DS.Motion.floatResize,
+                value: model.recording.flatMap { TakeRemote.callEnd(for: $0, in: model) } != nil
+            )
+            .onChange(of: isOnScreen) { _, shown in
+                if !shown { revealsControls = false }
+            }
     }
 
     @ViewBuilder
@@ -187,7 +200,7 @@ struct RecordingPillFace: View {
             } else if let prompt = TakeRemote.callEnd(for: take, in: model) {
                 chrome(callEndedFace(prompt), warned: true)
             } else {
-                chrome(face(take, warning: warning), warned: warning != nil)
+                chrome(face(take, warning: warning), warned: warning != nil, hidable: true)
                     .onHover { hoverChanged($0, take: take) }
             }
         }
@@ -236,8 +249,8 @@ struct RecordingPillFace: View {
         }
     }
 
-    /// A warning rings the pill in amber, so it reads from across the screen; Increase Contrast outlines it.
-    private func chrome(_ content: some View, warned: Bool) -> some View {
+    /// A warning rings the pill in amber, so it reads from across the screen; Increase Contrast outlines it. Every face leaves the same room above and before the capsule, where the × sits, so the capsule doesn't shift as the faces change.
+    private func chrome(_ content: some View, warned: Bool, hidable: Bool = false) -> some View {
         content
             .padding(.leading, DS.Spacing.regular)
             .padding(.trailing, Self.controlInset)
@@ -250,6 +263,14 @@ struct RecordingPillFace: View {
                     Capsule().strokeBorder(.primary.opacity(0.5), lineWidth: 1)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if hidable, revealsControls {
+                    hideCircle
+                        .offset(x: -Self.hideOverhang, y: -Self.hideOverhang)
+                        .transition(.opacity)
+                }
+            }
+            .padding([.top, .leading], Self.hideOverhang)
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
             .axBranch("RecordingPill")
@@ -258,6 +279,9 @@ struct RecordingPillFace: View {
 
     /// The circle controls sit this far from the capsule's edge, which makes them concentric with it.
     nonisolated static let controlInset: CGFloat = (DS.Floating.capsuleHeight - DS.Floating.control) / 2
+    nonisolated static let hideSide: CGFloat = 16
+    /// Puts the ×'s centre on the capsule's curve at its top-leading corner, as on a notification banner.
+    nonisolated static let hideOverhang: CGFloat = 3
 
     private func face(_ take: RecordingSession, warning: TakeRemote.Warning?) -> some View {
         HStack(spacing: 0) {
@@ -272,11 +296,11 @@ struct RecordingPillFace: View {
             )
             .padding(.leading, DS.Spacing.regular - 2)
             HStack(spacing: DS.Spacing.tight) {
-                if revealsPause, model.liveTranscriptTakeIsOn {
+                if revealsControls, model.liveTranscriptTakeIsOn {
                     expandCircle
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                if revealsPause, take.isCapturing {
+                if revealsControls, take.isCapturing {
                     pauseCircle(take)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -284,6 +308,22 @@ struct RecordingPillFace: View {
             }
             .padding(.leading, DS.Spacing.regular - 2)
         }
+    }
+
+    private var hideCircle: some View {
+        Button(action: onHide) {
+            Image(systemName: "xmark")
+                .font(.system(size: 7, weight: .bold))
+                .foregroundStyle(DS.Color.secondaryText)
+                .frame(width: Self.hideSide, height: Self.hideSide)
+                .background(.regularMaterial, in: Circle())
+                .overlay { Circle().strokeBorder(DS.Color.separator, lineWidth: 0.5) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Hide the pill for this recording")
+        .accessibilityLabel("Hide Recording Pill")
+        .axLeaf("Button.HidePill")
     }
 
     private var expandCircle: some View {
@@ -341,7 +381,7 @@ struct RecordingPillFace: View {
         .axLeaf("Button.Stop")
     }
 
-    /// Pause shows while the pointer is over the pill and goes `DS.Floating.hoverHide` seconds after it leaves.
+    /// Pause and the × show while the pointer is over the pill and go `DS.Floating.hoverHide` seconds after it leaves.
     private func hoverChanged(_ inside: Bool, take: RecordingSession) {
         hiding?.cancel()
         if inside {
@@ -356,7 +396,7 @@ struct RecordingPillFace: View {
     }
 
     private func reveal(_ shown: Bool) {
-        withAnimation(reduceMotion ? nil : DS.Motion.floatResize) { revealsPause = shown }
+        withAnimation(reduceMotion ? nil : DS.Motion.floatResize) { revealsControls = shown }
     }
 }
 

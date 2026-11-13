@@ -33,6 +33,19 @@ extension AppModel {
         liveTranscriptPanelClosed = true
     }
 
+    var recordingPillHiddenForTake: Bool {
+        guard let take = recording else { return false }
+        return take.takeID == recordingPillHiddenTake
+    }
+
+    func hideRecordingPillForTake() {
+        recordingPillHiddenTake = recording?.takeID
+    }
+
+    func showRecordingPillAgain() {
+        recordingPillHiddenTake = nil
+    }
+
     /// What Copy All puts on the pasteboard: each turn with its speaker's name in front.
     func liveTranscriptPlainText() -> String {
         LiveParagraphs.make(from: liveSegments)

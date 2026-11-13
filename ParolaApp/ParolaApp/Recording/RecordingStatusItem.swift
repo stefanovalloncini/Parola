@@ -60,9 +60,9 @@ final class RecordingStatusItem: NSObject {
         controls(for: take).map(\.title)
     }
 
-    /// Pause, Mark and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola.
+    /// Pause, Mark and Discard… need a capture; Stop has nothing left once the take finishes, and reads Cancel Recording while it starts; a failed take only leads back to Parola. A pill put away with its × can be brought back from here.
     nonisolated static func controls(
-        for take: RecordingSession, liveTranscriptShown: Bool? = nil, bundle: Bundle = .main
+        for take: RecordingSession, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
     ) -> [Control] {
         let showParola = showParolaControl(bundle: bundle)
         if case .failed = take.state { return [showParola] }
@@ -78,6 +78,9 @@ final class RecordingStatusItem: NSObject {
             let title = liveTranscriptShown
                 ? String(localized: "Hide Live Transcript", bundle: bundle) : String(localized: "Show Live Transcript", bundle: bundle)
             controls.append(Control(title: title, isEnabled: true, action: #selector(toggleLiveTranscript)))
+        }
+        if pillHidden {
+            controls.append(Control(title: String(localized: "Show Recording Pill", bundle: bundle), isEnabled: true, action: #selector(showRecordingPill)))
         }
         return controls + [showParola]
     }
@@ -154,7 +157,7 @@ final class RecordingStatusItem: NSObject {
     /// A warning the Stage would show is the menu's first line, and VoiceOver hears it after the take's status; a take that ended without a Stop says why there instead.
     nonisolated static func face(
         for take: RecordingSession, now: Date, warning: String? = nil, stopReason: String? = nil,
-        callEnd: CallEndPrompt? = nil, liveTranscriptShown: Bool? = nil, bundle: Bundle = .main
+        callEnd: CallEndPrompt? = nil, liveTranscriptShown: Bool? = nil, pillHidden: Bool = false, bundle: Bundle = .main
     ) -> Face {
         if let ending = TakeRemote.ending(of: take, stopReason: stopReason, bundle: bundle) {
             return Face(
@@ -173,7 +176,8 @@ final class RecordingStatusItem: NSObject {
                 lamp: TakeRemote.lamp(for: take),
                 callEnded: true,
                 spoken: status + ". " + line,
-                controls: callEndControls(bundle: bundle) + controls(for: take, liveTranscriptShown: liveTranscriptShown, bundle: bundle),
+                controls: callEndControls(bundle: bundle)
+                    + controls(for: take, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
                 notice: callEnd.finishes == nil ? String(localized: "Call ended", bundle: bundle) : line
             )
         }
@@ -181,7 +185,7 @@ final class RecordingStatusItem: NSObject {
             clock: TakeRemote.clock(for: take, now: now),
             lamp: TakeRemote.lamp(for: take),
             spoken: warning.map { status + ". " + $0 } ?? status,
-            controls: controls(for: take, liveTranscriptShown: liveTranscriptShown, bundle: bundle),
+            controls: controls(for: take, liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden, bundle: bundle),
             notice: warning
         )
     }
@@ -190,9 +194,10 @@ final class RecordingStatusItem: NSObject {
         let warning = model.flatMap { TakeRemote.warning(for: take, in: $0) }
         let callEnd = model.flatMap { TakeRemote.callEnd(for: take, in: $0) }
         let liveTranscriptShown = model?.liveTranscriptTakeIsOn == true ? model?.liveTranscriptPanelShown : nil
+        let pillHidden = model.map { $0.showRecordingPill && $0.recordingPillHiddenForTake } ?? false
         let face = Self.face(
             for: take, now: now, warning: warning?.message, stopReason: model?.takeStopReason, callEnd: callEnd,
-            liveTranscriptShown: liveTranscriptShown
+            liveTranscriptShown: liveTranscriptShown, pillHidden: pillHidden
         )
         if inExtra {
             if dropOwnItem() { self.face = nil }
@@ -308,6 +313,10 @@ final class RecordingStatusItem: NSObject {
 
     @objc private func toggleLiveTranscript() {
         model?.toggleLiveTranscript()
+    }
+
+    @objc private func showRecordingPill() {
+        model?.showRecordingPillAgain()
     }
 
     @objc private func showParola() {

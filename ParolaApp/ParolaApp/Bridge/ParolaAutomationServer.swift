@@ -787,6 +787,7 @@ final class ParolaAutomationServer {
             "stage": run.stage.map { .string(Self.stageName($0)) } ?? .null,
             "hasPartialText": .bool(run.hasPartialText),
             "macAudioStopped": .bool(model.takeMacAudioStopped),
+            "pillHidden": .bool(model.recordingPillHiddenForTake),
             "callApp": model.activeTake.flatMap { $0.id == take.takeID ? $0.callApp : nil }.map { .string($0) } ?? .null,
             "callEnded": TakeRemote.callEnd(for: take, in: model).map {
                 .object(["call": .string($0.callName), "countdown": .bool($0.finishes != nil)])

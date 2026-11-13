@@ -318,6 +318,8 @@ final class AppModel {
     var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
         didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
     }
+    /// The take whose pill was put away with its ×; the next take brings the pill back.
+    var recordingPillHiddenTake: Int?
     /// Where each take's full pass stands, by entry; a pass leaves when it replaces the live transcript or is dropped.
     var livePassStates: [LibraryEntry.ID: LivePassState] = [:]
     /// Passes waiting for the session, newest first, ahead of the watched lane; they live in memory only.

@@ -195,6 +195,7 @@ short, a file take reads `failed` with Retry and a live take reads `done`; both 
 "(interrupted)". A take that recorded nothing reads `failed` with "Nothing was recorded."
 `macAudioStopped` turns true once the take's Mac audio capture ends by itself: a meeting recording your microphone
 goes on with it, and a take with nothing else recording stops and lands as Stop lands it.
+`pillHidden` turns true once the pill's × puts it away for the take; the next take starts with it false.
 `hasLiveText` is true while a Mac take shows its live transcript (system audio, a meeting or one app) and `liveBehind`
 while that session has more than 20 s of heard audio it hasn't decoded. `getLiveTranscript` replies
 `{lines: [{id, speaker, text, start, end}], partial, behind, panelShown, passes: [{entryID, state, fraction}]}`: the
