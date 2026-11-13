@@ -218,6 +218,8 @@ extension ParolaAutomationServer {
                         "partial": .string(model.livePartialText),
                         "behind": .bool(model.recording?.liveBehind ?? false),
                         "panelShown": .bool(model.liveTranscriptPanelShown),
+                        "keepOnTop": .bool(model.liveTranscriptKeepOnTop),
+                        "overFullScreen": .bool(model.liveTranscriptOverFullScreen),
                         "passes": .array(passes),
                     ])
                 }

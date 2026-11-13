@@ -11,9 +11,10 @@ extension AppModel {
         }
     }
 
-    /// Recording ▸ Show Live Transcript, the facts line, the pill's expand button and the status item all come here.
+    /// Recording ▸ Show Live Transcript, the facts line, the pill's expand button and the status item all come here. Over a full-screen app only a pinned panel shows, so asking for it there pins it.
     func showLiveTranscript() {
         guard liveTranscriptTakeIsOn else { return }
+        if liveTranscriptOverFullScreen, !liveTranscriptKeepOnTop { liveTranscriptKeepOnTop = true }
         liveTranscriptPanelClosed = false
         liveTranscriptOpenedByHand = true
     }
