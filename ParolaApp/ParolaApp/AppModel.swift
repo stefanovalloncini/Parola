@@ -155,6 +155,7 @@ final class AppModel {
                 holdSavedToastBehindStage()
                 dropTakeSavedOnceLeft()
             }
+            if route != .transcript { keptTranscriptRows.clear() }
         }
     }
     /// Set as a take's own landing replaces its Stage with its transcript, so the window plays that change as a landing; the next route change clears it.
@@ -182,6 +183,7 @@ final class AppModel {
             transcriptMatchesLoadedMedia = false
             if transcript == nil, promptOutput != nil { promptOutput = nil }
             if transcript == nil, !inspectorOutline.isEmpty { inspectorOutline = [] }
+            if transcript == nil { keptTranscriptRows.clear() }
             playback.segments = transcript?.segments ?? []
             let duration = transcript?.durationSeconds ?? 0
             if playback.durationSeconds != duration { playback.durationSeconds = duration }
@@ -2077,6 +2079,7 @@ final class AppModel {
     var selectedEntryID: LibraryEntry.ID? {
         didSet {
             guard oldValue != selectedEntryID else { return }
+            keptTranscriptRows.clear()
             transcriptPaneMode = .transcript
             updateSelectedEntryMirrors()
             dropTakeSavedOnceLeft()

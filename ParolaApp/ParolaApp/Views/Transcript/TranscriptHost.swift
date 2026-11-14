@@ -187,6 +187,10 @@ final class KeptTranscriptRows {
         guard let kept, kept.matches(key) else { return nil }
         return kept.rows as? Rows
     }
+
+    func clear() {
+        kept = nil
+    }
 }
 
 /// The wait both layouts make for the row or chunk a search result named: it exists only once the derive or the build lands.

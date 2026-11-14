@@ -93,4 +93,28 @@ struct TranscriptPaneModeTests {
         #expect(host.keptRows?.take([String].self, for: 1) == ["kept"])
         #expect(host.keptRows?.take([String].self, for: 1) == nil)
     }
+
+    @Test("rows kept for the switch back go when the transcript closes, another entry opens, or the page leaves the transcript")
+    func keptRowsGoWithTheTranscript() {
+        let model = makeModel()
+        let host = TranscriptHost.main(model)
+        func keepWhileOnSummary() {
+            model.transcriptPaneMode = .summary
+            host.rowsKeptForPaneSwitch?.keep(["kept"], for: 1)
+        }
+
+        model.transcript = makeTranscript()
+        keepWhileOnSummary()
+        model.transcript = nil
+        #expect(host.keptRows?.take([String].self, for: 1) == nil)
+
+        model.transcript = makeTranscript()
+        keepWhileOnSummary()
+        model.selectedEntryID = "another entry"
+        #expect(host.keptRows?.take([String].self, for: 1) == nil)
+
+        keepWhileOnSummary()
+        model.route = .queue
+        #expect(host.keptRows?.take([String].self, for: 1) == nil)
+    }
 }
