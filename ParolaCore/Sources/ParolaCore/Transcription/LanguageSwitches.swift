@@ -456,7 +456,8 @@ enum LanguageSwitches {
 
     /// Each run of lines heard in another language than `decodedAs`, decoded again in it, and each line holding two
     /// turns decoded again as two, either side of its turn change; the rest as they came. Audio a live decode's window
-    /// held the same speech as is decoded over that window's very samples, so the decode reuses its encoder pass.
+    /// held the same speech as is decoded over that window's very samples, so the decode reuses its encoder pass. A turn
+    /// whose decode in the other language writes a word of the line again (`writesAgain`) leaves the line as it was.
     private static func decodedAgain(
         _ segments: [TranscriptionSegment],
         heard: [String],
@@ -495,7 +496,8 @@ enum LanguageSwitches {
                     + [span.upperBound]
                 var spoken: [TranscriptionSegment] = []
                 for (k, language) in turn.languages.enumerated() {
-                    guard let part = try await decoded(cuts[k]..<cuts[k + 1], in: language) else {
+                    guard let part = try await decoded(cuts[k]..<cuts[k + 1], in: language),
+                          language == decodedAs || !writesAgain(part, of: lines) else {
                         spoken = lines
                         break
                     }
@@ -512,6 +514,17 @@ enum LanguageSwitches {
             out += try await decoded(span, in: stretch.language) ?? lines
         }
         return out
+    }
+
+    /// Whisper hears English in an Italian accent as Italian, sure of it at 0.99: a lesson's "if you go to Settimo Milanese" came
+    /// out "Il figurato settimo milanese". A turn in another language is dropped from the line or translated in it, so its
+    /// decode shares no long word with the line, while the same words heard again share the name they say alike.
+    static func writesAgain(_ part: [TranscriptionSegment], of lines: [TranscriptionSegment]) -> Bool {
+        func words(_ segments: [TranscriptionSegment]) -> Set<String> {
+            Set(segments.flatMap { $0.text.split(whereSeparator: \.isWhitespace).map { WhisperChunks.seamKey(String($0)) } }
+                .filter { $0.count >= WhisperChunks.anchorLetters })
+        }
+        return !words(part).isDisjoint(with: words(lines))
     }
 
     /// A span decoded in `language`, its lines on the recording's clock; nil when the decode failed or wrote nothing.

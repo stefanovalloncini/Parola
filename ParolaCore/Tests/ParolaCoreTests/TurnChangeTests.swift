@@ -76,6 +76,24 @@ private actor MixEngine {
 private let remarkLine = TranscriptionSegment(start: 70, end: 96, text: " Si tratta di spiagge adatte alle famiglie.")
 private let remarkAudio = speech(seconds: 100, pauses: [0..<70, 74..<75.2, 80.8..<81.7, 84..<84.9, 96..<100])
 
+/// A lesson at 2:40:14, pinned to English: the lecturer's "if you go to Settimo Milanese" after a pause, heard as Italian.
+private let accentLine = TranscriptionSegment(start: 66.9, end: 84.4, text: " For example, if you go to 7 Milanese,")
+private let accentAudio = speech(seconds: 90, pauses: [0..<66.9, 70..<74.1, 76.5..<90])
+
+private actor AccentEngine {
+    var decodes: [String?] = []
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        Double(window.max() ?? 0) > 74.1 ? ["it": 0.994, "en": 0.005] : ["en": 0.854, "it": 0.14]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        decodes.append(options.language)
+        let text = options.language == "it" ? " Il figurato settimo milanese" : " For example,"
+        return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: text)]
+    }
+}
+
 private actor AudioLog {
     private(set) var audio: [[Float]] = []
 
@@ -101,6 +119,22 @@ struct TurnChangeTests {
         #expect(decodes.map(\.language) == ["en", "it"])
         #expect(abs(decodes[0].start - 78.16) < 0.01 && abs(decodes[1].end - 94.9) < 0.01)
         #expect(out[0].end <= out[1].start && abs(Double(out[0].end) - 80.3) < 0.06)
+    }
+
+    @Test("a turn heard in another language whose decode writes a word of the line again leaves the line as it was")
+    func accentedNameStaysInItsLine() async throws {
+        let engine = AccentEngine()
+        let window = WindowLanguages.Heard(text: accentLine.text, probabilities: ["en": 0.85, "it": 0.14])
+        let out = try await LanguageSwitches.redecoded(
+            [accentLine], in: accentAudio, pinned: "en", windows: [window], speaks: ["en", "it"],
+            options: WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false)),
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+
+        #expect(out.map(\.text) == [accentLine.text])
+        #expect(await engine.decodes == ["en", "it"], "the line was heard as two turns")
+        let turn = [TranscriptionSegment(start: 0, end: 2, text: " Sorry, can you say that again?")]
+        #expect(!LanguageSwitches.writesAgain(turn, of: [italianLine]))
     }
 
     @Test("once a line was heard in another language, a short turn dropped from a line its window was sure of comes back")
