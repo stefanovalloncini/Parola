@@ -147,8 +147,9 @@ struct TranscriptPane: View {
             .onChange(of: showsInspector, initial: true) { _, shown in
                 model.transcriptInspectorShown = shown
             }
+            // AppKit can post the drag's end while the window still reads as in a live resize.
             .onReceive(LiveResize.didEnd) { _ in
-                if let width = lastPaneWidth.value { applyPaneWidth(width) }
+                if let width = lastPaneWidth.value { applyPaneWidth(width, resizing: false) }
             }
             .task {
                 model.refreshAIAvailability()
@@ -275,9 +276,9 @@ struct TranscriptPane: View {
         Binding(get: { showsInspector }, set: { _ in })
     }
 
-    private func applyPaneWidth(_ width: CGFloat) {
+    private func applyPaneWidth(_ width: CGFloat, resizing: Bool = LiveResize.isActive) {
         lastPaneWidth.value = width
-        let narrow = InspectorVisibility.isNarrow(paneWidth: width, wasNarrow: paneIsNarrow, resizing: LiveResize.isActive)
+        let narrow = InspectorVisibility.isNarrow(paneWidth: width, wasNarrow: paneIsNarrow, resizing: resizing)
         if paneIsNarrow != narrow { paneIsNarrow = narrow }
         if model.transcriptPaneIsNarrow != narrow { model.transcriptPaneIsNarrow = narrow }
         if !narrow, inspectorForcedAtNarrowWidth { inspectorForcedAtNarrowWidth = false }
