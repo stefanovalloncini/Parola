@@ -232,17 +232,21 @@ public actor MCPServer {
             checksLanguages: options.mayCheckLanguages(model: plan.model)
         )
         let reporter = progress.reporter()
-        let checking = OSAllocatedUnfairLock(initialState: false)
+        let current = OSAllocatedUnfairLock<TranscribeStage?>(initialState: nil)
         do {
             let transcript = try await session.transcribe(
                 source: source,
                 options: options,
                 downloadProgress: { reporter.report(map.downloading($0)) },
                 progressHandler: { seconds in
-                    reporter.report(checking.withLock { $0 } ? map.checked(seconds: seconds) : map.transcribed(seconds: seconds))
+                    switch current.withLock({ $0 }) {
+                    case .checkingLanguages: reporter.report(map.checked(seconds: seconds))
+                    case .checkingSignOffs: reporter.report(map.signedOff(seconds: seconds))
+                    default: reporter.report(map.transcribed(seconds: seconds))
+                    }
                 },
                 stageHandler: { stage in
-                    checking.withLock { $0 = stage == .checkingLanguages }
+                    current.withLock { $0 = stage }
                     reporter.report(map.entering(stage))
                 }
             )

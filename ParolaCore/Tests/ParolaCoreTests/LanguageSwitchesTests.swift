@@ -168,15 +168,15 @@ struct LanguageSwitchesTests {
             onProgress: { value in seconds.withLock { $0.append(value) } },
             onStage: { stage in stages.withLock { $0.append(stage) } }
         )
-        let progress = WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: handlers)
+        let progress = WhisperKitTranscriber.stageProgress(.checkingLanguages, of: clock(seconds: 10), handlers: handlers)
         progress?(0)
         progress?(0.5)
         progress?(1)
         #expect(stages.withLock { $0 } == [.checkingLanguages])
         #expect(seconds.withLock { $0 }.map { ($0 * 10).rounded() / 10 } == [0, 5, 10])
-        #expect(WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: TranscribeHandlers()) == nil)
+        #expect(WhisperKitTranscriber.stageProgress(.checkingLanguages, of: clock(seconds: 10), handlers: TranscribeHandlers()) == nil)
         let progressOnly = TranscribeHandlers(onProgress: { value in seconds.withLock { $0.append(value) } })
-        #expect(WhisperKitTranscriber.checkProgress(of: clock(seconds: 10), handlers: progressOnly) == nil,
+        #expect(WhisperKitTranscriber.stageProgress(.checkingLanguages, of: clock(seconds: 10), handlers: progressOnly) == nil,
                 "a run that can't name the stage would see its progress start again from zero")
     }
 

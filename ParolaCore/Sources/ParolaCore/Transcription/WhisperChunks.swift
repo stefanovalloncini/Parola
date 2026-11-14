@@ -309,7 +309,8 @@ enum WhisperChunks {
     static func transcribe(
         _ samples: [Float],
         options: DecodingOptions,
-        kit: WhisperKit
+        kit: WhisperKit,
+        signOffs: (@Sendable (Double) -> Void)? = nil
     ) async -> [TranscriptionResult]? {
         let window = kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
         guard samples.count > window, options.chunkingStrategy == .vad else {
@@ -331,7 +332,7 @@ enum WhisperChunks {
         }
         let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
         if !options.wordTimestamps {
-            await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit)
+            await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
         }
         var outcomes: [TranscriptionResult] = []
         for (index, (piece, result)) in zip(pieces, results).enumerated() {
@@ -375,7 +376,8 @@ enum WhisperChunks {
         results: [Result<[TranscriptionResult], any Error>],
         in samples: [Float],
         options: DecodingOptions,
-        kit: WhisperKit
+        kit: WhisperKit,
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async {
         let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
             guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
@@ -386,10 +388,11 @@ enum WhisperChunks {
         guard !windows.isEmpty, !Task.isCancelled else { return }
         var timed = options
         timed.wordTimestamps = true
+        progress?(0)
         let heard = await decode(windows.map { window in
             let piece = pieces[window.index]
             return Piece(start: piece.start + window.seek, end: piece.end, heardTo: piece.end)
-        }, of: samples, options: timed, kit: kit)
+        }, of: samples, options: timed, kit: kit, progress: progress)
         var lines: [Int: [TranscriptionSegment]] = [:]
         for (window, result) in zip(windows, heard) {
             guard case .success(let decoded) = result else { continue }
@@ -421,7 +424,8 @@ enum WhisperChunks {
         _ pieces: [Piece],
         of samples: [Float],
         options: DecodingOptions,
-        kit: WhisperKit
+        kit: WhisperKit,
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async -> [Result<[TranscriptionResult], any Error>] {
         // WhisperKit 1.0 hands each batch's arrays `decodeOptionsArray[audioIndex]`, the first batch's options, so each call is one batch.
         let size = options.concurrentWorkerCount > 0 ? options.concurrentWorkerCount : max(1, pieces.count)
@@ -434,6 +438,7 @@ enum WhisperChunks {
                 seekOffsets: batch.map(\.start),
                 callback: nil
             )
+            progress?(Double(results.count) / Double(pieces.count))
         }
         return results
     }

@@ -114,7 +114,9 @@ public actor TranscriptionSession {
         downloadProgress: (@Sendable (Double) -> Void)? = nil,
         partialHandler: (@Sendable (String) -> Void)? = nil,
         progressHandler: (@Sendable (Double) -> Void)? = nil,
-        stageHandler: (@Sendable (TranscribeStage) -> Void)? = nil
+        stageHandler: (@Sendable (TranscribeStage) -> Void)? = nil,
+        preparingHandler: (@Sendable (Double) -> Void)? = nil,
+        workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil
     ) async throws -> Transcript {
         // Whole runs are serialized: interleaved calls would swap each other's transcriber out via
         // ensureTranscriber's unload and cross-wire the partial/progress callbacks. The exception
@@ -205,7 +207,10 @@ public actor TranscriptionSession {
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
         var transcript: Transcript
         let windowEnergies = OSAllocatedUnfairLock<[Double]?>(initialState: nil)
-        var handlers = TranscribeHandlers(onPartial: partialHandler, onProgress: progressHandler, onStage: stageHandler)
+        var handlers = TranscribeHandlers(
+            onPartial: partialHandler, onProgress: progressHandler, onStage: stageHandler,
+            onPreparing: preparingHandler, onWorkProfile: workProfileHandler
+        )
         handlers.onWindowEnergies = { energies in windowEnergies.withLock { $0 = energies } }
         do {
             transcript = try await withTaskCancellationHandler { [handlers] in

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 @preconcurrency import WhisperKit
 import os
@@ -98,17 +99,27 @@ actor WhisperKitTranscriber: Transcriber {
         handlers.onStage?(.preparingAudio)
         let header = await BoundedFileRead.run(deadline: FileReadDeadline.header) { FileAudioSource(url: url).synchronousDuration() }
         let duration: Double? = if case .done(let seconds) = header { seconds } else { nil }
+        let preparing = handlers.onPreparing
+        preparing?(0)
+        let loadShare = Self.loadShare
+        let loading: (@Sendable (Double) -> Void)? = preparing.map { report in
+            { @Sendable fraction in report(fraction * loadShare) }
+        }
         let samples = try await Self.loadSamples(
             url: url,
             channelMode: kit.audioInputConfig.channelMode,
-            deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration)
+            deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration),
+            progress: loading
         )
         try Task.checkCancellation()
         let energies = ProbeAudioExtractor.measure(samples: samples, sampleRate: Double(WhisperKit.sampleRate))
-        handlers.onWindowEnergies?(energies.map(\.energy))
+        handlers.onWindowEnergies?(energies.map { $0.energy })
+        handlers.onWorkProfile?(VoicedProfile(samples: samples, sampleRate: Double(WhisperKit.sampleRate)))
+        preparing?(Self.measuredStep)
         let probed = options.language == nil
-            ? await probeLanguage(kit: kit, samples: samples, energies: energies)
+            ? await probeLanguage(kit: kit, samples: samples, energies: energies, progress: preparing)
             : nil
+        preparing?(1)
         try Task.checkCancellation()
         let pin = WhisperLanguagePin.resolve(requested: options.language, probed: probed)
         var decoding = Self.decodingOptions(for: options, pin: pin)
@@ -124,11 +135,13 @@ actor WhisperKitTranscriber: Transcriber {
         struct DiscoveryState {
             var builder = StreamingPartialBuilder()
             var sawFirstSegments = false
+            var checkingSignOffs = false
         }
         let discovery = OSAllocatedUnfairLock(initialState: DiscoveryState())
         if !handlers.observesNothing {
             kit.segmentDiscoveryCallback = { @Sendable segments in
                 let (isFirst, text) = discovery.withLock { state -> (Bool, String?) in
+                    if state.checkingSignOffs { return (false, nil) }
                     let isFirst = !state.sawFirstSegments
                     state.sawFirstSegments = true
                     guard handlers.onPartial != nil else { return (isFirst, nil) }
@@ -143,7 +156,8 @@ actor WhisperKitTranscriber: Transcriber {
                 if let onPartial = handlers.onPartial, let text {
                     onPartial(text)
                 }
-                if let onProgress = handlers.onProgress, let latest = Self.absolutePosition(for: segments) {
+                if let onProgress = handlers.onProgress, !discovery.withLock({ $0.checkingSignOffs }),
+                   let latest = Self.absolutePosition(for: segments) {
                     onProgress(latest)
                 }
             }
@@ -158,7 +172,10 @@ actor WhisperKitTranscriber: Transcriber {
         nonisolated(unsafe) let decoder = kit
         let decoded = await LanguageHearingKit.$windows.withValue(windows) {
             await StreamingTranscriptionSession.withLiveComputePolicy {
-                await WhisperChunks.transcribe(samples, options: decodeOptions, kit: decoder)
+                await WhisperChunks.transcribe(
+                    samples, options: decodeOptions, kit: decoder,
+                    signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } }
+                )
             }
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.
@@ -187,7 +204,7 @@ actor WhisperKitTranscriber: Transcriber {
             }
             return detected.langProbs.mapValues { exp(Double($0)) }
         }
-        let checking = Self.checkProgress(of: samples, handlers: handlers)
+        let checking = Self.stageProgress(.checkingLanguages, of: samples, handlers: handlers)
         let segments = try await Self.segments(
             of: outcomes, in: samples, options: decodeOptions, energies: energies,
             timeTokenBegin: kit.tokenizer?.specialTokens.timeTokenBegin,
@@ -260,18 +277,24 @@ actor WhisperKitTranscriber: Transcriber {
         return raw.enumerated().map { WhisperSegmentMapping.segment($1, id: $0) }
     }
 
-    /// The check's own stage, entered as it starts hearing, and its progress on the recording's seconds. A run that can't
+    /// A check's own stage, entered as it starts, and its progress on the recording's seconds. A run that can't
     /// show the stage hears nothing of the check: its progress would start again from zero with nothing to say why.
-    static func checkProgress(of samples: [Float], handlers: TranscribeHandlers) -> LanguageSwitches.Progress? {
+    /// `entered` runs once, just before the stage is announced.
+    static func stageProgress(
+        _ stage: TranscribeStage, of samples: [Float], handlers: TranscribeHandlers, entered: (@Sendable () -> Void)? = nil
+    ) -> (@Sendable (Double) -> Void)? {
         guard let onStage = handlers.onStage else { return nil }
         let seconds = Double(samples.count) / Double(WhisperKit.sampleRate)
-        let entered = OSAllocatedUnfairLock(initialState: false)
+        let announced = OSAllocatedUnfairLock(initialState: false)
         return { fraction in
-            let entering = entered.withLock { entered in
-                defer { entered = true }
-                return !entered
+            let entering = announced.withLock { announced in
+                defer { announced = true }
+                return !announced
             }
-            if entering { onStage(.checkingLanguages) }
+            if entering {
+                entered?()
+                onStage(stage)
+            }
             handlers.onProgress?(fraction * seconds)
         }
     }
@@ -299,10 +322,11 @@ actor WhisperKitTranscriber: Transcriber {
     static func loadSamples(
         url: URL,
         channelMode: AudioInputConfig.ChannelMode,
-        deadline: Duration
+        deadline: Duration,
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [Float] {
         let read = await BoundedFileRead.run(deadline: deadline) {
-            Result { try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path, channelMode: channelMode) }
+            Result { try readSamples(path: url.path, channelMode: channelMode, progress: progress) }
         }
         guard case .done(let loaded) = read else {
             throw ParolaError.fileReadTimedOut(name: url.lastPathComponent)
@@ -314,6 +338,39 @@ actor WhisperKitTranscriber: Transcriber {
         }
         guard !samples.isEmpty else {
             throw ParolaError.audioLoadFailed(url, underlying: "the decoder returned no samples")
+        }
+        return samples
+    }
+
+    /// Seconds of the file converted at a time; WhisperKit's own loader takes the same slice.
+    private static let loadSliceSeconds = 600.0
+    /// What `preparing` has reached once the samples are read, and once the loudness is measured; the language probe has the rest.
+    static let loadShare = 0.6
+    static let measuredStep = 0.65
+
+    /// WhisperKit's `loadAudioAsFloatArray`, but the result is sized once, where growing it copied the whole file again
+    /// at each doubling (a 3.5 h video peaked at 2.35 GB resident), and each slice reports how far the file is read.
+    static func readSamples(
+        path: String, channelMode: AudioInputConfig.ChannelMode, progress: (@Sendable (Double) -> Void)?
+    ) throws -> [Float] {
+        guard FileManager.default.fileExists(atPath: path) else {
+            throw WhisperError.loadAudioFailed("Resource path does not exist \(path)")
+        }
+        let file = try AVAudioFile(forReading: URL(fileURLWithPath: path), commonFormat: .pcmFormatFloat32, interleaved: false)
+        let rate = file.fileFormat.sampleRate
+        guard rate > 0 else { return [] }
+        let duration = Double(file.length) / rate
+        var samples: [Float] = []
+        samples.reserveCapacity(Int(duration * Double(WhisperKit.sampleRate)) + WhisperKit.sampleRate)
+        var time = 0.0
+        while time < duration {
+            let end = min(time + loadSliceSeconds, duration)
+            try autoreleasepool {
+                let buffer = try AudioProcessor.loadAudio(fromFile: file, channelMode: channelMode, startTime: time, endTime: end)
+                samples.append(contentsOf: AudioProcessor.convertBufferToArray(buffer: buffer))
+            }
+            time = end
+            progress?(min(1, time / duration))
         }
         return samples
     }
@@ -339,7 +396,8 @@ actor WhisperKitTranscriber: Transcriber {
     private func probeLanguage(
         kit: WhisperKit,
         samples: [Float],
-        energies: [ProbeWindowEnergy]
+        energies: [ProbeWindowEnergy],
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async -> LanguageDetection? {
         guard kit.textDecoder.isModelMultilingual else { return nil }
         let probe = Self.probeSamples(from: samples, energies: energies)
@@ -349,6 +407,7 @@ actor WhisperKitTranscriber: Transcriber {
         // Loudest window first, so a probe cut short by cancellation has read the best evidence.
         nonisolated(unsafe) let detector = kit
         let readings = await WhisperLanguageVote.readings(windowCount: offsets.count) { index in
+            defer { progress?(Self.measuredStep + (1 - Self.measuredStep) * Double(index + 1) / Double(offsets.count)) }
             let window = Array(probe[offsets[index]..<min(probe.count, offsets[index] + windowSamples)])
             guard !window.isEmpty, let detected = try? await StreamingTranscriptionSession.withLiveComputePolicy({ try await detector.detectLangauge(audioArray: window) }) else { return nil }
             return WhisperLanguageReading(

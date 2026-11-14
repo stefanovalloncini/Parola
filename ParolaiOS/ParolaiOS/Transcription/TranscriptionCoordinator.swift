@@ -56,7 +56,7 @@ final class TranscriptionCoordinator {
         let mayCheckLanguages: Bool
         var duration: Double?
         var stop: FileRunStop?
-        var isCheckingLanguages = false
+        var checking: TranscribeStage?
     }
     /// Read when a result lands, so rules edited mid-run still apply; the pass itself runs off the main actor.
     @ObservationIgnored var postProcessor: (@MainActor () -> TranscriptPostProcessor)?
@@ -380,8 +380,13 @@ final class TranscriptionCoordinator {
     private func runPositionReported(_ seconds: Double, token: Int) {
         guard let run = activeRun, run.token == token else { return }
         let read = run.duration.map { $0 > 0 ? seconds / $0 : 0 } ?? 1 - 1 / (1 + seconds / 300)
-        let decodeEnd = run.mayCheckLanguages ? Self.checkStart : 0.99
-        let band = run.isCheckingLanguages ? Self.checkStart...0.99 : Self.decodeStart...decodeEnd
+        let checkStart = run.mayCheckLanguages ? Self.checkStart : 0.99
+        let signOffStart = checkStart - Self.signOffShare
+        let band = switch run.checking {
+        case .checkingLanguages: Self.checkStart...0.99
+        case .checkingSignOffs: signOffStart...checkStart
+        default: Self.decodeStart...signOffStart
+        }
         reportProgress(band.lowerBound + (band.upperBound - band.lowerBound) * min(max(read, 0), 1), token: token)
     }
 
@@ -389,8 +394,12 @@ final class TranscriptionCoordinator {
         switch stage {
         case .preparingAudio: reportProgress(Self.loadedStep, token: token)
         case .transcribing: reportProgress(Self.decodeStart, token: token)
+        case .checkingSignOffs:
+            guard let run = activeRun, run.token == token else { return }
+            activeRun?.checking = .checkingSignOffs
+            reportProgress((run.mayCheckLanguages ? Self.checkStart : 0.99) - Self.signOffShare, token: token)
         case .checkingLanguages:
-            if activeRun?.token == token { activeRun?.isCheckingLanguages = true }
+            if activeRun?.token == token { activeRun?.checking = .checkingLanguages }
             reportProgress(Self.checkStart, token: token)
         case .detectingSpeakers: break
         }
@@ -401,6 +410,8 @@ final class TranscriptionCoordinator {
     private static let decodeStart = 0.25
     /// The language check reads the file again after the decode.
     private static let checkStart = 0.9
+    /// The slice before the check that goes to decoding closing lines once more.
+    private static let signOffShare = 0.05
 
     /// The model download takes the first slice of the bar, so a first run never looks stuck.
     private func fileDownloadHandler(token: Int, audio: URL) -> @Sendable (Double) -> Void {

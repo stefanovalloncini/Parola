@@ -6,7 +6,10 @@ public struct ETACalculator: Sendable {
         let date: Date
     }
     private var first: Sample?
+    private var recent: [Sample] = []
     private var latest: Sample?
+    /// Seconds: the rate comes from this much of the latest run, so a stretch that decoded fast or slow stops counting once it is behind.
+    static let rateWindow: TimeInterval = 90
     private var smoothedFinish: Date?
     private static let smoothingFactor = 0.5
 
@@ -17,6 +20,8 @@ public struct ETACalculator: Sendable {
         let sample = Sample(progress: clamped, date: date)
         if first == nil { first = sample }
         latest = sample
+        recent.append(sample)
+        while recent.count > 2, date.timeIntervalSince(recent[1].date) >= Self.rateWindow { recent.removeFirst() }
         guard let remaining = remainingSeconds(at: date) else { return }
         let candidate = date.addingTimeInterval(remaining)
         if let current = smoothedFinish {
@@ -29,6 +34,7 @@ public struct ETACalculator: Sendable {
 
     public mutating func reset() {
         first = nil
+        recent = []
         latest = nil
         smoothedFinish = nil
     }
@@ -36,10 +42,11 @@ public struct ETACalculator: Sendable {
     public func remainingSeconds(at date: Date = Date()) -> TimeInterval? {
         guard let first, let latest else { return nil }
         if latest.progress >= 1 { return 0 }
-        guard latest.progress > first.progress else { return nil }
-        let elapsed = latest.date.timeIntervalSince(first.date)
+        let base = recent.first.flatMap { $0.progress < latest.progress ? $0 : nil } ?? first
+        guard latest.progress > base.progress else { return nil }
+        let elapsed = latest.date.timeIntervalSince(base.date)
         guard elapsed > 0 else { return nil }
-        let rate = (latest.progress - first.progress) / elapsed
+        let rate = (latest.progress - base.progress) / elapsed
         guard rate > 0 else { return nil }
         let remaining = (1 - latest.progress) / rate
         guard remaining.isFinite else { return nil }

@@ -89,7 +89,8 @@ struct ProgressReporter: Sendable {
 
 /// One 0–100 scale for a transcribe run. A model download, when the run needs one, takes the
 /// leading 30 points so the numbers keep climbing as the download rolls into the transcription.
-/// A run that can check its file for other languages after the decode keeps 90–99 for that check.
+/// A run that can check its file for other languages after the decode keeps 90–99 for that check, and the five points
+/// before it go to decoding closing lines again.
 struct TranscribeProgressMap: Sendable {
     let model: String
     let duration: Double?
@@ -109,6 +110,8 @@ struct TranscribeProgressMap: Sendable {
             ProgressSample(percent: downloadCeiling + 2, message: "Preparing audio")
         case .transcribing:
             ProgressSample(percent: transcribeFloor, message: transcribingMessage)
+        case .checkingSignOffs:
+            ProgressSample(percent: signOffFloor, message: Self.signOffMessage)
         case .checkingLanguages:
             ProgressSample(percent: checkFloor, message: Self.checkingMessage)
         case .detectingSpeakers:
@@ -117,7 +120,11 @@ struct TranscribeProgressMap: Sendable {
     }
 
     func transcribed(seconds: Double) -> ProgressSample {
-        ProgressSample(percent: percent(of: seconds, from: transcribeFloor, to: checkFloor), message: transcribingMessage)
+        ProgressSample(percent: percent(of: seconds, from: transcribeFloor, to: signOffFloor), message: transcribingMessage)
+    }
+
+    func signedOff(seconds: Double) -> ProgressSample {
+        ProgressSample(percent: percent(of: seconds, from: signOffFloor, to: checkFloor), message: Self.signOffMessage)
     }
 
     func checked(seconds: Double) -> ProgressSample {
@@ -131,6 +138,8 @@ struct TranscribeProgressMap: Sendable {
 
     private static let ceiling = 99
     private var checkFloor: Int { checksLanguages ? 90 : Self.ceiling }
+    private var signOffFloor: Int { checkFloor - 5 }
+    private static let signOffMessage = "Checking the endings"
     private static let checkingMessage = "Checking for other languages"
 
     private var downloadCeiling: Int { downloadsModel ? 30 : 0 }

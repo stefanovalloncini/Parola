@@ -221,7 +221,7 @@ public actor BatchQueue {
         continuation.finish()
     }
 
-    /// Throttled to whole percents, and from zero again for the language check; a file whose duration we can't read gets
+    /// Throttled to whole percents, and from zero again for each check; a file whose duration we can't read gets
     /// no progress, only its stages.
     private static func progressForwarder(
         jobID: UUID,
@@ -230,7 +230,7 @@ public actor BatchQueue {
     ) -> (progress: (@Sendable (Double) -> Void)?, stage: @Sendable (TranscribeStage) -> Void) {
         let lastPercent = OSAllocatedUnfairLock(initialState: -1)
         let stage: @Sendable (TranscribeStage) -> Void = { stage in
-            if stage == .checkingLanguages { lastPercent.withLock { $0 = -1 } }
+            if stage == .checkingLanguages || stage == .checkingSignOffs { lastPercent.withLock { $0 = -1 } }
             continuation.yield(.stage(jobID: jobID, stage: stage))
         }
         guard let duration, duration > 0 else { return (nil, stage) }

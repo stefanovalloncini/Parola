@@ -208,9 +208,7 @@ struct Transcribe: AsyncParsableCommand {
         }
 
         emitter.progress(.transcribing, detail: sourceURL.lastPathComponent)
-        let check = LanguageCheckProgress(
-            source: source, bar: mcp ? nil : ProgressReporter(label: "checking for other languages"), emitter: emitter
-        )
+        let check = CheckProgress(source: source, showsBars: !mcp, emitter: emitter)
         var transcript = try await withStdoutRedirectedToStderr {
             try await session.transcribe(
                 source: source,
@@ -344,38 +342,48 @@ struct Transcribe: AsyncParsableCommand {
     }
 }
 
-/// The language check reports how far it has got on the file's own seconds; only it gets a bar, since a decode streams no
-/// progress the CLI shows. The file's length is read when the check starts, and each whole percent goes out once.
-private struct LanguageCheckProgress: Sendable {
+/// A check after the decode (the endings, the languages) reports how far it has got on the file's own seconds; only
+/// they get a bar, since a decode streams no progress the CLI shows. The file's length is read when a check starts,
+/// and each whole percent goes out once.
+private struct CheckProgress: Sendable {
     private struct State {
-        var checking = false
+        var checking: TranscribeStage?
         var duration: Double?
         var reached: Double?
         var percent = -1
+        var bar: ProgressReporter?
     }
 
     let source: any AudioSource
-    let bar: ProgressReporter?
+    let showsBars: Bool
     let emitter: MCPProgressEmitter
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    init(source: any AudioSource, bar: ProgressReporter?, emitter: MCPProgressEmitter) {
+    init(source: any AudioSource, showsBars: Bool, emitter: MCPProgressEmitter) {
         self.source = source
-        self.bar = bar
+        self.showsBars = showsBars
         self.emitter = emitter
     }
 
+    private static func label(of stage: TranscribeStage) -> String {
+        stage == .checkingSignOffs ? "checking the endings" : "checking for other languages"
+    }
+
     func entered(_ stage: TranscribeStage?) {
-        let checking = stage == .checkingLanguages
-        let changed = state.withLock { state in
-            defer { state.checking = checking }
-            return state.checking != checking
+        let checking = stage.flatMap { $0 == .checkingSignOffs || $0 == .checkingLanguages ? $0 : nil }
+        let (changed, finished) = state.withLock { state -> (Bool, ProgressReporter?) in
+            guard state.checking != checking else { return (false, nil) }
+            defer {
+                state.checking = checking
+                state.percent = -1
+                state.reached = nil
+                state.duration = nil
+                state.bar = checking.flatMap { showsBars ? ProgressReporter(label: Self.label(of: $0)) : nil }
+            }
+            return (true, state.bar)
         }
-        guard changed else { return }
-        guard checking else {
-            bar?.finish()
-            return
-        }
+        finished?.finish()
+        guard changed, checking != nil else { return }
         Task { [source] in
             let duration = await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil
             let latest = state.withLock { state in
@@ -387,18 +395,18 @@ private struct LanguageCheckProgress: Sendable {
     }
 
     func reached(_ seconds: Double) {
-        let fraction: Double? = state.withLock { state in
-            guard state.checking else { return nil }
+        let update: (stage: TranscribeStage, fraction: Double, bar: ProgressReporter?)? = state.withLock { state in
+            guard let stage = state.checking else { return nil }
             state.reached = seconds
             guard let duration = state.duration, duration > 0 else { return nil }
             let fraction = min(1, max(0, seconds / duration))
             guard Int(fraction * 100) != state.percent else { return nil }
             state.percent = Int(fraction * 100)
-            return fraction
+            return (stage, fraction, state.bar)
         }
-        guard let fraction else { return }
-        bar?.update(fraction)
-        emitter.progress(.checkingLanguages, fraction: fraction)
+        guard let update else { return }
+        update.bar?.update(update.fraction)
+        emitter.progress(update.stage == .checkingSignOffs ? .checkingSignOffs : .checkingLanguages, fraction: update.fraction)
     }
 }
 
