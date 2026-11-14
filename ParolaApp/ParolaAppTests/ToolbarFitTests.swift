@@ -277,6 +277,27 @@ struct ToolbarFitTests {
         #expect(fit.held == nil)
     }
 
+    @Test("a new key while the window is dragged folds at once and waits to unfold, so the info column going mid-drag adds no items")
+    func newKeyWhileDraggedHoldsItsUnfold() {
+        var open = FitFixtures.english
+        open.columnShown = true
+        let fit = ToolbarFitModel()
+        fit.setKey(open)
+        fit.measure(detailWidth: 760, holding: true)
+        let withColumn = fit.tier
+
+        fit.setKey(FitFixtures.english, holding: true)
+        #expect(fit.tier == withColumn)
+        #expect(fit.held.map { $0.tier < withColumn } == true)
+
+        fit.settle()
+        #expect(fit.tier < withColumn)
+        #expect(fit.held == nil)
+
+        fit.setKey(open, holding: true)
+        #expect(fit.tier == withColumn)
+    }
+
     @Test("a new key reads the last width against its own table, so a table that counted the info column can't leave the tier too rich")
     func newKeyRereadsTheLastWidth() {
         var open = FitFixtures.english

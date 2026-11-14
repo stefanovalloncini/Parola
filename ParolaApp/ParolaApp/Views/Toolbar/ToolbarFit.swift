@@ -308,13 +308,18 @@ final class ToolbarFitModel {
     @ObservationIgnored private var detailWidth: CGFloat?
 
     /// A new table reads the last width at once, against itself: a reading the old table made would count the info column as the old key did.
-    func setKey(_ key: ToolbarFitKey) {
+    /// While `holding` it waits to unfold like any other reading, or the info column folding away mid-drag would unfold items in the same frame.
+    func setKey(_ key: ToolbarFitKey, holding: Bool = false) {
         guard table?.key != key else { return }
         tableBuilds += 1
         let table = ToolbarFitTable.make(key: key, textWidth: Self.measure)
         self.table = table
-        tableIsNew = true
-        if let detailWidth { apply(table.reading(detailWidth: detailWidth, from: tier), holding: false) }
+        guard let detailWidth else {
+            tableIsNew = true
+            return
+        }
+        tableIsNew = false
+        apply(table.reading(detailWidth: detailWidth, from: tier), holding: holding)
     }
 
     func measure(detailWidth: CGFloat, holding: Bool) {
@@ -399,7 +404,7 @@ struct ToolbarFitProbe: View {
                 } action: { frame in
                     if model.fitsMainWindow(frame) { relayoutOnChange(of: fit) { fit.measure(detailWidth: frame.width, holding: LiveResize.isActive) } }
                 }
-                .onChange(of: key, initial: true) { _, newKey in relayoutOnChange(of: fit) { fit.setKey(newKey) } }
+                .onChange(of: key, initial: true) { _, newKey in relayoutOnChange(of: fit) { fit.setKey(newKey, holding: LiveResize.isActive) } }
                 .onReceive(LiveResize.didEnd) { _ in relayoutOnChange(of: fit) { fit.settle() } }
         }
         .background(WindowRelayoutView(relayout: relayout))
