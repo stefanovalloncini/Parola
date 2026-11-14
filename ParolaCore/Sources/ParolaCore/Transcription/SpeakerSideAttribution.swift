@@ -14,21 +14,19 @@ public struct SpeakerSides: Sendable {
 }
 
 /// Tells a meeting's segments apart by side: one where your microphone (the right channel) is clearly louder than the Mac's
-/// audio (the left), once the Mac's own sound coming back through the speakers is taken out of it, is yours and takes
-/// `meLabel`; every other segment keeps the speaker it had.
+/// audio (the left) is yours and takes `meLabel`; where the mic also hears the Mac side through the speakers, one where most
+/// of what it holds is well over that echo is. Every other segment keeps the speaker it had.
 public enum SpeakerSideAttribution {
     /// How much louder your side has to be, in decibels.
     public static let dominance: Double = 6
     /// The level your side must reach, in dBFS, so room noise under a silent stretch never counts as you.
     public static let floor: Double = -45
 
-    /// The side rule over mean-square series on the same windows: what the mic holds beyond the echo of `echoed` reaches the
-    /// floor and beats the Mac side by the margin.
-    static func micDominates(
-        mic: ArraySlice<Double>, mac: ArraySlice<Double>, echoed: ArraySlice<Double> = [], echo: SpeakerEcho = .none
-    ) -> Bool {
+    /// The side rule over mean-square series on the same windows, with no echo: the mic reaches the floor and beats the Mac
+    /// side by the margin.
+    static func micDominates(mic: ArraySlice<Double>, mac: ArraySlice<Double>) -> Bool {
         guard !mic.isEmpty, !mac.isEmpty else { return false }
-        let own = decibels(mean(mic) - echo.meanSquare(over: echoed))
+        let own = decibels(mean(mic))
         return own >= floor && own - decibels(mean(mac)) >= dominance
     }
 
@@ -150,11 +148,10 @@ struct SideLevels {
     /// The side rule for a span of windows, with the echo estimated over `context`; each side's levels end where its audio does.
     func micDominates(_ span: Range<Int>, echoFrom context: Range<Int>) -> Bool {
         let echo = SpeakerEcho(mac: mac[context.clamped(to: mac.indices)], mic: mic[context.clamped(to: mic.indices)])
-        let echoed = (span.lowerBound - echo.lag)..<(span.upperBound - echo.lag)
-        return SpeakerSideAttribution.micDominates(
-            mic: mic[span.clamped(to: mic.indices)], mac: mac[span.clamped(to: mac.indices)],
-            echoed: mac[echoed.clamped(to: mac.indices)], echo: echo
-        )
+        guard echo != .none else {
+            return SpeakerSideAttribution.micDominates(mic: mic[span.clamped(to: mic.indices)], mac: mac[span.clamped(to: mac.indices)])
+        }
+        return echo.holdsYou(span.clamped(to: mic.indices), mic: mic, mac: mac)
     }
 }
 
@@ -173,8 +170,12 @@ struct SpeakerEcho: Equatable {
     /// How much the Mac side's level has to move, as a standard deviation in decibels, for the mic following it to mean
     /// anything: a call's speech swings by six or more, a steady tone by a fraction of one.
     static let minimumSwing: Double = 3
-    /// How far over its typical level, in decibels, a segment's echo may run before what's left of the mic counts as you.
-    static let headroom: Double = 3
+    /// How far over the echo of the loudest Mac-side window it could come from, in decibels, a mic window has to be to hold
+    /// you. Over two Teams takes through speakers one echo window in a hundred ran 6 to 8 dB over, and lines of nothing but
+    /// echo came out 11 to 18 dB over the call on average, carried by their loudest windows.
+    static let ownMargin: Double = 10
+    /// The share of a segment's mic energy that has to lie in windows holding you: an echo line's reached a third on those takes.
+    static let ownShare = 0.5
 
     let gain: Double
     let lag: Int
@@ -207,10 +208,19 @@ struct SpeakerEcho: Equatable {
         self.init(gain: pow(10, gaps[gaps.count / 2] / 10), lag: best.lag)
     }
 
-    /// The most mean square the echo of `echoed`, the Mac side's levels one lag earlier, adds to the mic.
-    func meanSquare(over echoed: ArraySlice<Double>) -> Double {
-        guard gain > 0 else { return 0 }
-        return pow(10, Self.headroom / 10) * gain * SpeakerSideAttribution.mean(echoed)
+    /// The side rule where the mic echoes the Mac side: the windows of `span` that beat the echo of their loudest source by
+    /// `ownMargin`, and the Mac side itself by `SpeakerSideAttribution.dominance`, hold `ownShare` of the mic's energy and
+    /// reach the floor over the span. A window with no Mac side to echo is yours whenever it holds anything.
+    func holdsYou(_ span: Range<Int>, mic: [Double], mac: [Double]) -> Bool {
+        guard !span.isEmpty else { return false }
+        let margin = max(pow(10, Self.ownMargin / 10) * gain, pow(10, SpeakerSideAttribution.dominance / 10))
+        var own = 0.0
+        var heard = 0.0
+        for window in span {
+            heard += mic[window]
+            if mic[window] >= margin * loudestSource(of: window, in: mac) { own += mic[window] }
+        }
+        return own >= Self.ownShare * heard && SpeakerSideAttribution.decibels(own / Double(span.count)) >= SpeakerSideAttribution.floor
     }
 
     /// The loudest of the Mac-side windows a lag before `window` and on either side of it, as the lag falls between windows.

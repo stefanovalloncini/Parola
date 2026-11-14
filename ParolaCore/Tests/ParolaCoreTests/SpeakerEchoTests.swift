@@ -101,10 +101,10 @@ struct SpeakerEchoTests {
         #expect(labelled.map(\.speaker) == ["Speaker 1", "Me"])
     }
 
-    @Test("your voice over the other side and its echo is still you")
+    @Test("your voice well over the other side and its echo is still you")
     func doubleTalk() throws {
         let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 9)
-        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.4, seed: 10) + silence(seconds: 4)
+        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 1, seed: 10) + silence(seconds: 4)
         let mic = adding(echo(of: remote, delay: 0.12, decibels: 0), mine, roomNoise(count: remote.count, seed: 11))
 
         let labelled = try withTake(mac: remote, mic: mic) { stereo in
@@ -114,6 +114,46 @@ struct SpeakerEchoTests {
         }
 
         #expect(labelled.map(\.speaker) == ["Speaker 1", "Speaker 1", "Speaker 1", "Me", "Speaker 1"])
+    }
+
+    @Test("an echo coming back louder than it usually does is still not you, on a file or live")
+    func loudEchoLineIsNotYou() throws {
+        let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 44)
+        let usual = echo(of: remote, delay: 0.06, decibels: 6)
+        let louder = echo(of: remote, delay: 0.06, decibels: 13)
+        let mic = adding(Array(usual[..<(20 * 16_000)] + louder[(20 * 16_000)..<(25 * 16_000)] + usual[(25 * 16_000)...]),
+                         roomNoise(count: remote.count, seed: 45))
+        let spans = [(0.0, 10.0), (10.0, 20.0), (20.0, 25.0), (25.0, 35.0)]
+
+        let labelled = try withTake(mac: remote, mic: mic) { stereo in
+            let levels = try #require(try SideLevels(reading: stereo))
+            let louder = SpeakerSideAttribution.micDominates(mic: levels.mic[400..<500], mac: levels.mac[400..<500])
+            #expect(louder, "13 dB over the call, the louder echo beats it by the plain rule's margin and more")
+            return try SpeakerSideAttribution.label(segments: segments(spans), stereo: stereo, meLabel: "Me")
+        }
+        let feed = LiveTakeFeed()
+        for start in stride(from: 0, to: remote.count, by: 1_600) {
+            feed.mac(Array(remote[start..<min(start + 1_600, remote.count)]))
+            feed.mic(Array(mic[start..<min(start + 1_600, mic.count)]))
+        }
+        let live = LiveMeetingSpeakers(feed: feed, meLabel: "Me", labeler: nil)
+
+        #expect(labelled.map(\.speaker) == Array(repeating: "Speaker 1", count: spans.count))
+        #expect(segments(spans).map { live.firstLabel(for: $0) } == Array(repeating: "Speaker 1", count: spans.count))
+    }
+
+    @Test("you answering as the other side stops, its echo's tail at the start of your line, are you")
+    func answerOverTheEchoTail() throws {
+        let remote = voice(seconds: 20, hz: 220, amplitude: 0.1, seed: 46)
+        let mine = voice(seconds: 4, hz: 330, amplitude: 0.1, seed: 47)
+        let mac = remote + silence(seconds: 6)
+        let mic = adding(echo(of: mac, delay: 0.12, decibels: 6), silence(seconds: 20) + mine, roomNoise(count: mac.count, seed: 48))
+
+        let labelled = try withTake(mac: mac, mic: mic) { stereo in
+            try SpeakerSideAttribution.label(segments: segments([(10, 19.8), (19.8, 23.5)]), stereo: stereo, meLabel: "Me")
+        }
+
+        #expect(labelled.map(\.speaker) == ["Speaker 1", "Me"])
     }
 
     @Test("with headphones the sides are compared as recorded")
@@ -238,10 +278,10 @@ struct MicGateTests {
         #expect(gains.min() ?? 0 >= MicGate.ducked - 0.0001)
     }
 
-    @Test("with the echo 10 dB over the call, your voice over it is still you and mostly up in the mix, and the echo around it is down")
+    @Test("with the echo 10 dB over the call, your voice well over it is still you and mostly up in the mix, and the echo around it is down")
     func loudEcho() throws {
         let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 36)
-        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.5, seed: 37) + silence(seconds: 4)
+        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 2, seed: 37) + silence(seconds: 4)
         let mic = adding(echo(of: remote, delay: 0.12, decibels: 10), mine, roomNoise(count: remote.count, seed: 38))
 
         let folded = try fold(mac: remote, mic: mic)
