@@ -494,16 +494,17 @@ enum LanguageSwitches {
                 let cuts = [span.lowerBound]
                     + turn.changes.map { min(span.upperBound, max(span.lowerBound, Int($0 * Double(sampleRate)))) }
                     + [span.upperBound]
-                var spoken: [TranscriptionSegment] = []
+                var parts: [(language: String, lines: [TranscriptionSegment])] = []
                 for (k, language) in turn.languages.enumerated() {
-                    guard let part = try await decoded(cuts[k]..<cuts[k + 1], in: language),
-                          language == decodedAs || !writesAgain(part, of: lines) else {
-                        spoken = lines
+                    guard let part = try await decoded(cuts[k]..<cuts[k + 1], in: language) else {
+                        parts = []
                         break
                     }
-                    spoken += part
+                    parts.append((language, part))
                 }
-                out += spoken
+                let pinned = parts.filter { $0.language == decodedAs }.flatMap(\.lines)
+                let heardAgain = parts.contains { $0.language != decodedAs && writesAgain($0.lines, of: lines, besides: pinned) }
+                out += parts.isEmpty || heardAgain ? lines : parts.flatMap(\.lines)
                 continue
             }
             guard stretch.language != decodedAs else {
@@ -518,13 +519,20 @@ enum LanguageSwitches {
 
     /// Whisper hears English in an Italian accent as Italian, sure of it at 0.99: a lesson's "if you go to Settimo Milanese" came
     /// out "Il figurato settimo milanese". A turn in another language is dropped from the line or translated in it, so its
-    /// decode shares no long word with the line, while the same words heard again share the name they say alike.
-    static func writesAgain(_ part: [TranscriptionSegment], of lines: [TranscriptionSegment]) -> Bool {
-        func words(_ segments: [TranscriptionSegment]) -> Set<String> {
-            Set(segments.flatMap { $0.text.split(whereSeparator: \.isWhitespace).map { WhisperChunks.seamKey(String($0)) } }
-                .filter { $0.count >= WhisperChunks.anchorLetters })
-        }
-        return !words(part).isDisjoint(with: words(lines))
+    /// decode shares a name or a loanword at most with what the line wrote for it, the line's words less those `pinned`, the
+    /// turns decoded in the line's own language, wrote again. The same words heard again share two of them, or half.
+    static func writesAgain(
+        _ turn: [TranscriptionSegment], of lines: [TranscriptionSegment], besides pinned: [TranscriptionSegment] = []
+    ) -> Bool {
+        let written = contentWords(lines).subtracting(contentWords(pinned))
+        let shared = contentWords(turn).intersection(written).count
+        return shared >= 2 || (shared > 0 && 2 * shared >= written.count)
+    }
+
+    /// Words of four letters or more, as `WhisperChunks.seam` keys them.
+    static func contentWords(_ segments: [TranscriptionSegment]) -> Set<String> {
+        Set(segments.flatMap { $0.text.split(whereSeparator: \.isWhitespace).map { WhisperChunks.seamKey(String($0)) } }
+            .filter { $0.count >= 4 })
     }
 
     /// A span decoded in `language`, its lines on the recording's clock; nil when the decode failed or wrote nothing.

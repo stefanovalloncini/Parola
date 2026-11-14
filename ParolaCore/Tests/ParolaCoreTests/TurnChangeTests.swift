@@ -82,6 +82,13 @@ private let accentAudio = speech(seconds: 90, pauses: [0..<66.9, 70..<74.1, 76.5
 
 private actor AccentEngine {
     var decodes: [String?] = []
+    let italian: String
+    let english: String
+
+    init(italian: String = " Il figurato settimo milanese", english: String = " For example,") {
+        self.italian = italian
+        self.english = english
+    }
 
     func detect(_ window: [Float]) -> [String: Double] {
         Double(window.max() ?? 0) > 74.1 ? ["it": 0.994, "en": 0.005] : ["en": 0.854, "it": 0.14]
@@ -89,7 +96,7 @@ private actor AccentEngine {
 
     func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
         decodes.append(options.language)
-        let text = options.language == "it" ? " Il figurato settimo milanese" : " For example,"
+        let text = options.language == "it" ? italian : english
         return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: text)]
     }
 }
@@ -135,6 +142,20 @@ struct TurnChangeTests {
         #expect(await engine.decodes == ["en", "it"], "the line was heard as two turns")
         let turn = [TranscriptionSegment(start: 0, end: 2, text: " Sorry, can you say that again?")]
         #expect(!LanguageSwitches.writesAgain(turn, of: [italianLine]))
+    }
+
+    @Test("a turn in another language that shares one loanword with what the line wrote for it is still decoded in its language")
+    func loanwordDoesNotHoldATurn() async throws {
+        let line = TranscriptionSegment(start: 66.9, end: 84.4, text: " Okay, so, let's have the meeting tomorrow at ten.")
+        let engine = AccentEngine(italian: " Facciamo il meeting domani alle dieci.", english: " Okay, so,")
+        let window = WindowLanguages.Heard(text: line.text, probabilities: ["en": 0.85, "it": 0.14])
+        let out = try await LanguageSwitches.redecoded(
+            [line], in: accentAudio, pinned: "en", windows: [window], speaks: ["en", "it"],
+            options: WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false)),
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+
+        #expect(out.map(\.text) == [" Okay, so,", " Facciamo il meeting domani alle dieci."])
     }
 
     @Test("once a line was heard in another language, a short turn dropped from a line its window was sure of comes back")
