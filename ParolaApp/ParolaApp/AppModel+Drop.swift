@@ -122,7 +122,7 @@ extension AppModel {
             return
         }
         if batchIsRunning {
-            importBatchFiles(files.media)
+            importBatchFiles(files.media, repeated: files.repeated)
             showBatchActivity()
             return
         }
@@ -165,7 +165,7 @@ extension AppModel {
             transcribeNow(urls: files.media)
             return
         }
-        importBatchFiles(files.media)
+        importBatchFiles(files.media, repeated: files.repeated)
         if !batchJobs.isEmpty { showBatchActivity() }
     }
 

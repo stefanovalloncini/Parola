@@ -801,6 +801,7 @@ final class ParolaAutomationServer {
         switch state {
         case .waiting: ("waiting", nil)
         case .running(let fraction): ("running", fraction)
+        case .checkingSignOffs(let fraction): ("checkingSignOffs", fraction)
         case .checkingLanguages(let fraction): ("checkingLanguages", fraction)
         case .failed: ("failed", nil)
         }
@@ -862,6 +863,7 @@ final class ParolaAutomationServer {
         switch stage {
         case .preparingAudio: return "preparingAudio"
         case .transcribing: return "transcribing"
+        case .checkingSignOffs: return "checkingSignOffs"
         case .checkingLanguages: return "checkingLanguages"
         case .detectingSpeakers: return "detectingSpeakers"
         }

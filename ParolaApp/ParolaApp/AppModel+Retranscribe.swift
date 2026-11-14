@@ -179,6 +179,11 @@ extension AppModel {
         )
     }
 
+    /// What a rerun's pane calls its run: the entry, where the audio file in its bundle is named "audio.wav".
+    var rerunEntryTitle: String? {
+        retranscribeRequest.flatMap { libraryEntry(id: $0.entryID)?.title }
+    }
+
     func confirmTranscribeAgain() {
         guard let ask = pendingRetranscribe else { return }
         pendingRetranscribe = nil
@@ -246,7 +251,9 @@ extension AppModel {
                 downloadProgress: makeDownloadProgressHandler(for: modelName),
                 partialHandler: makeFilePartialHandler(runToken: runToken),
                 progressHandler: makeFileProgressHandler(runToken: runToken),
-                stageHandler: makeFileStageHandler(fileURL: audioURL, runToken: runToken)
+                stageHandler: makeFileStageHandler(fileURL: audioURL, runToken: runToken),
+                preparingHandler: makeFilePreparingHandler(runToken: runToken),
+                workProfileHandler: makeFileWorkProfileHandler(runToken: runToken)
             )
             var processed = await postProcessDetached(result)
             if meeting { processed.sourceURL = audioURL }

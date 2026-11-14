@@ -1030,15 +1030,15 @@ struct AppModelBatchTests {
         await model.handleBatchEvent(.progress(jobID: id, fraction: 1))
         await model.handleBatchEvent(.stage(jobID: id, stage: .checkingLanguages))
         #expect(model.batchProgress.fraction(for: id) == 0)
-        #expect(model.batchProgress.box(for: id).checksLanguages)
+        #expect(model.batchProgress.box(for: id).check == .languages)
 
         await model.handleBatchEvent(.progress(jobID: id, fraction: 0.42))
         let box = model.batchProgress.box(for: id)
         let line = BatchJobStatus.text(
-            status: .transcribing, progress: box.fraction, error: nil, segmentCount: 0, checksLanguages: box.checksLanguages
+            status: .transcribing, progress: box.fraction, error: nil, segmentCount: 0, check: box.check
         )
         #expect(line.hasPrefix("Checking for other languages · ") && line.contains("42"))
-        #expect(BatchJobStatus.text(status: .transcribing, progress: 0, error: nil, segmentCount: 0, checksLanguages: true)
+        #expect(BatchJobStatus.text(status: .transcribing, progress: 0, error: nil, segmentCount: 0, check: .languages)
             == "Checking for other languages…")
     }
 
@@ -1066,6 +1066,28 @@ struct AppModelBatchTests {
         await model.handleBatchEvent(.stage(jobID: running, stage: .checkingLanguages))
         #expect(try await stages() == [.string("checkingLanguages"), .null])
         #expect(model.batchProgress.fraction(for: running) == 0)
+    }
+
+    @Test("a job decoding its closing lines again says so, and the language check after it starts from zero again")
+    func signOffCheckRestartsTheJobsBar() async {
+        let model = makeModel()
+        model.batchJobs = [Self.makeJob("a", status: .transcribing)]
+        let id = model.batchJobs[0].id
+
+        await model.handleBatchEvent(.progress(jobID: id, fraction: 1))
+        await model.handleBatchEvent(.stage(jobID: id, stage: .checkingSignOffs))
+        #expect(model.batchProgress.fraction(for: id) == 0)
+        #expect(model.batchProgress.box(for: id).check == .signOffs)
+
+        await model.handleBatchEvent(.progress(jobID: id, fraction: 0.5))
+        #expect(BatchJobStatus.text(status: .transcribing, progress: 0.5, error: nil, segmentCount: 0, check: .signOffs)
+            .hasPrefix("Checking the endings · "))
+        #expect(BatchJobStatus.text(status: .transcribing, progress: 0, error: nil, segmentCount: 0, check: .signOffs)
+            == "Checking the endings…")
+
+        await model.handleBatchEvent(.stage(jobID: id, stage: .checkingLanguages))
+        #expect(model.batchProgress.fraction(for: id) == 0)
+        #expect(model.batchProgress.box(for: id).check == .languages)
     }
 
     @Test("a progress tick leaves the job list and every other row's bar alone")

@@ -5,6 +5,8 @@ import ParolaCore
 enum LivePassState: Equatable, Sendable {
     case waiting
     case running(Double?)
+    /// After the decode: the windows its closing lines came from, decoded once more.
+    case checkingSignOffs(Double?)
     /// After the decode: Whisper hearing the take for turns in another language.
     case checkingLanguages(Double?)
     case failed
@@ -179,7 +181,7 @@ extension AppModel {
 
     /// The engine calls these in order, so a reading taken after the check began is the check's own.
     func makeLivePassHandlers(for entryID: LibraryEntry.ID, duration: TimeInterval?, run: Int) -> TranscribeHandlers {
-        let checking = OSAllocatedUnfairLock(initialState: false)
+        let checking = OSAllocatedUnfairLock<TranscribeStage?>(initialState: nil)
         return TranscribeHandlers(
             onProgress: { [weak self] seconds in
                 guard let duration, duration > 0 else { return }
@@ -187,15 +189,15 @@ extension AppModel {
                 Task { @MainActor in self?.noteLivePassProgress(min(1, seconds / duration), checking: inCheck, of: entryID, run: run) }
             },
             onStage: { [weak self] stage in
-                guard stage == .checkingLanguages else { return }
-                checking.withLock { $0 = true }
-                Task { @MainActor in self?.noteLivePassProgress(nil, checking: true, of: entryID, run: run) }
+                guard stage == .checkingSignOffs || stage == .checkingLanguages else { return }
+                checking.withLock { $0 = stage }
+                Task { @MainActor in self?.noteLivePassProgress(nil, checking: stage, of: entryID, run: run) }
             }
         )
     }
 
-    /// Each stage's fraction only climbs; the language check counts from zero again, under its own words.
-    private func noteLivePassProgress(_ fraction: Double?, checking: Bool, of entryID: LibraryEntry.ID, run: Int) {
+    /// Each stage's fraction only climbs; a check counts from zero again, under its own words.
+    private func noteLivePassProgress(_ fraction: Double?, checking: TranscribeStage?, of entryID: LibraryEntry.ID, run: Int) {
         guard livePassRun == run, let state = livePassStates[entryID] else { return }
         func climbed(_ shown: Double?) -> Double? {
             guard let fraction else { return shown }
@@ -203,9 +205,11 @@ extension AppModel {
         }
         let next: LivePassState
         switch (state, checking) {
-        case (.running(let shown), false): next = .running(climbed(shown))
-        case (.running, true): next = .checkingLanguages(fraction)
-        case (.checkingLanguages(let shown), true): next = .checkingLanguages(climbed(shown))
+        case (.running(let shown), nil): next = .running(climbed(shown))
+        case (.running, .checkingSignOffs): next = .checkingSignOffs(fraction)
+        case (.running, .checkingLanguages), (.checkingSignOffs, .checkingLanguages): next = .checkingLanguages(fraction)
+        case (.checkingSignOffs(let shown), .checkingSignOffs): next = .checkingSignOffs(climbed(shown))
+        case (.checkingLanguages(let shown), .checkingLanguages): next = .checkingLanguages(climbed(shown))
         default: return
         }
         if next != state { livePassStates[entryID] = next }
@@ -284,7 +288,9 @@ extension AppModel {
             options: meeting ? meetingOptions(options, stereo: url) : options,
             partialHandler: handlers.onPartial,
             progressHandler: handlers.onProgress,
-            stageHandler: handlers.onStage
+            stageHandler: handlers.onStage,
+            preparingHandler: handlers.onPreparing,
+            workProfileHandler: handlers.onWorkProfile
         )
         var processed = await postProcessDetached(result)
         if meeting { processed.sourceURL = url }

@@ -151,6 +151,34 @@ struct FileHandlerCoalescingTests {
         #expect(model.fileTranscribeFraction == 0.2)
     }
 
+    @Test("the endings' check counts from zero again, and the language check after it does too")
+    func signOffCheckRestartsTheFraction() async {
+        let model = makeModel()
+        model.mediaDurationSeconds = 100
+        let coalescer = model.makeFileProgressCoalescer(runToken: model.fileRunGeneration)
+
+        coalescer.send(100)
+        await settle({ coalescer.hopCount }, past: 0)
+        model.fileTranscribeStage = .checkingSignOffs
+        coalescer.send(30)
+        await settle({ coalescer.hopCount }, past: 1)
+        #expect(model.fileTranscribeFraction == 0.3)
+
+        model.fileTranscribeStage = .checkingLanguages
+        coalescer.send(10)
+        await settle({ coalescer.hopCount }, past: 2)
+        #expect(model.fileTranscribeFraction == 0.1)
+    }
+
+    @Test("the countdown reads the progress weighed by the voiced audio, until a check takes over")
+    func etaFractionWeighsByVoice() {
+        let profile = VoicedProfile(samples: [Float](repeating: 0, count: 16_000 * 50) + (0..<(16_000 * 50)).map { Float(sin(Double($0) * 0.05)) * 0.3 }, sampleRate: 16_000)
+        let weighed = AppModel.etaFraction(0.5, seconds: 50, profile: profile, stage: .transcribing)
+        #expect(weighed < 0.5)
+        #expect(AppModel.etaFraction(0.5, seconds: 50, profile: profile, stage: .checkingSignOffs) == 0.5)
+        #expect(AppModel.etaFraction(0.5, seconds: 50, profile: nil, stage: .transcribing) == 0.5)
+    }
+
     @Test("a burst from an abandoned run never reaches the pane")
     func staleRunBurstIsDropped() async {
         let model = makeModel()

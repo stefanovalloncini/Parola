@@ -4,12 +4,15 @@ import ParolaCore
 /// What a job says about itself: one line of status, wherever the job is rendered.
 enum BatchJobStatus {
     static func text(
-        status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, checksLanguages: Bool = false
+        status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, check: BatchJobCheck? = nil
     ) -> String {
         switch status {
         case .pending:
             return String(localized: "Queued")
-        case .transcribing where checksLanguages:
+        case .transcribing where check == .signOffs:
+            guard progress >= 0.01 else { return String(localized: "Checking the endings…") }
+            return String(localized: "Checking the endings · \(AppFormat.percent(progress))")
+        case .transcribing where check == .languages:
             guard progress >= 0.01 else { return String(localized: "Checking for other languages…") }
             return String(localized: "Checking for other languages · \(AppFormat.percent(progress))")
         case .transcribing:
@@ -299,7 +302,7 @@ private struct JobStatusText: View {
             progress: status == .transcribing ? progress.fraction : 0,
             error: error,
             segmentCount: segmentCount,
-            checksLanguages: progress.checksLanguages
+            check: progress.check
         )
         Text(verbatim: text)
             .font(DS.Font.secondary)

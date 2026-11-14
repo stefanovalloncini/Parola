@@ -9,7 +9,13 @@ final class BatchJobProgress {
     fileprivate(set) var fraction: Double = 0
     fileprivate(set) var stage: TranscribeStage?
 
-    var checksLanguages: Bool { stage == .checkingLanguages }
+    var check: BatchJobCheck? {
+        switch stage {
+        case .checkingSignOffs: .signOffs
+        case .checkingLanguages: .languages
+        default: nil
+        }
+    }
 }
 
 /// Per-job progress, kept out of `batchJobs` so a tick never touches the list the pages and menus read.
@@ -35,12 +41,12 @@ final class BatchProgressBoard {
         if fraction > box.fraction { box.fraction = fraction }
     }
 
-    /// The language check after the decode starts its own bar.
+    /// A check after the decode starts its own bar.
     func enter(_ stage: TranscribeStage, for id: BatchJob.ID) {
         let box = box(for: id)
         guard box.stage != stage else { return }
         box.stage = stage
-        if stage == .checkingLanguages { box.fraction = 0 }
+        if stage == .checkingLanguages || stage == .checkingSignOffs { box.fraction = 0 }
     }
 
     func stage(for id: BatchJob.ID) -> TranscribeStage? {
@@ -57,4 +63,10 @@ final class BatchProgressBoard {
         guard boxes.keys.contains(where: { !ids.contains($0) }) else { return }
         boxes = boxes.filter { ids.contains($0.key) }
     }
+}
+
+/// A pass after the decode with a bar of its own.
+enum BatchJobCheck: Sendable {
+    case signOffs
+    case languages
 }

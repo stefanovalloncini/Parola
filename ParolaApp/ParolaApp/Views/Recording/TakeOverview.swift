@@ -37,15 +37,17 @@ struct TakeOverview: View {
         }
     }
 
-    /// The label names what the value is: the run's progress while it reads the take, or checks it for other languages
-    /// after, the take's length before.
+    /// The label names what the value is: the run's progress while it reads the take, or checks it
+    /// after (the endings, the languages), the take's length before.
     nonisolated static func spoken(
         elapsed: Double, progress: Double?, stage: TranscribeStage? = nil, bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> (label: String, value: String) {
         if let progress {
-            let label = stage == .checkingLanguages
-                ? String(localized: "Checking for other languages", bundle: bundle)
-                : String(localized: "Transcription progress", bundle: bundle)
+            let label = switch stage {
+            case .checkingSignOffs: String(localized: "Checking the endings", bundle: bundle)
+            case .checkingLanguages: String(localized: "Checking for other languages", bundle: bundle)
+            default: String(localized: "Transcription progress", bundle: bundle)
+            }
             return (label, AppFormat.percent(progress, locale: locale))
         }
         return (String(localized: "Recording length", bundle: bundle), AppFormat.spokenDuration(seconds: Int(elapsed), locale: locale))

@@ -473,6 +473,7 @@ extension AppModel {
         batchReruns = [:]
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
+        batchRepeatsSkipped = 0
     }
 
     func cancelAllInFlightBatchJobs() {

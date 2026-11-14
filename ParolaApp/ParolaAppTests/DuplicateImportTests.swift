@@ -286,6 +286,25 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a file named twice in one batch is skipped and counted next to the library's, in its own words")
+        func batchCountsRepeatedFiles() async throws {
+            let model = makeModel()
+            model.duplicateImportPolicy = .openExisting
+            let known = try makeWAV("batch-repeat-known")
+            defer { try? FileManager.default.removeItem(at: known) }
+            _ = try await seedLibrary(model, with: known)
+
+            model.importBatchFiles([known], repeated: 1)
+            await model.awaitBatchImport()
+            #expect(model.batchDuplicateNotice == "1 already in your library · 1 duplicate skipped")
+
+            model.importBatchFiles([known], repeated: 3)
+            await model.awaitBatchImport()
+            #expect(model.batchDuplicateNotice == "1 already in your library · 3 duplicates skipped")
+            model.clearBatch()
+            #expect(model.batchDuplicateNotice == nil)
+        }
+
         @Test("with Open the one I have a batch skips the known file and counts it")
         func batchSkipsDuplicatesUnderOpenExisting() async throws {
             let model = makeModel()

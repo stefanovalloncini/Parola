@@ -6,6 +6,10 @@ struct TranscribingPane: View {
     var name: String?
     let partial: String
     let progress: Double?
+    /// `progress` weighed by the voiced audio left, for the countdown; the bar and the percent read `progress`.
+    var etaProgress: Double?
+    /// How far the engine has got preparing the audio, while the stage is `preparingAudio`.
+    var preparing: Double?
     var expectsPartials: Bool = true
     var stage: TranscribeStage?
 
@@ -72,11 +76,11 @@ struct TranscribingPane: View {
         .background(DS.Palette.page)
         .headerBandPage()
         .onChange(of: progress) { _, newValue in
-            updateETA(for: newValue)
+            updateETA(for: etaProgress ?? newValue)
             if isFinishing { withAnimation(.easeOut(duration: 0.25)) { isFinishing = false } }
         }
         .onChange(of: stage) { _, newValue in
-            guard newValue == .checkingLanguages else { return }
+            guard newValue == .checkingSignOffs || newValue == .checkingLanguages else { return }
             eta.reset()
             etaDeadline = nil
             isFinishing = false
@@ -105,13 +109,13 @@ struct TranscribingPane: View {
             withAnimation(.easeOut(duration: 0.4)) { bodyText = StreamingReveal.attributed(settled: window, fresh: "") }
         }
         .task(id: progress) {
-            guard let progress, progress >= Self.finishingProgressThreshold, !checksLanguages else { return }
+            guard let progress, progress >= Self.finishingProgressThreshold, !checks else { return }
             try? await Task.sleep(for: .seconds(Self.finishingStallSeconds))
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.3)) { isFinishing = true }
         }
         .onAppear {
-            updateETA(for: progress)
+            updateETA(for: etaProgress ?? progress)
             updateBodyText(for: partial)
         }
     }
@@ -136,12 +140,15 @@ struct TranscribingPane: View {
                         .axLeaf("Transcribing.Button.Cancel")
                 }
             }
-            DSProgressBar(value: isFinishing || detectsSpeakers ? nil : progress)
+            DSProgressBar(value: isFinishing || detectsSpeakers ? nil : progress ?? shownPreparing)
         }
     }
 
     private var detectsSpeakers: Bool { stage == .detectingSpeakers }
     private var checksLanguages: Bool { stage == .checkingLanguages }
+    private var checksSignOffs: Bool { stage == .checkingSignOffs }
+    private var checks: Bool { checksLanguages || checksSignOffs }
+    private var shownPreparing: Double? { stage == .preparingAudio ? preparing : nil }
 
     @ViewBuilder
     private var readout: some View {
@@ -153,7 +160,9 @@ struct TranscribingPane: View {
                 .transition(.opacity)
         } else if let progress {
             HStack(spacing: DS.Spacing.tight) {
-                if checksLanguages {
+                if checksSignOffs {
+                    Text("Checking the endings…")
+                } else if checksLanguages {
                     Text("Checking for other languages…")
                 }
                 Text(AppFormat.percent(progress))
@@ -169,6 +178,10 @@ struct TranscribingPane: View {
                     }
                 }
             }
+        } else if let shownPreparing {
+            Text(AppFormat.percent(shownPreparing))
+                .contentTransition(.numericText())
+                .animation(reduceMotion ? nil : DS.Motion.progress, value: shownPreparing)
         } else {
             TimelineView(.periodic(from: startDate, by: 1)) { context in
                 Text("\(ETACalculator.format(context.date.timeIntervalSince(startDate))) elapsed")

@@ -439,6 +439,8 @@ struct StageStateTests {
         #expect(StageFacts.transcribingLine(stage: .preparingAudio, progress: 0.1) == "Transcribing… · 10%")
         #expect(StageFacts.transcribingLine(stage: .checkingLanguages, progress: 0.42, remaining: 38)
             == "Checking for other languages… · 42% · 38 s left")
+        #expect(StageFacts.transcribingLine(stage: .checkingSignOffs, progress: 0.42) == "Checking the endings… · 42%")
+        #expect(StageFacts.transcribingLine(stage: .preparingAudio, progress: nil, preparing: 0.37) == "Preparing audio… · 37%")
     }
 
     @Test("the facts line says how long the run has left once it can tell")
@@ -787,6 +789,8 @@ struct StageStateTests {
             == "Preparazione di Whisper Turbo · 42%")
         #expect(StageFacts.transcribingLine(stage: .preparingAudio, progress: nil, bundle: it) == "Preparazione dell'audio…")
         #expect(StageFacts.transcribingLine(stage: .checkingLanguages, progress: 0.42, bundle: it) == "Cerco altre lingue… · 42%")
+        #expect(StageFacts.transcribingLine(stage: .checkingSignOffs, progress: 0.42, bundle: it) == "Controllo i finali… · 42%")
+        #expect(StageFacts.transcribingLine(stage: .preparingAudio, progress: nil, preparing: 0.37, bundle: it) == "Preparazione dell'audio… · 37%")
         #expect(TakeSavedToast.message(title: "Sync", category: .meeting, bundle: it) == "“Sync” salvata in Riunioni")
         #expect(TakeSavedToast.message(title: "Sync", category: .transcription, bundle: it) == "“Sync” salvata in Trascrizioni")
         #expect(String(localized: "PAUSED", bundle: it) == "IN PAUSA")

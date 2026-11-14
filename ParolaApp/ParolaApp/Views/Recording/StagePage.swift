@@ -360,15 +360,20 @@ struct StageFacts: View {
         isStreaming ? String(localized: "Live transcript", bundle: bundle) : nil
     }
 
-    /// "Transcribing… · 42% · 12 min left" as the run reads the take; "Preparing audio…" while the engine has nothing to count yet, "Checking for other languages… · 42%" as it hears the take for turns in another language, "Detecting speakers…" after it.
+    /// "Transcribing… · 42% · 12 min left" as the run reads the take; "Preparing audio…" while the engine has nothing to count yet, "Checking for other languages… · 42%" as it hears the take for turns in another language, "Checking the endings… · 42%" as it decodes the windows its closing lines came from once more, "Detecting speakers…" after it.
     nonisolated static func transcribingLine(
-        stage: TranscribeStage?, progress: Double?, remaining: TimeInterval? = nil, bundle: Bundle = .main
+        stage: TranscribeStage?, progress: Double?, remaining: TimeInterval? = nil, preparing: Double? = nil, bundle: Bundle = .main
     ) -> String {
         if stage == .detectingSpeakers { return String(localized: "Detecting speakers…", bundle: bundle) }
-        if progress == nil, stage == .preparingAudio { return String(localized: "Preparing audio…", bundle: bundle) }
-        var line = stage == .checkingLanguages
-            ? String(localized: "Checking for other languages…", bundle: bundle)
-            : String(localized: "Transcribing…", bundle: bundle)
+        if progress == nil, stage == .preparingAudio {
+            guard let preparing else { return String(localized: "Preparing audio…", bundle: bundle) }
+            return String(localized: "Preparing audio… · \(AppFormat.percent(preparing))", bundle: bundle)
+        }
+        var line = switch stage {
+        case .checkingSignOffs: String(localized: "Checking the endings…", bundle: bundle)
+        case .checkingLanguages: String(localized: "Checking for other languages…", bundle: bundle)
+        default: String(localized: "Transcribing…", bundle: bundle)
+        }
         guard let progress else { return line }
         line += " · " + AppFormat.percent(progress)
         if let words = LibraryRowFormat.duration(remaining, bundle: bundle) {
@@ -514,18 +519,20 @@ struct StageTranscribingStatus: View {
                 finish = nil
                 return
             }
-            eta.observe(progress: value)
+            eta.observe(progress: model.takeEtaFraction ?? value)
             finish = eta.projectedFinish()
         }
         .onChange(of: model.takeTranscribeStage) { _, stage in
-            guard stage == .checkingLanguages else { return }
+            guard stage == .checkingSignOffs || stage == .checkingLanguages else { return }
             eta.reset()
             finish = nil
         }
     }
 
     private func line(remaining: TimeInterval?) -> some View {
-        Text(verbatim: StageFacts.transcribingLine(stage: model.takeTranscribeStage, progress: progress, remaining: remaining))
+        Text(verbatim: StageFacts.transcribingLine(
+            stage: model.takeTranscribeStage, progress: progress, remaining: remaining, preparing: model.takePreparingFraction
+        ))
             .monospacedDigit()
     }
 }

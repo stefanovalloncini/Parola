@@ -75,6 +75,8 @@ enum DroppedFiles {
         var projects: [URL] = []
         var links: [URL] = []
         var refused: [Refusal] = []
+        /// Links and files handed over more than once, which count once above.
+        var repeated = 0
 
         var isEmpty: Bool {
             media.isEmpty && subtitles.isEmpty && projects.isEmpty && links.isEmpty
@@ -130,15 +132,17 @@ enum DroppedFiles {
         var ffmpegFound: Bool?
         for url in urls {
             guard url.isFileURL else {
-                if url.isYtDlpSupported || url.isDirectMediaLink, seen.insert(url.absoluteString).inserted {
-                    result.links.append(url)
-                }
+                guard url.isYtDlpSupported || url.isDirectMediaLink else { continue }
+                if seen.insert(url.absoluteString).inserted { result.links.append(url) } else { result.repeated += 1 }
                 continue
             }
             let found = expand(url, folders: folders)
             if found.isEmpty { result.refused.append(Refusal(url: url, reason: .emptyFolder)) }
             for file in found {
-                guard seen.insert(file.standardizedFileURL.path).inserted else { continue }
+                guard seen.insert(file.standardizedFileURL.path).inserted else {
+                    result.repeated += 1
+                    continue
+                }
                 switch role(of: file) {
                 case .media where MediaConversion.needsConversion(file):
                     let found = ffmpegFound ?? hasFFmpeg()

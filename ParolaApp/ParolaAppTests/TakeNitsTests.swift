@@ -112,6 +112,8 @@ struct StageSpokenNamesTests {
         let checking = TakeOverview.spoken(elapsed: 754, progress: 0.12, stage: .checkingLanguages, locale: english)
         #expect(checking.label == "Checking for other languages")
         #expect(checking.value == AppFormat.percent(0.12, locale: english))
+        let endings = TakeOverview.spoken(elapsed: 754, progress: 0.12, stage: .checkingSignOffs, locale: english)
+        #expect(endings.label == "Checking the endings")
         let before = TakeOverview.spoken(elapsed: 754, progress: nil, locale: english)
         #expect(before.label == "Recording length")
         #expect(before.value == "12 minutes, 34 seconds")

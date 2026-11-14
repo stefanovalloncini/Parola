@@ -230,6 +230,8 @@ final class AppModel {
     var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
     /// How many files the last batch import dropped because the library already had them.
     var batchDuplicatesSkipped: Int = 0
+    /// Files named twice in one drop or one batch call, which the queue holds once.
+    var batchRepeatsSkipped: Int = 0
     /// Dropped files still being hashed against the library before they join the batch.
     var batchFilesBeingChecked: Int = 0
     @ObservationIgnored var duplicateCheckTask: Task<Void, Never>? {
@@ -479,7 +481,14 @@ final class AppModel {
         didSet { refreshStageHoldsTake() }
     }
     private(set) var takePartialText: String = ""
-    private(set) var takeTranscribeStage: TranscribeStage?
+    private(set) var takeTranscribeStage: TranscribeStage? {
+        didSet { if takeTranscribeStage == nil { takePreparingFraction = nil } }
+    }
+    /// How far the engine has got preparing a take's audio; only meaningful while the stage is `preparingAudio`.
+    private(set) var takePreparingFraction: Double?
+    /// The take's progress weighed by the voiced audio left, which the countdown reads; the bar shows the plain one.
+    private(set) var takeEtaFraction: Double?
+    @ObservationIgnored private var takeWorkProfile: VoicedProfile?
     /// A link run's video title with the file it was downloaded to, so the pane never names the working file.
     var linkRunTitle: LinkRunTitle?
 
@@ -488,8 +497,21 @@ final class AppModel {
         let title: String
     }
     /// 0–1 fraction of the media transcribed so far, or nil while indeterminate (duration unknown, or the engine reports no progress).
-    var fileTranscribeFraction: Double?
-    var fileTranscribeStage: TranscribeStage?
+    var fileTranscribeFraction: Double? {
+        didSet { if fileTranscribeFraction == nil { fileEtaFraction = nil } }
+    }
+    var fileTranscribeStage: TranscribeStage? {
+        didSet {
+            guard fileTranscribeStage == nil else { return }
+            filePreparingFraction = nil
+            fileWorkProfile = nil
+        }
+    }
+    /// How far the engine has got preparing the audio; only meaningful while the stage is `preparingAudio`.
+    var filePreparingFraction: Double?
+    /// `fileTranscribeFraction` weighed by the voiced audio left, which the countdown reads; the bar shows the plain one.
+    var fileEtaFraction: Double?
+    @ObservationIgnored var fileWorkProfile: VoicedProfile?
     var useStreaming: Bool = SettingKey.useStreaming.defaultBool { didSet { defaults.set(useStreaming, for: .useStreaming); if !isReloadingSettings { applyDictationModelChange() } } }
     var wordTimestamps: Bool = SettingKey.wordTimestamps.defaultBool { didSet { defaults.set(wordTimestamps, for: .wordTimestamps) } }
     var readAloudRate: Double = SettingKey.readAloudRate.defaultDouble {
@@ -3358,11 +3380,11 @@ final class AppModel {
             return
         }
         if batchIsRunning {
-            importBatchFiles(files.media)
+            importBatchFiles(files.media, repeated: files.repeated)
         } else if parkBehindRun(files.media) {
             return
         } else if files.media.count > 1, features.isEnabled(.batch) {
-            importBatchFiles(files.media)
+            importBatchFiles(files.media, repeated: files.repeated)
         } else {
             showRunPage()
             transcribe(fileURL: files.media[0], translateOverride: translateOverride)
@@ -3556,7 +3578,9 @@ final class AppModel {
                     downloadProgress: makeDownloadProgressHandler(for: selectedModel),
                     partialHandler: makeFilePartialHandler(runToken: runToken),
                     progressHandler: makeFileProgressHandler(runToken: runToken),
-                    stageHandler: makeFileStageHandler(fileURL: fileURL, runToken: runToken)
+                    stageHandler: makeFileStageHandler(fileURL: fileURL, runToken: runToken),
+                    preparingHandler: makeFilePreparingHandler(runToken: runToken),
+                    workProfileHandler: makeFileWorkProfileHandler(runToken: runToken)
                 )
                 try Task.checkCancellation()
                 var processed = await postProcessDetached(result)
@@ -3742,13 +3766,16 @@ final class AppModel {
         keepCovered(covered, take: nil)
     }
 
+    /// The live text lays out up to 2000 characters each time it changes, so it changes a few times a second at most.
+    nonisolated static let partialTextInterval: Duration = .milliseconds(400)
+
     func makeFilePartialHandler(runToken: Int) -> @Sendable (String) -> Void {
         let coalescer = makeFilePartialCoalescer(runToken: runToken)
         return { coalescer.send($0) }
     }
 
     func makeFilePartialCoalescer(runToken: Int) -> MainActorCoalescer<String> {
-        MainActorCoalescer { [weak self] text in
+        MainActorCoalescer(minimumInterval: Self.partialTextInterval) { [weak self] text in
             guard let self, self.fileRunGeneration == runToken, self.filePartialText != text else { return }
             self.filePartialText = text
         }
@@ -3806,13 +3833,13 @@ final class AppModel {
     @MainActor private final class ProgressThrottle {
         var lastPercent = -1
         var lastFraction: Double = 0
-        var checking = false
+        var checking: TranscribeStage?
 
         /// The fraction to show for `seconds` of `duration`, never lower than the last; nil while it rounds to the percent already shown.
-        /// The language check counts from zero again.
+        /// Each check counts from zero again.
         func advance(to seconds: Double, of duration: Double, during stage: TranscribeStage?) -> Double? {
-            if stage == .checkingLanguages, !checking {
-                checking = true
+            if let stage, stage == .checkingSignOffs || stage == .checkingLanguages, stage != checking {
+                checking = stage
                 lastPercent = -1
                 lastFraction = 0
             }
@@ -3837,6 +3864,30 @@ final class AppModel {
             guard let self, self.fileRunGeneration == runToken, let duration = self.mediaDurationSeconds,
                   let fraction = throttle.advance(to: seconds, of: duration, during: self.fileTranscribeStage) else { return }
             self.fileTranscribeFraction = fraction
+            self.fileEtaFraction = Self.etaFraction(fraction, seconds: seconds, profile: self.fileWorkProfile, stage: self.fileTranscribeStage)
+        }
+    }
+
+    /// The decode weighs by voiced audio; a check after it covers its own windows, which the profile doesn't describe.
+    nonisolated static func etaFraction(_ fraction: Double, seconds: Double, profile: VoicedProfile?, stage: TranscribeStage?) -> Double {
+        guard let profile, stage != .checkingSignOffs, stage != .checkingLanguages else { return fraction }
+        return profile.fraction(atSeconds: seconds)
+    }
+
+    func makeFilePreparingHandler(runToken: Int) -> @Sendable (Double) -> Void {
+        let coalescer = MainActorCoalescer<Double> { [weak self] fraction in
+            guard let self, self.fileRunGeneration == runToken, self.filePreparingFraction != fraction else { return }
+            self.filePreparingFraction = fraction
+        }
+        return { coalescer.send($0) }
+    }
+
+    func makeFileWorkProfileHandler(runToken: Int) -> @Sendable (VoicedProfile) -> Void {
+        { [weak self] profile in
+            Task { @MainActor in
+                guard let self, self.fileRunGeneration == runToken else { return }
+                self.fileWorkProfile = profile
+            }
         }
     }
 
@@ -6109,16 +6160,29 @@ final class AppModel {
         takeTranscription = nil
         if !takePartialText.isEmpty { takePartialText = "" }
         if takeTranscribeStage != nil { takeTranscribeStage = nil }
+        takeEtaFraction = nil
+        takeWorkProfile = nil
     }
 
     /// What a take's run reports, stamped with the run, so one that was stopped or replaced changes nothing.
     func makeTakeHandlers(run: Int, takeID: Int) -> TranscribeHandlers {
         let partials = makeTakePartialCoalescer(run: run)
         let progress = makeTakeProgressCoalescer(run: run, takeID: takeID)
+        let preparing = MainActorCoalescer<Double> { [weak self] fraction in
+            guard let self, self.takeTranscription?.run == run, self.takePreparingFraction != fraction else { return }
+            self.takePreparingFraction = fraction
+        }
         return TranscribeHandlers(
             onPartial: { partials.send($0) },
             onProgress: { progress.send($0) },
-            onStage: makeTakeStageHandler(run: run)
+            onStage: makeTakeStageHandler(run: run),
+            onPreparing: { preparing.send($0) },
+            onWorkProfile: { [weak self] profile in
+                Task { @MainActor in
+                    guard let self, self.takeTranscription?.run == run else { return }
+                    self.takeWorkProfile = profile
+                }
+            }
         )
     }
 
@@ -6137,6 +6201,7 @@ final class AppModel {
                   let length = session.endedElapsed,
                   let fraction = throttle.advance(to: seconds, of: length, during: self.takeTranscribeStage) else { return }
             self.updateSession(of: takeID) { $0.transcribing(progress: fraction) }
+            self.takeEtaFraction = Self.etaFraction(fraction, seconds: seconds, profile: self.takeWorkProfile, stage: self.takeTranscribeStage)
         }
     }
 

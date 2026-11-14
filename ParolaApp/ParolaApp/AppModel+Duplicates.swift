@@ -98,9 +98,10 @@ extension AppModel {
 
     /// Batch imports never prompt. Unless the policy is Transcribe it again, files the library
     /// already holds are dropped and counted, and the queue says how many.
-    func importBatchFiles(_ urls: [URL], showsActivity: Bool = true) {
+    func importBatchFiles(_ urls: [URL], repeated: Int = 0, showsActivity: Bool = true) {
         guard !urls.isEmpty else { return }
         batchDuplicatesSkipped = 0
+        batchRepeatsSkipped = repeated
         // Chained, not concurrent: two drops racing would interleave their jobs and leave the
         // notice reading whichever hash finished last.
         let previous = batchImportTask
@@ -159,10 +160,17 @@ extension AppModel {
     }
 
     var batchDuplicateNotice: String? {
-        switch batchDuplicatesSkipped {
-        case ..<1: return nil
-        case 1: return String(localized: "1 already in your library")
-        default: return String(localized: "\(batchDuplicatesSkipped) already in your library")
+        let inLibrary: String? = switch batchDuplicatesSkipped {
+        case ..<1: nil
+        case 1: String(localized: "1 already in your library")
+        default: String(localized: "\(batchDuplicatesSkipped) already in your library")
         }
+        let twice: String? = switch batchRepeatsSkipped {
+        case ..<1: nil
+        case 1: String(localized: "1 duplicate skipped")
+        default: String(localized: "\(batchRepeatsSkipped) duplicates skipped")
+        }
+        let parts = [inLibrary, twice].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

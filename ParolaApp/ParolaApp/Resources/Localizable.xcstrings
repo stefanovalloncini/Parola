@@ -30635,6 +30635,83 @@
           }
         }
       }
+    },
+    "Checking the endings…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo i finali…"
+          }
+        }
+      }
+    },
+    "Checking the endings… · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo i finali… · %@"
+          }
+        }
+      }
+    },
+    "Checking the endings · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo i finali · %@"
+          }
+        }
+      }
+    },
+    "Checking the endings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo i finali"
+          }
+        }
+      }
+    },
+    "Preparing audio… · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparazione dell'audio… · %@"
+          }
+        }
+      }
+    },
+    "1 duplicate skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 duplicato saltato"
+          }
+        }
+      }
+    },
+    "%lld duplicates skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld duplicati saltati"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

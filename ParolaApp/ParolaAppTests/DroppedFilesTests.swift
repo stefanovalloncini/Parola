@@ -166,6 +166,7 @@ struct DroppedFilesTests {
         let url = URL(fileURLWithPath: "/tmp/one.wav")
         let files = DroppedFiles.classify([url, URL(fileURLWithPath: "/tmp/./one.wav")])
         #expect(files.media.count == 1)
+        #expect(files.repeated == 1)
     }
 
     @Test("media alongside subtitles reads as mixed")

@@ -174,11 +174,20 @@ extension TranscriberMockSuites {
             await settle()
             #expect(model.livePassStates[id] == .running(0.5))
 
+            handlers.onStage?(.checkingSignOffs)
+            handlers.onProgress?(20)
+            await settle()
+            #expect(model.livePassStates[id] == .checkingSignOffs(0.2))
+
             handlers.onStage?(.checkingLanguages)
             handlers.onProgress?(10)
             handlers.onProgress?(5)
             await settle()
             #expect(model.livePassStates[id] == .checkingLanguages(0.1))
+
+            #expect(LivePassLine.text(for: .checkingSignOffs(0.42)) == "Checking the endings… · 42%")
+            #expect(LivePassLine.text(for: .checkingSignOffs(nil)) == "Checking the endings…")
+            #expect(ParolaAutomationServer.livePassReading(.checkingSignOffs(0.42)) == ("checkingSignOffs", 0.42))
 
             #expect(LivePassLine.text(for: .checkingLanguages(0.42)) == "Checking for other languages… · 42%")
             #expect(LivePassLine.text(for: .checkingLanguages(nil)) == "Checking for other languages…")

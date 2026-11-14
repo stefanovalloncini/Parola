@@ -323,6 +323,7 @@ extension ParolaAutomationServer {
                         "durationSeconds": pending?.durationSeconds.map { .double($0) } ?? .null,
                         "file": pending.map { .string($0.fileURL.path) } ?? .null,
                         "batchDuplicatesSkipped": .int(ctx.model.batchDuplicatesSkipped),
+                        "batchRepeatsSkipped": .int(ctx.model.batchRepeatsSkipped),
                         "batchNotice": ctx.model.batchDuplicateNotice.map { .string($0) } ?? .null,
                     ])
                 }

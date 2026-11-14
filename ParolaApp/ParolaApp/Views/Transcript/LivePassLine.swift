@@ -18,7 +18,7 @@ struct LivePassLine: View {
                     Button("Transcribe Again") { model.transcribeAgainFromPassLine() }
                         .buttonStyle(.link)
                         .font(DS.Font.secondary)
-                case .waiting, .running, .checkingLanguages:
+                case .waiting, .running, .checkingSignOffs, .checkingLanguages:
                     Button("Stop") { model.dropLivePass(for: entryID) }
                         .buttonStyle(.link)
                         .font(DS.Font.secondary)
@@ -36,6 +36,10 @@ struct LivePassLine: View {
         case .running(let fraction):
             let progress = fraction.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "…"
             return String(localized: "Full transcription in progress · \(progress)", bundle: bundle)
+        case .checkingSignOffs(let fraction):
+            guard let fraction else { return String(localized: "Checking the endings…", bundle: bundle) }
+            let progress = fraction.formatted(.percent.precision(.fractionLength(0)))
+            return String(localized: "Checking the endings… · \(progress)", bundle: bundle)
         case .checkingLanguages(let fraction):
             guard let fraction else { return String(localized: "Checking for other languages…", bundle: bundle) }
             let progress = fraction.formatted(.percent.precision(.fractionLength(0)))

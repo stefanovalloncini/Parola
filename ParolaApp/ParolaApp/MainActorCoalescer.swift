@@ -7,12 +7,16 @@ final class MainActorCoalescer<Value: Sendable>: Sendable {
         var pending: Value?
         var hopScheduled = false
         var hops = 0
+        var lastDelivery: ContinuousClock.Instant?
     }
 
     private let slot = OSAllocatedUnfairLock(initialState: Slot())
     private let deliver: @MainActor @Sendable (Value) -> Void
+    private let minimumInterval: Duration
 
-    init(deliver: @escaping @MainActor @Sendable (Value) -> Void) {
+    /// `minimumInterval` spaces deliveries apart; the newest value still lands, after the gap.
+    init(minimumInterval: Duration = .zero, deliver: @escaping @MainActor @Sendable (Value) -> Void) {
+        self.minimumInterval = minimumInterval
         self.deliver = deliver
     }
 
@@ -26,11 +30,21 @@ final class MainActorCoalescer<Value: Sendable>: Sendable {
             return true
         }
         guard schedule else { return }
-        Task { @MainActor in self.drain() }
+        Task { @MainActor in
+            if let wait = self.waitBeforeDelivery() { try? await Task.sleep(for: wait) }
+            self.drain()
+        }
+    }
+
+    private func waitBeforeDelivery() -> Duration? {
+        guard minimumInterval > .zero, let last = slot.withLock({ $0.lastDelivery }) else { return nil }
+        let remaining = minimumInterval - last.duration(to: .now)
+        return remaining > .zero ? remaining : nil
     }
 
     @MainActor private func drain() {
         let value = slot.withLock { state -> Value? in
+            state.lastDelivery = .now
             state.hops += 1
             state.hopScheduled = false
             let pending = state.pending

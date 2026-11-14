@@ -261,9 +261,11 @@ private struct LiveTranscribingPane: View {
     var body: some View {
         TranscribingPane(
             file: file,
-            name: model.linkRunTitle.flatMap { $0.file == file ? $0.title : nil },
+            name: model.linkRunTitle.flatMap { $0.file == file ? $0.title : nil } ?? model.rerunEntryTitle,
             partial: model.filePartialText,
             progress: model.fileTranscribeFraction,
+            etaProgress: model.fileEtaFraction,
+            preparing: model.filePreparingFraction,
             expectsPartials: model.activeEngineStreamsPartials,
             stage: model.fileTranscribeStage
         )
