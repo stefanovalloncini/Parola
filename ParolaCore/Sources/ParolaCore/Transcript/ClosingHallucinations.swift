@@ -25,8 +25,9 @@ enum ClosingHallucinations {
     }
 
     /// Walks back from the end and stops at the first line that looks spoken, so nothing before the closing stretch is touched.
+    /// A recording with no sound at all has no floor, and only the lines that claim no time or the padding are told apart.
     static func dropped(from segments: [TranscriptSegment], probe: SegmentEnergyProbe, duration: Double?) -> [TranscriptSegment] {
-        guard let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies()) else { return segments }
+        let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies())
         var closing: Set<Int> = []
         for index in chronologicalOrder(segments).reversed() {
             guard isInventedClosing(segments[index], probe: probe, floor: floor, duration: duration) else { break }
@@ -50,8 +51,8 @@ enum ClosingHallucinations {
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
     /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`).
     static func droppedStockLines(from segments: [TranscriptSegment], probe: SegmentEnergyProbe) -> [TranscriptSegment] {
-        guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }),
-              let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies()) else { return segments }
+        guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }) else { return segments }
+        let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies())
         let order = chronologicalOrder(segments)
         var stock: Set<Int> = []
         for (position, index) in order.enumerated() {
@@ -61,6 +62,7 @@ enum ClosingHallucinations {
                 stock.insert(index)
                 continue
             }
+            guard let floor else { continue }
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
             if let next, abs(next.start - segment.end) <= continuationTolerance { continue }
             let end = min(PaddedSegmentSpan.clamped(segment).end, next?.start ?? .infinity)
@@ -75,7 +77,7 @@ enum ClosingHallucinations {
 
     /// A short phrase claiming everything left of the recording comes from a decode that never found a word to time.
     private static func isInventedClosing(
-        _ segment: TranscriptSegment, probe: SegmentEnergyProbe, floor: Double, duration: Double?
+        _ segment: TranscriptSegment, probe: SegmentEnergyProbe, floor: Double?, duration: Double?
     ) -> Bool {
         if segment.end <= segment.start { return true }
         if let duration, segment.end >= duration - endTolerance,
@@ -83,7 +85,7 @@ enum ClosingHallucinations {
            PaddedSegmentSpan.isPadding(segment.text) {
             return true
         }
-        guard let energy = probe.energy(from: segment.start, to: segment.end) else { return false }
+        guard let floor, let energy = probe.energy(from: segment.start, to: segment.end) else { return false }
         if energy < floor * silentShareOfFloor { return true }
         return isStockLine(segment) && probe.hasVoice(from: segment.start, to: segment.end) == false
     }

@@ -1,5 +1,7 @@
+import Clocks
 import Foundation
 import Testing
+import ParolaTestSupport
 
 @testable import ParolaCore
 
@@ -89,6 +91,18 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: Room(levels: [])).map(\.id) == [0, 2, 3, 4])
     }
 
+    private struct NoSound: SegmentEnergyProbe {
+        func windowEnergies() -> [Double] { [0, 0, 0, 0] }
+        func energy(from start: Double, to end: Double) -> Double? { 0 }
+    }
+
+    @Test("over a recording with no sound at all, a sign-off with no duration goes, as it does anywhere else")
+    func dropsTimelessSignOffsOverDigitalSilence() {
+        let segments = [TranscriptSegment(id: 0, start: 90, end: 90, text: "Thank you.")]
+        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: NoSound()).isEmpty)
+        #expect(ClosingHallucinations.dropped(from: segments, probe: NoSound(), duration: 120).isEmpty)
+    }
+
     @Test("a closing line someone said is kept")
     func keepsARealClosingLine() {
         let spoken = speech + [TranscriptSegment(id: 2, start: 11, end: 12.5, text: "Grazie a tutti.")]
@@ -118,5 +132,59 @@ struct ClosingHallucinationsTests {
         ]
         #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 0..<6)).map(\.id) == [0, 2])
         #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 6..<8)).map(\.id) == [0, 1, 2])
+    }
+}
+
+@Suite("A silent file's made-up sign-off")
+struct SilentFileSignOffTests {
+    private static func session(in dir: URL) async throws -> TranscriptionSession {
+        let response = MockTranscriberResponse(
+            segments: [TranscriptSegmentSeed(start: 90, end: 90, text: "Thank you.")], language: "en", modelName: "mock"
+        )
+        let registry = EngineRegistry()
+        await registry.register(engineID: .whisperKit, capabilities: .whisperKitDefaults) { _ in
+            MockTranscriber.make(response: response, clock: ImmediateClock())
+        }
+        let store = ModelStore(modelsDirectory: dir)
+        try store.seedInstalledModel("openai_whisper-tiny")
+        return TranscriptionSession(modelStore: store, registry: registry)
+    }
+
+    /// Two minutes of zeros: a file with no sound has no silence floor to measure a line against.
+    private static func digitalSilence(in dir: URL) throws -> URL {
+        try TestAudio.write(channels: [[Float](repeating: 0, count: 120 * 16_000)], sampleRate: 16_000, to: dir.appendingPathComponent("silence.wav"))
+    }
+
+    @Test("transcribed on its own, a file of digital silence comes back with no lines")
+    func singleFile() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-silent-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let session = try await Self.session(in: dir)
+
+        let transcript = try await session.transcribe(
+            source: FileAudioSource(url: try Self.digitalSilence(in: dir)), options: TranscriptionOptions(model: "openai_whisper-tiny")
+        )
+        await session.unloadModel()
+
+        #expect(transcript.segments.isEmpty)
+    }
+
+    @Test("in a batch, a file of digital silence comes back with no lines")
+    func inABatch() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-silent-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let session = try await Self.session(in: dir)
+        let queue = BatchQueue(session: session)
+
+        var landed: [Transcript] = []
+        for await event in await queue.process(jobs: [BatchJob(url: try Self.digitalSilence(in: dir))], options: TranscriptionOptions(model: "openai_whisper-tiny")) {
+            if case .completed(_, let transcript) = event { landed.append(transcript) }
+        }
+        await session.unloadModel()
+
+        #expect(landed.count == 1)
+        #expect(landed.first?.segments.isEmpty == true)
     }
 }
