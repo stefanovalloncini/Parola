@@ -210,17 +210,24 @@ struct SpeakerEcho: Equatable {
 
     /// The side rule where the mic echoes the Mac side: the windows of `span` that beat the echo of their loudest source by
     /// `ownMargin`, and the Mac side itself by `SpeakerSideAttribution.dominance`, hold `ownShare` of the mic's energy and
-    /// reach the floor over the span. A window with no Mac side to echo is yours whenever it holds anything.
+    /// reach the floor over the span. A window with no Mac side to echo is yours whenever it holds anything. A span whose
+    /// mic as a whole beats the echo its own Mac side predicts by the same margins is yours too, as when you talk over the
+    /// call: on the lecture its echo lines came out at most 8.4 dB over theirs.
     func holdsYou(_ span: Range<Int>, mic: [Double], mac: [Double]) -> Bool {
         guard !span.isEmpty else { return false }
         let margin = max(pow(10, Self.ownMargin / 10) * gain, pow(10, SpeakerSideAttribution.dominance / 10))
+        let count = Double(span.count)
         var own = 0.0
         var heard = 0.0
+        var echoed = 0.0
         for window in span {
             heard += mic[window]
             if mic[window] >= margin * loudestSource(of: window, in: mac) { own += mic[window] }
+            if mac.indices.contains(window - lag) { echoed += mac[window - lag] }
         }
-        return own >= Self.ownShare * heard && SpeakerSideAttribution.decibels(own / Double(span.count)) >= SpeakerSideAttribution.floor
+        let floor = SpeakerSideAttribution.floor
+        if heard >= margin * echoed, SpeakerSideAttribution.decibels(heard / count) >= floor { return true }
+        return own >= Self.ownShare * heard && SpeakerSideAttribution.decibels(own / count) >= floor
     }
 
     /// The loudest of the Mac-side windows a lag before `window` and on either side of it, as the lag falls between windows.

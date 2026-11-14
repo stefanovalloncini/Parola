@@ -101,10 +101,10 @@ struct SpeakerEchoTests {
         #expect(labelled.map(\.speaker) == ["Speaker 1", "Me"])
     }
 
-    @Test("your voice well over the other side and its echo is still you")
+    @Test("your voice over the other side and its echo is still you")
     func doubleTalk() throws {
         let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 9)
-        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 1, seed: 10) + silence(seconds: 4)
+        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.4, seed: 10) + silence(seconds: 4)
         let mic = adding(echo(of: remote, delay: 0.12, decibels: 0), mine, roomNoise(count: remote.count, seed: 11))
 
         let labelled = try withTake(mac: remote, mic: mic) { stereo in
@@ -140,6 +140,21 @@ struct SpeakerEchoTests {
 
         #expect(labelled.map(\.speaker) == Array(repeating: "Speaker 1", count: spans.count))
         #expect(segments(spans).map { live.firstLabel(for: $0) } == Array(repeating: "Speaker 1", count: spans.count))
+    }
+
+    @Test("you breaking in 11 dB over the echo are you; 7 dB over it, as an echo line runs, you can't be told from it")
+    func quietDoubleTalk() throws {
+        let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 49)
+        let echoed = echo(of: remote, delay: 0.06, decibels: 6)
+        let spans = segments([(0, 10), (10, 20), (20, 30), (30, 36), (36, 40)])
+        func labels(mine decibels: Float) throws -> [String?] {
+            let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.2 * pow(10, decibels / 20), seed: 50) + silence(seconds: 4)
+            let mic = adding(echoed, mine, roomNoise(count: remote.count, seed: 51))
+            return try withTake(mac: remote, mic: mic) { try SpeakerSideAttribution.label(segments: spans, stereo: $0, meLabel: "Me") }.map(\.speaker)
+        }
+
+        #expect(try labels(mine: 11) == ["Speaker 1", "Speaker 1", "Speaker 1", "Me", "Speaker 1"])
+        #expect(try labels(mine: 7) == Array(repeating: "Speaker 1", count: 5))
     }
 
     @Test("you answering as the other side stops, its echo's tail at the start of your line, are you")
@@ -278,10 +293,10 @@ struct MicGateTests {
         #expect(gains.min() ?? 0 >= MicGate.ducked - 0.0001)
     }
 
-    @Test("with the echo 10 dB over the call, your voice well over it is still you and mostly up in the mix, and the echo around it is down")
+    @Test("with the echo 10 dB over the call, your voice over it is still you and mostly up in the mix, and the echo around it is down")
     func loudEcho() throws {
-        let remote = voice(seconds: 40, hz: 220, amplitude: 0.1, seed: 36)
-        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 2, seed: 37) + silence(seconds: 4)
+        let remote = voice(seconds: 40, hz: 220, amplitude: 0.07, seed: 36)
+        let mine = silence(seconds: 30) + voice(seconds: 6, hz: 330, amplitude: 0.75, seed: 37) + silence(seconds: 4)
         let mic = adding(echo(of: remote, delay: 0.12, decibels: 10), mine, roomNoise(count: remote.count, seed: 38))
 
         let folded = try fold(mac: remote, mic: mic)
