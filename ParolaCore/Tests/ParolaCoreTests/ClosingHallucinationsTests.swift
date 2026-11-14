@@ -143,11 +143,17 @@ struct ClosingHallucinationsTests {
         func energy(from start: Double, to end: Double) -> Double? { 0 }
     }
 
-    @Test("over a recording with no sound at all, a sign-off with no duration goes, as it does anywhere else")
-    func dropsTimelessSignOffsOverDigitalSilence() {
-        let segments = [TranscriptSegment(id: 0, start: 90, end: 90, text: "Thank you.")]
-        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: NoSound()).isEmpty)
-        #expect(ClosingHallucinations.dropped(from: segments, probe: NoSound(), duration: 120).isEmpty)
+    @Test("over a recording with no sound at all, every sign-off goes, timed or not, and the other lines are left to the rest")
+    func dropsSignOffsOverDigitalSilence() {
+        let timeless = [TranscriptSegment(id: 0, start: 90, end: 90, text: "Thank you.")]
+        #expect(ClosingHallucinations.droppedStockLines(from: timeless, probe: NoSound()).isEmpty)
+        #expect(ClosingHallucinations.dropped(from: timeless, probe: NoSound(), duration: 120).isEmpty)
+        let timed = [
+            TranscriptSegment(id: 0, start: 30, end: 32, text: "Thank you."),
+            TranscriptSegment(id: 1, start: 32, end: 33, text: "Grazie."),
+            TranscriptSegment(id: 2, start: 40, end: 44, text: "Somebody wrote this."),
+        ]
+        #expect(ClosingHallucinations.droppedStockLines(from: timed, probe: NoSound()).map(\.id) == [2])
     }
 
     @Test("a closing line someone said is kept")
@@ -186,7 +192,8 @@ struct ClosingHallucinationsTests {
 struct SilentFileSignOffTests {
     private static func session(in dir: URL) async throws -> TranscriptionSession {
         let response = MockTranscriberResponse(
-            segments: [TranscriptSegmentSeed(start: 90, end: 90, text: "Thank you.")], language: "en", modelName: "mock"
+            segments: [TranscriptSegmentSeed(start: 30, end: 32, text: "Thank you."), TranscriptSegmentSeed(start: 90, end: 90, text: "Thank you.")],
+            language: "en", modelName: "mock"
         )
         let registry = EngineRegistry()
         await registry.register(engineID: .whisperKit, capabilities: .whisperKitDefaults) { _ in

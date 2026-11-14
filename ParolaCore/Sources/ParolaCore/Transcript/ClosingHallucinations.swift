@@ -89,7 +89,8 @@ enum ClosingHallucinations {
     static let shortestLoopedCopy = 0.8
 
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
-    /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`).
+    /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`). A recording with no sound
+    /// at all has no floor, and every one in it is over silence.
     static func droppedStockLines(from segments: [TranscriptSegment], probe: SegmentEnergyProbe) -> [TranscriptSegment] {
         guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }) else { return segments }
         let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies())
@@ -102,7 +103,10 @@ enum ClosingHallucinations {
                 stock.insert(index)
                 continue
             }
-            guard let floor else { continue }
+            guard let floor else {
+                stock.insert(index)
+                continue
+            }
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
             let spoken = PaddedSegmentSpan.clamped(segment).end
             if let next, abs(next.start - spoken) <= continuationTolerance { continue }

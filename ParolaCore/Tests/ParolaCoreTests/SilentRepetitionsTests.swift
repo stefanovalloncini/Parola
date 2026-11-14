@@ -469,8 +469,11 @@ struct SessionSilentRepetitionsTests {
 
     @Test("the floor comes from the window energies the engine reported")
     func engineEnergiesReachTheFloor() async throws {
+        let repeated = (0..<3).map {
+            TranscriptSegmentSeed(start: Double($0) * 18, end: Double($0) * 18 + 17, text: "Andiamo avanti.")
+        } + [TranscriptSegmentSeed(start: 160, end: 175, text: "Ecco, ci siamo.")]
         let (session, audioURL, modelsDirectory) = try await makeSession(
-            engineID: .whisperKit, model: "openai_whisper-tiny", reportingEnergies: [0, 0, 0]
+            engineID: .whisperKit, model: "openai_whisper-tiny", seeds: repeated, reportingEnergies: [0, 0, 0]
         )
         defer { try? FileManager.default.removeItem(at: audioURL) }
         defer { try? FileManager.default.removeItem(at: modelsDirectory) }
@@ -481,7 +484,7 @@ struct SessionSilentRepetitionsTests {
         )
         await session.unloadModel()
 
-        #expect(transcript.segments.count == 4, "silent windows give no floor, so nothing is dropped")
+        #expect(transcript.segments.count == 4, "silent windows give no floor, so no repeated line is dropped")
     }
 
     @Test("another engine's repetitions are left as the engine made them")
@@ -504,10 +507,11 @@ struct SessionSilentRepetitionsTests {
     private func makeSession(
         engineID: EngineID,
         model: String,
+        seeds: [TranscriptSegmentSeed]? = nil,
         reportingEnergies energies: [Double]? = nil
     ) async throws -> (session: TranscriptionSession, audioURL: URL, modelsDirectory: URL) {
         let registry = EngineRegistry()
-        let response = MockTranscriberResponse(segments: seeds, language: "it", modelName: "mock")
+        let response = MockTranscriberResponse(segments: seeds ?? self.seeds, language: "it", modelName: "mock")
         await registry.register(
             engineID: engineID,
             capabilities: .whisperKitDefaults,
