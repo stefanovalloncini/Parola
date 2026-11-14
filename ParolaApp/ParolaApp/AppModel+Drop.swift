@@ -122,7 +122,7 @@ extension AppModel {
             return
         }
         if batchIsRunning {
-            importBatchFiles(files.media, repeated: files.repeated)
+            importBatchFiles(files.media, repeated: files.repeatedMedia)
             showBatchActivity()
             return
         }
@@ -145,6 +145,7 @@ extension AppModel {
         }
         transcribe(fileURL: files.media[0])
         deferredArrivals.append(contentsOf: files.media.dropFirst())
+        noteRepeatedMedia(files.repeatedMedia)
     }
 
     /// The Add to Queue half. A gated build has no queue to add to, so the files still get
@@ -165,7 +166,7 @@ extension AppModel {
             transcribeNow(urls: files.media)
             return
         }
-        importBatchFiles(files.media, repeated: files.repeated)
+        importBatchFiles(files.media, repeated: files.repeatedMedia)
         if !batchJobs.isEmpty { showBatchActivity() }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -216,5 +217,24 @@ struct FileHandlerCoalescingTests {
         }
         #expect(model.filePartialText == "partial 9")
         #expect(model.fileTranscribeFraction == 0.1)
+    }
+}
+
+@MainActor
+@Suite("Spaced coalescer")
+struct SpacedCoalescerTests {
+    @Test("a burst inside the gap lands as its newest value, after the gap")
+    func newestValueLandsAfterTheGap() async throws {
+        let seen = OSAllocatedUnfairLock(initialState: [Int]())
+        let coalescer = MainActorCoalescer<Int>(minimumInterval: .milliseconds(150)) { value in
+            seen.withLock { $0.append(value) }
+        }
+        coalescer.send(1)
+        try await Task.sleep(for: .milliseconds(30))
+        for value in 2...6 { coalescer.send(value) }
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(seen.withLock { $0 } == [1])
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(seen.withLock { $0 } == [1, 6])
     }
 }

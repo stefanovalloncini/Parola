@@ -119,7 +119,7 @@ actor WhisperKitTranscriber: Transcriber {
         let probed = options.language == nil
             ? await probeLanguage(kit: kit, samples: samples, energies: energies, progress: preparing)
             : nil
-        preparing?(1)
+        preparing?(Self.preparedStep)
         try Task.checkCancellation()
         let pin = WhisperLanguagePin.resolve(requested: options.language, probed: probed)
         var decoding = Self.decodingOptions(for: options, pin: pin)
@@ -151,6 +151,7 @@ actor WhisperKitTranscriber: Transcriber {
                     return (isFirst, state.builder.tail())
                 }
                 if isFirst {
+                    handlers.onPreparing?(1)
                     handlers.onStage?(.transcribing)
                 }
                 if let onPartial = handlers.onPartial, let text {
@@ -347,24 +348,30 @@ actor WhisperKitTranscriber: Transcriber {
     /// What `preparing` has reached once the samples are read, and once the loudness is measured; the language probe has the rest.
     static let loadShare = 0.6
     static let measuredStep = 0.65
+    /// Where `preparing` waits for the first decode to land; it reads 1 only as the transcribing stage is entered.
+    static let preparedStep = 0.95
+    /// Seconds of audio the result's room is reserved for, so a header that lies about its length can't ask for the moon.
+    static let reservedSeconds = 8.0 * 3600
 
     /// WhisperKit's `loadAudioAsFloatArray`, but the result is sized once, where growing it copied the whole file again
     /// at each doubling (a 3.5 h video peaked at 2.35 GB resident), and each slice reports how far the file is read.
     static func readSamples(
-        path: String, channelMode: AudioInputConfig.ChannelMode, progress: (@Sendable (Double) -> Void)?
+        path: String, channelMode: AudioInputConfig.ChannelMode, sliceSeconds: Double = loadSliceSeconds,
+        progress: (@Sendable (Double) -> Void)?
     ) throws -> [Float] {
         guard FileManager.default.fileExists(atPath: path) else {
             throw WhisperError.loadAudioFailed("Resource path does not exist \(path)")
         }
         let file = try AVAudioFile(forReading: URL(fileURLWithPath: path), commonFormat: .pcmFormatFloat32, interleaved: false)
         let rate = file.fileFormat.sampleRate
-        guard rate > 0 else { return [] }
+        guard rate > 0, rate.isFinite else { return [] }
         let duration = Double(file.length) / rate
         var samples: [Float] = []
-        samples.reserveCapacity(Int(duration * Double(WhisperKit.sampleRate)) + WhisperKit.sampleRate)
+        let expected = duration.isFinite ? min(max(duration, 0), reservedSeconds) : 0
+        samples.reserveCapacity(Int(expected * Double(WhisperKit.sampleRate)) + WhisperKit.sampleRate)
         var time = 0.0
         while time < duration {
-            let end = min(time + loadSliceSeconds, duration)
+            let end = min(time + sliceSeconds, duration)
             try autoreleasepool {
                 let buffer = try AudioProcessor.loadAudio(fromFile: file, channelMode: channelMode, startTime: time, endTime: end)
                 samples.append(contentsOf: AudioProcessor.convertBufferToArray(buffer: buffer))
@@ -407,7 +414,7 @@ actor WhisperKitTranscriber: Transcriber {
         // Loudest window first, so a probe cut short by cancellation has read the best evidence.
         nonisolated(unsafe) let detector = kit
         let readings = await WhisperLanguageVote.readings(windowCount: offsets.count) { index in
-            defer { progress?(Self.measuredStep + (1 - Self.measuredStep) * Double(index + 1) / Double(offsets.count)) }
+            defer { progress?(Self.measuredStep + (Self.preparedStep - Self.measuredStep) * Double(index + 1) / Double(offsets.count)) }
             let window = Array(probe[offsets[index]..<min(probe.count, offsets[index] + windowSamples)])
             guard !window.isEmpty, let detected = try? await StreamingTranscriptionSession.withLiveComputePolicy({ try await detector.detectLangauge(audioArray: window) }) else { return nil }
             return WhisperLanguageReading(

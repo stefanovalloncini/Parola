@@ -54,6 +54,12 @@ struct PreparationProgressTests {
         #expect(remaining! > overall * 3)
     }
 
+    @Test("preparing reads 1 only once the first decode lands, so it never sits frozen at 100 percent")
+    func preparingStopsShortOfOne() {
+        #expect(WhisperKitTranscriber.preparedStep < 1)
+        #expect(WhisperKitTranscriber.measuredStep < WhisperKitTranscriber.preparedStep)
+    }
+
     @Test("a sign-off pass enters its own stage once and counts on the recording's seconds")
     func signOffStage() {
         let stages = OSAllocatedUnfairLock(initialState: [TranscribeStage]())
@@ -73,6 +79,32 @@ struct PreparationProgressTests {
         #expect(stages.withLock { $0 } == [.checkingSignOffs])
         #expect(silenced.withLock { $0 } == 1)
         #expect(seconds.withLock { $0 }.map { ($0 * 10).rounded() / 10 } == [0, 5, 10])
+    }
+
+    @Test("a stereo 48 kHz file read in several slices comes out mono at 16 kHz, and the reserve stays bounded")
+    func readSamplesAcrossSlices() throws {
+        let wav = FileManager.default.temporaryDirectory.appendingPathComponent("prep-stereo-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: wav) }
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: false))
+        do {
+            let file = try AVAudioFile(forWriting: wav, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000 * 4))
+            buffer.frameLength = 48_000 * 4
+            for channel in 0..<2 {
+                let data = try #require(buffer.floatChannelData)[channel]
+                for index in 0..<Int(buffer.frameLength) { data[index] = 0.25 }
+            }
+            try file.write(from: buffer)
+        }
+        let reports = OSAllocatedUnfairLock(initialState: [Double]())
+        let samples = try WhisperKitTranscriber.readSamples(
+            path: wav.path, channelMode: .sumChannels(nil), sliceSeconds: 1.024, progress: { value in reports.withLock { $0.append(value) } }
+        )
+        let seen = reports.withLock { $0 }
+        #expect(seen.count == 4)
+        #expect(seen == seen.sorted() && seen.last == 1)
+        #expect(abs(samples.count - 16_000 * 4) < 4096)
+        #expect(samples.capacity < Int(WhisperKitTranscriber.reservedSeconds * 16_000) + 16_000 * 2)
     }
 
     @Test("reading a file reports how far it is read and holds every sample")

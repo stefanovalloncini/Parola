@@ -305,6 +305,17 @@ extension TranscriberMockSuites {
             #expect(model.batchDuplicateNotice == nil)
         }
 
+        @Test("one file dropped twice runs once and says the second was skipped")
+        func singleFileDroppedTwiceSaysSo() {
+            let model = makeModel()
+            model.noteRepeatedMedia(0)
+            #expect(model.exportNotice == nil)
+            model.noteRepeatedMedia(1)
+            #expect(model.exportNotice?.message == "1 duplicate skipped")
+            model.noteRepeatedMedia(2)
+            #expect(model.exportNotice?.message == "2 duplicates skipped")
+        }
+
         @Test("with Open the one I have a batch skips the known file and counts it")
         func batchSkipsDuplicatesUnderOpenExisting() async throws {
             let model = makeModel()

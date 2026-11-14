@@ -3380,16 +3380,26 @@ final class AppModel {
             return
         }
         if batchIsRunning {
-            importBatchFiles(files.media, repeated: files.repeated)
+            importBatchFiles(files.media, repeated: files.repeatedMedia)
         } else if parkBehindRun(files.media) {
             return
         } else if files.media.count > 1, features.isEnabled(.batch) {
-            importBatchFiles(files.media, repeated: files.repeated)
+            importBatchFiles(files.media, repeated: files.repeatedMedia)
         } else {
             showRunPage()
             transcribe(fileURL: files.media[0], translateOverride: translateOverride)
             deferredArrivals.append(contentsOf: files.media.dropFirst())
+            noteRepeatedMedia(files.repeatedMedia)
         }
+    }
+
+    /// A single file dropped twice runs once; the notice says the second one was left out.
+    func noteRepeatedMedia(_ count: Int) {
+        guard count > 0 else { return }
+        let message = count == 1
+            ? String(localized: "1 duplicate skipped")
+            : String(localized: "\(count) duplicates skipped")
+        exportNotice = ExportNotice(message: message, failures: [], folder: nil, tone: .info)
     }
 
     /// What a drop does first, for a run the user or the bridge starts: the page it shows on comes up, so it never starts out of sight. A run a take parks leaves the Stage up.
