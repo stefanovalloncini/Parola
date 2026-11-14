@@ -43,6 +43,10 @@ enum LanguageSwitches {
     /// A file switches language around the turns heard in another one: a line further than this from every such turn
     /// is left as decoded. About one decode window, so the turns of a conversation in two languages reach each other.
     static let switchReach = 30.0
+    /// A file in doubt throughout (babble, a café) would hear nearly every line: the window check makes at most this many
+    /// detects, and this many more an hour of audio (20 to 40 s), spread over the file as it goes.
+    static let windowDetectsAtFirst = 12
+    static let windowDetectsPerHour = 30.0
 
     /// A window a live decode already heard, in the seconds of the audio a check reads.
     struct HeardWindow: Sendable, Equatable {
@@ -251,16 +255,22 @@ enum LanguageSwitches {
         }
         var heard = Hearing(count: segments.count)
         var switched = Array(repeating: false, count: segments.count)
+        let detects = OSAllocatedUnfairLock(initialState: 0)
         let reached = try await reaching(
             segments, seeds: { decodedIn[$0]?.isInDoubt == true }, switched: { switched[$0] }, meter: &meter
         ) { index in
+            guard detects.withLock({ $0 }) < windowDetects(by: Double(segments[index].start)) else { return }
+            let counted: Detect = { samples in
+                detects.withLock { $0 += 1 }
+                return try await detect(samples)
+            }
             switch decodedIn[index] {
             case .among(let candidates):
-                try await heard.hear(segments[index], at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: detect)
+                try await heard.hear(segments[index], at: index, in: samples, among: candidates, sampleRate: sampleRate, detect: counted)
                 switched[index] = heard.turns[index] != nil || heard.languages[index].map { $0 != pinned } == true
             case .sure:
                 try await heard.hearShortTurn(
-                    segments[index], at: index, decodedAs: pinned, in: samples, among: inFile, sampleRate: sampleRate, detect: detect
+                    segments[index], at: index, decodedAs: pinned, in: samples, among: inFile, sampleRate: sampleRate, detect: counted
                 )
             case nil:
                 break
@@ -278,6 +288,11 @@ enum LanguageSwitches {
             segments, heard: heard.languages.map { $0 ?? pinned }, turns: heard.turns, decodedAs: pinned, in: samples,
             options: options, sampleRate: sampleRate, progress: { meter.decoded($0) }, decode: decode
         )
+    }
+
+    /// How many detects the window check may have made by `seconds` into the file.
+    static func windowDetects(by seconds: Double) -> Int {
+        windowDetectsAtFirst + Int(max(0, seconds) / 3600 * windowDetectsPerHour)
     }
 
     /// What the window a line was decoded in made of its language: sure of it, or in doubt among these.

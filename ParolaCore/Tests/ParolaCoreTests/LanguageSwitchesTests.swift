@@ -48,6 +48,15 @@ private actor Engine {
     }
 }
 
+private actor EnglishEngine {
+    var detections: [Double] = []
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        detections.append(startOf(window))
+        return ["en": 0.95, "it": 0.03]
+    }
+}
+
 @Suite("A file that changes language")
 struct LanguageSwitchesTests {
     private let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
@@ -167,6 +176,28 @@ struct LanguageSwitchesTests {
         #expect(await engine.detections.count == 2)
         let counted = reports.withLock { $0 }
         #expect(counted.first == 0 && counted.last == 1 && counted == counted.sorted())
+    }
+
+    @Test("a file in doubt throughout makes only the detects its budget allows, spread to the end of the file")
+    func doubtThroughoutHearsWithinItsBudget() async throws {
+        let engine = EnglishEngine()
+        let lines = (0..<58).map {
+            TranscriptionSegment(start: 10 + Float($0) * 5, end: 14.5 + Float($0) * 5, text: " Line \($0) of a long English talk goes on and on.")
+        }
+        let window = WindowLanguages.Heard(text: lines.map(\.text).joined(), probabilities: ["en": 0.65, "it": 0.27])
+        let reports = OSAllocatedUnfairLock(initialState: [Double]())
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: clock(seconds: 300), pinned: "en", windows: [window], speaks: ["en", "it"], options: options,
+            progress: { fraction in reports.withLock { $0.append(fraction) } },
+            detect: { await engine.detect($0) }, decode: { _, _ in [] }
+        )
+        #expect(out.map(\.text) == lines.map(\.text))
+        let detections = await engine.detections
+        #expect(detections.count == LanguageSwitches.windowDetects(by: 295))
+        #expect(detections.count < lines.count / 2)
+        let step = 3600 / LanguageSwitches.windowDetectsPerHour
+        #expect(detections.last.map { $0 >= 295 - step } == true, "the budget grows with the audio, so the end of the file is heard too")
+        #expect(reports.withLock { $0 }.last == 1)
     }
 
     @Test("a line past the reach stays in the pinned language, though the line before it took another")
