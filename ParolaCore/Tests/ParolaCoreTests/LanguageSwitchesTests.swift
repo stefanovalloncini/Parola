@@ -57,6 +57,25 @@ private actor EnglishEngine {
     }
 }
 
+/// A turn in Italian from 230 s to 270 s of a file otherwise in English.
+private actor DeepTurnEngine {
+    static let italian = 230.0..<270.0
+    static let italianText = " Una frase detta in italiano."
+    var detections: [Double] = []
+    var decodes: [(start: Double, language: String?)] = []
+
+    func detect(_ window: [Float]) -> [String: Double] {
+        let start = startOf(window)
+        detections.append(start)
+        return Self.italian.contains(start + 1) ? ["it": 0.93, "en": 0.04] : ["en": 0.95, "it": 0.03]
+    }
+
+    func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
+        decodes.append((startOf(window), options.language))
+        return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: Self.italianText)]
+    }
+}
+
 @Suite("A file that changes language")
 struct LanguageSwitchesTests {
     private let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
@@ -178,26 +197,44 @@ struct LanguageSwitchesTests {
         #expect(counted.first == 0 && counted.last == 1 && counted == counted.sorted())
     }
 
-    @Test("a file in doubt throughout makes only the detects its budget allows, spread to the end of the file")
+    @Test("a file in doubt throughout makes only the detects its budget allows, in every fifth of the file")
     func doubtThroughoutHearsWithinItsBudget() async throws {
         let engine = EnglishEngine()
-        let lines = (0..<58).map {
-            TranscriptionSegment(start: 10 + Float($0) * 5, end: 14.5 + Float($0) * 5, text: " Line \($0) of a long English talk goes on and on.")
-        }
-        let window = WindowLanguages.Heard(text: lines.map(\.text).joined(), probabilities: ["en": 0.65, "it": 0.27])
-        let reports = OSAllocatedUnfairLock(initialState: [Double]())
+        let lines = Self.doubtfulTalk
         let out = try await LanguageSwitches.redecoded(
-            lines, in: clock(seconds: 300), pinned: "en", windows: [window], speaks: ["en", "it"], options: options,
-            progress: { fraction in reports.withLock { $0.append(fraction) } },
-            detect: { await engine.detect($0) }, decode: { _, _ in [] }
+            lines, in: clock(seconds: 300), pinned: "en", windows: [Self.doubtfulWindow(of: lines)], speaks: ["en", "it"],
+            options: options, detect: { await engine.detect($0) }, decode: { _, _ in [] }
         )
         #expect(out.map(\.text) == lines.map(\.text))
         let detections = await engine.detections
-        #expect(detections.count == LanguageSwitches.windowDetects(by: 295))
-        #expect(detections.count < lines.count / 2)
-        let step = 3600 / LanguageSwitches.windowDetectsPerHour
-        #expect(detections.last.map { $0 >= 295 - step } == true, "the budget grows with the audio, so the end of the file is heard too")
-        #expect(reports.withLock { $0 }.last == 1)
+        #expect(Double(detections.count) <= LanguageSwitches.WindowBudget(seconds: 300).total)
+        #expect(detections.count < lines.count / 3)
+        for fifth in 0..<5 {
+            #expect(detections.contains { Int($0 / 60) == fifth }, "no detect in fifth \(fifth): \(detections)")
+        }
+    }
+
+    @Test("a turn in another language deep into a file in doubt throughout is still heard and decoded again")
+    func deepTurnInADoubtfulFileComesBack() async throws {
+        let engine = DeepTurnEngine()
+        let lines = Self.doubtfulTalk
+        let out = try await LanguageSwitches.redecoded(
+            lines, in: clock(seconds: 300), pinned: "en", windows: [Self.doubtfulWindow(of: lines)], speaks: ["en", "it"],
+            options: options, detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        let decodes = await engine.decodes
+        #expect(decodes.contains { $0.language == "it" && DeepTurnEngine.italian.contains($0.start + 1) })
+        #expect(out.contains { $0.text == DeepTurnEngine.italianText && DeepTurnEngine.italian.contains(Double($0.start) + 1) })
+        #expect(Double(await engine.detections.count) <= LanguageSwitches.WindowBudget(seconds: 300).total)
+    }
+
+    /// Lines of English 4.5 s long from 10 s to 300 s, every one in a window unsure of its language.
+    private static let doubtfulTalk = (0..<58).map {
+        TranscriptionSegment(start: 10 + Float($0) * 5, end: 14.5 + Float($0) * 5, text: " Line \($0) of a long English talk goes on and on.")
+    }
+
+    private static func doubtfulWindow(of lines: [TranscriptionSegment]) -> WindowLanguages.Heard {
+        WindowLanguages.Heard(text: lines.map(\.text).joined(), probabilities: ["en": 0.65, "it": 0.27])
     }
 
     @Test("a line past the reach stays in the pinned language, though the line before it took another")

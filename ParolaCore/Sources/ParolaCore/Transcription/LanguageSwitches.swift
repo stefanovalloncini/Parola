@@ -43,10 +43,6 @@ enum LanguageSwitches {
     /// A file switches language around the turns heard in another one: a line further than this from every such turn
     /// is left as decoded. About one decode window, so the turns of a conversation in two languages reach each other.
     static let switchReach = 30.0
-    /// A file in doubt throughout (babble, a café) would hear nearly every line: the window check makes at most this many
-    /// detects, and this many more an hour of audio (20 to 40 s), spread over the file as it goes.
-    static let windowDetectsAtFirst = 12
-    static let windowDetectsPerHour = 30.0
 
     /// A window a live decode already heard, in the seconds of the audio a check reads.
     struct HeardWindow: Sendable, Equatable {
@@ -255,13 +251,20 @@ enum LanguageSwitches {
         }
         var heard = Hearing(count: segments.count)
         var switched = Array(repeating: false, count: segments.count)
+        let budget = WindowBudget(seconds: Double(samples.count) / Double(sampleRate))
         let detects = OSAllocatedUnfairLock(initialState: 0)
         let reached = try await reaching(
             segments, seeds: { decodedIn[$0]?.isInDoubt == true }, switched: { switched[$0] }, meter: &meter
         ) { index in
-            guard detects.withLock({ $0 }) < windowDetects(by: Double(segments[index].start)) else { return }
+            let allowed = budget.allowed(by: Double(segments[index].start))
+            guard detects.withLock({ budget.affords($0, allowed) }) else { return }
             let counted: Detect = { samples in
-                detects.withLock { $0 += 1 }
+                let affords = detects.withLock { spent in
+                    guard budget.affords(spent, allowed) else { return false }
+                    spent += 1
+                    return true
+                }
+                guard affords else { throw WindowBudget.Spent() }
                 return try await detect(samples)
             }
             switch decodedIn[index] {
@@ -290,9 +293,32 @@ enum LanguageSwitches {
         )
     }
 
-    /// How many detects the window check may have made by `seconds` into the file.
-    static func windowDetects(by seconds: Double) -> Int {
-        windowDetectsAtFirst + Int(max(0, seconds) / 3600 * windowDetectsPerHour)
+    /// The window check's detects, paced over the file: a few at once, then the rest of the file's budget as the walk gets
+    /// through its audio, so a file in doubt throughout (babble, a café) is heard all along and costs 20 to 40 s an hour.
+    struct WindowBudget {
+        static let burst = 3.0
+        static let atLeast = 12.0
+        static let perHour = 30.0
+
+        /// A part of a line the budget can't pay for reads as one too short to hear.
+        struct Spent: Error {}
+
+        let total: Double
+        let seconds: Double
+
+        init(seconds: Double) {
+            self.seconds = max(1, seconds)
+            total = Self.atLeast + Self.perHour * max(0, seconds) / 3600
+        }
+
+        /// How many detects the check may have made by `position` seconds into the file.
+        func allowed(by position: Double) -> Double {
+            min(total, Self.burst + (total - Self.burst) * min(1, max(0, position) / seconds))
+        }
+
+        func affords(_ spent: Int, _ allowed: Double) -> Bool {
+            Double(spent + 1) <= allowed
+        }
     }
 
     /// What the window a line was decoded in made of its language: sure of it, or in doubt among these.
