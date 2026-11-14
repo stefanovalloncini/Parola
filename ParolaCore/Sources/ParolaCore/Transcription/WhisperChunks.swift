@@ -299,20 +299,28 @@ enum WhisperChunks {
         Double(segment.end - segment.start) > PaddedSegmentSpan.longestUnpaddedSpan
     }
 
-    /// A greedy sign-off stretched over talk stood in for it: once the rest of its piece decodes to words, it has no time
-    /// of its own and `ClosingHallucinations` drops it.
+    /// Whether voice sits under the spoken length `PaddedSegmentSpan` gives a line of `piece`.
+    static func isVoiced(_ segment: TranscriptionSegment, of piece: Piece, in samples: [Float], sampleRate: Int = WhisperKit.sampleRate) -> Bool {
+        let lower = min(piece.end, piece.start + max(0, Int(segment.start * Float(sampleRate))))
+        let upper = min(piece.end, lower + Int(PaddedSegmentSpan.assumedSpokenSpan * Double(sampleRate)))
+        return upper > lower && BlankFallbackRescue.hasSpeech(samples, in: lower..<upper, floor: nil, sampleRate: sampleRate)
+    }
+
+    /// A greedy sign-off a piece closed on, stretched over voice after its first seconds, stood in for that talk, which
+    /// `rest` decodes: it has no time of its own and `ClosingHallucinations` drops it. A rest's own is dropped too, its
+    /// talk left as heard.
     static func givingWayToTheirTalk(
-        _ results: [Result<[TranscriptionResult], any Error>],
-        rests: [Int: (Piece, Result<[TranscriptionResult], any Error>)],
-        options: DecodingOptions
+        _ parts: [(Piece, Result<[TranscriptionResult], any Error>)], in samples: [Float], options: DecodingOptions
     ) {
-        for (index, rest) in rests {
-            guard case .success(let talk) = rest.1,
-                  talk.contains(where: { $0.segments.contains { !isSignOff($0) && !SpokenText.normalized($0.text).isEmpty } }),
-                  case .success(let decoded) = results[index] else { continue }
+        for (piece, result) in parts {
+            guard case .success(let decoded) = result else { continue }
+            let cut = Float(piece.end - piece.start) / Float(WhisperKit.sampleRate)
+            let lines = decoded.flatMap(\.segments)
+            guard let last = lines.last(where: { $0.start < cut }), last.temperature <= options.temperature, isStretched(last),
+                  rest(of: piece, after: lines, in: samples, options: options) != nil else { continue }
             for outcome in decoded {
                 outcome.segments = outcome.segments.map { segment in
-                    guard isSignOff(segment), segment.temperature <= options.temperature, isStretched(segment) else { return segment }
+                    guard segment == last else { return segment }
                     var unplaced = segment
                     unplaced.end = segment.start
                     return unplaced
@@ -325,14 +333,13 @@ enum WhisperChunks {
     /// any other run keeps it on the span of the timestamps around it, which is how AMI ES2004d kept three "Thank you."s
     /// made up over silence, each running into the next line. A greedy decode gives the same tokens again, so a sign-off
     /// from a greedy window that `timed`, the window decoded again with word timings, doesn't write over the same stretch
-    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said. One stretched over
-    /// its window is left to `ClosingHallucinations` too, which weighs it over the spoken length `PaddedSegmentSpan` gives it.
+    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said.
     static func placingSignOffs(_ segments: [TranscriptionSegment], from timed: [TranscriptionSegment], options: DecodingOptions)
         -> [TranscriptionSegment] {
         let heard = timed.filter(isSignOff)
         return segments.map { segment in
             let key = SilentRepetitions.normalized(segment.text)
-            guard isSignOff(segment), segment.temperature <= options.temperature, !isStretched(segment), !heard.contains(where: {
+            guard isSignOff(segment), segment.temperature <= options.temperature, !heard.contains(where: {
                 SilentRepetitions.normalized($0.text) == key && $0.end >= segment.start && $0.start <= segment.end
             }) else { return segment }
             var unplaced = segment
@@ -381,7 +388,7 @@ enum WhisperChunks {
             }
         }
         let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
-        givingWayToTheirTalk(results, rests: rests, options: options)
+        givingWayToTheirTalk(Array(zip(pieces, results)) + rests.values, in: samples, options: options)
         if !options.wordTimestamps {
             await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
         }
@@ -420,9 +427,10 @@ enum WhisperChunks {
         return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
     }
 
-    /// Each window a piece decoded without word timings wrote an unstretched sign-off in is decoded again with them, from
-    /// where that window started to the piece's cut, so its first window is the one the sign-off came from, for
-    /// `placingSignOffs`. A lesson's 3.6 h wrote 56 sign-offs in 54 windows, 42 of them stretched over their whole window.
+    /// Each window a piece decoded without word timings wrote a sign-off in is decoded again with them, from where that
+    /// window started to the piece's cut, so its first window is the one the sign-off came from, for `placingSignOffs`.
+    /// One stretched over silence is left to `ClosingHallucinations`, which weighs it over the spoken length
+    /// `PaddedSegmentSpan` gives it: a lesson's 3.6 h wrote 56 sign-offs in 54 windows, 33 of them stretched over silence.
     static func placeSignOffs(
         of pieces: [Piece],
         results: [Result<[TranscriptionResult], any Error>],
@@ -434,7 +442,8 @@ enum WhisperChunks {
         let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
             guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
             let signing = decoded.flatMap(\.segments).filter {
-                isSignOff($0) && $0.temperature <= options.temperature && $0.end > $0.start && !isStretched($0)
+                isSignOff($0) && $0.temperature <= options.temperature && $0.end > $0.start
+                    && (!isStretched($0) || isVoiced($0, of: pieces[index], in: samples))
             }
             return Set(signing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
                 .map { (index, $0) }

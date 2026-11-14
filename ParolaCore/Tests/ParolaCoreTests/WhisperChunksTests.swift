@@ -358,7 +358,7 @@ struct WhisperChunksTests {
         #expect(kit.asked.withLock { $0 }.count == 3)
     }
 
-    @Test("the talk a greedy sign-off stood in for is decoded, the sign-off goes, and a stretched one is never decoded for its words")
+    @Test("the talk a greedy sign-off stood in for is decoded and the sign-off goes; one stretched over silence isn't decoded for its words")
     func stretchedSignOffsGiveWayToTheirTalk() async throws {
         let kit = try await Self.scriptedKit()
         let before = WhisperChunks.Piece(start: 0, end: Self.at(16.5), heardTo: Self.at(16.5))
@@ -375,6 +375,7 @@ struct WhisperChunksTests {
             $0[ScriptedKit.key(signed, words: false)] = [TranscriptionSegment(start: 0, end: 28.9, text: " Thank you.", temperature: 0)]
             $0[ScriptedKit.key(rest, words: false)] = [
                 TranscriptionSegment(start: 0.6, end: 7, text: " If you join the meeting, I share my screen.", temperature: 0),
+                TranscriptionSegment(start: 7, end: 25.9, text: " Thank you.", temperature: 0),
             ]
             $0[ScriptedKit.key(quiet, words: false)] = [TranscriptionSegment(start: 0, end: 22.6, text: " Thank you.", temperature: 0)]
         }
@@ -383,11 +384,27 @@ struct WhisperChunksTests {
         let lines = outcomes.flatMap(\.segments)
 
         #expect(lines.map(\.text) == [
-            " So best of luck to all of you.", " Thank you.", " If you join the meeting, I share my screen.", " Thank you.",
+            " So best of luck to all of you.", " Thank you.", " If you join the meeting, I share my screen.", " Thank you.", " Thank you.",
         ])
-        #expect(lines.map(\.start) == [0, 16.5, 20.1, 45.4])
-        #expect(lines.map(\.end) == [15, 16.5, 26.5, 68.0])
-        #expect(!kit.asked.withLock { $0 }.contains { $0.hasSuffix("w") }, "no stretched sign-off is decoded for its words")
+        #expect(lines.map(\.start) == [0, 16.5, 20.1, 26.5, 45.4])
+        #expect(lines.map(\.end) == [15, 16.5, 26.5, 26.5, 68.0], "a sign-off over silence after its first seconds keeps its stretch")
+        #expect(!kit.asked.withLock { $0 }.contains { $0.hasSuffix("w") }, "no sign-off here is decoded for its words")
+    }
+
+    @Test("a sign-off stretched over a pause after a word or two of voice is decoded for its words, as any other")
+    func stretchedSignOffOverVoiceThenSilence() async throws {
+        let kit = try await Self.scriptedKit()
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(22.6), heardTo: Self.at(22.6))
+        let samples = Self.voice(2) + Self.pause(20.6, level: 0)
+        kit.script.withLock {
+            $0[ScriptedKit.key(piece.heardTo, words: false)] = [TranscriptionSegment(start: 0, end: 22.6, text: " Thank you.", temperature: 0)]
+            $0[ScriptedKit.key(piece.heardTo, words: true)] = [TranscriptionSegment(start: 0.4, end: 1.0, text: " Thank you.", temperature: 0)]
+        }
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let lines = await WhisperChunks.transcribe(samples, options: options, kit: kit, pieces: [piece]).flatMap(\.segments)
+
+        #expect(lines.map(\.end) == [22.6], "placed, it keeps its stretch for the cleanup to cut")
+        #expect(kit.asked.withLock { $0 } == [ScriptedKit.key(piece.heardTo, words: false), ScriptedKit.key(piece.heardTo, words: true)])
     }
 
     @Test("only a greedy window that wrote a sign-off is decoded again with word timings, from where that window starts")
