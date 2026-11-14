@@ -24,6 +24,34 @@ enum ClosingHallucinations {
         return segments.enumerated().filter { !repeats.contains($0.offset) }.map(\.element)
     }
 
+    /// A short line written again and again, each copy starting where the last ended, is a decode looping over audio it
+    /// didn't follow: a lesson's "Okay." came seven times, a second each, over a stretch of talk. Its first copy stays.
+    /// Two in a row are two answers as often as not, and a copy after a pause is said again.
+    static func droppingLoopedRepeats(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
+        let order = chronologicalOrder(segments)
+        var looped: Set<Int> = []
+        var run: [Int] = []
+        func close() {
+            if run.count >= loopedCopies { looped.formUnion(run.dropFirst()) }
+            run = []
+        }
+        for index in order {
+            let segment = segments[index]
+            if let last = run.last.map({ segments[$0] }),
+               SilentRepetitions.normalized(segment.text) == SilentRepetitions.normalized(last.text),
+               abs(segment.start - last.end) <= continuationTolerance {
+                run.append(index)
+                continue
+            }
+            close()
+            if PaddedSegmentSpan.isPadding(segment.text), !SilentRepetitions.normalized(segment.text).isEmpty { run = [index] }
+        }
+        close()
+        guard !looped.isEmpty else { return segments }
+        ParolaLog.info(.engineWhisperKit, "dropped short lines a decode looped on", [.count: .int(looped.count)])
+        return segments.enumerated().filter { !looped.contains($0.offset) }.map(\.element)
+    }
+
     /// Walks back from the end and stops at the first line that looks spoken, so nothing before the closing stretch is touched.
     /// A recording with no sound at all has no floor, and only the lines that claim no time or the padding are told apart.
     static func dropped(from segments: [TranscriptSegment], probe: SegmentEnergyProbe, duration: Double?) -> [TranscriptSegment] {
@@ -47,6 +75,8 @@ enum ClosingHallucinations {
 
     /// A line someone said runs straight into the next one; a window's sign-off is followed by a pause or a new decode.
     static let continuationTolerance = 0.05
+    /// Short lines a decode loops on come back this many times or more, each starting where the last ended.
+    static let loopedCopies = 3
 
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
     /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`).

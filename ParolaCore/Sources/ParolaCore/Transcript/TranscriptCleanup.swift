@@ -34,6 +34,7 @@ public enum TranscriptCleanup {
         var segments = transcript.segments.droppingBlankText()
         if options.filtersHallucinations {
             segments = ClosingHallucinations.droppingOverlappingRepeats(segments)
+            segments = ClosingHallucinations.droppingLoopedRepeats(segments)
             if let energy {
                 segments = SilentRepetitions.dropped(from: segments, probe: energy)
                 segments = ClosingHallucinations.dropped(from: segments, probe: energy, duration: transcript.durationSeconds)

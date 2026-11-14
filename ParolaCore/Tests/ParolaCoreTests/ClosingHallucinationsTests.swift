@@ -91,6 +91,28 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: Room(levels: [])).map(\.id) == [0, 2, 3, 4])
     }
 
+    /// Lesson 16:15: a greedy window wrote "Okay." seven times, a second each, over a stretch of talk it didn't follow.
+    @Test("a short line written again and again, each copy where the last ended, keeps its first copy; a pair or copies apart stay")
+    func dropsLoopedShortLines() {
+        let loop = (0..<7).map { TranscriptSegment(id: 1 + $0, start: 975.62 + Double($0), end: 976.62 + Double($0), text: "Okay.") }
+        let segments = [TranscriptSegment(id: 0, start: 974.62, end: 975.62, text: "Please.")] + loop
+            + [TranscriptSegment(id: 8, start: 983.7, end: 988.46, text: "Hi to everybody.")]
+        #expect(ClosingHallucinations.droppingLoopedRepeats(segments).map(\.id) == [0, 1, 8])
+
+        let answers = [
+            TranscriptSegment(id: 0, start: 961.54, end: 967.3, text: "So is there anyone from a company?"),
+            TranscriptSegment(id: 1, start: 967.3, end: 968.3, text: "Yes."),
+            TranscriptSegment(id: 2, start: 968.3, end: 969.3, text: "Yes."),
+        ]
+        #expect(ClosingHallucinations.droppingLoopedRepeats(answers) == answers)
+        let apart = (0..<3).map { TranscriptSegment(id: $0, start: 10 + 3 * Double($0), end: 11 + 3 * Double($0), text: "Okay.") }
+        #expect(ClosingHallucinations.droppingLoopedRepeats(apart) == apart)
+        let sentences = (0..<3).map {
+            TranscriptSegment(id: $0, start: 10 + 4 * Double($0), end: 14 + 4 * Double($0), text: "We start from the snapshot again.")
+        }
+        #expect(ClosingHallucinations.droppingLoopedRepeats(sentences) == sentences)
+    }
+
     private struct NoSound: SegmentEnergyProbe {
         func windowEnergies() -> [Double] { [0, 0, 0, 0] }
         func energy(from start: Double, to end: Double) -> Double? { 0 }
