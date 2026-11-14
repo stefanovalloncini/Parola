@@ -92,12 +92,14 @@ struct ClosingHallucinationsTests {
     }
 
     /// Lesson 16:15: a greedy window wrote "Okay." seven times, a second each, over a stretch of talk it didn't follow.
-    @Test("a short line written again and again, each copy where the last ended, keeps its first copy; a pair or copies apart stay")
+    @Test("a short line written again and again, a second a copy, keeps its first copy over the run; short repeats, pairs and copies apart stay")
     func dropsLoopedShortLines() {
         let loop = (0..<7).map { TranscriptSegment(id: 1 + $0, start: 975.62 + Double($0), end: 976.62 + Double($0), text: "Okay.") }
         let segments = [TranscriptSegment(id: 0, start: 974.62, end: 975.62, text: "Please.")] + loop
             + [TranscriptSegment(id: 8, start: 983.7, end: 988.46, text: "Hi to everybody.")]
-        #expect(ClosingHallucinations.droppingLoopedRepeats(segments).map(\.id) == [0, 1, 8])
+        let collapsed = ClosingHallucinations.droppingLoopedRepeats(segments)
+        #expect(collapsed.map(\.id) == [0, 1, 8])
+        #expect(collapsed[1].start == 975.62 && abs(collapsed[1].end - 982.62) < 0.001, "the copy kept takes the run's time")
 
         let answers = [
             TranscriptSegment(id: 0, start: 961.54, end: 967.3, text: "So is there anyone from a company?"),
@@ -107,6 +109,19 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppingLoopedRepeats(answers) == answers)
         let apart = (0..<3).map { TranscriptSegment(id: $0, start: 10 + 3 * Double($0), end: 11 + 3 * Double($0), text: "Okay.") }
         #expect(ClosingHallucinations.droppingLoopedRepeats(apart) == apart)
+        let said = [
+            TranscriptSegment(id: 0, start: 12.0, end: 12.4, text: "No."),
+            TranscriptSegment(id: 1, start: 12.4, end: 12.8, text: "No."),
+            TranscriptSegment(id: 2, start: 12.8, end: 13.3, text: "No."),
+            TranscriptSegment(id: 3, start: 20.0, end: 20.4, text: "One."),
+            TranscriptSegment(id: 4, start: 20.4, end: 20.8, text: "One."),
+            TranscriptSegment(id: 5, start: 20.8, end: 21.2, text: "One."),
+        ]
+        #expect(ClosingHallucinations.droppingLoopedRepeats(said) == said, "a word said again is short")
+        let speakers = (0..<3).map {
+            TranscriptSegment(id: $0, start: 30 + Double($0), end: 31 + Double($0), text: "Yes.", speaker: "Speaker \($0 + 1)")
+        }
+        #expect(ClosingHallucinations.droppingLoopedRepeats(speakers) == speakers, "three people answering")
         let sentences = (0..<3).map {
             TranscriptSegment(id: $0, start: 10 + 4 * Double($0), end: 14 + 4 * Double($0), text: "We start from the snapshot again.")
         }

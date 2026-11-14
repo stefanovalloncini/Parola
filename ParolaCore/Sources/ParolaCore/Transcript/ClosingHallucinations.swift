@@ -24,32 +24,40 @@ enum ClosingHallucinations {
         return segments.enumerated().filter { !repeats.contains($0.offset) }.map(\.element)
     }
 
-    /// A short line written again and again, each copy starting where the last ended, is a decode looping over audio it
-    /// didn't follow: a lesson's "Okay." came seven times, a second each, over a stretch of talk. Its first copy stays.
-    /// Two in a row are two answers as often as not, and a copy after a pause is said again.
+    /// A short line written again and again by one speaker, each copy starting where the last ended and lasting a second or
+    /// so, is a decode looping over audio it didn't follow: a lesson's "Okay." came seven times, a second each, over a
+    /// stretch of talk. Its first copy stays and takes the run's time. A word said again runs a third to half a second
+    /// ("No. No. No."), two in a row are two answers as often as not, and a copy after a pause is said again.
     static func droppingLoopedRepeats(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
-        let order = chronologicalOrder(segments)
+        var out = segments
         var looped: Set<Int> = []
         var run: [Int] = []
         func close() {
-            if run.count >= loopedCopies { looped.formUnion(run.dropFirst()) }
+            if run.count >= loopedCopies, let first = run.first, let last = run.last {
+                looped.formUnion(run.dropFirst())
+                out[first].end = max(out[first].end, segments[last].end)
+            }
             run = []
         }
-        for index in order {
+        func loops(_ segment: TranscriptSegment) -> Bool {
+            PaddedSegmentSpan.isPadding(segment.text) && !SilentRepetitions.normalized(segment.text).isEmpty
+                && segment.end - segment.start >= shortestLoopedCopy
+        }
+        for index in chronologicalOrder(segments) {
             let segment = segments[index]
-            if let last = run.last.map({ segments[$0] }),
+            if let last = run.last.map({ segments[$0] }), loops(segment), segment.speaker == last.speaker,
                SilentRepetitions.normalized(segment.text) == SilentRepetitions.normalized(last.text),
                abs(segment.start - last.end) <= continuationTolerance {
                 run.append(index)
                 continue
             }
             close()
-            if PaddedSegmentSpan.isPadding(segment.text), !SilentRepetitions.normalized(segment.text).isEmpty { run = [index] }
+            if loops(segment) { run = [index] }
         }
         close()
         guard !looped.isEmpty else { return segments }
         ParolaLog.info(.engineWhisperKit, "dropped short lines a decode looped on", [.count: .int(looped.count)])
-        return segments.enumerated().filter { !looped.contains($0.offset) }.map(\.element)
+        return out.enumerated().filter { !looped.contains($0.offset) }.map(\.element)
     }
 
     /// Walks back from the end and stops at the first line that looks spoken, so nothing before the closing stretch is touched.
@@ -77,6 +85,8 @@ enum ClosingHallucinations {
     static let continuationTolerance = 0.05
     /// Short lines a decode loops on come back this many times or more, each starting where the last ended.
     static let loopedCopies = 3
+    /// Seconds each looped copy lasts at least: the decoder's loops ran a second a copy, a word said again a third to a half.
+    static let shortestLoopedCopy = 0.8
 
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
     /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`).
