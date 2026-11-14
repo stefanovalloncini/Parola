@@ -113,6 +113,16 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppingLoopedRepeats(sentences) == sentences)
     }
 
+    @Test("a stretched sign-off that runs into the next line only by its stretch goes over silence")
+    func dropsStretchedSignOffsOverSilence() {
+        let segments = [
+            TranscriptSegment(id: 0, start: 8173.2, end: 8195.68, text: "Thank you."),
+            TranscriptSegment(id: 1, start: 8195.7, end: 8197.0, text: "So we start again."),
+        ]
+        let probe = Room(levels: [(8173.2..<8176.2, 0.001)])
+        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: probe).map(\.id) == [1])
+    }
+
     private struct NoSound: SegmentEnergyProbe {
         func windowEnergies() -> [Double] { [0, 0, 0, 0] }
         func energy(from start: Double, to end: Double) -> Double? { 0 }

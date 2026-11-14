@@ -262,8 +262,10 @@ enum WhisperChunks {
 
     /// A retry is sampled at random, and one that closes its window on a sign-off has WhisperKit take the rest of the
     /// window for silence: a phone meeting's opening came back as "Grazie a tutti." over 3 s, and the 23 s of talk after
-    /// it were never decoded. Where a retry closed on a sign-off that early, before audio that holds voice, the rest of
-    /// the piece is a piece of its own; a closing pause short of `SkippedOpeningRescue.minimumOpening` is the chunk's own.
+    /// it were never decoded. A greedy decode can do the same, a sign-off stretched over the whole window: a lesson's
+    /// 28.9 s of talk came back as one "Thank you.". Where a piece closed on a sign-off that early, before audio that holds
+    /// voice, the rest of the piece is a piece of its own; a closing pause short of `SkippedOpeningRescue.minimumOpening`
+    /// is the chunk's own.
     static func rest(
         of piece: Piece,
         after segments: [TranscriptionSegment],
@@ -272,9 +274,9 @@ enum WhisperChunks {
         sampleRate: Int = WhisperKit.sampleRate
     ) -> Piece? {
         let cut = Float(piece.end - piece.start) / Float(sampleRate)
-        guard let last = segments.last(where: { $0.start < cut }), isSignOff(last), last.temperature > options.temperature
+        guard let last = segments.last(where: { $0.start < cut }), isSignOff(last), let spoken = spokenEnd(of: last, options: options)
         else { return nil }
-        let start = piece.start + max(0, Int(last.end * Float(sampleRate)))
+        let start = piece.start + max(0, Int(spoken * Float(sampleRate)))
         guard piece.end - start >= Int(SkippedOpeningRescue.minimumOpening * Float(sampleRate)),
               BlankFallbackRescue.hasSpeech(samples, in: start..<piece.end, floor: nil, sampleRate: sampleRate)
         else { return nil }
@@ -285,17 +287,52 @@ enum WhisperChunks {
         ClosingHallucinations.stockLines.contains(SilentRepetitions.normalized(segment.text))
     }
 
+    /// Where a sign-off that may have closed its piece early was done: a retry's own end, or for a greedy one stretched over
+    /// the window, the spoken length `PaddedSegmentSpan` gives it; nil for a greedy one that says where it ends.
+    static func spokenEnd(of signOff: TranscriptionSegment, options: DecodingOptions) -> Float? {
+        if signOff.temperature > options.temperature { return signOff.end }
+        guard isStretched(signOff) else { return nil }
+        return signOff.start + Float(PaddedSegmentSpan.assumedSpokenSpan)
+    }
+
+    static func isStretched(_ segment: TranscriptionSegment) -> Bool {
+        Double(segment.end - segment.start) > PaddedSegmentSpan.longestUnpaddedSpan
+    }
+
+    /// A greedy sign-off stretched over talk stood in for it: once the rest of its piece decodes to words, it has no time
+    /// of its own and `ClosingHallucinations` drops it.
+    static func givingWayToTheirTalk(
+        _ results: [Result<[TranscriptionResult], any Error>],
+        rests: [Int: (Piece, Result<[TranscriptionResult], any Error>)],
+        options: DecodingOptions
+    ) {
+        for (index, rest) in rests {
+            guard case .success(let talk) = rest.1,
+                  talk.contains(where: { $0.segments.contains { !isSignOff($0) && !SpokenText.normalized($0.text).isEmpty } }),
+                  case .success(let decoded) = results[index] else { continue }
+            for outcome in decoded {
+                outcome.segments = outcome.segments.map { segment in
+                    guard isSignOff(segment), segment.temperature <= options.temperature, isStretched(segment) else { return segment }
+                    var unplaced = segment
+                    unplaced.end = segment.start
+                    return unplaced
+                }
+            }
+        }
+    }
+
     /// WhisperKit drops a line whose words its alignment places nowhere, but only in a run that asks for word timings;
     /// any other run keeps it on the span of the timestamps around it, which is how AMI ES2004d kept three "Thank you."s
     /// made up over silence, each running into the next line. A greedy decode gives the same tokens again, so a sign-off
     /// from a greedy window that `timed`, the window decoded again with word timings, doesn't write over the same stretch
-    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said.
+    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said. One stretched over
+    /// its window is left to `ClosingHallucinations` too, which weighs it over the spoken length `PaddedSegmentSpan` gives it.
     static func placingSignOffs(_ segments: [TranscriptionSegment], from timed: [TranscriptionSegment], options: DecodingOptions)
         -> [TranscriptionSegment] {
         let heard = timed.filter(isSignOff)
         return segments.map { segment in
             let key = SilentRepetitions.normalized(segment.text)
-            guard isSignOff(segment), segment.temperature <= options.temperature, !heard.contains(where: {
+            guard isSignOff(segment), segment.temperature <= options.temperature, !isStretched(segment), !heard.contains(where: {
                 SilentRepetitions.normalized($0.text) == key && $0.end >= segment.start && $0.start <= segment.end
             }) else { return segment }
             var unplaced = segment
@@ -317,7 +354,20 @@ enum WhisperChunks {
             return await kit.transcribe(audioArrays: [samples], decodeOptions: options, callback: nil).first ?? nil
         }
         let cut = Self.chunks(samples, window: window, vad: kit.voiceActivityDetector ?? EnergyVAD())
-        var pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
+        let pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
+        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs)
+    }
+
+    /// The pieces decoded, the rests and sign-offs seen to, and each piece's lines kept to its own side of its cut.
+    /// `signOffs` hears how far the sign-off pass has got.
+    static func transcribe(
+        _ samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit,
+        pieces: [Piece],
+        signOffs: (@Sendable (Double) -> Void)? = nil
+    ) async -> [TranscriptionResult] {
+        var pieces = pieces
         var results = await decode(pieces, of: samples, options: options, kit: kit)
         let late = pieces.indices.filter { index in
             guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }
@@ -331,6 +381,7 @@ enum WhisperChunks {
             }
         }
         let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
+        givingWayToTheirTalk(results, rests: rests, options: options)
         if !options.wordTimestamps {
             await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
         }
@@ -349,7 +400,7 @@ enum WhisperChunks {
         return outcomes
     }
 
-    /// The rest of each piece a retry closed on a sign-off, decoded, by the piece's index.
+    /// The rest of each piece closed early on a sign-off, decoded, by the piece's index.
     static func decodedRests(
         of pieces: [Piece],
         results: [Result<[TranscriptionResult], any Error>],
@@ -364,13 +415,14 @@ enum WhisperChunks {
             return (index, rest)
         }
         guard !rests.isEmpty, !Task.isCancelled else { return [:] }
-        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks a retry closed on a sign-off", [.count: .int(rests.count)])
+        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks closed early on a sign-off", [.count: .int(rests.count)])
         let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
         return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
     }
 
-    /// Each window a piece decoded without word timings wrote a sign-off in is decoded again with them, from where that
-    /// window started to the piece's cut, so its first window is the one the sign-off came from, for `placingSignOffs`.
+    /// Each window a piece decoded without word timings wrote an unstretched sign-off in is decoded again with them, from
+    /// where that window started to the piece's cut, so its first window is the one the sign-off came from, for
+    /// `placingSignOffs`. A lesson's 3.6 h wrote 56 sign-offs in 54 windows, 42 of them stretched over their whole window.
     static func placeSignOffs(
         of pieces: [Piece],
         results: [Result<[TranscriptionResult], any Error>],
@@ -381,7 +433,9 @@ enum WhisperChunks {
     ) async {
         let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
             guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
-            let signing = decoded.flatMap(\.segments).filter { isSignOff($0) && $0.temperature <= options.temperature }
+            let signing = decoded.flatMap(\.segments).filter {
+                isSignOff($0) && $0.temperature <= options.temperature && $0.end > $0.start && !isStretched($0)
+            }
             return Set(signing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
                 .map { (index, $0) }
         }
@@ -469,3 +523,4 @@ enum WhisperChunks {
         return sorted[min(sorted.count - 1, Int(share * Double(sorted.count - 1)))]
     }
 }
+

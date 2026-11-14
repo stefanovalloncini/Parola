@@ -94,8 +94,9 @@ enum ClosingHallucinations {
             }
             guard let floor else { continue }
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
-            if let next, abs(next.start - segment.end) <= continuationTolerance { continue }
-            let end = min(PaddedSegmentSpan.clamped(segment).end, next?.start ?? .infinity)
+            let spoken = PaddedSegmentSpan.clamped(segment).end
+            if let next, abs(next.start - spoken) <= continuationTolerance { continue }
+            let end = min(spoken, next?.start ?? .infinity)
             guard let energy = probe.energy(from: segment.start, to: end) else { continue }
             if energy >= floor * silentShareOfFloor, probe.hasVoice(from: segment.start, to: end) != false { continue }
             stock.insert(index)

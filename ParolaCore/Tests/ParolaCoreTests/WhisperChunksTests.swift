@@ -262,6 +262,21 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.rest(of: piece, after: closed, in: quiet, options: options) == nil)
     }
 
+    /// Lesson 10:44: a greedy decode wrote " Thank you." over the whole of a 28.9 s chunk of talk, and nothing else.
+    @Test("a greedy sign-off stretched over its piece, with voice after its first seconds, leaves the rest a piece of its own")
+    func greedySignOffsStretchedOverTalk() {
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(28.9), heardTo: Self.at(28.9))
+        let options = DecodingOptions(temperature: 0)
+        let stretched = [TranscriptionSegment(start: 0, end: 28.9, text: " Thank you.", temperature: 0)]
+        #expect(WhisperChunks.rest(of: piece, after: stretched, in: Self.voice(28.9), options: options)
+            == WhisperChunks.Piece(start: Self.at(3), end: Self.at(28.9), heardTo: Self.at(28.9)))
+
+        let quiet = Self.voice(3) + Self.pause(25.9, level: 0)
+        #expect(WhisperChunks.rest(of: piece, after: stretched, in: quiet, options: options) == nil)
+        let short = [TranscriptionSegment(start: 0, end: 9, text: " Thank you.", temperature: 0)]
+        #expect(WhisperChunks.rest(of: piece, after: short, in: Self.voice(28.9), options: options) == nil)
+    }
+
     /// AMI ES2004d 26:55 and IS1009c 11:31: the alignment hears no word of the made-up line and places the real one.
     @Test("a sign-off from a greedy window that its decode with word timings loses there gets no duration")
     func signOffsTheAlignmentPlacesNowhere() {
@@ -341,6 +356,38 @@ struct WhisperChunksTests {
         let restLines = try #require(try rests[0]?.1.get()).flatMap(\.segments)
         #expect(restLines.map(\.text) == [" Sì, partiamo dalla snapshot."])
         #expect(kit.asked.withLock { $0 }.count == 3)
+    }
+
+    @Test("the talk a greedy sign-off stood in for is decoded, the sign-off goes, and a stretched one is never decoded for its words")
+    func stretchedSignOffsGiveWayToTheirTalk() async throws {
+        let kit = try await Self.scriptedKit()
+        let before = WhisperChunks.Piece(start: 0, end: Self.at(16.5), heardTo: Self.at(16.5))
+        let stood = WhisperChunks.Piece(start: Self.at(16.5), end: Self.at(45.4), heardTo: Self.at(45.4))
+        let silent = WhisperChunks.Piece(start: Self.at(45.4), end: Self.at(68.0), heardTo: Self.at(68.0))
+        let pieces = [before, stood, silent]
+        let samples = Self.voice(45.4) + Self.pause(22.6, level: 0)
+        let spoken = before.heardTo - before.start, signed = stood.heardTo - stood.start, rest = signed - Self.at(3)
+        let quiet = silent.heardTo - silent.start
+        kit.script.withLock {
+            $0[ScriptedKit.key(spoken, words: false)] = [
+                TranscriptionSegment(start: 0, end: 15, text: " So best of luck to all of you.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(signed, words: false)] = [TranscriptionSegment(start: 0, end: 28.9, text: " Thank you.", temperature: 0)]
+            $0[ScriptedKit.key(rest, words: false)] = [
+                TranscriptionSegment(start: 0.6, end: 7, text: " If you join the meeting, I share my screen.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(quiet, words: false)] = [TranscriptionSegment(start: 0, end: 22.6, text: " Thank you.", temperature: 0)]
+        }
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let outcomes = await WhisperChunks.transcribe(samples, options: options, kit: kit, pieces: pieces)
+        let lines = outcomes.flatMap(\.segments)
+
+        #expect(lines.map(\.text) == [
+            " So best of luck to all of you.", " Thank you.", " If you join the meeting, I share my screen.", " Thank you.",
+        ])
+        #expect(lines.map(\.start) == [0, 16.5, 20.1, 45.4])
+        #expect(lines.map(\.end) == [15, 16.5, 26.5, 68.0])
+        #expect(!kit.asked.withLock { $0 }.contains { $0.hasSuffix("w") }, "no stretched sign-off is decoded for its words")
     }
 
     @Test("only a greedy window that wrote a sign-off is decoded again with word timings, from where that window starts")
