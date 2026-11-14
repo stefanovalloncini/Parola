@@ -149,6 +149,7 @@ extension AppModel {
             $0.status = .pending
             $0.error = nil
         }
+        batchProgress.reset(id)
         batchRunOutcomes[id] = nil
         stopBatchRun()
         postFailureNotice(message)

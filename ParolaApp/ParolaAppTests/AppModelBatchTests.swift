@@ -899,10 +899,14 @@ struct AppModelBatchTests {
         #expect(model.batchModelDownload?.fraction == 0.4)
 
         await model.handleBatchEvent(.started(jobID: jobs[0].id))
+        await model.handleBatchEvent(.stage(jobID: jobs[0].id, stage: .checkingLanguages))
+        await model.handleBatchEvent(.progress(jobID: jobs[0].id, fraction: 0.3))
         let offline = ParolaError.modelDownloadFailed("openai_whisper-tiny", underlying: "The Internet connection appears to be offline.")
         await model.handleBatchEvent(.failed(jobID: jobs[0].id, reason: "offline", error: offline))
 
         #expect(model.batchJobs.allSatisfy { $0.status == .pending })
+        #expect(model.batchProgress.stage(for: jobs[0].id) == nil, "a held job starts its run over when it resumes")
+        #expect(model.batchProgress.fraction(for: jobs[0].id) == 0)
         #expect(model.batchTask == nil)
         #expect(model.canResumeBatch)
         #expect(model.batchModelDownload == nil)
