@@ -114,6 +114,7 @@ struct TranscriptPane: View {
     @AppStorage(InspectorVisibility.forcedAtNarrowWidthKey, store: DefaultsStore.current)
     private var inspectorForcedAtNarrowWidth = false
     @State private var paneIsNarrow = false
+    @State private var lastPaneWidth = LastPaneWidth()
     @State private var columnHeight: CGFloat = 600
     @State private var titleInToolbar = false
 
@@ -145,6 +146,9 @@ struct TranscriptPane: View {
             }
             .onChange(of: showsInspector, initial: true) { _, shown in
                 model.transcriptInspectorShown = shown
+            }
+            .onReceive(LiveResize.didEnd) { _ in
+                if let width = lastPaneWidth.value { applyPaneWidth(width) }
             }
             .task {
                 model.refreshAIAvailability()
@@ -272,9 +276,15 @@ struct TranscriptPane: View {
     }
 
     private func applyPaneWidth(_ width: CGFloat) {
-        let narrow = width < MainWindowLayout.inspectorCollapseWidth
+        lastPaneWidth.value = width
+        let narrow = InspectorVisibility.isNarrow(paneWidth: width, wasNarrow: paneIsNarrow, resizing: LiveResize.isActive)
         if paneIsNarrow != narrow { paneIsNarrow = narrow }
         if model.transcriptPaneIsNarrow != narrow { model.transcriptPaneIsNarrow = narrow }
         if !narrow, inspectorForcedAtNarrowWidth { inspectorForcedAtNarrowWidth = false }
     }
+}
+
+/// The pane's last width, read again when a drag to size ends; a plain box, so writing it redraws nothing.
+private final class LastPaneWidth {
+    var value: CGFloat?
 }

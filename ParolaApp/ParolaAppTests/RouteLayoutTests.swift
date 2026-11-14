@@ -217,6 +217,15 @@ struct RouteLayoutTests {
         #expect(model.inspectorReveal == .actionItems)
     }
 
+    @Test("while the window is dragged to size a narrow pane stays narrow, so the column comes back once the drag ends")
+    func columnComesBackWhenTheDragEnds() {
+        let wide = MainWindowLayout.inspectorCollapseWidth + 40, narrow = MainWindowLayout.inspectorCollapseWidth - 40
+        #expect(InspectorVisibility.isNarrow(paneWidth: narrow, wasNarrow: false, resizing: true), "a drag still folds the column at once")
+        #expect(InspectorVisibility.isNarrow(paneWidth: wide, wasNarrow: true, resizing: true))
+        #expect(!InspectorVisibility.isNarrow(paneWidth: wide, wasNarrow: true, resizing: false))
+        #expect(!InspectorVisibility.isNarrow(paneWidth: wide, wasNarrow: false, resizing: true))
+    }
+
     @Test("the toggle flips the key that the current width answers to")
     func toggleFlipsTheKeyForTheWidth() {
         let defaults = temporaryDefaults("test-inspector-")

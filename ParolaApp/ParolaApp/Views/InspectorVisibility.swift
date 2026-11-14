@@ -11,6 +11,11 @@ enum InspectorVisibility {
         isNarrow ? forcedAtNarrowWidth : preference
     }
 
+    /// While the window is dragged to size a narrow pane stays narrow, so the column comes back once the drag ends and not mid-drag.
+    static func isNarrow(paneWidth: CGFloat, wasNarrow: Bool, resizing: Bool) -> Bool {
+        paneWidth < MainWindowLayout.inspectorCollapseWidth || (wasNarrow && resizing)
+    }
+
     static func toggle(in defaults: UserDefaults, isNarrow: Bool) {
         let showing = isVisible(
             preference: preference(in: defaults),
