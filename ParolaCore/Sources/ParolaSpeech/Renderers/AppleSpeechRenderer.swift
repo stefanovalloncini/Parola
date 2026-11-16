@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import os
 import ParolaCore
 
 /// Renders with the Apple voices installed on this Mac through `AVSpeechSynthesizer.write`, which makes
@@ -28,6 +29,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         let continuation: AsyncThrowingStream<PCMChunk, any Error>.Continuation
         var frames = 0
         var timer: Task<Void, Never>?
+        var completionSeen = false
     }
 
     struct Timing: Sendable {
@@ -81,7 +83,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         let holder = SynthesizerHolder()
         return Backend(
             write: { utterance, deliver, completed in
-                holder.delegate.completed = completed
+                holder.delegate.expect(utterance, completed)
                 holder.synthesizer.write(
                     utterance, toBufferCallback: Self.bufferCallback(deliver), toMarkerCallback: { _ in }
                 )
@@ -102,27 +104,38 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         init() { synthesizer.delegate = delegate }
 
         func install(_ fresh: AVSpeechSynthesizer) {
-            delegate.completed = nil
+            delegate.clear()
             fresh.delegate = delegate
             synthesizer = fresh
         }
     }
 
     // macOS 27.3 no longer sends the empty end-of-utterance buffer from write(), so the delegate is the end signal.
-    private final class EndDelegate: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-        // Written on the main actor before each write; read on the main queue by the delegate callbacks.
-        nonisolated(unsafe) var completed: Completion?
+    private final class EndDelegate: NSObject, AVSpeechSynthesizerDelegate, Sendable {
+        private let pending = OSAllocatedUnfairLock(initialState: [ObjectIdentifier: Completion]())
+
+        func expect(_ utterance: AVSpeechUtterance, _ completed: @escaping Completion) {
+            let key = ObjectIdentifier(utterance)
+            pending.withLock { $0[key] = completed }
+        }
+
+        func clear() {
+            pending.withLock { $0.removeAll() }
+        }
 
         func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-            notify()
+            notify(utterance)
         }
 
         func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-            notify()
+            notify(utterance)
         }
 
-        private func notify() {
-            DispatchQueue.main.async { [self] in completed?() }
+        private func notify(_ utterance: AVSpeechUtterance) {
+            let key = ObjectIdentifier(utterance)
+            let completed = pending.withLock { $0.removeValue(forKey: key) }
+            guard let completed else { return }
+            DispatchQueue.main.async { completed() }
         }
     }
 
@@ -283,7 +296,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         }
         current.frames += samples.count
         current.timer?.cancel()
-        current.timer = timer(for: id, after: timing.quiet)
+        current.timer = timer(for: id, after: current.completionSeen ? timing.drain : timing.quiet)
         active = current
         current.continuation.yield(PCMChunk(unitID: unitID, samples: samples, sampleRate: sampleRate))
     }
@@ -291,6 +304,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     private func completed(id: Int) {
         guard active?.id == id else { return }
         active?.timer?.cancel()
+        active?.completionSeen = true
         active?.timer = timer(for: id, after: timing.drain)
     }
 

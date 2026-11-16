@@ -334,6 +334,41 @@ struct AppleSpeechRendererTests {
         #expect(received == [0.1, 0.2])
     }
 
+    @Test("a frame after didFinish waits the drain delay, not the quiet time")
+    @MainActor
+    func lateFrameUsesDrain() async throws {
+        let timing = AppleSpeechRenderer.Timing(drain: .milliseconds(40), quiet: .seconds(30))
+        let clock = ContinuousClock()
+        var received: [Float] = []
+        let elapsed = try await clock.measure {
+            received = try await collect(timing: timing) { fake in
+                fake.writes[0].deliver([0.1], 22050)
+                fake.writes[0].completed()
+                fake.writes[0].deliver([0.2], 22050)
+            }
+        }
+        #expect(received == [0.1, 0.2])
+        #expect(elapsed < .seconds(5))
+    }
+
+    @Test("an older utterance's completion arriving late does not end the render that replaced it")
+    @MainActor
+    func staleCompletionIgnored() async throws {
+        let synthesizers = FakeSynthesizers()
+        let renderer = AppleSpeechRenderer(
+            backend: synthesizers.backend, installed: { [Self.samantha] }, timing: Self.fastTiming
+        )
+        _ = try await renderer.render(text: "One.", unitID: 0, voice: .appleAutomatic, language: "en")
+        let second = try await renderer.render(text: "Two.", unitID: 1, voice: .appleAutomatic, language: "en")
+        synthesizers.writes[1].deliver([0.5], 22050)
+        synthesizers.writes[0].completed()
+        synthesizers.writes[1].deliver([0.6], 22050)
+        synthesizers.writes[1].deliver([], 0)
+        var received: [Float] = []
+        for try await chunk in second { received += chunk.samples }
+        #expect(received == [0.5, 0.6])
+    }
+
     @Test("didFinish with no frames twice marks the voice unusable")
     @MainActor
     func emptyDidFinishCounts() async throws {
