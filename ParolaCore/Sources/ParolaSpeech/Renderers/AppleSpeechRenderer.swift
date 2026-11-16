@@ -14,9 +14,10 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     }
 
     typealias Delivery = @Sendable ([Float], Double) -> Void
+    typealias Completion = @Sendable () -> Void
 
     struct Backend {
-        var write: @MainActor (AVSpeechUtterance, @escaping Delivery) -> Void
+        var write: @MainActor (AVSpeechUtterance, @escaping Delivery, @escaping Completion) -> Void
         var reset: @MainActor () -> Void
     }
 
@@ -26,6 +27,12 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         let counts: Bool
         let continuation: AsyncThrowingStream<PCMChunk, any Error>.Continuation
         var frames = 0
+        var timer: Task<Void, Never>?
+    }
+
+    struct Timing: Sendable {
+        var drain: Duration = .milliseconds(150)
+        var quiet: Duration = .seconds(4)
     }
 
     private static let unusableAfterEmptyRenders = 2
@@ -47,6 +54,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     private var active: ActiveRender?
     private var lastID = 0
     private var emptyRenders: [String: Int] = [:]
+    private let timing: Timing
 
     public convenience init() {
         self.init(backend: Self.liveBackend(), installed: { Self.installedVoices() })
@@ -57,7 +65,13 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         unusableIdentifiers = unusable
     }
 
-    init(backend: Backend, installed: @escaping @MainActor () -> [VoiceDescriptor], seed: [VoiceDescriptor]? = nil) {
+    init(
+        backend: Backend,
+        installed: @escaping @MainActor () -> [VoiceDescriptor],
+        seed: [VoiceDescriptor]? = nil,
+        timing: Timing = Timing()
+    ) {
+        self.timing = timing
         self.backend = backend
         self.readInstalled = installed
         self.inventory = seed ?? installed()
@@ -66,12 +80,13 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     private static func liveBackend() -> Backend {
         let holder = SynthesizerHolder()
         return Backend(
-            write: { utterance, deliver in
+            write: { utterance, deliver, completed in
+                holder.delegate.completed = completed
                 holder.synthesizer.write(
                     utterance, toBufferCallback: Self.bufferCallback(deliver), toMarkerCallback: { _ in }
                 )
             },
-            reset: { holder.synthesizer = AVSpeechSynthesizer() }
+            reset: { holder.install(AVSpeechSynthesizer()) }
         )
     }
 
@@ -81,7 +96,34 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     }
 
     @MainActor private final class SynthesizerHolder {
+        let delegate = EndDelegate()
         var synthesizer = AVSpeechSynthesizer()
+
+        init() { synthesizer.delegate = delegate }
+
+        func install(_ fresh: AVSpeechSynthesizer) {
+            delegate.completed = nil
+            fresh.delegate = delegate
+            synthesizer = fresh
+        }
+    }
+
+    // macOS 27.3 no longer sends the empty end-of-utterance buffer from write(), so the delegate is the end signal.
+    private final class EndDelegate: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+        // Written on the main actor before each write; read on the main queue by the delegate callbacks.
+        nonisolated(unsafe) var completed: Completion?
+
+        func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+            notify()
+        }
+
+        func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+            notify()
+        }
+
+        private func notify() {
+            DispatchQueue.main.async { [self] in completed?() }
+        }
     }
 
     // MARK: - Voices
@@ -181,6 +223,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
 
     public func cancel() async {
         guard let active else { return }
+        active.timer?.cancel()
         self.active = nil
         backend.reset()
         active.continuation.finish(throwing: CancellationError())
@@ -203,6 +246,7 @@ public final class AppleSpeechRenderer: SpeechRenderer {
         let id = lastID
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: PCMChunk.self, throwing: (any Error).self)
         if let previous = active {
+            previous.timer?.cancel()
             previous.continuation.finish(throwing: CancellationError())
         }
         active = ActiveRender(id: id, voiceIdentifier: identifier, counts: counts, continuation: continuation)
@@ -210,11 +254,19 @@ public final class AppleSpeechRenderer: SpeechRenderer {
             guard case .cancelled = termination else { return }
             Task { @MainActor in await self?.cancelRender(id) }
         }
-        backend.write(utterance) { samples, sampleRate in
-            MainActor.assumeIsolated { [weak self] in
-                self?.receive(samples, sampleRate: sampleRate, id: id, unitID: unitID)
+        backend.write(
+            utterance,
+            { samples, sampleRate in
+                MainActor.assumeIsolated { [weak self] in
+                    self?.receive(samples, sampleRate: sampleRate, id: id, unitID: unitID)
+                }
+            },
+            {
+                MainActor.assumeIsolated { [weak self] in
+                    self?.completed(id: id)
+                }
             }
-        }
+        )
         return stream
     }
 
@@ -226,13 +278,35 @@ public final class AppleSpeechRenderer: SpeechRenderer {
     private func receive(_ samples: [Float], sampleRate: Double, id: Int, unitID: Int) {
         guard var current = active, current.id == id else { return }
         if samples.isEmpty {
-            active = nil
-            finish(current)
+            end(id)
             return
         }
         current.frames += samples.count
+        current.timer?.cancel()
+        current.timer = timer(for: id, after: timing.quiet)
         active = current
         current.continuation.yield(PCMChunk(unitID: unitID, samples: samples, sampleRate: sampleRate))
+    }
+
+    private func completed(id: Int) {
+        guard active?.id == id else { return }
+        active?.timer?.cancel()
+        active?.timer = timer(for: id, after: timing.drain)
+    }
+
+    private func timer(for id: Int, after delay: Duration) -> Task<Void, Never> {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.end(id)
+        }
+    }
+
+    private func end(_ id: Int) {
+        guard let current = active, current.id == id else { return }
+        current.timer?.cancel()
+        active = nil
+        finish(current)
     }
 
     private func finish(_ render: ActiveRender) {

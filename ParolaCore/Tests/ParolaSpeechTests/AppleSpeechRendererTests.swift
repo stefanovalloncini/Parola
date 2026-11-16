@@ -149,7 +149,7 @@ struct AppleSpeechRendererTests {
         let written = Awaitable<[String]>([])
         let renderer = AppleSpeechRenderer(
             backend: AppleSpeechRenderer.Backend(
-                write: { utterance, deliver in
+                write: { utterance, deliver, _ in
                     let identifier = utterance.voice?.identifier ?? ""
                     written.update { $0.append(identifier) }
                     deliver([], 0)
@@ -269,6 +269,86 @@ struct AppleSpeechRendererTests {
         #expect(AppleSpeechRenderer.monoSamples(of: floats) == [0.25, -0.25])
     }
 
+    private static let fastTiming = AppleSpeechRenderer.Timing(drain: .milliseconds(40), quiet: .milliseconds(300))
+
+    @MainActor
+    private func collect(
+        timing: AppleSpeechRenderer.Timing = fastTiming,
+        _ script: @escaping @MainActor (FakeSynthesizers) async -> Void
+    ) async throws -> [Float] {
+        let synthesizers = FakeSynthesizers()
+        let renderer = AppleSpeechRenderer(
+            backend: synthesizers.backend, installed: { [Self.samantha] }, timing: timing
+        )
+        let stream = try await renderer.render(text: "A.", unitID: 0, voice: .appleAutomatic, language: "en")
+        await script(synthesizers)
+        var received: [Float] = []
+        for try await chunk in stream { received += chunk.samples }
+        return received
+    }
+
+    @Test("didFinish alone ends the render and keeps every frame")
+    @MainActor
+    func didFinishWithoutTerminator() async throws {
+        let received = try await collect { fake in
+            fake.writes[0].deliver([0.1, 0.2], 22050)
+            fake.writes[0].completed()
+            fake.writes[0].deliver([0.3], 22050)
+        }
+        #expect(received == [0.1, 0.2, 0.3])
+    }
+
+    @Test("the empty buffer alone ends the render")
+    @MainActor
+    func terminatorWithoutDidFinish() async throws {
+        let received = try await collect { fake in
+            fake.writes[0].deliver([0.1], 22050)
+            fake.writes[0].deliver([], 0)
+        }
+        #expect(received == [0.1])
+    }
+
+    @Test("terminator and didFinish in either order finish once and drop late frames")
+    @MainActor
+    func bothSignals() async throws {
+        let terminatorFirst = try await collect { fake in
+            fake.writes[0].deliver([0.1], 22050)
+            fake.writes[0].deliver([], 0)
+            fake.writes[0].completed()
+            fake.writes[0].deliver([0.9], 22050)
+        }
+        #expect(terminatorFirst == [0.1])
+        let finishFirst = try await collect { fake in
+            fake.writes[0].deliver([0.1], 22050)
+            fake.writes[0].completed()
+            fake.writes[0].deliver([], 0)
+            fake.writes[0].deliver([0.9], 22050)
+        }
+        #expect(finishFirst == [0.1])
+    }
+
+    @Test("a backend that sends neither signal ends after the quiet time")
+    @MainActor
+    func quietEnds() async throws {
+        let received = try await collect { fake in fake.writes[0].deliver([0.1, 0.2], 22050) }
+        #expect(received == [0.1, 0.2])
+    }
+
+    @Test("didFinish with no frames twice marks the voice unusable")
+    @MainActor
+    func emptyDidFinishCounts() async throws {
+        let synthesizers = FakeSynthesizers()
+        let renderer = AppleSpeechRenderer(
+            backend: synthesizers.backend, installed: { [Self.samantha] }, timing: Self.fastTiming
+        )
+        for unit in 0..<2 {
+            let stream = try await renderer.render(text: "A.", unitID: unit, voice: .appleAutomatic, language: "en")
+            synthesizers.writes[unit].completed()
+            _ = try? await { for try await _ in stream {} }()
+        }
+        #expect(renderer.unusableIdentifiers == [Self.samantha.identifier])
+    }
+
     private final class Counter: Sendable {
         private let count = Awaitable(0)
         var value: Int { count.value }
@@ -285,6 +365,7 @@ struct AppleSpeechRendererTests {
         struct Write {
             let generation: Int
             let deliver: AppleSpeechRenderer.Delivery
+            let completed: AppleSpeechRenderer.Completion
         }
 
         private(set) var generation = 0
@@ -292,7 +373,9 @@ struct AppleSpeechRendererTests {
 
         var backend: AppleSpeechRenderer.Backend {
             AppleSpeechRenderer.Backend(
-                write: { [self] _, deliver in writes.append(Write(generation: generation, deliver: deliver)) },
+                write: { [self] _, deliver, completed in
+                    writes.append(Write(generation: generation, deliver: deliver, completed: completed))
+                },
                 reset: { [self] in generation += 1 }
             )
         }
@@ -302,6 +385,6 @@ struct AppleSpeechRendererTests {
     private static func backend(
         _ script: @escaping @Sendable (AppleSpeechRenderer.Delivery) -> Void
     ) -> AppleSpeechRenderer.Backend {
-        AppleSpeechRenderer.Backend(write: { _, deliver in script(deliver) }, reset: {})
+        AppleSpeechRenderer.Backend(write: { _, deliver, _ in script(deliver) }, reset: {})
     }
 }
