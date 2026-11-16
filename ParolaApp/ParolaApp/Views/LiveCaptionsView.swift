@@ -19,7 +19,7 @@ struct LiveCaptionsView: View {
             .padding(.horizontal, DS.Spacing.large)
             .padding(.vertical, DS.Spacing.medium)
             .frame(minWidth: 480, maxWidth: .infinity, minHeight: captionHeight + 2 * DS.Spacing.medium, maxHeight: .infinity)
-            .background { surface }
+            .background { surface.contentShape(Self.shape).gesture(WindowDragGesture()) }
             .contentShape(Self.shape)
             .overlay {
                 if contrast == .increased { Self.shape.strokeBorder(.white.opacity(0.35), lineWidth: 1) }
@@ -148,9 +148,9 @@ struct LiveCaptionsView: View {
     @ViewBuilder
     private var status: some View {
         if let fraction = controller.state.downloadFraction, controller.state.isLoading {
-            ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+            DSSpinner(fraction: fraction, size: .small)
         } else if controller.state.isLoading {
-            ProgressView().controlSize(.small)
+            DSSpinner(size: .small)
         } else {
             Image(systemName: "waveform")
                 .symbolEffect(.variableColor.iterative, isActive: controller.state.isActive)
