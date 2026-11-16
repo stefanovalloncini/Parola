@@ -52,8 +52,7 @@ struct QueueNotices: View {
                     .foregroundStyle(DS.Color.secondaryText)
                     .accessibilityHidden(true)
             } else {
-                ProgressView()
-                    .controlSize(.small)
+                DSSpinner()
             }
             Text(verbatim: text)
                 .font(DS.Font.secondary)

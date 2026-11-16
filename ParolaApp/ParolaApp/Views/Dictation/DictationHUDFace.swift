@@ -239,9 +239,9 @@ struct DictationHUDFace: View {
                 meterView
             }
         case .transcribing:
-            ProgressView().controlSize(.small)
+            DSSpinner(size: .small)
         case .downloading(let fraction):
-            ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+            DSSpinner(fraction: fraction, size: .small)
         case .inserted:
             checkmark(size: 13)
         case .failed, .copied, .notice, .nothingHeard:
@@ -358,9 +358,9 @@ struct DictationHUDFace: View {
         ZStack {
             switch phase {
             case .transcribing:
-                ProgressView().controlSize(.mini)
+                DSSpinner(size: .mini)
             case .downloading(let fraction):
-                ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.mini)
+                DSSpinner(fraction: fraction, size: .mini)
             case .inserted:
                 checkmark(size: 13)
             default:

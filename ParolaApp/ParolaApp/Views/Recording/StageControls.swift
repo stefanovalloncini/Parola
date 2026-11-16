@@ -136,8 +136,7 @@ struct StageControls: View {
     /// A word in the controls' place, not a control: there is nothing to press while the take winds down.
     private var finishingPill: some View {
         HStack(spacing: DS.Spacing.small) {
-            ProgressView()
-                .controlSize(.small)
+            DSSpinner()
             Text("Finishing…")
         }
         .font(DS.Font.bodyStrong)

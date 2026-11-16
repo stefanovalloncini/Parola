@@ -77,9 +77,9 @@ struct ToastCard: View {
                 Image(systemName: "info.circle.fill").foregroundStyle(DS.Color.secondaryText)
             case .running(let fraction):
                 if let fraction {
-                    ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+                    DSSpinner(fraction: fraction, size: .small)
                 } else {
-                    ProgressView().controlSize(.small)
+                    DSSpinner(size: .small)
                 }
             }
         }
