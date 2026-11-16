@@ -148,14 +148,17 @@ struct JobList<Top: View>: View {
     }
 
     private func jobRow(_ job: BatchJob) -> some View {
-        JobRow(job: job, isSelected: selection.contains(job.id), cancel: .oneJob(status: job.status))
+        JobRow(
+            job: job, isSelected: selection.contains(job.id), cancel: .oneJob(status: job.status),
+            exports: job.status == .done ? model.batchExports[job.id] : nil
+        )
             .equatable()
             .modifier(QueueRowAccessibility(model: model, jobID: job.id, cancelAll: cancelAll))
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
             .onDrag {
                 guard case .done = job.status else { return NSItemProvider() }
-                let exports = (model.batchSidecars[job.id] ?? [])
+                let exports = (model.batchExports[job.id]?.written ?? [])
                     .filter { FileManager.default.fileExists(atPath: $0.path) }
                 return QueueView.dragProvider(for: exports.first ?? job.url)
             }

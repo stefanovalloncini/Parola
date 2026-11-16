@@ -30734,6 +30734,204 @@
           }
         }
       }
+    },
+    "Each transcript is saved to the Library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata nella Libreria."
+          }
+        }
+      }
+    },
+    "Each transcript is saved to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata in %@."
+          }
+        }
+      }
+    },
+    "Each transcript is saved to the Library, with %@ next to the original file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata nella Libreria, con %@ accanto al file originale."
+          }
+        }
+      }
+    },
+    "Each transcript is saved to %@, with %@ next to the original file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata in %1$@, con %2$@ accanto al file originale."
+          }
+        }
+      }
+    },
+    "1 file next to the original": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file accanto all'originale"
+          }
+        }
+      }
+    },
+    "%lld files next to the originals": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file accanto agli originali"
+          }
+        }
+      }
+    },
+    "1 file in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file in %@"
+          }
+        }
+      }
+    },
+    "%lld files in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld file in %2$@"
+          }
+        }
+      }
+    },
+    "1 exported file": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file esportato"
+          }
+        }
+      }
+    },
+    "%lld exported files": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file esportati"
+          }
+        }
+      }
+    },
+    "1 file couldn't be saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 file non è stato salvato"
+          }
+        }
+      }
+    },
+    "%lld files couldn't be saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld file non sono stati salvati"
+          }
+        }
+      }
+    },
+    "Couldn't save %@ next to the file": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare %@ accanto al file"
+          }
+        }
+      }
+    },
+    "%@ next to the file": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ accanto al file"
+          }
+        }
+      }
+    },
+    "1 transcript saved to the Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 trascrizione salvata nella Libreria"
+          }
+        }
+      }
+    },
+    "%lld transcripts saved to the Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld trascrizioni salvate nella Libreria"
+          }
+        }
+      }
+    },
+    "1 transcript saved to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 trascrizione salvata in %@"
+          }
+        }
+      }
+    },
+    "%lld transcripts saved to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld trascrizioni salvate in %2$@"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

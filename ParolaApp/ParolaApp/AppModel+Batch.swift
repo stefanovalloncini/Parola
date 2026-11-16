@@ -469,7 +469,7 @@ extension AppModel {
         stopBatchRun()
         batchRunOutcomes = [:]
         batchJobs = []
-        batchSidecars = [:]
+        batchExports = [:]
         batchReruns = [:]
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
@@ -505,6 +505,7 @@ extension AppModel {
             // The file may have changed since it was hashed; the add takes its own digest.
             jobs[idx].sourceDigest = nil
             batchProgress.reset(jobs[idx].id)
+            batchExports[jobs[idx].id] = nil
             retried.append(jobs[idx])
         }
         batchJobs = jobs
@@ -534,6 +535,8 @@ extension AppModel {
 
     func clearFinishedBatchJobs() {
         batchJobs.removeAll { $0.status == .done || $0.status == .cancelled || $0.status == .failed }
+        let kept = Set(batchJobs.map(\.id))
+        batchExports = batchExports.filter { kept.contains($0.key) }
         if let selected = selectedBatchJobID, !batchJobs.contains(where: { $0.id == selected }) {
             selectedBatchJobID = batchJobs.first?.id
         }

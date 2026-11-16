@@ -426,11 +426,50 @@ struct AppModelBatchTests {
         let numbered = scratch.appendingPathComponent("talk (2).srt")
         #expect(await Self.waitForFile(at: numbered))
         let deadline = ContinuousClock.now + .seconds(3)
-        while model.batchSidecars[job.id] == nil, ContinuousClock.now < deadline {
+        while model.batchExports[job.id] == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(model.batchSidecars[job.id] == [numbered])
+        #expect(model.batchExports[job.id] == BatchJobExports(written: [numbered]))
         #expect(try String(contentsOf: scratch.appendingPathComponent("talk.srt"), encoding: .utf8) == "downloaded")
+    }
+
+    @Test("a job whose folder refuses its files records which formats failed, and Retry or Clear Finished forget it")
+    func batchJobRemembersFailedSidecars() async throws {
+        let scratch = try Self.makeScratchDirectory()
+        let source = scratch.appendingPathComponent("talk.mp4")
+        try Data("fake".utf8).write(to: source)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: scratch.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scratch.path)
+            try? FileManager.default.removeItem(at: scratch)
+        }
+        let model = makeModel()
+        model.batchExportPresetIDs = [ExportPreset.builtIn(for: .srt)!.id]
+        model.autoExportRules = []
+        let job = BatchJob(url: source, status: .transcribing)
+        model.batchJobs = [job]
+
+        await model.handleBatchEvent(.completed(jobID: job.id, transcript: Self.makeTranscript()))
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while model.batchExports[job.id] == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let exports = try #require(model.batchExports[job.id])
+        #expect(exports.written.isEmpty)
+        #expect(exports.failedExtensions == ["srt"])
+        #expect(exports.failure?.isEmpty == false)
+
+        model.batchJobs = [BatchJob(id: job.id, url: source, status: .failed)]
+        model.retryBatchJobs([job.id])
+        model.batchTask?.cancel()
+        model.batchTask = nil
+        #expect(model.batchExports[job.id] == nil)
+
+        model.batchExports[job.id] = exports
+        model.batchJobs = [BatchJob(id: job.id, url: source, status: .done)]
+        model.clearFinishedBatchJobs()
+        #expect(model.batchExports.isEmpty)
     }
 
     private static func waitForEntries(in model: AppModel, timeout: TimeInterval = 3) async -> [LibraryEntry] {

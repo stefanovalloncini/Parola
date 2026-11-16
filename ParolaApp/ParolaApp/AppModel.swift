@@ -926,8 +926,8 @@ final class AppModel {
     /// The library adds of the finished jobs the closing refresh still has to wait for.
     @ObservationIgnored var batchLibraryAdds: [Task<LibraryEntry, any Error>] = []
     @ObservationIgnored var batchClosingRefresh: Task<Void, Never>?
-    /// Where each finished job's sidecars landed, which is not always `<stem>.<ext>`.
-    @ObservationIgnored var batchSidecars: [BatchJob.ID: [URL]] = [:]
+    /// What each finished job's presets wrote, which is not always `<stem>.<ext>`, and what they couldn't.
+    var batchExports: [BatchJob.ID: BatchJobExports] = [:]
     /// The queued jobs that run an entry's own audio again, and the entries that wait on a run that holds the foreground.
     @ObservationIgnored var batchReruns: [BatchJob.ID: BatchRerun] = [:]
     @ObservationIgnored var batchMeetingScratch: [BatchJob.ID: URL] = [:]

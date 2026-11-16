@@ -4,7 +4,8 @@ import ParolaCore
 /// What a job says about itself: one line of status, wherever the job is rendered.
 enum BatchJobStatus {
     static func text(
-        status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, check: BatchJobCheck? = nil
+        status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, check: BatchJobCheck? = nil,
+        exportFailure: String? = nil
     ) -> String {
         switch status {
         case .pending:
@@ -25,11 +26,13 @@ enum BatchJobStatus {
             guard let error, !error.isEmpty else { return String(localized: "Failed") }
             return AppModel.errorDetail(from: FailureText.reason(error))
         case .done:
+            if let exportFailure { return String(localized: "Completed · \(exportFailure)") }
             return String(localized: "Completed · \(SegmentCount.label(segmentCount))")
         }
     }
 
-    static func symbol(for status: BatchJob.Status) -> String? {
+    static func symbol(for status: BatchJob.Status, exportFailed: Bool = false) -> String? {
+        if status == .done, exportFailed { return "exclamationmark.triangle.fill" }
         switch status {
         case .pending: return "clock"
         case .transcribing: return nil
@@ -40,7 +43,8 @@ enum BatchJobStatus {
     }
 
     /// The glyph carries the state's colour; the words stay quiet except while a job runs.
-    static func tint(for status: BatchJob.Status) -> Color {
+    static func tint(for status: BatchJob.Status, exportFailed: Bool = false) -> Color {
+        if status == .done, exportFailed { return DS.Color.warningText }
         switch status {
         case .pending: return DS.Color.secondaryText
         case .transcribing: return DS.Color.accentInk
@@ -92,6 +96,7 @@ struct JobRow: View, Equatable {
     let isSelected: Bool
     let cancel: JobCancelAction?
     let folderID: UUID?
+    let exports: BatchJobExports?
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -102,7 +107,7 @@ struct JobRow: View, Equatable {
     @Environment(RowHover.self) private var hover: RowHover?
     @State private var ownHover = false
 
-    init(job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil) {
+    init(job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil) {
         self.id = job.id
         self.url = job.url
         self.status = job.status
@@ -111,13 +116,20 @@ struct JobRow: View, Equatable {
         self.isSelected = isSelected
         self.cancel = cancel
         self.folderID = job.folderID
+        self.exports = exports
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
-            && lhs.folderID == rhs.folderID
+            && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports
     }
+
+    private var exportFailure: String? {
+        exports.flatMap { QueueOutcome.exportFailure($0) }
+    }
+
+    private var exportedFiles: [URL] { exports?.written ?? [] }
 
     private var onAccent: Bool {
         DS.onAccent(isSelected: isSelected, prominence: backgroundProminence)
@@ -169,23 +181,34 @@ struct JobRow: View, Equatable {
     }
 
     private var spokenStatus: String {
-        BatchJobStatus.text(status: status, progress: 0, error: error, segmentCount: segmentCount)
+        let text = BatchJobStatus.text(
+            status: status, progress: 0, error: error, segmentCount: segmentCount, exportFailure: exportFailure
+        )
+        guard exportFailure == nil, let exports, let files = QueueOutcome.besideFile(exports) else { return text }
+        return "\(text), \(files)"
     }
 
     private var statusLine: some View {
         HStack(spacing: DS.Spacing.tight) {
-            if let symbol = BatchJobStatus.symbol(for: status) {
+            if let symbol = BatchJobStatus.symbol(for: status, exportFailed: exportFailure != nil) {
                 Image(systemName: symbol)
                     .font(.system(size: 12))
-                    .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.tint(for: status))
+                    .foregroundStyle(
+                        onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.tint(for: status, exportFailed: exportFailure != nil)
+                    )
             }
             JobStatusText(
                 status: status,
                 error: error,
                 segmentCount: segmentCount,
-                progress: progressBox
+                progress: progressBox,
+                exportFailure: exportFailure,
+                exportFailureReason: exports?.failure
             )
             .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
+            if exportFailure == nil, let files = exports?.writtenExtensions {
+                ForEach(files, id: \.self) { BatchFormatChip(extension: $0) }
+            }
             destinationTag
         }
     }
@@ -248,18 +271,22 @@ struct JobRow: View, Equatable {
     /// Always there, so nothing shifts when the control fades in over it.
     private var actionSlot: some View {
         ZStack {
-            if revealsAction, let action = rowAction {
-                Button(action: action.run) {
-                    RowActionGlyph(systemImage: action.symbol, onAccent: onAccent)
+            if revealsAction {
+                HStack(spacing: DS.Spacing.tight) {
+                    ForEach(rowActions, id: \.axID) { action in
+                        Button(action: action.run) {
+                            RowActionGlyph(systemImage: action.symbol, onAccent: onAccent)
+                        }
+                        .buttonStyle(.plain)
+                        .help(action.help)
+                        .accessibilityLabel(Text(action.help))
+                        .axLeaf(action.axID)
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(action.help)
-                .accessibilityLabel(Text(action.help))
-                .axLeaf(action.axID)
                 .transition(.opacity)
             }
         }
-        .frame(width: RowActionSlot.width, height: RowActionSlot.height)
+        .frame(width: slotWidth, height: RowActionSlot.height, alignment: .trailing)
         .animation(reduceMotion ? nil : DS.Motion.rowState, value: revealsAction)
     }
 
@@ -270,21 +297,33 @@ struct JobRow: View, Equatable {
         let run: () -> Void
     }
 
-    private var rowAction: RowAction? {
+    /// Sized by the state, not the hover, so a finished row with files keeps its wider slot whether or not it shows.
+    private var slotWidth: CGFloat {
+        let count = CGFloat(max(rowActions.count, 1))
+        return count * RowActionSlot.width + (count - 1) * DS.Spacing.tight
+    }
+
+    private var rowActions: [RowAction] {
         switch status {
         case .pending, .transcribing:
-            guard let cancel else { return nil }
-            return RowAction(help: LocalizedStringKey(cancel.help), symbol: "xmark", axID: cancel.axID) {
+            guard let cancel else { return [] }
+            return [RowAction(help: LocalizedStringKey(cancel.help), symbol: "xmark", axID: cancel.axID) {
                 if let model { cancel.run(for: id, in: model) }
-            }
+            }]
         case .failed, .cancelled:
-            return RowAction(help: "Retry", symbol: "arrow.clockwise", axID: "Row.Button.Retry") {
+            return [RowAction(help: "Retry", symbol: "arrow.clockwise", axID: "Row.Button.Retry") {
                 model?.retryBatchJob(id)
-            }
+            }]
         case .done:
-            return RowAction(help: "Open", symbol: "doc.text", axID: "Row.Button.Open") {
+            let open = RowAction(help: "Open", symbol: "doc.text", axID: "Row.Button.Open") {
                 _ = model?.openBatchJobTranscript(id)
             }
+            let files = exportedFiles
+            guard !files.isEmpty else { return [open] }
+            let reveal = RowAction(help: "Reveal in Finder", symbol: "folder", axID: "Row.Button.RevealInFinder") {
+                NSWorkspace.shared.activateFileViewerSelecting(files)
+            }
+            return [reveal, open]
         }
     }
 }
@@ -295,6 +334,8 @@ private struct JobStatusText: View {
     let error: String?
     let segmentCount: Int
     let progress: BatchJobProgress
+    var exportFailure: String?
+    var exportFailureReason: String?
 
     var body: some View {
         let text = BatchJobStatus.text(
@@ -302,7 +343,8 @@ private struct JobStatusText: View {
             progress: status == .transcribing ? progress.fraction : 0,
             error: error,
             segmentCount: segmentCount,
-            check: progress.check
+            check: progress.check,
+            exportFailure: exportFailure
         )
         Text(verbatim: text)
             .font(DS.Font.secondary)
@@ -310,7 +352,7 @@ private struct JobStatusText: View {
             .contentTransition(.numericText())
             .lineLimit(1)
             .truncationMode(.tail)
-            .modifier(OptionalHelp(help: status == .failed ? text : nil))
+            .modifier(OptionalHelp(help: status == .failed ? text : exportFailureReason))
     }
 }
 

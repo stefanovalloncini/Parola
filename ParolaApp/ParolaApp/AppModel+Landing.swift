@@ -369,7 +369,7 @@ extension AppModel {
         else { return nil }
         return Task { [weak self] in
             let results = await sidecars.value
-            self?.batchSidecars[jobID] = results.compactMap(\.written)
+            self?.batchExports[jobID] = BatchJobExports(results)
             self?.noteSidecarFailures(results, beside: source)
         }
     }
