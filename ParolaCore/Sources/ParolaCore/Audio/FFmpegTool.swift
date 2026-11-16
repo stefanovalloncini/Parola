@@ -2,7 +2,7 @@
 import Foundation
 import os
 
-/// ffmpeg, for the downloads macOS can't read on its own. Parola never needs it for a format AVFoundation opens.
+/// ffmpeg, for the downloads macOS can't read on its own and the files its decoder gives up on partway.
 enum FFmpegTool {
     enum Ending: Equatable, Sendable {
         case exited(Int32)
@@ -35,6 +35,18 @@ enum FFmpegTool {
         try await run(
             ffmpeg,
             ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "160k", output.path],
+            budget: budget,
+            clock: clock
+        )
+    }
+
+    /// The first audio stream as 16 kHz mono PCM, which every engine opens and no Apple decoder can refuse.
+    static func convertToWAV(
+        _ input: URL, to output: URL, using ffmpeg: String, budget: Duration, clock: any Clock<Duration>
+    ) async throws -> Ending {
+        try await run(
+            ffmpeg,
+            ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output.path],
             budget: budget,
             clock: clock
         )

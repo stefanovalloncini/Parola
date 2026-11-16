@@ -13,17 +13,42 @@ public enum MediaConversion {
     }
 
     static func openableCopy(of url: URL, ffmpeg: String?, clock: any Clock<Duration>) async throws -> URL {
+        try await copy(
+            of: url, as: "m4a", ffmpeg: ffmpeg, clock: clock,
+            missing: FixedFailureText.fileNeedsFFmpeg, failed: FixedFailureText.fileConversionFailed,
+            convert: FFmpegTool.convertToM4A
+        )
+    }
+
+    /// For a file macOS opens and then stops decoding partway, as Apple's AAC decoder does on a packet over 1 KB.
+    static func decodedCopy(of url: URL, ffmpeg: String?, clock: any Clock<Duration>) async throws -> URL {
+        try await copy(
+            of: url, as: "wav", ffmpeg: ffmpeg, clock: clock,
+            missing: FixedFailureText.audioPartlyUndecodable, failed: FixedFailureText.audioUndecodable,
+            convert: FFmpegTool.convertToWAV
+        )
+    }
+
+    private static func copy(
+        of url: URL,
+        as pathExtension: String,
+        ffmpeg: String?,
+        clock: any Clock<Duration>,
+        missing: String,
+        failed: String,
+        convert: (URL, URL, String, Duration, any Clock<Duration>) async throws -> FFmpegTool.Ending
+    ) async throws -> URL {
         guard let ffmpeg, await FFmpegTool.starts(at: ffmpeg, clock: clock) else {
-            ParolaLog.notice(.models, "a file macOS can't open needs ffmpeg, and none runs")
-            throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.fileNeedsFFmpeg)
+            ParolaLog.notice(.models, "a file macOS can't decode needs ffmpeg, and none runs")
+            throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: missing)
         }
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".m4a")
+        let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + "." + pathExtension)
         let ending: FFmpegTool.Ending
         do {
-            ending = try await FFmpegTool.convertToM4A(url, to: output, using: ffmpeg, budget: budget(for: url), clock: clock)
+            ending = try await convert(url, output, ffmpeg, budget(for: url), clock)
         } catch {
             discard(output)
             throw error
@@ -31,7 +56,7 @@ public enum MediaConversion {
         guard ending == .exited(0), FileManager.default.fileExists(atPath: output.path) else {
             ParolaLog.error(.models, "ffmpeg could not convert a local file")
             discard(output)
-            throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.fileConversionFailed)
+            throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: failed)
         }
         return output
     }

@@ -30712,6 +30712,28 @@
           }
         }
       }
+    },
+    "macOS can't decode part of its audio. Install ffmpeg with Homebrew (brew install ffmpeg) and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non riesce a decodificare parte del suo audio. Installa ffmpeg con Homebrew (brew install ffmpeg) e riprova."
+          }
+        }
+      }
+    },
+    "macOS can't decode part of its audio, and ffmpeg couldn't either.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non riesce a decodificare parte del suo audio, e nemmeno ffmpeg ci è riuscito."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

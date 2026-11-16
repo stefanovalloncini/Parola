@@ -6663,6 +6663,28 @@
           }
         }
       }
+    },
+    "iOS can't decode part of its audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS non riesce a decodificare parte del suo audio."
+          }
+        }
+      }
+    },
+    "macOS can't decode part of its audio, and ffmpeg couldn't either.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non riesce a decodificare parte del suo audio, e nemmeno ffmpeg ci è riuscito."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

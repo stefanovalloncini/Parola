@@ -423,6 +423,14 @@ enum FailureText {
             return String(localized: "Parola needs ffmpeg to read this kind of file. Install it with Homebrew (brew install ffmpeg), or convert the file to .mp4.", bundle: bundle)
         case FixedFailureText.fileConversionFailed:
             return String(localized: "ffmpeg couldn't convert it. Convert the file to .mp4 and try again.", bundle: bundle)
+        case FixedFailureText.audioPartlyUndecodable:
+            #if os(macOS)
+            return String(localized: "macOS can't decode part of its audio. Install ffmpeg with Homebrew (brew install ffmpeg) and try again.", bundle: bundle)
+            #else
+            return String(localized: "iOS can't decode part of its audio.", bundle: bundle)
+            #endif
+        case FixedFailureText.audioUndecodable:
+            return String(localized: "macOS can't decode part of its audio, and ffmpeg couldn't either.", bundle: bundle)
         case FixedFailureText.fileTypeNotReadable:
             #if os(macOS)
             return String(localized: "macOS can't read this kind of file.", bundle: bundle)

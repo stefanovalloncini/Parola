@@ -212,16 +212,24 @@ public actor TranscriptionSession {
             onPreparing: preparingHandler, onWorkProfile: workProfileHandler
         )
         handlers.onWindowEnergies = { energies in windowEnergies.withLock { $0 = energies } }
-        do {
-            transcript = try await withTaskCancellationHandler { [handlers] in
-                try await activeTranscriber.transcribe(url: audioURL, options: options, handlers: handlers)
+        let engineHandlers = handlers
+        let engineOptions = options
+        func runEngine(on url: URL) async throws -> Transcript {
+            try await withTaskCancellationHandler {
+                try await activeTranscriber.transcribe(url: url, options: engineOptions, handlers: engineHandlers)
             } onCancel: {
                 Task { await self.abandonIfCancelledRunStalls(runID) }
             }
+        }
+        let decodedFile: URL?
+        do {
+            transcript = try await runEngine(on: audioURL)
+            decodedFile = nil
         } catch {
+            if isCancellation(error) { throw error }
             // Every engine hits this differently (a raw AVAudioFile throw, a wrapped CoreAudio
             // OSStatus, …); the file itself not decoding is the one thing they have in common.
-            if !isCancellation(error), probedDuration == nil {
+            guard let probedDuration else {
                 ParolaLog.error(
                     .models, "transcribe failed on an unreadable file",
                     [.model: .safe(ModelToken(modelName)), .error: .error(error)]
@@ -231,8 +239,17 @@ public actor TranscriptionSession {
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
-            throw error
+            guard let copy = try await decodedCopy(of: audioURL, after: error, duration: probedDuration) else { throw error }
+            do {
+                transcript = try await runEngine(on: copy)
+            } catch {
+                Self.discardConverted(copy)
+                throw error
+            }
+            decodedFile = copy
         }
+        defer { if let decodedFile { Self.discardConverted(decodedFile) } }
+        let readURL = decodedFile ?? audioURL
         // An engine can answer a cancel with the chunks that finished, as if the run were complete.
         try Task.checkCancellation()
         // The source asset's own duration, not whatever the engine decoded: engines disagree with
@@ -252,7 +269,7 @@ public actor TranscriptionSession {
             transcript,
             engine: engineID,
             options: options,
-            audioURL: audioURL,
+            audioURL: readURL,
             windowEnergies: windowEnergies.withLock { $0 },
             readDeadline: fileReadDeadline,
             readClock: fileReadClock
@@ -263,7 +280,7 @@ public actor TranscriptionSession {
                 stageHandler?(.detectingSpeakers)
                 labelled = try await self.diarizeUnlessStalled(
                     transcript: tidied,
-                    audioURL: audioURL,
+                    audioURL: readURL,
                     numberOfSpeakers: options.expectedSpeakers
                 )
             }
@@ -274,7 +291,7 @@ public actor TranscriptionSession {
         transcript.transcriptionSeconds =
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
-        if converted != nil { transcript.sourceURL = prepared }
+        if readURL != prepared { transcript.sourceURL = prepared }
         ParolaLog.info(
             .models, "transcribe finished",
             [
@@ -301,6 +318,30 @@ public actor TranscriptionSession {
         #if os(macOS)
         MediaConversion.discard(url)
         #endif
+    }
+
+    /// A copy every engine reads when macOS opens the file and then stops decoding it partway; nil when that isn't what failed.
+    private func decodedCopy(of url: URL, after error: any Error, duration: Double) async throws -> URL? {
+        guard Self.mayBeDecodeFailure(error) else { return nil }
+        let check = await BoundedFileRead.run(
+            deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration), clock: fileReadClock
+        ) { DecodeCheck.stopsPartway(url) }
+        guard case .done(true) = check else { return nil }
+        ParolaLog.notice(.models, "macOS stopped decoding a file partway", [.error: .error(error)])
+        #if os(macOS)
+        return try await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+        #else
+        throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.audioPartlyUndecodable)
+        #endif
+    }
+
+    /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `transcriptionFailed`, Apple Speech not at all.
+    static func mayBeDecodeFailure(_ error: any Error) -> Bool {
+        guard let parola = error as? ParolaError else { return true }
+        switch parola {
+        case .audioLoadFailed, .transcriptionFailed: return true
+        default: return false
+        }
     }
 
     /// After the diarizer and before sentences join, so no join carries one side's words into the other's segment.
@@ -348,7 +389,16 @@ public actor TranscriptionSession {
             bare.words = nil
             return bare
         }
-        let labelled = try await diarize(transcript: bare, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers)
+        let labelled: Transcript
+        do {
+            labelled = try await diarize(transcript: bare, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers)
+        } catch {
+            guard !isCancellation(error), let duration = transcript.durationSeconds,
+                  let copy = try await decodedCopy(of: audioURL, after: error, duration: duration)
+            else { throw error }
+            defer { Self.discardConverted(copy) }
+            labelled = try await diarize(transcript: bare, audioURL: copy, numberOfSpeakers: numberOfSpeakers)
+        }
         return transcript.takingSpeakers(from: labelled)
     }
 
