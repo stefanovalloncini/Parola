@@ -36,6 +36,8 @@ enum LanguageSwitches {
     /// A line's times can stop a second short of its speech; more voice than this between two lines is speech the
     /// decode skipped.
     static let skippedVoice = 1.5
+    /// Skipped stretches in the decode's own language one check decodes again, at most.
+    static let skippedOwnTurns = 2
     /// How far a stretch decoded again reaches into the pause either side of it.
     static let pauseReach = 1.0
     /// One decode window, so a stretch decoded again keeps its own context.
@@ -409,10 +411,12 @@ enum LanguageSwitches {
             .map(\.element)
     }
 
-    /// A window written in one language can skip a turn in another altogether, leaving its voice between two lines with
-    /// nothing written over it. Each stretch with more than `skippedVoice` of it, from a line's end (or `before`, where
-    /// the last printed line ended) to the next line's start, is heard like a line, and its turns in another language
-    /// are decoded in it. Voice after the last line is left to the next decode, which starts there.
+    /// A window written in one language can skip a turn altogether, in another language or its own, leaving its voice
+    /// between two lines with nothing written over it. Each stretch with more than `skippedVoice` of it, from a line's end
+    /// (or `before`, where the last printed line ended) to the next line's start, is heard like a line, and its turns heard
+    /// clearly are decoded in their language. A turn in the decode's own language is kept only when it writes none of the
+    /// lines either side again (`repeats`), and a check decodes at most `skippedOwnTurns` of those. Voice after the last
+    /// line is left to the next decode, which starts there.
     private static func skippedTurns(
         between lines: [TranscriptionSegment],
         after before: Double?,
@@ -425,10 +429,12 @@ enum LanguageSwitches {
         detect: Detect,
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
+        let started = ContinuousClock.now
         var out: [TranscriptionSegment] = []
-        let previous: [(start: Double, end: Double)?] = [before.map { ($0, $0) }]
-            + lines.map { line -> (start: Double, end: Double)? in (Double(line.start), Double(line.end)) }
-        for (last, next) in zip(previous, lines) {
+        var ownTurns = 0
+        for (index, next) in lines.enumerated() {
+            let last = index > 0
+                ? (start: Double(lines[index - 1].start), end: Double(lines[index - 1].end)) : before.map { (start: $0, end: $0) }
             guard let last else { continue }
             let start = last.end, end = Double(next.start)
             guard TurnChange.voicedSeconds(
@@ -440,18 +446,41 @@ enum LanguageSwitches {
             )
             guard let turns = heard.turns[0] ?? heard.languages[0].map({ Turns(changes: [], languages: [$0]) }) else { continue }
             let cuts = [start] + turns.changes + [end]
-            for (k, language) in turns.languages.enumerated() where language != decodedAs {
-                guard let span = Self.samples(from: cuts[k], to: cuts[k + 1], sampleCount: samples.count, sampleRate: sampleRate)
+            let around = lines[max(0, index - 1)...index]
+            for (k, language) in turns.languages.enumerated() {
+                let own = language == decodedAs
+                guard !own || ownTurns < skippedOwnTurns,
+                      let span = Self.samples(from: cuts[k], to: cuts[k + 1], sampleCount: samples.count, sampleRate: sampleRate)
                 else { continue }
+                if own { ownTurns += 1 }
                 let over = sameSpeech(as: span, in: samples, among: windows, sampleRate: sampleRate)?
                     .samples(within: samples.count, sampleRate: sampleRate)
-                out += try await decoded(samples, span, over: over, in: language, options: options, sampleRate: sampleRate, decode: decode) ?? []
+                guard let turn = try await decoded(samples, span, over: over, in: language, options: options, sampleRate: sampleRate, decode: decode),
+                      !own || !repeats(turn, of: Array(around)) else { continue }
+                out += turn
             }
         }
-        if !out.isEmpty {
-            ParolaLog.info(.engineWhisperKit, "decoded turns a decode skipped between its lines", [.count: .int(out.count)])
+        if !out.isEmpty || ownTurns > 0 {
+            ParolaLog.info(.engineWhisperKit, "decoded turns a decode skipped between its lines", [
+                .count: .int(out.count), .analyzed: .int(ownTurns), .language: .safe(LanguageToken(decodedAs)),
+                .elapsed: .duration(ContinuousClock.now - started),
+            ])
         }
         return out
+    }
+
+    /// A decode over voice its lines' times leave out can write their words again: a run of three of them, or all of a
+    /// shorter turn.
+    static func repeats(_ turn: [TranscriptionSegment], of lines: [TranscriptionSegment]) -> Bool {
+        func words(_ segments: [TranscriptionSegment]) -> [String] {
+            segments.flatMap { $0.text.split(whereSeparator: \.isWhitespace).map { WhisperChunks.seamKey(String($0)) } }
+                .filter { !$0.isEmpty }
+        }
+        let spoken = words(turn), written = words(lines)
+        let run = min(3, spoken.count)
+        guard run > 0, written.count >= run else { return false }
+        let runs = Set((0...written.count - run).map { written[$0..<$0 + run].joined(separator: " ") })
+        return (0...spoken.count - run).contains { runs.contains(spoken[$0..<$0 + run].joined(separator: " ")) }
     }
 
     /// Each run of lines heard in another language than `decodedAs`, decoded again in it, and each line holding two

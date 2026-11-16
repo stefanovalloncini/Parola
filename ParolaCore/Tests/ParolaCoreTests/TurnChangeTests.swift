@@ -370,9 +370,57 @@ struct TurnChangeTests {
         #expect(await skipped.engine.detections == 1)
         #expect(await skipped.engine.decodes.map(\.language) == ["it"])
         #expect(skipped.out[1].start >= 80 && skipped.out[1].end <= 89)
-        let english = try await heard(english: [70..<96])
-        #expect(english.out.map(\.text) == lines.map(\.text))
-        #expect(await english.engine.decodes.isEmpty)
+    }
+
+    /// cs-it-en live: a decode labelled Italian wrote the English line after an Italian turn and skipped that turn.
+    @Test("a skipped stretch heard clearly in the decode's own language is decoded too, unless it repeats its lines or is unclear")
+    func skippedTurnInTheDecodesOwnLanguageComesBack() async throws {
+        let audio = speech(seconds: 100, pauses: [0..<70, 80..<81, 88..<89, 96..<100])
+        let lines = [
+            TranscriptionSegment(start: 70, end: 80, text: " It had been planned to block the re-election."),
+            TranscriptionSegment(start: 89, end: 96, text: " It's an unpleasant thing to have to say."),
+        ]
+        func heard(
+            _ lines: [TranscriptionSegment], english: [Range<Double>]
+        ) async throws -> (out: [TranscriptionSegment], engine: MixEngine) {
+            let engine = MixEngine(english: english)
+            let out = try await LanguageSwitches.heard(
+                lines, in: audio, decodedAs: "en", among: ["it", "en"], hearsLines: false, bounds: (69, nil), options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out, engine)
+        }
+        let english = try await heard(lines, english: [70..<96])
+        #expect(english.out.map(\.text) == [lines[0].text, " Sorry, can you say that again?", lines[1].text])
+        #expect(await english.engine.decodes.map(\.language) == ["en"])
+        #expect(english.out[1].start >= 80 && english.out[1].end <= 89)
+
+        let unclear = try await heard(lines, english: [70..<80, 81..<84.5, 89..<96])
+        #expect(unclear.out.map(\.text) == lines.map(\.text))
+        #expect(await unclear.engine.detections == 1)
+        #expect(await unclear.engine.decodes.isEmpty)
+
+        var written = lines
+        written[0].text = " It had been planned. Sorry, can you say that"
+        let again = try await heard(written, english: [70..<96])
+        #expect(again.out.map(\.text) == written.map(\.text))
+        #expect(await again.engine.decodes.count == 1)
+    }
+
+    @Test("a check decodes at most two skipped stretches in the decode's own language")
+    func skippedOwnTurnsAreBounded() async throws {
+        let audio = speech(seconds: 100, pauses: [0..<60, 64..<65, 70..<71, 75..<76, 80..<81, 85..<86, 90..<91, 96..<100])
+        let lines = [60..<64, 71..<75, 81..<85, 91..<96].map {
+            TranscriptionSegment(start: Float($0.lowerBound), end: Float($0.upperBound), text: " It had been planned.")
+        }
+        let engine = MixEngine(english: [60..<96])
+        let out = try await LanguageSwitches.heard(
+            lines, in: audio, decodedAs: "en", among: ["it", "en"], hearsLines: false, bounds: (59, nil), options: options,
+            detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+        )
+        #expect(out.count == lines.count + LanguageSwitches.skippedOwnTurns)
+        #expect(await engine.detections == 3)
+        #expect(await engine.decodes.count == LanguageSwitches.skippedOwnTurns)
     }
 
     @Test("a turn is heard ahead once speech goes on past its pause, and not before")

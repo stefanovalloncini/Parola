@@ -12,7 +12,14 @@ private func clock(seconds: Double) -> [Float] {
     (0..<Int(seconds * Double(rate))).map { Float($0) / Float(rate) }
 }
 
-private func startOf(_ window: [Float]) -> Double { Double(window.first ?? 0) }
+/// A pause still holds its time, negative and 60 dB down, so it reads as quiet.
+private func clock(seconds: Double, pauses: [Range<Double>]) -> [Float] {
+    clock(seconds: seconds).map { time in pauses.contains { $0.contains(Double(time)) } ? -time / 1000 : time }
+}
+
+private func time(_ sample: Float) -> Double { Double(sample < 0 ? -sample * 1000 : sample) }
+
+private func startOf(_ window: [Float]) -> Double { time(window.first ?? 0) }
 
 /// cs-it-en from the bench, pinned to English: Italian turns came back translated, then in Italian with no case.
 private let pinnedToEnglish: [TranscriptionSegment] = [
@@ -327,7 +334,8 @@ private actor MeetingEngine {
 }
 
 /// A live take of cs-it-en: the decode over 8.7–28.9 s came out in Italian and translated the English turn at
-/// 15.8–26.8 s; the next held line started at 23.1 s.
+/// 15.8–26.8 s; the next held line started at 23.1 s. The take pauses before the English turn.
+private let liveTake = clock(seconds: 30, pauses: [13.3..<15.8])
 private let liveDecodedInItalian: [TranscriptionSegment] = [
     .init(start: 8.7, end: 13.3, text: " ancora più evidente perché è incorniciato dalle acque del Victoria Harbour."),
     .init(start: 16.3, end: 19.0, text: " Il brahmin si è riuscito a fare come scelto,"),
@@ -348,7 +356,7 @@ private actor LiveEngine {
     func detect(_ window: [Float]) -> [String: Double] {
         let start = startOf(window)
         detections.append(start)
-        return (15.8...26.8).contains((start + Double(window.last ?? 0)) / 2) ? ["en": englishCertainty] : ["it": 0.99]
+        return (15.8...26.8).contains((start + time(window.last ?? 0)) / 2) ? ["en": englishCertainty] : ["it": 0.99]
     }
 
     func decode(_ window: [Float], _ options: DecodingOptions) -> [TranscriptionSegment] {
@@ -367,7 +375,7 @@ struct LiveLanguageSwitchesTests {
     func translatedLineComesBackInItsLanguage() async throws {
         let engine = LiveEngine()
         let out = try await LanguageSwitches.heard(
-            liveDecodedInItalian, in: clock(seconds: 30), decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
+            liveDecodedInItalian, in: liveTake, decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
             options: options, detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
         )
         #expect(out.map(\.text) == [liveDecodedInItalian[0].text, " The Brahmin gave himself up as lost, but again he prayed the tiger to have patience"])
@@ -376,14 +384,14 @@ struct LiveLanguageSwitchesTests {
         #expect(decodes.first?.language == "en")
         #expect(abs((decodes.first?.start ?? 0) - 15.3) < 0.01 && abs((decodes.first?.end ?? 0) - 23.1) < 0.01)
         #expect(abs(Double(out[1].start) - 15.3) < 0.01 && abs(Double(out[1].end) - 23.1) < 0.01)
-        #expect(await engine.detections.count == 4)
+        #expect(await engine.detections.count == 3)
     }
 
     @Test("a line heard only faintly as another language prints as decoded")
     func faintHearingChangesNothing() async throws {
         let engine = LiveEngine(englishCertainty: 0.6)
         let out = try await LanguageSwitches.heard(
-            liveDecodedInItalian, in: clock(seconds: 30), decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
+            liveDecodedInItalian, in: liveTake, decodedAs: "it", among: ["it", "en"], bounds: (before: 8.7, after: 23.1),
             options: options, detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
         )
         #expect(out.map(\.text) == liveDecodedInItalian.map(\.text))
