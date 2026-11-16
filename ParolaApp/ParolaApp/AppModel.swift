@@ -1925,6 +1925,10 @@ final class AppModel {
     @ObservationIgnored var installedBundleID: @MainActor (Set<String>) -> String? = { SourceAppIcon.installedBundleID(among: $0) }
     /// Creating it watches nothing; only a launch with the meeting detector's side effect starts it listening.
     @ObservationIgnored lazy var meetingDetector: MeetingDetector = makeMeetingDetector()
+    /// True while a call slows the file run that decodes.
+    var runsSlowedForCall = false
+    @ObservationIgnored var callYield: CallYield = .shared
+    @ObservationIgnored var callYieldWatcher: CallYieldWatcher?
     /// Test seam: whether anything has created the detector.
     @ObservationIgnored private(set) var meetingDetectorStarted = false
 
@@ -3006,6 +3010,7 @@ final class AppModel {
         if sideEffects.contains(.meetingDetector) {
             meetingDetector.beginWatching()
         }
+        beginCallYield(listens: sideEffects.contains(.callYield))
         if sideEffects.contains(.dictationHotkey), dictationEnabled {
             startDictation()
             dictationPermissions.beginWatchingForGrant()

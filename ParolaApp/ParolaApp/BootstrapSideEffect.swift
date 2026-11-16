@@ -30,13 +30,15 @@ enum BootstrapSideEffect: Sendable, Hashable {
     case readAloudSystem
     /// The Mac's Spotlight index, which a sandbox or a test never writes to, so its entries stay out of the real app's results.
     case spotlight
+    /// Core Audio's list of the apps on the microphone, read while a file run decodes, so a call slows the run.
+    case callYield
 
     static let all: Set<BootstrapSideEffect> = [
         .sparkle, .launchAtLogin, .menuBarExtra, .dockIconRegistration, .appIntentsDonation,
         .meetingDetector, .watchedFolders, .dictationHotkey, .micHotkey, .captionsHotkey, .scratchpadHotkey, .notifications, .systemSleep,
         .libraryPurgeOnLaunch, .dictationHistorySweep, .refreshYtDlp, .liveCaptionsTranslateRestore,
         .automationBridge, .modelsPathSync, .diagnosticsLog, .staleWindowKeyPrune,
-        .capturePermissionChecks, .readAloudSystem, .spotlight
+        .capturePermissionChecks, .readAloudSystem, .spotlight, .callYield
     ]
 
     static let testing: Set<BootstrapSideEffect> = [.automationBridge]

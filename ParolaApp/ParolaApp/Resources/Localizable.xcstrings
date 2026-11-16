@@ -30932,6 +30932,39 @@
           }
         }
       }
+    },
+    "Slowed down during your call": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rallentato durante la chiamata"
+          }
+        }
+      }
+    },
+    "%@ · Slowed down during your call": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Rallentato durante la chiamata"
+          }
+        }
+      }
+    },
+    "Parola leaves the Mac to your call and goes back to full speed when it ends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola lascia il Mac alla chiamata e torna a piena velocità quando finisce."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

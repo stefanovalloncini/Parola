@@ -141,7 +141,16 @@ struct TranscribingPane: View {
                 }
             }
             DSProgressBar(value: isFinishing || detectsSpeakers ? nil : progress ?? shownPreparing)
+            if model.runsSlowedForCall {
+                Label("Slowed down during your call", systemImage: "phone")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help("Parola leaves the Mac to your call and goes back to full speed when it ends.")
+                    .transition(.opacity)
+                    .axLeaf("Transcribing.Label.SlowedForCall")
+            }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.runsSlowedForCall)
     }
 
     private var detectsSpeakers: Bool { stage == .detectingSpeakers }

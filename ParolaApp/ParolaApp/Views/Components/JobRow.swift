@@ -5,7 +5,18 @@ import ParolaCore
 enum BatchJobStatus {
     static func text(
         status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, check: BatchJobCheck? = nil,
-        exportFailure: String? = nil
+        exportFailure: String? = nil, slowedForCall: Bool = false
+    ) -> String {
+        let line = plainText(
+            status: status, progress: progress, error: error, segmentCount: segmentCount, check: check, exportFailure: exportFailure
+        )
+        guard slowedForCall, status == .transcribing else { return line }
+        return String(localized: "\(line) · Slowed down during your call")
+    }
+
+    private static func plainText(
+        status: BatchJob.Status, progress: Double, error: String?, segmentCount: Int, check: BatchJobCheck?,
+        exportFailure: String?
     ) -> String {
         switch status {
         case .pending:
@@ -337,6 +348,8 @@ private struct JobStatusText: View {
     var exportFailure: String?
     var exportFailureReason: String?
 
+    @Environment(AppModel.self) private var model: AppModel?
+
     var body: some View {
         let text = BatchJobStatus.text(
             status: status,
@@ -344,7 +357,8 @@ private struct JobStatusText: View {
             error: error,
             segmentCount: segmentCount,
             check: progress.check,
-            exportFailure: exportFailure
+            exportFailure: exportFailure,
+            slowedForCall: model?.runsSlowedForCall ?? false
         )
         Text(verbatim: text)
             .font(DS.Font.secondary)

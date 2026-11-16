@@ -173,10 +173,12 @@ actor WhisperKitTranscriber: Transcriber {
         nonisolated(unsafe) let decoder = kit
         let decoded = await LanguageHearingKit.$windows.withValue(windows) {
             await StreamingTranscriptionSession.withLiveComputePolicy {
-                await WhisperChunks.transcribe(
-                    samples, options: decodeOptions, kit: decoder,
-                    signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } }
-                )
+                await CallYield.shared.during {
+                    await WhisperChunks.transcribe(
+                        samples, options: decodeOptions, kit: decoder,
+                        signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } }
+                    )
+                }
             }
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.

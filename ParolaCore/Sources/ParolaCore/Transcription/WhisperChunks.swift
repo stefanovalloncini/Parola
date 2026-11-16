@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import os
 @preconcurrency import WhisperKit
 
 /// WhisperKit decodes each VAD chunk as if the recording ended at its cut. Where the cut falls in a pause full of noise,
@@ -492,18 +493,21 @@ enum WhisperChunks {
     ) async -> [Result<[TranscriptionResult], any Error>] {
         // WhisperKit 1.0 hands each batch's arrays `decodeOptionsArray[audioIndex]`, the first batch's options, so each call is one batch.
         let size = options.concurrentWorkerCount > 0 ? options.concurrentWorkerCount : max(1, pieces.count)
-        var results: [Result<[TranscriptionResult], any Error>] = []
-        for first in stride(from: 0, to: pieces.count, by: size) {
-            let batch = pieces[first..<min(pieces.count, first + size)]
-            results += await kit.transcribeWithOptions(
+        let done = OSAllocatedUnfairLock(initialState: 0)
+        // WhisperKit predates Sendable; each turn runs after the one before it ends.
+        nonisolated(unsafe) let decoder = kit
+        return await CallYield.shared.paced(count: pieces.count, size: size) { turn in
+            let batch = pieces[turn]
+            let results = await decoder.transcribeWithOptions(
                 audioArrays: batch.map { Array(samples[$0.start..<$0.heardTo]) },
                 decodeOptionsArray: batch.map { Self.options(options, for: $0) },
                 seekOffsets: batch.map(\.start),
                 callback: nil
             )
-            progress?(Double(results.count) / Double(pieces.count))
+            let decoded = done.withLock { $0 += results.count; return $0 }
+            progress?(Double(decoded) / Double(pieces.count))
+            return results
         }
-        return results
     }
 
     /// dB of each frame's RMS.

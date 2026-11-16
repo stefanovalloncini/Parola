@@ -77,6 +77,21 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "simulateCallYield",
+                area: .test,
+                summary: "Says a call started or ended, as the watcher does once another app has held the microphone past its settle. A WhisperKit file run decodes slower while one is on. Test-mode only. Replies {callActive, slowsRuns}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "on", kind: .boolean, required: true, summary: "true while the call lasts"),
+                ],
+                handler: { args, ctx in
+                    ctx.model.callYield.setCallActive(try args.bool("on"))
+                    let state = ctx.model.callYield.current
+                    return .object(["callActive": .bool(state.callActive), "slowsRuns": .bool(state.slowsRuns)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "simulateSystemSleep",
                 area: .test,
                 summary: "Runs what the Mac's sleep or wake does to the take, to Live Captions and to a reading, with the slept length given instead of waited for. It never puts the Mac to sleep. Replies {phase, recording}.",

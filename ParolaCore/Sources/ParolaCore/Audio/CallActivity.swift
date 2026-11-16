@@ -89,6 +89,40 @@ public enum CallActivity {
         reading.micUsers = users.values.sorted { $0.bundleID < $1.bundleID }
         return reading
     }
+
+    /// Whether a process that isn't Parola's own records. FaceTime records through a daemon with no app to name, so any process counts.
+    public static func othersRecord(_ processes: [AudioProcessInfo], ownPID: Int32) -> Bool {
+        processes.contains { $0.runsInput && $0.pid != ownPID && $0.responsiblePID != ownPID }
+    }
+}
+
+/// Whether another app has held the microphone long enough to be on a call: on after `CallActivity.settle`, off after `CallActivity.grace` without it.
+public struct SharedMicrophone: Sendable {
+    public private(set) var inUse = false
+    private var flippingSince: ContinuousClock.Instant?
+
+    public init() {}
+
+    private var wait: Duration { inUse ? CallActivity.grace : CallActivity.settle }
+
+    /// When a reading with no news would flip `inUse`.
+    public var nextDeadline: ContinuousClock.Instant? { flippingSince?.advanced(by: wait) }
+
+    /// True when `inUse` flipped.
+    public mutating func update(othersRecord: Bool, at now: ContinuousClock.Instant) -> Bool {
+        guard othersRecord != inUse else {
+            flippingSince = nil
+            return false
+        }
+        let since = flippingSince ?? now
+        guard since.duration(to: now) >= wait else {
+            flippingSince = since
+            return false
+        }
+        inUse = othersRecord
+        flippingSince = nil
+        return true
+    }
 }
 
 /// Which watched apps are in a call, from the readings it is given and the time each came in.
