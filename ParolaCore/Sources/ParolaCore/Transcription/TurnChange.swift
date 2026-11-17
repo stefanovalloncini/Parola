@@ -21,6 +21,13 @@ enum TurnChange {
     /// is heard again between its own longest pauses. Three let that side be cut either side of a short remark, the turn
     /// a line most often drops, or at its turn change when that isn't the line's longest pause.
     static let extraHearings = 3
+    /// A side of a line's turn change heard clearly as one language can still hold a turn in another: Whisper heard 7 s
+    /// of English then 8 s of Italian as Italian, sure of it, and a 4 s remark before 15 s of Italian too. Such a side is
+    /// heard again either side of its own longest pause, on the parts no longer than this.
+    static let longestTurnBeside = 2 * longestShortTurn
+    /// A short turn and the end of the turn before it, which a line out of doubt can open with.
+    static let longestOpening = longestShortTurn + LanguageSwitches.minimumDetectSeconds
+    static let openingPauses = 8
 
     /// The middle of the line's longest pause with at least `LanguageSwitches.minimumDetectSeconds` of speech either
     /// side; nil when it has none.
@@ -158,10 +165,11 @@ extension LanguageSwitches {
         }
 
         /// A line that pauses is heard either side of its longest pause, and its less sure side, when in doubt, again
-        /// between its own longest pauses (`TurnChange.extraHearings`). Neighbouring stretches in two clear languages
-        /// make the line turns, and one clear language over at least half of it is the line's. A line that doesn't pause
-        /// is heard whole. `reach` widens the audio heard past the line's outer ends, into the pauses around it; its
-        /// pauses and its length are still the line's own.
+        /// between its own longest pauses (`TurnChange.extraHearings`); sides heard clearly in one language are each heard
+        /// again either side of their own longest pause (`TurnChange.longestTurnBeside`). Neighbouring stretches in two
+        /// clear languages make the line turns, and one clear language over at least half of it is the line's. A line that
+        /// doesn't pause is heard whole. `reach` widens the audio heard past the line's outer ends, into the pauses around
+        /// it; its pauses and its length are still the line's own.
         mutating func hear(
             _ line: TranscriptionSegment,
             at index: Int,
@@ -209,6 +217,7 @@ extension LanguageSwitches {
             var parts = [try await heard(start, change), try await heard(change, end)]
             let doubtful = parts.indices.filter { parts[$0].sureness(among: candidates) < TurnChange.sureSide }
                 .sorted { parts[$0].sureness(among: candidates) < parts[$1].sureness(among: candidates) }
+            var cut = false
             for side in doubtful {
                 let cuts = TurnChange.pauses(
                     in: samples, from: parts[side].lower, to: parts[side].upper, most: TurnChange.extraHearings - 1,
@@ -220,7 +229,28 @@ extension LanguageSwitches {
                     pieces.append(try await heard(lower, upper))
                 }
                 parts.replaceSubrange(side...side, with: pieces)
+                cut = true
                 break
+            }
+            let clear = Set(parts.compactMap { $0.language(among: candidates, certainty: certainty) })
+            if !cut, clear.count == 1, let language = clear.first {
+                for side in parts.indices.reversed()
+                where parts[side].upper - parts[side].lower > TurnChange.longestShortTurn
+                    && parts[side].language(among: candidates, certainty: certainty) == language {
+                    let whole = parts[side]
+                    guard let pause = TurnChange.at(in: samples, from: whole.lower, to: whole.upper, sampleRate: sampleRate)
+                    else { continue }
+                    var pieces = [
+                        Part(lower: whole.lower, upper: pause, heard: whole.heard),
+                        Part(lower: pause, upper: whole.upper, heard: whole.heard),
+                    ]
+                    var turned = false
+                    for k in pieces.indices where pieces[k].upper - pieces[k].lower <= TurnChange.longestTurnBeside {
+                        pieces[k] = try await heard(pieces[k].lower, pieces[k].upper)
+                        turned = turned || pieces[k].language(among: candidates, certainty: certainty).map { $0 != language } == true
+                    }
+                    if turned { parts.replaceSubrange(side...side, with: pieces) }
+                }
             }
             settle(parts, at: index, among: candidates, certainty: certainty, lineSeconds: end - start)
         }
@@ -244,6 +274,38 @@ extension LanguageSwitches {
             }
             turns[index] = Turns(changes: changes, languages: spoken)
             languages[index] = spoken.last
+        }
+
+        /// A line out of doubt heard on its opening, up to its last pause within `TurnChange.longestOpening` of its start,
+        /// or whole when it is no longer than that: a window sure of its language writes a short remark there translated,
+        /// or drops it before the turn it writes.
+        mutating func hearOpening(
+            _ line: TranscriptionSegment,
+            at index: Int,
+            decodedAs: String,
+            in samples: [Float],
+            among candidates: Set<String>,
+            sampleRate: Int,
+            detect: Detect
+        ) async throws {
+            let start = Double(line.start), end = Double(line.end)
+            guard !SpokenText.normalized(line.text).isEmpty else { return }
+            let opening = end - start <= TurnChange.longestOpening
+                ? end
+                : TurnChange.pauses(in: samples, from: start, to: end, most: TurnChange.openingPauses, sampleRate: sampleRate)
+                    .map { ($0.lowerBound + $0.upperBound) / 2 }
+                    .filter { $0 <= start + TurnChange.longestOpening }
+                    .max()
+            guard let opening,
+                  let other = try await LanguageSwitches.language(
+                      from: start, to: opening, in: samples, among: candidates, certainty: LanguageSwitches.switchCertainty,
+                      sampleRate: sampleRate, detect: detect
+                  ), other != decodedAs else { return }
+            if opening == end {
+                languages[index] = other
+            } else {
+                turns[index] = Turns(changes: [opening], languages: [other, decodedAs])
+            }
         }
 
         /// A line decoded as `decodedAs` from a window sure of it, heard only on the shorter side of its longest pause.

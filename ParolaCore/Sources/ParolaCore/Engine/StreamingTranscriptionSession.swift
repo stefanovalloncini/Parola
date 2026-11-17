@@ -440,7 +440,9 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                     window.text = text
                     return window
                 }
-                heardSinceConfirm.withLock { $0.decoded(result.language, text: text, windows: windows) }
+                if let language = Self.language(heardOver: windows) { result.language = language }
+                let language = result.language
+                heardSinceConfirm.withLock { $0.decoded(language, text: text, windows: windows) }
                 return result
             },
             confirming: { lines, context in
@@ -459,6 +461,18 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             },
             hearingAhead: hearsAhead ? hearingAhead : nil
         )
+    }
+
+    /// WhisperKit labels a decode with its last window's language, and a last window of a second of noise can be heard
+    /// as a language nobody speaks: an Italian decode came out "ru", and its check took the Italian for a turn in another
+    /// language. The language heard over most of the decode's audio.
+    static func language(heardOver windows: [WindowLanguages.Heard]) -> String? {
+        var seconds: [String: Double] = [:]
+        for window in windows {
+            guard let language = window.language, let span = window.inTake else { continue }
+            seconds[language, default: 0] += span.upperBound - span.lowerBound
+        }
+        return seconds.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
     }
 
     /// What a live take's decodes heard since its last lines printed. The window a line sits in holds everything not yet

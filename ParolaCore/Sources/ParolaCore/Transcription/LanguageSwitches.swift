@@ -36,6 +36,14 @@ enum LanguageSwitches {
     /// A line's times can stop a second short of its speech; more voice than this between two lines is speech the
     /// decode skipped.
     static let skippedVoice = 1.5
+    /// Detects a check out of doubt spends on short turns, at most: a short line, or a line's opening, is where a window
+    /// sure of its language translated or dropped a remark.
+    static let shortTurnsOutOfDoubt = 2
+    /// Fewer words than this per second of voice, over at least `sparseVoice` of it, is a line whose times cover speech it
+    /// never wrote: live lines on the rig run 1.2 to 4 words a second, and an English decode that wrote "Sorry, can you
+    /// say that again?" over 15 s of voice had dropped the Italian turn after it.
+    static let sparseWordsPerSecond = 0.75
+    static let sparseVoice = 3.0
     /// Skipped stretches in the decode's own language one check decodes again, at most.
     static let skippedOwnTurns = 2
     /// How far a stretch decoded again reaches into the pause either side of it.
@@ -375,12 +383,38 @@ enum LanguageSwitches {
             between: lines, after: bounds.before, in: samples, decodedAs: decodedAs, among: candidates, windows: windows,
             options: options, sampleRate: sampleRate, detect: detect, decode: decode
         )
-        guard hearsLines else { return merged(lines, skipped) }
         var heard = Hearing(count: lines.count)
         let detects = OSAllocatedUnfairLock(initialState: 0)
         let counted: Detect = { samples in
             detects.withLock { $0 += 1 }
             return try await detect(samples)
+        }
+        guard hearsLines else {
+            var openings = 0
+            for (index, line) in lines.enumerated() {
+                if isSparse(line, in: samples, sampleRate: sampleRate) {
+                    try await heard.hear(
+                        line, at: index, in: samples, among: candidates,
+                        over: reach(of: index..<index + 1, in: lines, bounds: bounds), windows: windows, sampleRate: sampleRate,
+                        detect: counted
+                    )
+                } else if openings < shortTurnsOutOfDoubt {
+                    let before = detects.withLock { $0 }
+                    try await heard.hearOpening(
+                        line, at: index, decodedAs: decodedAs, in: samples, among: candidates, sampleRate: sampleRate, detect: counted
+                    )
+                    openings += detects.withLock { $0 } - before
+                }
+            }
+            guard heard.switches(from: decodedAs) else { return merged(lines, skipped) }
+            ParolaLog.info(.engineWhisperKit, "heard a turn in a line out of doubt", [
+                .count: .int(heard.turns.count + heard.languages.count { $0 != nil }), .analyzed: .int(detects.withLock { $0 }),
+            ])
+            let out = try await decodedAgain(
+                lines, heard: heard.languages.map { $0 ?? decodedAs }, turns: heard.turns, decodedAs: decodedAs, in: samples,
+                bounds: bounds, windows: windows, options: options, sampleRate: sampleRate, decode: decode
+            )
+            return merged(out, skipped)
         }
         for (index, line) in lines.enumerated() {
             let started = ContinuousClock.now
@@ -467,6 +501,13 @@ enum LanguageSwitches {
             ])
         }
         return out
+    }
+
+    static func isSparse(_ line: TranscriptionSegment, in samples: [Float], sampleRate: Int) -> Bool {
+        let start = Double(line.start), end = Double(line.end)
+        let voiced = TurnChange.voicedSeconds(in: samples, from: start, to: end, against: start..<end, sampleRate: sampleRate)
+        let words = line.text.split(whereSeparator: \.isWhitespace).count
+        return voiced >= sparseVoice && Double(words) < sparseWordsPerSecond * voiced
     }
 
     /// A decode over voice its lines' times leave out can write their words again: a run of three of them, or all of a

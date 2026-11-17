@@ -440,6 +440,17 @@ struct LiveLanguageSwitchesTests {
         #expect(heard.confirming(as: "it") == nil)
     }
 
+    @Test("a decode is labelled with the language heard over most of its audio, not its last window's")
+    func decodeLanguageIsItsLongestWindows() {
+        // cs-it-en-short live: a decode over 20.6–51.9 s wrote Italian, and its last 1.3 s of a window came out Russian.
+        let windows = [
+            WindowLanguages.Heard(text: " Se attraversate il mar baltico", probabilities: ["it": 0.97, "en": 0.03], inTake: 20.6...50.6),
+            WindowLanguages.Heard(text: " Se attraversate il mar baltico", probabilities: ["ru": 0.71, "uk": 0.06], inTake: 50.6...51.9),
+        ]
+        #expect(StreamingTranscriptionSession.language(heardOver: windows) == "it")
+        #expect(StreamingTranscriptionSession.language(heardOver: []) == nil)
+    }
+
     @Test("with no text to show a turn, a line is only taken for a language the person reads")
     func onlyTheirLanguagesWithoutText() {
         // aug/en-ls-1.cafe, pinned to English: cafe noise heard as Arabic, and the line at 154 s came out in Arabic.
