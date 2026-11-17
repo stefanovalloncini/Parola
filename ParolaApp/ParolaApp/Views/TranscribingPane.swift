@@ -14,7 +14,7 @@ struct TranscribingPane: View {
     var stage: TranscribeStage?
 
     @Environment(AppModel.self) private var model
-    @State private var eta = ETACalculator()
+    @State private var eta = ETACalculator.decoding
     @State private var etaDeadline: Date?
     @State private var startDate = Date()
     @State private var shown = ""
@@ -81,7 +81,7 @@ struct TranscribingPane: View {
         }
         .onChange(of: stage) { _, newValue in
             guard newValue == .checkingSignOffs || newValue == .checkingLanguages else { return }
-            eta.reset()
+            eta = ETACalculator()
             etaDeadline = nil
             isFinishing = false
         }

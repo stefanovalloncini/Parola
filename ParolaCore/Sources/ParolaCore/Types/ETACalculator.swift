@@ -8,20 +8,34 @@ public struct ETACalculator: Sendable {
     private var first: Sample?
     private var recent: [Sample] = []
     private var latest: Sample?
-    /// Seconds: the rate comes from this much of the latest run, so a stretch that decoded fast or slow stops counting once it is behind.
-    static let rateWindow: TimeInterval = 90
+    private var longestGap: TimeInterval = 0
+    private let rateWindow: TimeInterval
+    private let minimumSpan: TimeInterval
+    private let postShare: Double
     private var smoothedFinish: Date?
     private static let smoothingFactor = 0.5
+    private static let gapsToSpan = 1.5
 
-    public init() {}
+    /// `rateWindow` is how many seconds of the latest run the rate comes from. `minimumSpan` is how long a run is watched, and at least
+    /// 1.5 times its longest wait between updates, before it gives an estimate. `postShare` is the work after the last update, as a share of the run.
+    public init(rateWindow: TimeInterval = 90, minimumSpan: TimeInterval = 0, postShare: Double = 0) {
+        self.rateWindow = rateWindow
+        self.minimumSpan = minimumSpan
+        self.postShare = postShare
+    }
+
+    /// A chunked decode finishes its chunks in turns, so progress moves in bursts and stalls between them: a rate read inside the
+    /// first burst is two to three times off. This waits out a turn, takes the rate over the whole run, and adds the checks that follow.
+    public static var decoding: ETACalculator { ETACalculator(rateWindow: .infinity, minimumSpan: 25, postShare: 0.03) }
 
     public mutating func observe(progress: Double, at date: Date = Date()) {
         let clamped = min(1, max(0, progress))
         let sample = Sample(progress: clamped, date: date)
         if first == nil { first = sample }
+        if let previous = latest { longestGap = max(longestGap, date.timeIntervalSince(previous.date)) }
         latest = sample
         recent.append(sample)
-        while recent.count > 2, date.timeIntervalSince(recent[1].date) >= Self.rateWindow { recent.removeFirst() }
+        while recent.count > 2, date.timeIntervalSince(recent[1].date) >= rateWindow { recent.removeFirst() }
         guard let remaining = remainingSeconds(at: date) else { return }
         let candidate = date.addingTimeInterval(remaining)
         if let current = smoothedFinish {
@@ -36,6 +50,7 @@ public struct ETACalculator: Sendable {
         first = nil
         recent = []
         latest = nil
+        longestGap = 0
         smoothedFinish = nil
     }
 
@@ -48,7 +63,9 @@ public struct ETACalculator: Sendable {
         guard elapsed > 0 else { return nil }
         let rate = (latest.progress - base.progress) / elapsed
         guard rate > 0 else { return nil }
-        let remaining = (1 - latest.progress) / rate
+        guard latest.date.timeIntervalSince(first.date) >= (minimumSpan > 0 ? max(minimumSpan, Self.gapsToSpan * longestGap) : 0) else { return nil }
+        let decode = (1 - latest.progress) / rate
+        let remaining = decode + postShare * (latest.date.timeIntervalSince(first.date) + decode)
         guard remaining.isFinite else { return nil }
         return max(0, remaining)
     }

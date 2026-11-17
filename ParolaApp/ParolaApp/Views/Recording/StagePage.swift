@@ -499,7 +499,7 @@ struct StageTranscribingStatus: View {
     /// Off while the Stage is out of sight, so the countdown stops ticking.
     let ticks: Bool
     @Environment(AppModel.self) private var model
-    @State private var eta = ETACalculator()
+    @State private var eta = ETACalculator.decoding
     @State private var finish: Date?
     @State private var epoch = Date()
 
@@ -524,7 +524,7 @@ struct StageTranscribingStatus: View {
         }
         .onChange(of: model.takeTranscribeStage) { _, stage in
             guard stage == .checkingSignOffs || stage == .checkingLanguages else { return }
-            eta.reset()
+            eta = ETACalculator()
             finish = nil
         }
     }

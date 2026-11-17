@@ -355,7 +355,8 @@ enum WhisperChunks {
         _ samples: [Float],
         options: DecodingOptions,
         kit: WhisperKit,
-        signOffs: (@Sendable (Double) -> Void)? = nil
+        signOffs: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
     ) async -> [TranscriptionResult]? {
         let window = kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
         guard samples.count > window, options.chunkingStrategy == .vad else {
@@ -363,7 +364,7 @@ enum WhisperChunks {
         }
         let cut = Self.chunks(samples, window: window, vad: kit.voiceActivityDetector ?? EnergyVAD())
         let pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
-        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs)
+        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs, tracking: tracking)
     }
 
     /// The pieces decoded, the rests and sign-offs seen to, and each piece's lines kept to its own side of its cut.
@@ -373,10 +374,12 @@ enum WhisperChunks {
         options: DecodingOptions,
         kit: WhisperKit,
         pieces: [Piece],
-        signOffs: (@Sendable (Double) -> Void)? = nil
+        signOffs: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
     ) async -> [TranscriptionResult] {
         var pieces = pieces
-        var results = await decode(pieces, of: samples, options: options, kit: kit)
+        tracking?.plan(pieces)
+        var results = await decode(pieces, of: samples, options: options, kit: kit, tracking: tracking)
         let late = pieces.indices.filter { index in
             guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }
             return opensLate(decoded.flatMap(\.segments))
@@ -489,7 +492,8 @@ enum WhisperChunks {
         of samples: [Float],
         options: DecodingOptions,
         kit: WhisperKit,
-        progress: (@Sendable (Double) -> Void)? = nil
+        progress: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
     ) async -> [Result<[TranscriptionResult], any Error>] {
         // WhisperKit 1.0 hands each batch's arrays `decodeOptionsArray[audioIndex]`, the first batch's options, so each call is one batch.
         let size = options.concurrentWorkerCount > 0 ? options.concurrentWorkerCount : max(1, pieces.count)
@@ -506,6 +510,7 @@ enum WhisperChunks {
             )
             let decoded = done.withLock { $0 += results.count; return $0 }
             progress?(Double(decoded) / Double(pieces.count))
+            tracking?.piecesDecoded(turn)
             return results
         }
     }

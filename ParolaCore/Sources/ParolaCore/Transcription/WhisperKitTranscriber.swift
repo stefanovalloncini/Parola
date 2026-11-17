@@ -138,6 +138,14 @@ actor WhisperKitTranscriber: Transcriber {
             var checkingSignOffs = false
         }
         let discovery = OSAllocatedUnfairLock(initialState: DiscoveryState())
+        let tracking = handlers.onProgress.map { onProgress in
+            PieceProgress(
+                sampleRate: WhisperKit.sampleRate,
+                windowSamples: kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
+            ) { seconds in
+                if !discovery.withLock({ $0.checkingSignOffs }) { onProgress(seconds) }
+            }
+        }
         if !handlers.observesNothing {
             kit.segmentDiscoveryCallback = { @Sendable segments in
                 let (isFirst, text) = discovery.withLock { state -> (Bool, String?) in
@@ -157,8 +165,10 @@ actor WhisperKitTranscriber: Transcriber {
                 if let onPartial = handlers.onPartial, let text {
                     onPartial(text)
                 }
-                if let onProgress = handlers.onProgress, !discovery.withLock({ $0.checkingSignOffs }),
-                   let latest = Self.absolutePosition(for: segments) {
+                if let tracking, tracking.isPlanned {
+                    if let seek = segments.map(\.seek).min() { tracking.windowDecoded(seek: seek) }
+                } else if let onProgress = handlers.onProgress, !discovery.withLock({ $0.checkingSignOffs }),
+                          let latest = Self.absolutePosition(for: segments) {
                     onProgress(latest)
                 }
             }
@@ -176,13 +186,17 @@ actor WhisperKitTranscriber: Transcriber {
                 await CallYield.shared.during {
                     await WhisperChunks.transcribe(
                         samples, options: decodeOptions, kit: decoder,
-                        signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } }
+                        signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } },
+                        tracking: tracking
                     )
                 }
             }
         }
         // Each chunk swallows its own cancellation: a cancelled run lands here as a short result.
         try Task.checkCancellation()
+        if !discovery.withLock({ $0.checkingSignOffs }) {
+            handlers.onProgress?(Double(samples.count) / Double(WhisperKit.sampleRate))
+        }
 
         guard let outcomes = decoded else {
             ParolaLog.error(
