@@ -7163,7 +7163,9 @@ final class AppModel {
     var burnJob: BurnJob?
     @ObservationIgnored private var burnTask: Task<Void, Never>?
     /// Test seam: replaces SubtitleBurner.burn so burn timing and progress are deterministic.
-    @ObservationIgnored var burnOperation: (@Sendable (Transcript, URL, URL, SubtitleBurner.Style, @escaping @Sendable (Double) -> Void) async throws -> Void)?
+    @ObservationIgnored var burnOperation: (@Sendable (Transcript, URL, URL?, URL, SubtitleBurner.Style, @escaping @Sendable (Double) -> Void) async throws -> Void)?
+    /// The sound a burn carries for a video Apple players would stop partway; nil keeps the video's own. Test seam.
+    @ObservationIgnored var burnSound: @Sendable (URL) async -> URL? = { await PlaybackCopies.shared.audio(for: $0) }
 
     var burnFontSize: BurnFontSize { BurnFontSize(rawValue: burnFontSizeRaw) ?? .medium }
     var burnTextColor: BurnTextColor { BurnTextColor(rawValue: burnTextColorRaw) ?? .white }
@@ -7179,9 +7181,9 @@ final class AppModel {
         guard let transcript, burnTask == nil else { return }
         let style = SubtitleBurner.Style.make(fontSize: burnFontSize, textColor: burnTextColor, outline: burnOutline)
         let options = exportSpec(for: .srt).options
-        let burn = burnOperation ?? { transcript, video, output, style, progress in
+        let burn = burnOperation ?? { transcript, video, sound, output, style, progress in
             try await SubtitleBurner.burn(
-                transcript: transcript, video: video, to: output, style: style, options: options, progress: progress
+                transcript: transcript, video: video, sound: sound, to: output, style: style, options: options, progress: progress
             )
         }
         burnTask = Task { [weak self] in
@@ -7202,7 +7204,9 @@ final class AppModel {
             self.burnJob = job
             let startedAt = ContinuousClock.now
             do {
-                try await burn(transcript, videoURL, outputURL, style) { [weak self] fraction in
+                let sound = await self.burnSound(videoURL)
+                try Task.checkCancellation()
+                try await burn(transcript, videoURL, sound, outputURL, style) { [weak self] fraction in
                     Task { @MainActor in self?.updateBurn(job.id, to: .running(progress: fraction)) }
                 }
                 self.updateBurn(job.id, to: .finished)

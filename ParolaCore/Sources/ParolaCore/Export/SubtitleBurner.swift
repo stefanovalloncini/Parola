@@ -35,10 +35,12 @@ public enum SubtitleBurner {
     }
 
     /// Burns the transcript into a copy of the video, reporting export progress (0–1) roughly twice a second.
-    /// The captions are the cues an SRT export with `options` would write, fitted to the frame.
+    /// The captions are the cues an SRT export with `options` would write, fitted to the frame. `sound`, when given, is
+    /// the file whose audio the copy carries in place of the video's own.
     public static func burn(
         transcript: Transcript,
         video: URL,
+        sound: URL? = nil,
         to output: URL,
         style: Style = Style(),
         options: ExportOptions = ExportSpec.standard(for: .srt).options,
@@ -72,13 +74,15 @@ public enum SubtitleBurner {
         )
         compVideoTrack.preferredTransform = preferredTransform
 
-        if let sourceAudioTrack = try await asset.loadTracks(withMediaType: .audio).first,
+        let soundAsset = sound.map { AVURLAsset(url: $0) } ?? asset
+        if let sourceAudioTrack = try await soundAsset.loadTracks(withMediaType: .audio).first,
            let compAudioTrack = composition.addMutableTrack(
                withMediaType: .audio,
                preferredTrackID: kCMPersistentTrackID_Invalid
            ) {
+            let soundDuration = sound == nil ? assetDuration : CMTimeMinimum(assetDuration, try await soundAsset.load(.duration))
             try compAudioTrack.insertTimeRange(
-                CMTimeRangeMake(start: .zero, duration: assetDuration),
+                CMTimeRangeMake(start: .zero, duration: soundDuration),
                 of: sourceAudioTrack,
                 at: .zero
             )

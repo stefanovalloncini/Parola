@@ -4,8 +4,8 @@ import AVFoundation
 import CryptoKit
 import Foundation
 
-/// The audio the player plays in place of a file's own when Apple's AAC decoder gives up on it partway: an AAC copy
-/// ffmpeg makes, kept in the entry beside its media, or in the temporary folder for a file outside the library.
+/// The audio the player plays in place of a file's own when macOS can't open it (.mkv, .webm) or its AAC decoder gives up
+/// partway: an AAC copy ffmpeg makes, kept in the entry beside its media, or in the temporary folder for a file outside the library.
 public actor PlaybackCopies {
     public static let shared = PlaybackCopies()
 
@@ -26,7 +26,7 @@ public actor PlaybackCopies {
 
     /// The copy to play for `media`, made now when it needs one; nil when the file plays as it is or no copy can be had.
     public func audio(for media: URL) async -> URL? {
-        let probe = await BoundedFileRead.run(deadline: FileReadDeadline.header) { PlaybackCopy.channelsIfUndecodable(media) }
+        let probe = await BoundedFileRead.run(deadline: FileReadDeadline.header) { PlaybackCopy.channelsNeedingCopy(media) }
         guard case .done(let channels?) = probe,
               let destination = PlaybackCopy.destination(for: media, temporaryFolder: temporaryFolder)
         else { return nil }
@@ -46,6 +46,12 @@ public enum PlaybackCopy {
     /// Apple's AAC decoder refuses a packet over 1 KB per channel with -50; ffmpeg decodes them, and Teams writes them.
     static let decodablePacketBytesPerChannel = 1024
     static let bitratePerChannel = 64_000
+
+    /// The channels to encode for a file the player can't play to the end as it is; nil for any other file.
+    static func channelsNeedingCopy(_ url: URL) -> Int? {
+        if MediaConversion.needsConversion(url) { return 2 }
+        return channelsIfUndecodable(url)
+    }
 
     static func outgrowsDecoder(maximumPacketBytes: Int, channels: Int) -> Bool {
         maximumPacketBytes > decodablePacketBytesPerChannel * max(channels, 1)
@@ -86,7 +92,7 @@ public enum PlaybackCopy {
 
     static func make(from media: URL, to destination: URL, channels: Int, ffmpeg: String?, clock: any Clock<Duration>) async -> URL? {
         guard let ffmpeg, await FFmpegTool.starts(at: ffmpeg, clock: clock) else {
-            ParolaLog.notice(.models, "a file macOS stops decoding plays only up to there without ffmpeg")
+            ParolaLog.notice(.models, "a file macOS can't play to the end has no copy to play without ffmpeg")
             return nil
         }
         let fileManager = FileManager.default

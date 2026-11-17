@@ -84,7 +84,7 @@ struct ExportLoggingTests {
             let directory = FileManager.default.temporaryDirectory
             await picker.queueInputResponse([directory.appendingPathComponent("in.mp4")])
             await picker.queueSaveResponse(directory.appendingPathComponent("out.mp4"))
-            model.burnOperation = { _, _, _, _, _ in
+            model.burnOperation = { _, _, _, _, _, _ in
                 throw NSError(domain: exportFailureDomain, code: 7)
             }
 

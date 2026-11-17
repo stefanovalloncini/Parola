@@ -7,6 +7,7 @@ import Testing
 struct PlaybackCopiesTests {
     private let audioFixture = Bundle.module.url(forResource: "oversized-aac-packet", withExtension: "m4a")
     private let videoFixture = Bundle.module.url(forResource: "oversized-aac-packet", withExtension: "mp4")
+    private let webmFixture = Bundle.module.url(forResource: "tiny", withExtension: "webm")
 
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()
@@ -154,5 +155,45 @@ struct PlaybackCopiesTests {
 
         let alone = try #require(await PlaybackCopy.playerAsset(media: copy, audio: copy) as? AVURLAsset)
         #expect(alone.url.path == copy.path)
+    }
+
+    @Test("a file macOS can't open gets a copy, and an ordinary one doesn't")
+    func unopenableFilesNeedACopy() throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(PlaybackCopy.channelsNeedingCopy(try #require(webmFixture)) == 2)
+        #expect(PlaybackCopy.channelsNeedingCopy(try #require(audioFixture)) == 1)
+        #expect(PlaybackCopy.channelsNeedingCopy(try tone(in: dir)) == nil)
+    }
+
+    @Test("a .webm entry plays its copy's sound alone", .enabled(if: MediaConversion.ffmpegPath() != nil))
+    func webmPlaysItsCopy() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let webm = try entry(holding: webmFixture, in: dir)
+        let copy = try #require(await copies(in: dir, ffmpeg: MediaConversion.ffmpegPath()).audio(for: webm))
+
+        #expect(copy.deletingLastPathComponent().path == webm.deletingLastPathComponent().path)
+        #expect(!DecodeCheck.stopsPartway(copy))
+        let asset = try #require(await PlaybackCopy.playerAsset(media: webm, audio: copy) as? AVURLAsset)
+        #expect(asset.url.path == copy.path)
+    }
+
+    @Test("a burn with the copy's sound plays to the end, and one with the video's own keeps its packets", .enabled(if: MediaConversion.ffmpegPath() != nil))
+    func burnTakesTheCopysSound() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let video = try entry(holding: videoFixture, in: dir)
+        let copy = try #require(await copies(in: dir, ffmpeg: MediaConversion.ffmpegPath()).audio(for: video))
+        let cue = Transcript(segments: [TranscriptSegment(id: 0, start: 0.5, end: 1.5, text: "CAPTION")], language: "en", modelName: "test")
+
+        let withCopy = dir.appendingPathComponent("with-copy.mp4")
+        try await SubtitleBurner.burn(transcript: cue, video: video, sound: copy, to: withCopy)
+        #expect(!DecodeCheck.stopsPartway(withCopy))
+        #expect(try await AVURLAsset(url: withCopy).loadTracks(withMediaType: .video).count == 1)
+
+        let asItIs = dir.appendingPathComponent("as-it-is.mp4")
+        try await SubtitleBurner.burn(transcript: cue, video: video, to: asItIs)
+        #expect(DecodeCheck.stopsPartway(asItIs))
     }
 }

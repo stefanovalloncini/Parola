@@ -121,7 +121,9 @@ struct BurnSubtitlesTests {
         let dir = FileManager.default.temporaryDirectory
         await picker.queueInputResponse([dir.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(dir.appendingPathComponent(output))
-        model.burnOperation = operation
+        model.burnOperation = { transcript, video, _, output, style, progress in
+            try await operation(transcript, video, output, style, progress)
+        }
         model.burnSubtitlesIntoVideo()
     }
 
@@ -253,7 +255,7 @@ struct BurnSubtitlesTests {
         await picker.queueInputResponse([FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(nil)
 
-        model.burnOperation = { _, _, _, _, _ in
+        model.burnOperation = { _, _, _, _, _, _ in
             Issue.record("burn must not start without a destination")
         }
 
@@ -289,6 +291,28 @@ struct BurnSubtitlesTests {
         #expect(model.transcript != nil)
     }
 
+    @Test("a video Apple players would stop partway is burned with its copy's sound, any other with its own")
+    func burnCarriesTheCopysSound() async {
+        for copy in [URL(fileURLWithPath: "/tmp/playback-copy.m4a"), nil] {
+            let picker = TestFilePicker()
+            let model = makeModel(filePicker: picker)
+            model.transcript = Self.makeTranscript()
+            let video = FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")
+            let asked = BurnSounds()
+            model.burnSound = { url in await asked.note(url); return copy }
+            await picker.queueInputResponse([video])
+            await picker.queueSaveResponse(FileManager.default.temporaryDirectory.appendingPathComponent("out.mp4"))
+            let burned = BurnSounds()
+            model.burnOperation = { _, _, sound, _, _, _ in await burned.note(sound) }
+
+            model.burnSubtitlesIntoVideo()
+            await Self.waitUntil { model.burnJob?.state == .finished }
+
+            #expect(await asked.seen == [video])
+            #expect(await burned.seen == [copy])
+        }
+    }
+
     @Test("a second burn can't start while one runs")
     func oneBurnAtATime() async {
         let picker = TestFilePicker()
@@ -316,5 +340,13 @@ private actor LateProgress {
 
     func fire(_ value: Double) {
         report?(value)
+    }
+}
+
+private actor BurnSounds {
+    private(set) var seen: [URL?] = []
+
+    func note(_ url: URL?) {
+        seen.append(url)
     }
 }

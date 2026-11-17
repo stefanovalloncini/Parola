@@ -100,7 +100,7 @@ struct EntryOpenRefusalTests {
         await picker.queueInputResponse([FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(FileManager.default.temporaryDirectory.appendingPathComponent("burn-open.mp4"))
         let burned = BurnedTranscripts()
-        model.burnOperation = { transcript, _, _, _, progress in
+        model.burnOperation = { transcript, _, _, _, _, progress in
             await burned.record(transcript.text)
             progress(0.25)
             try await Task.sleep(for: .milliseconds(300))
