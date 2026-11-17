@@ -1,5 +1,6 @@
 import Foundation
 import ParolaCore
+import ParolaDictation
 import UIKit
 
 extension AppModel {
@@ -24,7 +25,8 @@ extension AppModel {
         dictation.processText = { [weak self] in
             let language = self?.settings.language
             let rules = self?.findReplaceRules ?? []
-            return { await DictationText.process($0, language: language, findReplace: rules) }
+            let snippets = self?.snippets ?? []
+            return { await DictationText.process($0, language: language, findReplace: rules, snippets: snippets) }
         }
         dictation.resetStaleState()
     }

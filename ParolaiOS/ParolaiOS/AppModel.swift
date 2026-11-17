@@ -1,5 +1,6 @@
 import Foundation
 import ParolaCore
+import ParolaDictation
 
 @MainActor
 @Observable
@@ -50,6 +51,9 @@ final class AppModel {
     }
     var findReplaceRules: [FindReplaceRule] = [] {
         didSet { saveFindReplaceRules() }
+    }
+    var snippets: [Snippet] = [] {
+        didSet { saveSnippets() }
     }
     var lastError: String?
     var pendingOpenEntryID: LibraryEntry.ID?
@@ -126,6 +130,7 @@ final class AppModel {
         loadAutoExportRules()
         loadIgnoredSegmentRules()
         loadFindReplaceRules()
+        loadSnippets()
         coordinator.postProcessor = { [weak self] in
             TranscriptPostProcessor(
                 ignoredRules: self?.ignoredSegmentRules ?? [],

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaDictation
 
 @Suite("AppModel rule persistence")
 @MainActor
@@ -331,5 +332,45 @@ struct AppModelRulesTests {
         try await Task.sleep(for: .milliseconds(200))
         let exportsDir = model.exportsURL
         #expect(FileManager.default.fileExists(atPath: exportsDir.path) == false)
+    }
+}
+
+@Suite("Dictation snippets")
+@MainActor
+struct DictationSnippetTests {
+    private func makeModel(defaults: UserDefaults) -> AppModel {
+        AppModel(
+            libraryURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("parola-snippets-\(UUID().uuidString)", isDirectory: true),
+            defaults: defaults
+        )
+    }
+
+    @Test("snippets survive a save and reload")
+    func roundTrip() {
+        let defaults = temporaryDefaults()
+        let writer = makeModel(defaults: defaults)
+        writer.snippets = [Snippet(trigger: "my email", replacement: "a@b.c"), Snippet(trigger: "x", replacement: "y", enabled: false)]
+        #expect(makeModel(defaults: defaults).snippets == writer.snippets)
+    }
+
+    @Test("an import adds new triggers and skips known ones")
+    func importSkipsDuplicates() throws {
+        let model = makeModel(defaults: temporaryDefaults())
+        model.snippets = [Snippet(trigger: "Sig", replacement: "old")]
+        let data = try JSONEncoder().encode([Snippet(trigger: "sig", replacement: "new"), Snippet(trigger: "addr", replacement: "Via Roma 1")])
+        #expect(try model.importSnippets(from: data) == 1)
+        #expect(model.snippets.map(\.trigger) == ["Sig", "addr"])
+    }
+
+    @Test("dictated text expands an enabled trigger and leaves a disabled one")
+    func dictationExpands() async {
+        let snippets = [
+            Snippet(trigger: "my email", replacement: "a@b.c"),
+            Snippet(trigger: "my phone", replacement: "123", enabled: false),
+        ]
+        let out = await DictationText.process("send it to my email or my phone", language: "en", findReplace: [], snippets: snippets)
+        #expect(out.contains("a@b.c"))
+        #expect(out.contains("my phone"))
     }
 }

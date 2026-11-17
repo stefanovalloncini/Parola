@@ -195,6 +195,21 @@ struct SettingsSheet: View {
                     )
                 }
             }
+            NavigationLink {
+                SnippetSettings()
+                    .environment(model)
+                    .navigationTitle("Snippets")
+                    .navigationBarTitleDisplayMode(.inline)
+            } label: {
+                LabeledContent {
+                    rulesValue(model.snippets.filter(\.enabled).count)
+                } label: {
+                    SettingsRowLabel(
+                        title: "Snippets", symbol: "text.badge.plus",
+                        tint: DS.KindTile.foot(of: .audio)
+                    )
+                }
+            }
         }
     }
 

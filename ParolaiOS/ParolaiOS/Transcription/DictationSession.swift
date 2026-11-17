@@ -457,10 +457,11 @@ final class DictationSession {
 }
 
 enum DictationText {
-    static func process(_ text: String, language: String?, findReplace: [FindReplaceRule]) async -> String {
+    static func process(_ text: String, language: String?, findReplace: [FindReplaceRule], snippets: [Snippet] = []) async -> String {
         var out = text
         let rules = FindReplacePostProcessor(rules: findReplace)
         if !rules.isEmpty { out = await rules.process(out) }
+        if snippets.contains(where: \.enabled) { out = await SnippetExpander(snippets: snippets).process(out) }
         return PromptDictationProcessor.rewritten(out, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

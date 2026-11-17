@@ -1,0 +1,145 @@
+import SwiftUI
+import ParolaCore
+import ParolaDictation
+import UniformTypeIdentifiers
+
+struct SnippetSettings: View {
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+    @State private var showingImporter = false
+
+    private var showsControls: Bool { model.snippets.count >= RuleList.controlsThreshold }
+
+    private var visibleIDs: Set<Snippet.ID> {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Set(
+            model.snippets
+                .filter {
+                    trimmed.isEmpty
+                        || $0.trigger.localizedCaseInsensitiveContains(trimmed)
+                        || $0.replacement.localizedCaseInsensitiveContains(trimmed)
+                }
+                .map(\.id)
+        )
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        let visible = visibleIDs
+        return List {
+            Section {
+                if visible.isEmpty && !model.snippets.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Color.clear)
+                } else {
+                    ForEach($model.snippets) { $snippet in
+                        if visible.contains(snippet.id) {
+                            NavigationLink {
+                                SnippetEditor(snippet: $snippet) {
+                                    model.snippets.removeAll { $0.id == snippet.id }
+                                }
+                            } label: {
+                                SnippetSummary(snippet: $snippet)
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        let ids = offsets.map { model.snippets[$0].id }
+                        model.snippets.removeAll { ids.contains($0.id) }
+                    }
+                }
+                Button {
+                    model.snippets.append(Snippet(trigger: "", replacement: ""))
+                } label: {
+                    Label("Add Snippet", systemImage: "plus.circle.fill")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
+                Button {
+                    showingImporter = true
+                } label: {
+                    Label("Import from File", systemImage: "square.and.arrow.down")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
+            } header: {
+                Text("Trigger phrases")
+            } footer: {
+                Text("Say the trigger while dictating and Parola types the text instead.")
+            }
+        }
+        .tint(DS.Color.accentFill)
+        .searchable(when: showsControls, text: $query, prompt: "Search snippets")
+        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): importFile(url)
+            case .failure(let error): model.lastError = FailureText.message(for: error)
+            }
+        }
+    }
+
+    private func importFile(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            try model.importSnippets(from: Data(contentsOf: url))
+        } catch {
+            model.lastError = String(localized: "Import failed: \(FailureText.message(for: error))")
+        }
+    }
+}
+
+private extension Snippet {
+    var canEnable: Bool { !trigger.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+private struct SnippetSummary: View {
+    @Binding var snippet: Snippet
+
+    private var enabledBinding: Binding<Bool> {
+        Binding(
+            get: { snippet.enabled && snippet.canEnable },
+            set: { if snippet.canEnable { snippet.enabled = $0 } }
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            Text(snippet.canEnable ? "\(snippet.trigger) → \(snippet.replacement)" : String(localized: "New snippet"))
+                .font(.body)
+                .foregroundStyle(enabledBinding.wrappedValue ? Color.primary : Color.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Toggle("Use this snippet", isOn: enabledBinding)
+                .labelsHidden()
+                .disabled(!snippet.canEnable)
+        }
+    }
+}
+
+private struct SnippetEditor: View {
+    @Binding var snippet: Snippet
+    let onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("trigger", text: $snippet.trigger)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                TextField("text", text: $snippet.replacement, axis: .vertical)
+                    .lineLimit(1...8)
+            } footer: {
+                Text("The text can hold {{DATE}}, {{TIME}} and {{ISODATE}}.")
+            }
+            Section {
+                Button("Delete Snippet", role: .destructive) {
+                    onDelete()
+                    dismiss()
+                }
+            }
+        }
+        .tint(DS.Color.accentFill)
+        .navigationTitle("Snippet")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

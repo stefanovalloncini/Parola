@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import ParolaCore
+import ParolaDictation
 
 extension AppModel {
     func loadAutoExportRules() {
@@ -47,6 +48,27 @@ extension AppModel {
         if let data = try? JSONEncoder().encode(findReplaceRules) {
             defaults.set(data, forKey: "findReplaceRules")
         }
+    }
+
+    func loadSnippets() {
+        guard let data = defaults.data(forKey: "snippets"),
+              let stored = try? JSONDecoder().decode([Snippet].self, from: data) else { return }
+        snippets = stored
+    }
+
+    func saveSnippets() {
+        if let data = try? JSONEncoder().encode(snippets) {
+            defaults.set(data, forKey: "snippets")
+        }
+    }
+
+    @discardableResult
+    func importSnippets(from data: Data) throws -> Int {
+        let imported = try JSONDecoder().decode([Snippet].self, from: data)
+        let existing = Set(snippets.map { $0.trigger.lowercased() })
+        let fresh = imported.filter { !existing.contains($0.trigger.lowercased()) }
+        snippets += fresh
+        return fresh.count
     }
 
     /// Into Exports under the entry's title; a namesake's files are numbered, a re-run replaces its own.

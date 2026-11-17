@@ -6685,6 +6685,149 @@
           }
         }
       }
+    },
+    "Snippets": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snippet"
+          }
+        }
+      }
+    },
+    "Add Snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi snippet"
+          }
+        }
+      }
+    },
+    "Import from File": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa da file"
+          }
+        }
+      }
+    },
+    "Trigger phrases": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frasi di attivazione"
+          }
+        }
+      }
+    },
+    "Say the trigger while dictating and Parola types the text instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronuncia la frase mentre detti e Parola scrive il testo al suo posto."
+          }
+        }
+      }
+    },
+    "Search snippets": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca negli snippet"
+          }
+        }
+      }
+    },
+    "New snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo snippet"
+          }
+        }
+      }
+    },
+    "Use this snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa questo snippet"
+          }
+        }
+      }
+    },
+    "trigger": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "frase"
+          }
+        }
+      }
+    },
+    "text": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "testo"
+          }
+        }
+      }
+    },
+    "The text can hold {{DATE}}, {{TIME}} and {{ISODATE}}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo può contenere {{DATE}}, {{TIME}} e {{ISODATE}}."
+          }
+        }
+      }
+    },
+    "Delete Snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina snippet"
+          }
+        }
+      }
+    },
+    "Snippet": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snippet"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
