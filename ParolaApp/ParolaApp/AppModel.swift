@@ -5369,6 +5369,7 @@ final class AppModel {
             }
             updateSession(of: take.id) { session in
                 if case .arming(.preparingModel) = session.state { session.arm(.startingCapture) }
+                session.modelDownload = nil
             }
             let audio = await s.recordingAudioURL()
             guard takeIsCurrent(take) else { return }

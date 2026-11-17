@@ -209,6 +209,7 @@ struct RecordingSession: Equatable, Sendable {
     @discardableResult
     mutating func markCapturing(at date: Date) -> Bool {
         guard isArming else { return false }
+        if case .arming(.preparingModel(let name, let fraction?)) = state { modelDownload = ModelDownload(name: name, fraction: fraction) }
         startedAt = date
         state = .recording
         return true
