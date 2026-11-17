@@ -39,14 +39,14 @@ private actor HeldLandingSession: StreamingTranscriber {
     }
 }
 
-/// A live session that threw heard audio away before its model was ready, as a first take does while the model downloads.
+/// A live session that threw heard audio away before its model was ready, as a first take does while the model downloads, or kept all of it.
 private actor TrimmedAudioSession: StreamingTranscriber {
     nonisolated let levelMeter = LevelMeter()
-    nonisolated let backlog: LiveBacklog = {
-        let backlog = LiveBacklog()
-        backlog.markDropped()
-        return backlog
-    }()
+    nonisolated let backlog = LiveBacklog()
+
+    init(dropped: Bool = true) {
+        if dropped { backlog.markDropped() }
+    }
 
     func start(
         options: TranscriptionOptions,
@@ -1760,36 +1760,102 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a take that starts recording while its model downloads keeps saying how far the download is, until the model is in")
+        func downloadNoteWhileRecording() async throws {
+            try await withMocksCleared([.audioSource, .streaming]) {
+                await MockAudioSourceRegistry.shared.clear()
+                let gate = MockTranscriberGate()
+                let model = makeModel("stage-download-note")
+                await startPreparingTake(model, gate: gate)
+                let downloading = await waitUntil { model.recording?.state == .arming(.preparingModel(name: Self.pinnedModel, download: 0.5)) }
+                #expect(downloading)
+
+                let session = try #require(model.streamingSession)
+                session.levelMeter.record(0.4)
+
+                let recording = await waitUntil { model.recording?.state == .recording }
+                #expect(recording)
+                let download = try #require(model.recording?.modelDownload)
+                #expect(download == .init(name: Self.pinnedModel, fraction: 0.5))
+                let note = StageLiveNote.downloadText(download)
+                #expect(note.hasPrefix("Downloading "))
+                #expect(note.contains("50"))
+                await gate.open()
+                let cleared = await waitUntil { model.recording?.modelDownload == nil }
+                #expect(cleared, "the note goes once the model is in, though no last progress came")
+                await model.discardTake()
+            }
+        }
+
+        /// Lands `words` from a live take whose session dropped heard audio or not, with a file pass ready to answer "Whole file words.".
+        private func landLiveTake(
+            _ label: String, words: (URL) -> Transcript, dropped: Bool
+        ) async throws -> (model: AppModel, landed: LibraryEntry?, filePasses: MockTranscriberLog) {
+            await MockAudioSourceRegistry.shared.clear()
+            let filePasses = MockTranscriberLog()
+            await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "Whole file words.")], log: filePasses
+            ))
+            MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
+            let model = makeModel(label)
+            model.useStreaming = true
+            model.startRecording(source: .microphone)
+            let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
+            #expect(recording)
+            let take = try #require(model.activeTake)
+            let real = model.streamingConsumer
+            real?.cancel()
+            await real?.value
+            let finished = words(try makeTakeWAV(label, seconds: 1))
+            model.streamingConsumer = Task { @MainActor in
+                await model.handleStreamingEvent(.finished(finished), take: take, session: TrimmedAudioSession(dropped: dropped))
+            }
+            model.stopRecordingAndTranscribe()
+            return (model, await landedEntry(model, timeoutMs: 20_000), filePasses)
+        }
+
+        private static func liveWords(_ audio: URL) -> Transcript {
+            Transcript(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the live words")], language: "en", modelName: "stub",
+                sourceURL: audio
+            )
+        }
+
         @Test("a live take whose first audio was dropped lands from a pass over its saved file, not the partial live words")
         func trimmedLiveTakeGetsAFilePass() async throws {
             try await withMocksCleared([.audioSource, .streaming, .transcriber]) {
-                await MockAudioSourceRegistry.shared.clear()
-                await installMockTranscriber(segments: [(0, 1, "Whole file words.")])
-                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["the", "the live"], delayMs: 200))
-                let model = makeModel("stage-trimmed-file-pass")
-                model.useStreaming = true
-                model.startRecording(source: .microphone)
-                let recording = await waitUntil(timeoutMs: 30_000) { model.recording?.state == .recording }
-                #expect(recording)
-                let take = try #require(model.activeTake)
-                let real = model.streamingConsumer
-                real?.cancel()
-                await real?.value
-                let audio = try makeTakeWAV("trimmed-live", seconds: 1)
-                let words = Transcript(
-                    segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "the live words")], language: "en", modelName: "stub",
-                    sourceURL: audio
-                )
-                model.streamingConsumer = Task { @MainActor in
-                    await model.handleStreamingEvent(.finished(words), take: take, session: TrimmedAudioSession())
-                }
-                model.stopRecordingAndTranscribe()
-
-                let landed = await landedEntry(model, timeoutMs: 20_000)
+                let (model, landed, filePasses) = try await landLiveTake("trimmed-live", words: Self.liveWords, dropped: true)
                 #expect(landed != nil)
+                #expect(await filePasses.urls.count == 1)
                 let settled = await waitUntil { model.transcript?.text.contains("Whole file words.") == true }
                 #expect(settled, "the saved file was transcribed whole")
                 #expect(model.transcript?.text.contains("the live words") != true)
+            }
+        }
+
+        @Test("a live take that kept all its audio for the decode lands its live words, with no pass over its file")
+        func wholeLiveTakeLandsItsWords() async throws {
+            try await withMocksCleared([.audioSource, .streaming, .transcriber]) {
+                let (model, landed, filePasses) = try await landLiveTake("whole-live", words: Self.liveWords, dropped: false)
+                let entry = try #require(landed)
+                #expect(model.transcript?.text.contains("live words") == true)
+                #expect(await filePasses.urls.isEmpty)
+                let saved = try await model.library.load(entry.id).document.transcript
+                #expect(saved.text.contains("live words"))
+                #expect(!saved.text.contains("Whole file words."))
+            }
+        }
+
+        @Test("a dropped-audio take whose model never came in is saved not transcribed, with no pass over its file")
+        func trimmedTakeWithoutModelStaysUntranscribed() async throws {
+            try await withMocksCleared([.audioSource, .streaming, .transcriber]) {
+                let (model, landed, filePasses) = try await landLiveTake("trimmed-no-model", words: { audio in
+                    Transcript(segments: [], language: "en", modelName: "", sourceURL: audio)
+                }, dropped: true)
+                let entry = try #require(landed)
+                #expect(entry.title.hasSuffix("(not transcribed)"))
+                #expect(await filePasses.urls.isEmpty)
+                #expect(model.transcript?.text.contains("Whole file words.") != true)
             }
         }
 

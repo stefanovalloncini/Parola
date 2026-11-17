@@ -5642,7 +5642,7 @@ final class AppModel {
         }
         let title = given.title(for: takeCategory)
         // Audio the live decoder never got to (a take that began while its model downloaded) leaves holes in its words, so the saved file is transcribed whole, as a meeting's is.
-        if session?.backlog.droppedAudio == true, !cutShort, let audio = processed.sourceURL {
+        if session?.backlog.droppedAudio == true, !cutShort, !untranscribed, let audio = processed.sourceURL {
             StopTrace.log(.filePass, since: landingStarted)
             updateSession(of: take?.id) { $0.hasLiveText = false }
             endLiveTake(take)

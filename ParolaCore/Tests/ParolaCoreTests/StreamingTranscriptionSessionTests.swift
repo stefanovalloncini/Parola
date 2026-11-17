@@ -631,7 +631,36 @@ struct StreamingCaptureFirstTests {
         let finished = await finishedTranscript(of: events)
         #expect(finished?.segments.map(\.text) == ["early words"])
         #expect(try AVAudioFile(forReading: audio).length == 33_600)
+        #expect(!session.backlog.droppedAudio, "a take that kept everything for the decode needs no pass over its file")
         try? FileManager.default.removeItem(at: audio)
+    }
+
+    @Test("a take that outlasts the minute held for its downloading model says it dropped audio, and its file keeps all of it")
+    func longDownloadDropsHeldAudio() async throws {
+        let mic = StandInMic()
+        let download = LoadGate()
+        let downloads = Awaitable(0)
+        let session = try Self.session(cache: .probing(CacheProbe()), mic: mic, persistAudio: true) { name, _ in
+            downloads.increment()
+            await download.wait(name)
+        }
+        let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
+        await downloads.wait(atLeast: 1, "the download to start")
+        let audio = try #require(await session.recordingAudioURL())
+        defer { try? FileManager.default.removeItem(at: audio) }
+
+        mic.speak(seconds: 60)
+        #expect(!session.backlog.droppedAudio, "a minute is still held whole")
+        mic.speak(seconds: 6)
+        #expect(session.backlog.droppedAudio)
+        await download.open(Self.tiny)
+
+        let events = try #require(try await starting.value("the start to return"))
+        await mic.decodes.wait(atLeast: 1, "the held audio to decode")
+        #expect(mic.decodedSampleCounts.first == 960_000, "the decode gets the newest minute")
+        await session.stop()
+        _ = await finishedTranscript(of: events)
+        #expect(try AVAudioFile(forReading: audio).length == 1_059_200)
     }
 
     @Test("a finished live take lasts as long as its file, not until its last words")
