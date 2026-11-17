@@ -255,4 +255,57 @@ struct InflightRecoveryTests {
         #expect(coordinator.transcribingEntryID == nil)
         #expect(try await rig.library.load(entry.id).document.transcript.segments.isEmpty)
     }
+
+    @Test("A recovered entry is named after the take's start time", .timeLimit(.minutes(1)))
+    func titleUsesStartTime() async throws {
+        let rig = try makeRig()
+        let take = try writeTake(in: rig.folder, samples: 20_000)
+        let started = Date(timeIntervalSince1970: 1_700_000_000)
+        InflightRecovery.writeCheckpoint(
+            .init(segments: [], language: "en", modelName: "base", startedAt: started), for: take
+        )
+
+        _ = await sweep(rig)
+
+        let entry = try #require(await rig.library.list().first)
+        #expect(entry.title == InflightRecovery.recoveredTitle(startedAt: started))
+    }
+
+    @Test("The banner names a take by its start time, not its file")
+    func bannerName() throws {
+        let rig = try makeRig()
+        let take = try writeTake(in: rig.folder, samples: 100)
+        let name = InflightRecovery.takeName(for: take)
+        #expect(!name.contains("parola-mic"))
+        #expect(StatusBannerCopy.text(for: .transcribing(file: take), name: name) == "Transcribing \(name)…")
+    }
+
+    @Test("Takes a pre-recovery build left in temp move to the folder; other files stay")
+    func legacyTakesRescued() throws {
+        let rig = try makeRig()
+        let temp = rig.folder.deletingLastPathComponent().appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let take = try writeTake(in: temp, samples: 20_000, prefix: "parola-recording")
+        let other = temp.appendingPathComponent("unrelated.wav")
+        try Data([0]).write(to: other)
+
+        let moved = InflightRecovery.rescueLegacyTakes(from: temp, into: rig.folder, launchedAt: Date().addingTimeInterval(60))
+
+        #expect(moved == 1)
+        #expect(FileManager.default.fileExists(atPath: rig.folder.appendingPathComponent(take.lastPathComponent).path))
+        #expect(FileManager.default.fileExists(atPath: other.path))
+    }
+
+    @Test("A take made after launch is not rescued")
+    func freshTakeStays() throws {
+        let rig = try makeRig()
+        let temp = rig.folder.deletingLastPathComponent().appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let take = try writeTake(in: temp, samples: 20_000)
+
+        let moved = InflightRecovery.rescueLegacyTakes(from: temp, into: rig.folder, launchedAt: Date().addingTimeInterval(-60))
+
+        #expect(moved == 0)
+        #expect(FileManager.default.fileExists(atPath: take.path))
+    }
 }

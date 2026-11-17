@@ -2,7 +2,7 @@ import ParolaCore
 import SwiftUI
 
 enum StatusBannerCopy {
-    static func text(for phase: TranscriptionCoordinator.Phase) -> String? {
+    static func text(for phase: TranscriptionCoordinator.Phase, name: String? = nil) -> String? {
         switch phase {
         case .idle, .recording:
             return nil
@@ -13,7 +13,7 @@ enum StatusBannerCopy {
         case .loadingModel(let name):
             return "Loading \(modelLabel(name))…"
         case .transcribing(let file):
-            return "Transcribing \(file.lastPathComponent)…"
+            return "Transcribing \(name ?? file.lastPathComponent)…"
         case .failed(let message):
             return message
         }
@@ -31,10 +31,11 @@ enum StatusBannerCopy {
 
 struct StatusBanner: View {
     let phase: TranscriptionCoordinator.Phase
+    var name: String?
     var dismiss: (() -> Void)?
 
     var body: some View {
-        if let text = StatusBannerCopy.text(for: phase) {
+        if let text = StatusBannerCopy.text(for: phase, name: name) {
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 HStack(spacing: DS.Spacing.regular) {
                     if StatusBannerCopy.isError(for: phase) {

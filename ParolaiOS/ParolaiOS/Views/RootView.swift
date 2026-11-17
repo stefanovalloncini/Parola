@@ -111,7 +111,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             DictationSessionBanner(dictation: model.dictation)
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.dictation.isActive)
-            StatusBanner(phase: model.coordinator.phase, dismiss: { model.coordinator.reset() })
+            StatusBanner(phase: model.coordinator.phase, name: model.coordinator.runName, dismiss: { model.coordinator.reset() })
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.coordinator.phase)
             if let note = model.backgroundRuns.foregroundOnlyNote {
                 Text(note)

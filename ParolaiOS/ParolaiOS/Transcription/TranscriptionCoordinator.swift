@@ -47,6 +47,7 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var onComplete: (@MainActor (LibraryEntry) -> Void)?
     @ObservationIgnored weak var runObserver: (any FileRunObserving)?
     @ObservationIgnored private var activeRun: ActiveRun?
+    private(set) var runName: String?
 
     @TaskLocal nonisolated static var runToken = -1
 
@@ -347,10 +348,12 @@ final class TranscriptionCoordinator {
     }
 
     private static func runName(for audio: URL) -> String {
-        audio.deletingPathExtension().lastPathComponent
+        if RecordingScratch.isTake(audio) { return InflightRecovery.takeName(for: audio) }
+        return audio.deletingPathExtension().lastPathComponent
     }
 
     private func beginRun(token: Int, name: String, audio: URL) async {
+        runName = name
         activeRun = ActiveRun(token: token, mayCheckLanguages: currentOptions.mayCheckLanguages(model: settings.modelName))
         runObserver?.fileRunBegan(runID: token, name: name) { [weak self] reason in self?.stopFileRun(reason, token: token) }
         let duration = await Self.mediaDuration(of: audio)

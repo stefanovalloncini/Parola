@@ -12,6 +12,7 @@ enum InflightRecovery {
         var language: String?
         var modelName: String
         var takeMarkers: [TimeInterval]?
+        var startedAt: Date?
     }
 
     static func checkpointURL(for take: URL) -> URL {
@@ -31,7 +32,9 @@ enum InflightRecovery {
     }
 
     static func writeCheckpoint(_ checkpoint: Checkpoint, for take: URL) {
-        guard let data = try? JSONEncoder().encode(checkpoint) else { return }
+        var stamped = checkpoint
+        stamped.startedAt = checkpoint.startedAt ?? creationDate(of: take)
+        guard let data = try? JSONEncoder().encode(stamped) else { return }
         try? data.write(to: checkpointURL(for: take), options: .atomic)
     }
 
@@ -44,9 +47,34 @@ enum InflightRecovery {
         title.hasSuffix(String(localized: "(recovered)"))
     }
 
+    static func takeName(startedAt: Date) -> String {
+        String(localized: "Recording — \(AppFormat.dateAndTime(startedAt))")
+    }
+
+    static func takeName(for take: URL) -> String {
+        takeName(startedAt: creationDate(of: take) ?? Date())
+    }
+
     static func recoveredTitle(startedAt: Date) -> String {
-        let title = String(localized: "Recording — \(AppFormat.dateAndTime(startedAt))")
-        return "\(title) \(String(localized: "(recovered)"))"
+        "\(takeName(startedAt: startedAt)) \(String(localized: "(recovered)"))"
+    }
+
+    private static func creationDate(of file: URL) -> Date? {
+        try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
+    }
+
+    /// Takes a pre-recovery build left in the temp folder, moved to `folder` for the normal sweep.
+    @discardableResult
+    static func rescueLegacyTakes(from temporary: URL, into folder: URL, launchedAt: Date = Date()) -> Int {
+        let fileManager = FileManager.default
+        var moved = 0
+        for file in (try? fileManager.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? [] where RecordingScratch.isTake(file) {
+            if let created = creationDate(of: file), created >= launchedAt { continue }
+            let target = folder.appendingPathComponent(file.lastPathComponent)
+            guard !fileManager.fileExists(atPath: target.path) else { continue }
+            if (try? fileManager.moveItem(at: file, to: target)) != nil { moved += 1 }
+        }
+        return moved
     }
 
     /// Brings back the takes a kill left in `folder`; a take that already reached the library goes without a second entry.
@@ -92,7 +120,7 @@ enum InflightRecovery {
     ) async -> Bool {
         let checkpoint = (try? Data(contentsOf: checkpointURL(for: take)))
             .flatMap { try? JSONDecoder().decode(Checkpoint.self, from: $0) }
-        let startedAt = (try? take.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+        let startedAt = checkpoint?.startedAt ?? creationDate(of: take) ?? Date()
         let transcript = Transcript(
             segments: checkpoint?.segments ?? [],
             language: checkpoint?.language ?? "auto",

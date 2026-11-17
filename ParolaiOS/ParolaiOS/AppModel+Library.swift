@@ -223,6 +223,7 @@ extension AppModel {
     func recoverInflightTakes() {
         let folder = library.libraryURL.appendingPathComponent("inflight", isDirectory: true)
         InflightRecovery.prepareFolder(folder)
+        InflightRecovery.rescueLegacyTakes(from: URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true), into: folder)
         RecordingScratch.setDirectory(folder)
         Task(priority: .utility) { [library, coordinator, weak self] in
             let outcome = await InflightRecovery.sweep(
