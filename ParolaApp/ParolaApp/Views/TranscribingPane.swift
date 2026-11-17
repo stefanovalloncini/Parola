@@ -17,8 +17,7 @@ struct TranscribingPane: View {
     @State private var eta = ETACalculator.decoding
     @State private var etaDeadline: Date?
     @State private var startDate = Date()
-    @State private var shown = ""
-    @State private var bodyText = AttributedString()
+    @State private var reveal = LiveTextReveal()
     @State private var isFinishing = false
     @State private var isPreparing = false
     @State private var streamedTextHeight: CGFloat = 0
@@ -27,7 +26,6 @@ struct TranscribingPane: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private static let tailID = "transcribing.tail"
-    private static let displayWindowChars = 2000
     private static let finishingProgressThreshold = 0.9
     private static let finishingStallSeconds: Double = 3
     private static let preparingGraceSeconds: Double = 2.5
@@ -87,8 +85,7 @@ struct TranscribingPane: View {
         }
         .onChange(of: file) { _, _ in
             startDate = Date()
-            shown = ""
-            bodyText = AttributedString()
+            reveal = LiveTextReveal()
             isFinishing = false
             isPreparing = false
             eta.reset()
@@ -105,8 +102,9 @@ struct TranscribingPane: View {
         }
         .task(id: partial) {
             try? await Task.sleep(for: .milliseconds(900))
-            let window = StreamingText.tail(of: partial, maxChars: Self.displayWindowChars)
-            withAnimation(.easeOut(duration: 0.4)) { bodyText = StreamingReveal.attributed(settled: window, fresh: "") }
+            // A cancelled sleep returns early; settling then would put the older partial back over the newer one.
+            guard !Task.isCancelled, reveal.settles(partial) else { return }
+            withAnimation(.easeOut(duration: 0.4)) { reveal.settle() }
         }
         .task(id: progress) {
             guard let progress, progress >= Self.finishingProgressThreshold, !checks else { return }
@@ -116,7 +114,7 @@ struct TranscribingPane: View {
         }
         .onAppear {
             updateETA(for: etaProgress ?? progress)
-            updateBodyText(for: partial)
+            reveal.show(partial)
         }
     }
 
@@ -209,20 +207,13 @@ struct TranscribingPane: View {
         etaDeadline = eta.projectedFinish()
     }
 
-    private func updateBodyText(for latest: String) {
-        let window = StreamingText.tail(of: latest, maxChars: Self.displayWindowChars)
-        let parts = StreamingText.split(shown: shown, latest: window)
-        shown = window
-        bodyText = StreamingReveal.attributed(settled: parts.settled, fresh: parts.fresh)
-    }
-
     private var transcriptBox: some View {
         TranscribingBox(textHeight: streamedTextHeight) {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: DS.Spacing.regular) {
                         if hasText {
-                            TranscribingText(text: bodyText, spoken: partial, blinks: isOnScreen)
+                            TranscribingText(text: reveal.text, spoken: partial, blinks: isOnScreen)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .transition(.opacity)
                                 .id(Self.tailID)
@@ -241,7 +232,7 @@ struct TranscribingPane: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .onChange(of: partial) { _, newValue in
-                    updateBodyText(for: newValue)
+                    reveal.show(newValue)
                     withAnimation(.easeOut(duration: 0.3)) {
                         proxy.scrollTo(Self.tailID, anchor: .bottom)
                     }
