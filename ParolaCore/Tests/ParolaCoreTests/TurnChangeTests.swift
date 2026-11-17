@@ -452,6 +452,37 @@ struct TurnChangeTests {
         #expect(await again.engine.decodes.count == 1)
     }
 
+    /// cs-it-en live on the rig: the Italian line after a skipped English turn started 1–2 s into its own speech, and the
+    /// English decode of the stretch, handed those first Italian words too, came out as "Anything?".
+    @Test("a skipped turn is decoded without the first words of the line after it")
+    func skippedTurnStopsAtTheNextLinesSpeech() async throws {
+        let audio = speech(seconds: 130, pauses: [0..<100, 105.2..<106.6, 113.7..<114.5, 126..<130])
+        func heard(nextStart: Float) async throws -> (out: [String], engine: MixEngine) {
+            let lines = [
+                TranscriptionSegment(start: 100, end: 104.4, text: " del paziente per evitare che altri possano infettarsi."),
+                TranscriptionSegment(start: nextStart, end: 125.7, text: " Inizialmente lo show era andato in onda."),
+            ]
+            let engine = MixEngine(english: [106.6..<113.7])
+            let out = try await LanguageSwitches.heard(
+                lines, in: audio, decodedAs: "it", among: ["it", "en"], hearsLines: false, bounds: (99, nil), options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out.map(\.text), engine)
+        }
+        for nextStart: Float in [115.4, 116.4] {
+            let late = try await heard(nextStart: nextStart)
+            #expect(late.out[1] == " Sorry, can you say that again?")
+            let english = await late.engine.decodes.filter { $0.language == "en" }
+            #expect(english.count == 1 && english.allSatisfy { $0.first >= 104.4 && $0.last < 114.5 })
+        }
+
+        let opening = TurnChange.voiceRunning(into: 116.4, from: 104.4, in: audio, longest: LanguageSwitches.lateLineStart)
+        #expect(opening.map { abs($0 - 114.1) < 0.1 } == true)
+        #expect(TurnChange.voiceRunning(into: 114.3, from: 104.4, in: audio, longest: LanguageSwitches.lateLineStart) == nil)
+        let unpaused = speech(seconds: 130, pauses: [0..<100, 105.2..<106.6, 126..<130])
+        #expect(TurnChange.voiceRunning(into: 116.4, from: 104.4, in: unpaused, longest: LanguageSwitches.lateLineStart) == nil)
+    }
+
     /// cs-it-en-short live, out of doubt: a line from 20.6 s opened with "Sorry, can you say that again?" and wrote only
     /// the Italian after it.
     @Test("out of doubt, a line's opening is heard, and a remark in another language there comes back")

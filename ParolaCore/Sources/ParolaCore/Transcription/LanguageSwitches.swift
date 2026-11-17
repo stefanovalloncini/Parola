@@ -44,6 +44,9 @@ enum LanguageSwitches {
     /// say that again?" over 15 s of voice had dropped the Italian turn after it.
     static let sparseWordsPerSecond = 0.75
     static let sparseVoice = 3.0
+    /// A line's times can start this late into its speech. A skipped stretch ends where that speech starts: decoded in
+    /// another language with the line's first words, an English turn came out as the one word "Anything?".
+    static let lateLineStart = 2.5
     /// Skipped stretches in the decode's own language one check decodes again, at most.
     static let skippedOwnTurns = 2
     /// How far a stretch decoded again reaches into the pause either side of it.
@@ -470,7 +473,10 @@ enum LanguageSwitches {
             let last = index > 0
                 ? (start: Double(lines[index - 1].start), end: Double(lines[index - 1].end)) : before.map { (start: $0, end: $0) }
             guard let last else { continue }
-            let start = last.end, end = Double(next.start)
+            let start = last.end
+            let end = TurnChange.voiceRunning(
+                into: Double(next.start), from: start, in: samples, longest: lateLineStart, sampleRate: sampleRate
+            ) ?? Double(next.start)
             guard TurnChange.voicedSeconds(
                 in: samples, from: start, to: end, against: last.start..<Double(next.end), sampleRate: sampleRate
             ) > skippedVoice else { continue }

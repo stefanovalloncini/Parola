@@ -84,6 +84,38 @@ enum TurnChange {
 }
 
 extension TurnChange {
+    /// The middle of the pause before the voice that runs on into `end`, when that voice lasts no longer than `longest`;
+    /// nil when `end` falls in a pause or the voice reaches further back.
+    static func voiceRunning(
+        into end: Double, from start: Double, in samples: [Float], longest: Double, sampleRate: Int = WhisperKit.sampleRate
+    ) -> Double? {
+        let frame = max(1, Int(frameSeconds * Double(sampleRate)))
+        let lower = max(0, Int(start * Double(sampleRate)))
+        let upper = min(samples.count, Int(end * Double(sampleRate)))
+        guard upper - lower >= 3 * frame else { return nil }
+        let levels = WhisperChunks.frameLevels(Array(samples[lower..<upper]), frame: frame)
+        guard let speech = WhisperChunks.percentile(levels, 0.9) else { return nil }
+        let quiet = levels.map { $0 < speech - pauseBelowSpeech }
+        let shortest = Int((minimumPauseSeconds / frameSeconds).rounded(.up))
+        let reach = Int((longest / frameSeconds).rounded())
+        guard quiet.last == false else { return nil }
+        var index = quiet.count
+        while index > 0, quiet.count - index <= reach {
+            guard quiet[index - 1] else {
+                index -= 1
+                continue
+            }
+            let pause = (quiet[..<index].lastIndex(of: false).map { $0 + 1 } ?? 0)..<index
+            guard pause.count >= shortest else {
+                index = pause.lowerBound
+                continue
+            }
+            let seconds = Double(frame) / Double(sampleRate)
+            return Double(lower) / Double(sampleRate) + Double(pause.lowerBound + pause.upperBound) / 2 * seconds
+        }
+        return nil
+    }
+
     /// Seconds of speech from `start` to `end`, measured against the speech `around` them: anything as quiet as a pause
     /// under it is none.
     static func voicedSeconds(
