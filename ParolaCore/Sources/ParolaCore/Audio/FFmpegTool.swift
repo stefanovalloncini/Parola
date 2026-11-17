@@ -40,6 +40,24 @@ enum FFmpegTool {
         )
     }
 
+    /// The first audio stream as AAC Apple's decoder plays to the end, through AudioToolbox's encoder where this ffmpeg has it.
+    static func convertForPlayback(
+        _ input: URL, to output: URL, using ffmpeg: String, bitrate: Int, budget: Duration, clock: any Clock<Duration>
+    ) async throws -> Ending {
+        var ending = Ending.failedToStart
+        for encoder in ["aac_at", "aac"] {
+            ending = try await run(
+                ffmpeg,
+                ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn", "-c:a", encoder, "-b:a", "\(bitrate)", output.path],
+                budget: budget,
+                clock: clock
+            )
+            if case .exited(let status) = ending, status != 0 { continue }
+            return ending
+        }
+        return ending
+    }
+
     /// The first audio stream as 16 kHz mono PCM, which every engine opens and no Apple decoder can refuse.
     static func convertToWAV(
         _ input: URL, to output: URL, using ffmpeg: String, budget: Duration, clock: any Clock<Duration>

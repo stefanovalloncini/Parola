@@ -90,6 +90,7 @@ let package = Package(
                 .process("Resources/transcript-legacy.json"),
                 .copy("Resources/tiny.parola"),
                 .copy("Resources/oversized-aac-packet.m4a"),
+                .copy("Resources/oversized-aac-packet.mp4"),
                 .copy("Resources/expected"),
                 .copy("Resources/export-golden"),
                 .copy("Resources/caption-golden"),

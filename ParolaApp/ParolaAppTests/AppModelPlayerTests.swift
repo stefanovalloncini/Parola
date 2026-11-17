@@ -253,6 +253,69 @@ struct AppModelPlayerTests {
         #expect(model.player != nil)
     }
 
+    private static func playedURL(_ playback: TranscriptPlayback) -> URL? {
+        (playback.player?.currentItem?.asset as? AVURLAsset)?.url
+    }
+
+    private static func settle(until done: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test("a file Apple's decoder gives up on plays its copy's sound, and keeps its own address for the frames")
+    func undecodableFilePlaysItsCopy() async {
+        let playback = TranscriptPlayback()
+        let media = Self.makeURL()
+        let copy = Self.makeURL()
+        playback.playableCopy = { _ in copy }
+
+        playback.install(url: media)
+        await Self.settle { playback.playingCopy != nil }
+
+        #expect(playback.playingCopy == copy)
+        #expect(Self.playedURL(playback) == copy)
+        #expect(playback.installedURL == media)
+    }
+
+    @Test("a file that plays to the end keeps its own sound")
+    func decodableFileKeepsItsSound() async {
+        let playback = TranscriptPlayback()
+        let media = Self.makeURL()
+        let asked = Flag()
+        playback.playableCopy = { _ in await asked.raise(); return nil }
+
+        playback.install(url: media)
+        await Self.settle { asked.isRaised }
+        await Task.yield()
+
+        #expect(playback.playingCopy == nil)
+        #expect(Self.playedURL(playback) == media)
+    }
+
+    @Test("a copy that turns up after another file was loaded is dropped")
+    func lateCopyForAnEarlierFileIsDropped() async {
+        let playback = TranscriptPlayback()
+        let first = Self.makeURL()
+        let second = Self.makeURL()
+        let late = Self.makeURL()
+        let gate = Flag()
+        let asked = Flag()
+        playback.playableCopy = { url in
+            guard url == first else { return nil }
+            await asked.raise()
+            while await !gate.isRaised { try? await Task.sleep(for: .milliseconds(5)) }
+            return late
+        }
+
+        playback.install(url: first)
+        await Self.settle { asked.isRaised }
+        playback.install(url: second)
+        gate.raise()
+        try? await Task.sleep(for: .milliseconds(100))
+
+        #expect(playback.playingCopy == nil)
+        #expect(Self.playedURL(playback) == second)
+    }
+
     @Test("seek without a player is a no-op")
     func seekSegmentWithoutPlayer() {
         let model = makeModel()
@@ -640,4 +703,10 @@ struct AppModelPlayerTests {
         #expect(model.currentSegmentID == 11)
         #expect(model.currentSegmentIndex == 0)
     }
+}
+
+@MainActor
+private final class Flag: Sendable {
+    private(set) var isRaised = false
+    func raise() { isRaised = true }
 }

@@ -39,6 +39,10 @@ final class TranscriptPlayback {
     @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
     @ObservationIgnored private var layoutAnchor: (entryID: LibraryEntry.ID?, segmentID: TranscriptSegment.ID)?
     @ObservationIgnored private var scrubState: Scrub?
+    @ObservationIgnored private var copyTask: Task<Void, Never>?
+    /// The copy the player plays in place of the file's own audio, which Apple's decoder gives up on partway.
+    @ObservationIgnored private(set) var playingCopy: URL?
+    @ObservationIgnored var playableCopy: @Sendable (URL) async -> URL? = { await PlaybackCopies.shared.audio(for: $0) }
 
     private struct Scrub {
         var resumes: Bool
@@ -80,9 +84,31 @@ final class TranscriptPlayback {
                 self.isPlaying = playing
             }
         }
+        copyTask = Task { [weak self, playableCopy] in
+            guard let copy = await playableCopy(url) else { return }
+            let asset = await PlaybackCopy.playerAsset(media: url, audio: copy)
+            guard let self, !Task.isCancelled, self.installedURL == url else { return }
+            self.play(asset, from: copy)
+        }
+    }
+
+    /// Swaps the sound under the listener: where they were, and whether it was playing, carry over.
+    private func play(_ asset: AVAsset, from copy: URL) {
+        guard let player else { return }
+        let item = AVPlayerItem(asset: asset)
+        item.audioTimePitchAlgorithm = .spectral
+        let resumes = player.timeControlStatus != .paused
+        let position = player.currentTime()
+        player.replaceCurrentItem(with: item)
+        playingCopy = copy
+        if CMTimeGetSeconds(position) > 0 { player.seek(to: position, toleranceBefore: .zero, toleranceAfter: .zero) }
+        if resumes { play() }
     }
 
     func tearDown() {
+        copyTask?.cancel()
+        copyTask = nil
+        playingCopy = nil
         if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         statusObserver?.invalidate()

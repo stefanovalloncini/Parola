@@ -66,7 +66,7 @@ public enum MediaConversion {
     }
 
     /// ffmpeg pulls the audio out far faster than real time, so the size bounds it: two minutes, or a second per 2 MB.
-    private static func budget(for url: URL) -> Duration {
+    static func budget(for url: URL) -> Duration {
         let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64) ?? 0
         return .seconds(max(120, Int(bytes / 2_000_000)))
     }
