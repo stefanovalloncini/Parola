@@ -145,6 +145,31 @@ public actor LibraryFolderStore {
         }
     }
 
+    /// Sets both together, so the edit sheet's one Done writes one change; nil clears either.
+    @discardableResult
+    public func restyle(_ id: UUID, color: String?, symbol: String?) throws -> LibraryFolder {
+        try edit { list in
+            let tree = LibraryFolderTree(folders: list)
+            guard var folder = tree.folder(id: id) else { throw StoreError.notFound(id) }
+            guard folder.color != color || folder.symbol != symbol else { return (nil, folder) }
+            folder.color = color
+            folder.symbol = symbol
+            return (Self.replacing(folder, in: tree.folders), folder)
+        }
+    }
+
+    /// Pinning an already pinned folder keeps its first pin date, so it keeps its place on the shelf.
+    @discardableResult
+    public func setPinned(_ id: UUID, _ pinned: Bool, at date: Date = Date()) throws -> LibraryFolder {
+        try edit { list in
+            let tree = LibraryFolderTree(folders: list)
+            guard var folder = tree.folder(id: id) else { throw StoreError.notFound(id) }
+            guard folder.isPinned != pinned else { return (nil, folder) }
+            folder.pinnedAt = pinned ? Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)) : nil
+            return (Self.replacing(folder, in: tree.folders), folder)
+        }
+    }
+
     /// `parentID` nil moves the folder to the top level. A move onto itself or a descendant throws.
     @discardableResult
     public func move(_ id: UUID, to parentID: UUID?) throws -> LibraryFolder {

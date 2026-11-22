@@ -5,13 +5,27 @@ public struct LibraryFolder: Codable, Sendable, Identifiable, Hashable {
     public var name: String
     public var parentID: UUID?
     public var createdAt: Date
+    /// A colour name the app maps to its palette; nil, or a name it doesn't know, draws the plain folder.
+    public var color: String?
+    /// An SF Symbol name; nil draws the plain folder.
+    public var symbol: String?
+    /// When the folder was pinned to the front of the Library's shelf, nil while it isn't.
+    public var pinnedAt: Date?
 
-    public init(id: UUID = UUID(), name: String, parentID: UUID? = nil, createdAt: Date = Date()) {
+    public init(
+        id: UUID = UUID(), name: String, parentID: UUID? = nil, createdAt: Date = Date(),
+        color: String? = nil, symbol: String? = nil, pinnedAt: Date? = nil
+    ) {
         self.id = id
         self.name = name
         self.parentID = parentID
         self.createdAt = createdAt
+        self.color = color
+        self.symbol = symbol
+        self.pinnedAt = pinnedAt
     }
+
+    public var isPinned: Bool { pinnedAt != nil }
 
     /// Two folder names are the same name when they match here: trimmed, composition-folded, lowercased.
     public static func normalizedName(_ name: String) -> String {
@@ -21,6 +35,44 @@ public struct LibraryFolder: Codable, Sendable, Identifiable, Hashable {
     /// A name as it is stored: trimmed, with "/" turned into "-" because the CLI and MCP address folders by path.
     public static func cleanedName(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+    }
+}
+
+/// What a folder holds, its subfolders included, read in one pass over the library.
+public struct LibraryFolderSummary: Sendable, Equatable {
+    public var count = 0
+    public var seconds: Double = 0
+    /// The newest edit or arrival among its transcripts.
+    public var lastChange: Date?
+    /// The newest open, edit or arrival among its transcripts.
+    public var lastUsed: Date?
+
+    public init(count: Int = 0, seconds: Double = 0, lastChange: Date? = nil, lastUsed: Date? = nil) {
+        self.count = count
+        self.seconds = seconds
+        self.lastChange = lastChange
+        self.lastUsed = lastUsed
+    }
+
+    mutating func add(_ other: LibraryFolderSummary) {
+        count += other.count
+        seconds += other.seconds
+        lastChange = Self.later(lastChange, other.lastChange)
+        lastUsed = Self.later(lastUsed, other.lastUsed)
+    }
+
+    mutating func add(_ entry: LibraryEntry) {
+        let changed = entry.updatedAt.map { max($0, entry.createdAt) } ?? entry.createdAt
+        count += 1
+        seconds += entry.durationSeconds ?? 0
+        lastChange = Self.later(lastChange, changed)
+        lastUsed = Self.later(lastUsed, Self.later(changed, entry.lastOpenedAt))
+    }
+
+    private static func later(_ lhs: Date?, _ rhs: Date?) -> Date? {
+        guard let lhs else { return rhs }
+        guard let rhs else { return lhs }
+        return max(lhs, rhs)
     }
 }
 
@@ -198,6 +250,45 @@ public struct LibraryFolderTree: Sendable, Equatable {
 
     public func resolved(_ folderID: UUID?) -> UUID? {
         folderID.flatMap { byID[$0] != nil ? $0 : nil }
+    }
+
+    /// Count, length and dates per folder, each folder's subfolders included: one walk per folder, not per entry.
+    public func summaries(for entries: [LibraryEntry]) -> [UUID: LibraryFolderSummary] {
+        var own: [UUID: LibraryFolderSummary] = [:]
+        for entry in entries {
+            guard let id = folderID(of: entry) else { continue }
+            own[id, default: LibraryFolderSummary()].add(entry)
+        }
+        var result = own
+        for (id, summary) in own {
+            for ancestor in ancestors(of: id) {
+                result[ancestor.id, default: LibraryFolderSummary()].add(summary)
+            }
+        }
+        return result
+    }
+
+    /// The Library's folder shelf: pinned folders at any depth, the latest pin first, then the top-level
+    /// ones by their last use, a folder's own creation counting as one.
+    public func shelf(summaries: [UUID: LibraryFolderSummary]) -> [LibraryFolder] {
+        let pinned = folders.filter(\.isPinned).sorted { lhs, rhs in
+            if lhs.pinnedAt != rhs.pinnedAt { return (lhs.pinnedAt ?? .distantPast) > (rhs.pinnedAt ?? .distantPast) }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        func used(_ folder: LibraryFolder) -> Date {
+            max(folder.createdAt, summaries[folder.id]?.lastUsed ?? .distantPast)
+        }
+        let rest = children(of: nil).filter { !$0.isPinned }.sorted { lhs, rhs in
+            let left = used(lhs), right = used(rhs)
+            if left != right { return left > right }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+        return pinned + rest
+    }
+
+    /// The top-level folder this one sits under, or the folder itself at the top level.
+    public func root(of id: UUID) -> LibraryFolder? {
+        ancestors(of: id).first ?? byID[id]
     }
 
     /// Entries per folder, counting each folder's subfolders too.

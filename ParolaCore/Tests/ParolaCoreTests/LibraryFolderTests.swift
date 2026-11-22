@@ -142,4 +142,69 @@ struct LibraryFolderTests {
         await #expect(throws: LibraryFolderStore.StoreError.readOnly) { try await reader.create(named: "Nope") }
         #expect(!FileManager.default.fileExists(atPath: readerLibrary.appendingPathComponent(".folders").path))
     }
+
+    @Test("colour, symbol and pin survive a write and a reload, and an old file without them loads and stays as it was")
+    func appearanceRoundTrip() async throws {
+        let old = try makeLibraryURL()
+        let id = UUID()
+        let oldJSON = #"{"version": 1, "folders": [{"id": "\#(id)", "name": "Clients", "createdAt": "2026-01-01T00:00:00Z"}]}"#
+        try writeFoldersFile(oldJSON, in: old)
+        let store = LibraryFolderStore(libraryURL: old)
+        let loaded = try #require(await store.tree.folder(id: id))
+        #expect(loaded.color == nil && loaded.symbol == nil && loaded.pinnedAt == nil)
+        try await store.rename(id, to: "Clients")
+        #expect(try String(contentsOf: foldersFile(in: old), encoding: .utf8) == oldJSON)
+
+        try await store.restyle(id, color: "teal", symbol: "briefcase")
+        let pinDate = Date(timeIntervalSince1970: 1_800_000_000)
+        try await store.setPinned(id, true, at: pinDate)
+        try await store.setPinned(id, true, at: pinDate.addingTimeInterval(60))
+        let reread = try #require(await LibraryFolderStore(libraryURL: old, role: .reader).tree.folder(id: id))
+        #expect(reread.color == "teal")
+        #expect(reread.symbol == "briefcase")
+        #expect(reread.pinnedAt == pinDate)
+
+        try await store.restyle(id, color: nil, symbol: nil)
+        try await store.setPinned(id, false)
+        let cleared = try String(contentsOf: foldersFile(in: old), encoding: .utf8)
+        #expect(!cleared.contains("color") && !cleared.contains("symbol") && !cleared.contains("pinnedAt"))
+    }
+
+    private func entry(_ id: String, in folder: UUID?, created: TimeInterval, opened: TimeInterval? = nil, seconds: Double = 60) -> LibraryEntry {
+        var manifest = ParolaDocument.Manifest(
+            createdAt: Date(timeIntervalSince1970: created), originalAudioName: "\(id).m4a", modelName: "tiny", language: "en"
+        )
+        manifest.durationSeconds = seconds
+        manifest.folderID = folder
+        manifest.lastOpenedAt = opened.map(Date.init(timeIntervalSince1970:))
+        return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/\(id).parola"), manifest: manifest)
+    }
+
+    @Test("summaries add subfolders into their parents, and the shelf puts pins first, the latest pin leading, then the top level by last use")
+    func shelfOrder() {
+        let base = Date(timeIntervalSince1970: 1_000)
+        let clients = LibraryFolder(name: "Clients", createdAt: base)
+        let acme = LibraryFolder(name: "Acme", parentID: clients.id, createdAt: base, pinnedAt: base.addingTimeInterval(10))
+        let notes = LibraryFolder(name: "Notes", createdAt: base)
+        let fresh = LibraryFolder(name: "Fresh", createdAt: base.addingTimeInterval(500))
+        let archive = LibraryFolder(name: "Archive", createdAt: base, pinnedAt: base.addingTimeInterval(20))
+        let tree = LibraryFolderTree(folders: [clients, acme, notes, fresh, archive])
+        let entries = [
+            entry("a", in: acme.id, created: 2_000, seconds: 30),
+            entry("b", in: clients.id, created: 1_100, opened: 3_000, seconds: 90),
+            entry("c", in: notes.id, created: 2_500),
+            entry("d", in: nil, created: 9_000),
+        ]
+        let summaries = tree.summaries(for: entries)
+        #expect(summaries[clients.id] == LibraryFolderSummary(
+            count: 2, seconds: 120, lastChange: Date(timeIntervalSince1970: 2_000), lastUsed: Date(timeIntervalSince1970: 3_000)
+        ))
+        #expect(summaries[acme.id]?.count == 1)
+        #expect(summaries[fresh.id] == nil)
+        #expect(tree.counts(for: entries) == summaries.mapValues(\.count))
+
+        #expect(tree.shelf(summaries: summaries).map(\.name) == ["Archive", "Acme", "Clients", "Notes", "Fresh"])
+        #expect(tree.root(of: acme.id)?.id == clients.id)
+        #expect(tree.root(of: clients.id)?.id == clients.id)
+    }
 }
