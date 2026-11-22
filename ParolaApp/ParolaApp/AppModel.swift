@@ -575,6 +575,7 @@ final class AppModel {
     var transcriptTextSizeStep: Int = SettingKey.transcriptTextSizeStep.defaultInt { didSet { defaults.set(transcriptTextSizeStep, for: .transcriptTextSizeStep) } }
     var showSubtitleQC: Bool = SettingKey.showSubtitleQC.defaultBool { didSet { defaults.set(showSubtitleQC, for: .showSubtitleQC) } }
     var hidesVideo: Bool = SettingKey.hidesVideo.defaultBool { didSet { defaults.set(hidesVideo, for: .hidesVideo) } }
+    var videoStripShows: Bool { hasVideo && hidesVideo }
     var translationSideBySide: Bool = SettingKey.translationSideBySide.defaultBool { didSet { defaults.set(translationSideBySide, for: .translationSideBySide) } }
     /// A menu's check: the stored choice, shown only while a translation exists.
     var translationSideBySideChecked: Binding<Bool> {

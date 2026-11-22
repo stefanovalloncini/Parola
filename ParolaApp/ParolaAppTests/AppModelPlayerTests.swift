@@ -30,6 +30,28 @@ struct AppModelPlayerTests {
         AppModel(skipBootstrap: true, defaults: makeIsolatedDefaults(), libraryURL: makeTempLibraryURL("player"))
     }
 
+    @Test("the Video hidden strip shows only for an entry with video while video is hidden")
+    func videoStripShowsOnlyWhenHiddenWithVideo() {
+        let model = makeModel()
+        model.hasVideo = false
+        model.hidesVideo = true
+        #expect(model.videoStripShows == false)
+        model.hasVideo = true
+        #expect(model.videoStripShows)
+        model.hidesVideo = false
+        #expect(model.videoStripShows == false)
+    }
+
+    @Test("hiding and showing the video persists as one global setting")
+    func hidesVideoPersists() {
+        let defaults = makeIsolatedDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("player"))
+        model.hidesVideo.toggle()
+        #expect(defaults.bool(.hidesVideo))
+        model.hidesVideo.toggle()
+        #expect(defaults.bool(.hidesVideo) == false)
+    }
+
     @Test("a speed picked from the Playback menu reaches the player now and the next play")
     func playbackRateReachesThePlayer() {
         let model = makeModel()

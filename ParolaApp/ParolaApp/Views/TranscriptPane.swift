@@ -26,14 +26,62 @@ struct VideoPanel: View {
     let player: AVPlayer
     let hasTranslation: Bool
     let maxHeight: CGFloat
+    let hide: () -> Void
+
+    @State private var hovering = false
 
     var body: some View {
         PlayerSurface(player: player)
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Button(action: hide) {
+                    Image(systemName: "chevron.up.circle.fill")
+                        .font(.system(size: 20))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.55))
+                }
+                .buttonStyle(.plain)
+                .padding(DS.Spacing.small)
+                .opacity(hovering ? 1 : 0)
+                .help("Hide Video")
+                .accessibilityLabel("Hide Video")
+                .axLeaf("Video.Button.Hide")
+            }
             .frame(maxHeight: maxHeight)
+            .onHover { hovering = $0 }
             .padding(.vertical, DS.Spacing.regular)
             .onReadingColumn(hasTranslation: hasTranslation)
+    }
+}
+
+/// Stands where the video was while it is hidden; the whole strip brings it back.
+struct VideoHiddenStrip: View {
+    let hasTranslation: Bool
+    let show: () -> Void
+
+    var body: some View {
+        TranscriptBand(hasTranslation: hasTranslation) {
+            Button(action: show) {
+                HStack(spacing: DS.Spacing.small) {
+                    Image(systemName: "video.slash")
+                        .font(.system(size: 13))
+                        .accessibilityHidden(true)
+                    Text("Video hidden")
+                        .font(DS.Font.secondary)
+                    Spacer(minLength: DS.Spacing.small)
+                    Text("Show")
+                        .font(DS.Font.bodyStrong)
+                        .foregroundStyle(DS.Color.accentInk)
+                }
+                .foregroundStyle(DS.Color.secondaryText)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Show Video")
+            .accessibilityLabel("Show Video")
+            .axLeaf("Video.Strip.Show")
+        }
     }
 }
 
@@ -165,9 +213,19 @@ struct TranscriptPane: View {
                 .safeAreaInset(edge: .top, spacing: 0) { bands }
                 .arrivesAfterTheStage(model.routeLandsTake && arrivesFromStage)
 
-            if model.hasVideo, !model.hidesVideo, let player = model.player {
-                VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, maxHeight: columnHeight * 0.38)
+            Group {
+                if let player = model.player, model.hasVideo {
+                    if model.videoStripShows {
+                        VideoHiddenStrip(hasTranslation: model.transcript?.translation != nil) { model.hidesVideo = false }
+                    } else {
+                        VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, maxHeight: columnHeight * 0.38) {
+                            model.hidesVideo = true
+                        }
+                    }
+                }
             }
+            .transition(.opacity)
+            .animation(reduceMotion ? nil : DS.Motion.resize, value: model.hidesVideo)
 
             if model.player != nil {
                 MediaBar(
