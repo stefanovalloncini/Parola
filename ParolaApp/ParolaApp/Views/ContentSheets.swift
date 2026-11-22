@@ -39,6 +39,9 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(item: $model.newFolderPrompt) { prompt in
                 NewFolderSheet(prompt: prompt)
             }
+            .sheet(item: $model.folderEditor) { prompt in
+                FolderEditSheet(folderID: prompt.id)
+            }
             .alert(
                 recoveryTitle,
                 isPresented: recoveryBinding,

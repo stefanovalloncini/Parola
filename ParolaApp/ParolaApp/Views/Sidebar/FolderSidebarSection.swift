@@ -1,7 +1,7 @@
 import SwiftUI
 import ParolaCore
 
-/// The folders the user files transcripts in, each one a place of its own. Its body reads the tree and the counts, never the entries.
+/// The top-level folders; a subfolder is reached from its parent's page. Its body reads the tree and the counts, never the entries.
 struct FolderSidebarSection: View {
     @Environment(AppModel.self) private var model
 
@@ -16,7 +16,7 @@ struct FolderSidebarSection: View {
                 .axLeaf("Row.NewFolder")
             } else {
                 ForEach(model.libraryFolders.children(of: nil)) { folder in
-                    FolderNode(folder: folder)
+                    FolderRow(folder: folder)
                 }
             }
         } header: {
@@ -36,33 +36,6 @@ struct FolderSidebarSection: View {
                 .axLeaf("Button.NewFolder")
             }
         }
-    }
-}
-
-private struct FolderNode: View {
-    let folder: LibraryFolder
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let children = model.libraryFolders.children(of: folder.id)
-        if children.isEmpty {
-            FolderRow(folder: folder)
-        } else {
-            DisclosureGroup(isExpanded: expanded) {
-                ForEach(children) { child in
-                    FolderNode(folder: child)
-                }
-            } label: {
-                FolderRow(folder: folder)
-            }
-        }
-    }
-
-    private var expanded: Binding<Bool> {
-        Binding(
-            get: { model.isFolderExpanded(folder.id) },
-            set: { model.setFolder(folder.id, expanded: $0) }
-        )
     }
 }
 
@@ -92,7 +65,7 @@ private struct FolderRow: View {
             .onDrop(of: FolderDrop.types, delegate: FolderRowDropDelegate(folderID: folder.id, model: model) { targeted = $0 })
             .draggable(dragPayload())
             .springLoadingBehavior(.enabled)
-            .accessibilityValue(Text(FolderCopy.spokenValue(count: count, expanded: model.isFolderExpanded(folder.id), hasChildren: !model.libraryFolders.children(of: folder.id).isEmpty)))
+            .accessibilityValue(Text(FolderCopy.spokenValue(count: count, pinned: folder.isPinned)))
             .axLeaf("Row.Folder.\(folder.name)")
     }
 
@@ -100,7 +73,8 @@ private struct FolderRow: View {
     private var label: some View {
         if isRenaming {
             HStack(spacing: DS.Spacing.small) {
-                Image(systemName: "folder")
+                Image(systemName: folder.symbolName)
+                    .foregroundStyle(folder.tint?.color ?? DS.Color.accent)
                 TextField("Folder name", text: $draft)
                     .textFieldStyle(.plain)
                     .focused($editing)
@@ -122,7 +96,8 @@ private struct FolderRow: View {
             Label {
                 Text(verbatim: folder.name)
             } icon: {
-                Image(systemName: "folder")
+                Image(systemName: folder.symbolName)
+                    .foregroundStyle(folder.tint?.color ?? DS.Color.accent)
             }
         }
     }
@@ -140,15 +115,13 @@ private struct FolderRow: View {
 }
 
 enum FolderCopy {
-    static func spokenValue(count: Int, expanded: Bool, hasChildren: Bool, bundle: Bundle = .main) -> String {
+    static func spokenValue(count: Int, pinned: Bool = false, bundle: Bundle = .main) -> String {
         let transcripts = LibraryListContent.totalsLabel(for: count, bundle: bundle) ?? String(localized: "No transcripts", bundle: bundle)
-        guard hasChildren else { return transcripts }
-        let state = expanded ? String(localized: "Expanded", bundle: bundle) : String(localized: "Collapsed", bundle: bundle)
-        return "\(transcripts), \(state)"
+        return pinned ? "\(transcripts), \(String(localized: "Pinned", bundle: bundle))" : transcripts
     }
 }
 
-/// A folder's right-click: new subfolder inside it, rename, move, delete.
+/// A folder's right-click: new subfolder inside it, rename, look, pin, move, delete.
 struct FolderRowMenu: View {
     let model: AppModel
     let folder: LibraryFolder
@@ -156,10 +129,15 @@ struct FolderRowMenu: View {
     var body: some View {
         let tree = model.libraryFolders
         Group {
-            Button("New Subfolder", systemImage: "folder.badge.plus") { model.newFolder(in: folder.id) }
+            Button("New Subfolder…", systemImage: "folder.badge.plus") { model.askForNewFolder(.subfolder(folder.id)) }
                 .axLeaf("MenuItem.NewSubfolder")
-            Button("Rename", systemImage: "pencil") { model.beginFolderRename(folder.id) }
-                .axLeaf("MenuItem.RenameFolder")
+            if folder.parentID == nil {
+                Button("Rename", systemImage: "pencil") { model.beginFolderRename(folder.id) }
+                    .axLeaf("MenuItem.RenameFolder")
+            }
+            Button("Edit Folder…", systemImage: "paintpalette") { model.editFolder(folder.id) }
+                .axLeaf("MenuItem.EditFolder")
+            FolderPinButton(model: model, folder: folder)
             Menu("Move to", systemImage: "folder") {
                 Button("Top Level", systemImage: "sidebar.left") { model.moveFolder(folder.id, to: nil) }
                     .disabled(folder.parentID == nil)
@@ -198,7 +176,7 @@ struct FolderTreeMenuItems: View {
                     Divider()
                     FolderTreeMenuItems(tree: tree, parentID: folder.id, excluded: excluded, checked: checked, choose: choose)
                 } label: {
-                    Label(folder.name, systemImage: "folder")
+                    Label(folder.name, systemImage: folder.symbolName)
                 }
             } else {
                 item(folder)
@@ -209,7 +187,7 @@ struct FolderTreeMenuItems: View {
     private func item(_ folder: LibraryFolder) -> some View {
         let isChecked = checked.contains(folder.id)
         return Toggle(isOn: Binding(get: { isChecked }, set: { _ in choose(folder.id) })) {
-            Label(folder.name, systemImage: "folder")
+            Label(folder.name, systemImage: folder.symbolName)
         }
         .disabled(isChecked)
     }
@@ -235,6 +213,21 @@ struct EntryFolderMenuItems: View {
         if homes != [nil] {
             Button("Remove from Folder") { model.fileEntries(ids, in: nil) }
                 .axLeaf("MenuItem.RemoveFromFolder")
+        }
+    }
+}
+
+struct FolderPinButton: View {
+    let model: AppModel
+    let folder: LibraryFolder
+
+    var body: some View {
+        if folder.isPinned {
+            Button("Unpin", systemImage: "pin.slash") { model.setFolderPinned(folder.id, false) }
+                .axLeaf("MenuItem.UnpinFolder")
+        } else {
+            Button("Pin to Top", systemImage: "pin") { model.setFolderPinned(folder.id, true) }
+                .axLeaf("MenuItem.PinFolder")
         }
     }
 }

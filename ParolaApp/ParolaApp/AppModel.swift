@@ -2201,13 +2201,12 @@ final class AppModel {
         }
         let scope = VocabularyScope(category: category, folder: folder)
         if let cached = cachedVocabulary[scope] { return cached }
-        let folderScope = folder.map { libraryFolders.subtree(of: $0) }
         var seenLabels = Set<String>()
         var seenLanguages = Set<String>()
         var seenPeople = Set<UUID>()
         var found = FilterVocabulary()
         for entry in libraryEntries where category == nil || entry.category == category {
-            if let folderScope, !(entry.folderID.map(folderScope.contains) ?? false) { continue }
+            if let folder, entry.folderID != folder { continue }
             for label in entry.labels where seenLabels.insert(label).inserted {
                 found.labels.append(label)
             }
@@ -2224,12 +2223,17 @@ final class AppModel {
         return found
     }
     var libraryFilter: EntryCategory?
-    /// The folder the Library page is narrowed to, with its subfolders; never set beside `libraryFilter`.
+    /// The folder the Library page is narrowed to, its own transcripts only; never set beside `libraryFilter`.
     var folderFilter: UUID?
     var libraryFolders = LibraryFolderTree.empty
     /// Entries per folder, subfolders included, set only when one moves so a rename or an open repaints no badge.
     var folderCounts: [UUID: Int] = [:]
+    /// Count, length and dates per folder, subfolders included; rebuilt with `folderCounts`, never while drawing.
+    var folderSummaries: [UUID: LibraryFolderSummary] = [:]
     var renamingFolderID: UUID?
+    var folderEditor: FolderEditPrompt?
+    /// The entry whose folder chip should open its Move popover, for the bridge; the chip clears it.
+    var folderMoveRequest: LibraryEntry.ID?
     var pendingFolderDelete: PendingFolderDelete?
     var folderAlert: FolderAlert?
     var newFolderPrompt: NewFolderPrompt?
@@ -2237,9 +2241,6 @@ final class AppModel {
     /// The folder each item taken in from the main window should land in, keyed by file path or link; an entry lives until its run lands or is replaced by the next intake of the same item.
     @ObservationIgnored var intakeFolders: [String: UUID] = [:]
     @ObservationIgnored var failedIntake: (key: String, folder: UUID)?
-    var collapsedFolderIDs: Set<UUID> = [] {
-        didSet { saveCollapsedFolders() }
-    }
     /// The Library page's Labels, Language and date choices, kept here so a transcript opened over the list leaves them as they were.
     var labelFilter: String?
     var languageFilter: String?
@@ -2912,7 +2913,6 @@ final class AppModel {
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
         self.libraryFolders = folders.initialTree
-        self.collapsedFolderIDs = Self.loadCollapsedFolders(from: defaults)
         self.promptLibrary = PromptLibrary(
             storageURL: bootstrap.library.map { $0.appendingPathComponent("Prompts.json") }
                 ?? PromptLibrary.defaultStorageURL

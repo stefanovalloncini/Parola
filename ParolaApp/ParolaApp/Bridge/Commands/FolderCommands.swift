@@ -145,9 +145,86 @@ extension ParolaAutomationServer {
             ),
 
             AutomationCommand(
+                name: "styleFolder",
+                area: .library,
+                summary: "Sets a folder's colour and symbol as the Edit Folder sheet does; an omitted or null field clears it. Colours: blue, teal, green, yellow, orange, red, pink, purple, graphite. One undo step.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                    .init(name: "color", kind: .string(), required: false, summary: "A colour name, or null for none"),
+                    .init(name: "symbol", kind: .string(), required: false, summary: "An SF Symbol name, or null for the plain folder"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let id = try Self.folderID(args, "id", in: model)
+                    let colorName = try args.optionalString("color")
+                    let tint = FolderTint(stored: colorName)
+                    if colorName != nil, tint == nil {
+                        throw AutomationError.invalidArgs(field: "color", reason: "must be one of \(FolderTint.allCases.map(\.rawValue).joined(separator: ", "))")
+                    }
+                    let name = model.libraryFolders.folder(id: id)?.name ?? ""
+                    model.applyFolderEdit(id, name: name, color: tint, symbol: try args.optionalString("symbol"))
+                    await model.settleFolderWork()
+                    return .object(["folders": Self.foldersState(model)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "pinFolder",
+                area: .library,
+                summary: "Pins a folder to the front of the Library's folder shelf, or unpins it with pinned false. One undo step.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
+                    .init(name: "pinned", kind: .boolean, required: false, summary: "Defaults to true"),
+                ],
+                handler: { args, ctx in
+                    let model = ctx.model
+                    let id = try Self.folderID(args, "id", in: model)
+                    model.setFolderPinned(id, try args.optionalBool("pinned") ?? true)
+                    await model.settleFolderWork()
+                    return .object(["folders": Self.foldersState(model), "shelf": .array(model.folderShelf.map { .string($0.id.uuidString) })])
+                }
+            ),
+
+            AutomationCommand(
+                name: "openFolderEditor",
+                area: .test,
+                summary: "Test mode only: opens a folder's Edit Folder sheet, so it can be captured; no id closes it.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: false, summary: "Folder id from listFolders"),
+                ],
+                handler: { args, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    guard let id = try Self.optionalFolderID(args, "id", in: ctx.model) else {
+                        ctx.model.folderEditor = nil
+                        return .object(["open": .bool(false)])
+                    }
+                    ctx.model.editFolder(id)
+                    return .object(["open": .bool(ctx.model.folderEditor != nil)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "openFolderMove",
+                area: .test,
+                summary: "Test mode only: opens the Move to Folder popover on an entry's folder chip in a library list. The row has to be on screen.",
+                kind: .mutating,
+                args: [
+                    .init(name: "entryID", kind: .string(), required: true, summary: "Entry id from listEntries"),
+                ],
+                handler: { args, ctx in
+                    guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
+                    ctx.model.folderMoveRequest = try args.string("entryID")
+                    return .object(["requested": .bool(true)])
+                }
+            ),
+
+            AutomationCommand(
                 name: "beginFolderRename",
                 area: .test,
-                summary: "Test mode only: opens a folder's name for editing in the sidebar, so the inline field can be captured.",
+                summary: "Test mode only: opens a folder's name for editing in the sidebar, so the inline field can be captured; a subfolder, which has no sidebar row, opens its Edit Folder sheet.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Folder id from listFolders"),
@@ -156,7 +233,10 @@ extension ParolaAutomationServer {
                     guard ctx.model.mode == .test else { throw AutomationError.precondition("test mode only") }
                     let id = try Self.folderID(args, "id", in: ctx.model)
                     ctx.model.beginFolderRename(id)
-                    return .object(["renamingFolderID": .string(id.uuidString)])
+                    return .object([
+                        "renamingFolderID": ctx.model.renamingFolderID.map { .string($0.uuidString) } ?? .null,
+                        "editorFolderID": ctx.model.folderEditor.map { .string($0.id.uuidString) } ?? .null,
+                    ])
                 }
             ),
 
@@ -226,6 +306,9 @@ extension ParolaAutomationServer {
                 "parentID": item.folder.parentID.map { .string($0.uuidString) } ?? .null,
                 "path": .string(item.path),
                 "count": .int(model.folderCounts[item.folder.id] ?? 0),
+                "color": item.folder.color.map { .string($0) } ?? .null,
+                "symbol": item.folder.symbol.map { .string($0) } ?? .null,
+                "pinned": .bool(item.folder.isPinned),
             ])
         })
     }

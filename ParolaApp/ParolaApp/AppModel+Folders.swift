@@ -50,6 +50,8 @@ struct FolderAlert: Equatable, Identifiable {
 enum NewFolderPurpose: Equatable {
     /// File ▸ New Folder and the command palette: an empty top-level folder.
     case folder
+    /// New Subfolder: an empty folder inside this one, which the sidebar has no row to name it in.
+    case subfolder(UUID)
     case entries([LibraryEntry.ID])
     case batchJobs(Set<BatchJob.ID>)
     case queueDefault
@@ -58,33 +60,31 @@ enum NewFolderPurpose: Equatable {
 struct NewFolderPrompt: Identifiable, Equatable {
     let id = UUID()
     let purpose: NewFolderPurpose
+
+    var parentID: UUID? {
+        if case .subfolder(let parent) = purpose { return parent }
+        return nil
+    }
+}
+
+/// Edit Folder…: the name, colour and symbol of one folder.
+struct FolderEditPrompt: Identifiable, Equatable {
+    let id: UUID
 }
 
 extension AppModel {
-    nonisolated static let collapsedFoldersKey = "libraryCollapsedFolders"
-
-    nonisolated static func loadCollapsedFolders(from defaults: UserDefaults) -> Set<UUID> {
-        Set((defaults.stringArray(forKey: collapsedFoldersKey) ?? []).compactMap(UUID.init(uuidString:)))
-    }
-
-    func saveCollapsedFolders() {
-        let stored = collapsedFolderIDs.map(\.uuidString).sorted()
-        if stored.isEmpty {
-            defaults.removeObject(forKey: Self.collapsedFoldersKey)
-        } else {
-            defaults.set(stored, forKey: Self.collapsedFoldersKey)
-        }
-    }
-
     // MARK: - Reading
 
     var folderPage: LibraryFolder? { folderFilter.flatMap { libraryFolders.folder(id: $0) } }
 
-    /// The folder the page shows and everything below it, nil when the page isn't a folder's.
+    /// The folder the page lists the transcripts of, nil when the page isn't a folder's; its subfolders show as cards.
     var folderScope: Set<UUID>? {
         guard let id = folderFilter, libraryFolders.contains(id) else { return nil }
-        return libraryFolders.subtree(of: id)
+        return [id]
     }
+
+    /// The Library's folder shelf, in order: pinned first, then by last use.
+    var folderShelf: [LibraryFolder] { libraryFolders.shelf(summaries: folderSummaries) }
 
     /// "Clients › Acme", for tooltips, the Back link and the inspector.
     func folderPathName(_ id: UUID?) -> String? {
@@ -95,29 +95,23 @@ extension AppModel {
         folderPathName(libraryFolders.folderID(of: entry))
     }
 
+    func folderBadge(of entry: LibraryEntry) -> LibraryFolderBadge? {
+        guard let id = libraryFolders.folderID(of: entry), let folder = libraryFolders.folder(id: id) else { return nil }
+        return LibraryFolderBadge(
+            id: id, name: folder.name, path: folderPathName(id) ?? folder.name, color: folder.color, symbol: folder.symbol
+        )
+    }
+
     func folderLeafName(of entry: LibraryEntry) -> String? {
         libraryFolders.folderID(of: entry).flatMap { libraryFolders.folder(id: $0)?.name }
     }
 
     func rebuildFolderCounts() {
         guard !libraryFolders.isEmpty || !folderCounts.isEmpty else { return }
-        let counts = libraryFolders.counts(for: libraryEntries)
+        let summaries = libraryFolders.summaries(for: libraryEntries)
+        if summaries != folderSummaries { folderSummaries = summaries }
+        let counts = summaries.mapValues(\.count)
         if counts != folderCounts { folderCounts = counts }
-    }
-
-    func isFolderExpanded(_ id: UUID) -> Bool { !collapsedFolderIDs.contains(id) }
-
-    func setFolder(_ id: UUID, expanded: Bool) {
-        if expanded {
-            collapsedFolderIDs.remove(id)
-        } else {
-            collapsedFolderIDs.insert(id)
-        }
-    }
-
-    func expandAncestors(of id: UUID) {
-        let closed = libraryFolders.ancestors(of: id).map(\.id).filter(collapsedFolderIDs.contains)
-        if !closed.isEmpty { collapsedFolderIDs.subtract(closed) }
     }
 
     // MARK: - Keeping the list in step with the file
@@ -129,8 +123,7 @@ extension AppModel {
         invalidateVocabulary()
         if let id = folderFilter, !tree.contains(id) { folderFilter = nil }
         if let id = renamingFolderID, !tree.contains(id) { renamingFolderID = nil }
-        let kept = collapsedFolderIDs.filter(tree.contains)
-        if kept != collapsedFolderIDs { collapsedFolderIDs = kept }
+        if let editor = folderEditor, !tree.contains(editor.id) { folderEditor = nil }
     }
 
     func reloadFolders() async {
@@ -183,7 +176,6 @@ extension AppModel {
                 model.registerUndoStep(actionName: String(localized: "New Folder")) { model in
                     model.removeFolders(folder.id, actionName: String(localized: "New Folder"))
                 }
-                if let parentID { model.setFolder(parentID, expanded: true) }
                 if editing { model.beginFolderRename(folder.id) }
                 return folder
             } catch {
@@ -205,9 +197,12 @@ extension AppModel {
     }
 
     /// Why the prompt can't take this name, nil when it can or while the field is still empty.
-    func newFolderNameClash(_ name: String) -> String? {
+    func newFolderNameClash(_ name: String, under parentID: UUID? = nil) -> String? {
         let cleaned = LibraryFolder.cleanedName(name)
-        guard !cleaned.isEmpty, libraryFolders.isNameTaken(cleaned, under: nil) else { return nil }
+        guard !cleaned.isEmpty, libraryFolders.isNameTaken(cleaned, under: parentID) else { return nil }
+        if let parent = parentID.flatMap({ libraryFolders.folder(id: $0) }) {
+            return String(localized: "“\(parent.name)” already has a folder named “\(cleaned)”.")
+        }
         return String(localized: "There is already a folder named “\(cleaned)” at the top level.")
     }
 
@@ -215,10 +210,13 @@ extension AppModel {
     @discardableResult
     func createPromptedFolder(named name: String, for prompt: NewFolderPrompt) -> Bool {
         let cleaned = LibraryFolder.cleanedName(name)
-        guard newFolderPrompt?.id == prompt.id, !cleaned.isEmpty, newFolderNameClash(cleaned) == nil else { return false }
+        guard newFolderPrompt?.id == prompt.id, !cleaned.isEmpty, newFolderNameClash(cleaned, under: prompt.parentID) == nil else {
+            return false
+        }
         newFolderPrompt = nil
         switch prompt.purpose {
         case .folder: newFolder(named: cleaned, editing: false)
+        case .subfolder(let parent): newFolder(named: cleaned, in: parent, editing: false)
         case .entries(let ids): fileEntriesInNewFolder(ids, named: cleaned)
         case .batchJobs(let ids): newFolderForBatchJobs(ids, named: cleaned)
         case .queueDefault: newFolderForQueueDefault(named: cleaned)
@@ -248,11 +246,77 @@ extension AppModel {
         }
     }
 
+    /// The sidebar lists the top level only, so a subfolder is renamed in its edit sheet.
     func beginFolderRename(_ id: UUID) {
-        guard libraryFolders.contains(id) else { return }
+        guard let folder = libraryFolders.folder(id: id) else { return }
+        guard folder.parentID == nil else {
+            editFolder(id)
+            return
+        }
         mainSidebar.userSet(.all)
-        expandAncestors(of: id)
         renamingFolderID = id
+    }
+
+    func editFolder(_ id: UUID) {
+        guard libraryFolders.contains(id) else { return }
+        folderEditor = FolderEditPrompt(id: id)
+    }
+
+    /// The edit sheet's Done: false keeps it open, when a sibling already has the name.
+    @discardableResult
+    func applyFolderEdit(_ id: UUID, name: String, color: FolderTint?, symbol: String?) -> Bool {
+        guard let folder = libraryFolders.folder(id: id) else {
+            folderEditor = nil
+            return true
+        }
+        guard folderNameClash(name, renaming: id) == nil else { return false }
+        let symbol = symbol == FolderSymbol.plain ? nil : symbol
+        if folder.color != color?.rawValue || folder.symbol != symbol {
+            applyFolderRestyle(id, from: (folder.color, folder.symbol), to: (color?.rawValue, symbol))
+        }
+        guard renameFolder(id, to: name) else { return false }
+        if folderEditor?.id == id { folderEditor = nil }
+        return true
+    }
+
+    /// Why the edit sheet can't take this name, nil when it can; an empty name keeps the old one.
+    func folderNameClash(_ name: String, renaming id: UUID) -> String? {
+        guard let folder = libraryFolders.folder(id: id) else { return nil }
+        let cleaned = LibraryFolder.cleanedName(name)
+        guard !cleaned.isEmpty, libraryFolders.isNameTaken(cleaned, under: folder.parentID, excluding: id) else { return nil }
+        if let parent = folder.parentID.flatMap({ libraryFolders.folder(id: $0) }) {
+            return String(localized: "“\(parent.name)” already has a folder named “\(cleaned)”.")
+        }
+        return String(localized: "There is already a folder named “\(cleaned)” at the top level.")
+    }
+
+    private func applyFolderRestyle(_ id: UUID, from old: (String?, String?), to new: (String?, String?)) {
+        let actionName = String(localized: "Edit Folder")
+        registerUndoStep(actionName: actionName) { $0.applyFolderRestyle(id, from: new, to: old) }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.restyle(id, color: new.0, symbol: new.1)
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't change the folder"), error)
+            }
+            model.applyFolderTree(await model.folderStore.tree)
+        }
+    }
+
+    // MARK: - Pin
+
+    func setFolderPinned(_ id: UUID, _ pinned: Bool) {
+        guard let folder = libraryFolders.folder(id: id), folder.isPinned != pinned else { return }
+        let actionName = pinned ? String(localized: "Pin Folder") : String(localized: "Unpin Folder")
+        registerUndoStep(actionName: actionName) { $0.setFolderPinned(id, !pinned) }
+        enqueueFolderWork { model in
+            do {
+                try await model.folderStore.setPinned(id, pinned)
+            } catch {
+                model.noteFolderFailure(String(localized: "Couldn't pin the folder"), error)
+            }
+            model.applyFolderTree(await model.folderStore.tree)
+        }
     }
 
     // MARK: - Rename and move
@@ -296,7 +360,6 @@ extension AppModel {
             return false
         }
         applyFolderMove(id, from: folder.parentID, to: parentID)
-        if let parentID { setFolder(parentID, expanded: true) }
         return true
     }
 
@@ -519,7 +582,6 @@ extension AppModel {
         libraryFilter = nil
         personFilter = nil
         folderFilter = id
-        expandAncestors(of: id)
         showList()
     }
 }

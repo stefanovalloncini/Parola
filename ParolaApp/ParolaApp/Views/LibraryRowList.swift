@@ -15,6 +15,7 @@ enum LibraryListItem: Identifiable, Equatable {
 
     /// The page's own top, the row a list puts before every item.
     static let pageTopID = "page/top"
+    static let afterPinnedID = "page/afterPinned"
 
     var id: String {
         switch self {
@@ -99,6 +100,8 @@ final class RowHover {
 
 /// A date group as the list's section: its title, which stays under the toolbar while the group scrolls, and its rows.
 struct LibraryListSection: Identifiable, Equatable {
+    static let pinnedID = "pinned"
+
     let id: String
     let title: String?
     var rows: [LibraryRowDisplay]
@@ -144,6 +147,8 @@ struct LibraryRowList<Top: View>: View {
     var scrollToPageTop: (() -> Void)?
     /// False for a list that stays mounted under another page, so what it scrolled to never raises the header band over the page above.
     var drivesBand = true
+    /// A row of its own after the Pinned group, or at the head of the list when nothing is pinned: the Library's folder shelf.
+    var afterPinned: AnyView?
     @State private var hover = RowHover()
     /// The tile the keyboard is on; the list keeps the responder, and the arrows are read here while this is set.
     @State private var shelfCursor: LibraryEntry.ID?
@@ -162,6 +167,7 @@ struct LibraryRowList<Top: View>: View {
         titleScrolledAway: Binding<Bool>? = nil,
         scrollToPageTop: (() -> Void)? = nil,
         drivesBand: Bool = true,
+        afterPinned: AnyView? = nil,
         top: Top? = nil
     ) {
         self.items = items
@@ -179,6 +185,7 @@ struct LibraryRowList<Top: View>: View {
         self.titleScrolledAway = titleScrolledAway
         self.scrollToPageTop = scrollToPageTop
         self.drivesBand = drivesBand
+        self.afterPinned = afterPinned
         self.top = top
     }
 
@@ -212,6 +219,17 @@ struct LibraryRowList<Top: View>: View {
             // On the element, not in the row's body: behind `.equatable()` the list doesn't read them.
             .listRowInsets(Self.rowInsets)
             .listRowSeparator(.hidden)
+        }
+    }
+
+    @ViewBuilder
+    private var afterPinnedRow: some View {
+        if let afterPinned {
+            afterPinned
+                .listRowInsets(Self.titleInsets)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+                .id(LibraryListItem.afterPinnedID)
         }
     }
 
@@ -251,6 +269,8 @@ struct LibraryRowList<Top: View>: View {
                 .selectionDisabled()
                 .id(LibraryListItem.pageTopID)
             }
+            let leadsWithPinned = sections.first?.id == LibraryListSection.pinnedID
+            if !leadsWithPinned { afterPinnedRow }
             ForEach(sections) { section in
                 if let title = section.title {
                     Section {
@@ -261,6 +281,7 @@ struct LibraryRowList<Top: View>: View {
                 } else {
                     rows(of: section)
                 }
+                if leadsWithPinned, section.id == LibraryListSection.pinnedID { afterPinnedRow }
             }
         }
         .listStyle(.inset)

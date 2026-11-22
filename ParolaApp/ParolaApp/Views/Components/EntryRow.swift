@@ -315,6 +315,9 @@ struct EntryRow<Accessory: View, Actions: View>: View {
             if let state = display.takeState {
                 TakeStateChip(state: state, onAccent: onAccent)
             }
+            if let folder = display.folder {
+                FolderChip(badge: folder, entryID: display.id, onAccent: onAccent)
+            }
             if display.pinned, showsPin {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 9))

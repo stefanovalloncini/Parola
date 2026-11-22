@@ -59,6 +59,46 @@ struct LibraryFolderDeleteTests {
         #expect(filed == [inClients.id: clients.id, inAcme.id: acme.id, trashed.id: acme.id])
         #expect(model.libraryEntries.count == 2 && model.deletedEntries.count == 1)
     }
+
+    @Test("Pin puts a folder first on the shelf and Undo takes it back; Edit Folder sets the look and refuses a sibling's name")
+    func pinAndEdit() async throws {
+        let model = makeModel("folder-pin")
+        let clients = try await model.folderStore.create(named: "Clients")
+        let notes = try await model.folderStore.create(named: "Notes")
+        let acme = try await model.folderStore.create(named: "Acme", in: clients.id)
+        await model.reloadFolders()
+        _ = try await add("recent", folder: notes.id, to: model)
+        await model.refreshLibraryAndWait()
+        #expect(model.folderSummaries[notes.id]?.count == 1)
+        #expect(Set(model.folderShelf.map(\.id)) == [clients.id, notes.id], "a subfolder is on the shelf only once pinned")
+
+        model.setFolderPinned(acme.id, true)
+        await model.settleFolderWork()
+        #expect(model.folderShelf.map(\.id).first == acme.id)
+        undo.undo()
+        await model.settleFolderWork()
+        #expect(model.libraryFolders.folder(id: acme.id)?.isPinned == false)
+
+        #expect(model.folderNameClash("notes", renaming: clients.id) != nil)
+        #expect(!model.applyFolderEdit(clients.id, name: "notes", color: .teal, symbol: "briefcase"))
+        #expect(model.libraryFolders.folder(id: clients.id)?.color == nil, "a refused edit changes nothing")
+        model.editFolder(clients.id)
+        #expect(model.applyFolderEdit(clients.id, name: "Clients", color: .teal, symbol: "briefcase"))
+        await model.settleFolderWork()
+        #expect(model.folderEditor == nil)
+        #expect(model.libraryFolders.folder(id: clients.id)?.tint == .teal)
+        #expect(model.libraryFolders.folder(id: clients.id)?.symbol == "briefcase")
+
+        model.beginFolderRename(acme.id)
+        #expect(model.renamingFolderID == nil)
+        #expect(model.folderEditor?.id == acme.id, "a subfolder has no sidebar row, so it is renamed in its sheet")
+        model.askForNewFolder(.subfolder(clients.id))
+        let prompt = try #require(model.newFolderPrompt)
+        #expect(model.newFolderNameClash("acme", under: prompt.parentID) != nil)
+        #expect(model.createPromptedFolder(named: "Beta", for: prompt))
+        await model.settleFolderWork()
+        #expect(model.libraryFolders.children(of: clients.id).map(\.name) == ["Acme", "Beta"])
+    }
 }
 
 @MainActor
@@ -105,5 +145,45 @@ struct IntakeFolderLifetimeTests {
 
         model.restoreFailedIntakeFolder(for: key)
         #expect(model.takeIntakeFolder(for: failed) == folder)
+    }
+}
+
+@Suite("A folder's page")
+struct FolderPageGroupingTests {
+    private func entry(_ id: String, day: Int, folder: UUID?, pinned: Bool = false) -> LibraryEntry {
+        var manifest = ParolaDocument.Manifest(
+            createdAt: Date(timeIntervalSince1970: 1_800_000_000 + Double(day) * 86_400),
+            originalAudioName: "\(id).wav", title: id, modelName: "stub", language: "en", pinned: pinned
+        )
+        manifest.folderID = folder
+        return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/FolderPage/\(id).parola"), manifest: manifest)
+    }
+
+    @Test("lists the folder's own transcripts in the library's order, its pinned ones first under Pinned, and leaves its subfolders' to their cards")
+    func ownRowsPinnedFirst() {
+        let clients = UUID(), acme = UUID()
+        let newestFirst = [
+            entry("sub", day: 9, folder: acme),
+            entry("new", day: 8, folder: clients),
+            entry("pin-old", day: 2, folder: clients, pinned: true),
+            entry("elsewhere", day: 7, folder: nil, pinned: true),
+            entry("old", day: 1, folder: clients),
+            entry("pin-new", day: 5, folder: clients, pinned: true),
+        ]
+        let rows = LibraryListContent.rows(
+            from: newestFirst, category: nil, labelFilter: nil, languageFilter: nil, dateRange: .all, personFilter: nil,
+            folder: [clients]
+        )
+        #expect(rows.map(\.id) == ["pin-old", "pin-new", "new", "old"])
+
+        let groups = LibraryDateGroups.groups(
+            for: rows.map { LibraryRowDisplay(entry: $0) }, sortOrder: .newest,
+            now: Date(timeIntervalSince1970: 1_800_000_000 + 10 * 86_400), locale: Locale(identifier: "en_US")
+        )
+        #expect(groups.first?.id == LibraryListSection.pinnedID)
+        #expect(groups.first?.title == "Pinned")
+        #expect(groups.first?.rows.map(\.id) == ["pin-old", "pin-new"])
+        #expect(groups.dropFirst().flatMap(\.rows).map(\.id) == ["new", "old"])
+        #expect(LibraryListContent.pageCount(of: newestFirst, category: nil, person: nil, folder: [clients]) == 4)
     }
 }

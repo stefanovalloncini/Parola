@@ -43,25 +43,26 @@ struct LibraryPageHeader: View {
 
     /// The subtitle as VoiceOver reads it, with the length in words.
     static func spokenSubtitle(
-        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, parentFolder: String? = nil,
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, lastChange: String? = nil,
         bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> String {
-        guard count > 0 else { return "" }
+        guard count > 0 else { return lastChange ?? "" }
         let spoken = LibraryRowFormat.spokenSubtitle(
             count: count, totalSeconds: totalSeconds, category: category, bundle: bundle, locale: locale
         )
-        if let parentFolder { return "\(String(localized: "In \(parentFolder)", bundle: bundle)), \(spoken)" }
+        if let lastChange { return "\(spoken), \(lastChange)" }
         return isMe ? "\(spoken), \(String(localized: "This is you", bundle: bundle))" : spoken
     }
 
     /// Counts the rows on screen in the noun of the page's kind, and says "This is you" on one's own page; with none, the empty state under it speaks instead.
+    /// A folder's page adds when its transcripts, subfolders included, last changed.
     static func subtitle(
-        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, parentFolder: String? = nil,
+        count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, lastChange: String? = nil,
         bundle: Bundle = .main
     ) -> String {
-        guard count > 0 else { return "" }
+        guard count > 0 else { return lastChange ?? "" }
         let counted = LibraryRowFormat.subtitle(count: count, totalSeconds: totalSeconds, category: category, bundle: bundle)
-        if let parentFolder { return "\(String(localized: "In \(parentFolder)", bundle: bundle)) · \(counted)" }
+        if let lastChange { return "\(counted) · \(lastChange)" }
         return isMe ? "\(counted) · \(String(localized: "This is you", bundle: bundle))" : counted
     }
 
@@ -99,6 +100,8 @@ struct LibraryPageHeader: View {
         HStack(spacing: DS.Spacing.regular) {
             if let personPage {
                 PersonAvatar(name: personPage.name, colorIndex: personPage.colorIndex, side: DS.Library.avatarPage, form: .header)
+            } else if let folderPage {
+                FolderTile(symbol: folderPage.symbolName, tint: folderPage.tint, side: DS.Library.avatarPage)
             }
             VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                 if hasSubtitle {
@@ -270,14 +273,15 @@ private struct LibraryHeaderMore: View {
                     .axLeaf("MenuItem.ManagePeople")
                 }
                 if let folderPage {
-                    Button { model?.newFolder(in: folderPage.id) } label: {
-                        Label("New Subfolder", systemImage: "folder.badge.plus")
+                    Button { model?.askForNewFolder(.subfolder(folderPage.id)) } label: {
+                        Label("New Subfolder…", systemImage: "folder.badge.plus")
                     }
                     .axLeaf("MenuItem.NewSubfolder")
-                    Button { model?.beginFolderRename(folderPage.id) } label: {
-                        Label("Rename Folder…", systemImage: "pencil")
+                    Button { model?.editFolder(folderPage.id) } label: {
+                        Label("Edit Folder…", systemImage: "paintpalette")
                     }
-                    .axLeaf("MenuItem.RenameFolder")
+                    .axLeaf("MenuItem.EditFolder")
+                    if let model { FolderPinButton(model: model, folder: folderPage) }
                     Divider()
                     Button(role: .destructive) { model?.requestDeleteFolder(folderPage.id) } label: {
                         Label("Delete Folder…", systemImage: "trash")

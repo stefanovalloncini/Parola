@@ -119,6 +119,15 @@ enum TakeTitleState: Equatable {
     }
 }
 
+/// The folder a row is filed in, as its chip draws it: the leaf's name and look, and the whole path for the tooltip.
+struct LibraryFolderBadge: Equatable, Sendable {
+    let id: UUID
+    let name: String
+    let path: String
+    var color: String?
+    var symbol: String?
+}
+
 /// The strings a library row draws, formatted once per entry snapshot and kept while they still read true.
 struct LibraryRowDisplay: Identifiable, Equatable {
     let entry: LibraryEntry
@@ -132,8 +141,8 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     let language: String?
     /// The usual language as passed in — what the cache compares against.
     let usualLanguage: String?
-    /// The folder the entry is filed in, as a path, kept apart from the tooltip so the cache can compare it.
-    let folderPath: String?
+    /// The folder the entry is filed in, kept apart from the tooltip so the cache can compare it.
+    let folder: LibraryFolderBadge?
     let tooltip: String
     /// The opening of the transcript, read from the search index. nil until the index has the entry.
     /// Replaced by the entry's AI summary when `showsAISummary` is set.
@@ -145,6 +154,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     let sourceKind: EntrySourceKind
 
     var id: LibraryEntry.ID { entry.id }
+    var folderPath: String? { folder?.path }
     var pinned: Bool { entry.pinned }
     var noteCount: Int { entry.segmentNotes.count }
     var labels: [String] { entry.labels }
@@ -159,7 +169,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
             && lhs.duration == rhs.duration
             && lhs.spokenDuration == rhs.spokenDuration
             && lhs.language == rhs.language
-            && lhs.folderPath == rhs.folderPath
+            && lhs.folder == rhs.folder
             && lhs.tooltip == rhs.tooltip
             && lhs.excerpt == rhs.excerpt
             && lhs.rawExcerpt == rhs.rawExcerpt
@@ -175,7 +185,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         excerpt: String? = nil,
         when: String? = nil,
         usualLanguage: String? = nil,
-        folderPath: String? = nil,
+        folder: LibraryFolderBadge? = nil,
         showsAITitle: Bool = false,
         showsAISummary: Bool = false
     ) {
@@ -189,7 +199,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         duration = LibraryRowFormat.duration(entry.durationSeconds)
         spokenDuration = LibraryRowFormat.spokenDuration(entry.durationSeconds)
         self.usualLanguage = usualLanguage
-        self.folderPath = folderPath
+        self.folder = folder
         language = LanguageDisplay.code(for: entry.language) == usualLanguage
             ? nil
             : LanguageDisplay.name(for: entry.language)
@@ -203,7 +213,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         if !entry.labels.isEmpty {
             parts.append("Labels: \(entry.labels.joined(separator: ", "))")
         }
-        if let folderPath {
+        if let folderPath = folder?.path {
             parts.append(String(localized: "Folder: \(folderPath)"))
         }
         if entry.pinned {
@@ -249,7 +259,7 @@ struct LibraryRowDisplayCache {
         excerpt: String? = nil,
         when: String? = nil,
         usualLanguage: String? = nil,
-        folderPath: String? = nil,
+        folder: LibraryFolderBadge? = nil,
         showsAITitle: Bool = false,
         showsAISummary: Bool = false
     ) -> LibraryRowDisplay {
@@ -257,7 +267,7 @@ struct LibraryRowDisplayCache {
         if let cached = displays[entry.id],
            cached.when == when,
            cached.usualLanguage == usualLanguage,
-           cached.folderPath == folderPath,
+           cached.folder == folder,
            cached.rawExcerpt == excerpt,
            cached.showsAITitle == showsAITitle,
            cached.showsAISummary == showsAISummary,
@@ -265,7 +275,7 @@ struct LibraryRowDisplayCache {
             return cached
         }
         let display = LibraryRowDisplay(
-            entry: entry, excerpt: excerpt, when: when, usualLanguage: usualLanguage, folderPath: folderPath,
+            entry: entry, excerpt: excerpt, when: when, usualLanguage: usualLanguage, folder: folder,
             showsAITitle: showsAITitle, showsAISummary: showsAISummary
         )
         displays[entry.id] = display

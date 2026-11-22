@@ -10,8 +10,8 @@ struct NewFolderSheet: View {
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        let clash = model.newFolderNameClash(name)
-        return SheetFrame(title: "New Folder", onClose: cancel) {
+        let clash = model.newFolderNameClash(name, under: prompt.parentID)
+        return SheetFrame(title: prompt.parentID == nil ? "New Folder" : "New Subfolder", onClose: cancel) {
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
                 TextField("Folder name", text: $name)
                     .textFieldStyle(.plain)

@@ -409,9 +409,12 @@ private struct LibraryBrowseList: View, Equatable {
     @State private var shelfRows: [LibraryRowDisplay] = []
     @State private var shelfTiles = RecentShelfRules.maximumTiles
     @State private var titleInToolbar = false
+    /// The Library page's folder shelf; empty on every other page, and while a filter narrows the list.
+    @State private var shelfFolders: [LibraryFolder] = []
 
+    /// A folder page lists its own transcripts; its subfolders show as cards above them.
     private var folderScope: Set<UUID>? {
-        folder.map { model.libraryFolders.subtree(of: $0) }
+        folder.map { [$0] }
     }
 
     private var activeFilters: LibraryListContent.ActiveFilters {
@@ -467,12 +470,21 @@ private struct LibraryBrowseList: View, Equatable {
         let headers = LibraryDateGroups.Headers(sortOrder: model.librarySortOrder, groupsByDate: model.libraryGroupsByDate)
         let usualLanguage = model.usualLanguage
         let tree = model.libraryFolders
-        let folderPaths = Dictionary(uniqueKeysWithValues: tree.folders.map { ($0.id, model.folderPathName($0.id)) })
+        let badges = Dictionary(uniqueKeysWithValues: tree.folders.map { folder in
+            (folder.id, LibraryFolderBadge(
+                id: folder.id, name: folder.name, path: model.folderPathName(folder.id) ?? folder.name,
+                color: folder.color, symbol: folder.symbol
+            ))
+        })
+        let pageFolder = folder
+        let badge = { (entry: LibraryEntry) -> LibraryFolderBadge? in
+            tree.folderID(of: entry).flatMap { $0 == pageFolder ? nil : badges[$0] }
+        }
         let displays = computed.lazy.filter { !shelvedIDs.contains($0.id) }.map { entry -> LibraryRowDisplay in
             cache.display(
                 for: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: headers.when(for: entry), usualLanguage: usualLanguage,
-                folderPath: tree.folderID(of: entry).flatMap { folderPaths[$0] ?? nil },
+                folder: badge(entry),
                 showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
             )
         }
@@ -481,7 +493,7 @@ private struct LibraryBrowseList: View, Equatable {
             LibraryRowDisplay(
                 entry: entry, excerpt: model.libraryExcerpts[entry.id],
                 when: LibraryRowFormat.when(entry.createdAt, under: nil, edges: headers.edges, locale: headers.locale),
-                usualLanguage: usualLanguage, folderPath: tree.folderID(of: entry).flatMap { folderPaths[$0] ?? nil },
+                usualLanguage: usualLanguage, folder: badge(entry),
                 showsAITitle: model.showAITitles, showsAISummary: model.showAISummaries
             )
         }
@@ -497,8 +509,17 @@ private struct LibraryBrowseList: View, Equatable {
             loaded: libraryLoaded
         )
         showsHero = LibraryEmptyState.showsHero(emptyKind, category: category, person: filters.person, folder: folder)
+        recomputeShelfFolders(filters: filters)
         applyPendingReveal(in: computed, shelved: shelvedIDs)
         return computed
+    }
+
+    /// Pinned folders, then the rest by last use, on the Library page itself; read from the summaries the model keeps, never rescanned here.
+    private func recomputeShelfFolders(filters: LibraryListContent.ActiveFilters? = nil) {
+        let filters = filters ?? activeFilters
+        let shows = category == nil && folder == nil && filters.isEmpty && emptyKind == .none
+        let shelf = shows ? model.folderShelf : []
+        if shelf != shelfFolders { shelfFolders = shelf }
     }
 
     /// ⌥↩ in the palette: selects the entry and scrolls to it once a list that holds it is up.
@@ -534,6 +555,7 @@ private struct LibraryBrowseList: View, Equatable {
                         titleScrolledAway: $titleInToolbar,
                         scrollToPageTop: { proxy.scrollTo(LibraryListItem.pageTopID, anchor: .top) },
                         drivesBand: !isCovered,
+                        afterPinned: shelfFolders.isEmpty ? nil : AnyView(FolderShelf(folders: shelfFolders, rowLimit: 2)),
                         top: pageTop(showsIntake: true)
                             .padding(.top, DS.Layout.pageTopInList)
                             .padding(.bottom, DS.Spacing.regular)
@@ -580,6 +602,7 @@ private struct LibraryBrowseList: View, Equatable {
             if request != nil { recomputeEntries() }
         }
         .onChange(of: model.libraryFolders) { _, _ in recomputeEntries() }
+        .onChange(of: model.folderSummaries) { _, _ in recomputeShelfFolders() }
         .onChange(of: model.labelFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.languageFilter) { _, _ in recomputeEntries() }
         .onChange(of: model.dateRangeFilter) { _, _ in recomputeEntries() }
@@ -630,21 +653,27 @@ private struct LibraryBrowseList: View, Equatable {
     private func pageTop(showsIntake: Bool) -> some View {
         @Bindable var model = model
         let personPage = category == nil && folder == nil ? selectedPerson : nil
+        let folderPage = model.folderPage
+        let lastChange = folderPage.flatMap { model.folderSummaries[$0.id]?.lastChange }.map { FolderCardCopy.lastChange($0) }
         return VStack(alignment: .leading, spacing: 0) {
+            if let folderPage, folderPage.parentID != nil {
+                FolderBreadcrumbs(folderID: folderPage.id)
+                    .padding(.bottom, DS.Spacing.tight)
+            }
             LibraryPageHeader(
                 title: pageTitle,
                 subtitle: LibraryPageHeader.subtitle(
                     count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category,
-                    isMe: personPage?.isMe == true, parentFolder: parentFolderName
+                    isMe: personPage?.isMe == true, lastChange: lastChange
                 ),
                 spokenSubtitle: LibraryPageHeader.spokenSubtitle(
                     count: shownTotals.count, totalSeconds: shownTotals.seconds, category: category,
-                    isMe: personPage?.isMe == true, parentFolder: parentFolderName
+                    isMe: personPage?.isMe == true, lastChange: lastChange
                 ),
                 subtitleHelp: shownTotals.bytes > 0
                     ? String(localized: "Total size: \(AppFormat.byteSize(shownTotals.bytes))") : nil,
                 personPage: personPage,
-                folderPage: model.folderPage,
+                folderPage: folderPage,
                 filters: LibraryFilterBar(
                     labelFilter: $model.labelFilter,
                     languageFilter: $model.languageFilter,
@@ -664,6 +693,12 @@ private struct LibraryBrowseList: View, Equatable {
             )
             if category == nil, folder == nil, model.personFilter == nil, emptyKind == .none {
                 LibraryShortcutRow()
+            }
+            if let folderPage {
+                let subfolders = model.libraryFolders.children(of: folderPage.id)
+                if !subfolders.isEmpty {
+                    FolderShelf(folders: subfolders)
+                }
             }
             LibraryFailureBanner(insets: EdgeInsets(top: DS.Spacing.regular, leading: 0, bottom: 0, trailing: 0))
         }
@@ -742,16 +777,13 @@ private struct LibraryBrowseList: View, Equatable {
         LibraryPageHeader.title(category: category, personName: selectedPerson?.name, folderName: model.folderPage?.name)
     }
 
-    /// A subfolder's subtitle starts with where it sits: "In Clients", or "In Clients › Acme" a level deeper.
-    private var parentFolderName: String? {
-        guard let folder, let parent = model.libraryFolders.folder(id: folder)?.parentID else { return nil }
-        return model.folderPathName(parent)
-    }
-
     private func folderEmptyState(_ folder: LibraryFolder) -> some View {
-        EmptyStateView(
-            systemImage: "folder",
-            title: LocalizedStringKey("“\(folder.name)” Is Empty"),
+        let hasSubfolders = !model.libraryFolders.children(of: folder.id).isEmpty
+        return EmptyStateView(
+            systemImage: folder.symbolName,
+            title: hasSubfolders
+                ? LocalizedStringKey("No Transcripts in “\(folder.name)” Itself")
+                : LocalizedStringKey("“\(folder.name)” Is Empty"),
             message: "Drag transcripts here, or drop audio and video files to transcribe them into this folder."
         ) {
             Button {

@@ -59,6 +59,7 @@ struct TranscriptTitleHeading: View {
     @State private var editing = false
     @State private var draft = ""
     @State private var hovering = false
+    @State private var folderMoveOpen = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -78,6 +79,11 @@ struct TranscriptTitleHeading: View {
         .accessibilityElement(children: editing ? .contain : .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityAction(named: "Rename…") { model.renameRequests &+= 1 }
+        .accessibilityAction(named: "Move to Folder…") {
+            if let id = model.selectedEntryID, model.libraryEntry(id: id).flatMap(model.folderBadge(of:)) != nil {
+                folderMoveOpen = true
+            }
+        }
         .axLeaf("Transcript.Heading.Title")
     }
 
@@ -121,8 +127,14 @@ struct TranscriptTitleHeading: View {
 
     private func metaLine(state: String?) -> some View {
         let line = TranscriptMeta.line(model)
-        let source = TranscriptTitleBlock.source(model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }?.sourceLink)
+        let entry = model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }
+        let source = TranscriptTitleBlock.source(entry?.sourceLink)
+        let folder = entry.flatMap { model.folderBadge(of: $0) }
         return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if let folder, let entry {
+                FolderChip(badge: folder, entryID: entry.id, large: true, isOpen: $folderMoveOpen)
+                    .padding(.trailing, DS.Spacing.small)
+            }
             Text(verbatim: [line, state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
             if let source {
                 Text(verbatim: line.isEmpty && state == nil ? "" : " · ")
