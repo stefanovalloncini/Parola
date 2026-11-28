@@ -22,7 +22,7 @@ final class CaptureTee: Sendable {
 
 /// Writes a live capture's converted chunks to its file, latching the first write failure so a
 /// take that stopped landing on disk is reported instead of read back as silence.
-// Unchecked Sendable: `writeChunk` runs only on the capture's own serialized callback path; the latches are lock-guarded so a tap thread can report a drop.
+// Unchecked Sendable: `writeChunk` runs only under the `closed` lock and `closeFile` once after it is set; the latches are lock-guarded so a tap thread can report a drop.
 final class CaptureFileWriter: @unchecked Sendable {
     private let writeChunk: (AVAudioPCMBuffer) throws -> Void
     private let closeFile: () -> Void
@@ -40,9 +40,13 @@ final class CaptureFileWriter: @unchecked Sendable {
         self.tee = tee
     }
 
-    init(tee: CaptureTee = CaptureTee(), writeChunk: @escaping (AVAudioPCMBuffer) throws -> Void) {
+    init(
+        tee: CaptureTee = CaptureTee(),
+        writeChunk: @escaping (AVAudioPCMBuffer) throws -> Void,
+        closeFile: @escaping () -> Void = {}
+    ) {
         self.writeChunk = writeChunk
-        self.closeFile = {}
+        self.closeFile = closeFile
         self.tee = tee
     }
 
@@ -79,7 +83,7 @@ final class CaptureFileWriter: @unchecked Sendable {
         drops.withLock { $0 += 1 }
     }
 
-    /// Writes the header and lets the file go, even while an engine that never stopped still holds this writer.
+    /// Writes the header and lets the file go, even while an engine that never stopped still holds this writer; a write in flight on another thread lands first.
     func close() {
         let first = closed.withLock { closed in
             defer { closed = true }
@@ -89,9 +93,15 @@ final class CaptureFileWriter: @unchecked Sendable {
     }
 
     func write(_ buffer: AVAudioPCMBuffer) {
-        guard failure == nil, !isPaused, !closed.withLock({ $0 }) else { return }
+        guard failure == nil, !isPaused else { return }
+        // Held across the chunk so a close waits for it; a close holds it only to set the flag, never across its own I/O.
+        let written: Result<Void, any Error>? = closed.withLockUnchecked { closed in
+            guard !closed else { return nil }
+            return Result { try writeChunk(buffer) }
+        }
+        guard let written else { return }
         do {
-            try writeChunk(buffer)
+            try written.get()
             tee.forward(buffer)
         } catch {
             ParolaLog.error(

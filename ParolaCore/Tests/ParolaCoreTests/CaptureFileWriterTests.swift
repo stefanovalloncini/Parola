@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 
@@ -82,6 +83,40 @@ struct CaptureFileWriterTests {
 
         let file = try AVAudioFile(forReading: url)
         #expect(file.length == 16)
+    }
+
+    @Test("a close from another thread waits for the write in flight, then lets the file go")
+    func closeWaitsForTheWriteInFlight() async {
+        let events = OSAllocatedUnfairLock(initialState: [String]())
+        let writing = TestSignal()
+        let release = DispatchSemaphore(value: 0)
+        let writer = CaptureFileWriter(
+            writeChunk: { _ in
+                writing.fire()
+                _ = release.wait(timeout: .now() + 30)
+                events.withLock { $0.append("write") }
+            },
+            closeFile: { events.withLock { $0.append("close") } }
+        )
+        let wrote = TestSignal()
+        DispatchQueue.global().async {
+            writer.write(Self.buffer())
+            wrote.fire()
+        }
+        await writing.wait("the write to reach the file")
+        let closing = TestSignal()
+        let closed = TestSignal()
+        DispatchQueue.global().async {
+            closing.fire()
+            writer.close()
+            closed.fire()
+        }
+        await closing.wait("the close to start")
+        release.signal()
+        await wrote.wait("the write to finish")
+        await closed.wait("the close to finish")
+
+        #expect(events.withLock { $0 } == ["write", "close"])
     }
 
     private static func fileWriter(at url: URL) throws -> CaptureFileWriter {
