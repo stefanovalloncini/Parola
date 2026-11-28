@@ -391,7 +391,7 @@ extension AppModel {
         if old.contains(where: { new[$0.key] != $0.value }) {
             registerUndoStep(actionName: String(localized: "Move")) { $0.applyCategories(old, replacing: new) }
         }
-        Task { [weak self] in
+        enqueueEntryWork { [weak self] in
             guard let self else { return }
             for (id, category) in new {
                 do {
@@ -418,7 +418,7 @@ extension AppModel {
         if old.contains(where: { new[$0.key] != $0.value }) {
             registerUndoStep(actionName: actionName) { $0.applyPins(old, replacing: new, actionName: actionName) }
         }
-        Task { [weak self] in
+        enqueueEntryWork { [weak self] in
             guard let self else { return }
             for (id, pinned) in new {
                 do {
@@ -596,7 +596,7 @@ extension AppModel {
         // Closing the loaded transcript empties the undo stack, so a delete that closes it registers afterwards.
         let closesLoadedEntry = deleted && selectedEntryID.map { ids.contains($0) } == true
         if !closesLoadedEntry { registerSetDeletedUndo(deleted, ids, actionName: actionName) }
-        Task { [weak self] in
+        enqueueEntryWork { [weak self] in
             guard let self else { return }
             for id in ids {
                 if deleted {
@@ -611,6 +611,15 @@ extension AppModel {
             }
             if closesLoadedEntry { registerSetDeletedUndo(deleted, ids, actionName: actionName) }
             refreshLibrary()
+        }
+    }
+
+    /// Moves, pins, deletes and restores write one after another, so an Undo pressed during a long write can't overtake it.
+    private func enqueueEntryWork(_ body: @escaping @MainActor @Sendable () async -> Void) {
+        let previous = entryWork
+        entryWork = Task {
+            await previous?.value
+            await body()
         }
     }
 

@@ -119,6 +119,61 @@ struct LibraryUndoTests {
         #expect(undo.redoActionName == "Pin")
     }
 
+    @Test("Undo pressed while a Move over many rows is still writing puts every row back")
+    func undoDuringALongMove() async throws {
+        let model = makeModel("undo-move-early")
+        var ids: [LibraryEntry.ID] = []
+        for index in 0..<16 { ids.append(try await add("standup \(index)", to: model, category: .meeting).id) }
+        await model.refreshLibraryAndWait()
+        let refreshes = model.libraryRefreshes
+
+        model.moveEntries(ids, to: .transcription)
+        undo.undo()
+        await waitUntil { model.libraryRefreshes >= refreshes + 2 }
+        await model.refreshLibraryAndWait()
+
+        let moved = ids.filter { model.libraryEntry(id: $0)?.category != .meeting }
+        #expect(moved.isEmpty, "\(moved.count) of \(ids.count) rows kept the Move the Undo took back")
+    }
+
+    @Test("Undo pressed while a Pin over many rows is still writing unpins every row")
+    func undoDuringALongPin() async throws {
+        let model = makeModel("undo-pin-early")
+        var ids: [LibraryEntry.ID] = []
+        for index in 0..<16 { ids.append(try await add("note \(index)", to: model).id) }
+        await model.refreshLibraryAndWait()
+        let refreshes = model.libraryRefreshes
+
+        model.setPinned(true, for: ids)
+        undo.undo()
+        await waitUntil { model.libraryRefreshes >= refreshes + 2 }
+        await model.refreshLibraryAndWait()
+
+        let pinned = ids.filter { model.libraryEntry(id: $0)?.pinned != false }
+        #expect(pinned.isEmpty, "\(pinned.count) of \(ids.count) rows kept the Pin the Undo took back")
+    }
+
+    @Test("Undo pressed while a Restore over many rows is still running sends every row back to Recently Deleted")
+    func undoDuringALongRestore() async throws {
+        let model = makeModel("undo-restore-early")
+        var ids: [LibraryEntry.ID] = []
+        for index in 0..<16 {
+            let entry = try await add("call \(index)", to: model)
+            try await model.library.delete(entry.id)
+            ids.append(entry.id)
+        }
+        await model.refreshLibraryAndWait()
+        let refreshes = model.libraryRefreshes
+
+        model.restoreEntries(ids)
+        undo.undo()
+        await waitUntil { model.libraryRefreshes >= refreshes + 2 }
+        await model.refreshLibraryAndWait()
+
+        let restored = ids.filter { model.libraryEntry(id: $0) != nil }
+        #expect(restored.isEmpty, "\(restored.count) of \(ids.count) rows stayed restored after the Undo")
+    }
+
     @Test("Undo Move puts each row back in its own category")
     func moveUndoes() async throws {
         let model = makeModel("undo-move")
