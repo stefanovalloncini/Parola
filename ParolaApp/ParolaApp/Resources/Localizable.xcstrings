@@ -29954,13 +29954,13 @@
         }
       }
     },
-    "Free software.": {
+    "Free software under the GPL-3.0 license.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Software libero."
+            "value": "Software libero con licenza GPL-3.0."
           }
         }
       }

@@ -8,7 +8,7 @@
   On-device speech-to-text for macOS — a SwiftUI app and a CLI, built on <a href="https://github.com/argmaxinc/WhisperKit">WhisperKit</a>.
 </p>
 
-<p align="center"><sub>Requires macOS 26 on Apple Silicon.</sub></p>
+<p align="center"><sub>Requires macOS 26 on Apple Silicon. GPL-3.0 licensed.</sub></p>
 
 ## Install
 
@@ -66,3 +66,7 @@ Then ask in plain language: "transcribe ~/Recordings/standup.m4a as SRT next to
 the file". Claude calls the engine directly, on device, and gets progress back
 while the model runs. [docs/mcp.md](docs/mcp.md) has the setup for Claude
 Desktop and other clients, plus the full tool reference.
+
+## License
+
+[GPL-3.0](LICENSE). Copyright © 2026 Stefano Valloncini.

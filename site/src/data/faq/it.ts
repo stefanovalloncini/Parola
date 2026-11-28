@@ -18,7 +18,7 @@ export const italian: Question[] = [
       {
         text: [
           "Sì. Parola è open source con ",
-          { href: links.license, label: "licenza" },
+          { href: links.license, label: "licenza GPL-3.0" },
           " e ogni funzione è inclusa nel download. Non c’è niente da comprare e nessun account da creare.",
         ],
       },

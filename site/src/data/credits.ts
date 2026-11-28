@@ -189,7 +189,7 @@ export const openWork = {
   en: {
     title: "Built on open work.",
     lead: "The pieces under Parola are openly licensed or part of macOS.",
-    sourceBefore: "Parola itself is open source.",
+    sourceBefore: "Parola itself is GPL-3.0 licensed.",
     sourceMark: "Read every line",
     sourceAfter: ", change what you like.",
     button: "Source on GitHub",
@@ -197,7 +197,7 @@ export const openWork = {
   it: {
     title: "Costruito su progetti aperti.",
     lead: "Tutto quello che c’è sotto Parola ha una licenza aperta o fa parte di macOS.",
-    sourceBefore: "Parola è open source.",
+    sourceBefore: "Parola ha licenza GPL-3.0.",
     sourceMark: "Leggi ogni riga",
     sourceAfter: ", cambia quello che vuoi.",
     button: "Codice su GitHub",

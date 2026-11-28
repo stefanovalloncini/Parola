@@ -193,7 +193,7 @@ struct AboutWindow: View {
                 if let copyright = AboutInfo.copyright {
                     Text(verbatim: copyright)
                 }
-                Text("Free software.")
+                Text("Free software under the GPL-3.0 license.")
             }
             .font(DS.Font.secondary)
             .foregroundStyle(DS.Color.secondaryText)

@@ -18,7 +18,7 @@ export const english: Question[] = [
       {
         text: [
           "Yes. Parola is open source under the ",
-          { href: links.license, label: "license" },
+          { href: links.license, label: "GPL-3.0 license" },
           ", and every feature is in the download. There’s nothing to buy and no account to make.",
         ],
       },
