@@ -135,6 +135,29 @@ struct TranscriptTextMenuTests {
         #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3. Line 4.")
     }
 
+    @Test("the current card's text under karaoke offers what the card is now, not what it was", arguments: [true, false])
+    func karaokeTextMenuFollowsTheCard(timedWords: Bool) async throws {
+        let model = EntryWindowTestSupport.makeModel("text-menu-karaoke-\(timedWords)")
+        let inputs = KaraokeCardInputs()
+        let harness = KaraokeCardHarness(inputs: inputs, segment: Self.karaokeSegment(timedWords: timedWords), playback: TranscriptPlayback())
+        let hosted = HostedWindow(harness.environment(model), width: 600, height: 240)
+        defer { hosted.close() }
+        let before = try #require(Self.textViews(in: hosted.host).first)
+        let first = try #require(before.menu(for: Self.rightClick(on: before, at: 1)))
+        #expect(Self.titles(of: first).contains("Favorite"))
+
+        inputs.isFavorite = true
+        await waitUntil(timeoutMs: 5000) {
+            HostedAccessibility.elements(in: hosted.host).contains { $0.identifier?.hasSuffix("Card.Badge.Favorite") == true }
+        }
+        hosted.host.layoutSubtreeIfNeeded()
+        let after = try #require(Self.textViews(in: hosted.host).first)
+        let second = try #require(after.menu(for: Self.rightClick(on: after, at: 1)))
+        let shown = Self.titles(of: second)
+        #expect(shown.contains("Unfavorite"))
+        #expect(!shown.contains("Favorite"))
+    }
+
     @Test("a text view a row gave up comes back blank for the next row")
     func poolHandsBackBlankViews() {
         let view = TranscriptTextViewPool.take()
@@ -289,6 +312,55 @@ struct TranscriptTextMenuTests {
         window.sendEvent(down)
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     }
+
+    static func card(
+        _ segment: TranscriptSegment,
+        isFavorite: Bool = false,
+        isCurrent: Bool = false,
+        karaoke: Bool = false,
+        hasPlayer: Bool = false,
+        playback: TranscriptPlayback,
+        onPick: @escaping (SegmentPick) -> Void = { _ in }
+    ) -> SegmentCard {
+        SegmentCard(
+            segment: segment, isCurrent: isCurrent, translation: nil, translationSideBySide: false, isFavorite: isFavorite,
+            note: nil, speakerColor: nil, speakerHasPerson: false, matches: [], currentMatchID: nil, isHighlighting: false,
+            hasPlayer: hasPlayer, isLast: false, entryID: "entry", monospacedTimestamps: false, karaoke: karaoke, themeRevision: 0,
+            isEditable: true, pendingEdit: false, playback: playback, onEditAttempt: nil, onPick: onPick
+        )
+    }
+
+    /// With timed words the card draws word karaoke; without them, and with a player, the synthetic kind.
+    static func karaokeSegment(timedWords: Bool) -> TranscriptSegment {
+        let words = timedWords ? [
+            WordTiming(id: "0-0", word: "alpha", start: 0, end: 0.5, probability: 1),
+            WordTiming(id: "0-1", word: "beta", start: 0.5, end: 1, probability: 1),
+        ] : nil
+        return TranscriptSegment(id: 0, start: 0, end: 1, text: "alpha beta", words: words)
+    }
+
+    static func textViews(in view: NSView) -> [TranscriptNSTextView] {
+        (view as? TranscriptNSTextView).map { [$0] } ?? view.subviews.flatMap(textViews(in:))
+    }
+
+    static func titles(of menu: NSMenu) -> [String] {
+        menu.update()
+        return menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+    }
+
+    /// A right-click on the character at `index`, in the coordinates the text view reads it back in.
+    static func rightClick(on view: TranscriptNSTextView, at index: Int) throws -> NSEvent {
+        let layout = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: index, length: 1), actualCharacterRange: nil)
+        let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
+        let origin = view.textContainerOrigin
+        let point = view.convert(NSPoint(x: rect.midX + origin.x, y: rect.midY + origin.y), to: nil)
+        return try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: view.window?.windowNumber ?? 0,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+    }
 }
 
 @MainActor
@@ -296,4 +368,23 @@ private final class ClickCounts {
     var clicks: [URL?] = []
     var doubleClicks = 0
     var taps = 0
+}
+
+@MainActor
+@Observable
+private final class KaraokeCardInputs {
+    var isFavorite = false
+}
+
+/// The current card under karaoke, paused, re-rendered when its inputs change.
+private struct KaraokeCardHarness: View {
+    let inputs: KaraokeCardInputs
+    let segment: TranscriptSegment
+    let playback: TranscriptPlayback
+
+    var body: some View {
+        TranscriptTextMenuTests.card(
+            segment, isFavorite: inputs.isFavorite, isCurrent: true, karaoke: true, hasPlayer: true, playback: playback
+        )
+    }
 }
