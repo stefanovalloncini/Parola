@@ -26,6 +26,23 @@ private actor StuckStep {
 @MainActor
 private final class QuitAnswer {
     var value: Bool?
+    var all: [Bool] = []
+}
+
+/// Stands in for the quit's main-queue backstop: holds what it was armed with, and fires only when a test says so.
+@MainActor
+final class QuitBackstopProbe {
+    private(set) var delay: Duration?
+    private var armed: (@MainActor @Sendable () -> Void)?
+
+    var backstop: QuitBackstop {
+        QuitBackstop { [self] delay, fire in
+            self.delay = delay
+            armed = fire
+        }
+    }
+
+    func fire() { armed?() }
 }
 
 @MainActor
@@ -66,7 +83,9 @@ struct QuitFlushTests {
         model.editSegment(id: 0, newText: "edited just before quitting")
         let quit = QuitAnswer()
 
-        let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }) { quit.value = $0 }
+        let reply = AppDelegate.terminateReply(
+            for: model, ask: { .keepRecording }, backstop: QuitBackstopProbe().backstop
+        ) { quit.value = $0 }
 
         try #require(reply == .terminateLater)
         #expect(await waitUntil { quit.value != nil })
@@ -84,7 +103,7 @@ struct QuitFlushTests {
         let quit = QuitAnswer()
 
         let reply = AppDelegate.terminateReply(
-            for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }
+            for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: QuitBackstopProbe().backstop
         ) { quit.value = $0 }
         try #require(reply == .terminateLater)
         #expect(await waitUntil { await stuck.arrivals == 1 })
@@ -113,6 +132,35 @@ struct QuitFlushTests {
         await running.value
     }
 
+    @Test("a quit whose work never ends is answered once, by its main-queue backstop after its limits and a second, which lets a later quit through")
+    func backstopAnswersAStuckIdleQuit() async throws {
+        let model = makeModel(clock: TestClock())
+        let stuck = StuckStep()
+        let probe = QuitBackstopProbe()
+        let quit = QuitAnswer()
+        let sink = CapturingDiagnosticsSink()
+
+        try await ParolaLog.withSink(sink) {
+            let reply = AppDelegate.terminateReply(
+                for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: probe.backstop
+            ) { quit.all.append($0) }
+            try #require(reply == .terminateLater)
+            #expect(probe.delay == model.quitFlushLimit + .seconds(1))
+            #expect(await waitUntil { await stuck.arrivals == 1 })
+
+            probe.fire()
+
+            try #require(quit.all == [true])
+            #expect(!model.quitPending, "a quit AppKit never carried out can be asked for again")
+            await stuck.open()
+            #expect(await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } })
+        }
+
+        #expect(quit.all == [true])
+        let errors = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
+        #expect(errors.map(\.message.rendered) == ["the quit's backstop answered for it in phase flushing"])
+    }
+
     @Test("with no model the teardown writes the diagnostics log alone, and nothing reads as missed")
     func noModelOwesOnlyTheDiagnostics() {
         #expect(AppDelegate.terminateFlush(for: nil) == .diagnosticsOnly)
@@ -123,8 +171,9 @@ struct QuitFlushTests {
         let model = makeModel(clock: TestClock())
         let first = QuitAnswer()
 
-        let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }) { first.value = $0 }
-        let again = AppDelegate.terminateReply(for: model, ask: { .keepRecording }) { _ in }
+        let probe = QuitBackstopProbe()
+        let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: probe.backstop) { first.value = $0 }
+        let again = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: probe.backstop) { _ in }
 
         #expect(reply == .terminateLater)
         #expect(again == .terminateCancel)
@@ -143,7 +192,7 @@ struct QuitFlushTests {
 
         try await ParolaLog.withSink(sink) {
             let reply = AppDelegate.terminateReply(
-                for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }
+                for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: QuitBackstopProbe().backstop
             ) { quit.value = $0 }
             try #require(reply == .terminateLater)
             #expect(await waitUntil { await stuck.arrivals == 1 && clock.sleeperCount > sleepersBefore })

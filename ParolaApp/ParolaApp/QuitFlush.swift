@@ -64,3 +64,45 @@ struct QuitFlush: Sendable {
         var logToken: String { steps.map(\.rawValue).joined(separator: ", ") }
     }
 }
+
+/// One answer per quit, from its own work or from its backstop, whichever comes first.
+@MainActor
+final class PendingQuit {
+    enum Phase: String, LogSafe {
+        case savingTakes, finishingDictation, flushing
+
+        var logToken: String { rawValue }
+    }
+
+    var phase: Phase
+    private var reply: (@MainActor (Bool) -> Void)?
+
+    init(phase: Phase, reply: @escaping @MainActor (Bool) -> Void) {
+        self.phase = phase
+        self.reply = reply
+    }
+
+    var isAnswered: Bool { reply == nil }
+
+    /// False when the quit had already been answered.
+    @discardableResult
+    func answer(_ quits: Bool) -> Bool {
+        guard let reply else { return false }
+        self.reply = nil
+        reply(quits)
+        return true
+    }
+}
+
+/// A quit's last resort when its own limits did not end it, as a Swift pool with every thread parked would not: a timer on the main queue.
+struct QuitBackstop {
+    let arm: @MainActor (Duration, @escaping @MainActor @Sendable () -> Void) -> Void
+
+    static var mainQueue: QuitBackstop {
+        QuitBackstop { delay, fire in
+            DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1)))) {
+                MainActor.assumeIsolated { fire() }
+            }
+        }
+    }
+}

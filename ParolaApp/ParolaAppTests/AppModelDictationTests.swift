@@ -942,6 +942,39 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a quit stuck on a dictation take is answered once by its backstop, after the dictation and flush limits and a second")
+    func backstopAnswersAStuckDictationQuit() async throws {
+        let model = makeModel()
+        let recorders = RecorderTally(text: "said as the backstop fired")
+        model.dictationController.recorderFactory = { _ in recorders.make() }
+        model.dictationEnabled = true
+        model.dictationController.simulatePress()
+        #expect(await waitUntil { model.dictationState == .listening })
+        let probe = QuitBackstopProbe()
+        let sink = CapturingDiagnosticsSink()
+        var answers: [Bool] = []
+
+        try await ParolaLog.withSink(sink) {
+            let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: probe.backstop) { answers.append($0) }
+            try #require(reply == .terminateLater)
+            #expect(probe.delay == model.dictationQuitLimit + model.quitFlushLimit + .seconds(1))
+            #expect(await waitUntil { model.dictationState == .transcribing })
+
+            probe.fire()
+
+            try #require(answers == [true])
+            #expect(!model.quitPending)
+            for recorder in recorders.made { await recorder.release() }
+            #expect(await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } })
+        }
+
+        #expect(answers == [true])
+        #expect(model.dictationHistory.records.first?.finalText == "said as the backstop fired")
+        let errors = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
+        #expect(errors.map(\.message.rendered) == ["the quit's backstop answered for it in phase finishingDictation"])
+        model.abortDictation()
+    }
+
     @Test(
         "a sleep, a screen lock or another user taking the Mac ends a listening take into History without typing it",
         arguments: [NSWorkspace.willSleepNotification, SystemSleepObserver.screenLocked, NSWorkspace.sessionDidResignActiveNotification]
