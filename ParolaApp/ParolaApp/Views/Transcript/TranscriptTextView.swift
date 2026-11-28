@@ -208,12 +208,13 @@ final class TranscriptNSTextView: NSTextView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
 
-    /// Lays out only what changed: new characters or a new font re-measure, a recolour keeps the layout and the selection.
+    /// Lays out only what changed; a selection survives a recolour or a new font, never new characters, which would shift it onto other words.
     func show(_ text: AttributedString, style: TranscriptTextStyle) {
         guard text != shownText || style != shownStyle, let storage = textStorage else { return }
         let attributed = TranscriptTextConversion.attributed(text, style: style)
-        let sameLayout = style.points == shownStyle?.points && style.serif == shownStyle?.serif
-            && style.leading == shownStyle?.leading && storage.string == attributed.string
+        let sameCharacters = storage.string == attributed.string
+        let sameLayout = sameCharacters && style.points == shownStyle?.points && style.serif == shownStyle?.serif
+            && style.leading == shownStyle?.leading
         shownText = text
         shownStyle = style
         if sameLayout {
@@ -227,9 +228,8 @@ final class TranscriptNSTextView: NSTextView {
         let selection = selectedRange()
         heights.removeAll()
         storage.setAttributedString(attributed)
-        if NSMaxRange(selection) <= storage.length, selection.length > 0 {
-            setSelectedRange(selection)
-        }
+        guard selection.length > 0 else { return }
+        setSelectedRange(sameCharacters ? selection : NSRange(location: min(selection.location, storage.length), length: 0))
     }
 
     func height(forWidth width: CGFloat) -> CGFloat {

@@ -135,6 +135,33 @@ struct TranscriptTextMenuTests {
         #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3. Line 4.")
     }
 
+    @Test("a selection stays only while the words do: a star put in front of it collapses it, a new size keeps it")
+    func selectionFollowsTheWords() {
+        let segments = [
+            TranscriptSegment(id: 0, start: 0, end: 1, text: "alpha one"),
+            TranscriptSegment(id: 1, start: 1, end: 2, text: "beta two"),
+        ]
+        func chunk(favorites: Set<Int>) -> AttributedString {
+            ContinuousChunks.build(
+                segments: segments, useSpeakerColor: false, primaryText: .primary, favoriteColor: .yellow, favorites: favorites,
+                translations: [:], translationColor: .secondary
+            )[0].text
+        }
+        let view = TranscriptNSTextView.make()
+        let style = TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary)
+        view.show(chunk(favorites: []), style: style)
+        view.setSelectedRange((view.string as NSString).range(of: "beta two"))
+        #expect(view.selectedText == "beta two")
+
+        view.show(chunk(favorites: [1]), style: style)
+        #expect(view.string.contains("★"))
+        #expect(view.selectedText == nil)
+
+        view.setSelectedRange((view.string as NSString).range(of: "beta two"))
+        view.show(chunk(favorites: [1]), style: TranscriptTextStyle(step: TranscriptTextStep(2), serif: false, color: .primary))
+        #expect(view.selectedText == "beta two")
+    }
+
     @Test("a highlight box is one line tall on every line, the last one included")
     func highlightLeavesTheLineSpacingOut() throws {
         let step = TranscriptTextStep(0)
