@@ -30,7 +30,7 @@ public actor SystemAudioSource: LiveAudioSource {
     private var stopping = false
     private var endHandler: (@Sendable () -> Void)?
     private var endedByItself = false
-    private var reopening = false
+    private var reopening: Task<Bool, Never>?
     private var rebuildsLeft = SystemAudioSource.rebuildLimit
     private let sink: (@Sendable ([Float]) -> Void)?
     private let tee = CaptureTee()
@@ -208,9 +208,13 @@ public actor SystemAudioSource: LiveAudioSource {
     /// ScreenCaptureKit stopped the stream without being asked, after a display change or an error say. A new stream into the same
     /// file takes over; only one that can't be opened is told as the end.
     func captureEnded(_ error: any Error) async {
-        guard !stopping, !endedByItself, !reopening else { return }
+        guard !stopping, !endedByItself, reopening == nil else { return }
         ParolaLog.error(.audioCapture, "system audio capture stopped on its own", [.error: .error(error)])
-        if await reopen() { return }
+        let attempt = Task { await reopen() }
+        reopening = attempt
+        let reopened = await attempt.value
+        reopening = nil
+        if reopened { return }
         guard !stopping, !endedByItself else { return }
         endedByItself = true
         endHandler?()
@@ -220,8 +224,6 @@ public actor SystemAudioSource: LiveAudioSource {
     private func reopen() async -> Bool {
         guard rebuildsLeft > 0, let writer = handler?.writer else { return false }
         rebuildsLeft -= 1
-        reopening = true
-        defer { reopening = false }
         let opened: any SystemAudioStream
         let fresh: SampleHandler
         do {
@@ -254,6 +256,10 @@ public actor SystemAudioSource: LiveAudioSource {
     private func stop() async throws {
         stopping = true
         endHandler = nil
+        if let reopening {
+            reopening.cancel()
+            _ = await reopening.value
+        }
         if let stream {
             await stream.stop()
             self.stream = nil
@@ -261,7 +267,6 @@ public actor SystemAudioSource: LiveAudioSource {
         if let handler {
             await handler.drain()
             captureFailure = handler.failure
-            // A stream that was coming back as the stop landed may still deliver; the file is done.
             handler.writer.close()
         }
         handler = nil

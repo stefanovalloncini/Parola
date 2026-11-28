@@ -81,6 +81,53 @@ struct SystemAudioSourceTests {
         #expect(ended.withLock { $0 } == 1)
         await source.cancel()
     }
+
+    @Test("a stop that lands while a stopped stream is coming back waits for it and stops the new stream")
+    func stopDuringReopenStopsTheNewStream() async throws {
+        let opener = StalledReopen()
+        let source = SystemAudioSource(samples: { _ in }, openStream: { try await opener.open($0) })
+        try await source.start()
+        let ending = GuardedTask { await source.captureEnded(DisplayWentAway()) }
+        await opener.gate.arrivals.wait(atLeast: 1, "the new stream to start coming up")
+
+        let stopping = GuardedTask {
+            await source.cancel()
+            return opener.newStreamStops.value
+        }
+        await opener.reopenCancelled.wait("the stop to cancel the reopen")
+        opener.gate.open()
+
+        let stopsWhenStopReturned = try await stopping.value("the stop to finish")
+        #expect(stopsWhenStopReturned == 1)
+        _ = try await ending.value("the reopen to end")
+    }
+}
+
+private struct CountingStream: SystemAudioStream {
+    let stops: Awaitable<Int>
+    func stop() async { stops.increment() }
+}
+
+/// The first open comes up at once; the reopen parks until the gate opens, deaf to cancellation as ScreenCaptureKit is.
+private final class StalledReopen: Sendable {
+    let gate = UninterruptibleGate()
+    let reopenCancelled = TestSignal()
+    let newStreamStops = Awaitable(0)
+    private let opens = OSAllocatedUnfairLock(initialState: 0)
+
+    func open(_ handler: SampleHandler) async throws -> any SystemAudioStream {
+        let count = opens.withLock { opens in
+            opens += 1
+            return opens
+        }
+        guard count > 1 else { return CountingStream(stops: Awaitable(0)) }
+        await withTaskCancellationHandler {
+            await gate.wait()
+        } onCancel: {
+            reopenCancelled.fire()
+        }
+        return CountingStream(stops: newStreamStops)
+    }
 }
 
 private final class StreamOpener: Sendable {
