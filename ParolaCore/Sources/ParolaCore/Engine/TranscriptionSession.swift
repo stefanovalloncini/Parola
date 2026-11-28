@@ -750,12 +750,17 @@ public actor TranscriptionSession {
         }
     }
 
+    /// Queues for the slot like a run, so it never unloads under whoever holds it; a holder that re-armed the timers makes it stale.
     private func unloadDiarizerIfIdle(epoch: Int) async {
+        guard diarizerIdle.isCurrent(epoch), let slot = try? await acquireTranscribeSlot() else { return }
+        defer { releaseTranscribeSlot(slot) }
         guard diarizerIdle.isCurrent(epoch) else { return }
         await diarizer.unload()
     }
 
     private func unloadIfIdle(epoch: Int) async {
+        guard modelIdle.isCurrent(epoch), let slot = try? await acquireTranscribeSlot() else { return }
+        defer { releaseTranscribeSlot(slot) }
         guard modelIdle.isCurrent(epoch) else { return }
         await unloadModel()
         ParolaLog.info(.models, "model unloaded after idle", [.elapsed: .seconds(idleTimeout)])

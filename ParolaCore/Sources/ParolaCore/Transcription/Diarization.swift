@@ -11,6 +11,8 @@ actor DiarizationService {
     private let store: ModelStore
     private let loadKit: KitLoader
     private var speakerKit: SpeakerKit?
+    private var running = 0
+    private var unloadsWhenIdle = false
     private(set) var unloadCount = 0
 
     init(store: ModelStore = .shared, loadKit: @escaping KitLoader = DiarizationService.loadSpeakerKit) {
@@ -26,7 +28,26 @@ actor DiarizationService {
         onActivity: @escaping @Sendable () -> Void = {}
     ) async throws -> Transcript {
         guard !transcript.segments.isEmpty else { return transcript }
+        running += 1
+        let result: Result<Transcript, any Error>
+        do {
+            result = .success(try await labelled(
+                transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: onActivity
+            ))
+        } catch {
+            result = .failure(error)
+        }
+        running -= 1
+        if running == 0, unloadsWhenIdle { await unload() }
+        return try result.get()
+    }
 
+    private func labelled(
+        _ transcript: Transcript,
+        audioURL: URL,
+        numberOfSpeakers: Int?,
+        onActivity: @escaping @Sendable () -> Void
+    ) async throws -> Transcript {
         let kit = try await residentKit(onActivity: onActivity)
         onActivity()
 
@@ -88,10 +109,17 @@ actor DiarizationService {
         return try await SpeakerKit(speakerKitConfig(downloadBase: downloadBase, diarizer: diarizer))
     }
 
+    /// Put off while a diarization runs, since SpeakerKit unloaded under one breaks it, and done as the last one ends.
     func unload() async {
+        guard running == 0 else {
+            unloadsWhenIdle = true
+            return
+        }
+        unloadsWhenIdle = false
         unloadCount += 1
-        await speakerKit?.unloadModels()
+        let kit = speakerKit
         speakerKit = nil
+        await kit?.unloadModels()
     }
 
     /// Maps SpeakerKit's labeled segments back onto our `Transcript`. Each transcript segment

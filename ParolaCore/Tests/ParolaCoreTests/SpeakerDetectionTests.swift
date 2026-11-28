@@ -58,6 +58,30 @@ struct SpeakerDetectionTests {
         #expect(bases.withLock { $0 } == [roomy.directory])
     }
 
+    @Test("an unload asked for while a diarization runs lands once it ends")
+    func unloadWaitsForARunningDiarization() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let loading = UninterruptibleGate()
+        defer { loading.open() }
+        let store = ModelStore(modelsDirectory: dir, diskSpace: DiskSpace.fixed(50_000_000_000))
+        let service = DiarizationService(store: store) { _, _ in
+            await loading.wait()
+            throw Stop()
+        }
+        let running = GuardedTask {
+            try await service.diarize(transcript: oneSegment, audioURL: dir.appendingPathComponent("none.wav"))
+        }
+        await loading.arrivals.wait(atLeast: 1, "the diarization to start")
+
+        await service.unload()
+        #expect(await service.unloadCount == 0, "the running diarization keeps its models")
+
+        loading.open()
+        await #expect(throws: ParolaError.self) { _ = try await running.value("the diarization to end") }
+        #expect(await service.unloadCount == 1)
+    }
+
     @Test("a diarizer that stops moving on lands the transcript without speakers, marked, after its own stage")
     func stalledDiarizerKeepsTheTranscript() async throws {
         let dir = try temporaryDirectory()

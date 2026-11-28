@@ -8,11 +8,22 @@ struct TranscriptionSessionIdleTests {
         static let engineID = EngineID.whisperKit
         static let capabilities = EngineCapabilities.whisperKitDefaults
 
+        nonisolated let nameGate = UninterruptibleGate()
         private var loaded: String?
+        private var gatesNextName = false
 
         func load(model: String) async throws { loaded = model }
         func unload() async { loaded = nil }
-        func loadedModelName() async -> String? { loaded }
+
+        func loadedModelName() async -> String? {
+            if gatesNextName {
+                gatesNextName = false
+                await nameGate.wait()
+            }
+            return loaded
+        }
+
+        func gateNextNameRead() { gatesNextName = true }
 
         func transcribe(url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers) async throws -> Transcript {
             Transcript(
@@ -25,12 +36,15 @@ struct TranscriptionSessionIdleTests {
         }
     }
 
-    private func makeSession(clock: TestClock) async throws -> (session: TranscriptionSession, audioURL: URL) {
+    private func makeSession(
+        clock: TestClock,
+        transcriber: @escaping @Sendable () -> IdleStubTranscriber = { IdleStubTranscriber() }
+    ) async throws -> (session: TranscriptionSession, audioURL: URL) {
         let registry = EngineRegistry()
         await registry.register(
             engineID: .whisperKit,
             capabilities: .whisperKitDefaults
-        ) { _ in IdleStubTranscriber() }
+        ) { _ in transcriber() }
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-idle-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -96,5 +110,30 @@ struct TranscriptionSessionIdleTests {
         #expect(await session.currentModel() == "openai_whisper-tiny")
 
         await session.unloadModel()
+    }
+
+    @Test("an idle unload that comes due while the slot is held waits for it, then unloads")
+    func idleUnloadWaitsForTheSlot() async throws {
+        let clock = TestClock()
+        let stub = IdleStubTranscriber()
+        let (session, audioURL) = try await makeSession(clock: clock) { stub }
+        _ = try await session.transcribe(
+            source: FileAudioSource(url: audioURL),
+            options: TranscriptionOptions(model: "openai_whisper-tiny")
+        )
+        await clock.waitForSleeper(count: 2)
+        await stub.gateNextNameRead()
+        defer { stub.nameGate.open() }
+        let check = GuardedTask { await session.unloadModel(ifLoaded: "openai_whisper-base") }
+        await stub.nameGate.arrivals.wait(atLeast: 1, "the name check to hold the slot")
+
+        clock.advance(by: .seconds(600))
+        await pollUntil("both idle unloads to queue for the slot") { await session.queuedRunCount == 2 }
+        #expect(await session.currentModel() == "openai_whisper-tiny", "nothing unloads while the slot is held")
+        #expect(await session.diarizer.unloadCount == 0)
+
+        stub.nameGate.open()
+        _ = try await check.value("the name check to finish")
+        await pollUntil("the idle unload once the slot is free") { await session.currentModel() == nil }
     }
 }
