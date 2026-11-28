@@ -101,6 +101,34 @@ struct SystemAudioSourceTests {
         #expect(stopsWhenStopReturned == 1)
         _ = try await ending.value("the reopen to end")
     }
+
+    @Test("a start made while the first is still opening its stream opens no second one")
+    func overlappingStartsOpenOneStream() async throws {
+        struct Starts: Sendable {
+            var opens = 0
+            var secondReturned = false
+        }
+        let starts = Awaitable(Starts())
+        let gate = UninterruptibleGate()
+        let source = SystemAudioSource(samples: { _ in }, openStream: { _ in
+            starts.update { $0.opens += 1 }
+            await gate.wait()
+            return CountingStream(stops: Awaitable(0))
+        })
+        let first = GuardedTask { try await source.start() }
+        await gate.arrivals.wait(atLeast: 1, "the first start to open its stream")
+        let second = GuardedTask {
+            try await source.start()
+            starts.update { $0.secondReturned = true }
+        }
+        await starts.wait(until: { $0.opens >= 2 || $0.secondReturned }, "the second start to return or open a stream")
+        gate.open()
+
+        _ = try await first.value("the first start to finish")
+        _ = try await second.value("the second start to finish")
+        #expect(starts.value.opens == 1)
+        await source.cancel()
+    }
 }
 
 private struct CountingStream: SystemAudioStream {

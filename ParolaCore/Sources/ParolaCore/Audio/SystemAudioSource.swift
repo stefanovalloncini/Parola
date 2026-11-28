@@ -20,6 +20,7 @@ public actor SystemAudioSource: LiveAudioSource {
     static let rebuildLimit = 3
 
     private var stream: (any SystemAudioStream)?
+    private var starting = false
     private var handler: SampleHandler?
     private let outputURL: URL?
     private let outputFormat: AVAudioFormat
@@ -65,7 +66,9 @@ public actor SystemAudioSource: LiveAudioSource {
     }
 
     public func start() async throws {
-        guard stream == nil else { return }
+        guard stream == nil, !starting else { return }
+        starting = true
+        defer { starting = false }
         let handler = try makeHandler(writer: try makeWriter())
         let opened: any SystemAudioStream
         do {
