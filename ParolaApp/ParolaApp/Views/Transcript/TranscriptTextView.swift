@@ -260,6 +260,14 @@ final class TranscriptNSTextView: NSTextView {
         return (layout, container)
     }
 
+    /// A probe made off screen can leave the view's own container at the probed width, and only a frame change resets it.
+    override func viewWillDraw() {
+        if let textContainer, bounds.width > 0, textContainer.size.width != bounds.width {
+            textContainer.size = NSSize(width: bounds.width, height: textContainer.size.height)
+        }
+        super.viewWillDraw()
+    }
+
     func naturalWidth() -> CGFloat {
         guard let storage = textStorage else { return 0 }
         let unbounded = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)

@@ -285,6 +285,18 @@ struct TranscriptTextMenuTests {
         #expect(!menu.automaticallyInsertsWritingToolsItems)
     }
 
+    @Test("a width SwiftUI only asked about never stays on the text it draws")
+    func probedWidthLeavesTheDrawnWidthAlone() throws {
+        let view = TranscriptNSTextView.make()
+        view.show(AttributedString(String(repeating: "word ", count: 80)), style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary))
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: view.height(forWidth: 300))
+        _ = view.height(forWidth: 200)
+        _ = view.height(forWidth: 300)
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        #expect(try #require(view.textContainer).size.width == 300)
+    }
+
     @Test("a text view a row gave up comes back blank for the next row")
     func poolHandsBackBlankViews() {
         let view = TranscriptTextViewPool.take()
