@@ -61,12 +61,12 @@ final class ShortcutStore {
     /// Looks the meeting apps up once per call, off the main thread: LaunchServices can stall.
     func refreshMeetingApps() async {
         let lookup = installedLookup
-        let found = await Task.detached(priority: .utility) { MeetingShortcutApps.installed(where: lookup) }.value
+        let found = (try? await AppModel.offMainIO(qos: .utility) { MeetingShortcutApps.installed(where: lookup) }) ?? []
         if found != meetingApps { meetingApps = found }
         let wanted = (all + found).compactMap(\.bundleID)
-        let names = await Task.detached(priority: .utility) {
+        let names = (try? await AppModel.offMainIO(qos: .utility) {
             wanted.reduce(into: [String: String]()) { $0[$1] = CaptionAppList.installedName(forBundleID: $1) }
-        }.value
+        }) ?? [:]
         if names != appNames { appNames = names }
         meetingAppsLoaded = true
     }

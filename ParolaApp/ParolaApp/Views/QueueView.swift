@@ -89,14 +89,14 @@ struct QueueView: View {
     private func refreshFileSizes() async {
         let urls = Set(model.batchBuckets.allRows.map(\.url))
         guard sortOption == .largestFirst, urls != Set(fileSizes.keys) else { return }
-        let sizes = await Task.detached(priority: .utility) {
+        let sizes = try? await AppModel.offMainIO(qos: .utility) {
             var sizes: [URL: Int] = [:]
             for url in urls {
                 sizes[url] = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             }
             return sizes
-        }.value
-        fileSizes = sizes
+        }
+        fileSizes = sizes ?? [:]
     }
 
     /// The first row of the selection in the order the list shows, which is what the model's one selected job follows.
