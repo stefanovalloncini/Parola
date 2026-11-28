@@ -200,7 +200,7 @@ public enum SidecarExportPlanner {
     }
 }
 
-/// Renders and writes export jobs off the caller's actor, logging every failure.
+/// Renders export jobs off the caller's actor and writes them on GCD, logging every failure.
 public enum ExportRunner {
     @concurrent
     public static func run(_ jobs: [ExportJob], transcript: Transcript) async -> [ExportJobResult] {
@@ -214,31 +214,31 @@ public enum ExportRunner {
         var results = [ExportJobResult?](repeating: nil, count: jobs.count)
         for key in order {
             let indices = groups[key] ?? []
-            let number = claim(indices.map { jobs[$0] })
+            let group = indices.map { jobs[$0] }
+            let number = await offActorIO { claim(group) }
             if number > 1 {
                 ParolaLog.notice(
                     .export, "sidecar target holds a file Parola didn't write; wrote a numbered copy as \(jobs[indices[0]].spec.format)"
                 )
             }
             for index in indices {
-                results[index] = write(jobs[index], number: number, transcript: transcript)
+                results[index] = await write(jobs[index], number: number, transcript: transcript)
             }
-            sweepOlderCopies(of: indices.filter { results[$0]?.error == nil }.map { jobs[$0] }, keeping: number)
+            let written = indices.filter { results[$0]?.error == nil }.map { jobs[$0] }
+            for failure in await offActorIO({ sweepOlderCopies(of: written, keeping: number) }) {
+                ParolaLog.error(.export, "an older sidecar could not be removed as \(failure.format)", [.error: .error(failure.error)])
+            }
         }
         return results.compactMap { $0 }
     }
 
-    private static func write(_ job: ExportJob, number: Int, transcript: Transcript) -> ExportJobResult {
+    private static func write(_ job: ExportJob, number: Int, transcript: Transcript) async -> ExportJobResult {
         do {
             var spec = job.spec
             if spec.options.documentTitle == nil { spec.options.documentTitle = job.baseName }
             let data = try Exporters.exporter(for: spec).render(transcript)
-            if job.createsDirectory {
-                try FileManager.default.createDirectory(at: job.directory, withIntermediateDirectories: true)
-            }
             let target = job.target(number: number)
-            try data.write(to: target, options: .atomic)
-            OutputMarker.mark(target, owner: job.owner)
+            try await offActorIO { Result { try store(data, at: target, for: job) } }.get()
             return ExportJobResult(job: job, written: target, error: nil)
         } catch {
             ParolaLog.error(.export, "sidecar export failed as \(job.spec.format)", [.error: .error(error)])
@@ -246,11 +246,20 @@ public enum ExportRunner {
         }
     }
 
+    private static func store(_ data: Data, at target: URL, for job: ExportJob) throws {
+        if job.createsDirectory {
+            try FileManager.default.createDirectory(at: job.directory, withIntermediateDirectories: true)
+        }
+        try data.write(to: target, options: .atomic)
+        OutputMarker.mark(target, owner: job.owner)
+    }
+
     /// A source that moved to another number leaves its own files at the old one; only files carrying
-    /// its owner's mark are removed, and only once the new copy is written.
-    private static func sweepOlderCopies(of written: [ExportJob], keeping number: Int) {
+    /// its owner's mark are removed, and only once the new copy is written. Hands back each removal that failed.
+    private static func sweepOlderCopies(of written: [ExportJob], keeping number: Int) -> [(format: ExportFormat, error: any Error)] {
         guard let directory = written.first?.directory,
-              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
+        var failures: [(format: ExportFormat, error: any Error)] = []
         for job in written {
             for name in names {
                 guard let other = job.number(ofFileNamed: name), other != number else { continue }
@@ -259,10 +268,11 @@ public enum ExportRunner {
                 do {
                     try FileManager.default.removeItem(at: url)
                 } catch {
-                    ParolaLog.error(.export, "an older sidecar could not be removed as \(job.spec.format)", [.error: .error(error)])
+                    failures.append((job.spec.format, error))
                 }
             }
         }
+        return failures
     }
 
     /// The jobs of one source share their base name, so all of them take the same number.
