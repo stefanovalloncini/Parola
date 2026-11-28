@@ -63,6 +63,7 @@ struct AsyncTimeoutTests {
             }
         }
         await workClock.waitForSleeper()
+        await clock.waitForSleeper()
         raced.cancel()
 
         #expect(try await raced.value("the cancelled caller's wait to end") == "cancelled")
