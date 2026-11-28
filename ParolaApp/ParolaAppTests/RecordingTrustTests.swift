@@ -1636,13 +1636,15 @@ extension TranscriberMockSuites {
 
         // MARK: - Quitting during a take
 
-        @Test("quitting with no take in progress goes at once and asks nothing")
-        func quitWithoutATakeAsksNothing() {
+        @Test("quitting with no take in progress asks nothing, and says yes once its last writes are done")
+        func quitWithoutATakeAsksNothing() async {
             let model = makeModel()
             let quit = QuitReply()
-            let reply = AppDelegate.terminateReply(for: model, ask: { quit.asked = true; return .keepRecording }) { _ in }
-            #expect(reply == .terminateNow)
+            let reply = AppDelegate.terminateReply(for: model, ask: { quit.asked = true; return .keepRecording }) { quit.value = $0 }
+            #expect(reply == .terminateLater)
             #expect(!quit.asked)
+            await waitUntil { quit.value != nil }
+            #expect(quit.value == true)
             #expect(AppDelegate.terminateReply(for: nil, ask: { .discard }) { _ in } == .terminateNow)
         }
 

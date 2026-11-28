@@ -180,33 +180,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A take capturing asks first; a quit then waits until every take is in the library and a dictation take is in History, and a second quit meanwhile is refused.
+    /// A take capturing asks first; a quit then waits until every take is in the library and a dictation take is in History, writes what it still owes the disk, and says yes. A second quit meanwhile is refused.
     static func terminateReply(
         for model: AppModel?,
         ask: @MainActor () -> AppModel.QuitDuringTake,
+        flushDiagnostics: (@Sendable () async -> Void)? = DiagnosticsInstaller.current?.flushForTermination,
         reply: @escaping @MainActor (Bool) -> Void
     ) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
         if model.quitPending { return .terminateCancel }
-        if model.takeInProgress {
-            let choice = ask()
-            guard choice != .keepRecording else { return .terminateCancel }
-            model.quitPending = true
-            Task { @MainActor in
-                async let dictation: Void = model.finishDictationForQuit()
-                let quits = await model.resolveQuitDuringTake(choice)
-                await dictation
-                reply(quits)
-            }
-            return .terminateLater
-        }
+        let choice = model.takeInProgress ? ask() : nil
+        guard choice != .keepRecording else { return .terminateCancel }
         let takeWork = model.hasPendingTakeWork
-        guard takeWork || model.dictationController.hasTakeInFlight else { return .terminateNow }
         model.quitPending = true
         Task { @MainActor in
             async let dictation: Void = model.finishDictationForQuit()
-            if takeWork { await model.finishTakeWorkForQuit() }
+            if let choice {
+                _ = await model.resolveQuitDuringTake(choice)
+            } else if takeWork {
+                await model.finishTakeWorkForQuit()
+            }
             await dictation
+            await model.flushForQuit(flushDiagnostics: flushDiagnostics)
             reply(true)
         }
         return .terminateLater
@@ -278,24 +273,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let diagnostics = DiagnosticsInstaller.current
         diagnostics?.stopPeriodicFlush()
         model?.flushWatchedArrivals()
-        let pending = model?.cancelAndDrainPendingTranscriptSave()
-        let library = model?.library
-        let flushBaselines = model?.watchedFolderBaselineFlush()
+        guard model?.quitFlushed != true else { return }
+        ParolaLog.error(.appLifecycle, "app terminating without the quit's flush, so applicationWillTerminate runs it with the main thread blocked")
+        let flush = QuitFlush(model: model, flushDiagnostics: diagnostics?.flushForTermination)
         let semaphore = DispatchSemaphore(value: 0)
         Task.detached {
-            if let library {
-                if let pending {
-                    try? await library.updateTranscript(
-                        pending.transcript, for: pending.id, favorites: pending.favorites, notes: pending.notes
-                    )
-                }
-                await library.flush()
-            }
-            await flushBaselines?()
-            await diagnostics?.flushForTermination()
+            await flush.run()
             semaphore.signal()
         }
-        _ = semaphore.wait(timeout: .now() + 2)
+        if semaphore.wait(timeout: .now() + 2) == .timedOut { flush.reportUnfinished() }
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {

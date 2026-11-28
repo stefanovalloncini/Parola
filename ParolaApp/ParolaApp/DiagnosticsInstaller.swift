@@ -3,7 +3,7 @@ import ParolaCore
 
 @MainActor
 final class DiagnosticsInstaller {
-    /// Set at launch so the terminate barrier in `AppDelegate` can reach the sink it installed.
+    /// Set at launch so the quit's flush in `AppDelegate` can reach the sink it installed.
     static var current: DiagnosticsInstaller?
 
     static var defaultDirectory: URL { DiagnosticsBootstrap.defaultDirectory }
@@ -17,7 +17,7 @@ final class DiagnosticsInstaller {
         flushInterval: Duration = .seconds(2)
     ) {
         self.directory = directory
-        // `stopPeriodicFlush` runs before the 2s terminate barrier, which the atexit drain backs up.
+        // `stopPeriodicFlush` runs at terminate; the atexit drain writes whatever is logged after the quit's flush.
         self.bootstrap = DiagnosticsBootstrap(
             directory: directory,
             environment: environment,
@@ -48,7 +48,7 @@ final class DiagnosticsInstaller {
         bootstrap.stopPeriodicFlush()
     }
 
-    /// Runs inside the terminate barrier, which blocks the main thread, so it must not hop to it.
+    /// The quit's last flush step; the terminate fallback runs it with the main thread blocked, so it must not hop to it.
     nonisolated func flushForTermination() async {
         await bootstrap.flush()
     }

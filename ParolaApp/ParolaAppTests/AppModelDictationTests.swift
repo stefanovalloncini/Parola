@@ -1072,6 +1072,7 @@ private actor StuckRecorder: DictationRecorder {
 
     private let text: String
     private var gate: CheckedContinuation<Void, Never>?
+    private var released = false
     private(set) var returned = false
 
     init(text: String = "") { self.text = text }
@@ -1079,14 +1080,16 @@ private actor StuckRecorder: DictationRecorder {
     func start() async throws {}
 
     func stopAndTranscribe() async throws -> String {
-        await withCheckedContinuation { gate = $0 }
+        if !released { await withCheckedContinuation { gate = $0 } }
         returned = true
         return text
     }
 
     func stopAndDiscard() async {}
 
+    /// Holds even when it comes before the final reaches the recorder, which a test that sees `.transcribing` can't rule out.
     func release() {
+        released = true
         gate?.resume()
         gate = nil
     }
