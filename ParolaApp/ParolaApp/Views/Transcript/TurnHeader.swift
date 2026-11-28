@@ -91,14 +91,18 @@ struct TurnHeader: View {
                 onRenameLabel(speaker)
             })
         }
-        let canPlay = firstSegmentID != nil
-        items.append(MenuActionItem(
-            id: "play", title: Text("Play from Here"), symbol: "play", isEnabled: { canPlay }, leaf: "Chunk.MenuItem.Play"
-        ) { playFromHere() })
+        if host.playback.player != nil {
+            let canPlay = firstSegmentID != nil
+            items.append(MenuActionItem(
+                id: "play", title: Text("Play from Here"), symbol: "play", isEnabled: { canPlay }, leaf: "Chunk.MenuItem.Play"
+            ) { playFromHere() })
+        }
         let copyText = copyText
-        items.append(MenuActionItem(id: "copy", title: Text("Copy Turn"), symbol: "doc.on.doc", leaf: "Chunk.MenuItem.CopyTurn") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(copyText(), forType: .string)
+        items.append(MenuActionItem(
+            id: "copy", title: heading.label == nil ? Text("Copy Paragraph") : Text("Copy Turn"), symbol: "doc.on.doc",
+            leaf: "Chunk.MenuItem.CopyTurn"
+        ) {
+            TranscriptPasteboard.write(copyText())
         })
         return items
     }

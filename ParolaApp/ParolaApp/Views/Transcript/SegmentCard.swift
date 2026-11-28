@@ -560,7 +560,10 @@ struct SegmentCard: View {
         ) { readFromHere() })
         let edit = [
             MenuActionItem(id: "edit", title: Text("Edit Segment"), symbol: "pencil", leaf: "Card.MenuItem.Edit") { beginEditing() },
-            MenuActionItem(id: "note", title: Text("Add Note…"), symbol: "note.text", isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Note") {
+            MenuActionItem(
+                id: "note", title: note?.isEmpty == false ? Text("Edit Note…") : Text("Add Note…"), symbol: "note.text",
+                isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Note"
+            ) {
                 model.beginEditingNote(for: segment)
             },
             MenuActionItem(

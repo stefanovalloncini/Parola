@@ -77,7 +77,6 @@ struct TranscriptTitleTests {
             #expect(heading?.label?.contains("38 min") == true)
             #expect(heading?.label?.contains(english) == true, "no language in \(heading?.label ?? "nothing")")
             #expect(heading?.role == "AXHeading")
-            #expect(heading?.actions.contains("Rename…") == true)
 
             let scrolls = HostedAccessibility.elements(in: hosted.host).filter { $0.role == NSAccessibility.Role.scrollArea.rawValue }
             let holder = scrolls.first { scroll in
@@ -133,6 +132,20 @@ struct TranscriptTitleTests {
             let before = model.renameRequests
             try renameFromTheHeading(in: hosted.host)
             #expect(model.renameRequests == before &+ 1)
+        }
+    }
+
+    @Test("VoiceOver's Rename… on the heading is there only while the menu's Rename… is enabled")
+    func headingRenameFollowsTheMenu() async {
+        await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            #expect(!model.canRenameOpenTranscript)
+            let hosted = HostedWindow(TranscriptTitleHeading().environment(model), width: 600, height: 200)
+            defer { hosted.close() }
+            #expect(headingElement(in: hosted.host)?.actions.contains("Rename…") == false)
+            model.selectedEntryID = "entry"
+            let offered = await waitUntil { headingElement(in: hosted.host)?.actions.contains("Rename…") == true }
+            #expect(offered)
         }
     }
 

@@ -76,19 +76,28 @@ struct TranscriptTitleHeading: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Layout.transcriptTop)
         .padding(.bottom, gapBelow)
-        .contextMenu {
-            Button("Rename…") { model.renameRequests &+= 1 }
-                .disabled(!model.canRenameOpenTranscript)
-        }
+        .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
         .accessibilityElement(children: editing ? .contain : .combine)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityAction(named: "Rename…") { model.renameRequests &+= 1 }
-        .accessibilityActions {
-            if filedBadge != nil {
-                Button("Move to Folder…") { folderMoveOpen = true }
-            }
-        }
+        .menuAccessibility([menuItems])
         .axLeaf("Transcript.Heading.Title")
+    }
+
+    /// The right-click menu, which VoiceOver lists as the heading's actions too; Move to Folder… opens the folder chip's list.
+    private var menuItems: [MenuActionItem] {
+        let model = model
+        var items = [
+            MenuActionItem(
+                id: "rename", title: Text("Rename…"), symbol: "pencil", isEnabled: { model.canRenameOpenTranscript },
+                leaf: "Transcript.Heading.MenuItem.Rename"
+            ) { model.renameRequests &+= 1 },
+        ]
+        if filedBadge != nil {
+            items.append(MenuActionItem(
+                id: "move", title: Text("Move to Folder…"), symbol: "folder", leaf: "Transcript.Heading.MenuItem.Move"
+            ) { folderMoveOpen = true })
+        }
+        return items
     }
 
     @ViewBuilder
