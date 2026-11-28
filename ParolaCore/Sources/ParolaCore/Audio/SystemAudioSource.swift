@@ -79,6 +79,8 @@ public actor SystemAudioSource: LiveAudioSource {
         }
         guard !stopping else {
             await opened.stop()
+            await handler.drain()
+            handler.writer.close()
             throw CancellationError()
         }
         self.stream = opened

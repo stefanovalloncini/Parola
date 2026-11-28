@@ -1,4 +1,5 @@
 #if os(macOS)
+import AVFoundation
 import Foundation
 import Testing
 import os
@@ -128,6 +129,31 @@ struct SystemAudioSourceTests {
         _ = try await second.value("the second start to finish")
         #expect(starts.value.opens == 1)
         await source.cancel()
+    }
+
+    @Test("a stop that lands while the stream is still opening closes the writer the start made")
+    func stopDuringStartClosesTheWriter() async throws {
+        let heard = Awaitable(0)
+        let gate = UninterruptibleGate()
+        let opened = OSAllocatedUnfairLock<SampleHandler?>(initialState: nil)
+        let source = SystemAudioSource(samples: { samples in heard.update { $0 += samples.count } }, openStream: { handler in
+            opened.withLock { $0 = handler }
+            await gate.wait()
+            return CountingStream(stops: Awaitable(0))
+        })
+        let starting = GuardedTask { try await source.start() }
+        await gate.arrivals.wait(atLeast: 1, "the start to open its stream")
+
+        await source.cancel()
+        gate.open()
+        await #expect(throws: CancellationError.self) { try await starting.value("the start to end") }
+
+        let handler = try #require(opened.withLock { $0 })
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160))
+        buffer.frameLength = 160
+        handler.writer.write(buffer)
+        #expect(heard.value == 0, "a buffer that reaches the writer after the start gave up must find it closed")
     }
 }
 

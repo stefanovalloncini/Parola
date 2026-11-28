@@ -171,6 +171,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             }
             guard Self.startDevice(parts) else {
                 Self.tearDown(parts, queue: queue)
+                parts.handler.writer.close()
                 throw ParolaError.captureUnavailable(FixedFailureText.appAudioDidNotStart)
             }
             return parts
@@ -185,6 +186,8 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         }
         guard !cancelled else {
             Self.tearDown(parts, queue: callbackQueue)
+            await callbackQueue.drain()
+            parts.handler.writer.close()
             removeDiscardedFile()
             throw CancellationError()
         }
