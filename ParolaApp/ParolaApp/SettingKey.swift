@@ -140,7 +140,6 @@ enum SettingKey: String, CaseIterable, Sendable {
 
     // MARK: - Automation and Updates
     case automationBridgeEnabled
-    case sparkleChannel
     case sparkleAutomatic
 
     // MARK: - No pane
@@ -395,7 +394,6 @@ extension SettingKey {
         case .userPrivacyMode: .bool(false, .pane(.aiServices))
 
         case .automationBridgeEnabled: .bool(Self.bridgeEnabledByDefault, .pane(.automation))
-        case .sparkleChannel: .string(SparkleChannel.stable.rawValue, .pane(.updates))
         case .sparkleAutomatic: .bool(true, .pane(.updates))
 
         case .burnFontSize: .string(BurnFontSize.medium.rawValue, .noPane)

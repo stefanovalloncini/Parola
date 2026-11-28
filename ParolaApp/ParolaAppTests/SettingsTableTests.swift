@@ -57,7 +57,7 @@ struct SettingsTableTests {
         "destinations",
         "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode",
         "automationBridgeEnabled",
-        "sparkleChannel", "sparkleAutomatic",
+        "sparkleAutomatic",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
@@ -132,7 +132,7 @@ struct SettingsTableTests {
         .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
         .prompts: [],
         .automation: ["automationBridgeEnabled"],
-        .updates: ["sparkleChannel", "sparkleAutomatic"],
+        .updates: ["sparkleAutomatic"],
         .advanced: [],
     ]
 
@@ -202,8 +202,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 138)
-        #expect(expected.count == 129)
+        #expect(Self.tableKeys.count == 137)
+        #expect(expected.count == 128)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -298,7 +298,6 @@ struct SettingsTableTests {
             "autoExportRecording": .bool(false),
             "autoExportSummary": .bool(false),
             "parola.userPrivacyMode": .bool(false),
-            "sparkleChannel": .string("stable"),
             "sparkleAutomatic": .bool(true),
             "burnFontSize": .string("medium"),
             "burnTextColor": .string("white"),

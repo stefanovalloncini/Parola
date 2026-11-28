@@ -6555,17 +6555,6 @@
         }
       }
     },
-    "Channel": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canale"
-          }
-        }
-      }
-    },
     "Chapter Options": {
       "extractionState": "manual",
       "localizations": {
@@ -8051,17 +8040,6 @@
         }
       }
     },
-    "Daily builds": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Build giornaliere"
-          }
-        }
-      }
-    },
     "Dark": {
       "localizations": {
         "it": {
@@ -9377,17 +9355,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ogni pannello delle Impostazioni torna ai valori predefiniti. Vengono eliminati anche le cartelle monitorate, le regole, gli snippet, i preset di esportazione, le destinazioni di Invia a, le impostazioni di dettatura per app e i servizi AI con le loro chiavi API. Le voci della libreria, i modelli, i prompt personalizzati e l'accettazione della licenza di Supertonic restano."
-          }
-        }
-      }
-    },
-    "Every main-branch build. Expect bugs.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ogni build dal main. Aspettati bug."
           }
         }
       }
@@ -16245,17 +16212,6 @@
         }
       }
     },
-    "Production releases only. Recommended.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo release di produzione. Consigliato."
-          }
-        }
-      }
-    },
     "Progress": {
       "extractionState": "manual",
       "localizations": {
@@ -17035,17 +16991,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le build Release tengono il bridge spento per default, così i binari notarizzati non aprono un listener locale senza consenso. Attivalo per pilotare Parola da Claude Code / Codex / un client MCP custom."
-          }
-        }
-      }
-    },
-    "Release candidates": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Release candidate"
           }
         }
       }
@@ -19663,28 +19608,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Righe di foglio di calcolo: inizio, fine, speaker, testo."
-          }
-        }
-      }
-    },
-    "Stable": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stabile"
-          }
-        }
-      }
-    },
-    "Stable plus release candidates ahead of each ship.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stabili più release candidate prima di ogni uscita."
           }
         }
       }

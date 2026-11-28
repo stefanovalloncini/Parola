@@ -106,10 +106,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
@@ -162,9 +162,9 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string></string>
+	<string>https://github.com/stefanovalloncini/Parola/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string></string>
+	<string>p/i0mWAGVCjGm+oJTSWjZXE1Rep8qTsJHEd1k30OlBU=</string>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
 	<key>UTExportedTypeDeclarations</key>

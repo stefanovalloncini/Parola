@@ -2,7 +2,7 @@
 
 Cutting a release is two scripts and a push. Version numbering lives in [docs/versioning.md](docs/versioning.md).
 
-Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`), `AppDelegate.swift` starts the updater on launch, and `SparkleUpdater.swift` handles channel selection. `SUFeedURL` and `SUPublicEDKey` ship empty in source — they need values before the first auto-update release, otherwise `SparkleUpdater.start()` returns early.
+Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SUPublicEDKey`, `SUEnableAutomaticChecks`), and `AppDelegate.swift` starts the updater on launch. Both keys are set; if either is empty, `SparkleUpdater.start()` returns early and the Updates pane links to the Releases page instead.
 
 ## One-time setup
 

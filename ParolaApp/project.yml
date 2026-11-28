@@ -74,8 +74,8 @@ targets:
         NSSpeechRecognitionUsageDescription: Parola uses Apple Speech to transcribe audio locally when you pick the Apple Speech engine.
         NSScreenCaptureUsageDescription: Parola reads the frontmost window so the dictation cleanup AI has more context about what you're working on. You can disable this in Settings.
         SUEnableAutomaticChecks: YES
-        SUFeedURL: ""
-        SUPublicEDKey: ""
+        SUFeedURL: "https://github.com/stefanovalloncini/Parola/releases/latest/download/appcast.xml"
+        SUPublicEDKey: "p/i0mWAGVCjGm+oJTSWjZXE1Rep8qTsJHEd1k30OlBU="
         SUScheduledCheckInterval: 86400
         CFBundleDocumentTypes:
           - CFBundleTypeName: Audio

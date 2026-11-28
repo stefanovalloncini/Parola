@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSUpdateDynamicServices()
         if CommandLine.arguments.contains("--headless") {
             for window in NSApp.windows { window.orderOut(nil) }
-        } else {
+        } else if model?.activeSideEffects.contains(.sparkle) == true {
             SparkleUpdater.shared.start()
         }
         if let model { Task { @MainActor in MoveToApplications.offerIfWanted(model: model) } }

@@ -1597,7 +1597,6 @@ final class AppModel {
         self.themeIsCustom = defaults.bool(.themeIsCustom)
         self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)
         self.automationBridgeEnabled = defaults.bool(.automationBridgeEnabled)
-        self.sparkleChannelRaw = defaults.string(.sparkleChannel)
         self.sparkleAutomatic = defaults.bool(.sparkleAutomatic)
         self.liveCaptionsTranslateTarget = CaptionTranslateTarget.migrated(from: defaults)
         self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
@@ -1641,7 +1640,6 @@ final class AppModel {
             reapplyDictationAfterReload()
         }
         if activeSideEffects.contains(.sparkle) {
-            applySparkleChannelChange()
             SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic
         }
         if activeSideEffects.contains(.liveCaptionsTranslateRestore) {
@@ -2665,20 +2663,8 @@ final class AppModel {
 
     // MARK: - Sparkle
 
-    var sparkleChannelRaw: String = SettingKey.sparkleChannel.defaultString {
-        didSet { if !isReloadingSettings { applySparkleChannelChange() }; defaults.set(sparkleChannelRaw, for: .sparkleChannel) }
-    }
-
     var sparkleAutomatic: Bool = SettingKey.sparkleAutomatic.defaultBool {
         didSet { if !isReloadingSettings { SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic }; defaults.set(sparkleAutomatic, for: .sparkleAutomatic) }
-    }
-
-    var sparkleChannel: SparkleChannel {
-        SparkleChannel(rawValue: sparkleChannelRaw) ?? .stable
-    }
-
-    private func applySparkleChannelChange() {
-        SparkleUpdater.shared.channel = sparkleChannel
     }
 
     // MARK: - Live captions source
@@ -3017,7 +3003,6 @@ final class AppModel {
             dictationPermissions.beginWatchingForGrant()
         }
         if sideEffects.contains(.sparkle) {
-            SparkleUpdater.shared.channel = sparkleChannel
             SparkleUpdater.shared.automaticallyChecks = sparkleAutomatic
         }
         if sideEffects.contains(.liveCaptionsTranslateRestore) {

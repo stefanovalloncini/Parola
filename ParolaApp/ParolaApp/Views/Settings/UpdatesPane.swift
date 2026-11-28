@@ -15,17 +15,6 @@ struct UpdatesPane: View {
                         Toggle("", isOn: $model.sparkleAutomatic).labelsHidden()
                             .axLeaf("Updates.Toggle.Automatic")
                     }
-                    SettingRow("Channel", description: model.sparkleChannel.description) {
-                        Picker("", selection: $model.sparkleChannelRaw) {
-                            ForEach(SparkleChannel.allCases) { c in
-                                Text(c.displayName).tag(c.rawValue)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(width: 200, alignment: .trailing)
-                        .axLeaf("Updates.Picker.Channel")
-                    }
                     SettingRow("Check now",
                                description: "Looks for a new version straight away.") {
                         Button("Check for Updates…") {
