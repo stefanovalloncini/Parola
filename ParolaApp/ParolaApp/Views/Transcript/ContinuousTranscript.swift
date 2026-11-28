@@ -249,7 +249,7 @@ struct ContinuousChunks: View {
                     HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
                         chunkText(text, chunk: chunk, probe: probeOriginal ? chunk.id : nil)
                             .frame(width: pairColumn, alignment: .leading)
-                        chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil)
+                        chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil, translated: true)
                             .frame(width: pairColumn, alignment: .leading)
                     }
                     .overlay { PairDivider() }
@@ -257,7 +257,7 @@ struct ContinuousChunks: View {
                     VStack(alignment: .leading, spacing: DS.Spacing.snug) {
                         chunkText(text, chunk: chunk, probe: probeOriginal ? chunk.id : nil)
                         if let translation = chunk.translation {
-                            chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil)
+                            chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil, translated: true)
                                 .padding(.leading, DS.Spacing.regular)
                                 .overlay(alignment: .leading) {
                                     Rectangle().fill(DS.Palette.divider).frame(width: 2)
@@ -278,12 +278,12 @@ struct ContinuousChunks: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
-    private func chunkText(_ text: AttributedString, chunk: Chunk, probe: Int? = nil) -> some View {
+    private func chunkText(_ text: AttributedString, chunk: Chunk, probe: Int? = nil, translated: Bool = false) -> some View {
         TranscriptTextView(
             text: text,
             leaf: "Chunk.Text",
             handlers: TranscriptTextHandlers(
-                menu: { context in paragraphMenu(chunk, context).groups },
+                menu: { context in paragraphMenu(chunk, context, translated: translated).groups },
                 onClick: { url, _ in
                     guard let id = Self.seekSegmentID(url) else { return }
                     host.playback.chooseSegment(id: id)
@@ -306,13 +306,17 @@ struct ContinuousChunks: View {
         return label + "\n" + body
     }
 
-    /// The whole turn a chunk belongs to, the chunks the caps split off it included.
-    static func turnText(at index: Int, in chunks: [Chunk]) -> String {
+    /// The whole turn a chunk belongs to, the chunks the caps split off it included, as spoken or as translated.
+    static func turnText(at index: Int, in chunks: [Chunk], translated: Bool = false) -> String {
         guard chunks.indices.contains(index) else { return "" }
         let start = chunks[...index].lastIndex { $0.heading != nil } ?? 0
         let end = chunks[(index + 1)...].firstIndex { $0.heading != nil } ?? chunks.endIndex
-        let rest = chunks[(start + 1)..<max(end, start + 1)].map { String($0.text.characters) }
-        return ([turnText(chunks[start])] + rest).joined(separator: "\n\n")
+        let turn = chunks[start..<max(end, start + 1)]
+        guard translated else {
+            return ([turnText(chunks[start])] + turn.dropFirst().map { String($0.text.characters) }).joined(separator: "\n\n")
+        }
+        let body = turn.compactMap { $0.translation.map { String($0.characters) } }.joined(separator: "\n\n")
+        return chunks[start].heading?.label.map { $0 + "\n" + body } ?? body
     }
 
     nonisolated static func seekSegmentID(_ url: URL?) -> TranscriptSegment.ID? {
@@ -320,12 +324,12 @@ struct ContinuousChunks: View {
         return url.host.flatMap(Int.init)
     }
 
-    private func paragraphMenu(_ chunk: Chunk, _ context: TranscriptTextMenuContext) -> ParagraphMenu {
+    private func paragraphMenu(_ chunk: Chunk, _ context: TranscriptTextMenuContext, translated: Bool) -> ParagraphMenu {
         let id = Self.seekSegmentID(context.link) ?? chunk.firstSegmentID
         return ParagraphMenu(
             segment: id.flatMap { id in host.transcript?.segments.first { $0.id == id } },
             context: context,
-            turnText: Self.turnText(at: chunk.id, in: chunks),
+            turnText: Self.turnText(at: chunk.id, in: chunks, translated: translated),
             isOneVoice: host.speakers.count < 2,
             host: host,
             model: model
@@ -741,6 +745,7 @@ struct ContinuousChunks: View {
                 let startsTranslatedLine = translated.characters.isEmpty || translated.characters.last == "\n"
                 var translatedPiece = AttributedString(startsTranslatedLine ? translation : " " + translation)
                 translatedPiece.foregroundColor = translationColor
+                translatedPiece.link = piece.link
                 let translatedStart = translated.characters.count
                 translationRuns[seg.id] = SegmentRun(
                     offsets: translatedStart..<translatedStart + translatedPiece.characters.count,

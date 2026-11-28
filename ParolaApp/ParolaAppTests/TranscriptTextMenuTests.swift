@@ -135,6 +135,27 @@ struct TranscriptTextMenuTests {
         #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3.\n\nLine 4.")
     }
 
+    @Test("the translation's Copy takes the translated turn, and each translated sentence names its own segment")
+    func translationActsOnItself() {
+        let segments = (0..<4).map { index in
+            TranscriptSegment(id: index, start: Double(index), end: Double(index) + 0.9, text: "Riga \(index).", speaker: index < 3 ? "A" : "B")
+        }
+        let translations = Dictionary(uniqueKeysWithValues: (0..<4).map { ($0, "Line \($0).") })
+        let split = ContinuousChunks.build(
+            segments: segments, useSpeakerColor: true, primaryText: .primary, favoriteColor: .yellow, favorites: [],
+            translations: translations, translationColor: .secondary, softCap: 1, hardCap: 1
+        )
+        #expect(ContinuousChunks.turnText(at: 1, in: split, translated: true) == "A\nLine 0.\n\nLine 1.\n\nLine 2.")
+        #expect(ContinuousChunks.turnText(at: 1, in: split) == "A\nRiga 0.\n\nRiga 1.\n\nRiga 2.")
+
+        let whole = ContinuousChunks.build(
+            segments: segments, useSpeakerColor: true, primaryText: .primary, favoriteColor: .yellow, favorites: [],
+            translations: translations, translationColor: .secondary
+        )
+        let links = whole[0].translation?.runs.compactMap(\.link).map(\.absoluteString)
+        #expect(links == ["parola-seek://0", "parola-seek://1", "parola-seek://2"])
+    }
+
     @Test("a selection stays only while the words do: a star put in front of it collapses it, a new size keeps it")
     func selectionFollowsTheWords() {
         let segments = [
