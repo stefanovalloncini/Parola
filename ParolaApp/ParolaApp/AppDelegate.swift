@@ -265,6 +265,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    enum TerminateFlush: Equatable {
+        case none, diagnosticsOnly, owed
+    }
+
+    /// What the teardown still has to write: nothing once the quit's flush began and no edit, star or note came after it; with no model, the diagnostics log alone.
+    static func terminateFlush(for model: AppModel?) -> TerminateFlush {
+        guard let model else { return .diagnosticsOnly }
+        return model.quitFlushed && !model.hasTranscriptWriteOutstanding ? .none : .owed
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         ParolaLog.info(.appLifecycle, "app terminating in phase \(model?.phase)")
         model?.meetingNotifier?.withdraw()
@@ -273,8 +283,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let diagnostics = DiagnosticsInstaller.current
         diagnostics?.stopPeriodicFlush()
         model?.flushWatchedArrivals()
-        guard model?.quitFlushed != true else { return }
-        ParolaLog.error(.appLifecycle, "app terminating without the quit's flush, so applicationWillTerminate runs it with the main thread blocked")
+        let owed = Self.terminateFlush(for: model)
+        guard owed != .none else { return }
+        if owed == .owed {
+            ParolaLog.error(
+                .appLifecycle,
+                "app terminating with writes the quit's flush did not make, so applicationWillTerminate makes them with the main thread blocked"
+            )
+        }
         let flush = QuitFlush(model: model, flushDiagnostics: diagnostics?.flushForTermination)
         let semaphore = DispatchSemaphore(value: 0)
         Task.detached {

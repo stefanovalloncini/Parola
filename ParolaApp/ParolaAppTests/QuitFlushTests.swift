@@ -42,9 +42,8 @@ struct QuitFlushTests {
         ))
     }
 
-    @Test("a transcript edit still waiting for its save is on disk when the quit says yes")
-    func pendingEditLandsBeforeTheReply() async throws {
-        let model = makeModel(clock: TestClock())
+    /// A one-segment entry, open in the model.
+    private func openedEntry(in model: AppModel) async throws -> LibraryEntry {
         let seeded = try await LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil).add(
             transcript: Transcript(
                 segments: [TranscriptSegment(id: 0, start: 0, end: 2, text: "said once")],
@@ -57,6 +56,13 @@ struct QuitFlushTests {
         await model.library.dropCaches()
         model.loadEntry(seeded.id)
         #expect(await waitUntil { model.selectedEntryID == seeded.id && model.transcript != nil })
+        return seeded
+    }
+
+    @Test("a transcript edit still waiting for its save is on disk when the quit says yes, and the teardown owes nothing")
+    func pendingEditLandsBeforeTheReply() async throws {
+        let model = makeModel(clock: TestClock())
+        let seeded = try await openedEntry(in: model)
         model.editSegment(id: 0, newText: "edited just before quitting")
         let quit = QuitAnswer()
 
@@ -67,6 +73,32 @@ struct QuitFlushTests {
         #expect(quit.value == true)
         let stored = try ParolaDocument.read(at: seeded.bundleURL).transcript
         #expect(stored.segments.map(\.text) == ["edited just before quitting"])
+        #expect(AppDelegate.terminateFlush(for: model) == .none)
+    }
+
+    @Test("an edit made while the quit's flush runs is left for the teardown to write")
+    func editDuringTheFlushIsOwedAtTerminate() async throws {
+        let model = makeModel(clock: TestClock())
+        _ = try await openedEntry(in: model)
+        let stuck = StuckStep()
+        let quit = QuitAnswer()
+
+        let reply = AppDelegate.terminateReply(
+            for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }
+        ) { quit.value = $0 }
+        try #require(reply == .terminateLater)
+        #expect(await waitUntil { await stuck.arrivals == 1 })
+        model.editSegment(id: 0, newText: "typed while the quit flushed")
+        await stuck.open()
+
+        #expect(await waitUntil { quit.value != nil })
+        #expect(quit.value == true)
+        #expect(AppDelegate.terminateFlush(for: model) == .owed)
+    }
+
+    @Test("with no model the teardown writes the diagnostics log alone, and nothing reads as missed")
+    func noModelOwesOnlyTheDiagnostics() {
+        #expect(AppDelegate.terminateFlush(for: nil) == .diagnosticsOnly)
     }
 
     @Test("a quit asked for while the last one is still writing is turned down")

@@ -499,8 +499,10 @@ extension AppModel {
             guard model.selectedEntryID == entryID else { return }
             model.applySegmentNote(previous, replacing: note, segmentID: segmentID, actionName: actionName)
         }
+        segmentMarkWritesInFlight += 1
         Task { [weak self] in
             guard let self else { return }
+            defer { segmentMarkWritesInFlight -= 1 }
             do {
                 try await library.setSegmentNote(note, segmentID: segmentID, for: entryID)
             } catch {
@@ -550,8 +552,10 @@ extension AppModel {
             guard model.selectedEntryID == entryID else { return }
             model.applySegmentFavorite(!isFavorite, segmentID: id, entryID: entryID)
         }
+        segmentMarkWritesInFlight += 1
         Task { [weak self] in
             guard let self else { return }
+            defer { segmentMarkWritesInFlight -= 1 }
             do {
                 try await setSegmentFavorite(id, isFavorite: isFavorite)
             } catch {

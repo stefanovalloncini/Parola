@@ -453,7 +453,7 @@ final class AppModel {
     @ObservationIgnored var dictationQuitLimit: Duration = .seconds(8)
     /// How long a quit waits, on the model's clock, for its last writes once the takes are done.
     @ObservationIgnored var quitFlushLimit: Duration = .seconds(2)
-    /// Set once a quit's last writes have run, so the app delegate's teardown doesn't run them again with the main thread blocked.
+    /// Set when a quit's last writes begin; the app delegate's teardown writes again only for an edit, star or note that came after.
     @ObservationIgnored private(set) var quitFlushed = false
     @ObservationIgnored private var takeCounter = 0
     /// The take that owns the capture, the clock and the checkpoint; work an older take left running checks it first.
@@ -2308,6 +2308,10 @@ final class AppModel {
     /// False until the first scan lands, so the empty list before it never reads as an empty library.
     var libraryLoaded = false
     @ObservationIgnored var pendingTranscriptSaveTask: Task<Void, Never>?
+    /// Star and note writes asked for and not yet returned.
+    @ObservationIgnored var segmentMarkWritesInFlight = 0
+    /// An edit, star or note still on its way to the library, which a quit's flush that began earlier didn't carry.
+    var hasTranscriptWriteOutstanding: Bool { pendingTranscriptSaveTask != nil || segmentMarkWritesInFlight > 0 }
     @ObservationIgnored var transcriptCloseTask: Task<Void, Never>?
     @ObservationIgnored var pendingTranscriptSaveGeneration: Int = 0
     @ObservationIgnored private var pendingSaveTextChanged = false
