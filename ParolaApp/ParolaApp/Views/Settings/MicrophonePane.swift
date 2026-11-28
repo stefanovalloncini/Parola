@@ -160,6 +160,7 @@ struct MicrophonePane: View {
                 let meter = try await controller.start()
                 if preview === controller { previewMeter = meter }
             } catch {
+                guard preview === controller else { return }
                 startError = FailureText.message(for: error)
                 startErrorMayBeStale = (error as? MicrophoneUnavailable).map {
                     RecordingSession.Permission.mayBeStale(.microphone, coreText: $0.problem.text)
@@ -217,25 +218,25 @@ struct MicrophoneAccessRow: View {
 }
 
 @MainActor
-private final class MicPreviewController {
-    let source: MicAudioSource
-    private var started = false
+final class MicPreviewController {
+    let source: any LiveAudioSource
 
-    init(deviceUID: String?) {
-        self.source = MicAudioSource(deviceUID: deviceUID, filePrefix: RecordingScratch.previewPrefix)
+    convenience init(deviceUID: String?) {
+        self.init(source: MicAudioSource(deviceUID: deviceUID, filePrefix: RecordingScratch.previewPrefix))
+    }
+
+    init(source: any LiveAudioSource) {
+        self.source = source
     }
 
     func start() async throws -> LevelMeter {
         try await source.start()
-        started = true
         return source.levelMeter
     }
 
+    /// Reaches a start still opening too: the source closes what that start opens.
     func stop() async {
-        if started {
-            await source.cancel()
-            started = false
-        }
+        await source.cancel()
     }
 }
 
