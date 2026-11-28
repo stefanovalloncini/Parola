@@ -209,6 +209,28 @@ struct TranscriptTextMenuTests {
         }
     }
 
+    @Test("a card's text with a selection offers Copy and Look Up first, then the card's own items; without one, the card's items")
+    func cardTextMenuWithAndWithoutSelection() throws {
+        let model = EntryWindowTestSupport.makeModel("text-menu-card")
+        let segment = TranscriptSegment(id: 0, start: 0, end: 2, text: "alpha beta gamma")
+        let hosted = HostedWindow(Self.card(segment, playback: TranscriptPlayback()).environment(model), width: 600, height: 240)
+        defer { hosted.close() }
+        let text = try #require(Self.textViews(in: hosted.host).first)
+        let cardItems = [
+            "Read Aloud from Here", "Edit Segment", "Add Note…", "Favorite", "Copy Segment", "Copy Link to This Segment",
+            "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below", "Assign This Segment to", "Delete Segment",
+        ]
+        let plain = try #require(text.menu(for: Self.rightClick(on: text, at: 2)))
+        #expect(Self.titles(of: plain) == cardItems)
+
+        text.setSelectedRange((text.string as NSString).range(of: "beta"))
+        let selected = try #require(text.menu(for: Self.rightClick(on: text, at: 7)))
+        #expect(Self.titles(of: selected) == ["Copy", "Look Up “beta”"] + cardItems)
+        #expect(!selected.allowsContextMenuPlugIns)
+        #expect(!selected.automaticallyInsertsWritingToolsItems)
+        #expect(text.selectedText == "beta")
+    }
+
     @Test("the current card's text under karaoke offers what the card is now, not what it was", arguments: [true, false])
     func karaokeTextMenuFollowsTheCard(timedWords: Bool) async throws {
         let model = EntryWindowTestSupport.makeModel("text-menu-karaoke-\(timedWords)")
