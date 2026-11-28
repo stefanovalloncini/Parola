@@ -99,13 +99,18 @@ struct ContentSheetsModifier: ViewModifier {
         return String(localized: "Transcribe again with \(ask.choiceLabel)?")
     }
 
+    nonisolated static func fromTracksNote(bundle: Bundle = .main) -> String {
+        String(localized: "It was made from one file per speaker, so this run uses the mixed audio and works out the speakers from scratch.", bundle: bundle)
+    }
+
     static func retranscribeMessage(for ask: RetranscribeAsk) -> String {
-        let replaced = String(
+        var message = String(
             localized: "The transcript will be replaced. Its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments will be removed. If Generate an AI title and summary is on, a new AI title is written."
         )
-        guard let substitute = ask.substituteModelLabel else { return replaced }
+        if ask.fromTracks { message += "\n\n" + fromTracksNote() }
+        guard let substitute = ask.substituteModelLabel else { return message }
         let fallback = String(localized: "This transcript's own model isn't available, so Parola will run \(substitute).")
-        return replaced + "\n\n" + fallback
+        return message + "\n\n" + fallback
     }
 
     // Every answer is a button of its own; a prompt closed without one stays on offer and deletes nothing. It waits out a take.

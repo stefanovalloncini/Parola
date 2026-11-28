@@ -74,6 +74,9 @@ struct LibrarySelectionAlerts: ViewModifier {
             : String(
                 localized: "They run one after the other in Activity, with \(ask.modelLabel) and your current Settings. Each transcript is replaced, and its summary, chapters, action items, favorites, notes, translation, chat and speaker assignments are removed."
             )
+        if ask.fromTracks {
+            message += "\n\n" + String(localized: "Any made from one file per speaker runs on the mixed audio, with the speakers worked out from scratch.")
+        }
         if ask.skipped > 0 {
             message += "\n\n" + String(localized: "\(ask.skipped) skipped for having no audio")
         }

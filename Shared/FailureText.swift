@@ -48,7 +48,7 @@ enum FailureText {
         case let error as ConversationTrackFailure:
             let cause = message(for: error.underlying, bundle: bundle)
             return String(
-                localized: "\(error.track.speaker)'s track (\(error.track.url.lastPathComponent)) couldn't be transcribed. \(cause)",
+                localized: "Parola couldn't read \(error.track.speaker)'s track (\(error.track.url.lastPathComponent)). \(cause)",
                 bundle: bundle
             )
         default:

@@ -16,6 +16,8 @@ struct RetranscribeAsk: Equatable, Sendable {
     let choiceLabel: String
     /// Set when the run has to fall back off the entry's own model, so the alert can name it.
     let substituteModelLabel: String?
+    /// The entry was made from one file per speaker, and the run will read their mix.
+    var fromTracks = false
 }
 
 struct TranscribeAgainLanguagePick: Equatable, Sendable {
@@ -153,7 +155,8 @@ extension AppModel {
             modelName: runs,
             language: transcriptLanguageCode,
             choiceLabel: Self.modelLabel(runs),
-            substituteModelLabel: substituteModelLabel(for: runs)
+            substituteModelLabel: substituteModelLabel(for: runs),
+            fromTracks: selectedEntryIsConversation
         )
     }
 
@@ -164,7 +167,8 @@ extension AppModel {
             modelName: modelName,
             language: transcriptLanguageCode,
             choiceLabel: label,
-            substituteModelLabel: nil
+            substituteModelLabel: nil,
+            fromTracks: selectedEntryIsConversation
         )
     }
 
@@ -175,8 +179,14 @@ extension AppModel {
             modelName: runs,
             language: code,
             choiceLabel: label,
-            substituteModelLabel: substituteModelLabel(for: runs)
+            substituteModelLabel: substituteModelLabel(for: runs),
+            fromTracks: selectedEntryIsConversation
         )
+    }
+
+    /// The open entry was made from one file per speaker, so a run reads their mix.
+    var selectedEntryIsConversation: Bool {
+        selectedEntryID.flatMap { libraryEntry(id: $0) }?.manifest.conversationSpeakers != nil
     }
 
     /// What a rerun's pane calls its run: the entry, where the audio file in its bundle is named "audio.wav".

@@ -63,6 +63,8 @@ struct RunLanding {
     var expecting: EntryEdits?
     /// The file the batch's sidecars are named and placed after, when that isn't the audio itself.
     var sidecarsBeside: URL?
+    /// A conversation's speakers, kept in the entry's manifest.
+    var conversationSpeakers: [String]?
 
     var policy: LandingPolicy { kind.policy }
 
@@ -72,10 +74,11 @@ struct RunLanding {
             kind: .batchJob, transcript: transcript, audioSource: job.url,
             sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id
         )
-        if let first = job.tracks?.first {
-            landing.title = job.displayName
+        if let tracks = job.tracks, let first = tracks.first {
+            landing.title = ConversationTracks.title(for: tracks.map(\.url))
             landing.consumesAudio = true
             landing.sidecarsBeside = first.url.deletingLastPathComponent().appendingPathComponent(job.url.lastPathComponent)
+            landing.conversationSpeakers = tracks.map(\.speaker)
         }
         return landing
     }
@@ -315,7 +318,8 @@ extension AppModel {
                     consumesAudio: landing.consumesAudio,
                     takeMarkers: landing.takeMarkers,
                     sourceAppBundleID: landing.sourceAppBundleID,
-                    folderID: folderID
+                    folderID: folderID,
+                    conversationSpeakers: landing.conversationSpeakers
                 )
                 self?.place(entry, landing, navigation: navigation)
                 return entry

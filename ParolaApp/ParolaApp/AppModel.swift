@@ -970,7 +970,9 @@ final class AppModel {
             if oldValue != nil, batchTask == nil { foregroundLetGo() }
         }
     }
-    @ObservationIgnored var lastSavedBatchQueueURLs: [URL]?
+    @ObservationIgnored var lastSavedBatchQueue: [SavedQueueJob]?
+    /// The model the running job reads, which a conversation picks for itself, for the download notice.
+    @ObservationIgnored var batchRunModel: String?
 
     var exportPresets: [ExportPreset] = ExportPreset.builtIns { didSet { saveExportPresets() } }
     var batchExportPresetIDs: [UUID] = [] { didSet { writeJSON(batchExportPresetIDs, for: .batchExportPresets) } }
@@ -3001,6 +3003,7 @@ final class AppModel {
         loadPendingRecovery()
         sweepInflightRecordings()
         Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
+        sweepConversationScratch()
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }

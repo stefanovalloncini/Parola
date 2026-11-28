@@ -87,14 +87,11 @@ struct QueueView: View {
 
     /// Cached once per queue change and read off the main thread: statting every file inside the sort would hit the disk on every progress tick.
     private func refreshFileSizes() async {
-        let urls = Set(model.batchBuckets.allRows.map(\.url))
-        guard sortOption == .largestFirst, urls != Set(fileSizes.keys) else { return }
+        let files = Dictionary(model.batchBuckets.allRows.map { ($0.url, $0.tracks?.map(\.url) ?? [$0.url]) }, uniquingKeysWith: { first, _ in first })
+        guard sortOption == .largestFirst, Set(files.keys) != Set(fileSizes.keys) else { return }
+        // A conversation weighs what its tracks do, not its mix, which isn't written yet.
         let sizes = try? await AppModel.offMainIO(qos: .utility) {
-            var sizes: [URL: Int] = [:]
-            for url in urls {
-                sizes[url] = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            }
-            return sizes
+            files.mapValues { urls in urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
         }
         fileSizes = sizes ?? [:]
     }

@@ -52,7 +52,7 @@ extension AppModel {
     /// The files of an intake that queued two or more, while enough of them are still in the queue to combine.
     var offeredConversationFiles: [URL]? {
         guard let offer = conversationOffer else { return nil }
-        let queued = Set(batchJobs.lazy.filter { $0.tracks == nil }.map(\.url))
+        let queued = Set(batchJobs.lazy.filter { $0.tracks == nil && ($0.status == .pending || $0.status == .transcribing) }.map(\.url))
         let files = offer.filter(queued.contains)
         return ConversationTracks.allowed.contains(files.count) ? files : nil
     }
@@ -87,8 +87,10 @@ extension AppModel {
         guard let draft = conversationDraft, draft.problem == nil else { return nil }
         let tracks = draft.tracks
         let title = ConversationTracks.title(for: tracks.map(\.url))
+        let id = UUID()
         let job = BatchJob(
-            url: Self.conversationMixdownURL(title: title),
+            id: id,
+            url: Self.conversationMixdownURL(title: title, jobID: id),
             folderID: windowIntakeFolder ?? queueDefaultFolder,
             tracks: tracks
         )
@@ -111,12 +113,61 @@ extension AppModel {
     }
 
     /// Where a conversation's mix is written while it runs: a folder of its own, which goes once the entry holds the file.
-    nonisolated static func conversationMixdownURL(title: String) -> URL {
+    nonisolated static func conversationMixdownURL(title: String, jobID: BatchJob.ID) -> URL {
         let name = title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return FileManager.default.temporaryDirectory
-            .appendingPathComponent("parola-conversation-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent(conversationFolderPrefix + jobID.uuidString, isDirectory: true)
             .appendingPathComponent((name.isEmpty || name.hasPrefix(".") ? "Conversation" : name) + ".m4a")
+    }
+
+    nonisolated static let conversationFolderPrefix = "parola-conversation-"
+
+    /// A conversation's scratch folder from a run that ended without cleaning up, once ten minutes quiet; a queued job's is kept.
+    nonisolated static func staleConversationFolders(in temp: URL, now: Date, keeping: Set<String>) -> [URL] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
+        let listed = (try? FileManager.default.contentsOfDirectory(at: temp, includingPropertiesForKeys: keys)) ?? []
+        return listed.filter { folder in
+            guard folder.lastPathComponent.hasPrefix(conversationFolderPrefix), !keeping.contains(folder.lastPathComponent),
+                  let values = try? folder.resourceValues(forKeys: Set(keys)), values.isDirectory == true else { return false }
+            let contents = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
+            let dates = contents.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+            return (dates + [values.contentModificationDate ?? .distantPast]).max() ?? .distantPast < now.addingTimeInterval(-10 * 60)
+        }
+    }
+
+    /// At launch: what a quit or a crash left behind of a conversation's mix.
+    func sweepConversationScratch() {
+        let keeping = Set(batchJobs.filter { $0.tracks != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
+        Task {
+            _ = try? await Self.offMainIO(qos: .utility) {
+                let temp = FileManager.default.temporaryDirectory
+                for folder in Self.staleConversationFolders(in: temp, now: Date(), keeping: keeping) {
+                    try? FileManager.default.removeItem(at: folder)
+                }
+            }
+        }
+    }
+
+    /// The scratch folder of a conversation job that ended or left the queue; a landing that still needs its mix removes it itself.
+    func discardConversationFolder(of job: BatchJob) {
+        guard job.tracks != nil else { return }
+        let folder = job.url.deletingLastPathComponent()
+        guard folder.lastPathComponent.hasPrefix(Self.conversationFolderPrefix) else { return }
+        Task { _ = try? await Self.offMainIO { try FileManager.default.removeItem(at: folder) } }
+    }
+
+    func discardConversationFolder(_ id: BatchJob.ID) {
+        if let job = batchJobs.first(where: { $0.id == id }) { discardConversationFolder(of: job) }
+    }
+
+    /// Move Up and Move Down, for VoiceOver, which can't drag a row.
+    func moveConversationTrack(_ id: ConversationDraft.Row.ID, by offset: Int) {
+        guard var draft = conversationDraft, let index = draft.rows.firstIndex(where: { $0.id == id }) else { return }
+        let target = index + offset
+        guard draft.rows.indices.contains(target) else { return }
+        draft.rows.swapAt(index, target)
+        conversationDraft = draft
     }
 
     /// A conversation job's options: the sheet's model and language, and no speaker detection, since every file is one speaker.
@@ -147,6 +198,7 @@ extension AppModel {
         case .tooMany: String(localized: "A conversation takes up to eight files.", bundle: bundle)
         case .unnamed: String(localized: "Give every track a speaker name.", bundle: bundle)
         case .sameName(let name): String(localized: "Two tracks are named \(name). Give each speaker a different name.", bundle: bundle)
+        case .sameFile: String(localized: "The same file is in two tracks. Remove one of them.", bundle: bundle)
         }
     }
 }

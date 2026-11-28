@@ -13,6 +13,7 @@ final class BatchJobProgress {
         switch stage {
         case .checkingSignOffs: .signOffs
         case .checkingLanguages: .languages
+        case .mixingTracks: .mixing
         default: nil
         }
     }
@@ -69,4 +70,5 @@ final class BatchProgressBoard {
 enum BatchJobCheck: Sendable {
     case signOffs
     case languages
+    case mixing
 }

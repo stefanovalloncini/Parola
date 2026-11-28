@@ -13,6 +13,8 @@ struct BulkRetranscribeAsk: Equatable, Sendable {
     let entryIDs: [LibraryEntry.ID]
     let skipped: Int
     let modelLabel: String
+    /// At least one entry was made from one file per speaker, and its run will read their mix.
+    var fromTracks = false
 }
 
 extension AppModel {
@@ -30,7 +32,8 @@ extension AppModel {
         let ready = chosen.filter(Self.hasStoredAudio).map(\.id)
         guard !ready.isEmpty else { return }
         pendingBulkRetranscribe = BulkRetranscribeAsk(
-            entryIDs: ready, skipped: chosen.count - ready.count, modelLabel: Self.modelLabel(selectedModel)
+            entryIDs: ready, skipped: chosen.count - ready.count, modelLabel: Self.modelLabel(selectedModel),
+            fromTracks: chosen.contains { ready.contains($0.id) && $0.manifest.conversationSpeakers != nil }
         )
     }
 
@@ -70,7 +73,12 @@ extension AppModel {
 
     /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
     func batchJobInput(for job: BatchJob, options: TranscriptionOptions) async throws -> BatchJobInput {
-        if job.tracks != nil { return conversationInput(for: job, options: options) }
+        if job.tracks != nil {
+            let input = conversationInput(for: job, options: options)
+            batchRunModel = input.options.model
+            return input
+        }
+        batchRunModel = options.model
         let plain = BatchJobInput(source: job.url, options: options)
         guard let rerun = batchReruns[job.id], await isMeetingStereo(job.url, source: rerun.source) else { return plain }
         var source = job.url

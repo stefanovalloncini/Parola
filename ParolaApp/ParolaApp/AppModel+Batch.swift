@@ -79,11 +79,17 @@ extension AppModel {
             guard !isCancelled(id) else { return }
             batchProgress.enter(stage, for: id)
         case .completed(let id, let transcript):
-            guard !isCancelled(id) else { return }
+            guard !isCancelled(id) else {
+                discardConversationFolder(id)
+                return
+            }
             let processed = await postProcessDetached(transcript)
             // Re-check: a cancel that lands during the post-process await must not be
             // overwritten to .done, and its exports must not run.
-            guard !isCancelled(id) else { return }
+            guard !isCancelled(id) else {
+                discardConversationFolder(id)
+                return
+            }
             batchProgress.advance(id, to: 1)
             mutateBatchJob(id) {
                 $0.status = .done
@@ -110,8 +116,10 @@ extension AppModel {
             }
             mutateBatchJob(id) { $0.status = .failed; $0.error = message }
             batchRunOutcomes[id] = false
+            discardConversationFolder(id)
         case .cancelled(let id):
             mutateBatchJob(id) { $0.status = .cancelled }
+            discardConversationFolder(id)
             batchRunOutcomes[id] = nil
         case .finished:
             batchModelDownload = nil
@@ -139,6 +147,7 @@ extension AppModel {
 
     /// The first job downloads the model for the rest; the Queue shows it, since the job's own row would sit at 0 %.
     func noteBatchModelDownload(_ model: String, fraction: Double) {
+        let model = batchRunModel ?? model
         guard batchTask != nil, fraction < 1 else {
             batchModelDownload = nil
             return
@@ -380,15 +389,22 @@ extension AppModel {
 
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
-        // A conversation's url is its mix, which a relaunch has nothing to make again from.
-        let urls = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil && $0.tracks == nil }.map(\.url)
-        guard urls != lastSavedBatchQueueURLs else { return }
-        lastSavedBatchQueueURLs = urls
-        if urls.isEmpty {
+        let saved = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }.map { job in
+            SavedQueueJob(url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model, language: batchConversations[job.id]?.language)
+        }
+        guard saved != lastSavedBatchQueue else { return }
+        lastSavedBatchQueue = saved
+        if saved.isEmpty {
             try? FileManager.default.removeItem(at: batchQueueFileURL)
-        } else if let data = try? Self.batchQueueEncoder.encode(urls) {
+        } else if let data = try? Self.batchQueueEncoder.encode(saved) {
             try? data.write(to: batchQueueFileURL, options: .atomic)
         }
+    }
+
+    /// A queue file from before conversations were saved holds nothing but the files' URLs.
+    private func decodeBatchQueue(_ data: Data) -> [SavedQueueJob]? {
+        if let saved = try? Self.batchQueueDecoder.decode([SavedQueueJob].self, from: data) { return saved }
+        return (try? Self.batchQueueDecoder.decode([URL].self, from: data))?.map { SavedQueueJob(url: $0) }
     }
 
     /// Rebuilds a queue that a quit interrupted: jobs come back pending under Activity and wait for Resume.
@@ -396,11 +412,19 @@ extension AppModel {
         guard features.isEnabled(.batch) else { return }
         guard batchJobs.isEmpty,
               let data = try? Data(contentsOf: batchQueueFileURL),
-              let urls = try? Self.batchQueueDecoder.decode([URL].self, from: data),
-              !urls.isEmpty
+              let saved = decodeBatchQueue(data),
+              !saved.isEmpty
         else { return }
-        lastSavedBatchQueueURLs = urls
-        batchJobs = urls.map { BatchJob(url: $0) }
+        lastSavedBatchQueue = saved
+        let jobs = saved.map { saved -> BatchJob in
+            guard let tracks = saved.tracks else { return BatchJob(url: saved.url) }
+            let id = UUID()
+            if let model = saved.model { batchConversations[id] = ConversationRun(model: model, language: saved.language) }
+            return BatchJob(
+                id: id, url: Self.conversationMixdownURL(title: ConversationTracks.title(for: tracks.map(\.url)), jobID: id), tracks: tracks
+            )
+        }
+        batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
         selectedBatchJobID = batchJobs.first?.id
     }
@@ -418,6 +442,7 @@ extension AppModel {
     func cancelBatchJob(_ id: BatchJob.ID) {
         guard let idx = batchJobs.firstIndex(where: { $0.id == id }) else { return }
         let job = batchJobs[idx]
+        discardConversationFolder(of: job)
         switch job.status {
         case .transcribing:
             stopBatchRun()
@@ -471,6 +496,7 @@ extension AppModel {
     }
 
     func clearBatch() {
+        for job in batchJobs where job.status != .done { discardConversationFolder(of: job) }
         stopBatchRun()
         batchRunOutcomes = [:]
         batchJobs = []
@@ -612,4 +638,12 @@ extension AppModel {
         }
         batchJobs.insert(job, at: targetIdx)
     }
+}
+
+/// One queued job as the queue file keeps it across a quit; a conversation keeps its tracks, model and language.
+struct SavedQueueJob: Codable, Equatable {
+    var url: URL
+    var tracks: [ConversationTrack]?
+    var model: String?
+    var language: String?
 }

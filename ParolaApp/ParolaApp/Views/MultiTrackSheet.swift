@@ -29,7 +29,9 @@ struct MultiTrackSheet: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     MultiTrackRow(
                         position: index + 1, row: row, speaker: speaker(row.id),
-                        remove: { model.conversationDraft?.rows.removeAll { $0.id == row.id } }
+                        remove: { model.conversationDraft?.rows.removeAll { $0.id == row.id } },
+                        canMoveUp: index > 0, canMoveDown: index < rows.count - 1,
+                        move: { model.moveConversationTrack(row.id, by: $0) }
                     )
                 }
                 .onMove { model.conversationDraft?.rows.move(fromOffsets: $0, toOffset: $1) }
@@ -127,6 +129,9 @@ private struct MultiTrackRow: View {
     let row: ConversationDraft.Row
     @Binding var speaker: String
     let remove: () -> Void
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let move: (Int) -> Void
 
     var body: some View {
         HStack(spacing: DS.Spacing.small) {
@@ -155,5 +160,9 @@ private struct MultiTrackRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Track \(position), \(row.url.lastPathComponent)"))
+        .menuAccessibility([[
+            MenuActionItem(id: "MoveUp", title: Text("Move Up"), isEnabled: { canMoveUp }, perform: { move(-1) }),
+            MenuActionItem(id: "MoveDown", title: Text("Move Down"), isEnabled: { canMoveDown }, perform: { move(1) }),
+        ]])
     }
 }

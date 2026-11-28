@@ -1375,8 +1375,8 @@ struct AppModelBatchTests {
         #expect(model.batchJobs.allSatisfy { $0.status == .pending })
         #expect(model.selectedBatchJobID == selected)
 
-        let snapshot = try JSONDecoder().decode([URL].self, from: Data(contentsOf: model.batchQueueFileURL))
-        #expect(snapshot == restored + [added])
+        let snapshot = try JSONDecoder().decode([SavedQueueJob].self, from: Data(contentsOf: model.batchQueueFileURL))
+        #expect(snapshot.map(\.url) == restored + [added])
         model.clearBatch()
     }
 

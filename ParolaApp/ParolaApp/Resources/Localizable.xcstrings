@@ -31978,17 +31978,6 @@
         }
       }
     },
-    "%@'s track (%@) couldn't be transcribed. %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non è stato possibile trascrivere la traccia di %1$@ (%2$@). %3$@"
-          }
-        }
-      }
-    },
     "One file per speaker, transcribed into one conversation. Each line is labelled with its file's speaker.": {
       "extractionState": "manual",
       "localizations": {
@@ -32095,6 +32084,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traccia %lld, %@"
+          }
+        }
+      }
+    },
+    "Parola couldn't read %@'s track (%@). %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a leggere la traccia di %1$@ (%2$@). %3$@"
+          }
+        }
+      }
+    },
+    "Mixing the tracks…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unione delle tracce…"
+          }
+        }
+      }
+    },
+    "Mixing the tracks · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unione delle tracce · %@"
+          }
+        }
+      }
+    },
+    "The same file is in two tracks. Remove one of them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo stesso file è in due tracce. Rimuovine una."
+          }
+        }
+      }
+    },
+    "Move Up": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta su"
+          }
+        }
+      }
+    },
+    "Move Down": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta giù"
+          }
+        }
+      }
+    },
+    "It was made from one file per speaker, so this run uses the mixed audio and works out the speakers from scratch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È stata fatta da un file per speaker, quindi questa trascrizione usa l'audio unito e riconosce gli speaker da capo."
+          }
+        }
+      }
+    },
+    "Any made from one file per speaker runs on the mixed audio, with the speakers worked out from scratch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle fatte da un file per speaker usano l'audio unito e riconoscono gli speaker da capo."
           }
         }
       }

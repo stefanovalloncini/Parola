@@ -24,6 +24,9 @@ enum BatchJobStatus {
         case .transcribing where check == .signOffs:
             guard progress >= 0.01 else { return String(localized: "Checking the endings…") }
             return String(localized: "Checking the endings · \(AppFormat.percent(progress))")
+        case .transcribing where check == .mixing:
+            guard progress >= 0.01 else { return String(localized: "Mixing the tracks…") }
+            return String(localized: "Mixing the tracks · \(AppFormat.percent(progress))")
         case .transcribing where check == .languages:
             guard progress >= 0.01 else { return String(localized: "Checking for other languages…") }
             return String(localized: "Checking for other languages · \(AppFormat.percent(progress))")
