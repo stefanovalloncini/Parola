@@ -79,14 +79,34 @@ struct LibraryFolderDeleteTests {
         await model.settleFolderWork()
         #expect(model.libraryFolders.folder(id: acme.id)?.isPinned == false)
 
+        let firstPin = Date(timeIntervalSince1970: 1_800_000_000)
+        try await model.folderStore.setPinned(notes.id, true, at: firstPin)
+        await model.reloadFolders()
+        model.setFolderPinned(notes.id, false)
+        await model.settleFolderWork()
+        #expect(model.libraryFolders.folder(id: notes.id)?.isPinned == false)
+        undo.undo()
+        await model.settleFolderWork()
+        #expect(model.libraryFolders.folder(id: notes.id)?.pinnedAt == firstPin, "undo of Unpin keeps the first pin date")
+
         #expect(model.folderNameClash("notes", renaming: clients.id) != nil)
-        #expect(!model.applyFolderEdit(clients.id, name: "notes", color: .teal, symbol: "briefcase"))
+        #expect(!model.applyFolderEdit(clients.id, name: "notes", color: .set(.teal), symbol: .set("briefcase")))
         #expect(model.libraryFolders.folder(id: clients.id)?.color == nil, "a refused edit changes nothing")
         model.editFolder(clients.id)
-        #expect(model.applyFolderEdit(clients.id, name: "Clients", color: .teal, symbol: "briefcase"))
+        #expect(model.applyFolderEdit(clients.id, name: "Clients", color: .set(.teal), symbol: .set("briefcase")))
         await model.settleFolderWork()
         #expect(model.folderEditor == nil)
         #expect(model.libraryFolders.folder(id: clients.id)?.tint == .teal)
+        #expect(model.libraryFolders.folder(id: clients.id)?.symbol == "briefcase")
+
+        let before = try #require(model.libraryFolders.folder(id: clients.id))
+        #expect(model.applyFolderEdit(clients.id, name: "Customers"))
+        await model.settleFolderWork()
+        let renamed = try #require(model.libraryFolders.folder(id: clients.id))
+        #expect(renamed.name == "Customers" && renamed.color == before.color && renamed.symbol == before.symbol)
+        #expect(model.applyFolderEdit(clients.id, name: "Clients", color: .set(.red)))
+        await model.settleFolderWork()
+        #expect(undo.undoActionName == "Edit Folder", "one step that renames and restyles carries the edit's name")
         #expect(model.libraryFolders.folder(id: clients.id)?.symbol == "briefcase")
 
         model.beginFolderRename(acme.id)
@@ -185,5 +205,24 @@ struct FolderPageGroupingTests {
         #expect(groups.first?.rows.map(\.id) == ["pin-old", "pin-new"])
         #expect(groups.dropFirst().flatMap(\.rows).map(\.id) == ["new", "old"])
         #expect(LibraryListContent.pageCount(of: newestFirst, category: nil, person: nil, folder: [clients]) == 4)
+    }
+}
+
+@Suite("Folder symbol names")
+struct FolderSymbolNameTests {
+    @Test("every symbol the picker offers has its own plain name, never the SF Symbol identifier")
+    func everyChoiceIsNamed() {
+        let names = FolderSymbol.choices.map(FolderSymbol.name(of:))
+        #expect(Set(names).count == FolderSymbol.choices.count)
+        #expect(zip(FolderSymbol.choices, names).allSatisfy { $0 != $1 && !$1.contains(".") })
+        #expect(FolderSymbol.name(of: "person.2") == "People")
+    }
+
+    @Test("the names are in the Italian catalog")
+    func namesAreTranslated() throws {
+        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+        let italian = try #require(Bundle(path: path))
+        #expect(String(localized: "Graduation Cap", bundle: italian) == "Tocco accademico")
+        #expect(String(localized: "Light Bulb", bundle: italian) == "Lampadina")
     }
 }

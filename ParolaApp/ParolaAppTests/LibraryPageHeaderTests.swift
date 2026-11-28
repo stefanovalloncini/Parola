@@ -79,9 +79,10 @@ struct LibraryPageHeaderTests {
         category: EntryCategory = .transcription,
         seconds: Double? = nil,
         labels: [String] = [],
-        person: UUID? = nil
+        person: UUID? = nil,
+        updatedAt: Date? = nil
     ) -> LibraryEntry {
-        let manifest = ParolaDocument.Manifest(
+        var manifest = ParolaDocument.Manifest(
             createdAt: Date(timeIntervalSince1970: 1_700_000_000),
             originalAudioName: "\(id).m4a",
             title: id,
@@ -92,6 +93,7 @@ struct LibraryPageHeaderTests {
             durationSeconds: seconds,
             speakerAssignments: person.map { ["Speaker 1": $0] } ?? [:]
         )
+        manifest.updatedAt = updatedAt
         return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/LibraryPageHeaderTests/\(id).parola"), manifest: manifest)
     }
 
@@ -110,8 +112,25 @@ struct LibraryPageHeaderTests {
         )
 
         let totals = LibraryListContent.totals(of: shown, sizes: sizes)
-        #expect(totals == .init(count: 2, seconds: 5340, bytes: 25_000))
+        #expect(totals == .init(count: 2, seconds: 5340, bytes: 25_000, lastChange: Date(timeIntervalSince1970: 1_700_000_000)))
         #expect(LibraryPageHeader.subtitle(count: totals.count, totalSeconds: totals.seconds) == "2 transcripts · 1 h 29 min")
+    }
+
+    @Test("a folder page's Changed is the newest change among the rows it counts")
+    func lastChangeFollowsShownRows() {
+        let older = entry("older", seconds: 60)
+        let newer = entry("newer", seconds: 60, updatedAt: Date(timeIntervalSince1970: 1_700_500_000))
+        #expect(LibraryListContent.totals(of: [older], sizes: [:]).lastChange == Date(timeIntervalSince1970: 1_700_000_000))
+        #expect(LibraryListContent.totals(of: [older, newer], sizes: [:]).lastChange == Date(timeIntervalSince1970: 1_700_500_000))
+        #expect(LibraryListContent.totals(of: [], sizes: [:]).lastChange == nil)
+    }
+
+    @Test("the subtitle adds the page's last change after the count, and speaks it when nothing is counted")
+    func subtitleWithLastChange() {
+        #expect(LibraryPageHeader.subtitle(count: 1, totalSeconds: 900, lastChange: "Changed 3 hours ago") == "1 transcript · 15 min · Changed 3 hours ago")
+        #expect(LibraryPageHeader.subtitle(count: 0, totalSeconds: 0, lastChange: "Changed 3 hours ago") == "Changed 3 hours ago")
+        #expect(LibraryPageHeader.subtitle(count: 0, totalSeconds: 0) == "")
+        #expect(LibraryPageHeader.subtitle(count: 2, totalSeconds: 0, isMe: true, lastChange: "Changed now") == "2 transcripts · Changed now")
     }
 
     @Test("a page with nothing on show leaves the line to its empty state, a person's page too")

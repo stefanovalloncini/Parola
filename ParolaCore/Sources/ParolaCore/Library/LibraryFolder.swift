@@ -286,11 +286,6 @@ public struct LibraryFolderTree: Sendable, Equatable {
         return pinned + rest
     }
 
-    /// The top-level folder this one sits under, or the folder itself at the top level.
-    public func root(of id: UUID) -> LibraryFolder? {
-        ancestors(of: id).first ?? byID[id]
-    }
-
     /// Entries per folder, counting each folder's subfolders too.
     public func counts(for entries: [LibraryEntry]) -> [UUID: Int] {
         var counts: [UUID: Int] = [:]

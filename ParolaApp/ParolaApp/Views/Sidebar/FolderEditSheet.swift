@@ -9,6 +9,8 @@ struct FolderEditSheet: View {
     @State private var name = ""
     @State private var tint: FolderTint?
     @State private var symbol = FolderSymbol.plain
+    @State private var changedTint = false
+    @State private var changedSymbol = false
     @State private var loaded = false
     @FocusState private var fieldFocused: Bool
 
@@ -73,7 +75,7 @@ struct FolderEditSheet: View {
 
     private func swatch(_ choice: FolderTint?) -> some View {
         let chosen = tint == choice
-        return Button { tint = choice } label: {
+        return Button { tint = choice; changedTint = true } label: {
             Circle()
                 .fill(choice?.color ?? DS.Palette.subtleFill)
                 .frame(width: 20, height: 20)
@@ -101,7 +103,7 @@ struct FolderEditSheet: View {
         LazyVGrid(columns: Self.symbolColumns, alignment: .leading, spacing: DS.Spacing.tight) {
             ForEach(FolderSymbol.choices, id: \.self) { choice in
                 let chosen = symbol == choice
-                Button { symbol = choice } label: {
+                Button { symbol = choice; changedSymbol = true } label: {
                     Image(systemName: choice)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(chosen ? (tint?.color ?? DS.Color.accent) : DS.Color.secondaryText)
@@ -113,8 +115,8 @@ struct FolderEditSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(Text(verbatim: choice))
-                .accessibilityLabel(Text(verbatim: choice.replacingOccurrences(of: ".", with: " ")))
+                .help(Text(verbatim: FolderSymbol.name(of: choice)))
+                .accessibilityLabel(Text(verbatim: FolderSymbol.name(of: choice)))
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .axLeaf("Symbol.\(choice)")
             }
@@ -131,7 +133,11 @@ struct FolderEditSheet: View {
     }
 
     private func done() {
-        model.applyFolderEdit(folderID, name: name, color: tint, symbol: symbol)
+        model.applyFolderEdit(
+            folderID, name: name,
+            color: changedTint ? .set(tint) : .keep,
+            symbol: changedSymbol ? .set(symbol) : .keep
+        )
     }
 
     private func cancel() {

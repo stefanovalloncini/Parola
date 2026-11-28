@@ -54,8 +54,7 @@ struct LibraryPageHeader: View {
         return isMe ? "\(spoken), \(String(localized: "This is you", bundle: bundle))" : spoken
     }
 
-    /// Counts the rows on screen in the noun of the page's kind, and says "This is you" on one's own page; with none, the empty state under it speaks instead.
-    /// A folder's page adds when its transcripts, subfolders included, last changed.
+    /// Counts the rows on screen and says "This is you" on one's own page; a folder page adds when those rows last changed.
     static func subtitle(
         count: Int, totalSeconds: Double, category: EntryCategory? = nil, isMe: Bool = false, lastChange: String? = nil,
         bundle: Bundle = .main

@@ -64,6 +64,41 @@ enum FolderSymbol {
         "chart.bar", "doc.text", "calendar", "tray", "cart", "camera",
     ]
 
+    static func name(of symbol: String) -> String {
+        switch symbol {
+        case "briefcase": String(localized: "Briefcase")
+        case "person.2": String(localized: "People")
+        case "building.2": String(localized: "Buildings")
+        case "graduationcap": String(localized: "Graduation Cap")
+        case "book": String(localized: "Book")
+        case "mic": String(localized: "Microphone")
+        case "waveform": String(localized: "Waveform")
+        case "music.note": String(localized: "Music")
+        case "film": String(localized: "Film")
+        case "phone": String(localized: "Phone")
+        case "video": String(localized: "Video")
+        case "star": String(localized: "Star")
+        case "heart": String(localized: "Heart")
+        case "flag": String(localized: "Flag")
+        case "bookmark": String(localized: "Bookmark")
+        case "tag": String(localized: "Tag")
+        case "lightbulb": String(localized: "Light Bulb")
+        case "hammer": String(localized: "Hammer")
+        case "house": String(localized: "House")
+        case "airplane": String(localized: "Airplane")
+        case "globe": String(localized: "Globe")
+        case "leaf": String(localized: "Leaf")
+        case "stethoscope": String(localized: "Stethoscope")
+        case "chart.bar": String(localized: "Bar Chart")
+        case "doc.text": String(localized: "Document")
+        case "calendar": String(localized: "Calendar")
+        case "tray": String(localized: "Tray")
+        case "cart": String(localized: "Cart")
+        case "camera": String(localized: "Camera")
+        default: String(localized: "Folder")
+        }
+    }
+
     static func resolved(_ stored: String?) -> String {
         guard let stored, !stored.isEmpty, NSImage(systemSymbolName: stored, accessibilityDescription: nil) != nil else {
             return plain
@@ -109,7 +144,7 @@ struct FolderTile: View {
 
     var body: some View {
         let ink = tint?.color ?? DS.Color.accent
-        RoundedRectangle(cornerRadius: DS.Radius.tile, style: .continuous)
+        RoundedRectangle(cornerRadius: DS.Radius.forTile(side: side), style: .continuous)
             .fill(ink.opacity(0.16))
             .frame(width: side, height: side)
             .overlay {

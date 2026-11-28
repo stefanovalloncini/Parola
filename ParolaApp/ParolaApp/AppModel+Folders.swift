@@ -206,7 +206,7 @@ extension AppModel {
         return String(localized: "There is already a folder named “\(cleaned)” at the top level.")
     }
 
-    /// Makes the top-level folder and files what the prompt was opened for into it; false keeps the prompt open.
+    /// Makes the folder and files what the prompt was opened for into it; false keeps the prompt open.
     @discardableResult
     func createPromptedFolder(named name: String, for prompt: NewFolderPrompt) -> Bool {
         let cleaned = LibraryFolder.cleanedName(name)
@@ -264,17 +264,21 @@ extension AppModel {
 
     /// The edit sheet's Done: false keeps it open, when a sibling already has the name.
     @discardableResult
-    func applyFolderEdit(_ id: UUID, name: String, color: FolderTint?, symbol: String?) -> Bool {
+    func applyFolderEdit(
+        _ id: UUID, name: String, color: FolderStyleChange<FolderTint?> = .keep, symbol: FolderStyleChange<String?> = .keep
+    ) -> Bool {
         guard let folder = libraryFolders.folder(id: id) else {
             folderEditor = nil
             return true
         }
         guard folderNameClash(name, renaming: id) == nil else { return false }
-        let symbol = symbol == FolderSymbol.plain ? nil : symbol
-        if folder.color != color?.rawValue || folder.symbol != symbol {
-            applyFolderRestyle(id, from: (folder.color, folder.symbol), to: (color?.rawValue, symbol))
+        let newColor = color.resolved(keeping: folder.color) { $0?.rawValue }
+        let newSymbol = symbol.resolved(keeping: folder.symbol) { $0 == FolderSymbol.plain ? nil : $0 }
+        let restyles = folder.color != newColor || folder.symbol != newSymbol
+        if restyles {
+            applyFolderRestyle(id, from: (folder.color, folder.symbol), to: (newColor, newSymbol))
         }
-        guard renameFolder(id, to: name) else { return false }
+        guard renameFolder(id, to: name, undoName: restyles ? String(localized: "Edit Folder") : nil) else { return false }
         if folderEditor?.id == id { folderEditor = nil }
         return true
     }
@@ -307,11 +311,18 @@ extension AppModel {
 
     func setFolderPinned(_ id: UUID, _ pinned: Bool) {
         guard let folder = libraryFolders.folder(id: id), folder.isPinned != pinned else { return }
+        setFolderPinned(id, pinned, at: Date(), restoring: folder.pinnedAt)
+    }
+
+    private func setFolderPinned(_ id: UUID, _ pinned: Bool, at date: Date, restoring previous: Date?) {
         let actionName = pinned ? String(localized: "Pin Folder") : String(localized: "Unpin Folder")
-        registerUndoStep(actionName: actionName) { $0.setFolderPinned(id, !pinned) }
+        registerUndoStep(actionName: actionName) { model in
+            guard let folder = model.libraryFolders.folder(id: id), folder.isPinned == pinned else { return }
+            model.setFolderPinned(id, !pinned, at: previous ?? Date(), restoring: folder.pinnedAt)
+        }
         enqueueFolderWork { model in
             do {
-                try await model.folderStore.setPinned(id, pinned)
+                try await model.folderStore.setPinned(id, pinned, at: date)
             } catch {
                 model.noteFolderFailure(String(localized: "Couldn't pin the folder"), error)
             }
@@ -322,7 +333,7 @@ extension AppModel {
     // MARK: - Rename and move
 
     @discardableResult
-    func renameFolder(_ id: UUID, to name: String) -> Bool {
+    func renameFolder(_ id: UUID, to name: String, undoName: String? = nil) -> Bool {
         guard let folder = libraryFolders.folder(id: id) else { return false }
         let cleaned = LibraryFolder.cleanedName(name)
         guard !cleaned.isEmpty, cleaned != folder.name else { return true }
@@ -330,13 +341,12 @@ extension AppModel {
             folderAlert = .nameTaken(cleaned)
             return false
         }
-        applyFolderRename(id, from: folder.name, to: cleaned)
+        applyFolderRename(id, from: folder.name, to: cleaned, actionName: undoName ?? String(localized: "Rename Folder"))
         return true
     }
 
-    private func applyFolderRename(_ id: UUID, from old: String, to new: String) {
-        let actionName = String(localized: "Rename Folder")
-        registerUndoStep(actionName: actionName) { $0.applyFolderRename(id, from: new, to: old) }
+    private func applyFolderRename(_ id: UUID, from old: String, to new: String, actionName: String) {
+        registerUndoStep(actionName: actionName) { $0.applyFolderRename(id, from: new, to: old, actionName: actionName) }
         enqueueFolderWork { model in
             do {
                 try await model.folderStore.rename(id, to: new)
@@ -589,5 +599,18 @@ extension AppModel {
 extension BatchJob {
     static func canChangeFolder(status: Status, isRerun: Bool) -> Bool {
         !isRerun && (status == .pending || status == .transcribing || status == .failed)
+    }
+}
+
+/// What an edit does to a stored look: leave it as it is, or set it to a value (nil for none).
+enum FolderStyleChange<Value> {
+    case keep
+    case set(Value)
+
+    func resolved<Stored>(keeping stored: Stored?, _ convert: (Value) -> Stored?) -> Stored? {
+        switch self {
+        case .keep: stored
+        case .set(let value): convert(value)
+        }
     }
 }

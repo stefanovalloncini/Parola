@@ -143,7 +143,7 @@ struct LibraryFolderTests {
         #expect(!FileManager.default.fileExists(atPath: readerLibrary.appendingPathComponent(".folders").path))
     }
 
-    @Test("colour, symbol and pin survive a write and a reload, and an old file without them loads and stays as it was")
+    @Test("colour, symbol and pin survive a write and a reload, an old file without them loads, and the previous shape reads the new file")
     func appearanceRoundTrip() async throws {
         let old = try makeLibraryURL()
         let id = UUID()
@@ -152,13 +152,33 @@ struct LibraryFolderTests {
         let store = LibraryFolderStore(libraryURL: old)
         let loaded = try #require(await store.tree.folder(id: id))
         #expect(loaded.color == nil && loaded.symbol == nil && loaded.pinnedAt == nil)
+        try await store.rename(id, to: "Customers")
+        let rewritten = try JSONSerialization.jsonObject(with: Data(contentsOf: foldersFile(in: old))) as? [String: Any]
+        let keys = Set(try #require((rewritten?["folders"] as? [[String: Any]])?.first).keys)
+        #expect(keys == ["id", "name", "createdAt"])
         try await store.rename(id, to: "Clients")
-        #expect(try String(contentsOf: foldersFile(in: old), encoding: .utf8) == oldJSON)
 
         try await store.restyle(id, color: "teal", symbol: "briefcase")
         let pinDate = Date(timeIntervalSince1970: 1_800_000_000)
         try await store.setPinned(id, true, at: pinDate)
         try await store.setPinned(id, true, at: pinDate.addingTimeInterval(60))
+        struct PreviousFolder: Decodable {
+            var id: UUID
+            var name: String
+            var parentID: UUID?
+            var createdAt: Date
+        }
+        struct PreviousContents: Decodable {
+            var version: Int
+            var folders: [PreviousFolder]
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let previous = try decoder.decode(PreviousContents.self, from: Data(contentsOf: foldersFile(in: old)))
+        #expect(previous.version == 1)
+        #expect(previous.folders.map(\.id) == [id])
+        #expect(previous.folders.first?.name == "Clients")
+
         let reread = try #require(await LibraryFolderStore(libraryURL: old, role: .reader).tree.folder(id: id))
         #expect(reread.color == "teal")
         #expect(reread.symbol == "briefcase")
@@ -204,7 +224,5 @@ struct LibraryFolderTests {
         #expect(tree.counts(for: entries) == summaries.mapValues(\.count))
 
         #expect(tree.shelf(summaries: summaries).map(\.name) == ["Archive", "Acme", "Clients", "Notes", "Fresh"])
-        #expect(tree.root(of: acme.id)?.id == clients.id)
-        #expect(tree.root(of: clients.id)?.id == clients.id)
     }
 }

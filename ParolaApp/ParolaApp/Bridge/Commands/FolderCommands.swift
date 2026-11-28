@@ -163,7 +163,7 @@ extension ParolaAutomationServer {
                         throw AutomationError.invalidArgs(field: "color", reason: "must be one of \(FolderTint.allCases.map(\.rawValue).joined(separator: ", "))")
                     }
                     let name = model.libraryFolders.folder(id: id)?.name ?? ""
-                    model.applyFolderEdit(id, name: name, color: tint, symbol: try args.optionalString("symbol"))
+                    model.applyFolderEdit(id, name: name, color: .set(tint), symbol: .set(try args.optionalString("symbol")))
                     await model.settleFolderWork()
                     return .object(["folders": Self.foldersState(model)])
                 }

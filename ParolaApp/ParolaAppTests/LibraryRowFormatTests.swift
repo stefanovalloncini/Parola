@@ -161,6 +161,18 @@ struct LibraryRowFormatTests {
         #expect(row.spokenDuration == LibraryRowFormat.spokenDuration(4_320))
     }
 
+    @Test("a filed row names its folder after the labels")
+    func spokenRowNamesFolder() {
+        let manifest = ParolaDocument.Manifest(
+            createdAt: date(2026, 9, 30, 9, 33), originalAudioName: "standup.m4a", title: "Standup", modelName: "stub",
+            language: "en", labels: ["Work"], durationSeconds: 60
+        )
+        let entry = LibraryEntry(id: "filed", bundleURL: URL(fileURLWithPath: "/tmp/LibraryRowFormatTests/filed.parola"), manifest: manifest)
+        let badge = LibraryFolderBadge(id: UUID(), name: "Acme", path: "Clients › Acme")
+        let row = LibraryRowDisplay(entry: entry, when: "9:33", usualLanguage: "EN", folder: badge)
+        #expect(LibraryRowFormat.spokenLabel(for: row, detail: []) == "Standup, Work, In Clients › Acme, 9:33, \(row.spokenDuration ?? "")")
+    }
+
     @Test("the usual language is the most common; a tie goes to the first code alphabetically")
     func usualLanguage() {
         #expect(LibraryRowFormat.usualLanguage(codes: ["en", "it", "en"]) == "en")

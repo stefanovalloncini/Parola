@@ -89,6 +89,7 @@ enum LibraryListContent {
         var count = 0
         var seconds: Double = 0
         var bytes: Int64 = 0
+        var lastChange: Date?
     }
 
     /// The header counts what the filters leave on screen, so its numbers always match the rows under it.
@@ -98,6 +99,8 @@ enum LibraryListContent {
             totals.count += 1
             totals.seconds += entry.durationSeconds ?? 0
             totals.bytes += sizes[entry.id] ?? 0
+            let changed = entry.updatedAt.map { max($0, entry.createdAt) } ?? entry.createdAt
+            totals.lastChange = totals.lastChange.map { max($0, changed) } ?? changed
         }
         return totals
     }
@@ -654,7 +657,7 @@ private struct LibraryBrowseList: View, Equatable {
         @Bindable var model = model
         let personPage = category == nil && folder == nil ? selectedPerson : nil
         let folderPage = model.folderPage
-        let lastChange = folderPage.flatMap { model.folderSummaries[$0.id]?.lastChange }.map { FolderCardCopy.lastChange($0) }
+        let lastChange = folderPage == nil ? nil : shownTotals.lastChange.map { FolderCardCopy.lastChange($0) }
         return VStack(alignment: .leading, spacing: 0) {
             if let folderPage, folderPage.parentID != nil {
                 FolderBreadcrumbs(folderID: folderPage.id)

@@ -92,7 +92,7 @@ struct FolderCard: View {
             model?.setFolderPinned(folder.id, !folder.isPinned)
         }
         .accessibilityAction(named: "Edit Folder…") { model?.editFolder(folder.id) }
-        .axLeaf("FolderCard.\(folder.name)")
+        .axLeaf("FolderCard.\(folder.id.uuidString)")
     }
 
     private func content(stats: String, changed: String?) -> some View {
@@ -219,7 +219,7 @@ private struct FolderCrumb: View {
         }
         .buttonStyle(FolderCrumbStyle(targeted: targeted))
         .modifier(FolderDropTarget(folderID: folder.id, targeted: $targeted))
-        .axLeaf("Crumb.\(folder.name)")
+        .axLeaf("Crumb.\(folder.id.uuidString)")
     }
 }
 
@@ -257,6 +257,8 @@ struct FolderChip: View {
     @Environment(AppModel.self) private var model: AppModel?
     @State private var ownOpen = false
 
+    private static let maxLabelWidth: CGFloat = 140
+
     private var open: Binding<Bool> { isOpen ?? $ownOpen }
 
     var body: some View {
@@ -265,14 +267,15 @@ struct FolderChip: View {
                 FolderGlyph(symbol: badge.symbolName, tint: badge.tint, size: large ? 11 : 9.5, onAccent: onAccent)
                 Text(verbatim: badge.name)
                     .lineLimit(1)
+                    .truncationMode(.middle)
             }
+            .frame(maxWidth: Self.maxLabelWidth, alignment: .leading)
             .font(large ? DS.Font.secondary : DS.Font.caption)
             .foregroundStyle(onAccent ? DS.Color.onAccent : DS.Color.secondaryText)
             .padding(.horizontal, DS.Spacing.snug)
             .padding(.vertical, large ? 2 : 1)
             .background(Capsule(style: .continuous).fill(fill))
             .contentShape(Capsule(style: .continuous))
-            .fixedSize()
         }
         .buttonStyle(.plain)
         .popover(isPresented: open, arrowEdge: .bottom) {
@@ -365,7 +368,7 @@ struct FolderMovePopover: View {
         .buttonStyle(FolderPopoverRowStyle())
         .disabled(current)
         .accessibilityAddTraits(current ? .isSelected : [])
-        .axLeaf("Folder.\(folder.name)")
+        .axLeaf("Folder.\(folder.id.uuidString)")
     }
 
     private func action(_ title: LocalizedStringKey, systemImage: String, perform: @escaping () -> Void) -> some View {

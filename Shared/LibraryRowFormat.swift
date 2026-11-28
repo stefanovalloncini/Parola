@@ -29,6 +29,7 @@ enum LibraryRowFormat {
         var parts = [row.title]
         if row.pinned { parts.append(String(localized: "Pinned", bundle: bundle)) }
         parts += row.labels
+        if let folder = row.folder { parts.append(String(localized: "In \(folder.path)", bundle: bundle)) }
         if let language = row.language { parts.append(language) }
         parts += detail.filter { !$0.isEmpty }
         parts.append(row.when)

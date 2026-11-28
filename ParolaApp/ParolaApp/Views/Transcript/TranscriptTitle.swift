@@ -62,6 +62,10 @@ struct TranscriptTitleHeading: View {
     @State private var folderMoveOpen = false
     @FocusState private var focused: Bool
 
+    private var filedBadge: LibraryFolderBadge? {
+        model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }.flatMap { model.folderBadge(of: $0) }
+    }
+
     var body: some View {
         let parts = TranscriptTitleBlock.parts(of: model.transcriptHeaderTitle)
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
@@ -79,9 +83,9 @@ struct TranscriptTitleHeading: View {
         .accessibilityElement(children: editing ? .contain : .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityAction(named: "Rename…") { model.renameRequests &+= 1 }
-        .accessibilityAction(named: "Move to Folder…") {
-            if let id = model.selectedEntryID, model.libraryEntry(id: id).flatMap(model.folderBadge(of:)) != nil {
-                folderMoveOpen = true
+        .accessibilityActions {
+            if filedBadge != nil {
+                Button("Move to Folder…") { folderMoveOpen = true }
             }
         }
         .axLeaf("Transcript.Heading.Title")
