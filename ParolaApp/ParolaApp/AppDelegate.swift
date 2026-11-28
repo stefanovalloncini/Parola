@@ -194,10 +194,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard choice != .keepRecording else { return .terminateCancel }
         let takeWork = model.hasPendingTakeWork
         let savesTakes = choice != nil || takeWork
-        let dictating = model.dictationController.hasTakeInFlight
+        // Armed, not only mid-take: a press whose recorder is still opening can reach listening before the dictation wait looks.
+        let dictationArmed = model.dictationController.isRunning
         model.quitPending = true
         let quit = PendingQuit(phase: savesTakes ? .savingTakes : .finishingDictation, reply: reply)
-        backstop?.arm(backstopLimit(for: model, savingTakes: savesTakes, dictating: dictating)) { [weak model] in
+        backstop?.arm(backstopLimit(for: model, savingTakes: savesTakes, dictationArmed: dictationArmed)) { [weak model] in
             guard !quit.isAnswered else { return }
             ParolaLog.error(.appLifecycle, "the quit's backstop answered for it in phase \(quit.phase)")
             model?.quitPending = false
@@ -222,10 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The quit's own limits added up, plus a second: past that, only a stuck Swift pool can be holding it.
-    static func backstopLimit(for model: AppModel, savingTakes: Bool, dictating: Bool) -> Duration {
+    static func backstopLimit(for model: AppModel, savingTakes: Bool, dictationArmed: Bool) -> Duration {
         var limit = model.quitFlushLimit + .seconds(1)
         if savingTakes { limit += model.quitSaveLimit }
-        if dictating { limit += model.dictationQuitLimit }
+        if dictationArmed { limit += model.dictationQuitLimit }
         return limit
     }
 

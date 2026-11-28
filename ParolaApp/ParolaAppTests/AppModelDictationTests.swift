@@ -1026,6 +1026,24 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a quit while dictation is armed but idle gives its backstop the dictation limit, for a press whose take starts listening as the quit begins")
+    func backstopCoversATakeStillStarting() async throws {
+        let model = makeModel()
+        model.dictationController.recorderFactory = { _ in IntentStubRecorder() }
+        model.dictationEnabled = true
+        try #require(model.dictationController.isRunning)
+        try #require(!model.dictationController.hasTakeInFlight)
+        let probe = QuitBackstopProbe()
+        var quits: Bool?
+
+        let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: probe.backstop) { quits = $0 }
+
+        try #require(reply == .terminateLater)
+        #expect(probe.delay == model.dictationQuitLimit + model.quitFlushLimit + .seconds(1))
+        #expect(await waitUntil { quits != nil })
+        model.abortDictation()
+    }
+
     @Test(
         "a sleep, a screen lock or another user taking the Mac ends a listening take into History without typing it",
         arguments: [NSWorkspace.willSleepNotification, SystemSleepObserver.screenLocked, NSWorkspace.sessionDidResignActiveNotification]
