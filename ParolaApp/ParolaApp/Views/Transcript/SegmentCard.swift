@@ -104,7 +104,7 @@ struct SegmentCard: View {
         }
         .overlay { rim }
         .overlay(alignment: .bottom) { hairline }
-        .simultaneousGesture(TapGesture().onEnded(seekFromCard))
+        .simultaneousGesture(TapGesture().onEnded { seekFromCard() })
         .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
         .accessibilityElement(children: .contain)
         .menuAccessibility(menuGroups)
@@ -197,11 +197,13 @@ struct SegmentCard: View {
     private var textHandlers: TranscriptTextHandlers {
         TranscriptTextHandlers(
             menu: { context in textMenu(context) },
-            onClick: { url, _ in
-                if let url, url.scheme == "parola-seek-time", let seconds = url.host(percentEncoded: false).flatMap(Double.init) {
+            onClick: { url, modifiers in
+                let picks = isEditable && !modifiers.isDisjoint(with: [.command, .shift])
+                if !picks, let url, url.scheme == "parola-seek-time",
+                   let seconds = url.host(percentEncoded: false).flatMap(Double.init) {
                     playback.seekAndPlay(seconds: seconds)
                 } else {
-                    seekFromCard()
+                    seekFromCard(modifiers)
                 }
             },
             onDoubleClick: onEditAttempt,
@@ -474,10 +476,9 @@ struct SegmentCard: View {
         )
     }
 
-    private func seekFromCard() {
+    private func seekFromCard(_ modifiers: NSEvent.ModifierFlags = NSEvent.modifierFlags) {
         // hoveredSpeaker is set only while the pointer sits on the chip, which opens its popover instead.
         guard !isEditing, !(isEditable && hoveredSpeaker.wrappedValue != nil) else { return }
-        let modifiers = NSEvent.modifierFlags
         if isEditable, modifiers.contains(.command) {
             onPick?(.toggle)
         } else if isEditable, modifiers.contains(.shift) {

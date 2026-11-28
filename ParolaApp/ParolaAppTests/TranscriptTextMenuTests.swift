@@ -211,6 +211,24 @@ struct TranscriptTextMenuTests {
         #expect(!shown.contains("Favorite"))
     }
 
+    @Test("on the current word-karaoke card a ⌘- or ⇧-click on a word picks the row, and a plain click seeks the word")
+    func modifiedClicksPickOnWordKaraoke() throws {
+        let model = EntryWindowTestSupport.makeModel("text-menu-karaoke-pick")
+        let picks = PickLog()
+        let card = Self.card(
+            Self.karaokeSegment(timedWords: true), isCurrent: true, karaoke: true, playback: TranscriptPlayback(),
+            onPick: { picks.all.append($0) }
+        )
+        let hosted = HostedWindow(card.environment(model), width: 600, height: 240)
+        defer { hosted.close() }
+        let text = try #require(Self.textViews(in: hosted.host).first)
+        let word = URL(string: "parola-seek-time://0.5")
+        text.handlers.onClick?(word, [.command])
+        text.handlers.onClick?(word, [.shift])
+        text.handlers.onClick?(word, [])
+        #expect(picks.all == [.toggle, .extend])
+    }
+
     @Test("a text view a row gave up comes back blank for the next row")
     func poolHandsBackBlankViews() {
         let view = TranscriptTextViewPool.take()
@@ -441,6 +459,11 @@ private final class ClickCounts {
     var clicks: [URL?] = []
     var doubleClicks = 0
     var taps = 0
+}
+
+@MainActor
+private final class PickLog {
+    var all: [SegmentPick] = []
 }
 
 @MainActor
