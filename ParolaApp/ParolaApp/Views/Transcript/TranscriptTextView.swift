@@ -326,6 +326,7 @@ final class TranscriptNSTextView: NSTextView {
         guard groups.contains(where: { !$0.isEmpty }) else { return nil }
         let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups).menuIcons())
         menu.allowsContextMenuPlugIns = false
+        menu.automaticallyInsertsWritingToolsItems = false
         return menu
     }
 

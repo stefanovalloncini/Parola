@@ -250,6 +250,19 @@ struct TranscriptTextMenuTests {
         #expect(picks.all == [.toggle, .extend])
     }
 
+    @Test("the menu the text view hands AppKit holds only our items, and AppKit may add none of its own")
+    func textViewMenuTurnsOffSystemItems() throws {
+        let view = TranscriptNSTextView.make()
+        view.show(AttributedString("alpha beta"), style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary))
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: view.height(forWidth: 300))
+        view.handlers.menu = { _ in [[MenuActionItem(id: "mine", title: Text(verbatim: "Mine"))]] }
+        view.setSelectedRange(NSRange(location: 6, length: 4))
+        let menu = try #require(view.menu(for: Self.rightClick(on: view, at: 7)))
+        #expect(Self.titles(of: menu) == ["Mine"])
+        #expect(!menu.allowsContextMenuPlugIns)
+        #expect(!menu.automaticallyInsertsWritingToolsItems)
+    }
+
     @Test("a text view a row gave up comes back blank for the next row")
     func poolHandsBackBlankViews() {
         let view = TranscriptTextViewPool.take()
