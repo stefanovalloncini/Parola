@@ -163,13 +163,15 @@ public actor MCPServer {
         if let existing = duplicate.entry, request.skipDuplicates {
             return MCPToolCallResult(text: DuplicateNotice.text(for: existing, skipping: true))
         }
-        let transcript = TranscriptPostProcessor.orthographyOnly.apply(try await transcribe(
+        var transcript = TranscriptPostProcessor.orthographyOnly.apply(try await transcribe(
             source: FileAudioSource(url: request.sourceURL),
             options: request.options,
             progress: progress
         ))
+        let translationNote = await translate(&transcript, to: request.translateTo)
         let rendered = try request.format.render(transcript)
         var blocks = outputBlocks(for: transcript, rendered: rendered, request: request)
+        if let translationNote { blocks.append(translationNote) }
         if let timing = TranscribeReport.timingNote(for: transcript) {
             blocks.append(timing)
         }
@@ -182,6 +184,23 @@ public actor MCPServer {
             ))
         }
         return MCPToolCallResult(texts: blocks)
+    }
+
+    /// A translation that can't run is a note, not an error: the transcript is finished.
+    func translate(_ transcript: inout Transcript, to target: String?) async -> String? {
+        guard let target else { return nil }
+        guard #available(macOS 26.0, *) else {
+            return "Translation skipped: \(InstalledPairTranslator.Failure.needsNewerSystem.localizedDescription)"
+        }
+        do {
+            guard let translation = try await InstalledPairTranslator.translate(transcript, to: target) else {
+                return "The transcript is already in that language, so it has no translation."
+            }
+            transcript.translation = translation
+            return nil
+        } catch {
+            return "Translation skipped: \(error.localizedDescription)"
+        }
     }
 
     /// A failed write is reported rather than thrown, for the same reason as a failed save: the

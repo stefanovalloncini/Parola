@@ -91,6 +91,10 @@ enum SettingKey: String, CaseIterable, Sendable {
     case correctionRules
     case translate
     case translationSideBySide
+    case autoTranslate
+    case autoTranslateTarget
+    case autoTranslateTakes
+    case autoTranslateEngine
 
     // MARK: - Read Aloud and People
     case readAloudVoices
@@ -329,6 +333,14 @@ extension SettingKey {
         case .correctionRules: .owner(.pane(.corrections), survives: true)
         case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
         case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }
+        case .autoTranslate: .bool(false, .pane(.translation)) { $0.autoTranslate = try $1.settingBool() }
+        case .autoTranslateTarget: .string("en", .pane(.translation)) { $0.autoTranslateTarget = try $1.settingString() }
+        case .autoTranslateTakes: .string(AutoTranslateTake.raw(AutoTranslateTake.all), .pane(.translation)) {
+            $0.autoTranslateTakesRaw = try $1.settingString()
+        }
+        case .autoTranslateEngine: .string(AutoTranslateEngine.apple.rawValue, .pane(.translation)) {
+            $0.autoTranslateEngineRaw = try $1.settingChoice(AutoTranslateEngine.self).rawValue
+        }
 
         case .readAloudVoices: .owner(.pane(.readAloud)) { model, value in
             let saved = try value.settingString()

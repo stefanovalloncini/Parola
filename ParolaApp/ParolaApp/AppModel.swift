@@ -583,6 +583,17 @@ final class AppModel {
     }
     /// Stored, not lazily made: the host view reads its published configuration every time the body runs.
     @ObservationIgnored let translationCoordinator = TranslationCoordinator()
+    @ObservationIgnored let autoTranslation = AutoTranslationQueue()
+    var autoTranslate: Bool = SettingKey.autoTranslate.defaultBool { didSet { defaults.set(autoTranslate, for: .autoTranslate) } }
+    var autoTranslateTarget: String = SettingKey.autoTranslateTarget.defaultString {
+        didSet { defaults.set(autoTranslateTarget, for: .autoTranslateTarget) }
+    }
+    var autoTranslateTakesRaw: String = SettingKey.autoTranslateTakes.defaultString {
+        didSet { defaults.set(autoTranslateTakesRaw, for: .autoTranslateTakes) }
+    }
+    var autoTranslateEngineRaw: String = SettingKey.autoTranslateEngine.defaultString {
+        didSet { defaults.set(autoTranslateEngineRaw, for: .autoTranslateEngine) }
+    }
     var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
     var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
         didSet {
@@ -1531,6 +1542,10 @@ final class AppModel {
         self.showSubtitleQC = defaults.bool(.showSubtitleQC)
         self.hidesVideo = defaults.bool(.hidesVideo)
         self.translationSideBySide = defaults.bool(.translationSideBySide)
+        self.autoTranslate = defaults.bool(.autoTranslate)
+        self.autoTranslateTarget = defaults.string(.autoTranslateTarget)
+        self.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
+        self.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
         self.skipSilences = defaults.bool(.skipSilences)
         let storedPlaybackRate = defaults.double(.playbackRate)
         self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble

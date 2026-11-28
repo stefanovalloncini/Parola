@@ -12,6 +12,10 @@ struct TranslationStrip: View {
         return true
     }
 
+    static func shows(_ model: AppModel) -> Bool {
+        shows(model.translationState) || model.autoTranslationNotice != nil
+    }
+
     var body: some View {
         TranscriptBand(height: nil, minHeight: DS.Layout.transcriptBand, hasTranslation: hasTranslation) {
             HStack(spacing: DS.Spacing.small) {
@@ -25,7 +29,7 @@ struct TranslationStrip: View {
                 case .failed(let message):
                     failureRow(message)
                 case .idle:
-                    EmptyView()
+                    if let notice = model.autoTranslationNotice { autoRow(notice) }
                 }
             }
             .controlSize(.small)
@@ -105,6 +109,48 @@ struct TranslationStrip: View {
         .help("Dismiss")
         .accessibilityLabel("Dismiss")
         .axLeaf("Translation.Button.Dismiss")
+    }
+
+    @ViewBuilder
+    private func autoRow(_ notice: AutoTranslationNotice) -> some View {
+        Image(systemName: DS.Symbol.translation)
+            .font(.system(size: 13))
+            .foregroundStyle(DS.Color.secondaryText)
+            .accessibilityHidden(true)
+        switch notice {
+        case .translating(let target):
+            Text("Translating into \(SupportedLanguages.displayName(for: target))…")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+            DSProgressBar(value: nil, height: 4)
+                .frame(width: 120)
+            Spacer()
+        case .needsDownload(let pair):
+            Text("Download \(AppModel.pairName(pair)) to translate automatically")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("Translation.Label.NeedsDownload")
+            Spacer()
+            Button("Download") { Task { await model.downloadAutoTranslationPair() } }
+                .axLeaf("Translation.Button.DownloadPair")
+            dismissNoticeButton
+        case .downloading(let pair):
+            Text("Downloading \(AppModel.pairName(pair))…")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+            Spacer()
+        }
+    }
+
+    private var dismissNoticeButton: some View {
+        Button { model.dismissAutoTranslationNotice() } label: {
+            Image(systemName: "xmark")
+                .font(DS.Font.caption)
+        }
+        .buttonStyle(GlyphButtonStyle(side: 20))
+        .help("Dismiss")
+        .accessibilityLabel("Dismiss")
+        .axLeaf("Translation.Button.DismissDownload")
     }
 
     private func progressLabel(completed: Int?, total: Int?) -> String {

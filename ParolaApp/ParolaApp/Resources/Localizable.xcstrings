@@ -31460,6 +31460,303 @@
           }
         }
       }
+    },
+    "Download %@ from the transcript to add it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica %@ dalla trascrizione per aggiungerla."
+          }
+        }
+      }
+    },
+    "The translation took too long.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduzione ha richiesto troppo tempo."
+          }
+        }
+      }
+    },
+    "The translation didn't finish.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduzione non è stata completata."
+          }
+        }
+      }
+    },
+    "Subtitles were exported without a translated copy. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I sottotitoli sono stati esportati senza una copia tradotta. %@"
+          }
+        }
+      }
+    },
+    "Translating into %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduzione in %@…"
+          }
+        }
+      }
+    },
+    "Download %@ to translate automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica %@ per tradurre in automatico"
+          }
+        }
+      }
+    },
+    "Translate new transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci le nuove trascrizioni"
+          }
+        }
+      }
+    },
+    "The transcript opens right away and the translation fills in. A watched folder can choose otherwise in its options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione si apre subito e la traduzione arriva poco dopo. Una cartella monitorata può scegliere diversamente nelle sue opzioni."
+          }
+        }
+      }
+    },
+    "Translate into": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci in"
+          }
+        }
+      }
+    },
+    "A transcript already in this language is left as it is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una trascrizione già in questa lingua resta com'è."
+          }
+        }
+      }
+    },
+    "Files and links": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File e link"
+          }
+        }
+      }
+    },
+    "Translate with": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci con"
+          }
+        }
+      }
+    },
+    "Apple Translation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Translation"
+          }
+        }
+      }
+    },
+    "AI service": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servizio AI"
+          }
+        }
+      }
+    },
+    "On your Mac. A language pair that isn't on this Mac yet is only downloaded when you ask.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sul tuo Mac. Una coppia di lingue che non è ancora sul Mac viene scaricata solo quando lo chiedi."
+          }
+        }
+      }
+    },
+    "Uses %@, the service picked for Translation in AI Services.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa %@, il servizio scelto per la traduzione in Servizi AI."
+          }
+        }
+      }
+    },
+    "Uses Apple Intelligence until you pick a service for Translation in AI Services.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Apple Intelligence finché non scegli un servizio per la traduzione in Servizi AI."
+          }
+        }
+      }
+    },
+    "Add a translated copy of the subtitles": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi una copia tradotta dei sottotitoli"
+          }
+        }
+      }
+    },
+    "Once the automatic translation lands, writes name.it.srt beside name.srt. Turn on Translate new transcripts in Translation settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando arriva la traduzione automatica, scrive nome.it.srt accanto a nome.srt. Attiva Traduci le nuove trascrizioni nelle impostazioni di Traduzione."
+          }
+        }
+      }
+    },
+    "Translates each new transcript once it is in the library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduce ogni nuova trascrizione quando è nella libreria."
+          }
+        }
+      }
+    },
+    "Only transcripts saved to the library are translated.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vengono tradotte solo le trascrizioni salvate nella libreria."
+          }
+        }
+      }
+    },
+    "As in Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come nelle Impostazioni"
+          }
+        }
+      }
+    },
+    "Don't Translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradurre"
+          }
+        }
+      }
+    },
+    "Translate Into": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci in"
+          }
+        }
+      }
+    },
+    "Translates into %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduce in %@"
+          }
+        }
+      }
+    },
+    "Translates": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduce"
+          }
+        }
+      }
+    },
+    "Not translated": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

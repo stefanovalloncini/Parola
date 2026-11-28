@@ -7,6 +7,7 @@ public enum LanguageModelTask: String, Codable, CaseIterable, Sendable {
     case chat
     case prompts
     case dictationCleanup
+    case translation
 }
 
 /// Which model answers a task. Encoded as `{kind, …}`, and a kind this build doesn't know

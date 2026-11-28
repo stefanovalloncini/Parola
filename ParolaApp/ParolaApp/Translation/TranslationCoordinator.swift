@@ -382,6 +382,9 @@ final class TranslationCoordinator {
         return translated.isEmpty ? nil : Outcome(segments: translated, provider: translator.providerName, cancelled: cancelRequested)
     }
 
+    /// A test or sandbox translator stands in for the system's, so every pair counts as downloaded.
+    var usesStandIn: Bool { stubTranslator() != nil }
+
     private func stubTranslator() -> (any TranscriptTranslating)? {
         if let translatorOverride { return translatorOverride }
         return MockTranslatorRegistry.shared.resolve()

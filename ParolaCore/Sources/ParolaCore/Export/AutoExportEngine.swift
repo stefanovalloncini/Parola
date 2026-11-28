@@ -5,21 +5,25 @@ public struct AutoExportRule: Codable, Sendable, Identifiable, Hashable {
     public var sourceExtensions: Set<String>
     public var presetIDs: [UUID]
     public var enabled: Bool
+    /// Subtitles this rule writes get a second file in the transcript's automatic translation, once it lands.
+    public var addsTranslation: Bool
 
     public init(
         id: UUID = UUID(),
         sourceExtensions: Set<String>,
         presetIDs: [UUID],
-        enabled: Bool = true
+        enabled: Bool = true,
+        addsTranslation: Bool = false
     ) {
         self.id = id
         self.sourceExtensions = Set(sourceExtensions.map(Self.normalizedExtension))
         self.presetIDs = presetIDs
         self.enabled = enabled
+        self.addsTranslation = addsTranslation
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, sourceExtensions, presetIDs, enabled, outputFormats
+        case id, sourceExtensions, presetIDs, enabled, outputFormats, addsTranslation
     }
 
     public init(from decoder: any Decoder) throws {
@@ -29,6 +33,7 @@ public struct AutoExportRule: Codable, Sendable, Identifiable, Hashable {
             (try c.decodeIfPresent(Set<String>.self, forKey: .sourceExtensions) ?? []).map(Self.normalizedExtension)
         )
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        addsTranslation = try c.decodeIfPresent(Bool.self, forKey: .addsTranslation) ?? false
         if let ids = try c.decodeIfPresent([UUID].self, forKey: .presetIDs) {
             presetIDs = ids
         } else {
@@ -45,6 +50,7 @@ public struct AutoExportRule: Codable, Sendable, Identifiable, Hashable {
         try c.encode(sourceExtensions, forKey: .sourceExtensions)
         try c.encode(presetIDs, forKey: .presetIDs)
         try c.encode(enabled, forKey: .enabled)
+        if addsTranslation { try c.encode(addsTranslation, forKey: .addsTranslation) }
     }
 
     /// Users type ".wav" or "*.wav" as often as "wav"; matching is on the bare extension.

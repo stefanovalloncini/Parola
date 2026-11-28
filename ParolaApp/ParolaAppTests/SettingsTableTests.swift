@@ -44,7 +44,7 @@ struct SettingsTableTests {
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "correctionRules",
-        "translate", "translationSideBySide",
+        "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
@@ -112,7 +112,7 @@ struct SettingsTableTests {
         ],
         .snippets: ["snippets"],
         .corrections: ["correctionRules"],
-        .translation: ["translate", "translationSideBySide"],
+        .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
         .people: ["showMostUsedPeople"],
         .transcriptionDefaults: [
@@ -179,6 +179,7 @@ struct SettingsTableTests {
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
+        "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
     ]
 
     @Test("the settings lists stay as they were")
@@ -202,8 +203,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 137)
-        #expect(expected.count == 128)
+        #expect(Self.tableKeys.count == 141)
+        #expect(expected.count == 132)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -282,6 +283,10 @@ struct SettingsTableTests {
             "liveTranscriptKeepOnTop": .bool(true),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),
+            "autoTranslate": .bool(false),
+            "autoTranslateTarget": .string("en"),
+            "autoTranslateTakes": .string("files,meetings,recordings,watchedFolders,batch"),
+            "autoTranslateEngine": .string("apple"),
             "readAloudRate": .double(1),
             "showMostUsedPeople": .bool(true),
             "selectedLanguageRaw": .string(""),

@@ -245,6 +245,7 @@ struct AIServicesPane: View {
         case .chat: return "Chat"
         case .prompts: return "Transcript menu prompts"
         case .dictationCleanup: return "Dictation cleanup"
+        case .translation: return "Translation"
         }
     }
 

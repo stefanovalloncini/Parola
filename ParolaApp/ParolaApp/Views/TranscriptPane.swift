@@ -261,7 +261,7 @@ struct TranscriptPane: View {
         let kinds = BandKinds(
             find: model.transcriptFindBarShows,
             favorites: model.favoritesOnly && model.transcriptPaneMode == .transcript,
-            translation: TranslationStrip.shows(model.translationState),
+            translation: TranslationStrip.shows(model),
             language: model.assumedLanguageNotice != nil,
             speakers: model.speakersSkippedNotice != nil
         )

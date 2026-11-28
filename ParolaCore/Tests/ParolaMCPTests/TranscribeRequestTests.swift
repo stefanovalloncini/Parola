@@ -60,6 +60,16 @@ struct TranscribeRequestTests {
         #expect(request.save == false)
     }
 
+    @Test("translate_to keeps what was said and can't ride along with translate")
+    func translateToKeepsTheTranscription() throws {
+        let request = try TranscribeRequest(args: ["path": "/tmp/talk.wav", "translate_to": " IT "])
+        #expect(request.translateTo == "it")
+        #expect(request.options.task == .transcribe)
+        #expect(throws: MCPToolError.self) {
+            try TranscribeRequest(args: ["path": "/tmp/talk.wav", "translate": true, "translate_to": "it"])
+        }
+    }
+
     @Test("a blank initial_prompt is dropped instead of biasing the decoder with nothing")
     func blankPromptIsDropped() throws {
         let request = try TranscribeRequest(args: ["path": "/tmp/talk.wav", "initial_prompt": "   "])

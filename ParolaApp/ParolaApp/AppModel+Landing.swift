@@ -268,6 +268,9 @@ extension AppModel {
             }
             var recording: Task<Void, Never>?
             if policy.export == .rules, let entry { recording = exportRecording(of: entry, source: landing.source) }
+            if let entry, queueAutoTranslation(for: entry, landing: landing) != nil, policy.export != .none {
+                exportTranslatedSubtitles(of: entry, landing: landing)
+            }
             if let entry { await finishLanding(entry, landing, navigation: navigation) }
             await exports?.value
             await recording?.value

@@ -134,6 +134,7 @@ extension ParolaAutomationServer {
                     .init(name: "mode", kind: .string(enum: MockTranslator.Mode.allCases.map(\.rawValue)), required: true, summary: "How the mock translates"),
                     .init(name: "map", kind: .object, required: false, summary: "Source text to translated text, for the 'map' mode"),
                     .init(name: "delayMs", kind: .integer, required: false, summary: "Milliseconds to hold each batch"),
+                    .init(name: "pairsNeedDownload", kind: .boolean, required: false, summary: "Automatic translation finds every language pair still to download"),
                 ],
                 handler: { args, ctx in
                     let modeRaw = try args.string("mode")
@@ -148,12 +149,15 @@ extension ParolaAutomationServer {
                         map[key] = text
                     }
                     let delayMs = (try args.optionalInt("delayMs")) ?? 0
+                    let pairsNeedDownload = (try args.optionalBool("pairsNeedDownload")) ?? false
                     MockTranslatorRegistry.shared.install(MockTranslator(mode: mode, map: map, delayMs: delayMs))
+                    ctx.model.autoTranslation.pretendsPairsNeedDownload(pairsNeedDownload)
                     return .object([
                         "installed": .bool(true),
                         "mode": .string(modeRaw),
                         "mapCount": .int(map.count),
                         "delayMs": .int(delayMs),
+                        "pairsNeedDownload": .bool(pairsNeedDownload),
                     ])
                 }
             ),
@@ -250,6 +254,7 @@ extension ParolaAutomationServer {
                     }
                     if scope == "translator" || scope == "all" {
                         MockTranslatorRegistry.shared.clear()
+                        ctx.model.autoTranslation.pretendsPairsNeedDownload(false)
                     }
                     if scope == "all" {
                         ctx.model.speakerRelabelerOverride = nil

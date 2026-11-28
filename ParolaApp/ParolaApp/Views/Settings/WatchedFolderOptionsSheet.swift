@@ -13,6 +13,7 @@ struct WatchedFolderOptionsSheet: View {
         SheetFrame(titleVerbatim: String(localized: "Options for \(folder.displayName)"), onClose: onClose) {
             Form {
                 transcriptionSection
+                translationSection
                 exportSection
             }
             .formStyle(.grouped)
@@ -95,6 +96,42 @@ struct WatchedFolderOptionsSheet: View {
         }
     }
 
+    private var translationSection: some View {
+        SettingsSection("Translation") {
+            SettingRow(
+                "Translate",
+                description: options.keepsTranscriptInLibrary
+                    ? "Translates each new transcript once it is in the library."
+                    : "Only transcripts saved to the library are translated."
+            ) {
+                Picker("", selection: binding(\.translates)) {
+                    Text("As in Settings").tag(Bool?.none)
+                    Text("Translate").tag(Bool?.some(true))
+                    Text("Don't Translate").tag(Bool?.some(false))
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 200, alignment: .trailing)
+                .disabled(!options.keepsTranscriptInLibrary)
+                .axLeaf("WatchedFolders.Options.Picker.Translate")
+            }
+            if options.translates == true {
+                SettingRow("Translate Into") {
+                    Picker("", selection: binding(\.translationTarget)) {
+                        Text("As in Settings").tag(String?.none)
+                        ForEach(TranslationTargets.named(from: model.translationCoordinator.knownTargets ?? SupportedLanguages.codes, excluding: nil), id: \.code) { target in
+                            Text(verbatim: target.name).tag(Optional(target.code))
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 200, alignment: .trailing)
+                    .axLeaf("WatchedFolders.Options.Picker.TranslationTarget")
+                }
+            }
+        }
+    }
+
     private var exportSection: some View {
         SettingsSection("Export") {
             VStack(alignment: .leading, spacing: DS.Spacing.small) {
@@ -133,7 +170,7 @@ struct WatchedFolderOptionsSheet: View {
         }
     }
 
-    private func binding(_ keyPath: WritableKeyPath<WatchedFolderOptions, Bool>) -> Binding<Bool> {
+    private func binding<Value>(_ keyPath: WritableKeyPath<WatchedFolderOptions, Value>) -> Binding<Value> {
         Binding(
             get: { store.options(for: folder.id)[keyPath: keyPath] },
             set: { value in

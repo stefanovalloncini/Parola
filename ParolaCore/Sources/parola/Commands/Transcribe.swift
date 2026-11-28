@@ -18,8 +18,11 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .shortAndLong, help: "Language code (e.g. en, it, fr). Omit to auto-detect.")
     var language: String?
 
-    @Flag(help: "Translate to English instead of transcribing in source language.")
+    @Flag(help: "Have Whisper write English instead of the spoken language. To keep both texts, use --translate-to.")
     var translate: Bool = false
+
+    @Option(name: .long, help: "Also translate the transcript into this language (en, it, fr, ...) and keep both texts. Uses Apple Translation on this Mac, over a language pair that is already downloaded; a pair that isn't is reported, and the transcript is written without it.")
+    var translateTo: String?
 
     @Option(name: .shortAndLong, help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc.")
     var format: ExportFormat = .txt
@@ -62,6 +65,16 @@ struct Transcribe: AsyncParsableCommand {
 
     @Option(name: .long, help: "Library folder to check for duplicates. Defaults to the app's library.")
     var library: String?
+
+    func validate() throws {
+        guard let translateTo else { return }
+        if InstalledPairTranslator.target(translateTo) == nil {
+            throw ValidationError("--translate-to needs a language code, such as en or it.")
+        }
+        if translate {
+            throw ValidationError("--translate and --translate-to can't be combined: --translate replaces what was said with English.")
+        }
+    }
 
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: false)
@@ -154,7 +167,7 @@ struct Transcribe: AsyncParsableCommand {
             } catch {
                 throw addingYtDlpUpdateHint(to: error)
             }
-            let transcript = TranscriptPostProcessor.orthographyOnly.apply(captions.transcript)
+            let transcript = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(captions.transcript))
             try emitTranscript(transcript, sourceURL: url, entrySource: input.entrySource, emitter: emitter)
             return
         }
@@ -236,6 +249,7 @@ struct Transcribe: AsyncParsableCommand {
                 stderr("warning: summary skipped — \(error.localizedDescription)")
             }
         }
+        transcript = await translatingIfAsked(transcript)
         warnIfLanguageAssumed(transcript)
         warnIfSpeakersSkipped(transcript)
         reportTiming(transcript)
@@ -274,7 +288,7 @@ struct Transcribe: AsyncParsableCommand {
         title: String? = nil,
         emitter: MCPProgressEmitter
     ) throws {
-        let exporter = Exporters.exporter(for: format)
+        let exporter = Exporters.exporter(for: Self.spec(for: format, translated: transcript.translation != nil))
         emitter.progress(.exporting, detail: format.rawValue)
 
         if mcp {
@@ -304,6 +318,33 @@ struct Transcribe: AsyncParsableCommand {
         emitter.progress(.finished, fraction: 1.0)
     }
 
+    /// A failed translation is a warning, not an error: the transcript itself is done.
+    private func translatingIfAsked(_ transcript: Transcript) async -> Transcript {
+        guard let target = InstalledPairTranslator.target(translateTo) else { return transcript }
+        guard #available(macOS 26.0, *) else {
+            stderr("warning: translation skipped — \(InstalledPairTranslator.Failure.needsNewerSystem.localizedDescription)")
+            return transcript
+        }
+        var translated = transcript
+        do {
+            guard let translation = try await InstalledPairTranslator.translate(transcript, to: target) else {
+                if !mcp { stderr("note: the transcript is already in that language, so it has no translation.") }
+                return transcript
+            }
+            translated.translation = translation
+        } catch {
+            stderr("warning: translation skipped — \(error.localizedDescription)")
+        }
+        return translated
+    }
+
+    /// A translated transcript writes both texts wherever the format can hold two.
+    static func spec(for format: ExportFormat, translated: Bool) -> ExportSpec {
+        var spec = ExportSpec.standard(for: format)
+        if translated, format.contentChoices.contains(.both) { spec.options.content = .both }
+        return spec
+    }
+
     private func transcribeBatch(urls: [URL], options: TranscriptionOptions) async throws {
         guard let outputDir else {
             throw usageError("Multiple inputs require --output-dir.")
@@ -323,7 +364,9 @@ struct Transcribe: AsyncParsableCommand {
             case .completed(let id, let transcript):
                 guard let job = jobByID[id] else { continue }
                 let target = outDirURL.appendingPathComponent("\(job.displayName).\(format.fileExtension)")
-                let rendered = try Exporters.exporter(for: format).render(TranscriptPostProcessor.orthographyOnly.apply(transcript))
+                let finished = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(transcript))
+                let rendered = try Exporters.exporter(for: Self.spec(for: format, translated: finished.translation != nil))
+                    .render(finished)
                 try rendered.write(to: target, options: .atomic)
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
                 warnIfLanguageAssumed(transcript)

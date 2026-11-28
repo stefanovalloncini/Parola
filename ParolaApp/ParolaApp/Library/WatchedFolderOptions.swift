@@ -9,6 +9,10 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     var exportsToAutoExportFolder = false
     /// The library folder this watched folder's transcripts are filed in; one that no longer exists means none.
     var libraryFolderID: UUID?
+    /// Turns Settings › Translation on or off for this folder's transcripts; nil follows Settings.
+    var translates: Bool?
+    /// The language this folder's transcripts are translated into; nil uses the one in Settings.
+    var translationTarget: String?
 
     static let `default` = WatchedFolderOptions()
 
@@ -22,6 +26,8 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         exportPresetIDs = try container.decodeIfPresent([UUID].self, forKey: .exportPresetIDs) ?? []
         exportsToAutoExportFolder = try container.decodeIfPresent(Bool.self, forKey: .exportsToAutoExportFolder) ?? false
         libraryFolderID = try container.decodeIfPresent(UUID.self, forKey: .libraryFolderID)
+        translates = try container.decodeIfPresent(Bool.self, forKey: .translates)
+        translationTarget = try container.decodeIfPresent(String.self, forKey: .translationTarget)
     }
 
     var isDefault: Bool { self == .default }
@@ -63,6 +69,16 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
                     ? String(localized: "Exports \(list) to the Auto-Export folder", bundle: bundle)
                     : String(localized: "Exports \(list)", bundle: bundle)
             )
+        }
+        switch translates {
+        case true?:
+            let language = translationTarget.map { SupportedLanguages.displayName(for: $0) }
+            parts.append(language.map { String(localized: "Translates into \($0)", bundle: bundle) }
+                ?? String(localized: "Translates", bundle: bundle))
+        case false?:
+            parts.append(String(localized: "Not translated", bundle: bundle))
+        case nil:
+            break
         }
         if !keepsTranscriptInLibrary {
             parts.append(String(localized: "Not saved to Library", bundle: bundle))

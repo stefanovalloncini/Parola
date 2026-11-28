@@ -111,7 +111,7 @@ extension AppModel {
         translationCoordinator.remove(entryID: entryID)
     }
 
-    private func persistTranslation(_ translation: TranscriptTranslation?, for entryID: LibraryEntry.ID) async {
+    func persistTranslation(_ translation: TranscriptTranslation?, for entryID: LibraryEntry.ID) async {
         do {
             try await library.setTranslation(translation, for: entryID)
         } catch {

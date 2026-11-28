@@ -111,12 +111,18 @@ public enum SidecarExportPlanner {
         library: [ExportPreset] = [],
         source: SidecarSource
     ) -> [ExportJob] {
+        planned(presets: presets, rules: rules, library: library, source: source).map(\.job)
+    }
+
+    private static func planned(
+        presets: [ExportPreset], rules: [AutoExportRule], library: [ExportPreset], source: SidecarSource
+    ) -> [(preset: ExportPreset, job: ExportJob)] {
         let ruled = AutoExportEngine.plannedPresets(
             rules: rules, sourceExtension: source.fileExtension, presets: library
         )
         var seenPresets = Set<UUID>()
         var seenTargets = Set<URL>()
-        var jobs: [ExportJob] = []
+        var jobs: [(preset: ExportPreset, job: ExportJob)] = []
         for preset in presets + ruled where seenPresets.insert(preset.id).inserted {
             var spec = preset.spec
             if spec.options.documentTitle == nil, let title = source.documentTitle, !title.isEmpty {
@@ -133,7 +139,7 @@ public enum SidecarExportPlanner {
                 .first(where: { !seenTargets.contains($0.target) })
             else { continue }
             seenTargets.insert(job.target)
-            jobs.append(job)
+            jobs.append((preset, job))
         }
         return jobs
     }
@@ -145,6 +151,25 @@ public enum SidecarExportPlanner {
         sourceURL: URL
     ) -> [ExportJob] {
         plan(presets: presets, rules: rules, library: library, source: SidecarSource(besideFile: sourceURL))
+    }
+
+    /// The translated copies the rules ask for: each subtitle file such a rule writes, in the translation,
+    /// as `<name>.<language>.<ext>` beside the original.
+    public static func translationPlan(
+        rules: [AutoExportRule], library: [ExportPreset], source: SidecarSource, language: String
+    ) -> [ExportJob] {
+        let asking = Set(
+            rules.filter { $0.addsTranslation && $0.matches(sourceExtension: source.fileExtension) }.flatMap(\.presetIDs)
+        )
+        guard !asking.isEmpty else { return [] }
+        return planned(presets: [], rules: rules, library: library, source: source)
+            .filter { asking.contains($0.preset.id) && ExportStyle.style(for: $0.job.spec.format) == .subtitles }
+            .map { planned in
+                var translated = planned.job
+                translated.spec.options.content = .translation
+                translated.nameTail += ".\(language)"
+                return translated
+            }
     }
 
     /// A preset's name as part of a file name: letters and digits kept, every other run one dash.

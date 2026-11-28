@@ -31,6 +31,12 @@ enum SupportedLanguages {
         return localized.capitalized(with: Locale.current)
     }
 
+    /// The name in English whatever the UI language, for a prompt to a model.
+    static func englishName(for code: String) -> String {
+        fallbackNames[code] ?? WhisperLanguages.englishName(for: code)
+            ?? Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
+    }
+
     /// The language's name in itself, or nil when it would only repeat the localized one.
     static func endonym(for code: String) -> String? {
         let locale = Locale(identifier: code)

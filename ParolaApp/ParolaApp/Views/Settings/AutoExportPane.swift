@@ -171,9 +171,23 @@ private struct AutoExportRuleRow: View {
                     }
                 )
             }
+            if writesSubtitles {
+                Toggle("Add a translated copy of the subtitles", isOn: $rule.addsTranslation)
+                    .toggleStyle(.checkbox)
+                    .help("Once the automatic translation lands, writes name.it.srt beside name.srt. Turn on Translate new transcripts in Translation settings.")
+                    .axLeaf("AutoExport.Toggle.AddsTranslation")
+            }
         }
         .onAppear {
             extensionsText = rule.sourceExtensions.sorted().joined(separator: ", ")
+        }
+    }
+}
+
+private extension AutoExportRuleRow {
+    var writesSubtitles: Bool {
+        rule.presetIDs.contains { id in
+            presets.first { $0.id == id }.map { ExportStyle.style(for: $0.spec.format) == .subtitles } ?? false
         }
     }
 }

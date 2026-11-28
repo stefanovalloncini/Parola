@@ -9,6 +9,11 @@ enum TranscribeFormat: String, CaseIterable, Sendable {
     case json
 
     func render(_ transcript: Transcript) throws -> String {
+        if transcript.translation != nil {
+            var spec = ExportSpec.standard(for: exportFormat)
+            spec.options.content = .both
+            return try Exporters.exporter(for: spec).renderText(transcript)
+        }
         // txt is the one shape that is not an export: the tool contract promises the joined plain text.
         guard self != .txt else { return transcript.text }
         return try Exporters.exporter(for: exportFormat).renderText(transcript)
@@ -33,6 +38,8 @@ struct TranscribeRequest: Sendable {
     let outputURL: URL?
     let save: Bool
     let skipDuplicates: Bool
+    /// The language to translate the finished transcript into, keeping the original beside it.
+    let translateTo: String?
     /// A library folder path the saved entry is filed in; only read when `save` is set.
     let folder: String?
 
@@ -56,6 +63,10 @@ struct TranscribeRequest: Sendable {
         outputURL = try Self.outputURL(args["output_path"])
         save = args["save"] as? Bool ?? false
         skipDuplicates = args["skip_duplicates"] as? Bool ?? false
+        translateTo = InstalledPairTranslator.target(Self.text(args["translate_to"]))
+        if translateTo != nil, options.task == .translate {
+            throw MCPToolError("translate and translate_to can't be combined: translate replaces what was said with English.")
+        }
         folder = Self.text(args["folder"])
         if folder != nil, !save {
             throw MCPToolError("folder files the transcript in the library, so it needs save: true.")
