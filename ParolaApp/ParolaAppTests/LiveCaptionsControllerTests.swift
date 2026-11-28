@@ -449,6 +449,32 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a Start while the last session is still stopping keeps its session and panel, and the next Stop ends it", .timeLimit(.minutes(1)))
+        func startDuringAStopKeepsItsSession() async throws {
+            try await withMocksCleared(.streaming) {
+                let gate = MockTranscriberGate()
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    downloadFractions: [0.5], gate: gate, waitsForModelOnStop: true
+                ))
+                let controller = LiveCaptionsController(showsPanel: false)
+                await controller.start(options: TranscriptionOptions())
+                await waitUntil { controller.state.downloadFraction == 0.5 }
+
+                let stopping = Task { await controller.stop() }
+                await waitUntil { !controller.state.isActive }
+                let log = MockTranscriberLog()
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["again"], delayMs: 300, log: log))
+                await controller.start(options: TranscriptionOptions())
+                await gate.open()
+                await stopping.value
+
+                #expect(controller.state.isActive)
+                #expect(controller.isPanelShown, "the stop that was finishing hid the new session's panel")
+                await controller.stop()
+                #expect(await log.endings == ["stop"], "the new session was left running with nothing holding it")
+            }
+        }
+
         @Test("a source picked while captions are off is the one the next start uses", .timeLimit(.minutes(1)))
         func sourcePickedWhileOff() async {
             let controller = LiveCaptionsController(showsPanel: false)

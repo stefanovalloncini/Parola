@@ -172,16 +172,19 @@ final class LiveCaptionsController {
         guard state.isActive else { return }
         state.isActive = false
         state.isLoading = false
-        if let s = session {
-            await s.stop()
-        }
+        let stopping = session
+        let draining = consumer
         session = nil
-        consumer?.cancel()
-        await consumer?.value
         consumer = nil
+        await stopping?.stop()
+        draining?.cancel()
+        await draining?.value
         inputNoteExpiry?.cancel()
         inputNote = nil
+        // A Start that landed during the awaits owns the panel and the translator now.
+        guard !state.isActive else { return }
         await settleTranslation()
+        guard !state.isActive else { return }
         state.partial = ""
         hideWindow()
     }
