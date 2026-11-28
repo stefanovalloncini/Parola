@@ -299,6 +299,7 @@ struct Transcribe: AsyncParsableCommand {
         sourceURL: URL,
         entrySource: EntrySource,
         title: String? = nil,
+        conversationSpeakers: [String]? = nil,
         notes: [TranslationNote?] = [],
         emitter: MCPProgressEmitter
     ) throws {
@@ -327,7 +328,8 @@ struct Transcribe: AsyncParsableCommand {
                 audioURL: sourceURL,
                 to: URL(fileURLWithPath: savePath),
                 titleOverride: title,
-                entrySource: entrySource
+                entrySource: entrySource,
+                conversationSpeakers: conversationSpeakers
             )
             stderr("Saved bundle to \(bundle.path)")
         }
@@ -544,14 +546,19 @@ extension Transcribe {
         }
     }
 
-    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio.
+    /// Ctrl-C ends the process without running a `defer`, so the scratch folder has a cleanup of its own.
     private func transcribeConversation() async throws {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-\(UUID().uuidString)")
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-cli-conversation-\(UUID().uuidString)")
+        let cleanup = InterruptCleanup { try? FileManager.default.removeItem(at: scratch) }
+        defer { cleanup.stop() }
+        try await transcribeConversation(session: TranscriptionSession(), scratch: scratch)
+    }
+
+    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio.
+    func transcribeConversation(session: TranscriptionSession, scratch: URL) async throws {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let mixdown = save == nil ? nil : scratch.appendingPathComponent("conversation.m4a")
-        var transcript = TranscriptPostProcessor.orthographyOnly.apply(
-            try await conversation(session: TranscriptionSession(), mixdown: mixdown)
-        )
+        var transcript = TranscriptPostProcessor.orthographyOnly.apply(try await conversation(session: session, mixdown: mixdown))
         if summarise {
             do {
                 transcript.summary = try await SummaryService(features: ParolaCLI.features).summarise(transcript)
@@ -563,9 +570,10 @@ extension Transcribe {
         (transcript, translationNote) = await translatingIfAsked(transcript)
         warnIfLanguageAssumed(transcript)
         reportTiming(transcript)
+        let urls = inputs.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
         try emitTranscript(
-            transcript, sourceURL: mixdown ?? scratch, entrySource: .file,
-            title: ConversationTracks.title(for: inputs.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }),
+            transcript, sourceURL: mixdown ?? scratch, entrySource: .file, title: ConversationTracks.title(for: urls),
+            conversationSpeakers: try conversationTracks(urls).map(\.speaker),
             notes: [translationNote], emitter: MCPProgressEmitter(enabled: mcp)
         )
     }

@@ -48,7 +48,7 @@ struct TranscribeRequest: Sendable {
 
     init(args: [String: Any]) throws {
         tracks = try Self.tracks(args["tracks"])
-        if tracks != nil, args["path"] != nil {
+        if tracks != nil, Self.text(args["path"]) != nil {
             throw MCPToolError("Pass either path or tracks, not both.")
         }
         guard let path = Self.text(args["path"]) ?? tracks?.first?.url.path else {
@@ -89,7 +89,11 @@ struct TranscribeRequest: Sendable {
         let tracks = try items.map { item in
             guard let path = text(item["path"]) else { throw MCPToolError("Every track needs a path.") }
             let url = URL(fileURLWithPath: path)
-            return text(item["speaker"]).map { ConversationTrack(url: url, speaker: $0) } ?? ConversationTrack(url: url)
+            guard let speaker = item["speaker"], !(speaker is NSNull) else { return ConversationTrack(url: url) }
+            guard let name = text(speaker) else {
+                throw MCPToolError("A track's speaker can't be empty: leave it out to use the file's name.")
+            }
+            return ConversationTrack(url: url, speaker: name)
         }
         if let problem = ConversationTracks.problem(in: tracks) { throw MCPToolError(problem.description) }
         return tracks

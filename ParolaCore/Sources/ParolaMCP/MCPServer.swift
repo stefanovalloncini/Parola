@@ -193,7 +193,7 @@ public actor MCPServer {
     private func transcribeConversation(
         _ tracks: [ConversationTrack], request: TranscribeRequest, folderID: UUID?, progress: ProgressSink?
     ) async throws -> MCPToolCallResult {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-\(UUID().uuidString)")
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-mcp-conversation-\(UUID().uuidString)")
         let mixdown = request.save ? scratch.appendingPathComponent("conversation.m4a") : nil
         defer { try? FileManager.default.removeItem(at: scratch) }
         let reporter = progress?.reporter()
@@ -220,7 +220,8 @@ public actor MCPServer {
         if let mixdown {
             blocks.append(await saveNote(
                 for: transcript, sourceURL: mixdown, folderID: folderID,
-                title: ConversationTracks.title(for: tracks.map(\.url)), consumesAudio: true
+                title: ConversationTracks.title(for: tracks.map(\.url)), consumesAudio: true,
+                conversationSpeakers: tracks.map(\.speaker)
             ))
         }
         return MCPToolCallResult(texts: blocks)
@@ -265,12 +266,12 @@ public actor MCPServer {
     /// the caller still wants its text back.
     func saveNote(
         for transcript: Transcript, sourceURL: URL, digest: String? = nil, folderID: UUID? = nil, title: String? = nil,
-        consumesAudio: Bool = false
+        consumesAudio: Bool = false, conversationSpeakers: [String]? = nil
     ) async -> String {
         do {
             let entry = try await libraryStore.add(
                 transcript: transcript, audioSource: sourceURL, title: title, sourceDigest: digest, consumesAudio: consumesAudio,
-                folderID: folderID
+                folderID: folderID, conversationSpeakers: conversationSpeakers
             )
             return "Saved to the library as `\(entry.id)`."
         } catch {
