@@ -25,9 +25,14 @@ public enum SpeakerSideAttribution {
     /// The side rule over mean-square series on the same windows, with no echo: the mic reaches the floor and beats the Mac
     /// side by the margin.
     static func micDominates(mic: ArraySlice<Double>, mac: ArraySlice<Double>) -> Bool {
-        guard !mic.isEmpty, !mac.isEmpty else { return false }
-        let own = decibels(mean(mic))
-        return own >= floor && own - decibels(mean(mac)) >= dominance
+        dominates(mic, over: mac, by: dominance)
+    }
+
+    /// The same rule between any two tracks: `own` reaches the floor and beats `other` by `margin` decibels.
+    static func dominates(_ own: ArraySlice<Double>, over other: ArraySlice<Double>, by margin: Double) -> Bool {
+        guard !own.isEmpty, !other.isEmpty else { return false }
+        let level = decibels(mean(own))
+        return level >= floor && level - decibels(mean(other)) >= margin
     }
 
     static func mean(_ meanSquares: ArraySlice<Double>) -> Double {
@@ -54,9 +59,94 @@ public enum SpeakerSideAttribution {
     }
 }
 
-/// Each side's mean square level, a twentieth of a second at a time.
-struct SideLevels {
+/// Each track's mean square level, a twentieth of a second at a time, all on the same windows.
+struct TrackLevels {
     static let window: Double = 0.05
+
+    let tracks: [[Double]]
+
+    init(tracks: [[Double]]) {
+        self.tracks = tracks
+    }
+
+    /// One track per channel of the file.
+    init(reading file: AVAudioFile) throws {
+        let format = file.processingFormat
+        let channels = Int(format.channelCount)
+        var builder = Builder(sampleRate: format.sampleRate, tracks: channels)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(builder.windowFrames * 64)) else {
+            throw ParolaError.audioLoadFailed(file.url, underlying: "could not build a read buffer")
+        }
+        while file.framePosition < file.length {
+            buffer.frameLength = 0
+            try file.read(into: buffer, frameCount: buffer.frameCapacity)
+            let frames = Int(buffer.frameLength)
+            guard frames > 0, let data = buffer.floatChannelData else { break }
+            builder.add((0..<channels).map { UnsafeBufferPointer(start: data[$0], count: frames) })
+        }
+        self = builder.levels
+    }
+
+    static func windowFrames(at sampleRate: Double) -> Int {
+        max(1, Int(sampleRate * window))
+    }
+
+    /// The windows under a span of the recording, cut to where every track's levels end.
+    func windows(from start: TimeInterval, to end: TimeInterval) -> Range<Int> {
+        let count = tracks.map(\.count).min() ?? 0
+        let first = min(count, max(0, Int(start / Self.window)))
+        let last = min(count, Int((end / Self.window).rounded(.up)))
+        return first..<max(first, last)
+    }
+
+    /// Takes every track a chunk at a time, as a file read or a fold hands them over.
+    struct Builder {
+        let windowFrames: Int
+        private var series: [[Double]]
+        private var sums: [Double]
+        private var filled = 0
+
+        init(sampleRate: Double, tracks: Int) {
+            windowFrames = TrackLevels.windowFrames(at: sampleRate)
+            series = Array(repeating: [], count: tracks)
+            sums = Array(repeating: 0, count: tracks)
+        }
+
+        /// Every track's next frames, as many on each, in the order the tracks were counted.
+        mutating func add(_ frames: [UnsafeBufferPointer<Float>]) {
+            let bases = frames.compactMap(\.baseAddress)
+            guard bases.count == series.count, !bases.isEmpty else { return }
+            let count = frames.map(\.count).min() ?? 0
+            var position = 0
+            while position < count {
+                let length = min(windowFrames - filled, count - position)
+                for track in bases.indices {
+                    var squares: Float = 0
+                    vDSP_svesq(bases[track] + position, 1, &squares, vDSP_Length(length))
+                    sums[track] += Double(squares)
+                }
+                filled += length
+                position += length
+                guard filled == windowFrames else { continue }
+                for track in series.indices {
+                    series[track].append(sums[track] / Double(windowFrames))
+                    sums[track] = 0
+                }
+                filled = 0
+            }
+        }
+
+        /// What came in, a last short window included.
+        var levels: TrackLevels {
+            guard filled > 0 else { return TrackLevels(tracks: series) }
+            return TrackLevels(tracks: series.indices.map { series[$0] + [sums[$0] / Double(filled)] })
+        }
+    }
+}
+
+/// A meeting's two sides as two tracks of levels: the Mac's audio, then your microphone.
+struct SideLevels {
+    static let window = TrackLevels.window
     /// How many windows around a span its echo is estimated from: half a minute, long enough to hold plenty of the Mac side
     /// and short enough to follow the speaker volume, or a louder voice on the call, when it changes.
     static let echoContext = 600
@@ -72,67 +162,34 @@ struct SideLevels {
     /// Nil for a file with one channel, which has no sides to compare.
     init?(reading url: URL) throws {
         let file = try AVAudioFile(forReading: url)
-        let format = file.processingFormat
-        guard format.channelCount >= 2 else { return nil }
-        var builder = Builder(sampleRate: format.sampleRate)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(builder.windowFrames * 64)) else {
-            throw ParolaError.audioLoadFailed(url, underlying: "could not build a read buffer")
-        }
-        while file.framePosition < file.length {
-            buffer.frameLength = 0
-            try file.read(into: buffer, frameCount: buffer.frameCapacity)
-            let frames = Int(buffer.frameLength)
-            guard frames > 0, let data = buffer.floatChannelData else { break }
-            builder.add(mac: UnsafeBufferPointer(start: data[0], count: frames), mic: UnsafeBufferPointer(start: data[1], count: frames))
-        }
-        self = builder.levels
+        guard file.processingFormat.channelCount >= 2 else { return nil }
+        let levels = try TrackLevels(reading: file)
+        self.init(mac: levels.tracks[0], mic: levels.tracks[1])
     }
 
     static func windowFrames(at sampleRate: Double) -> Int {
-        max(1, Int(sampleRate * window))
+        TrackLevels.windowFrames(at: sampleRate)
     }
 
     /// Takes both sides a chunk at a time, as a file read or a fold hands them over.
     struct Builder {
-        let windowFrames: Int
-        private var mac: [Double] = []
-        private var mic: [Double] = []
-        private var macSum = 0.0
-        private var micSum = 0.0
-        private var filled = 0
+        private var sides: TrackLevels.Builder
+
+        var windowFrames: Int { sides.windowFrames }
 
         init(sampleRate: Double) {
-            windowFrames = SideLevels.windowFrames(at: sampleRate)
+            sides = TrackLevels.Builder(sampleRate: sampleRate, tracks: 2)
         }
 
         /// Both sides' next frames, as many on each.
         mutating func add(mac macFrames: UnsafeBufferPointer<Float>, mic micFrames: UnsafeBufferPointer<Float>) {
-            guard let macBase = macFrames.baseAddress, let micBase = micFrames.baseAddress else { return }
-            let frames = min(macFrames.count, micFrames.count)
-            var position = 0
-            while position < frames {
-                let count = min(windowFrames - filled, frames - position)
-                var macSquares: Float = 0
-                var micSquares: Float = 0
-                vDSP_svesq(macBase + position, 1, &macSquares, vDSP_Length(count))
-                vDSP_svesq(micBase + position, 1, &micSquares, vDSP_Length(count))
-                macSum += Double(macSquares)
-                micSum += Double(micSquares)
-                filled += count
-                position += count
-                guard filled == windowFrames else { continue }
-                mac.append(macSum / Double(windowFrames))
-                mic.append(micSum / Double(windowFrames))
-                macSum = 0
-                micSum = 0
-                filled = 0
-            }
+            sides.add([macFrames, micFrames])
         }
 
         /// What came in, a last short window included.
         var levels: SideLevels {
-            guard filled > 0 else { return SideLevels(mac: mac, mic: mic) }
-            return SideLevels(mac: mac + [macSum / Double(filled)], mic: mic + [micSum / Double(filled)])
+            let levels = sides.levels
+            return SideLevels(mac: levels.tracks[0], mic: levels.tracks[1])
         }
     }
 
