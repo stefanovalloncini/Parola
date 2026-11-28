@@ -80,4 +80,17 @@ struct SegmentLookupTests {
         }
         #expect([TranscriptSegment]().binarySearchSegmentIndex(coveringTime: 1) == nil)
     }
+
+    @Test("a time inside a long turn is found when a short line overlaps its start, as crosstalk leaves them")
+    func overlappingSegments() {
+        let segments = [
+            TranscriptSegment(id: 1, start: 0, end: 10, text: "A long turn"),
+            TranscriptSegment(id: 2, start: 3, end: 4, text: "Yeah"),
+            TranscriptSegment(id: 3, start: 11, end: 12, text: "C"),
+        ]
+        #expect(segments.binarySearchSegment(coveringTime: 6)?.id == 1)
+        #expect(segments.binarySearchSegment(coveringTime: 3.5)?.id == 2)
+        #expect(segments.binarySearchSegment(coveringTime: 10.5) == nil)
+        #expect(segments.binarySearchSegmentIndex(coveringTime: 9) == 0)
+    }
 }
