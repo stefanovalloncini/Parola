@@ -7,6 +7,7 @@ struct OffPoolCallsTests {
     private static let bridgedCalls = [
         "bookmarkData(", "resolvingBookmarkData", "SecurityScopedResource", "resourceValues(",
         "NSPasteboard", "NSWorkspace", "NSRunningApplication",
+        "copyItem(", "moveItem(", "removeItem(", "contentsOfDirectory(", "Data(contentsOf:", ".write(to:",
     ]
 
     @Test("no detached task or @concurrent function makes an NSURL- or XPC-backed call: those go through GCD")

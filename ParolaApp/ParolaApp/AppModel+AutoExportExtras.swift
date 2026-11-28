@@ -80,8 +80,13 @@ extension AppModel {
         return folder.appendingPathComponent(base + tail + "-" + UUID().uuidString.prefix(8)).appendingPathExtension(fileExtension)
     }
 
-    @concurrent
     nonisolated static func copyOwned(_ source: URL, into folder: URL, named title: String, tail: String, owner: String) async throws {
+        try await offMainIO { try copyingOwned(source, into: folder, named: title, tail: tail, owner: owner) }
+    }
+
+    nonisolated private static func copyingOwned(
+        _ source: URL, into folder: URL, named title: String, tail: String, owner: String
+    ) throws {
         let target = ownedTarget(
             in: folder, base: exportFileBaseName(title), tail: tail, fileExtension: source.pathExtension, owner: owner
         )
@@ -100,9 +105,14 @@ extension AppModel {
 
     nonisolated static func summaryOwnerPrefix(_ entryID: String) -> String { "\(entryID).summary:" }
 
-    /// The mark carries the hash and the name written, so a file the user edited, renamed or duplicated stays.
-    @concurrent
     nonisolated static func writeSummaryFile(_ data: Data, into folder: URL, named title: String, entryID: String) async throws {
+        try await offMainIO { try writingSummaryFile(data, into: folder, named: title, entryID: entryID) }
+    }
+
+    /// The mark carries the hash and the name written, so a file the user edited, renamed or duplicated stays.
+    nonisolated private static func writingSummaryFile(
+        _ data: Data, into folder: URL, named title: String, entryID: String
+    ) throws {
         let manager = FileManager.default
         let prefix = summaryOwnerPrefix(entryID)
         var ours: [URL] = []
