@@ -94,6 +94,8 @@ extension AppModel {
             if let job = batchJobs.first(where: { $0.id == id }) {
                 if let rerun = batchReruns[id] {
                     await landBatchRerun(job, rerun, transcript: processed)
+                } else if job.tracks != nil {
+                    discardConversationScratch(after: land(.batchJob(job, transcript: processed)), of: job)
                 } else {
                     land(.batchJob(job, transcript: processed))
                 }
@@ -101,8 +103,9 @@ extension AppModel {
         case .failed(let id, let reason, let error):
             guard !isCancelled(id) else { return }
             let message = error.map { FailureText.message(for: $0) } ?? FailureText.reason(reason)
-            if let error, Self.stopsWatchedLane(error) {
-                holdBatch(after: id, saying: Self.offlineMessage(for: error) ?? message)
+            // A conversation's model or network failure would fail every job behind it too, whichever track met it.
+            if let cause = error.map({ ($0 as? ConversationTrackFailure)?.underlying ?? $0 }), Self.stopsWatchedLane(cause) {
+                holdBatch(after: id, saying: Self.offlineMessage(for: cause) ?? FailureText.message(for: cause))
                 return
             }
             mutateBatchJob(id) { $0.status = .failed; $0.error = message }
@@ -377,7 +380,8 @@ extension AppModel {
 
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
-        let urls = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }.map(\.url)
+        // A conversation's url is its mix, which a relaunch has nothing to make again from.
+        let urls = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil && $0.tracks == nil }.map(\.url)
         guard urls != lastSavedBatchQueueURLs else { return }
         lastSavedBatchQueueURLs = urls
         if urls.isEmpty {
@@ -434,6 +438,7 @@ extension AppModel {
             )
             guard !urls.isEmpty else { return }
             importBatchFiles(urls)
+            offerConversation(for: urls)
         }
     }
 
@@ -471,6 +476,8 @@ extension AppModel {
         batchJobs = []
         batchExports = [:]
         batchReruns = [:]
+        batchConversations = [:]
+        conversationOffer = nil
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
         batchRepeatsSkipped = 0

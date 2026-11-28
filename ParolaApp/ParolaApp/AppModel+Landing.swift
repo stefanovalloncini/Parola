@@ -61,14 +61,23 @@ struct RunLanding {
     var watchedOptions: WatchedFolderOptions?
     /// What a `.livePass` replaces only while the entry still holds it.
     var expecting: EntryEdits?
+    /// The file the batch's sidecars are named and placed after, when that isn't the audio itself.
+    var sidecarsBeside: URL?
 
     var policy: LandingPolicy { kind.policy }
 
+    /// A conversation's audio is its mix, which the entry takes; its sidecars go beside its first track, under its title.
     static func batchJob(_ job: BatchJob, transcript: Transcript) -> RunLanding {
-        RunLanding(
+        var landing = RunLanding(
             kind: .batchJob, transcript: transcript, audioSource: job.url,
             sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id
         )
+        if let first = job.tracks?.first {
+            landing.title = job.displayName
+            landing.consumesAudio = true
+            landing.sidecarsBeside = first.url.deletingLastPathComponent().appendingPathComponent(job.url.lastPathComponent)
+        }
+        return landing
     }
 
     static func rerun(of entryID: LibraryEntry.ID, transcript: Transcript, clearingNotes: [String: String]) -> RunLanding {
@@ -369,7 +378,7 @@ extension AppModel {
 
     /// Where each file's sidecars landed, which is not always `<stem>.<ext>`.
     private func writeBatchSidecars(_ landing: RunLanding) -> Task<[ExportJobResult], Never>? {
-        guard let jobID = landing.batchJobID, let source = landing.audioSource,
+        guard let jobID = landing.batchJobID, let source = landing.sidecarsBeside ?? landing.audioSource,
               let sidecars = writeSidecars(
                   landing.transcript, presets: batchExportPresets, source: SidecarSource(besideFile: source)
               )

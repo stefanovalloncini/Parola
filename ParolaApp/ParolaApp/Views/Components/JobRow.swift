@@ -42,6 +42,11 @@ enum BatchJobStatus {
         }
     }
 
+    /// "3 tracks": what a conversation's row says beside its status.
+    static func tracks(_ count: Int, bundle: Bundle = .main) -> String {
+        String(localized: "\(count) tracks", bundle: bundle)
+    }
+
     static func symbol(for status: BatchJob.Status, exportFailed: Bool = false) -> String? {
         if status == .done, exportFailed { return "exclamationmark.triangle.fill" }
         switch status {
@@ -108,6 +113,8 @@ struct JobRow: View, Equatable {
     let cancel: JobCancelAction?
     let folderID: UUID?
     let exports: BatchJobExports?
+    /// A conversation's one job says how many files it runs.
+    let trackCount: Int?
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -128,12 +135,13 @@ struct JobRow: View, Equatable {
         self.cancel = cancel
         self.folderID = job.folderID
         self.exports = exports
+        self.trackCount = job.tracks?.count
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
-            && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports
+            && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
     }
 
     private var exportFailure: String? {
@@ -192,9 +200,10 @@ struct JobRow: View, Equatable {
     }
 
     private var spokenStatus: String {
-        let text = BatchJobStatus.text(
+        var text = BatchJobStatus.text(
             status: status, progress: 0, error: error, segmentCount: segmentCount, exportFailure: exportFailure
         )
+        if let trackCount { text += ", " + BatchJobStatus.tracks(trackCount) }
         guard exportFailure == nil, let exports, let files = QueueOutcome.besideFile(exports) else { return text }
         return "\(text), \(files)"
     }
@@ -217,6 +226,13 @@ struct JobRow: View, Equatable {
                 exportFailureReason: exports?.failure
             )
             .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
+            if let trackCount {
+                Text(verbatim: BatchJobStatus.tracks(trackCount))
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if exportFailure == nil, let files = exports?.writtenExtensions {
                 ForEach(files, id: \.self) { BatchFormatChip(extension: $0) }
             }

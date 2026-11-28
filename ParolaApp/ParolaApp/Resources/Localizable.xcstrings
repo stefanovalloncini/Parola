@@ -31856,6 +31856,248 @@
           }
         }
       }
+    },
+    "New Multi-Track Transcript…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova trascrizione multitraccia…"
+          }
+        }
+      }
+    },
+    "New Multi-Track Transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova trascrizione multitraccia"
+          }
+        }
+      }
+    },
+    "Combine as One Conversation…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unisci in una conversazione…"
+          }
+        }
+      }
+    },
+    "Make these files one transcript, each file one speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fa di questi file una sola trascrizione, un file per speaker."
+          }
+        }
+      }
+    },
+    "These %lld files each get a transcript. One file per speaker?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ognuno di questi %lld file avrà la sua trascrizione. Un file per speaker?"
+          }
+        }
+      }
+    },
+    "%lld tracks": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tracce"
+          }
+        }
+      }
+    },
+    "Choose one audio or video file per speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un file audio o video per speaker."
+          }
+        }
+      }
+    },
+    "Add at least two files, one per speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi almeno due file, uno per speaker."
+          }
+        }
+      }
+    },
+    "A conversation takes up to eight files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una conversazione accetta fino a otto file."
+          }
+        }
+      }
+    },
+    "Give every track a speaker name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai un nome allo speaker di ogni traccia."
+          }
+        }
+      }
+    },
+    "Two tracks are named %@. Give each speaker a different name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due tracce si chiamano %@. Dai a ogni speaker un nome diverso."
+          }
+        }
+      }
+    },
+    "%@'s track (%@) couldn't be transcribed. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile trascrivere la traccia di %1$@ (%2$@). %3$@"
+          }
+        }
+      }
+    },
+    "One file per speaker, transcribed into one conversation. Each line is labelled with its file's speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un file per speaker, trascritti in una sola conversazione. Ogni riga porta lo speaker del suo file."
+          }
+        }
+      }
+    },
+    "Add one file per speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi un file per speaker."
+          }
+        }
+      }
+    },
+    "Choose more files, one per speaker.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli altri file, uno per speaker."
+          }
+        }
+      }
+    },
+    "The tracks have to start at the same moment, as a multi-track recorder saves them. They can end at different times.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tracce devono iniziare nello stesso istante, come le salva un registratore multitraccia. Possono finire in momenti diversi."
+          }
+        }
+      }
+    },
+    "Transcribe the tracks as one conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrivi le tracce come una sola conversazione."
+          }
+        }
+      }
+    },
+    "Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaker"
+          }
+        }
+      }
+    },
+    "Speaker name": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome dello speaker"
+          }
+        }
+      }
+    },
+    "Speaker for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaker di %@"
+          }
+        }
+      }
+    },
+    "Remove this track": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi questa traccia"
+          }
+        }
+      }
+    },
+    "Track %lld, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traccia %lld, %@"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

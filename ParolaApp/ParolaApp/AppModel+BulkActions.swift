@@ -70,6 +70,7 @@ extension AppModel {
 
     /// A re-run of a meeting's stereo take labels your side and reads the engine's mono mix, as the single Transcribe Again does.
     func batchJobInput(for job: BatchJob, options: TranscriptionOptions) async throws -> BatchJobInput {
+        if job.tracks != nil { return conversationInput(for: job, options: options) }
         let plain = BatchJobInput(source: job.url, options: options)
         guard let rerun = batchReruns[job.id], await isMeetingStereo(job.url, source: rerun.source) else { return plain }
         var source = job.url

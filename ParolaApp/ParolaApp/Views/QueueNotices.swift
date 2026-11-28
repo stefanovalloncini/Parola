@@ -26,7 +26,7 @@ struct QueueNotices: View {
 
     var body: some View {
         let hasNotices = waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
-            || model.batchModelDownload != nil
+            || model.batchModelDownload != nil || model.offeredConversationFiles != nil
         VStack(spacing: DS.Spacing.small) {
             if let summary {
                 notice(summary.text, symbol: "checkmark.circle", axID: "Batch.Text.Saved") {
@@ -58,6 +58,14 @@ struct QueueNotices: View {
             }
             if let duplicates = model.batchDuplicateNotice {
                 notice(duplicates, symbol: "doc.on.doc", axID: "Batch.Text.DuplicatesSkipped") { EmptyView() }
+            }
+            if let offered = model.offeredConversationFiles {
+                notice(QueueCopy.conversationOffer(offered.count), symbol: "person.2.wave.2", axID: "Batch.Text.ConversationOffer") {
+                    Button("Combine as One Conversation…") { model.combineOfferedFiles() }
+                        .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                        .help("Make these files one transcript, each file one speaker.")
+                        .axLeaf("Batch.Button.CombineConversation")
+                }
             }
         }
         .animation(reduceMotion ? nil : DS.Motion.listRows, value: hasNotices)

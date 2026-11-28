@@ -9,6 +9,7 @@ struct ContentSheetsModifier: ViewModifier {
         @Bindable var model = model
         return content
             .sheet(isPresented: $model.youtubeSheetOpen) { YouTubeURLSheet() }
+            .sheet(item: $model.conversationDraft) { _ in MultiTrackSheet() }
             .sheet(item: $model.duplicateImport) { pending in
                 DuplicateImportSheet(pending: pending)
             }

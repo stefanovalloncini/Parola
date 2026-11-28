@@ -340,7 +340,7 @@ struct QueueRowMenu: View {
     static func revealed(_ done: [BatchJob], exports: [BatchJob.ID: BatchJobExports]) -> [URL] {
         done.flatMap { job in
             let written = exports[job.id]?.written ?? []
-            return written.isEmpty ? [job.url] : written
+            return written.isEmpty ? job.tracks?.map(\.url) ?? [job.url] : written
         }
     }
 
@@ -443,6 +443,11 @@ enum QueueCopy {
         count == 1
             ? String(localized: "1 file is waiting to start.", locale: locale)
             : String(localized: "\(count) files are waiting to start.", locale: locale)
+    }
+
+    /// Beside Combine as One Conversation…, for the files of one intake.
+    static func conversationOffer(_ count: Int, bundle: Bundle = .main) -> String {
+        String(localized: "These \(count) files each get a transcript. One file per speaker?", bundle: bundle)
     }
 }
 

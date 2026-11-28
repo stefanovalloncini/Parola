@@ -45,6 +45,12 @@ enum FailureText {
         case let error as CardMetadataService.Failure: return cardMetadata(error, bundle: bundle)
         case let error as MicrophoneUnavailable: return reason(error.problem.text, bundle: bundle)
         case let error as StreamingCaptureFailed: return reason(error.text, bundle: bundle)
+        case let error as ConversationTrackFailure:
+            let cause = message(for: error.underlying, bundle: bundle)
+            return String(
+                localized: "\(error.track.speaker)'s track (\(error.track.url.lastPathComponent)) couldn't be transcribed. \(cause)",
+                bundle: bundle
+            )
         default:
             if let text = appleIntelligence(error, bundle: bundle) { return text }
             return reason(error.localizedDescription, bundle: bundle)

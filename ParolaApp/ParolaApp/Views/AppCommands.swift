@@ -122,6 +122,12 @@ struct FileCommands: View {
             }
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.BatchTranscribe")
+            Button("New Multi-Track Transcript…") {
+                model.showMainWindow { openWindow(id: MainWindowScene.id) }
+                model.presentConversationSheet()
+            }
+            .disabled(model.introduction.isPresented)
+            .axLeaf("Menu.File.NewMultiTrackTranscript")
         }
         Button("New Folder…") {
             model.showMainWindow { openWindow(id: MainWindowScene.id) }

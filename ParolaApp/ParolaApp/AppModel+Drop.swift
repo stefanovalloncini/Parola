@@ -123,6 +123,7 @@ extension AppModel {
         }
         if batchIsRunning {
             importBatchFiles(files.media, repeated: files.repeatedMedia)
+            offerConversation(for: files.media)
             showBatchActivity()
             return
         }
@@ -167,6 +168,7 @@ extension AppModel {
             return
         }
         importBatchFiles(files.media, repeated: files.repeatedMedia)
+        offerConversation(for: files.media)
         if !batchJobs.isEmpty { showBatchActivity() }
     }
 

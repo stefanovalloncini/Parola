@@ -953,6 +953,13 @@ final class AppModel {
     /// The queued jobs that run an entry's own audio again, and the entries that wait on a run that holds the foreground.
     @ObservationIgnored var batchReruns: [BatchJob.ID: BatchRerun] = [:]
     @ObservationIgnored var batchMeetingScratch: [BatchJob.ID: URL] = [:]
+    /// The model and language each queued conversation runs with, taken when its sheet's Transcribe was pressed.
+    @ObservationIgnored var batchConversations: [BatchJob.ID: ConversationRun] = [:]
+    /// The Multi-Track sheet's tracks while it is open.
+    var conversationDraft: ConversationDraft?
+    /// The files of the last intake that queued several, which the Queue offers to combine into one conversation.
+    var conversationOffer: [URL]?
+    @ObservationIgnored var conversationScratchCleanup: Task<Void, Never>?
     @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.
@@ -3402,10 +3409,12 @@ final class AppModel {
         }
         if batchIsRunning {
             importBatchFiles(files.media, repeated: files.repeatedMedia)
+            offerConversation(for: files.media)
         } else if parkBehindRun(files.media) {
             return
         } else if files.media.count > 1, features.isEnabled(.batch) {
             importBatchFiles(files.media, repeated: files.repeatedMedia)
+            offerConversation(for: files.media)
         } else {
             showRunPage()
             transcribe(fileURL: files.media[0], translateOverride: translateOverride)
