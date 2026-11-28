@@ -201,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         backstop?.arm(backstopLimit(for: model, savingTakes: savesTakes, dictationArmed: dictationArmed)) { [weak model] in
             guard !quit.isAnswered else { return }
             ParolaLog.error(.appLifecycle, "the quit's backstop answered for it in phase \(quit.phase)")
+            model?.runningQuitFlush?.reportUnfinished()
             model?.quitPending = false
             quit.answer(true)
         }
@@ -292,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case none, diagnosticsOnly, owed
     }
 
-    /// What the teardown still has to write: nothing once the quit's flush began and no edit, star or note came after it; with no model, the diagnostics log alone.
+    /// What the teardown still has to write: nothing once the quit's flush has ended and no edit, star or note came after it; with no model, the diagnostics log alone.
     static func terminateFlush(for model: AppModel?) -> TerminateFlush {
         guard let model else { return .diagnosticsOnly }
         return model.quitFlushed && !model.hasTranscriptWriteOutstanding ? .none : .owed

@@ -46,7 +46,7 @@ struct QuitFlush: Sendable {
         reached.withLock { $0 = nil }
     }
 
-    /// For a wait that ran out of time: names the step still running and the ones behind it, if the flush had not finished after all.
+    /// For a wait that ran out of time, or a backstop that answered first: names the step still running and the ones behind it, if the flush had not finished after all.
     func reportUnfinished() {
         guard let index = reached.withLock({ $0 }) else { return }
         let step = steps[index].0

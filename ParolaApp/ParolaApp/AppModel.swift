@@ -453,8 +453,10 @@ final class AppModel {
     @ObservationIgnored var dictationQuitLimit: Duration = .seconds(8)
     /// How long a quit waits, on the model's clock, for its last writes once the takes are done.
     @ObservationIgnored var quitFlushLimit: Duration = .seconds(2)
-    /// Set when a quit's last writes begin; the app delegate's teardown writes again only for an edit, star or note that came after.
+    /// Set once a quit's last writes have ended, done or out of time; until then, and for an edit, star or note after, the app delegate's teardown writes again.
     @ObservationIgnored private(set) var quitFlushed = false
+    /// The quit's last writes while they run, so a backstop that answers first can name the step it cut.
+    @ObservationIgnored private(set) var runningQuitFlush: QuitFlush?
     @ObservationIgnored private var takeCounter = 0
     /// The take that owns the capture, the clock and the checkpoint; work an older take left running checks it first.
     @ObservationIgnored private(set) var activeTake: TakeContext?
@@ -6619,9 +6621,11 @@ final class AppModel {
 
     /// The transcript edit still waiting, the library, the watched folders' baselines and the diagnostics log, written within `quitFlushLimit`.
     func flushForQuit(flushDiagnostics: (@Sendable () async -> Void)?) async {
-        quitFlushed = true
         let flush = QuitFlush(model: self, flushDiagnostics: flushDiagnostics)
+        runningQuitFlush = flush
         let finished: Void? = await AsyncTimeout.run(quitFlushLimit, clock: clock) { await flush.run() }
+        runningQuitFlush = nil
+        quitFlushed = true
         if finished == nil { flush.reportUnfinished() }
     }
 

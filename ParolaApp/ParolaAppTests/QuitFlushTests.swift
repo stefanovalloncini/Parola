@@ -158,7 +158,38 @@ struct QuitFlushTests {
 
         #expect(quit.all == [true])
         let errors = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
-        #expect(errors.map(\.message.rendered) == ["the quit's backstop answered for it in phase flushing"])
+        #expect(errors.map(\.message.rendered) == [
+            "the quit's backstop answered for it in phase flushing",
+            "the quit's flush ran out of time with diagnostics unfinished",
+        ])
+    }
+
+    @Test("a backstop that answers while the flush runs names the step it cut, and leaves the teardown its bounded write")
+    func backstopDuringTheFlushNamesTheCutStep() async throws {
+        let model = makeModel(clock: TestClock())
+        let stuck = StuckStep()
+        let probe = QuitBackstopProbe()
+        let quit = QuitAnswer()
+        let sink = CapturingDiagnosticsSink()
+
+        try await ParolaLog.withSink(sink) {
+            let reply = AppDelegate.terminateReply(
+                for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: probe.backstop
+            ) { quit.all.append($0) }
+            try #require(reply == .terminateLater)
+            #expect(await waitUntil { await stuck.arrivals == 1 })
+
+            probe.fire()
+        }
+
+        try #require(quit.all == [true])
+        let errors = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
+        #expect(errors.map(\.message.rendered) == [
+            "the quit's backstop answered for it in phase flushing",
+            "the quit's flush ran out of time with diagnostics unfinished",
+        ])
+        #expect(AppDelegate.terminateFlush(for: model) == .owed, "the exit would cut the flush short, so the teardown writes again")
+        await stuck.open()
     }
 
     @Test("with no model the teardown writes the diagnostics log alone, and nothing reads as missed")
