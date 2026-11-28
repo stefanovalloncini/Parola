@@ -56,7 +56,7 @@ struct TranscriptTextView: NSViewRepresentable {
 }
 
 /// The reading font and spacing the Text Size and serif settings pick, and the ink for runs that carry none.
-struct TranscriptTextStyle: Equatable {
+struct TranscriptTextStyle: Hashable {
     let points: CGFloat
     let serif: Bool
     let leading: CGFloat
@@ -87,6 +87,7 @@ extension NSAttributedString.Key {
 @MainActor
 enum TranscriptTextConversion {
     private static var colors: [Color: NSColor] = [:]
+    private static var bases: [TranscriptTextStyle: [NSAttributedString.Key: Any]] = [:]
 
     static func nsColor(_ color: Color) -> NSColor {
         if let cached = colors[color] { return cached }
@@ -96,16 +97,23 @@ enum TranscriptTextConversion {
         return converted
     }
 
-    /// The SwiftUI runs as AppKit attributes; a seek link becomes `.transcriptSeek`, so AppKit draws and follows no link.
-    static func attributed(_ text: AttributedString, style: TranscriptTextStyle) -> NSAttributedString {
+    static func baseAttributes(_ style: TranscriptTextStyle) -> [NSAttributedString.Key: Any] {
+        if let cached = bases[style] { return cached }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = style.leading
         let base: [NSAttributedString.Key: Any] = [
             .font: style.font,
-            .paragraphStyle: paragraph,
+            .paragraphStyle: paragraph.copy(),
             .foregroundColor: nsColor(style.color),
         ]
-        let result = NSMutableAttributedString(string: String(text.characters), attributes: base)
+        if bases.count > 64 { bases.removeAll() }
+        bases[style] = base
+        return base
+    }
+
+    /// The SwiftUI runs as AppKit attributes; a seek link becomes `.transcriptSeek`, so AppKit draws and follows no link.
+    static func attributed(_ text: AttributedString, style: TranscriptTextStyle) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: String(text.characters), attributes: baseAttributes(style))
         for run in text.runs {
             let foreground = run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self]
             let background = run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self]
