@@ -341,6 +341,7 @@ extension AppModel {
                 await MainActor.run { self?.mediaSessionConfig(allowMute: true) ?? .none }
             },
             willListen: { [weak self] in
+                guard await self?.refusesDictationForQuit() != true else { return }
                 await self?.readAloud.yield(to: .dictation)
             }
         )
@@ -535,6 +536,14 @@ extension AppModel {
         await MainActor.run {
             self.cachedDictationTriggerPrompts = prompts
         }
+    }
+
+    /// A quit is winding down, so a dictation take would only be cut off: its press is dropped with the beep a refused take gets.
+    func refusesDictationForQuit() async -> Bool {
+        guard quitPending else { return false }
+        refusalBeep?()
+        await dictationController.dropStartingTake()
+        return true
     }
 
     func startDictationFromIntent() {

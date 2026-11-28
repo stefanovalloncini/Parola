@@ -321,6 +321,11 @@ final class DictationController {
         Task { await coord.simulateRelease() }
     }
 
+    /// Drops a press whose start is still under way, before its recorder opens.
+    func dropStartingTake() async {
+        await coordinator?.cancelListening()
+    }
+
     /// Stops in every mode, unlike a simulated release. A final already under way lands and is inserted, unless `giveUpAfter` runs out first.
     func requestStop(giveUpAfter grace: Duration? = nil) {
         guard let coord = coordinator else { return }

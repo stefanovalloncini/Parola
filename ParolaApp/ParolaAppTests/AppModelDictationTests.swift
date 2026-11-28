@@ -942,6 +942,32 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a dictation press while a quit is pending is refused with the beep a take gets, and its recorder never starts")
+    func pressDuringQuitIsRefused() async throws {
+        let model = makeModel()
+        let recorders = RecorderTally()
+        model.dictationController.recorderFactory = { _ in recorders.make() }
+        var beeps = 0
+        model.refusalBeep = { beeps += 1 }
+        model.dictationModeRaw = DictationMode.pushToTalk.rawValue
+        model.dictationEnabled = true
+        model.quitPending = true
+
+        model.dictationController.simulatePress()
+
+        #expect(await waitUntil { beeps == 1 || model.dictationState == .listening })
+        try #require(beeps == 1)
+        #expect(model.dictationState != .listening)
+        model.quitPending = false
+        // A press that lands while the refused start is still unwinding is ignored, so press until one takes; push-to-talk ignores the rest.
+        #expect(await waitUntil {
+            model.dictationController.simulatePress()
+            return model.dictationState == .listening
+        })
+        #expect(await recorders.made.first?.starts == 1, "only a press after the quit was called off opened the recorder")
+        model.abortDictation()
+    }
+
     @Test("a quit stuck on a dictation take is answered once by its backstop, after the dictation and flush limits and a second")
     func backstopAnswersAStuckDictationQuit() async throws {
         let model = makeModel()
@@ -1107,10 +1133,11 @@ private actor StuckRecorder: DictationRecorder {
     private var gate: CheckedContinuation<Void, Never>?
     private var released = false
     private(set) var returned = false
+    private(set) var starts = 0
 
     init(text: String = "") { self.text = text }
 
-    func start() async throws {}
+    func start() async throws { starts += 1 }
 
     func stopAndTranscribe() async throws -> String {
         if !released { await withCheckedContinuation { gate = $0 } }
