@@ -99,17 +99,26 @@ struct TrackLevels {
         return first..<max(first, last)
     }
 
-    /// Takes every track a chunk at a time, as a file read or a fold hands them over.
+    /// Takes every track a chunk at a time, with window edges on the clock so a rate that splits 50 ms unevenly never drifts.
     struct Builder {
         let windowFrames: Int
+        private let sampleRate: Double
         private var series: [[Double]]
         private var sums: [Double]
         private var filled = 0
+        private var length: Int
 
         init(sampleRate: Double, tracks: Int) {
             windowFrames = TrackLevels.windowFrames(at: sampleRate)
+            self.sampleRate = sampleRate
             series = Array(repeating: [], count: tracks)
             sums = Array(repeating: 0, count: tracks)
+            length = 0
+            length = max(1, edge(1) - edge(0))
+        }
+
+        private func edge(_ window: Int) -> Int {
+            Int((Double(window) * TrackLevels.window * sampleRate).rounded())
         }
 
         /// Every track's next frames, as many on each, in the order the tracks were counted.
@@ -119,20 +128,22 @@ struct TrackLevels {
             let count = frames.map(\.count).min() ?? 0
             var position = 0
             while position < count {
-                let length = min(windowFrames - filled, count - position)
+                let taken = min(length - filled, count - position)
                 for track in bases.indices {
                     var squares: Float = 0
-                    vDSP_svesq(bases[track] + position, 1, &squares, vDSP_Length(length))
+                    vDSP_svesq(bases[track] + position, 1, &squares, vDSP_Length(taken))
                     sums[track] += Double(squares)
                 }
-                filled += length
-                position += length
-                guard filled == windowFrames else { continue }
+                filled += taken
+                position += taken
+                guard filled == length else { continue }
                 for track in series.indices {
-                    series[track].append(sums[track] / Double(windowFrames))
+                    series[track].append(sums[track] / Double(length))
                     sums[track] = 0
                 }
                 filled = 0
+                let next = series.first?.count ?? 0
+                length = max(1, edge(next + 1) - edge(next))
             }
         }
 
