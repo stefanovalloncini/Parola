@@ -28,7 +28,8 @@ struct ParakeetModelCacheTests {
                 loads.increment()
                 return fakeModels()
             },
-            clock: clock
+            clock: clock,
+            observesMemoryPressure: false
         )
     }
 
@@ -49,6 +50,13 @@ struct ParakeetModelCacheTests {
         #expect(await cache.leaseCount(for: Self.v2) == 2)
         await first.release()
         await second.release()
+    }
+
+    @Test("a test cache does not listen to the machine's memory pressure")
+    func ignoresSystemMemoryPressure() async {
+        let cache = Self.cache(loads: Awaitable(0))
+        await cache.warm(Self.v2, store: Self.makeStore())
+        #expect(await cache.hasPressureSource == false)
     }
 
     @Test("a warm loads without a lease, and the entry idles out and loads again on the next borrow")

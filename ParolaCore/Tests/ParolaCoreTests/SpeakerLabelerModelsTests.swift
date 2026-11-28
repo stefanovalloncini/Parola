@@ -31,7 +31,8 @@ private func makeModels(_ probe: LoadProbe, clock: TestClock, failures: Int = 0)
                 return [Float(window.count)]
             }
         },
-        clock: clock
+        clock: clock,
+        observesMemoryPressure: false
     )
 }
 
@@ -47,6 +48,13 @@ struct SpeakerLabelerModelsTests {
         await models.endTake()
         await models.beginTake()
         #expect(probe.loads.value == 1)
+    }
+
+    @Test("test models do not listen to the machine's memory pressure")
+    func ignoresSystemMemoryPressure() async {
+        let models = makeModels(LoadProbe(), clock: TestClock())
+        await models.beginTake()
+        #expect(await models.hasPressureSource == false)
     }
 
     @Test("the models unload after the idle timeout once no take is running, and load again on the next embed")

@@ -24,21 +24,25 @@ actor SpeakerLabelerModels {
     private var unloadsWhenIdle = false
     private var idleUnload = IdleUnloadTimer()
     private var pressureSource: (any DispatchSourceMemoryPressure)?
+    private let observesMemoryPressure: Bool
 
     init(
         store: ModelStore = .shared,
         loader: @escaping Loader = SpeakerLabelerModels.loadInstalled,
         idleTimeout: Duration = ModelResidency.idleTimeout,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        observesMemoryPressure: Bool = true
     ) {
         self.store = store
         self.loader = loader
         self.idleTimeout = idleTimeout
         self.clock = clock
+        self.observesMemoryPressure = observesMemoryPressure
     }
 
     var isResident: Bool { resident != nil }
     var activeTakes: Int { takes }
+    var hasPressureSource: Bool { pressureSource != nil }
 
     /// A take starts using the models: a load that failed earlier is tried again and the load begins now.
     func beginTake() {
@@ -115,7 +119,7 @@ actor SpeakerLabelerModels {
     }
 
     private func installPressureSourceIfNeeded() {
-        guard pressureSource == nil else { return }
+        guard observesMemoryPressure, pressureSource == nil else { return }
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global())
         source.setEventHandler { [weak self] in
             guard let self else { return }

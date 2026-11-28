@@ -58,7 +58,8 @@ extension StreamingModelCache {
             },
             reloader: { _ in probe.reloads.increment() },
             unloader: { _ in probe.unloads.increment() },
-            clock: clock
+            clock: clock,
+            observesMemoryPressure: false
         )
     }
 }
@@ -586,7 +587,8 @@ struct StreamingModelCacheTests {
             unloader: { _ in
                 await unloadGate.wait()
                 unloaded.fire()
-            }
+            },
+            observesMemoryPressure: false
         )
         let store = Self.makeStore()
 
@@ -618,7 +620,8 @@ struct StreamingModelCacheTests {
                 probe.reloads.increment()
                 if probe.reloads.value == 1 { throw ReloadFailure() }
             },
-            unloader: { _ in probe.unloads.increment() }
+            unloader: { _ in probe.unloads.increment() },
+            observesMemoryPressure: false
         )
         let store = Self.makeStore()
 

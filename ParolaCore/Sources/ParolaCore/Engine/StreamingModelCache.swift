@@ -82,6 +82,7 @@ actor StreamingModelCache {
     private(set) var droppedLeases = 0
     private var idleUnload = IdleUnloadTimer()
     private var pressureSource: (any DispatchSourceMemoryPressure)?
+    private let observesMemoryPressure: Bool
 
     init(
         loader: @escaping Loader = StreamingModelCache.loadKit,
@@ -89,7 +90,8 @@ actor StreamingModelCache {
         reloader: @escaping Reloader = StreamingModelCache.reloadKit,
         unloader: @escaping Unloader = StreamingModelCache.unloadKit,
         idleTimeout: Duration = ModelResidency.idleTimeout,
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = ContinuousClock(),
+        observesMemoryPressure: Bool = true
     ) {
         self.loader = loader
         self.parakeetLoader = parakeetLoader
@@ -97,6 +99,7 @@ actor StreamingModelCache {
         self.unloader = unloader
         self.idleTimeout = idleTimeout
         self.clock = clock
+        self.observesMemoryPressure = observesMemoryPressure
     }
 
     func borrow(_ modelName: String, store: ModelStore) async throws -> StreamingModelLease {
@@ -153,6 +156,8 @@ actor StreamingModelCache {
     }
 
     var inFlightCount: Int { inFlight.count }
+
+    var hasPressureSource: Bool { pressureSource != nil }
 
     func residentModelNames() -> [String] {
         entries.filter(\.value.isResident).keys.sorted()
@@ -336,7 +341,7 @@ actor StreamingModelCache {
     }
 
     private func installPressureSourceIfNeeded() {
-        guard pressureSource == nil else { return }
+        guard observesMemoryPressure, pressureSource == nil else { return }
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global())
         source.setEventHandler { [weak self] in
             guard let self else { return }
