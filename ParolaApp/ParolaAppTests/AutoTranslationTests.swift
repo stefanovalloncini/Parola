@@ -421,7 +421,8 @@ extension TranscriberMockSuites {
                 await model.awaitLandingSteps()
 
                 #expect(model.batchJobs.map(\.url) == files)
-                #expect(model.batchJobs.allSatisfy { $0.status == .done })
+                let allDone = model.batchJobs.allSatisfy { $0.status == .done }
+                #expect(allDone)
                 let entries = model.batchJobs.compactMap(\.entryID)
                 #expect(entries.count == 3)
                 await waitUntil { entries.allSatisfy { model.autoTranslation.isQueuedOrRunning($0) } }
