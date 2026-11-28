@@ -1,4 +1,5 @@
 import Foundation
+import os
 @preconcurrency import WhisperKit
 @preconcurrency import SpeakerKit
 
@@ -11,7 +12,9 @@ actor DiarizationService {
     private let store: ModelStore
     private let loadKit: KitLoader
     private var speakerKit: SpeakerKit?
-    private var running = 0
+    private var kitLoad: Task<SpeakerKit, any Error>?
+    private let loadActivity = LoadActivity()
+    private(set) var running = 0
     private var unloadsWhenIdle = false
     private(set) var unloadCount = 0
 
@@ -77,17 +80,37 @@ actor DiarizationService {
         return Self.merge(transcript: transcript, diarization: result)
     }
 
+    /// One load at a time: a diarization that starts while SpeakerKit loads waits on that load and hears it move on.
     private func residentKit(onActivity: @escaping @Sendable () -> Void) async throws -> SpeakerKit {
         if let speakerKit { return speakerKit }
-        try store.checkSpeakerKitDownload()
-        do {
-            let kit = try await loadKit(store.directory, onActivity)
-            speakerKit = kit
-            return kit
-        } catch {
-            if isCancellation(error) { throw CancellationError() }
-            throw ParolaError.engineLoadFailed("SpeakerKit init failed: \(error.localizedDescription)")
+        let listener = loadActivity.add(onActivity)
+        defer { loadActivity.remove(listener) }
+        while true {
+            if let speakerKit { return speakerKit }
+            let load = try kitLoad ?? startKitLoad()
+            do {
+                let kit = try await withTaskCancellationHandler { try await load.value } onCancel: { load.cancel() }
+                if kitLoad == load {
+                    kitLoad = nil
+                    speakerKit = kit
+                }
+                return kit
+            } catch {
+                if kitLoad == load { kitLoad = nil }
+                // Another waiter's cancel stopped the load; this one still wants the kit.
+                if load.isCancelled, !Task.isCancelled { continue }
+                if isCancellation(error) { throw CancellationError() }
+                throw ParolaError.engineLoadFailed("SpeakerKit init failed: \(error.localizedDescription)")
+            }
         }
+    }
+
+    private func startKitLoad() throws -> Task<SpeakerKit, any Error> {
+        try store.checkSpeakerKitDownload()
+        let loadKit = loadKit, directory = store.directory, activity = loadActivity
+        let load = Task { try await loadKit(directory) { activity.fire() } }
+        kitLoad = load
+        return load
     }
 
     /// With no download base SpeakerKit's Hub falls back to ~/Documents/huggingface, and reading it raises the Documents privacy prompt.
@@ -320,5 +343,24 @@ actor DiarizationService {
             return "Speaker \(id + 1)"
         }
         return "Unknown"
+    }
+}
+
+/// Every diarization waiting on a SpeakerKit load, told each time the load moves on.
+private final class LoadActivity: Sendable {
+    private let listeners = OSAllocatedUnfairLock(initialState: [UUID: @Sendable () -> Void]())
+
+    func add(_ listener: @escaping @Sendable () -> Void) -> UUID {
+        let id = UUID()
+        listeners.withLock { $0[id] = listener }
+        return id
+    }
+
+    func remove(_ id: UUID) {
+        listeners.withLock { $0[id] = nil }
+    }
+
+    func fire() {
+        for listener in listeners.withLock({ Array($0.values) }) { listener() }
     }
 }

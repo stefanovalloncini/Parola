@@ -82,6 +82,62 @@ struct SpeakerDetectionTests {
         #expect(await service.unloadCount == 1)
     }
 
+    @Test("two diarizations that start together share one SpeakerKit load, and both hear it move on")
+    func concurrentDiarizationsShareOneLoad() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let loading = UninterruptibleGate()
+        defer { loading.open() }
+        let store = ModelStore(modelsDirectory: dir, diskSpace: DiskSpace.fixed(50_000_000_000))
+        let service = DiarizationService(store: store) { _, onActivity in
+            await loading.wait()
+            onActivity()
+            throw Stop()
+        }
+        let audio = dir.appendingPathComponent("none.wav")
+        let firstHeard = Awaitable(0)
+        let secondHeard = Awaitable(0)
+        let first = GuardedTask {
+            try await service.diarize(transcript: oneSegment, audioURL: audio, onActivity: { firstHeard.increment() })
+        }
+        await loading.arrivals.wait(atLeast: 1, "the first diarization to start loading SpeakerKit")
+        let second = GuardedTask {
+            try await service.diarize(transcript: oneSegment, audioURL: audio, onActivity: { secondHeard.increment() })
+        }
+        await pollUntil("the second diarization to reach the load") { await service.running == 2 }
+        loading.open()
+
+        await #expect(throws: ParolaError.self) { _ = try await first.value("the first diarization to end") }
+        await #expect(throws: ParolaError.self) { _ = try await second.value("the second diarization to end") }
+        #expect(loading.arrivals.value == 1)
+        #expect(firstHeard.value == 1)
+        #expect(secondHeard.value == 1, "a diarization waiting on another's load hears it, so its stall deadline does not run out")
+    }
+
+    @Test("a diarization cancelled while it shares a SpeakerKit load leaves the other one to load on its own")
+    func cancelledDiarizationLeavesTheSharedLoad() async throws {
+        let dir = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let loading = UninterruptibleGate()
+        defer { loading.open() }
+        let store = ModelStore(modelsDirectory: dir, diskSpace: DiskSpace.fixed(50_000_000_000))
+        let service = DiarizationService(store: store) { _, _ in
+            await loading.wait()
+            if Task.isCancelled { throw CancellationError() }
+            throw Stop()
+        }
+        let audio = dir.appendingPathComponent("none.wav")
+        let first = GuardedTask { try await service.diarize(transcript: oneSegment, audioURL: audio) }
+        await loading.arrivals.wait(atLeast: 1, "the first diarization to start loading SpeakerKit")
+        let second = GuardedTask { try await service.diarize(transcript: oneSegment, audioURL: audio) }
+        await pollUntil("the second diarization to reach the load") { await service.running == 2 }
+        first.cancel()
+        loading.open()
+
+        await #expect(throws: CancellationError.self) { _ = try await first.value("the cancelled diarization to end") }
+        await #expect(throws: ParolaError.self) { _ = try await second.value("the other diarization to end") }
+    }
+
     @Test("a diarizer that stops moving on lands the transcript without speakers, marked, after its own stage")
     func stalledDiarizerKeepsTheTranscript() async throws {
         let dir = try temporaryDirectory()
