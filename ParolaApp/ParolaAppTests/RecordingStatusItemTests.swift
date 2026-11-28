@@ -84,6 +84,7 @@ private func capturingTake(arming: RecordingSession.Arming = .startingCapture) -
     RecordingSession(takeID: 1, source: .microphone, category: .transcription, title: "R", isStreaming: false, arming: arming)
 }
 
+@MainActor
 private func menuBarTitle(_ take: RecordingSession, at now: Date) -> String {
     RecordingStatusItem.attributedTitle(clock: TakeRemote.clock(for: take, now: now), lamp: TakeRemote.lamp(for: take)).string
 }
@@ -101,6 +102,7 @@ private func centreColour(of image: NSImage) -> NSColor? {
     return rep.colorAt(x: 16, y: 16)?.usingColorSpace(.sRGB)
 }
 
+@MainActor
 @Suite("Recording status item and pill")
 struct RecordingStatusItemTests {
     @Test("the status item's menu offers the take's controls")
@@ -262,6 +264,7 @@ struct RecordingStatusItemTests {
     }
 }
 
+@MainActor
 @Suite("Paused and starting read without colour")
 struct TakeStateWithoutColourTests {
     @Test("a starting take shows what it waits on, never a 0:00 that reads as recording")

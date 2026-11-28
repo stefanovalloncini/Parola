@@ -134,6 +134,7 @@ struct StoppedStatusItemTests {
     }
 
     @Test("the warning sign is a symbol in the warning colour, not the recording dot")
+    @MainActor
     func stoppedGlyph() {
         let title = RecordingStatusItem.attributedTitle(clock: "Stopped", lamp: .stopped)
         #expect(title.string.hasSuffix(" Stopped"))

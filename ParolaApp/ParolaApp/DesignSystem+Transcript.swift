@@ -100,9 +100,9 @@ extension DS.Layout {
 }
 
 extension DS.Color {
-    static var highlightInk: SwiftUI.Color { DS.resolved.highlightInk }
-    static var nowWash: SwiftUI.Color { DS.resolved.nowWash }
-    static var nowWordWash: SwiftUI.Color { DS.resolved.nowWordWash }
+    @MainActor static var highlightInk: SwiftUI.Color { DS.resolved.highlightInk }
+    @MainActor static var nowWash: SwiftUI.Color { DS.resolved.nowWash }
+    @MainActor static var nowWordWash: SwiftUI.Color { DS.resolved.nowWordWash }
 
     /// Every match Find marks; primary text stays on it.
     static let findMatch = ThemePalette.sharedNeutrals.findMatch.color

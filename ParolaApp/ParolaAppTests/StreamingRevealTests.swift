@@ -2,6 +2,7 @@ import SwiftUI
 import Testing
 @testable import Parola
 
+@MainActor
 @Suite("Streaming reveal")
 struct StreamingRevealTests {
 

@@ -9,7 +9,7 @@ enum StreamingReveal {
     /// How far the words that have just arrived are held back, in the demo card as well as the live pane.
     static let freshOpacity: Double = 0.5
 
-    static func attributed(settled: String, fresh: String) -> AttributedString {
+    @MainActor static func attributed(settled: String, fresh: String) -> AttributedString {
         var text = AttributedString(settled)
         text.foregroundColor = DS.Color.primaryText
         if !fresh.isEmpty {
@@ -20,7 +20,7 @@ enum StreamingReveal {
         return text
     }
 
-    static func caret(visible: Bool) -> Text {
+    @MainActor static func caret(visible: Bool) -> Text {
         Text(verbatim: caretGlyph)
             .foregroundStyle(DS.Color.accentInk.opacity(visible ? 1 : 0))
     }
@@ -35,7 +35,7 @@ struct LiveTextReveal {
     private var shown = ""
     private var hasFresh = false
 
-    mutating func show(_ partial: String) {
+    @MainActor mutating func show(_ partial: String) {
         let window = StreamingText.tail(of: partial, maxChars: Self.windowChars)
         let parts = StreamingText.split(shown: shown, latest: window)
         latest = partial
@@ -49,7 +49,7 @@ struct LiveTextReveal {
         hasFresh && partial == latest
     }
 
-    mutating func settle() {
+    @MainActor mutating func settle() {
         hasFresh = false
         text = StreamingReveal.attributed(settled: shown, fresh: "")
     }

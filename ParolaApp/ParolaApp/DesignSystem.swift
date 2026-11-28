@@ -128,7 +128,7 @@ enum DS {
     }
 
     /// The active palette every element color funnels through. AppModel.applyTheme() sets it on the main actor.
-    static var theme: ThemePalette {
+    @MainActor static var theme: ThemePalette {
         get { activeTheme }
         set {
             guard newValue != activeTheme else { return }
@@ -137,9 +137,8 @@ enum DS {
         }
     }
 
-    // nonisolated(unsafe): both slots are written and read on the main actor only — work that runs off it takes the colors it needs as parameters.
-    nonisolated(unsafe) private static var activeTheme = ThemePreset.defaultPreset.palette
-    nonisolated(unsafe) private(set) static var resolved = Resolved(ThemePreset.defaultPreset.palette)
+    @MainActor private static var activeTheme = ThemePreset.defaultPreset.palette
+    @MainActor private(set) static var resolved = Resolved(ThemePreset.defaultPreset.palette)
 
     /// One instance per palette, so repeated reads compare equal and SwiftUI can skip redraws; a dynamic NSColor re-runs its provider per draw, so the cached instance still follows the appearance.
     struct Resolved {
@@ -205,55 +204,55 @@ enum DS {
     }
 
     enum Color {
-        static var accent: SwiftUI.Color { DS.resolved.accent }
+        @MainActor static var accent: SwiftUI.Color { DS.resolved.accent }
 
         /// The opaque fill every surface draws under `onAccent` text or glyphs; solved per preset and appearance so `onAccent` clears AA on it.
-        static var accentFill: SwiftUI.Color { DS.resolved.accentFill }
+        @MainActor static var accentFill: SwiftUI.Color { DS.resolved.accentFill }
 
-        static var highlight: SwiftUI.Color { DS.resolved.highlight }
-        static var primaryText: SwiftUI.Color { DS.resolved.primaryText }
-        static var secondaryText: SwiftUI.Color { DS.resolved.secondaryText }
-        static var surface: SwiftUI.Color { DS.resolved.surface }
-        static var surfaceElevated: SwiftUI.Color { DS.resolved.surfaceElevated }
-        static var separator: SwiftUI.Color { DS.resolved.divider }
-        static var danger: SwiftUI.Color { DS.resolved.danger }
+        @MainActor static var highlight: SwiftUI.Color { DS.resolved.highlight }
+        @MainActor static var primaryText: SwiftUI.Color { DS.resolved.primaryText }
+        @MainActor static var secondaryText: SwiftUI.Color { DS.resolved.secondaryText }
+        @MainActor static var surface: SwiftUI.Color { DS.resolved.surface }
+        @MainActor static var surfaceElevated: SwiftUI.Color { DS.resolved.surfaceElevated }
+        @MainActor static var separator: SwiftUI.Color { DS.resolved.divider }
+        @MainActor static var danger: SwiftUI.Color { DS.resolved.danger }
 
         /// The ink `accentFill` was solved for — white unless that cost too much of the accent's value.
-        static var onAccent: SwiftUI.Color { DS.resolved.onAccent }
+        @MainActor static var onAccent: SwiftUI.Color { DS.resolved.onAccent }
 
         /// The second text tier on an accent fill — the same ink as `onAccent`, at full strength: macOS ranks a selected row's secondary text by weight and size, not by dimming it.
-        static var onAccentSecondary: SwiftUI.Color { DS.resolved.onAccent }
+        @MainActor static var onAccentSecondary: SwiftUI.Color { DS.resolved.onAccent }
 
         /// The backing a badge, tile or glyph keeps when it sits on an accent fill.
-        static var onAccentWash: SwiftUI.Color { DS.resolved.onAccent.opacity(0.18) }
+        @MainActor static var onAccentWash: SwiftUI.Color { DS.resolved.onAccent.opacity(0.18) }
 
         /// The accent as small text or a glyph set directly on a surface, darkened or lightened until it clears AA.
-        static var accentInk: SwiftUI.Color { DS.resolved.accentInk }
+        @MainActor static var accentInk: SwiftUI.Color { DS.resolved.accentInk }
 
         /// The soft accent fill a live readout sits on; `accentInk` is legible on it.
-        static var accentWash: SwiftUI.Color { DS.resolved.accentWash }
+        @MainActor static var accentWash: SwiftUI.Color { DS.resolved.accentWash }
 
         /// What a selected content row or card carries, where a solid accent would swallow its text.
-        static var selectionWash: SwiftUI.Color { DS.resolved.accent.opacity(selectionWashTint) }
+        @MainActor static var selectionWash: SwiftUI.Color { DS.resolved.accent.opacity(selectionWashTint) }
 
         /// The wash's strength on its own, for the contrast tests that blend it themselves.
         static let selectionWashTint = 0.12
 
         /// What a chosen sidebar row, menu row or preset chip is filled with; `onAccent` is its ink.
-        static var selectionProminent: SwiftUI.Color { DS.resolved.accentFill }
+        @MainActor static var selectionProminent: SwiftUI.Color { DS.resolved.accentFill }
 
         /// `danger` / `success` as small text, adjusted until they clear AA on the card fill.
-        static var dangerText: SwiftUI.Color { DS.resolved.dangerText }
-        static var successText: SwiftUI.Color { DS.resolved.successText }
-        static var warningText: SwiftUI.Color { DS.resolved.warningText }
+        @MainActor static var dangerText: SwiftUI.Color { DS.resolved.dangerText }
+        @MainActor static var successText: SwiftUI.Color { DS.resolved.successText }
+        @MainActor static var warningText: SwiftUI.Color { DS.resolved.warningText }
 
         /// `dangerText` for chrome drawn on its own dark scrim rather than on an app surface.
-        static var dangerOnDark: SwiftUI.Color { DS.resolved.dangerOnDark }
+        @MainActor static var dangerOnDark: SwiftUI.Color { DS.resolved.dangerOnDark }
 
         /// A status chip on a card: its soft fill and the label colour that clears AA on that fill.
-        static var warningChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.warningChip }
-        static var successChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.successChip }
-        static var neutralChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.neutralChip }
+        @MainActor static var warningChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.warningChip }
+        @MainActor static var successChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.successChip }
+        @MainActor static var neutralChip: (fill: SwiftUI.Color, text: SwiftUI.Color) { DS.resolved.neutralChip }
     }
 
     /// One outline symbol per action or concept, wherever it's offered; a surface that draws filled glyphs adds `.symbolVariant(.fill)`.
@@ -275,22 +274,22 @@ enum DS {
     }
 
     enum Palette {
-        static var canvas: SwiftUI.Color { DS.resolved.canvas }
-        static var surface: SwiftUI.Color { DS.resolved.surface }
-        static var surfaceElevated: SwiftUI.Color { DS.resolved.surfaceElevated }
+        @MainActor static var canvas: SwiftUI.Color { DS.resolved.canvas }
+        @MainActor static var surface: SwiftUI.Color { DS.resolved.surface }
+        @MainActor static var surfaceElevated: SwiftUI.Color { DS.resolved.surfaceElevated }
         static let surfaceHover = ThemePalette.sharedNeutrals.surfaceHover.color
         static let subtleFill = ThemePalette.sharedNeutrals.subtleFill.color
-        static var divider: SwiftUI.Color { DS.resolved.divider }
+        @MainActor static var divider: SwiftUI.Color { DS.resolved.divider }
         static let pillFill = ThemePalette.sharedNeutrals.pillFill.color
         /// What AppKit paints behind a text field, so ours sit at the same depth as the system ones.
         static let fieldFill = SwiftUI.Color(nsColor: .textBackgroundColor)
         static let pillFillHover = ThemePalette.sharedNeutrals.pillFillHover.color
-        static var success: SwiftUI.Color { DS.resolved.success }
-        static var warning: SwiftUI.Color { DS.resolved.warning }
+        @MainActor static var success: SwiftUI.Color { DS.resolved.success }
+        @MainActor static var warning: SwiftUI.Color { DS.resolved.warning }
     }
 
     /// Traffic-light tint shared by every confidence indicator (segment stripes + the overall dot).
-    static func confidenceColor(for bucket: SegmentConfidence.Bucket) -> SwiftUI.Color {
+    @MainActor static func confidenceColor(for bucket: SegmentConfidence.Bucket) -> SwiftUI.Color {
         switch bucket {
         case .high:   return Palette.success
         case .medium: return Palette.warning

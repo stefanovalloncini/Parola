@@ -5,7 +5,7 @@ extension DS.Palette {
     static let page = ThemePalette.sharedNeutrals.page.color
     /// The header band, the media band and the transcript bands: one step above the page in dark.
     static let band = ThemePalette.sharedNeutrals.band.color
-    static var raisedCard: SwiftUI.Color { DS.resolved.raisedCard }
+    @MainActor static var raisedCard: SwiftUI.Color { DS.resolved.raisedCard }
 }
 
 extension DS {

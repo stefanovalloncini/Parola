@@ -101,14 +101,14 @@ final class RecordingStatusItem: NSObject {
     private nonisolated(unsafe) static let clockFont = NSFont.monospacedDigitSystemFont(ofSize: menuBarFont.pointSize, weight: .regular)
 
     /// The dot in the take's colour, the clock in digits that hold their width as they turn over; a failed take shows a warning sign and the word for it.
-    nonisolated static func attributedTitle(clock: String, lamp: TakeRemote.Lamp, callEnded: Bool = false) -> NSAttributedString {
+    static func attributedTitle(clock: String, lamp: TakeRemote.Lamp, callEnded: Bool = false) -> NSAttributedString {
         let title = NSMutableAttributedString(attributedString: callEnded ? callEndedGlyph(font: menuBarFont) : glyph(for: lamp, font: menuBarFont))
         title.append(NSAttributedString(string: " " + clock, attributes: [.font: clockFont]))
         return title
     }
 
     /// The sign of a call that ended, in the warning colour, ahead of the clock.
-    nonisolated static func callEndedGlyph(font: NSFont) -> NSAttributedString {
+    static func callEndedGlyph(font: NSFont) -> NSAttributedString {
         let configuration = NSImage.SymbolConfiguration(pointSize: font.pointSize * 0.8, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [DS.theme.warningText.nsColor]))
         let attachment = NSTextAttachment()
@@ -117,7 +117,7 @@ final class RecordingStatusItem: NSObject {
     }
 
     /// A shape as well as a colour where the colour alone would carry the state; the dot is a symbol too, so the item keeps its width and baseline as the state changes.
-    nonisolated static func glyph(for lamp: TakeRemote.Lamp, font: NSFont) -> NSAttributedString {
+    static func glyph(for lamp: TakeRemote.Lamp, font: NSFont) -> NSAttributedString {
         let symbol: String
         switch lamp {
         case .recording, .waiting: symbol = "circle.fill"

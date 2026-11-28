@@ -153,14 +153,14 @@ struct RecentlyDeletedRow: View {
 
 extension RecentlyDeletedCopy.ExpiryBucket {
     /// One reading of urgency: the section caption, the row's countdown and its bar all take their colour here.
-    var countdownColor: Color {
+    @MainActor var countdownColor: Color {
         switch self {
         case .soon: return DS.Color.dangerText
         case .later: return DS.Color.secondaryText
         }
     }
 
-    var barFill: Color {
+    @MainActor var barFill: Color {
         switch self {
         case .soon: return DS.Color.dangerText
         case .later: return DS.Color.accent.opacity(0.45)
@@ -168,11 +168,11 @@ extension RecentlyDeletedCopy.ExpiryBucket {
     }
 
     /// A List paints a selected row with the accent only while it holds focus; there the hue has to give way to `onAccent`.
-    func countdownColor(isSelected: Bool, prominence: BackgroundProminence) -> Color {
+    @MainActor func countdownColor(isSelected: Bool, prominence: BackgroundProminence) -> Color {
         Self.emphasized(isSelected, prominence) ? DS.Color.onAccent : countdownColor
     }
 
-    func barFill(isSelected: Bool, prominence: BackgroundProminence) -> Color {
+    @MainActor func barFill(isSelected: Bool, prominence: BackgroundProminence) -> Color {
         Self.emphasized(isSelected, prominence) ? DS.Color.onAccent : barFill
     }
 

@@ -88,7 +88,7 @@ extension DictationOutcome {
         }
     }
 
-    var chipTokens: (fill: Color, text: Color)? {
+    @MainActor var chipTokens: (fill: Color, text: Color)? {
         switch self {
         case .onClipboard: DS.Color.neutralChip
         case .notInserted: DS.Color.warningChip

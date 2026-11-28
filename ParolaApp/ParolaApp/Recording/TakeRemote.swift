@@ -11,7 +11,7 @@ enum TakeRemote {
         case waiting
         case stopped
 
-        var tint: ThemeColor {
+        @MainActor var tint: ThemeColor {
             switch self {
             case .recording: DS.Color.recordingFillTheme
             case .paused, .stopped: DS.theme.warningText

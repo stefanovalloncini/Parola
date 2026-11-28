@@ -54,7 +54,7 @@ enum BatchJobStatus {
     }
 
     /// The glyph carries the state's colour; the words stay quiet except while a job runs.
-    static func tint(for status: BatchJob.Status, exportFailed: Bool = false) -> Color {
+    @MainActor static func tint(for status: BatchJob.Status, exportFailed: Bool = false) -> Color {
         if status == .done, exportFailed { return DS.Color.warningText }
         switch status {
         case .pending: return DS.Color.secondaryText
@@ -65,7 +65,7 @@ enum BatchJobStatus {
         }
     }
 
-    static func textTint(for status: BatchJob.Status) -> Color {
+    @MainActor static func textTint(for status: BatchJob.Status) -> Color {
         status == .transcribing ? DS.Color.accentInk : DS.Color.secondaryText
     }
 

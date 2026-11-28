@@ -9,7 +9,7 @@ struct ModelsCategory: Identifiable {
 
     // Only the engine families the catalog actually ships — this list must not drift
     // from ModelCatalog (a "Whisper C++" row once advertised models the app never had).
-    static let all: [ModelsCategory] = [
+    @MainActor static let all: [ModelsCategory] = [
         .init(
             id: "apple-speech",
             title: "Apple Speech",

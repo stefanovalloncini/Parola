@@ -3,6 +3,7 @@ import Testing
 @testable import Parola
 import ParolaCore
 
+@MainActor
 @Suite("Search snippet text")
 struct SearchSnippetTextTests {
     private func match(_ snippet: String, _ highlights: [(Int, Int)]) -> LibrarySearchIndex.Match {
