@@ -340,12 +340,25 @@ actor WhisperKitTranscriber: Transcriber {
         url: URL,
         channelMode: AudioInputConfig.ChannelMode,
         deadline: Duration,
+        sliceSeconds: Double = loadSliceSeconds,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> [Float] {
-        let read = await BoundedFileRead.run(deadline: deadline) {
-            Result { try readSamples(path: url.path, channelMode: channelMode, progress: progress) }
+        let stop = OSAllocatedUnfairLock(initialState: false)
+        let read = await withTaskCancellationHandler {
+            await BoundedFileRead.run(deadline: deadline) {
+                Result {
+                    try readSamples(
+                        path: url.path, channelMode: channelMode, sliceSeconds: sliceSeconds,
+                        isCancelled: { stop.withLock { $0 } }, progress: progress
+                    )
+                }
+            }
+        } onCancel: {
+            stop.withLock { $0 = true }
         }
+        try Task.checkCancellation()
         guard case .done(let loaded) = read else {
+            stop.withLock { $0 = true }
             throw ParolaError.fileReadTimedOut(name: url.lastPathComponent)
         }
         let samples: [Float]
@@ -373,7 +386,7 @@ actor WhisperKitTranscriber: Transcriber {
     /// at each doubling (a 3.5 h video peaked at 2.35 GB resident), and each slice reports how far the file is read.
     static func readSamples(
         path: String, channelMode: AudioInputConfig.ChannelMode, sliceSeconds: Double = loadSliceSeconds,
-        progress: (@Sendable (Double) -> Void)?
+        isCancelled: () -> Bool = { false }, progress: (@Sendable (Double) -> Void)?
     ) throws -> [Float] {
         guard FileManager.default.fileExists(atPath: path) else {
             throw WhisperError.loadAudioFailed("Resource path does not exist \(path)")
@@ -387,6 +400,7 @@ actor WhisperKitTranscriber: Transcriber {
         samples.reserveCapacity(Int(expected * Double(WhisperKit.sampleRate)) + WhisperKit.sampleRate)
         var time = 0.0
         while time < duration {
+            if isCancelled() { throw CancellationError() }
             let end = min(time + sliceSeconds, duration)
             try autoreleasepool {
                 let buffer = try AudioProcessor.loadAudio(fromFile: file, channelMode: channelMode, startTime: time, endTime: end)

@@ -38,6 +38,34 @@ struct WhisperAudioLoadTests {
         #expect(samples.count > 1000)
     }
 
+    @Test("cancelling a load stops reading the file at the next slice")
+    func cancelledLoadStopsReading() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-load-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("long.wav")
+        try makeWAV(at: url, seconds: 4)
+        let slicesRead = Awaitable(0)
+        let resume = DispatchSemaphore(value: 0)
+
+        let loading = GuardedTask {
+            try await WhisperKitTranscriber.loadSamples(
+                url: url, channelMode: .sumChannels(nil), deadline: .seconds(30), sliceSeconds: 1,
+                progress: { _ in
+                    slicesRead.increment()
+                    if slicesRead.value == 1 { _ = resume.wait(timeout: .now() + 30) }
+                }
+            )
+        }
+        await slicesRead.wait(atLeast: 1, "the first slice to be read")
+        loading.cancel()
+        resume.signal()
+
+        await #expect(throws: CancellationError.self) { _ = try await loading.value("the load to end") }
+        #expect(slicesRead.value == 1)
+    }
+
     @Test("a load that never returns fails the run instead of parking the engine")
     func wedgedLoadTimesOut() async throws {
         let dir = FileManager.default.temporaryDirectory
