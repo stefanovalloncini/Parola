@@ -29866,13 +29866,13 @@
         }
       }
     },
-    "Contact": {
+    "Feedback": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contatti"
+            "value": "Feedback"
           }
         }
       }

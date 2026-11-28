@@ -116,24 +116,22 @@ struct AboutInfoView: View {
     }
 }
 
-/// The site, its privacy page, the repository and the feedback address, as a row of links.
+/// The site, its privacy page, the repository and the issue tracker, as a row of links.
 private struct AboutLinks: View {
     var body: some View {
         HStack(spacing: DS.Spacing.medium) {
             link("Website", to: SupportLinks.website, leaf: "Button.Website")
             link("Privacy", to: SupportLinks.privacy, leaf: "Button.Privacy")
             link("GitHub", to: SupportLinks.repository, leaf: "Button.OpenRepository")
-            if let mail = SupportLinks.feedbackMailto {
-                link("Contact", to: mail, leaf: "Button.Contact", help: SupportLinks.feedbackEmail)
-            }
+            link("Feedback", to: SupportLinks.feedback, leaf: "Button.Feedback")
         }
         .buttonStyle(.link)
         .font(DS.Font.body)
     }
 
-    private func link(_ title: LocalizedStringKey, to url: URL, leaf: String, help: String? = nil) -> some View {
+    private func link(_ title: LocalizedStringKey, to url: URL, leaf: String) -> some View {
         Button(title) { NSWorkspace.shared.open(url) }
-            .help(help ?? url.absoluteString)
+            .help(url.absoluteString)
             .axLeaf(leaf)
     }
 }

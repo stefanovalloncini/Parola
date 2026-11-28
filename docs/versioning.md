@@ -78,9 +78,8 @@ It never pushes. `git push --follow-tags origin main` is yours to run.
 The changelog section starts as every subject in the range. Trim or reorder it,
 then `git commit --amend` before pushing — worth doing when the range is long.
 
-Pushing the tag runs `.github/workflows/release.yml`, which fails the build if the
-tag disagrees with the version in source or if `CHANGELOG.md` has no section for
-it. Signing and notarization stay on your Mac; CI has no certificates.
+Pushing the tag runs `.github/workflows/release.yml`, which fails if the tag
+disagrees with the version in source or if `CHANGELOG.md` has no section for it. Signing and notarization stay on your Mac; CI has no certificates.
 
 ## Sparkle
 

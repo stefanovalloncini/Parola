@@ -13,9 +13,7 @@ struct AutomationPane: View {
     private static let resolvedBinaryPath: String? = bundledBinaryPath() ?? developmentBinaryPath()
 
     private static func bundledBinaryPath() -> String? {
-        guard let bundled = Bundle.main.executableURL?
-            .deletingLastPathComponent()
-            .appendingPathComponent("parola-mcp").path else { return nil }
+        let bundled = Bundle.main.bundleURL.appending(path: "Contents/Helpers/parola-mcp").path
         return FileManager.default.isExecutableFile(atPath: bundled) ? bundled : nil
     }
 

@@ -91,6 +91,6 @@ gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --title "X.Y.Z" --not
 
 Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check.
 
-Pushing the tag also runs `.github/workflows/release.yml`, which rebuilds and refuses
-the tag if it disagrees with the version in source or `CHANGELOG.md` has no section
-for it. It does not sign or notarize — CI holds no certificates.
+Pushing the tag also runs `.github/workflows/release.yml`, which refuses the tag if it
+disagrees with the version in source or `CHANGELOG.md` has no section for it. It does
+not build, sign or notarize — CI holds no certificates.

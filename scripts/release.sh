@@ -123,7 +123,9 @@ echo "▶ Building parola + parola-mcp (release, arm64)…"
 BIN_DIR=$(cd ParolaCore && swift build -c release --arch arm64 --show-bin-path)
 
 echo "▶ Bundling CLI + MCP into the app…"
-cp "$BIN_DIR/parola" "$BIN_DIR/parola-mcp" "$APP_PATH/Contents/MacOS/"
+# Not Contents/MacOS: on a case-insensitive volume `parola` would overwrite the app's own `Parola` binary.
+mkdir -p "$APP_PATH/Contents/Helpers"
+cp "$BIN_DIR/parola" "$BIN_DIR/parola-mcp" "$APP_PATH/Contents/Helpers/"
 
 # The CLI records from the mic; hardened runtime denies that without the entitlement.
 cat > "$DIST/cli-entitlements.plist" <<PLIST
@@ -138,9 +140,9 @@ cat > "$DIST/cli-entitlements.plist" <<PLIST
 PLIST
 codesign --force --options runtime --timestamp \
   --entitlements "$DIST/cli-entitlements.plist" \
-  --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/MacOS/parola"
+  --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/Helpers/parola"
 codesign --force --options runtime --timestamp \
-  --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/MacOS/parola-mcp"
+  --sign "$SIGN_IDENTITY" "$APP_PATH/Contents/Helpers/parola-mcp"
 
 # Adding binaries broke the bundle seal; re-sign the app with its own entitlements.
 codesign -d --entitlements - --xml "$APP_PATH" > "$DIST/app-entitlements.plist"

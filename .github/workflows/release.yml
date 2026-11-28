@@ -19,18 +19,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compare tag against Parola.swift and both project.yml files
+      - name: Compare tag against Parola.swift and every project.yml
         id: check
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           SWIFT=$(grep -E 'public static let version' ParolaCore/Sources/ParolaCore/Parola.swift | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          MAC=$(grep -E 'MARKETING_VERSION:' ParolaApp/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          IOS=$(grep -E 'MARKETING_VERSION:' ParolaiOS/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "tag=$TAG swift=$SWIFT macos=$MAC ios=$IOS"
-          if [ "$TAG" != "$SWIFT" ] || [ "$TAG" != "$MAC" ] || [ "$TAG" != "$IOS" ]; then
-            echo "::error::Tag v$TAG disagrees with source (Parola.swift=$SWIFT, macOS=$MAC, iOS=$IOS). Tag the commit made by scripts/bump.sh."
+          echo "tag=$TAG Parola.swift=$SWIFT"
+          if [ "$TAG" != "$SWIFT" ]; then
+            echo "::error::Tag v$TAG disagrees with Parola.swift ($SWIFT). Tag the commit made by scripts/bump.sh."
             exit 1
           fi
+          for yml in */project.yml; do
+            V=$(grep -E 'MARKETING_VERSION:' "$yml" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "$yml=$V"
+            if [ "$TAG" != "$V" ]; then
+              echo "::error::Tag v$TAG disagrees with $yml ($V). Tag the commit made by scripts/bump.sh."
+              exit 1
+            fi
+          done
           echo "version=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Changelog has a section for this version
@@ -40,38 +46,3 @@ jobs:
             echo "::error::CHANGELOG.md has no '## $TAG' section."
             exit 1
           fi
-
-  build:
-    name: Release build
-    needs: verify-version
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install xcodegen
-        run: brew install xcodegen
-
-      - name: swift build + test
-        working-directory: ParolaCore
-        run: |
-          swift build -c release --product parola --product parola-mcp
-          swift test --parallel
-
-      - name: Generate Xcode project
-        working-directory: ParolaApp
-        run: xcodegen generate
-
-      - name: xcodebuild (Release, unsigned)
-        run: |
-          xcodebuild \
-            -project ParolaApp/ParolaApp.xcodeproj \
-            -scheme ParolaApp \
-            -configuration Release \
-            -destination 'platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Remind about the signed build
-        run: |
-          echo "::notice::Signing, notarization and the Sparkle appcast run locally — see RELEASING.md. Run: ./scripts/release.sh --ship"

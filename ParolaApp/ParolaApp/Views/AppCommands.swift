@@ -45,11 +45,7 @@ struct HelpCommands: View {
             .keyboardShortcut("/", modifiers: [.command])
         Button("Copy Model Details") { model.copyModelDetails() }
             .axLeaf("Menu.Help.CopyModelDetails")
-        Button("Send Feedback") {
-            if let url = SupportLinks.feedbackMailto {
-                NSWorkspace.shared.open(url)
-            }
-        }
+        Button("Send Feedback") { NSWorkspace.shared.open(SupportLinks.feedback) }
         Button("Export Diagnostics…") {
             Task {
                 do {

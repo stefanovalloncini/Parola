@@ -10,7 +10,7 @@ export const links = {
   mcpDocs: `${repository}/blob/main/docs/mcp.md`,
   deploymentDocs: `${repository}/blob/main/docs/deployment.md`,
   issues: `${repository}/issues`,
-  feedbackEmail: "feedback@example.com",
+  feedback: `${repository}/issues/new`,
 } as const;
 
 export const requirements: Record<Locale, string> = {
@@ -18,4 +18,4 @@ export const requirements: Record<Locale, string> = {
   it: "macOS 26 su un Mac con Apple Silicon",
 };
 
-export const cli = "/Applications/Parola.app/Contents/MacOS/parola";
+export const cli = "/Applications/Parola.app/Contents/Helpers/parola";

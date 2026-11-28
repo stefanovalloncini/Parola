@@ -8,10 +8,9 @@
 #
 # Updates:
 #   ParolaCore/Sources/ParolaCore/Parola.swift   (version literal)
-#   ParolaApp/project.yml                         (MARKETING_VERSION + CURRENT_PROJECT_VERSION)
-#   ParolaiOS/project.yml                         (same)
+#   */project.yml                                 (MARKETING_VERSION + CURRENT_PROJECT_VERSION)
 #   CHANGELOG.md                                  (new section from the commit subjects)
-# Regenerates both .xcodeproj files via xcodegen.
+# Regenerates each .xcodeproj via xcodegen.
 # Runs swift build, swift test, and an xcodebuild build for the macOS app.
 # Commits the change with subject "release vX.Y.Z" and creates annotated tag vX.Y.Z.
 #
@@ -90,7 +89,9 @@ if [ "$DRY_RUN" -eq 0 ]; then
   fi
 fi
 
-for yml in ParolaApp/project.yml ParolaiOS/project.yml; do
+PROJECTS=(*/project.yml)
+
+for yml in "${PROJECTS[@]}"; do
   if ! grep -qE 'MARKETING_VERSION: +"[0-9]+\.[0-9]+\.[0-9]+"' "$yml"; then
     echo "✘ $yml does not use quoted MARKETING_VERSION (e.g. MARKETING_VERSION: \"X.Y.Z\")."
     echo "  bump.sh's sed only matches the quoted form. Fix the file first."
@@ -102,18 +103,17 @@ for yml in ParolaApp/project.yml ParolaiOS/project.yml; do
   fi
 done
 
-CURRENT=$(grep -E 'MARKETING_VERSION:' ParolaApp/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-IOS_CURRENT=$(grep -E 'MARKETING_VERSION:' ParolaiOS/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-SWIFT_CURRENT=$(grep -E 'public static let version' ParolaCore/Sources/ParolaCore/Parola.swift | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-
-if [ "$CURRENT" != "$SWIFT_CURRENT" ] || [ "$CURRENT" != "$IOS_CURRENT" ]; then
-  echo "✘ Inconsistent current version:"
-  echo "    ParolaApp/project.yml:  $CURRENT"
-  echo "    ParolaiOS/project.yml:  $IOS_CURRENT"
-  echo "    Parola.swift:           $SWIFT_CURRENT"
-  echo "  Fix manually before bumping."
-  exit 1
-fi
+CURRENT=$(grep -E 'public static let version' ParolaCore/Sources/ParolaCore/Parola.swift | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+for yml in "${PROJECTS[@]}"; do
+  YML_CURRENT=$(grep -E 'MARKETING_VERSION:' "$yml" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+  if [ "$YML_CURRENT" != "$CURRENT" ]; then
+    echo "✘ Inconsistent current version:"
+    echo "    Parola.swift:  $CURRENT"
+    echo "    $yml:  $YML_CURRENT"
+    echo "  Fix manually before bumping."
+    exit 1
+  fi
+done
 
 LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
 if [ -n "$LAST_TAG" ]; then
@@ -191,8 +191,7 @@ echo "  build number: $BUILD (rev-count HEAD + 1)"
 echo "  tag: v$NEW"
 echo "  files:"
 echo "    ParolaCore/Sources/ParolaCore/Parola.swift"
-echo "    ParolaApp/project.yml"
-echo "    ParolaiOS/project.yml"
+printf '    %s\n' "${PROJECTS[@]}"
 echo "    CHANGELOG.md"
 echo ""
 echo "Changelog section:"
@@ -220,7 +219,7 @@ fi
 sed -i '' "s/public static let version = \"[^\"]*\"/public static let version = \"$NEW\"/" \
   ParolaCore/Sources/ParolaCore/Parola.swift
 
-for yml in ParolaApp/project.yml ParolaiOS/project.yml; do
+for yml in "${PROJECTS[@]}"; do
   sed -i '' \
     -e "s/MARKETING_VERSION: \"[^\"]*\"/MARKETING_VERSION: \"$NEW\"/" \
     -e "s/CURRENT_PROJECT_VERSION: \"[^\"]*\"/CURRENT_PROJECT_VERSION: \"$BUILD\"/" \
@@ -231,7 +230,7 @@ NEW_IN_FILE=$(grep -E 'MARKETING_VERSION:' ParolaApp/project.yml | head -1 | sed
 if [ "$NEW_IN_FILE" != "$NEW" ]; then
   echo "✘ sed did not update MARKETING_VERSION (file still shows $NEW_IN_FILE)."
   echo "  Reverting changes."
-  git checkout -- ParolaCore/Sources/ParolaCore/Parola.swift ParolaApp/project.yml ParolaiOS/project.yml
+  git checkout -- ParolaCore/Sources/ParolaCore/Parola.swift "${PROJECTS[@]}"
   exit 1
 fi
 
@@ -250,8 +249,9 @@ OLD_SECTIONS=$(tail -n +2 CHANGELOG.md | sed -e '/./,$!d')
 } > CHANGELOG.md.tmp
 mv CHANGELOG.md.tmp CHANGELOG.md
 
-(cd ParolaApp && xcodegen generate >/dev/null)
-(cd ParolaiOS && xcodegen generate >/dev/null)
+for yml in "${PROJECTS[@]}"; do
+  (cd "$(dirname "$yml")" && xcodegen generate >/dev/null)
+done
 
 if [ "$SKIP_TESTS" -eq 0 ]; then
   echo "▶ Verifying ParolaCore builds and tests pass…"
@@ -269,7 +269,8 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
         -project ParolaApp/ParolaApp.xcodeproj \
         -scheme ParolaApp \
         -configuration Debug \
-        build CODE_SIGNING_ALLOWED=NO | xcpretty; then
+        -quiet \
+        build CODE_SIGNING_ALLOWED=NO; then
     echo "✘ xcodebuild failed for ParolaApp. Not tagging."
     exit 1
   fi
@@ -277,8 +278,7 @@ fi
 
 git add \
   ParolaCore/Sources/ParolaCore/Parola.swift \
-  ParolaApp/project.yml \
-  ParolaiOS/project.yml \
+  "${PROJECTS[@]}" \
   CHANGELOG.md
 
 git commit -m "release v$NEW"

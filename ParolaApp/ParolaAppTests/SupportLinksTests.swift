@@ -9,17 +9,8 @@ struct SupportLinksTests {
         #expect(SupportLinks.repository.absoluteString == "https://github.com/stefanovalloncini/Parola")
     }
 
-    @Test("feedback email is the author inbox, not the placeholder domain")
-    func feedbackEmail() {
-        #expect(SupportLinks.feedbackEmail == "feedback@example.com")
-        #expect(!SupportLinks.feedbackEmail.hasSuffix("@parola.app"))
-    }
-
-    @Test("feedback mailto is a valid mailto URL carrying a subject")
-    func feedbackMailto() {
-        let url = SupportLinks.feedbackMailto
-        #expect(url?.scheme == "mailto")
-        #expect(url?.absoluteString.contains("subject=") == true)
-        #expect(url?.absoluteString.contains("feedback@example.com") == true)
+    @Test("feedback opens a new issue on the repo")
+    func feedback() {
+        #expect(SupportLinks.feedback.absoluteString == "https://github.com/stefanovalloncini/Parola/issues/new")
     }
 }
