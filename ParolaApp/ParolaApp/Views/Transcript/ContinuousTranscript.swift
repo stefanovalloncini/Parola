@@ -312,7 +312,7 @@ struct ContinuousChunks: View {
         let start = chunks[...index].lastIndex { $0.heading != nil } ?? 0
         let end = chunks[(index + 1)...].firstIndex { $0.heading != nil } ?? chunks.endIndex
         let rest = chunks[(start + 1)..<max(end, start + 1)].map { String($0.text.characters) }
-        return ([turnText(chunks[start])] + rest).joined(separator: " ")
+        return ([turnText(chunks[start])] + rest).joined(separator: "\n\n")
     }
 
     nonisolated static func seekSegmentID(_ url: URL?) -> TranscriptSegment.ID? {

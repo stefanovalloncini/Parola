@@ -131,8 +131,8 @@ struct TranscriptTextMenuTests {
             translations: [:], translationColor: .secondary, softCap: 1, hardCap: 1
         )
         #expect(chunks.count == 5)
-        #expect(ContinuousChunks.turnText(at: 1, in: chunks) == "A\nLine 0. Line 1. Line 2.")
-        #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3. Line 4.")
+        #expect(ContinuousChunks.turnText(at: 1, in: chunks) == "A\nLine 0.\n\nLine 1.\n\nLine 2.")
+        #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3.\n\nLine 4.")
     }
 
     @Test("a selection stays only while the words do: a star put in front of it collapses it, a new size keeps it")
