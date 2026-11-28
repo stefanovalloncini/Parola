@@ -85,10 +85,11 @@ struct Transcribe: AsyncParsableCommand {
 
     func run() async throws {
         CLIDiagnostics.installIfWanted(alwaysOn: false)
+        if tracks { try requireOutputFolder(for: output) }
         guard !inputs.isEmpty else {
             throw usageError("At least one input file is required.")
         }
-        if inputs.count == 1 || tracks { try requireOutputFolder(for: output) }
+        if inputs.count == 1 { try requireOutputFolder(for: output) }
         try requireKnownModel(model)
         ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
         if tracks { return try await transcribeConversation() }
