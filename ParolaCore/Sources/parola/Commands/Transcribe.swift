@@ -1,0 +1,413 @@
+import ArgumentParser
+import Foundation
+import os
+import ParolaCore
+
+struct Transcribe: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "transcribe",
+        abstract: "Transcribe an audio or video file."
+    )
+
+    @Argument(help: "Path to one or more audio/video files, or a single link to a page or to an audio or video file. Multiple paths require --output-dir.")
+    var inputs: [String]
+
+    @Option(name: .shortAndLong, help: "Model variant (e.g. openai_whisper-large-v3_turbo). Defaults to the recommended model — Apple Speech on macOS 26, no download.")
+    var model: String?
+
+    @Option(name: .shortAndLong, help: "Language code (e.g. en, it, fr). Omit to auto-detect.")
+    var language: String?
+
+    @Flag(help: "Translate to English instead of transcribing in source language.")
+    var translate: Bool = false
+
+    @Option(name: .shortAndLong, help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc.")
+    var format: ExportFormat = .txt
+
+    @Option(name: .shortAndLong, help: "Write output to this path. Defaults to stdout. Ignored when multiple inputs are given.")
+    var output: String?
+
+    @Option(name: .long, help: "Directory to write transcripts to when transcribing multiple files. Required for batch.")
+    var outputDir: String?
+
+    @Flag(name: .shortAndLong, help: "Verbose logging.")
+    var verbose: Bool = false
+
+    @Flag(name: .long, help: "Emit word-level timestamps in addition to segments. Slower; only visible in --format json.")
+    var wordTimestamps: Bool = false
+
+    @Option(name: .long, help: "Initial prompt: short text that biases the decoder toward specific words (proper nouns, jargon).")
+    var prompt: String?
+
+    @Flag(name: .long, help: "Identify speakers and tag each segment (slower; loads a second model).")
+    var diarize: Bool = false
+
+    @Option(name: .long, help: "Hint for the diarizer: number of speakers in the audio. Omit to auto-detect.")
+    var speakers: Int?
+
+    @Option(name: .long, help: "Also save a .parola bundle to this path (audio + transcript + manifest).")
+    var save: String?
+
+    @Flag(name: .long, help: "For video links: prefer downloading existing captions over running Whisper.")
+    var preferExistingSubs: Bool = false
+
+    @Flag(name: .long, help: "Generate a summary and chapter markers via the on-device LLM (macOS 26+ / iOS 26+).")
+    var summarise: Bool = false
+
+    @Flag(name: .long, help: "Emit NDJSON progress on stderr and one MCP-shaped JSON content block on stdout.")
+    var mcp: Bool = false
+
+    @Flag(name: .long, help: "Skip a file the library already holds instead of transcribing it again.")
+    var skipDuplicates: Bool = false
+
+    @Option(name: .long, help: "Library folder to check for duplicates. Defaults to the app's library.")
+    var library: String?
+
+    func run() async throws {
+        CLIDiagnostics.installIfWanted(alwaysOn: false)
+        guard !inputs.isEmpty else {
+            throw usageError("At least one input file is required.")
+        }
+        if inputs.count == 1 { try requireOutputFolder(for: output) }
+        try requireKnownModel(model)
+        ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
+
+        let resolved = try inputs.map(Self.resolveInput)
+        if resolved.count > 1, resolved.contains(where: { $0.isURL }) {
+            throw usageError("Batch mode doesn't support URLs. Pass URLs one at a time.")
+        }
+
+        var opts = TranscriptionOptions(
+            model: model,
+            language: language,
+            task: translate ? .translate : .transcribe,
+            wordTimestamps: wordTimestamps,
+            verbose: verbose,
+            initialPrompt: prompt,
+            diarize: diarize,
+            expectedSpeakers: speakers
+        )
+        opts.model = model ?? ModelCatalog.defaultModelID(for: opts)
+        if let resolvedModel = opts.model, opts.language == nil {
+            printEnglishOnlyAutoNotice(model: resolvedModel)
+        }
+
+        if resolved.count == 1 {
+            try await transcribeSingle(input: resolved[0], options: opts)
+        } else {
+            try ParolaCLI.features.require(.batch)
+            let kept = await keepingNewFiles(resolved.map(\.url))
+            guard !kept.isEmpty else { return }
+            try await transcribeBatch(urls: kept, options: opts)
+        }
+    }
+
+    /// Prints the notice for every file the library already holds, and drops them when
+    /// `--skip-duplicates` says to.
+    private func keepingNewFiles(_ urls: [URL]) async -> [URL] {
+        let lookups = await DuplicateNotice.lookups(for: urls, in: libraryStore(at: library))
+        var kept: [URL] = []
+        for (url, lookup) in zip(urls, lookups) {
+            guard let existing = lookup.entry else {
+                kept.append(url)
+                continue
+            }
+            stderr(DuplicateNotice.text(for: existing, skipping: skipDuplicates))
+            if !skipDuplicates { kept.append(url) }
+        }
+        return kept
+    }
+
+    enum ResolvedInput {
+        case file(URL)
+        case youtube(URL)
+        var url: URL { switch self { case .file(let u), .youtube(let u): return u } }
+        var isURL: Bool { if case .youtube = self { return true } else { return false } }
+        var entrySource: EntrySource { isURL ? .web : .file }
+    }
+
+    private static func resolveInput(_ raw: String) throws -> ResolvedInput {
+        if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
+            guard let url = URL(string: raw), url.isWebLink else {
+                throw usageError("That isn't a web address. Got: \(raw)")
+            }
+            return .youtube(url)
+        }
+        let url = URL(fileURLWithPath: raw).resolvingSymlinksInPath()
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw usageError("File not found: \(url.path)")
+        }
+        return .file(url)
+    }
+
+    private func transcribeSingle(input: ResolvedInput, options: TranscriptionOptions) async throws {
+        let emitter = MCPProgressEmitter(enabled: mcp)
+
+        if case .file(let url) = input, await keepingNewFiles([url]).isEmpty { return }
+
+        if case .youtube(let url) = input, preferExistingSubs {
+            stderr("Fetching captions from \(url.absoluteString)…")
+            emitter.progress(.downloading, detail: url.absoluteString)
+            let captions: FetchedCaptions
+            do {
+                captions = try await WebLinkFetcher(features: ParolaCLI.features).fetchCaptions(url: url, language: language)
+            } catch {
+                throw addingYtDlpUpdateHint(to: error)
+            }
+            let transcript = TranscriptPostProcessor.orthographyOnly.apply(captions.transcript)
+            try emitTranscript(transcript, sourceURL: url, entrySource: input.entrySource, emitter: emitter)
+            return
+        }
+
+        let session = TranscriptionSession()
+        let modelName = options.model ?? "model"
+        let progress = ProgressReporter(label: "downloading \(modelName)")
+        if verbose { stderr("Loading model \(modelName)…") }
+        emitter.progress(.loading, detail: modelName)
+
+        let source: any AudioSource
+        let sourceURL: URL
+        var link: LinkMetadata?
+        var fetched: FetchedMedia?
+        var interruptCleanup: InterruptCleanup?
+        defer {
+            interruptCleanup?.stop()
+            fetched?.discard()
+        }
+        switch input {
+        case .file(let url):
+            source = FileAudioSource(url: url)
+            sourceURL = url
+        case .youtube(let url):
+            try ParolaCLI.features.require(.youtube)
+            stderr("Downloading audio from \(url.absoluteString)…")
+            emitter.progress(.downloading, detail: url.absoluteString)
+            let fetcher = WebLinkFetcher(features: ParolaCLI.features)
+            let bar = mcp ? nil : ProgressReporter(label: "downloading audio")
+            let media: FetchedMedia
+            do {
+                media = try await untilInterrupted(abandoning: { $0.discard() }) {
+                    try await fetcher.fetchAudio(url: url) { event in
+                        guard case .downloading(let fraction?) = event else { return }
+                        bar?.update(fraction)
+                        emitter.progress(.downloading, fraction: fraction, detail: url.absoluteString)
+                    }
+                }
+            } catch is Interrupted {
+                bar?.finish()
+                throw ExitCode(130)
+            } catch {
+                throw addingYtDlpUpdateHint(to: error)
+            }
+            bar?.finish()
+            fetched = media
+            interruptCleanup = InterruptCleanup { media.discard() }
+            source = FileAudioSource(url: media.fileURL)
+            sourceURL = media.fileURL
+            link = media.metadata
+        }
+
+        emitter.progress(.transcribing, detail: sourceURL.lastPathComponent)
+        let check = CheckProgress(source: source, showsBars: !mcp, emitter: emitter)
+        var transcript = try await withStdoutRedirectedToStderr {
+            try await session.transcribe(
+                source: source,
+                options: options,
+                downloadProgress: { p in
+                    progress.update(p)
+                    emitter.progress(.downloading, fraction: p, detail: modelName)
+                },
+                progressHandler: { check.reached($0) },
+                stageHandler: { stage in
+                    progress.finish()
+                    check.entered(stage)
+                }
+            )
+        }
+        check.entered(nil)
+        progress.finish()
+        transcript = TranscriptPostProcessor.orthographyOnly.apply(transcript)
+        if case .youtube(let url) = input { transcript.sourceURL = link?.webpageURL ?? url }
+
+        if summarise {
+            do {
+                transcript.summary = try await SummaryService(features: ParolaCLI.features).summarise(transcript)
+            } catch {
+                stderr("warning: summary skipped — \(error.localizedDescription)")
+            }
+        }
+        warnIfLanguageAssumed(transcript)
+        warnIfSpeakersSkipped(transcript)
+        reportTiming(transcript)
+        try emitTranscript(
+            transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title, emitter: emitter
+        )
+    }
+
+    /// Stderr, and never under --mcp: that mode's stderr carries NDJSON a sentence would break.
+    private func reportTiming(_ transcript: Transcript) {
+        guard !mcp, let seconds = transcript.transcriptionSeconds else { return }
+        stderr(TranscriptionSpeed.runSummary(
+            seconds: seconds,
+            audioSeconds: transcript.durationSeconds,
+            showsRealTimeFactor: verbose
+        ))
+    }
+
+    private func warnIfLanguageAssumed(_ transcript: Transcript) {
+        guard !mcp, let detection = transcript.languageDetection, detection.isAssumed else { return }
+        stderr("note: couldn't detect the language — assumed \(detection.code). Re-run with --language to set it.")
+    }
+
+    private func warnIfSpeakersSkipped(_ transcript: Transcript) {
+        guard !mcp, let skipped = transcript.speakersSkipped else { return }
+        switch skipped {
+        case .tookTooLong: stderr("note: speaker detection took too long, so the transcript has no speakers.")
+        case .failed: stderr("note: speaker detection failed, so the transcript has no speakers.")
+        }
+    }
+
+    private func emitTranscript(
+        _ transcript: Transcript,
+        sourceURL: URL,
+        entrySource: EntrySource,
+        title: String? = nil,
+        emitter: MCPProgressEmitter
+    ) throws {
+        let exporter = Exporters.exporter(for: format)
+        emitter.progress(.exporting, detail: format.rawValue)
+
+        if mcp {
+            let rendered = try exporter.renderText(transcript)
+            emitter.result(text: rendered)
+        } else if let output {
+            let outURL = URL(fileURLWithPath: output)
+            let data = try exporter.render(transcript)
+            try data.write(to: outURL, options: .atomic)
+            if verbose {
+                stderr("Wrote \(transcript.segments.count) segments to \(outURL.path)")
+            }
+        } else {
+            print(try exporter.renderText(transcript))
+        }
+        if let savePath = save,
+           FileManager.default.fileExists(atPath: sourceURL.path) {
+            let bundle = try ParolaDocument.write(
+                transcript: transcript,
+                audioURL: sourceURL,
+                to: URL(fileURLWithPath: savePath),
+                titleOverride: title,
+                entrySource: entrySource
+            )
+            stderr("Saved bundle to \(bundle.path)")
+        }
+        emitter.progress(.finished, fraction: 1.0)
+    }
+
+    private func transcribeBatch(urls: [URL], options: TranscriptionOptions) async throws {
+        guard let outputDir else {
+            throw usageError("Multiple inputs require --output-dir.")
+        }
+        let outDirURL = URL(fileURLWithPath: outputDir)
+        try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)
+
+        let jobs = urls.map { BatchJob(url: $0) }
+        let queue = BatchQueue(features: ParolaCLI.features)
+        let events = await queue.process(jobs: jobs, options: options)
+
+        let jobByID = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, $0) })
+        for await event in events {
+            switch event {
+            case .started(let id):
+                if let job = jobByID[id] { stderr("▶ \(job.url.lastPathComponent)") }
+            case .completed(let id, let transcript):
+                guard let job = jobByID[id] else { continue }
+                let target = outDirURL.appendingPathComponent("\(job.displayName).\(format.fileExtension)")
+                let rendered = try Exporters.exporter(for: format).render(TranscriptPostProcessor.orthographyOnly.apply(transcript))
+                try rendered.write(to: target, options: .atomic)
+                stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
+                warnIfLanguageAssumed(transcript)
+                warnIfSpeakersSkipped(transcript)
+                reportTiming(transcript)
+            case .failed(let id, let reason, _):
+                if let job = jobByID[id] { stderr("✘ \(job.url.lastPathComponent): \(reason)") }
+            case .cancelled(let id):
+                if let job = jobByID[id] { stderr("⨯ \(job.url.lastPathComponent): cancelled") }
+            case .progress, .stage:
+                break
+            case .finished:
+                if verbose { stderr("Batch done (\(urls.count) files).") }
+            }
+        }
+    }
+}
+
+/// A check after the decode (the endings, the languages) reports how far it has got on the file's own seconds; only
+/// they get a bar, since a decode streams no progress the CLI shows. The file's length is read when a check starts,
+/// and each whole percent goes out once.
+private struct CheckProgress: Sendable {
+    private struct State {
+        var checking: TranscribeStage?
+        var duration: Double?
+        var reached: Double?
+        var percent = -1
+        var bar: ProgressReporter?
+    }
+
+    let source: any AudioSource
+    let showsBars: Bool
+    let emitter: MCPProgressEmitter
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(source: any AudioSource, showsBars: Bool, emitter: MCPProgressEmitter) {
+        self.source = source
+        self.showsBars = showsBars
+        self.emitter = emitter
+    }
+
+    private static func label(of stage: TranscribeStage) -> String {
+        stage == .checkingSignOffs ? "checking the endings" : "checking for other languages"
+    }
+
+    func entered(_ stage: TranscribeStage?) {
+        let checking = stage.flatMap { $0 == .checkingSignOffs || $0 == .checkingLanguages ? $0 : nil }
+        let (changed, finished) = state.withLock { state -> (Bool, ProgressReporter?) in
+            guard state.checking != checking else { return (false, nil) }
+            defer {
+                state.checking = checking
+                state.percent = -1
+                state.reached = nil
+                state.duration = nil
+                state.bar = checking.flatMap { showsBars ? ProgressReporter(label: Self.label(of: $0)) : nil }
+            }
+            return (true, state.bar)
+        }
+        finished?.finish()
+        guard changed, checking != nil else { return }
+        Task { [source] in
+            let duration = await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil
+            let latest = state.withLock { state in
+                state.duration = duration
+                return state.reached ?? 0
+            }
+            reached(latest)
+        }
+    }
+
+    func reached(_ seconds: Double) {
+        let update: (stage: TranscribeStage, fraction: Double, bar: ProgressReporter?)? = state.withLock { state in
+            guard let stage = state.checking else { return nil }
+            state.reached = seconds
+            guard let duration = state.duration, duration > 0 else { return nil }
+            let fraction = min(1, max(0, seconds / duration))
+            guard Int(fraction * 100) != state.percent else { return nil }
+            state.percent = Int(fraction * 100)
+            return (stage, fraction, state.bar)
+        }
+        guard let update else { return }
+        update.bar?.update(update.fraction)
+        emitter.progress(update.stage == .checkingSignOffs ? .checkingSignOffs : .checkingLanguages, fraction: update.fraction)
+    }
+}
+
+extension ExportFormat: ExpressibleByArgument {}

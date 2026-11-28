@@ -1,0 +1,407 @@
+import Foundation
+import os
+import ParolaCore
+
+/// JSON-RPC handler for the Parola MCP server. Owns the engine session and proxies app-bridge calls.
+public actor MCPServer {
+    public static let supportedProtocolVersions: Set<String> = ["2024-11-05", "2025-03-26", "2025-06-18"]
+    public static let preferredProtocolVersion: String = "2025-06-18"
+
+    private let session: TranscriptionSession
+    private let modelStore: ModelStore
+    private let libraryStore: LibraryStore
+    private let folderStore: LibraryFolderStore
+    private let peopleURL: URL?
+    private let bridge: any BridgeProtocol
+    private let features: FeatureSet
+    private(set) var shouldExit: Bool = false
+
+    /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
+    /// is the user's real library, and a test that inherited it would rewrite their manifests.
+    /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
+    public init(
+        session: TranscriptionSession = TranscriptionSession(),
+        modelStore: ModelStore = .shared,
+        libraryStore: LibraryStore,
+        peopleURL: URL? = nil,
+        bridge: any BridgeProtocol = BridgeClient(),
+        features: FeatureSet = .resolveFromAppDomain()
+    ) {
+        self.session = session
+        self.modelStore = modelStore
+        self.libraryStore = libraryStore
+        self.folderStore = LibraryFolderStore(libraryURL: libraryStore.libraryURL, role: .reader)
+        self.peopleURL = peopleURL
+        self.bridge = bridge
+        self.features = features
+    }
+
+    public func handle(
+        _ request: JSONRPCRequest,
+        notify: @escaping @Sendable (JSONRPCNotification) async -> Void = { _ in }
+    ) async throws -> JSONRPCResponse? {
+        switch request.method {
+        case "initialize":
+            return JSONRPCResponse.success(id: request.id, result: initializeResult(for: request))
+        case "notifications/initialized":
+            return nil
+        case "tools/list":
+            return JSONRPCResponse.success(id: request.id, result: MCPListToolsResult(tools: ToolRegistry.allTools()))
+        case "tools/call":
+            return try await callTool(request, notify: notify)
+        case "ping":
+            return JSONRPCResponse.success(id: request.id, result: AnyEncodable([String: String]()))
+        case "shutdown":
+            shouldExit = true
+            return JSONRPCResponse.success(id: request.id, result: AnyEncodable([String: String]()))
+        default:
+            // JSON-RPC notifications carry no id; the server must not reply to them.
+            if request.id == nil { return nil }
+            return JSONRPCResponse.failure(
+                id: request.id,
+                code: RPCErrorCode.methodNotFound,
+                message: "Method not found: \(request.method)"
+            )
+        }
+    }
+
+    private func initializeResult(for request: JSONRPCRequest) -> MCPInitializeResult {
+        let requested = (request.params?.value as? [String: Any])?["protocolVersion"] as? String
+        let negotiated = requested.flatMap { MCPServer.supportedProtocolVersions.contains($0) ? $0 : nil }
+            ?? MCPServer.preferredProtocolVersion
+        return MCPInitializeResult(
+            protocolVersion: negotiated,
+            capabilities: .init(tools: .init(listChanged: false)),
+            serverInfo: .init(name: "parola", version: Parola.version),
+            instructions: "Engine tools (transcribe, list_models, summarize) run standalone. The other tools drive a running Parola.app over a local bridge: if they report the bridge is unreachable, call parola_open_app first. The full bridge command catalog is available via parola_app_dispatch with command '_handshake'. App tools that record audio or open or save a file ask the user in Parola first, once per launch; a PERMISSION error means the user hasn't allowed it."
+        )
+    }
+
+    private func callTool(
+        _ request: JSONRPCRequest,
+        notify: @escaping @Sendable (JSONRPCNotification) async -> Void
+    ) async throws -> JSONRPCResponse {
+        guard let params = request.params?.value as? [String: Any],
+              let name = params["name"] as? String else {
+            return JSONRPCResponse.failure(
+                id: request.id,
+                code: RPCErrorCode.invalidParams,
+                message: "Missing tool name"
+            )
+        }
+        let args = params["arguments"] as? [String: Any] ?? [:]
+        let progress = Self.progressToken(in: params).map { ProgressSink(token: $0, notify: notify) }
+
+        do {
+            let result: MCPToolCallResult
+            if let engineTool = EngineTool(rawValue: name) {
+                result = try await invoke(engineTool, args: args, progress: progress)
+            } else if let typedTool = TypedToolRegistry.byName[name] {
+                result = try await typedTool.invoke(args: args, bridge: bridge)
+            } else if name == TypedToolRegistry.appDispatch.name {
+                result = try await dispatchAppCommand(args: args)
+            } else if let legacy = try await LegacyAppTools.invoke(name, args: args, bridge: bridge) {
+                result = legacy
+            } else {
+                return JSONRPCResponse.success(
+                    id: request.id,
+                    result: MCPToolCallResult(text: "Unknown tool: \(name)", isError: true)
+                )
+            }
+            return JSONRPCResponse.success(id: request.id, result: result)
+        } catch is CancellationError {
+            // Only a real task cancellation may propagate and stop the server; a CancellationError
+            // thrown inside a tool must stay contained or one tool kills the whole session.
+            if Task.isCancelled { throw CancellationError() }
+            return JSONRPCResponse.success(
+                id: request.id,
+                result: MCPToolCallResult(text: "Cancelled: \(name)", isError: true)
+            )
+        } catch {
+            return JSONRPCResponse.success(
+                id: request.id,
+                result: MCPToolCallResult(text: error.localizedDescription, isError: true)
+            )
+        }
+    }
+
+    static func progressToken(in params: [String: Any]) -> ProgressToken? {
+        guard let meta = params["_meta"] as? [String: Any] else { return nil }
+        if let value = meta["progressToken"] as? Int { return .int(value) }
+        // A fractional or exponent literal is a legal token and decodes to Double, not Int.
+        if let value = meta["progressToken"] as? Double { return .number(value) }
+        if let value = meta["progressToken"] as? String { return .string(value) }
+        return nil
+    }
+
+    private func invoke(
+        _ tool: EngineTool,
+        args: [String: Any],
+        progress: ProgressSink?
+    ) async throws -> MCPToolCallResult {
+        // The app writes the library through its own store, and this server can outlive many of its saves.
+        if tool.readsLibrary {
+            await libraryStore.reloadIfChangedElsewhere()
+            await folderStore.reloadIfChangedElsewhere()
+        }
+        switch tool {
+        case .transcribe:    return try await transcribe(args: args, progress: progress)
+        case .listModels:    return listModels()
+        case .listEngines:   return await listEngines()
+        case .searchLibrary: return await searchLibrary(args: args)
+        case .listRecent:    return await listRecent(args: args)
+        case .libraryStats:  return await libraryStats()
+        case .summarize:     return try await summarize(args: args)
+        case .openApp:       return try await openApp(args: args)
+        }
+    }
+
+    private func transcribe(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
+        let request = try TranscribeRequest(args: args)
+        let folderID = try await existingFolder(request.folder)?.id
+        let duplicate = await DuplicateNotice.lookup(for: request.sourceURL, in: libraryStore)
+        if let existing = duplicate.entry, request.skipDuplicates {
+            return MCPToolCallResult(text: DuplicateNotice.text(for: existing, skipping: true))
+        }
+        let transcript = TranscriptPostProcessor.orthographyOnly.apply(try await transcribe(
+            source: FileAudioSource(url: request.sourceURL),
+            options: request.options,
+            progress: progress
+        ))
+        let rendered = try request.format.render(transcript)
+        var blocks = outputBlocks(for: transcript, rendered: rendered, request: request)
+        if let timing = TranscribeReport.timingNote(for: transcript) {
+            blocks.append(timing)
+        }
+        if let existing = duplicate.entry {
+            blocks.append(DuplicateNotice.text(for: existing, skipping: false))
+        }
+        if request.save {
+            blocks.append(await saveNote(
+                for: transcript, sourceURL: request.sourceURL, digest: duplicate.digest, folderID: folderID
+            ))
+        }
+        return MCPToolCallResult(texts: blocks)
+    }
+
+    /// A failed write is reported rather than thrown, for the same reason as a failed save: the
+    /// transcript is finished, and dropping it costs the caller the whole run again.
+    func outputBlocks(for transcript: Transcript, rendered: String, request: TranscribeRequest) -> [String] {
+        let transcriptBlock = rendered.isEmpty ? TranscribeReport.noSpeechNote : rendered
+        guard let outputURL = request.outputURL else { return [transcriptBlock] }
+        do {
+            _ = try request.writeOutput(rendered)
+            return [TranscribeReport.text(
+                for: transcript,
+                rendered: rendered,
+                format: request.format,
+                outputURL: outputURL
+            )]
+        } catch {
+            return [transcriptBlock, "Writing \(outputURL.path) failed: \(error.localizedDescription)"]
+        }
+    }
+
+    /// A failed library save is reported rather than thrown: the transcription itself succeeded and
+    /// the caller still wants its text back.
+    func saveNote(for transcript: Transcript, sourceURL: URL, digest: String? = nil, folderID: UUID? = nil) async -> String {
+        do {
+            let entry = try await libraryStore.add(
+                transcript: transcript, audioSource: sourceURL, sourceDigest: digest, folderID: folderID
+            )
+            return "Saved to the library as `\(entry.id)`."
+        } catch {
+            return "Saving to the library failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func transcribe(
+        source: FileAudioSource,
+        options: TranscriptionOptions,
+        progress: ProgressSink?
+    ) async throws -> Transcript {
+        guard let progress else {
+            return try await session.transcribe(source: source, options: options)
+        }
+        // The session owns the store and the configuration that pick the model; resolving it here could disagree.
+        let plan = await session.modelPlan(for: options)
+        let map = TranscribeProgressMap(
+            model: plan.model,
+            duration: await AsyncTimeout.run(FileReadDeadline.header) { await source.estimatedDuration() } ?? nil,
+            downloadsModel: plan.needsDownload,
+            checksLanguages: options.mayCheckLanguages(model: plan.model)
+        )
+        let reporter = progress.reporter()
+        let current = OSAllocatedUnfairLock<TranscribeStage?>(initialState: nil)
+        do {
+            let transcript = try await session.transcribe(
+                source: source,
+                options: options,
+                downloadProgress: { reporter.report(map.downloading($0)) },
+                progressHandler: { seconds in
+                    switch current.withLock({ $0 }) {
+                    case .checkingLanguages: reporter.report(map.checked(seconds: seconds))
+                    case .checkingSignOffs: reporter.report(map.signedOff(seconds: seconds))
+                    default: reporter.report(map.transcribed(seconds: seconds))
+                    }
+                },
+                stageHandler: { stage in
+                    current.withLock { $0 = stage }
+                    reporter.report(map.entering(stage))
+                }
+            )
+            await reporter.finish()
+            return transcript
+        } catch {
+            await reporter.finish()
+            throw error
+        }
+    }
+
+    private func listModels() -> MCPToolCallResult {
+        let installed = Set(modelStore.listedCatalog().filter(\.isInstalled).map(\.name))
+        let grouped = ModelCatalog.groupedForPicker(isInstalled: installed.contains)
+        var lines: [String] = []
+        for (category, variants) in grouped {
+            lines.append("## \(category.displayName)")
+            for variant in variants {
+                let mark = installed.contains(variant.id) ? "x" : " "
+                lines.append("- [\(mark)] `\(variant.id)` — \(variant.displayName) (\(variant.engineID))")
+                lines.append("    \(variant.tagline)")
+            }
+        }
+        return MCPToolCallResult(text: lines.joined(separator: "\n"))
+    }
+
+    private func listEngines() async -> MCPToolCallResult {
+        await ParolaCoreBootstrap.registerBuiltInEngines()
+        let registry = EngineRegistry.shared
+        let ids = await registry.registeredEngines()
+        var lines: [String] = []
+        for id in ids {
+            let caps = await registry.capabilities(for: id)
+            lines.append("- `\(id.rawValue)` (translate=\(caps?.supportsTranslate ?? false), prompt=\(caps?.supportsInitialPrompt ?? false))")
+        }
+        return MCPToolCallResult(text: lines.joined(separator: "\n"))
+    }
+
+    private func searchLibrary(args: [String: Any]) async -> MCPToolCallResult {
+        var query = (args["query"] as? String) ?? ""
+        let limit = max(0, args["limit"] as? Int ?? 10)
+        let entries: [LibraryEntry]
+        do {
+            if let folder = try await existingFolder(args["folder"]), let path = await folderStore.tree.path(of: folder.id) {
+                query += " " + LibrarySearchQuery.Token(kind: .folder, value: path).text
+            }
+            entries = await libraryStore.list()
+        } catch {
+            return MCPToolCallResult(text: error.localizedDescription, isError: true)
+        }
+        let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let tree = await folderStore.tree
+        let people = peopleURL.map(PeopleStore.readPeople(at:)) ?? []
+        let context = LibrarySearchContext(people: people, folders: tree)
+        let matches = await libraryStore.search(query, snippetLimit: limit, context: context)
+        var lines = matches.prefix(limit).map { match in
+            // A title, summary or speaker hit is not spoken anywhere, so it carries no time.
+            let time = match.firstHit.map { ", at \(Timecode.format($0.seconds))" } ?? ""
+            let partial = match.isPartial ? ", some of the words" : ""
+            let folder = byID[match.entryID].flatMap { folderNote(for: $0, in: tree) }
+            return "- `\(match.entryID)` (score \(match.score)\(partial)\(time))\(folder ?? "") \(match.snippet)"
+        }
+        if matches.first?.isPartial == true {
+            lines.insert("No recording holds every word. These hold some of them:", at: 0)
+        }
+        return MCPToolCallResult(text: lines.joined(separator: "\n"))
+    }
+
+    private func listRecent(args: [String: Any]) async -> MCPToolCallResult {
+        let limit = max(0, args["limit"] as? Int ?? 10)
+        let scope: Set<UUID>?
+        do {
+            scope = try await folderScope(args["folder"])
+        } catch {
+            return MCPToolCallResult(text: error.localizedDescription, isError: true)
+        }
+        var entries = await libraryStore.list()
+        if let scope { entries = entries.filter { $0.folderID.map(scope.contains) ?? false } }
+        let tree = await folderStore.tree
+        return MCPToolCallResult(text: entries.prefix(limit).map { entry in
+            "- \(entry.title)\(folderNote(for: entry, in: tree).map { " —\($0)" } ?? "")"
+        }.joined(separator: "\n"))
+    }
+
+    /// The folder a call named, which must already exist: this server reads the folder list and never writes it.
+    private func existingFolder(_ value: Any?) async throws -> LibraryFolder? {
+        guard let path = TranscribeRequest.text(value) else { return nil }
+        do {
+            return try await folderStore.tree.resolve(path: path)
+        } catch {
+            throw MCPToolError(error.localizedDescription)
+        }
+    }
+
+    /// The folder and everything below it, or nil when the call named none.
+    private func folderScope(_ value: Any?) async throws -> Set<UUID>? {
+        guard let folder = try await existingFolder(value) else { return nil }
+        return await folderStore.tree.subtree(of: folder.id)
+    }
+
+    private func folderNote(for entry: LibraryEntry, in tree: LibraryFolderTree) -> String? {
+        tree.folderID(of: entry).flatMap { tree.path(of: $0) }.map { " in \($0)" }
+    }
+
+    private func libraryStats() async -> MCPToolCallResult {
+        let stats = LibraryStatistics.compute(entries: await libraryStore.list())
+        return MCPToolCallResult(text: LibraryStatsReport.text(stats))
+    }
+
+    private func summarize(args: [String: Any]) async throws -> MCPToolCallResult {
+        try features.require(.ai)
+        guard let path = TranscribeRequest.text(args["path"]) else {
+            throw MCPToolError("Missing required argument: path")
+        }
+        let url = URL(fileURLWithPath: path)
+        let source = FileAudioSource(url: url)
+        let transcript = try await session.transcribe(
+            source: source,
+            options: TranscriptionOptions(
+                model: TranscribeRequest.text(args["model"]),
+                language: TranscribeRequest.text(args["language"])
+            )
+        )
+        let summary = try await SummaryService(features: features)
+            .summarise(transcript, options: SummaryOptions(actionItems: false))
+        return MCPToolCallResult(text: Self.summaryText(summary))
+    }
+
+    static func summaryText(_ summary: Summary) -> String {
+        guard !summary.chapters.isEmpty else { return summary.text }
+        let chapters = summary.chapters.map { "\(Timecode.format($0.start))  \($0.title)" }
+        return summary.text + "\n\nChapters:\n" + chapters.joined(separator: "\n")
+    }
+
+    private func openApp(args: [String: Any]) async throws -> MCPToolCallResult {
+        let timeoutMs = args["timeoutMs"] as? Int ?? 10_000
+        let bundleID = args["bundleID"] as? String ?? AppLauncher.defaultBundleID
+        let report = try await AppLauncher.launch(bundleID: bundleID, timeoutMs: timeoutMs)
+        return MCPToolCallResult(text: report)
+    }
+
+    private func dispatchAppCommand(args: [String: Any]) async throws -> MCPToolCallResult {
+        guard let command = args["command"] as? String, !command.isEmpty else {
+            throw MCPToolError("parola_app_dispatch requires 'command'")
+        }
+        let inner = (args["args"] as? [String: Any]) ?? [:]
+        let argsData = (try? JSONSerialization.data(withJSONObject: inner)) ?? Data("{}".utf8)
+        let text = try await bridge.call(command, argsJSON: argsData)
+        return MCPToolCallResult(text: text)
+    }
+
+}
+
+public struct MCPToolError: LocalizedError {
+    public let message: String
+    public init(_ message: String) { self.message = message }
+    public var errorDescription: String? { message }
+}

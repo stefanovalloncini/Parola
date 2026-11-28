@@ -1,0 +1,246 @@
+import Foundation
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+@MainActor
+@Suite("Bridge consent", .serialized)
+struct AutomationConsentTests {
+
+    /// Stands in for the alert: records what was asked, and holds each answer back until the test clicks.
+    @MainActor
+    private final class Questions {
+        private(set) var reasons: [AutomationConsent.Reason] = []
+        private(set) var dismissals = 0
+        private var pending: [@MainActor (AutomationConsent.Answer) -> Void] = []
+
+        var asker: AutomationConsent.Asker {
+            { [self] reason, answer in
+                reasons.append(reason)
+                pending.append(answer)
+                return { [self] in dismissals += 1 }
+            }
+        }
+
+        func click(_ answer: AutomationConsent.Answer) {
+            guard !pending.isEmpty else { return }
+            pending.removeFirst()(answer)
+        }
+    }
+
+    private struct Rig {
+        let model: AppModel
+        let server: ParolaAutomationServer
+        let questions: Questions
+        let clock: TestClock
+        let liveCaptions: LiveCaptionsController
+    }
+
+    private func makeRig(mode: AppBootstrap.Mode = .normal, asksInTestMode: Bool = false) throws -> Rig {
+        let clock = TestClock()
+        let model = AppModel(bootstrap: AppBootstrap(
+            mode: mode,
+            library: makeTempLibraryURL("consent"),
+            defaultsOverride: temporaryDefaults(),
+            sideEffects: [],
+            filePicker: TestFilePicker(),
+            clock: clock,
+            asksAutomationConsent: asksInTestMode,
+            apiKeyStore: InMemoryAPIKeyStore(),
+            deliverySecrets: InMemorySecretStore()
+        ))
+        let questions = Questions()
+        model.automationConsent.asker = questions.asker
+        let controller = LiveCaptionsController(showsPanel: false)
+        controller.state = LiveCaptionsState(partial: "hello there", isActive: true)
+        model.liveCaptions = controller
+        return Rig(model: model, server: try ParolaAutomationServer(model: model), questions: questions, clock: clock, liveCaptions: controller)
+    }
+
+    private func captions(_ rig: Rig) async -> AutomationResponse {
+        await rig.server.dispatch(id: "c", cmd: "getLiveCaptionsState", args: AutomationArgs())
+    }
+
+    @Test("the first gated request asks, Allow runs it and the next one runs without asking; an ungated command never asks")
+    func allowIsAskedOnce() async throws {
+        let rig = try makeRig()
+        let first = Task { await captions(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+        #expect(rig.questions.reasons == [.captions])
+        #expect(rig.model.automationConsent.asking)
+
+        rig.questions.click(.allow)
+        let reply = await first.value
+
+        #expect(reply.ok)
+        #expect(rig.model.automationConsent.state == .allowed)
+        #expect(rig.model.automationConsent.asking == false)
+        #expect(await captions(rig).ok)
+        #expect(await rig.server.dispatch(id: "p", cmd: "ping", args: AutomationArgs()).ok)
+        #expect(rig.questions.reasons.count == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("Don't Allow refuses with PERMISSION, and the next request is refused without a new question until Ask Again")
+    func denyIsRemembered() async throws {
+        let rig = try makeRig()
+        let first = Task { await captions(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+
+        rig.questions.click(.deny)
+        let refused = await first.value
+        let again = await captions(rig)
+
+        #expect(refused.error?.code == "PERMISSION")
+        #expect(again.error?.code == "PERMISSION")
+        #expect(rig.model.automationConsent.state == .denied)
+        #expect(rig.questions.reasons.count == 1)
+
+        rig.model.automationConsent.reset()
+        let asksAgain = Task { await captions(rig) }
+        let askedAgain = await waitUntil { rig.questions.reasons.count == 2 }
+        #expect(askedAgain)
+        rig.questions.click(.allow)
+        #expect(await asksAgain.value.ok)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("two requests that arrive while the question is up share it")
+    func concurrentRequestsShareOneQuestion() async throws {
+        let rig = try makeRig()
+        let baseline = rig.clock.sleeperCount
+        let first = Task { await captions(rig) }
+        let second = Task { await captions(rig) }
+        let waiting = await waitUntil { rig.clock.sleeperCount == baseline + 2 }
+        #expect(waiting)
+        #expect(rig.questions.reasons.count == 1)
+
+        rig.questions.click(.allow)
+
+        #expect(await first.value.ok)
+        #expect(await second.value.ok)
+        #expect(rig.questions.reasons.count == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("a request nobody answers times out after 25 s and leaves the question up")
+    func unansweredRequestTimesOut() async throws {
+        let rig = try makeRig()
+        let baseline = rig.clock.sleeperCount
+        let request = Task { await captions(rig) }
+        let waiting = await waitUntil { rig.clock.sleeperCount == baseline + 1 }
+        #expect(waiting)
+
+        rig.clock.advance(by: AutomationConsent.answerLimit)
+        let reply = await request.value
+
+        #expect(reply.error?.code == "TIMEOUT")
+        #expect(rig.model.automationConsent.asking)
+        #expect(rig.questions.dismissals == 0)
+
+        rig.questions.click(.allow)
+        #expect(await captions(rig).ok)
+        #expect(rig.questions.reasons.count == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("stopping the bridge closes the question, refuses the request waiting on it and goes back to asking")
+    func stoppingTheBridgeClosesTheQuestion() async throws {
+        let rig = try makeRig()
+        let request = Task { await captions(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+
+        rig.model.stopAutomationBridge()
+        let reply = await request.value
+
+        #expect(reply.error?.code == "PERMISSION")
+        #expect(rig.questions.dismissals == 1)
+        #expect(rig.model.automationConsent.asking == false)
+        #expect(rig.model.automationConsent.state == .askFirst)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("answerAutomationConsent answers an open question the way a click does, and says so when none is up")
+    func answeringThroughTheBridge() async throws {
+        let rig = try makeRig(mode: .test, asksInTestMode: true)
+        let none = await rig.server.dispatch(id: "a", cmd: "answerAutomationConsent", args: AutomationArgs(["allow": .bool(true)]))
+        #expect(none.result == .object(["answered": .bool(false)]))
+
+        let request = Task { await captions(rig) }
+        let asked = await waitUntil { rig.questions.reasons.count == 1 }
+        #expect(asked)
+        let answered = await rig.server.dispatch(id: "a", cmd: "answerAutomationConsent", args: AutomationArgs(["allow": .bool(false)]))
+
+        #expect(answered.result == .object(["answered": .bool(true)]))
+        #expect(await request.value.error?.code == "PERMISSION")
+        #expect(rig.questions.dismissals == 1)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("test mode asks only when the launch was told to, and getState says which")
+    func testModeAsksOnlyOnRequest() async throws {
+        let silent = try makeRig(mode: .test)
+        #expect(await captions(silent).ok)
+        #expect(silent.questions.reasons.isEmpty)
+        let silentState = await silent.server.dispatch(id: "s", cmd: "getState", args: AutomationArgs())
+        #expect(consentState(silentState) == .object(["state": .string("notAsked"), "asking": .bool(false)]))
+
+        let asking = try makeRig(mode: .test, asksInTestMode: true)
+        let request = Task { await captions(asking) }
+        let asked = await waitUntil { asking.questions.reasons.count == 1 }
+        #expect(asked)
+        let state = await asking.server.dispatch(id: "s", cmd: "getState", args: AutomationArgs())
+        #expect(consentState(state) == .object(["state": .string("askFirst"), "asking": .bool(true)]))
+        asking.questions.click(.allow)
+        #expect(await request.value.ok)
+        withExtendedLifetime((silent.model, asking.model)) {}
+    }
+
+    @Test("the fifteen commands that record or reach a file are the only ones that ask first")
+    func theCatalogAsksWhereItShould() throws {
+        let rig = try makeRig()
+        let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
+        let expected: Set<String> = [
+            "startRecording", "startDictation", "toggleLiveCaptions", "setLiveCaptionsSource", "runShortcut",
+            "getLiveCaptionsState",
+            "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
+            "simulateCall",
+        ]
+        #expect(asking == expected)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("a send to an Obsidian folder asks about the folder its bookmark points at, not the path the caller wrote")
+    func sendEntryNamesTheBookmarkedFolder() throws {
+        let rig = try makeRig()
+        let vault = FileManager.default.temporaryDirectory.appendingPathComponent("consent-vault-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: vault) }
+        let destination = ObsidianVaultFolderDestination(
+            name: "Vault",
+            vaultBookmark: try ObsidianVaultFolderDestination.bookmark(for: vault),
+            vaultPath: "/Users/someone/Documents"
+        )
+        rig.model.setDestinations([.obsidianFolder(destination)])
+        let command = try #require(rig.server.command(named: "sendEntry"))
+        let args = AutomationArgs(["entryID": .string("e"), "destinationID": .string(destination.id.uuidString)])
+
+        let reason = command.asksFirst?(args, rig.model)
+
+        guard case .file(let path)? = reason else {
+            Issue.record("expected a file question, got \(String(describing: reason))")
+            return
+        }
+        #expect(URL(fileURLWithPath: path).resolvingSymlinksInPath().path == vault.resolvingSymlinksInPath().path)
+        withExtendedLifetime(rig.model) {}
+    }
+
+    private func consentState(_ reply: AutomationResponse) -> AutomationValue? {
+        guard case .object(let state)? = reply.result else { return nil }
+        return state["automationConsent"]
+    }
+}

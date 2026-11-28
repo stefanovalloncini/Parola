@@ -1,0 +1,108 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAppleEventsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola legge l'indirizzo della scheda in primo piano del browser per applicare le tue regole di dettatura per quel sito e per dare un nome a una chiamata in quella scheda. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola captures system audio so it can transcribe what's playing on your Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola cattura l'audio di sistema per trascrivere ciò che riproduce il tuo Mac."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola sends a transcript to a webhook or an Obsidian vault on your local network when you add one in Send To settings."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola invia una trascrizione a un webhook o a un vault Obsidian sulla tua rete locale quando ne aggiungi uno nelle impostazioni di Invia a."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola records audio from the microphone to transcribe it locally."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola registra audio dal microfono per trascriverlo in locale."
+          }
+        }
+      }
+    },
+    "NSScreenCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola reads the frontmost window so the dictation cleanup AI has more context about what you're working on. You can disable this in Settings."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola legge la finestra in primo piano per dare alla pulizia AI della dettatura più contesto su ciò su cui stai lavorando. Puoi disattivarlo nelle Impostazioni."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola uses Apple Speech to transcribe audio locally when you pick the Apple Speech engine."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola usa Apple Speech per trascrivere l'audio in locale quando scegli il motore Apple Speech."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

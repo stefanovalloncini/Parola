@@ -1,0 +1,103 @@
+# Architecture
+
+Parola is one Swift package, `ParolaCore/`, and one macOS app, `ParolaApp/`, that depends on it. The `parola` CLI and the MCP server are executables inside the package, so they run the same engines and read the same library as the app without linking SwiftUI.
+
+## The package
+
+[`ParolaCore/Package.swift`](../ParolaCore/Package.swift) uses swift-tools-version 6.0, so every target builds in the Swift 6 language mode with full data-race checking.
+
+| Target | Kind | What it owns |
+|---|---|---|
+| `ParolaCore` | library | The speech engines, the model catalog and downloads, audio capture and decoding, the library store and its search index, transcript clean-up, export formats, the LLM clients, Send To destinations, App Intents, diagnostics and managed configuration |
+| `ParolaDictation` | library | The dictation pipeline: the coordinator, the text post-processors (capitalisation, find and replace, snippets, voice commands, self-corrections) and the dictation history store |
+| `ParolaSpeech` | library | Read Aloud: the voice catalog and store, the speech renderers, audio output and Now Playing. `Resources/Previews` holds the voice preview clips |
+| `ParolaMCP` | library | The MCP server: JSON-RPC over stdio, the engine tools, the typed app tools, and `BridgeClient`, which talks to a running app |
+| `parola` | executable | The CLI, on Swift Argument Parser, one file per subcommand in `Sources/parola/Commands/` |
+| `parola-mcp` | executable | The same server as `parola mcp`, kept for client configs that still point at it |
+| `ScenarioKit` | library | The bridge client the scenario tests drive the app with |
+| `ParolaTestSupport` | library | Helpers shared by the package's tests and the app's tests, in `Tests/Support/` |
+
+WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The other dependencies are swift-clocks and, for the CLI, swift-argument-parser.
+
+`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Intents/`, `Diagnostics/`, `Project/` and `Types/`.
+
+### Engines
+
+`ParolaCoreBootstrap.registerBuiltInEngines()` registers three implementations of the `Transcriber` protocol in `EngineRegistry`:
+
+| `EngineID` | Type | Built on |
+|---|---|---|
+| `whisperkit` | `WhisperKitTranscriber` | WhisperKit |
+| `parakeet` | `ParakeetTranscriber` | FluidAudio |
+| `apple-speech` | `AppleSpeechTranscriber` | Apple's Speech framework, macOS 26 and later |
+
+Each registration carries an `EngineCapabilities` value (languages, translation, prompt, word timings, speaker labels) and a downloader. Callers ask the registry for a `Transcriber` by `EngineID`. When a mock is installed in `MockTranscriberRegistry`, the registry hands that back instead, which is how tests and test-mode launches run without models.
+
+### Platforms
+
+The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs behind `#available`. A few files have `#if os(iOS)` branches. No iOS app lives in this repository, but keep those branches compiling when you change the code around them.
+
+## The app
+
+[`ParolaApp/project.yml`](../ParolaApp/project.yml) is the source of truth. XcodeGen turns it into `ParolaApp.xcodeproj`, which is not tracked. It defines three targets:
+
+- `ParolaApp`, the app itself (product name Parola), for macOS 26 on arm64, with `SWIFT_STRICT_CONCURRENCY: complete`.
+- `ParolaQuickLook`, the Quick Look extension that previews `.parola` documents.
+- `ParolaAppTests`, the app's tests, hosted inside `Parola.app`.
+
+There are three build configurations. `Debug` and `Release` build Parola. `Dev` builds Parola Dev, which has its own bundle id, Application Support folder, defaults domain, keychain services and URL scheme, so it never reads or writes what an installed Parola keeps.
+
+Inside `ParolaApp/ParolaApp/`:
+
+| Path | What it holds |
+|---|---|
+| `ParolaApp.swift`, `AppDelegate.swift` | The SwiftUI `App` and the AppKit delegate |
+| `AppBootstrap.swift` | Decides between a normal launch, a `--test-mode` launch and the unit-test host, and which library, models folder and defaults suite each one gets |
+| `AppModel.swift`, `AppModel+*.swift` | `AppModel`, a `@MainActor @Observable final class` holding the app's state and the actions the views and the bridge call. The extensions split it by area: `AppModel+Batch.swift`, `AppModel+Dictation.swift`, `AppModel+Export.swift`, `AppModel+ReadAloud.swift` and about sixty more |
+| `SettingKey.swift` | Every persisted setting, with its default and the pane that shows it |
+| `DesignSystem*.swift`, `Theme.swift` | Spacing, type and colour tokens (`DS`) |
+| `Bridge/` | The automation bridge: `ParolaAutomationServer.swift` listens, `Commands/` holds the commands in one file per area, and `AutomationConsent.swift` asks the person at the Mac before a command records audio or uses a file the caller names |
+| `Views/` | SwiftUI views, in subfolders by area (`Transcript/`, `Library/`, `Settings/`, `Sidebar/`, `Recording/`, `Export/` and others) plus files at the top level |
+| `Dictation/` | Global hotkeys, text insertion into other apps, the dictation HUD |
+| `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |
+| `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
+| `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, the yt-dlp installer |
+| `Introduction/` | The first-run introduction |
+| `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |
+| `Resources/` | The asset catalog, the string catalogs (English and Italian), `Acknowledgements.txt`, the introduction's demo clips |
+
+## Core or app
+
+Code that works without a window goes in the package: engines, storage, formats, pipelines, and anything the CLI or the MCP server also needs. Windows, views, menus and the AppKit glue (global hotkeys, text insertion, the status item, Sparkle) stay in the app.
+
+- The `ParolaCore` target imports neither SwiftUI nor AppKit. The one AppKit import in the package is in `ParolaMCP/AppLauncher.swift`, behind `#if canImport(AppKit)`, to launch the app.
+- The core defaults to structs and enums. Actors hold state that lives across `await`s (`EngineRegistry` is one). Classes are the exception: lock-guarded state shared between threads, and objects a framework asks for, such as delegates.
+- Every `@unchecked Sendable` has a comment next to it saying why it is safe. `@preconcurrency import` is used only for WhisperKit, SpeakerKit and FluidAudio.
+- Errors thrown by the core carry English text, which the CLI and the MCP server show as they are. The app words them for people in `Shared/FailureText.swift`.
+- The engine seams have mocks in the core, such as `MockTranscriberRegistry`, `MockLanguageModelStore` and `MockAudioSourceRegistry`. Tests install them directly; a test-mode app installs them through the bridge's mock commands.
+
+## Shared/
+
+`Shared/` holds app-side code that sits between the core and the views, such as the app's wording for core failures (`FailureText.swift`), library row and date formatting, language names, the brand palette, the waveform history and the model residency coordinator.
+
+It is not a package target. `project.yml` lists `../Shared` among the `ParolaApp` target's sources, so its types are internal to the app module and its `String(localized:)` strings go into the app's string catalog with the rest of the app's text. That keeps UI wording and SwiftUI out of the core. No file in it imports AppKit; platform differences sit behind `#if os(macOS)`.
+
+## Tests
+
+Both the package and the app use Swift Testing (`import Testing`).
+
+| Suite | Where | How to run | Notes |
+|---|---|---|---|
+| Core | `ParolaCore/Tests/`: `ParolaCoreTests` (which also covers `ParolaDictation` and keeps its golden files under `Resources/`), `ParolaCLITests`, `ParolaSpeechTests`, `ParolaMCPTests` | `swift test` in `ParolaCore/` | about 4,000 tests in under half a minute once built |
+| App | `ParolaApp/ParolaAppTests/` | `xcodebuild … test` or ⌘U in Xcode | about 13 min |
+| Scenarios | `ParolaCore/Tests/ScenarioTests/` | `scripts/scenarios.sh` | skipped by a plain `swift test` |
+| CLI smoke test | `scripts/smoke.sh` | `scripts/smoke.sh` | downloads `openai_whisper-tiny` on its first run |
+| Website | `site/tests/` | `pnpm gate` in `site/` | Playwright, after the type check, lint and build |
+
+The app's test host gets a defaults suite of its own, and a library and models folder under the temporary directory (`TestHostSandbox.swift`), so the suite never touches your library or settings. The scenario tests run only when `PAROLA_RUN_SCENARIOS=1` is set: `scripts/scenarios.sh` sets it after it builds the app and launches it in test mode against a throwaway library, defaults domain and home folder under `/tmp`.
+
+[CONTRIBUTING.md](../CONTRIBUTING.md#run-the-tests) has the exact commands.
+
+## The test bridge
+
+When the `automationBridgeEnabled` setting is on (the default in Debug, off in Release), the app listens on a loopback TCP port for one-line JSON commands that run against the same `AppModel` the views use; the MCP server's app tools and the scenario tests drive the app through it. A Debug build launched with `--test-mode` also gets a sandboxed library and settings and the test-only commands, such as the ones that install mock engines; [test-bridge.md](test-bridge.md) has the protocol, the security model and every command.

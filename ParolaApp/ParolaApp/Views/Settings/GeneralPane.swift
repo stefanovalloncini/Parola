@@ -1,0 +1,173 @@
+import SwiftUI
+import ParolaCore
+
+struct GeneralPane: View {
+    @Environment(AppModel.self) private var model
+    @State private var launchAtLogin = false
+    @State private var launchAtLoginError: String?
+
+    static func showsStreamMicrophoneRow(features: FeatureSet) -> Bool {
+        features.isEnabled(.micRecording) || features.isEnabled(.dictation) || features.isEnabled(.liveCaptions)
+    }
+
+    static func streamDescription(recordingStopAction: RecordingStopAction, bundle: Bundle = .main) -> String {
+        let base = String(
+            localized: "Transcript appears as you speak — Whisper models only; other engines record the take first. Off always records first, then transcribes.",
+            bundle: bundle
+        )
+        guard recordingStopAction == .saveAudioOnly else { return base }
+        return base + " " + String(localized: "Recordings ignore this while they save the audio only.", bundle: bundle)
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        return SettingsForm {
+            SettingsSection("Startup") {
+                SettingRow("Open at login",
+                           descriptionVerbatim: launchAtLoginError ?? String(localized: "Opens Parola automatically when you sign in.")) {
+                    Toggle("", isOn: Binding(get: { launchAtLogin }, set: { newValue in
+                        let result = model.launchAtLogin.set(newValue)
+                        launchAtLogin = result.isOn
+                        launchAtLoginError = result.error
+                    }))
+                        .labelsHidden()
+                        // SMAppService can change in System Settings while this pane is open;
+                        // re-read on appearance.
+                        .onAppear { launchAtLogin = model.launchAtLogin.isEnabled }
+                        .axLeaf("General.Toggle.LaunchAtLogin")
+                }
+                SettingRow("Show Parola in",
+                           description: "The menu bar item carries quick actions and recent transcripts. Without the Dock icon Parola stays out of ⌘-Tab.") {
+                    Picker("", selection: $model.appVisibilityMode) {
+                        ForEach(AppVisibilityMode.allCases) { mode in
+                            Text(mode.label).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180, alignment: .trailing)
+                    .axLeaf("General.Picker.AppVisibility")
+                }
+            }
+
+            SettingsSection("Files you add") {
+                SettingRow("When a file was already transcribed",
+                           description: "Parola recognises a file by its contents, so a renamed copy counts as the same recording. In a batch, “Ask me” skips the file.") {
+                    Picker("", selection: $model.duplicateImportPolicy) {
+                        ForEach(DuplicateImportPolicy.allCases) { policy in
+                            Text(policy.label).tag(policy)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180, alignment: .trailing)
+                    .axLeaf("General.Picker.DuplicateImportPolicy")
+                }
+            }
+
+            SettingsSection("Every transcript") {
+                SettingRow("Highlight the word being spoken",
+                           description: "Bolds and tints the current word as audio plays.") {
+                    Toggle("", isOn: $model.karaokeHighlight)
+                        .labelsHidden()
+                        .axLeaf("General.Toggle.KaraokeHighlight")
+                }
+                if Self.showsStreamMicrophoneRow(features: model.features) {
+                    SettingRow("Stream microphone in real time",
+                               descriptionVerbatim: Self.streamDescription(recordingStopAction: model.recordingStopAction)) {
+                        Toggle("", isOn: $model.useStreaming).labelsHidden()
+                            .axLeaf("General.Toggle.UseStreaming")
+                    }
+                }
+                SettingRow("Always open transcripts in a new window",
+                           description: "Double-clicking a library row opens its own window instead of taking over the main one. Hold Option to open a window either way.") {
+                    Toggle("", isOn: $model.openEntriesInNewWindow).labelsHidden()
+                        .axLeaf("General.Toggle.OpenEntriesInNewWindow")
+                }
+                SettingRow("Play a sound when a transcription finishes",
+                           description: "Plays the system Glass sound as the transcript lands in your library. A batch plays it once, at the end.") {
+                    Toggle("", isOn: $model.playSoundWhenFinished).labelsHidden()
+                        .axLeaf("General.Toggle.PlaySoundWhenFinished")
+                }
+                SettingRow("Notify when a transcription finishes",
+                           description: "Only while Parola is in the background, for audio longer than the length you pick. A batch always notifies, once, when it ends.") {
+                    HStack(spacing: 8) {
+                        Toggle("", isOn: $model.notifyWhenFinished).labelsHidden()
+                            .axLeaf("General.Toggle.NotifyWhenFinished")
+                        Picker("", selection: $model.notifyWhenFinishedMinutes) {
+                            Text("Any length").tag(0)
+                            Text("Longer than 1 minute").tag(1)
+                            Text("Longer than 5 minutes").tag(5)
+                            Text("Longer than 15 minutes").tag(15)
+                            Text("Longer than 30 minutes").tag(30)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 180, alignment: .trailing)
+                        .disabled(!model.notifyWhenFinished)
+                        .axLeaf("General.Picker.NotifyWhenFinishedMinutes")
+                    }
+                }
+            }
+
+            SettingsSection("Library cards") {
+                SettingRow("Generate an AI title and summary",
+                           description: "Writes a short title and a one-line summary from the transcript, on device, when a transcription finishes.") {
+                    Toggle("", isOn: $model.generatesCardMetadata).labelsHidden()
+                        .axLeaf("General.Toggle.GenerateCardMetadata")
+                }
+                SettingRow("Show the AI title instead of the file name",
+                           description: "Card and row titles use the generated title when one exists.") {
+                    Toggle("", isOn: $model.showAITitles).labelsHidden()
+                        .axLeaf("General.Toggle.ShowAITitles")
+                }
+                SettingRow("Show the AI summary instead of the first lines",
+                           description: "Row previews use the generated summary when one exists.") {
+                    Toggle("", isOn: $model.showAISummaries).labelsHidden()
+                        .axLeaf("General.Toggle.ShowAISummaries")
+                }
+                InstructionsField(
+                    title: "Title instructions",
+                    description: "Replaces the built-in title instructions when set.",
+                    prompt: "For example, mention the client's name.",
+                    text: $model.customTitlePrompt,
+                    leaf: "General.TextField.CustomTitlePrompt"
+                )
+                InstructionsField(
+                    title: "Summary instructions",
+                    description: "Replaces the built-in summary instructions when set.",
+                    prompt: "For example, keep numbers and dates.",
+                    text: $model.customSummaryPrompt,
+                    leaf: "General.TextField.CustomSummaryPrompt"
+                )
+            }
+            ResetPaneButton(scope: .general)
+        }
+    }
+}
+
+/// A few lines of free text: the label and its note on top, the field across the whole row under them.
+private struct InstructionsField: View {
+    let title: LocalizedStringKey
+    let description: LocalizedStringKey
+    let prompt: LocalizedStringKey
+    @Binding var text: String
+    let leaf: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                Text(title)
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            TextField(title, text: $text, prompt: Text(prompt), axis: .vertical)
+                .labelsHidden()
+                .lineLimit(2...4)
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                .axLeaf(leaf)
+        }
+    }
+}

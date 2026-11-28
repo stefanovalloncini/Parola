@@ -1,0 +1,552 @@
+import Foundation
+import ParolaCore
+import ParolaDictation
+
+/// Every persisted setting, in the order its pane lists it. The raw value is the defaults key.
+enum SettingKey: String, CaseIterable, Sendable {
+    // MARK: - General
+    case useStreaming
+    case karaokeHighlight
+    case generateCardMetadata
+    case showAITitles
+    case showAISummaries
+    case customTitlePrompt
+    case customSummaryPrompt
+    case openEntriesInNewWindow
+    case playSoundWhenFinished
+    case notifyWhenFinished
+    case notifyWhenFinishedMinutes
+    case appVisibilityMode
+    case duplicateImportPolicy
+
+    // MARK: - Customization
+    case appTheme
+    case monospacedTimestamps
+    case serifTranscript
+    case appAccentColor
+    case themeIsCustom
+    case themeCustomPaletteJSON
+
+    // MARK: - Watched Folders
+    case watchedFolders
+
+    // MARK: - Record Meetings
+    case meetingDetectorEnabled
+    case meetingAutoRecord
+    case meetingAutoStop
+    case meetingCaptureAppOnly
+    case meetingRecordsMicrophone
+    case meetingLiveTranscript
+
+    // MARK: - Shortcuts and Dictation
+    case micHotkeyEnabled
+    case micHotkeyKeyCode
+    case micHotkeyModifiers
+    case captionsHotkeyEnabled
+    case captionsHotkeyKeyCode
+    case captionsHotkeyModifiers
+    case scratchpadHotkeyEnabled
+    case scratchpadHotkeyKeyCode
+    case scratchpadHotkeyModifiers
+    case dictationEnabled
+    case dictationModeRaw
+    case dictationModel
+    case dictationKeyCode
+    case dictationKeyModifiers
+    case dictationIndicatorStyleRaw
+    case dictationCleanupPromptID
+    case dictationPerAppOverridesJSON
+    case dictationHudOpacity
+    case dictationStripSelfCorrections
+    case dictationPasteDelayMs
+    case dictationMatchesKeyboardLanguage
+    case dictationSounds
+    case dictationContextSelection
+    case dictationContextClipboard
+    case dictationContextScreen
+    case dictationHistoryEnabled
+    case dictationHistoryRetentionRaw
+    case dictationHistoryKeepsAudio
+    case libraryShortcuts
+    case shortcutsInSidebar
+    case shortcutsOnLibraryPage
+
+    // MARK: - Microphone
+    case inputDeviceUID
+    case recordingMaxMinutes
+    case recordingCountInSeconds
+    case recordingStopAction
+    case autoMuteWhileRecording
+    case autoPauseMediaWhileRecording
+    case showRecordingStatusItem
+    case showRecordingPill
+
+    // MARK: - Live Captions
+    case liveCaptionsTranslateTarget
+    case liveCaptionsSource
+    case liveTextModel
+
+    // MARK: - Snippets, Corrections, Translation
+    case snippets
+    case correctionRules
+    case translate
+    case translationSideBySide
+
+    // MARK: - Read Aloud and People
+    case readAloudVoices
+    case readAloudRate
+    case showMostUsedPeople
+
+    // MARK: - Transcription Defaults
+    case selectedModel
+    case selectedLanguageRaw
+    case expectedSpeakersRaw
+    case pausePlayerOnAppHidden
+    case initialPrompt
+    case wordTimestamps
+    case removeHesitations
+    case diarize
+
+    // MARK: - Ignored Segments and Find & Replace
+    case ignoredSegmentRules
+    case findReplaceRules
+
+    // MARK: - Export Presets
+    case exportPresets
+    case subtitleCaptionLength
+    case markdownTimestamps
+    case txtExportTimestamps
+    case htmlExportTheme
+
+    // MARK: - Batch Export
+    case batchExportPresets
+    case batchExportFormats
+    case batchExportToSourceFolder
+    case batchExportIncludeTimestamps
+    case batchExportFormatOptions
+
+    // MARK: - Auto-Export and Send To
+    case autoExportRules
+    case autoExportFolder
+    case autoExportRecording
+    case autoExportSummary
+    case destinations
+
+    // MARK: - AI Services
+    case aiServices
+    case languageModelSelection
+    case remoteAIAcknowledged
+    case userPrivacyMode = "parola.userPrivacyMode"
+
+    // MARK: - Automation and Updates
+    case automationBridgeEnabled
+    case sparkleAutomatic
+
+    // MARK: - No pane
+    case burnFontSize
+    case burnTextColor
+    case burnOutline
+    case subtitleFPS
+    case skipSilences
+    case playbackRate
+    case showSubtitleQC
+    case hidesVideo
+    case transcriptTextSizeStep
+    case transcriptDisplayMode
+    case mainWindowAlwaysOnTop
+    case pinnedModel
+    case liveCaptionsFontSize = "liveCaptions.fontSize"
+    case liveCaptionsOpacity = "liveCaptions.opacity"
+    case presenterFontSize = "presenter.fontSize"
+    case introductionComplete
+    case summaryOptions
+    case autostartSummary
+    case libraryGroupsByDate
+    case librarySortOrder
+    case lastRecordSource
+    case queueSaveToFolder
+    case shortcutsSidebarCollapsed
+
+    // MARK: - Drag spots
+    case recordingPillOrigin
+    case dictationHUDSpots
+
+    // MARK: - Not backed up
+    case inspectorDetailsExpanded
+    case inspectorInsightsExpanded
+    case lastFindQuery
+    case recentFiles
+    case liveTranscriptPanelClosed
+    case liveTranscriptKeepOnTop
+}
+
+struct SettingDescriptor: Sendable {
+    typealias BridgeWrite = @MainActor @Sendable (AppModel, AutomationValue) throws -> Void
+
+    enum Kind: Sendable {
+        case bool(Bool)
+        case int(Int)
+        case double(Double)
+        case string(String)
+        case ownerDecoded
+    }
+
+    enum Home: Sendable {
+        case pane(SettingsPaneScope, also: SettingsPaneScope? = nil)
+        case noPane
+        case dragSpot(resetBy: SettingsPaneScope?)
+        case notBackedUp
+    }
+
+    let kind: Kind
+    let home: Home
+    let survivesPaneReset: Bool
+    let bridge: BridgeWrite?
+
+    static func bool(_ fallback: Bool, _ home: Home, bridge: BridgeWrite? = nil) -> SettingDescriptor {
+        SettingDescriptor(kind: .bool(fallback), home: home, survivesPaneReset: false, bridge: bridge)
+    }
+
+    static func int(_ fallback: Int, _ home: Home, bridge: BridgeWrite? = nil) -> SettingDescriptor {
+        SettingDescriptor(kind: .int(fallback), home: home, survivesPaneReset: false, bridge: bridge)
+    }
+
+    static func double(_ fallback: Double, _ home: Home, bridge: BridgeWrite? = nil) -> SettingDescriptor {
+        SettingDescriptor(kind: .double(fallback), home: home, survivesPaneReset: false, bridge: bridge)
+    }
+
+    static func string(_ fallback: String, _ home: Home, survives: Bool = false, bridge: BridgeWrite? = nil) -> SettingDescriptor {
+        SettingDescriptor(kind: .string(fallback), home: home, survivesPaneReset: survives, bridge: bridge)
+    }
+
+    static func owner(_ home: Home, survives: Bool = false, bridge: BridgeWrite? = nil) -> SettingDescriptor {
+        SettingDescriptor(kind: .ownerDecoded, home: home, survivesPaneReset: survives, bridge: bridge)
+    }
+}
+
+extension SettingKey {
+    var descriptor: SettingDescriptor {
+        switch self {
+        case .useStreaming: .bool(true, .pane(.general)) { $0.useStreaming = try $1.settingBool() }
+        case .karaokeHighlight: .bool(true, .pane(.general)) { $0.karaokeHighlight = try $1.settingBool() }
+        case .generateCardMetadata: .bool(true, .pane(.general)) { $0.generatesCardMetadata = try $1.settingBool() }
+        case .showAITitles: .bool(true, .pane(.general)) { $0.showAITitles = try $1.settingBool() }
+        case .showAISummaries: .bool(true, .pane(.general)) { $0.showAISummaries = try $1.settingBool() }
+        case .customTitlePrompt: .string("", .pane(.general)) { $0.customTitlePrompt = try $1.settingString() }
+        case .customSummaryPrompt: .string("", .pane(.general)) { $0.customSummaryPrompt = try $1.settingString() }
+        case .openEntriesInNewWindow: .bool(false, .pane(.general)) { $0.openEntriesInNewWindow = try $1.settingBool() }
+        case .playSoundWhenFinished: .bool(false, .pane(.general)) { $0.playSoundWhenFinished = try $1.settingBool() }
+        case .notifyWhenFinished: .bool(true, .pane(.general)) { $0.notifyWhenFinished = try $1.settingBool() }
+        case .notifyWhenFinishedMinutes:
+            .int(5, .pane(.general)) { $0.notifyWhenFinishedMinutes = try $1.settingInt(oneOf: AppModel.notifyMinuteChoices) }
+        case .appVisibilityMode:
+            .string(AppVisibilityMode.dockAndMenuBar.rawValue, .pane(.general)) { $0.appVisibilityMode = try $1.settingChoice(AppVisibilityMode.self) }
+        case .duplicateImportPolicy:
+            .string(DuplicateImportPolicy.alwaysAsk.rawValue, .pane(.general)) { $0.duplicateImportPolicy = try $1.settingChoice(DuplicateImportPolicy.self) }
+
+        case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
+        case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }
+        case .serifTranscript: .bool(false, .pane(.customization)) { $0.serifTranscript = try $1.settingBool() }
+        case .appAccentColor: .string(ThemePreset.defaultPreset.rawValue, .pane(.customization)) { model, value in
+            let preset = try value.settingChoice(ThemePreset.self)
+            model.repaintThemeIfPaletteMoved { model.appAccentRaw = preset.rawValue }
+        }
+        case .themeIsCustom: .bool(false, .pane(.customization))
+        case .themeCustomPaletteJSON: .string("", .pane(.customization))
+
+        case .watchedFolders: .owner(.pane(.watchedFolders), survives: true)
+
+        case .meetingDetectorEnabled: .bool(AppVariant.current == .standard, .pane(.recordMeetings)) { model, value in
+            model.defaults.set(try value.settingBool(), for: .meetingDetectorEnabled)
+            if model.activeSideEffects.contains(.meetingDetector) { model.meetingDetector.reloadFromDefaults() }
+        }
+        case .meetingAutoRecord: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoRecord = try $1.settingBool() }
+        case .meetingAutoStop: .bool(false, .pane(.recordMeetings)) { $0.meetingAutoStop = try $1.settingBool() }
+        case .meetingCaptureAppOnly: .bool(false, .pane(.recordMeetings))
+        case .meetingRecordsMicrophone: .bool(true, .pane(.recordMeetings)) { $0.meetingRecordsMicrophone = try $1.settingBool() }
+        case .meetingLiveTranscript: .bool(true, .pane(.recordMeetings)) { $0.meetingLiveTranscript = try $1.settingBool() }
+
+        case .micHotkeyEnabled: .bool(false, .pane(.shortcuts))
+        case .micHotkeyKeyCode: .int(15, .pane(.shortcuts))
+        case .micHotkeyModifiers: .int(786721, .pane(.shortcuts))
+        case .captionsHotkeyEnabled: .bool(false, .pane(.shortcuts))
+        case .captionsHotkeyKeyCode: .int(37, .pane(.shortcuts))
+        case .captionsHotkeyModifiers: .int(786432, .pane(.shortcuts))
+        case .scratchpadHotkeyEnabled: .bool(false, .pane(.shortcuts))
+        case .scratchpadHotkeyKeyCode: .int(1, .pane(.shortcuts))
+        case .scratchpadHotkeyModifiers: .int(786432, .pane(.shortcuts))
+        case .dictationEnabled: .bool(false, .pane(.dictation)) { $0.dictationEnabled = try $1.settingBool() }
+        case .dictationModeRaw: .string(DictationMode.pushToTalk.rawValue, .pane(.dictation)) { $0.dictationModeRaw = try $1.settingChoice(DictationMode.self).rawValue }
+        case .dictationModel: .string("", .pane(.dictation)) { $0.dictationModelRaw = try $1.settingString() }
+        case .dictationKeyCode: .int(54, .pane(.dictation, also: .shortcuts)) { model, value in
+            let code = try value.settingInt()
+            guard (0...Int(UInt16.max)).contains(code) else {
+                throw AutomationError.invalidArgs(field: "value", reason: "must be a key code from 0 to \(UInt16.max)")
+            }
+            model.defaults.set(code, for: .dictationKeyCode)
+            model.dictationKeyCode = code
+        }
+        case .dictationKeyModifiers: .int(0, .pane(.dictation, also: .shortcuts))
+        case .dictationIndicatorStyleRaw:
+            .string(DictationIndicatorStyle.nearField.rawValue, .pane(.dictation)) { $0.dictationIndicatorStyleRaw = try $1.settingChoice(DictationIndicatorStyle.self).rawValue }
+        case .dictationCleanupPromptID: .string("", .pane(.dictation)) { $0.dictationCleanupPromptID = try $1.settingString() }
+        case .dictationPerAppOverridesJSON:
+            .string("{}", .pane(.dictation), survives: true) { $0.dictationPerAppOverridesJSON = try $1.settingString() }
+        case .dictationHudOpacity: .double(1, .pane(.dictation))
+        case .dictationStripSelfCorrections: .bool(false, .pane(.dictation))
+        case .dictationPasteDelayMs: .int(0, .pane(.dictation))
+        case .dictationMatchesKeyboardLanguage:
+            .bool(false, .pane(.dictation)) { $0.dictationMatchesKeyboardLanguage = try $1.settingBool() }
+        case .dictationSounds: .bool(false, .pane(.dictation)) { $0.dictationSounds = try $1.settingBool() }
+        case .dictationContextSelection: .bool(false, .pane(.dictation))
+        case .dictationContextClipboard: .bool(false, .pane(.dictation))
+        case .dictationContextScreen: .bool(false, .pane(.dictation))
+        case .dictationHistoryEnabled: .bool(true, .pane(.dictation)) { $0.dictationHistoryEnabled = try $1.settingBool() }
+        case .dictationHistoryRetentionRaw:
+            .string(DictationHistoryRetention.thirtyDays.rawValue, .pane(.dictation)) {
+                $0.dictationHistoryRetentionRaw = try $1.settingChoice(DictationHistoryRetention.self).rawValue
+            }
+        case .dictationHistoryKeepsAudio: .bool(true, .pane(.dictation)) { $0.dictationHistoryKeepsAudio = try $1.settingBool() }
+        case .libraryShortcuts: .owner(.pane(.shortcuts))
+        case .shortcutsInSidebar: .bool(true, .pane(.shortcuts))
+        case .shortcutsOnLibraryPage: .string(LibraryPageShortcuts.whenSidebarHidden.rawValue, .pane(.shortcuts))
+
+        case .inputDeviceUID: .string("", .pane(.microphone))
+        case .recordingMaxMinutes: .int(0, .pane(.microphone))
+        case .recordingCountInSeconds: .int(0, .pane(.microphone))
+        case .recordingStopAction:
+            .string(RecordingStopAction.transcribe.rawValue, .pane(.microphone)) { $0.recordingStopAction = try $1.settingChoice(RecordingStopAction.self) }
+        case .autoMuteWhileRecording: .bool(false, .pane(.microphone))
+        case .autoPauseMediaWhileRecording: .bool(false, .pane(.microphone))
+        case .showRecordingStatusItem: .bool(true, .pane(.microphone)) { $0.showRecordingStatusItem = try $1.settingBool() }
+        case .showRecordingPill: .bool(true, .pane(.microphone)) { $0.showRecordingPill = try $1.settingBool() }
+
+        case .liveCaptionsTranslateTarget: .string("", .pane(.liveCaptions)) { $0.liveCaptionsTranslateTarget = try $1.settingString() }
+        case .liveCaptionsSource: .string("microphone", .pane(.liveCaptions))
+        case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.liveTextModelRaw = try $1.settingString() }
+
+        case .snippets: .owner(.pane(.snippets), survives: true)
+        case .correctionRules: .owner(.pane(.corrections), survives: true)
+        case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
+        case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }
+
+        case .readAloudVoices: .owner(.pane(.readAloud)) { model, value in
+            let saved = try value.settingString()
+            model.defaults.set(saved, for: .readAloudVoices)
+            model.readAloudVoices = ReadAloudVoices.decodeSaved(saved)
+        }
+        case .readAloudRate: .double(1, .pane(.readAloud)) { model, value in
+            let rate = try value.settingDouble()
+            guard ReadAloudController.speeds.contains(rate) else {
+                let speeds = ReadAloudController.speeds.map { String(format: "%g", $0) }.joined(separator: ", ")
+                throw AutomationError.invalidArgs(field: "value", reason: "must be one of: \(speeds)")
+            }
+            model.readAloudRate = rate
+        }
+        case .showMostUsedPeople: .bool(true, .pane(.people)) { $0.showMostUsedPeople = try $1.settingBool() }
+
+        case .selectedModel: .owner(.pane(.transcriptionDefaults)) { model, value in
+            model.selectedModel = try value.settingString()
+            model.refreshModelList()
+        }
+        case .selectedLanguageRaw: .string("", .pane(.transcriptionDefaults)) { model, value in
+            let language = try value.settingString()
+            model.selectedLanguage = language.isEmpty ? nil : language
+        }
+        case .expectedSpeakersRaw: .int(0, .pane(.transcriptionDefaults))
+        case .pausePlayerOnAppHidden: .bool(false, .pane(.transcriptionDefaults))
+        case .initialPrompt: .string("", .pane(.transcriptionDefaults)) { $0.initialPrompt = try $1.settingString() }
+        case .wordTimestamps: .bool(false, .pane(.transcriptionDefaults)) { $0.wordTimestamps = try $1.settingBool() }
+        case .removeHesitations: .bool(false, .pane(.transcriptionDefaults)) { $0.removeHesitations = try $1.settingBool() }
+        case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.diarize = try $1.settingBool() }
+
+        case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))
+        case .findReplaceRules: .owner(.pane(.findReplace), survives: true)
+
+        case .exportPresets: .owner(.pane(.exportFormats), survives: true)
+        case .subtitleCaptionLength: .string(CaptionLength.none.rawValue, .pane(.exportFormats))
+        case .markdownTimestamps: .bool(false, .pane(.exportFormats))
+        case .txtExportTimestamps: .bool(false, .pane(.exportFormats))
+        case .htmlExportTheme: .string(HtmlExportTheme.light.rawValue, .pane(.exportFormats))
+
+        case .batchExportPresets: .owner(.pane(.batchExport))
+        case .batchExportFormats: .string("txt,srt", .pane(.batchExport))
+        case .batchExportToSourceFolder: .bool(true, .pane(.batchExport))
+        case .batchExportIncludeTimestamps: .bool(false, .pane(.batchExport))
+        case .batchExportFormatOptions: .string("{}", .pane(.batchExport))
+
+        case .autoExportRules: .owner(.pane(.autoExport), survives: true)
+        case .autoExportFolder: .owner(.pane(.autoExport), survives: true)
+        case .autoExportRecording: .bool(false, .pane(.autoExport)) { $0.autoExportRecording = try $1.settingBool() }
+        case .autoExportSummary: .bool(false, .pane(.autoExport)) { $0.autoExportSummary = try $1.settingBool() }
+        case .destinations: .owner(.pane(.sendTo), survives: true)
+
+        case .aiServices: .owner(.pane(.aiServices), survives: true)
+        case .languageModelSelection: .owner(.pane(.aiServices))
+        case .remoteAIAcknowledged: .bool(false, .pane(.aiServices)) { model, value in
+            guard model.mode == .test else {
+                throw AutomationError.precondition("remoteAIAcknowledged is only writable in --test-mode")
+            }
+            let acknowledged = try value.settingBool()
+            model.defaults.set(acknowledged, for: .remoteAIAcknowledged)
+            model.remoteAIAcknowledged = acknowledged
+        }
+        case .userPrivacyMode: .bool(false, .pane(.aiServices))
+
+        case .automationBridgeEnabled: .bool(Self.bridgeEnabledByDefault, .pane(.automation))
+        case .sparkleAutomatic: .bool(true, .pane(.updates))
+
+        case .burnFontSize: .string(BurnFontSize.medium.rawValue, .noPane)
+        case .burnTextColor: .string(BurnTextColor.white.rawValue, .noPane)
+        case .burnOutline: .bool(true, .noPane)
+        case .subtitleFPS: .double(30, .noPane)
+        case .skipSilences: .bool(false, .noPane)
+        case .playbackRate: .double(1, .noPane)
+        case .showSubtitleQC: .bool(false, .noPane)
+        case .hidesVideo: .bool(false, .noPane)
+        case .transcriptTextSizeStep:
+            .int(0, .noPane) { $0.transcriptTextSizeStep = try $1.settingInt(oneOf: Array(TranscriptTextStep.range)) }
+        case .transcriptDisplayMode:
+            .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
+        case .mainWindowAlwaysOnTop: .bool(false, .noPane)
+        case .pinnedModel: .string("", .noPane)
+        case .liveCaptionsFontSize: .double(22, .pane(.liveCaptions))
+        case .liveCaptionsOpacity: .double(1, .pane(.liveCaptions))
+        case .presenterFontSize: .double(96, .noPane)
+        case .introductionComplete: .bool(false, .noPane) { model, value in
+            model.defaults.set(try value.settingBool(), for: .introductionComplete)
+            model.introduction.reloadFromDefaults()
+        }
+        case .summaryOptions: .owner(.noPane)
+        case .autostartSummary: .bool(false, .noPane) { $0.autostartSummary = try $1.settingBool() }
+        case .libraryGroupsByDate: .bool(true, .noPane) { $0.libraryGroupsByDate = try $1.settingBool() }
+        case .librarySortOrder:
+            .string(LibrarySortOrder.newest.rawValue, .noPane) { $0.librarySortOrder = try $1.settingChoice(LibrarySortOrder.self) }
+        case .lastRecordSource: .string(AppModel.RecordSource.microphone.rawValue, .noPane)
+        case .queueSaveToFolder: .string("", .noPane)
+        case .shortcutsSidebarCollapsed: .owner(.noPane)
+
+        case .recordingPillOrigin: .owner(.dragSpot(resetBy: nil))
+        case .liveTranscriptPanelClosed: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptPanelClosed) }
+        case .liveTranscriptKeepOnTop: .bool(true, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptKeepOnTop) }
+        case .dictationHUDSpots: .owner(.dragSpot(resetBy: .dictation))
+
+        case .inspectorDetailsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorDetailsExpanded) }
+        case .inspectorInsightsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorInsightsExpanded) }
+        case .lastFindQuery: .string("", .notBackedUp)
+        case .recentFiles: .string("[]", .notBackedUp)
+        }
+    }
+
+    private static var bridgeEnabledByDefault: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+}
+
+extension SettingKey {
+    var defaultBool: Bool {
+        guard case .bool(let value) = descriptor.kind else { preconditionFailure("\(rawValue) has no Bool default") }
+        return value
+    }
+
+    var defaultInt: Int {
+        guard case .int(let value) = descriptor.kind else { preconditionFailure("\(rawValue) has no Int default") }
+        return value
+    }
+
+    var defaultDouble: Double {
+        guard case .double(let value) = descriptor.kind else { preconditionFailure("\(rawValue) has no Double default") }
+        return value
+    }
+
+    var defaultString: String {
+        guard case .string(let value) = descriptor.kind else { preconditionFailure("\(rawValue) has no String default") }
+        return value
+    }
+}
+
+extension SettingKey {
+    /// Each pane's keys, in table order.
+    static let keysByPane: [SettingsPaneScope: [String]] = {
+        var byPane: [SettingsPaneScope: [String]] = [:]
+        for key in allCases {
+            guard case .pane(let pane, let also) = key.descriptor.home else { continue }
+            byPane[pane, default: []].append(key.rawValue)
+            if let also { byPane[also, default: []].append(key.rawValue) }
+        }
+        return byPane
+    }()
+
+    static let noPaneKeys: [String] = allCases.filter {
+        if case .noPane = $0.descriptor.home { true } else { false }
+    }.map(\.rawValue)
+
+    static let dragSpotKeys: [String] = allCases.filter {
+        if case .dragSpot = $0.descriptor.home { true } else { false }
+    }.map(\.rawValue)
+
+    /// The keys a backup holds, sorted.
+    static let backedUpKeys: [String] = allCases.filter {
+        switch $0.descriptor.home {
+        case .pane, .noPane: !thisMacOnly.contains($0)
+        case .dragSpot, .notBackedUp: false
+        }
+    }.map(\.rawValue).sorted()
+
+    /// Settings that name this Mac's hardware: a backup restored on another Mac would point at a device it doesn't have.
+    static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID]
+
+    /// The keys a pane's Reset leaves alone: the lists people make.
+    static let paneResetSurvivors: Set<String> = Set(allCases.filter(\.descriptor.survivesPaneReset).map(\.rawValue))
+
+    /// The keys the bridge can write.
+    static let bridgeWritableKeys: Set<String> = Set(allCases.filter { $0.descriptor.bridge != nil }.map(\.rawValue))
+
+    static func dragSpots(resetBy pane: SettingsPaneScope) -> [String] {
+        allCases.filter {
+            if case .dragSpot(let resetter) = $0.descriptor.home { resetter == pane } else { false }
+        }.map(\.rawValue)
+    }
+}
+
+extension UserDefaults {
+    func bool(_ key: SettingKey) -> Bool {
+        object(forKey: key.rawValue) == nil ? key.defaultBool : bool(forKey: key.rawValue)
+    }
+
+    func int(_ key: SettingKey) -> Int {
+        object(forKey: key.rawValue) == nil ? key.defaultInt : integer(forKey: key.rawValue)
+    }
+
+    func double(_ key: SettingKey) -> Double {
+        object(forKey: key.rawValue) == nil ? key.defaultDouble : double(forKey: key.rawValue)
+    }
+
+    func string(_ key: SettingKey) -> String {
+        string(forKey: key.rawValue) ?? key.defaultString
+    }
+
+    func set(_ value: Bool, for key: SettingKey) {
+        set(value, forKey: key.rawValue)
+    }
+
+    func set(_ value: Int, for key: SettingKey) {
+        set(value, forKey: key.rawValue)
+    }
+
+    func set(_ value: Double, for key: SettingKey) {
+        set(value, forKey: key.rawValue)
+    }
+
+    func set(_ value: Any?, for key: SettingKey) {
+        set(value, forKey: key.rawValue)
+    }
+
+    func removeObject(for key: SettingKey) {
+        removeObject(forKey: key.rawValue)
+    }
+}

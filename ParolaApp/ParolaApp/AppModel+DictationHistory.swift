@@ -1,0 +1,287 @@
+import AppKit
+import Foundation
+import ParolaCore
+import ParolaDictation
+
+enum DictationsPage: Equatable, Sendable {
+    case history, saved
+}
+
+extension AppModel {
+    var dictationHistoryAllowed: Bool {
+        features.isEnabled(.dictation) && !managedConfiguration.disableDictationHistory
+    }
+
+    var dictationHistoryIsOn: Bool { dictationHistoryAllowed && dictationHistoryEnabled }
+
+    var dictationHistoryRetention: DictationHistoryRetention {
+        get { DictationHistoryRetention(rawValue: dictationHistoryRetentionRaw) ?? .thirtyDays }
+        set { dictationHistoryRetentionRaw = newValue.rawValue }
+    }
+
+    /// The Dictations page is showing its History part.
+    var showsDictationHistory: Bool {
+        isBrowsingLibrary && libraryFilter == .dictation && dictationHistoryAllowed && dictationsPage == .history
+    }
+
+    var searchMenuTitle: String? {
+        showsDictationHistory ? String(localized: "Search Dictations") : route.searchTitle()
+    }
+
+    var dictationHistoryKeepsAudioNow: Bool { dictationHistoryIsOn && dictationHistoryKeepsAudio }
+
+    /// Where the history lives: next to a named library, else in Application Support. A model with neither keeps it in memory only.
+    nonisolated static func dictationHistoryStore(for bootstrap: AppBootstrap) -> DictationHistoryStore? {
+        let folder: URL
+        if let library = bootstrap.library {
+            folder = library.appendingPathComponent("Dictation History", isDirectory: true)
+        } else if bootstrap.mode == .normal, !bootstrap.sideEffects.isEmpty {
+            folder = AppVariant.current.applicationSupport.appending(path: "Dictation History", directoryHint: .isDirectory)
+        } else {
+            return nil
+        }
+        return DictationHistoryStore(folder: folder)
+    }
+
+    func applyDictationHistoryEnabledChange() {
+        if dictationHistoryEnabled {
+            dictationsPage = .history
+        } else {
+            dictationHistory.clear()
+            dictationsPage = .saved
+        }
+    }
+
+    func applyDictationHistoryRetentionChange() {
+        dictationHistory.retention = dictationHistoryRetention
+        dictationHistory.sweep()
+    }
+
+    func applyDictationHistoryAudioChange() {
+        if !dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
+    }
+
+    /// Run once after settings are read in bulk, at launch and after an import or a reset. The deleting and sweeping belong to launches that own the history.
+    func applyDictationHistoryAfterReload(launching: Bool = false) {
+        dictationHistory.retention = dictationHistoryRetention
+        if launching, dictationHistoryIsOn { dictationHistory.load() }
+        guard activeSideEffects.contains(.dictationHistorySweep) else { return }
+        guard dictationHistoryIsOn else {
+            dictationHistory.clear()
+            dictationsPage = .saved
+            return
+        }
+        if !dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
+        dictationHistory.sweep()
+    }
+
+    func startDictationHistoryDayWatcher() {
+        dictationHistoryDayTask?.cancel()
+        dictationHistoryDayTask = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                self?.dictationHistory.sweep()
+            }
+        }
+    }
+
+    @discardableResult
+    func recordDictationTake(_ report: DictationTakeReport) -> UUID? {
+        guard dictationHistoryIsOn else {
+            if let audio = report.details.audioURL { DictationHistoryStore.deleteScratch(audio) }
+            return nil
+        }
+        return dictationHistory.took(report)
+    }
+
+    // MARK: - Actions
+
+    private var dictationPasteboard: NSPasteboard {
+        mode == .test ? NSPasteboard(name: NSPasteboard.Name("app.parola.test.dictationHistory")) : .general
+    }
+
+    @discardableResult
+    func copyDictations(_ ids: [UUID], original: Bool = false) -> String? {
+        let texts = ids.compactMap { dictationHistory.record(id: $0) }
+            .map { original && $0.textDiffers ? $0.rawText : $0.finalText }
+            .filter { !$0.isEmpty }
+        guard !texts.isEmpty else { return nil }
+        let text = texts.joined(separator: "\n\n")
+        copyDictationText(text)
+        return text
+    }
+
+    func copyDictationText(_ text: String) {
+        let pasteboard = dictationPasteboard
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        announce(String(localized: "Copied"), priority: .low)
+    }
+
+    func deleteDictations(_ ids: Set<UUID>) {
+        let gone = dictationHistory.delete(ids)
+        guard !gone.isEmpty else { return }
+        registerDeleteUndo(gone)
+    }
+
+    private func registerDeleteUndo(_ gone: [DictationRecord]) {
+        let name = gone.count == 1 ? String(localized: "Delete Dictation") : String(localized: "Delete Dictations")
+        registerUndoStep(actionName: name) { model in
+            model.dictationHistory.restore(gone)
+            model.registerRestoreUndo(gone)
+        }
+    }
+
+    private func registerRestoreUndo(_ restored: [DictationRecord]) {
+        let name = restored.count == 1 ? String(localized: "Delete Dictation") : String(localized: "Delete Dictations")
+        registerUndoStep(actionName: name) { model in
+            model.dictationHistory.delete(Set(restored.map(\.id)))
+            model.registerDeleteUndo(restored)
+        }
+    }
+
+    func clearDictationHistory() {
+        dictationHistory.clear()
+    }
+
+    func openDictationHistory(selecting id: UUID? = nil) {
+        guard dictationHistoryAllowed, dictationHistoryEnabled else { return }
+        dictationsPage = .history
+        dictationHistorySelection = id.map { [$0] } ?? []
+        browseCategory(.dictation)
+    }
+
+    /// The app the text can go back into: running, known, and not Parola itself.
+    func insertAgainTarget(for record: DictationRecord) -> NSRunningApplication? {
+        guard let bundleID = record.bundleID, bundleID != Bundle.main.bundleIdentifier else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first { !$0.isTerminated }
+    }
+
+    func canInsertAgain(_ record: DictationRecord) -> Bool {
+        record.hasText && (mode == .test ? record.bundleID != nil : insertAgainTarget(for: record) != nil)
+    }
+
+    @discardableResult
+    func insertDictationAgain(_ id: UUID) async -> Bool {
+        guard let record = dictationHistory.record(id: id), record.hasText else { return false }
+        if mode == .test {
+            guard record.bundleID != nil else { return false }
+            await CapturingTextInserter().insert(record.finalText)
+            dictationHistory.change(id) { $0.outcome = .inserted }
+            return true
+        }
+        guard let app = insertAgainTarget(for: record) else { return false }
+        _ = await AppActivationWaiter().bringForward(app, timeout: .milliseconds(1_500))
+        try? await Task.sleep(for: .milliseconds(max(150, dictationPasteDelayMs)))
+        do {
+            try await insertDictationText(record.finalText, into: app, url: record.host.flatMap { URL(string: "https://\($0)") })
+            dictationHistory.change(id) { $0.outcome = .inserted }
+            return true
+        } catch {
+            nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
+            return false
+        }
+    }
+
+    private func insertDictationText(_ text: String, into app: NSRunningApplication, url: URL?) async throws {
+        let workflow = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: app.bundleIdentifier, url: url)
+        let base: any TextInserter = (workflow.insertion ?? .paste) == .keystroke
+            ? KeystrokeTextInserter()
+            : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: app.bundleIdentifier))
+        let target = DictationTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier, appName: app.localizedName, url: url)
+        try await TargetedTextInserter(base: base, target: target).insert(text)
+    }
+
+    /// The menu's ⌥ item: the text goes to whatever app is in front, at its cursor.
+    func insertDictationIntoFrontmostApp(_ id: UUID) async {
+        guard let record = dictationHistory.record(id: id), record.hasText else { return }
+        if mode == .test {
+            await CapturingTextInserter().insert(record.finalText)
+            return
+        }
+        guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+        do {
+            try await insertDictationText(record.finalText, into: app, url: nil)
+        } catch {
+            nonFatalWarning = String(localized: "Couldn't insert it. The text is on the clipboard.")
+        }
+    }
+
+    @discardableResult
+    func saveDictationToLibrary(_ id: UUID) async -> String? {
+        guard let record = dictationHistory.record(id: id), record.libraryEntryID == nil, record.hasText else {
+            return dictationHistory.record(id: id)?.libraryEntryID
+        }
+        let audio = dictationHistory.hasAudio(record) ? await dictationHistory.audioURL(for: record) : nil
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: record.duration, text: record.finalText)],
+            language: record.language ?? "auto", modelName: record.model ?? "", durationSeconds: record.duration
+        )
+        do {
+            let entry = try await library.add(
+                transcript: transcript, audioSource: audio, category: .dictation, title: record.headline, source: .microphone,
+                consumesAudio: false, sourceAppBundleID: record.bundleID
+            )
+            dictationHistory.change(id) { $0.libraryEntryID = entry.id }
+            refreshLibrary()
+            announce(String(localized: "Saved to Dictations"), priority: .medium)
+            return entry.id
+        } catch {
+            ParolaLog.error(.library, "a dictation could not be saved to the library", [.error: .error(error)])
+            nonFatalWarning = String(localized: "Couldn't save the dictation to the library.")
+            return nil
+        }
+    }
+
+    func showDictationInLibrary(_ record: DictationRecord) {
+        guard let entryID = record.libraryEntryID else { return }
+        openEntryFromLibrary(entryID, inNewWindow: false)
+    }
+
+    func transcribeDictationAgain(_ id: UUID) async -> Bool {
+        guard let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
+              let audio = await dictationHistory.audioURL(for: record) else { return false }
+        dictationHistory.setTranscribing(id, true)
+        defer { dictationHistory.setTranscribing(id, false) }
+        let language = record.language ?? dictationBaseLanguage()
+        let choice = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language)
+        let options = TranscriptionOptions(
+            model: choice.model, language: language, task: .transcribe, initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt
+        )
+        let before = record
+        do {
+            let transcript = try await dictationController.fallbackSession.transcribe(
+                source: FileAudioSource(url: audio), options: options, downloadProgress: nil
+            )
+            modelResidency.retryPendingUnloads()
+            let raw = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = record.host.flatMap { URL(string: "https://\($0)") }
+            let target = DictationTarget(processID: 0, bundleID: record.bundleID, appName: record.appName, url: url)
+            let processor = Self.dictationProcessor(for: target, pieces: dictationProcessorPieces(withContext: false))
+            let final = await processor.process(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+            dictationHistory.change(id) {
+                $0.rawText = raw
+                $0.finalText = final
+                $0.model = transcript.modelName.isEmpty ? choice.model : transcript.modelName
+            }
+            registerTranscribeAgainUndo(before)
+            return true
+        } catch {
+            modelResidency.retryPendingUnloads()
+            ParolaLog.error(.dictation, "a dictation could not be transcribed again", [.error: .error(error)])
+            nonFatalWarning = String(localized: "Couldn't transcribe it again. \(FailureText.presented(error).localizedDescription)")
+            return false
+        }
+    }
+
+    private func registerTranscribeAgainUndo(_ previous: DictationRecord) {
+        registerUndoStep(actionName: String(localized: "Transcribe Again")) { model in
+            guard let current = model.dictationHistory.record(id: previous.id) else { return }
+            model.dictationHistory.change(previous.id) {
+                $0.rawText = previous.rawText
+                $0.finalText = previous.finalText
+                $0.model = previous.model
+            }
+            model.registerTranscribeAgainUndo(current)
+        }
+    }
+}

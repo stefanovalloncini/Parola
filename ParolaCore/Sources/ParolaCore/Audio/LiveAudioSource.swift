@@ -1,0 +1,82 @@
+import Foundation
+
+/// Audio source that captures live input (microphone or system audio) into a
+/// temporary file. Distinct from ``AudioSource`` in that it can be started
+/// independently of ``prepare()`` and keeps a ``LevelMeter`` current while recording.
+///
+/// Adopted by ``MicAudioSource``, ``SystemAudioSource``, and the test-mode
+/// ``FixtureAudioSource``. The agent platform's mock audio command swaps real
+/// sources for fixtures via ``MockAudioSourceRegistry``.
+public protocol LiveAudioSource: AudioSource {
+    func start() async throws
+    /// Written by the capture as buffers arrive; a meter reads it when it draws.
+    var levelMeter: LevelMeter { get }
+    /// The file this source is capturing into, once known — lets the app checkpoint
+    /// an in-flight take for crash recovery. `nil` for sources that don't record to disk.
+    func inFlightURL() async -> URL?
+    /// Pausing stops new audio landing in the file without ending the capture; a paused
+    /// stretch is absent when it resumes.
+    func setPaused(_ paused: Bool) async
+    /// Calls `handler` once if the capture ends by itself, before anyone stops it; what it wrote stays in the file.
+    /// A source that can't tell never calls it.
+    func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async
+    /// Brings a capture the system stopped, as a sleep does, back up in place; the file and the meter stay. A source that doesn't run on the audio engine does nothing.
+    func restartCapture() async throws
+    /// Calls `handler` each time the capture brought itself back on another input or after a stall, once audio flows again.
+    /// A source that can't tell never calls it.
+    func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
+    /// Hands `tee` a copy of each chunk after it is written to the file. Never while paused, never after a write failed,
+    /// and never for a chunk whose write threw. Works before or after `start()`; nil removes it.
+    func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async
+}
+
+public extension LiveAudioSource {
+    func inFlightURL() async -> URL? { nil }
+    var levelMeter: LevelMeter { LevelMeter() }
+    func setPaused(_ paused: Bool) async {}
+    func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {}
+    func restartCapture() async throws {}
+    func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
+    func setTee(_ tee: (@Sendable ([Float]) -> Void)?) async {}
+}
+
+public enum LiveAudioSourceFactory {
+    public static func makeMicrophone(
+        deviceUID: String? = nil,
+        clock: any Clock<Duration> = ContinuousClock(),
+        filePrefix: String = "parola-mic",
+        captureMute: CaptureMute? = nil
+    ) async -> any LiveAudioSource {
+        if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .mic) {
+            return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
+        }
+        return MicAudioSource(deviceUID: deviceUID, filePrefix: filePrefix, captureMute: captureMute)
+    }
+
+    #if os(macOS)
+    @available(macOS 13.0, *)
+    public static func makeSystem(
+        targetBundleIDs: Set<String> = [],
+        clock: any Clock<Duration> = ContinuousClock()
+    ) async -> any LiveAudioSource {
+        if let fixtureURL = await MockAudioSourceRegistry.shared.resolve(for: .system) {
+            return FixtureAudioSource.make(fixtureURL: fixtureURL, clock: clock)
+        }
+        return makeSystem(targetBundleIDs: targetBundleIDs) { targets in
+            guard #available(macOS 14.2, *) else { return [] }
+            return ProcessTapAudioSource.audioProcessObjects(matching: targets)
+        }
+    }
+
+    /// Named apps always get a tap, one that waits for their first audio process when they have none yet; only no apps records the whole Mac.
+    @available(macOS 13.0, *)
+    static func makeSystem(
+        targetBundleIDs: Set<String>, processObjects: (Set<String>) -> [UInt32]
+    ) -> any LiveAudioSource {
+        if #available(macOS 14.2, *), !targetBundleIDs.isEmpty {
+            return ProcessTapAudioSource(processObjects: processObjects(targetBundleIDs))
+        }
+        return SystemAudioSource()
+    }
+    #endif
+}

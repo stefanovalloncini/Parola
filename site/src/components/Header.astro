@@ -1,0 +1,231 @@
+---
+import { links } from "../data/links";
+import { localeOf, pathFor, switchPath, translator } from "../i18n";
+import NibWave from "./NibWave.astro";
+import WaveGlyph from "./WaveGlyph.astro";
+
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
+const home = pathFor(locale, "/");
+const onHome = Astro.url.pathname === home;
+const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
+const other = locale === "it" ? "en" : "it";
+---
+
+<header class="site-header" data-header>
+  <div class="container header-inner">
+    <a class="brand" href={home} aria-label={t({ en: "Parola home", it: "Home di Parola" })}>
+      <NibWave kind="mark" class="mark" />
+      <span>Parola</span>
+    </a>
+    <nav class="nav" aria-label={t({ en: "Sections", it: "Sezioni" })}>
+      <a href={anchor("features")}>{t({ en: "Features", it: "Funzioni" })}</a>
+      <a href={anchor("privacy")}>Privacy</a>
+      <a href={anchor("faq")}>{t({ en: "FAQ", it: "Domande" })}</a>
+    </nav>
+    <div class="actions">
+      <a class="lang" href={switchPath(other, Astro.url.pathname)} hreflang={other} lang={other}>
+        <span class="long">{other === "it" ? "Italiano" : "English"}</span>
+        <span class="short">{other === "it" ? "IT" : "EN"}</span>
+      </a>
+      <a class="github" href={links.repository}>
+        GitHub
+      </a>
+      <a class="download" href={anchor("download")}>
+        <span>{t({ en: "Download", it: "Scarica" })}</span>
+        <WaveGlyph />
+      </a>
+    </div>
+  </div>
+</header>
+
+<script>
+  const header = document.querySelector<HTMLElement>("[data-header]");
+  if (header) {
+    const onScroll = () => header.toggleAttribute("data-scrolled", window.scrollY > 4);
+    requestAnimationFrame(onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const bands = document.querySelectorAll<HTMLElement>("[data-band]:not([data-hero])");
+    const underHeader = new Set<HTMLElement>();
+    let observer: IntersectionObserver | undefined;
+    const paint = () => {
+      const band = [...underHeader][0];
+      header.toggleAttribute("data-over-dark", Boolean(band));
+      if (band) header.style.setProperty("--over", getComputedStyle(band).backgroundColor);
+    };
+    const watch = () => {
+      observer?.disconnect();
+      underHeader.clear();
+      const line = Math.round(header.offsetHeight / 2);
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const band = entry.target as HTMLElement;
+            if (entry.isIntersecting) underHeader.add(band);
+            else underHeader.delete(band);
+          }
+          paint();
+        },
+        { rootMargin: `-${line}px 0px -${Math.max(window.innerHeight - line - 1, 0)}px 0px` },
+      );
+      bands.forEach((band) => observer?.observe(band));
+    };
+    requestAnimationFrame(watch);
+    window.addEventListener("resize", watch);
+  }
+</script>
+
+<style>
+  .site-header {
+    --h-ink: var(--cream);
+    --h-soft: var(--field-soft);
+    --focus: var(--gold);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: var(--header-height);
+    background: var(--field);
+    color: var(--h-ink);
+    transition:
+      background-color 0.3s var(--ease-out),
+      box-shadow 0.3s var(--ease-out),
+      color 0.3s var(--ease-out);
+  }
+
+  .site-header[data-scrolled] {
+    --h-ink: var(--ink);
+    --h-soft: var(--ink-body);
+    --focus: var(--field);
+    background: rgb(255 255 255 / 0.88);
+    box-shadow: 0 0.5px 0 var(--hairline);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .site-header[data-scrolled][data-over-dark] {
+    --h-ink: var(--cream);
+    --h-soft: var(--cream);
+    --focus: var(--gold);
+    background: var(--over);
+    box-shadow: 0 0.5px 0 rgb(252 242 230 / 0.12);
+  }
+
+  .header-inner {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    justify-self: start;
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--h-ink);
+  }
+
+  .brand :global(.mark) {
+    height: 30px;
+    width: auto;
+  }
+
+  .nav {
+    display: flex;
+    gap: 32px;
+  }
+
+  .nav a,
+  .github,
+  .lang {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--h-soft);
+    transition: color 0.2s;
+  }
+
+  .nav a:hover,
+  .github:hover,
+  .lang:hover {
+    color: var(--h-ink);
+  }
+
+  .actions {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+  }
+
+  .download {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 16px 0 18px;
+    border-radius: 999px;
+    background: var(--cream);
+    color: #22362a;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    transition:
+      transform 0.2s var(--ease-out),
+      background-color 0.3s var(--ease-out),
+      color 0.3s var(--ease-out);
+  }
+
+  .download :global(.wave-glyph) {
+    color: var(--field);
+  }
+
+  .site-header[data-scrolled]:not([data-over-dark]) .download {
+    background: var(--field);
+    color: var(--cream);
+  }
+
+  .site-header[data-scrolled]:not([data-over-dark]) .download :global(.wave-glyph) {
+    color: var(--gold);
+  }
+
+  .download:hover {
+    transform: translateY(-1px);
+  }
+
+  .short {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    .nav,
+    .github,
+    .long {
+      display: none;
+    }
+
+    .short {
+      display: inline;
+    }
+
+    .header-inner {
+      grid-template-columns: 1fr auto;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .download {
+      height: 44px;
+    }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .site-header[data-scrolled] {
+      background: rgb(14 21 17 / 0.8);
+    }
+  }
+</style>

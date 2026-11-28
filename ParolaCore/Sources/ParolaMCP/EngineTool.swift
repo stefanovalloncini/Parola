@@ -1,0 +1,116 @@
+import Foundation
+
+/// MCP tools served directly by the engine — no running app required. Exhaustively switched in `MCPServer.invoke` so registration and handling stay in sync.
+public enum EngineTool: String, CaseIterable, Sendable {
+    case transcribe       = "parola_transcribe"
+    case listModels       = "parola_list_models"
+    case listEngines      = "parola_list_engines"
+    case searchLibrary    = "parola_search_library"
+    case listRecent       = "parola_list_recent"
+    case libraryStats     = "parola_library_stats"
+    case summarize        = "parola_summarize"
+    case openApp          = "parola_open_app"
+
+    var readsLibrary: Bool {
+        switch self {
+        case .transcribe, .searchLibrary, .listRecent, .libraryStats: true
+        case .listModels, .listEngines, .summarize, .openApp: false
+        }
+    }
+
+    public var mcpTool: MCPTool {
+        switch self {
+        case .transcribe:
+            return MCPTool(
+                name: rawValue,
+                description: "Transcribe an audio or video file using Parola's on-device engine. Returns the transcript, or a short report and a preview when output_path is set.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "path": ["type": "string", "description": "Absolute path to the audio or video file."],
+                        "model": ["type": "string", "description": "Model variant id (see parola_list_models). Defaults to the recommended model."],
+                        "language": ["type": "string", "description": "Two-letter language code (en, it, ...). Omit to auto-detect."],
+                        "format": ["type": "string", "description": "Output format: txt, md, srt, vtt, json", "enum": TranscribeFormat.allCases.map(\.rawValue)],
+                        "translate": ["type": "boolean", "default": false, "description": "Translate the speech to English instead of transcribing what was said. Only engines whose parola_list_engines row reads translate=true accept it."],
+                        "initial_prompt": ["type": "string", "description": "Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short."],
+                        "output_path": ["type": "string", "description": "Absolute path to write the transcript to, in the chosen format. Missing parent directories are created, and an existing file at that path is overwritten. The result then carries a short report and a preview instead of the whole transcript."],
+                        "save": ["type": "boolean", "default": false, "description": "Also store the transcript in Parola's library, where parola_search_library and parola_list_recent can find it. The entry keeps a copy of the source file, so a large recording is duplicated on disk."],
+                        "folder": ["type": "string", "description": "With save, the existing library folder to file the entry in, as a path such as Clients/Acme. Folders are made in the Parola app; an unknown path is an error that lists them."],
+                        "skip_duplicates": ["type": "boolean", "default": false, "description": "Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default: the run proceeds and the result carries a note."],
+                    ],
+                    "required": ["path"],
+                ] as [String: Any])
+            )
+        case .listModels:
+            return MCPTool(
+                name: rawValue,
+                description: "List Parola's model catalog grouped by category, with installation state.",
+                inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
+            )
+        case .listEngines:
+            return MCPTool(
+                name: rawValue,
+                description: "List registered transcription engines and their capabilities.",
+                inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
+            )
+        case .searchLibrary:
+            return MCPTool(
+                name: rawValue,
+                description: "Full-text search over Parola's transcript library. Matches titles, transcript text, summaries, notes and speaker names, and returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the entry's folder when it is filed in one. Every word must appear, in the title or the transcript, ignoring case and accents; when no recording holds them all, the ones holding some come back marked. Double quotes around words, as in \"weekly sync\", match only that phrase. Tokens narrow the search: in:titles or in:transcripts, person:Anna (or person:\"Anna Moretti\"), folder:Clients, label:Work, lang:it, after:2026-10-01 and before:2026-10-31 (or after:7d, 2w, 3m, 1y). A token with a value Parola can't read counts as plain text.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "query": ["type": "string", "description": "Words, quoted phrases and tokens, such as: budget \"weekly sync\" person:Anna after:30d"],
+                        "limit": ["type": "integer", "default": 10],
+                        "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
+                    ],
+                    "required": ["query"],
+                ] as [String: Any])
+            )
+        case .listRecent:
+            return MCPTool(
+                name: rawValue,
+                description: "List recent transcripts in Parola's library, each with its folder when it is filed in one.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "limit": ["type": "integer", "default": 10],
+                        "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
+                    ],
+                ] as [String: Any])
+            )
+        case .libraryStats:
+            return MCPTool(
+                name: rawValue,
+                description: "Report what Parola's library holds: how many transcripts, how much audio, how long transcribing took, and the speed each model ran at. Entries in Recently Deleted are left out.",
+                inputSchema: AnyEncodable(["type": "object", "properties": [String: Any]()] as [String: Any])
+            )
+        case .summarize:
+            return MCPTool(
+                name: rawValue,
+                description: "Transcribe an audio file and summarise it with the on-device LLM: a short summary, then its chapters with their start times. Long recordings are summarised part by part.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "path": ["type": "string"],
+                        "model": ["type": "string", "description": "Model variant id (see parola_list_models). Defaults to the recommended model."],
+                        "language": ["type": "string", "description": "Two-letter language code (en, it, ...). Omit to auto-detect."],
+                    ],
+                    "required": ["path"],
+                ] as [String: Any])
+            )
+        case .openApp:
+            return MCPTool(
+                name: rawValue,
+                description: "Launch Parola.app if it isn't running and wait until the app bridge is reachable. Call this first when the parola_* app tools report the bridge is down.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "timeoutMs": ["type": "integer", "description": "Max ms to wait for the bridge after launch. Defaults to 10000."],
+                        "bundleID": ["type": "string", "description": "Override the bundle id. Defaults to app.parola.ParolaApp."],
+                    ],
+                ] as [String: Any])
+            )
+        }
+    }
+}

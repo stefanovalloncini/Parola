@@ -1,0 +1,157 @@
+---
+import type { GlyphName } from "../../data/icons";
+import { translator } from "../../i18n";
+import FeatureCard from "../cards/FeatureCard.astro";
+import LanguagesScene from "../cards/LanguagesScene.astro";
+import IconTile from "../IconTile.astro";
+import Lines from "../Lines.astro";
+
+const t = translator(Astro.currentLocale);
+
+const engines: { glyph: GlyphName; title: string; chip: string; text: string }[] = t({
+  en: [
+    {
+      glyph: "waveform",
+      title: "Apple Speech",
+      chip: "Ready now",
+      text: "Built into macOS, so there’s nothing to download.",
+    },
+    {
+      glyph: "globe-simple",
+      title: "Whisper",
+      chip: "1.6 GB, once",
+      text: "OpenAI’s speech model, compiled for Apple Silicon. Large v3 Turbo is the best balance for most people.",
+    },
+    {
+      glyph: "lightning",
+      title: "Parakeet",
+      chip: "Fastest",
+      text: "NVIDIA’s model, running through FluidAudio. It covers 25 European languages.",
+    },
+  ],
+  it: [
+    {
+      glyph: "waveform",
+      title: "Apple Speech",
+      chip: "Pronto subito",
+      text: "Integrato in macOS, quindi non c’è niente da scaricare.",
+    },
+    {
+      glyph: "globe-simple",
+      title: "Whisper",
+      chip: "1,6 GB, una volta",
+      text: "Il modello vocale di OpenAI, compilato per Apple Silicon. Large v3 Turbo è il compromesso migliore per quasi tutti.",
+    },
+    {
+      glyph: "lightning",
+      title: "Parakeet",
+      chip: "Il più veloce",
+      text: "Il modello di NVIDIA, eseguito tramite FluidAudio. Copre 25 lingue europee.",
+    },
+  ],
+});
+
+const copy = t({
+  en: {
+    title: ["Three engines.", "Pick the one that fits."],
+    lead: "Apple Speech works the moment you open Parola. Whisper and Parakeet download once, then run offline.",
+    languages: {
+      title: "Your language",
+      text: "Pick one of 13 languages or let Parola detect it. Parakeet v3 covers 25 European languages.",
+    },
+  },
+  it: {
+    title: ["Tre motori.", "Scegli quello che fa per te."],
+    lead: "Apple Speech funziona appena apri Parola. Whisper e Parakeet si scaricano una volta sola, poi funzionano offline.",
+    languages: {
+      title: "La tua lingua",
+      text: "Scegli una delle 13 lingue o lascia che Parola la riconosca. Parakeet v3 copre 25 lingue europee.",
+    },
+  },
+});
+---
+
+<section class="engines section" aria-labelledby="engines-title">
+  <div class="container">
+    <div class="head">
+      <h2 id="engines-title" class="t-section minor" data-words>
+        <Lines lines={copy.title} />
+      </h2>
+      <p class="t-lead">{copy.lead}</p>
+    </div>
+    <ul class="engine-list">
+      {engines.map((engine) => (
+        <li>
+          <span class="chip">{engine.chip}</span>
+          <h3 class="t-row">
+            <IconTile glyph={engine.glyph} size="36px" />
+            {engine.title}
+          </h3>
+          <p>{engine.text}</p>
+        </li>
+      ))}
+    </ul>
+    <div class="languages">
+      <FeatureCard title={copy.languages.title} text={copy.languages.text} wide>
+        <LanguagesScene />
+      </FeatureCard>
+    </div>
+  </div>
+</section>
+
+<style>
+  .head {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: 16px 32px;
+  }
+
+  .head .t-lead {
+    max-width: 30em;
+  }
+
+  .engine-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 40px;
+  }
+
+  .engine-list li {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 28px;
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+
+  .engine-list h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .chip {
+    justify-self: start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--paper);
+    color: var(--sage-deep);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .languages {
+    display: grid;
+    margin-top: clamp(64px, 8vw, 104px);
+  }
+
+  @media (max-width: 820px) {
+    .head,
+    .engine-list {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

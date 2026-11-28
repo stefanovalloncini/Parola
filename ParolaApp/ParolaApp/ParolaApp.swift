@@ -1,0 +1,314 @@
+import SwiftUI
+import AppKit
+import AppIntents
+import ParolaCore
+
+@MainActor
+private func applyAppAppearance(_ theme: String) {
+    let appearance: NSAppearance? = switch theme {
+    case "light": NSAppearance(named: .aqua)
+    case "dark":  NSAppearance(named: .darkAqua)
+    default:      nil
+    }
+    NSApp.appearance = appearance
+}
+
+func parolaLinkHost(_ url: URL) -> String {
+    (url.host ?? url.path.split(separator: "/").first.map(String.init) ?? "").lowercased()
+}
+
+@MainActor
+func handleParolaOpen(_ url: URL, model: AppModel) {
+    model.introduction.defer()
+    if url.isFileURL {
+        model.collectOpenedFile(url)
+        return
+    }
+    guard url.scheme?.lowercased() == AppVariant.current.urlScheme else { return }
+    let host = parolaLinkHost(url)
+    let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+        .queryItems?
+        .reduce(into: [String: String]()) { dict, item in
+            if let value = item.value { dict[item.name] = value }
+        } ?? [:]
+    switch host {
+    case "transcribe":
+        if let path = query["path"] {
+            model.transcribe(fileURL: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+        }
+    case "dictate":
+        guard model.features.isEnabled(.dictation) else { return }
+        model.startDictationFromIntent()
+    case "stop":
+        guard model.features.isEnabled(.dictation) else { return }
+        model.stopDictationFromIntent()
+    case "open":
+        if let entryID = query["entry"] {
+            model.loadEntry(entryID)
+            if let raw = query["t"], let seconds = Timecode.parse(raw) ?? Double(raw) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(500))
+                    model.seekTo(seconds: seconds)
+                }
+            }
+        }
+    default:
+        break
+    }
+}
+
+@main
+struct ParolaApp: App {
+    @State private var model: AppModel
+    @State private var liveCaptions = LiveCaptionsController()
+    @State private var scratchpad = ScratchpadController()
+    @State private var systemShortcuts = SystemShortcut.allCases.map { SystemShortcutController($0) }
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    init() {
+        FileDescriptorLimit.raise()
+        let bootstrap = AppBootstrap.test(from: CommandLine.arguments) ?? .normal
+        OneRunningCopy.handOverIfAnotherCopyRuns(bootstrap: bootstrap)
+        // First, so everything AppModel.init reaches happens inside the sink's lifetime.
+        DiagnosticsInstaller.installIfWanted(sideEffects: bootstrap.sideEffects)
+        DefaultsStore.current = bootstrap.defaults
+        ManagedConfiguration.userSettingsStore = bootstrap.defaults
+        // Must precede AppModel: a managed launch resolves its engine choices against ModelStore.shared.
+        ModelStore.sharedDirectoryOverride = bootstrap.models
+        ModelStore.sharedFreeSpaceOverride = bootstrap.freeSpace
+        LibraryStore.sharedLibraryOverride = bootstrap.library
+        let m = AppModel(bootstrap: bootstrap)
+        let lc = LiveCaptionsController()
+        m.liveCaptions = lc
+        let sp = ScratchpadController()
+        m.scratchpad = sp
+        m.registerIntentPerformers()
+        AppDelegate.launchModel = m
+        _model = State(initialValue: m)
+        _liveCaptions = State(initialValue: lc)
+        _scratchpad = State(initialValue: sp)
+    }
+
+    var body: some Scene {
+        WindowGroup(id: MainWindowScene.id) {
+            ContentView()
+                .id(model.themeRevision)
+                .demoPlayback()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .serifTranscript(model.serifTranscript)
+                .transcriptTextStep(model.transcriptTextSizeStep)
+                .environment(liveCaptions)
+                .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
+                .bindsEntryWindowOpening(to: model)
+                .bindsMainWindowOpening(to: model)
+                .onAppear {
+                    model.liveCaptions = liveCaptions
+                    appDelegate.bind(model: model)
+                    applyAppAppearance(model.appTheme)
+                    systemShortcuts.forEach { $0.bind(model) }
+                }
+                .onChange(of: model.appTheme) { _, newValue in
+                    applyAppAppearance(newValue)
+                }
+        }
+        // .hiddenTitleBar draws no scroll edge effect under the toolbar; ContentView removes the title instead.
+        .windowStyle(.automatic)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowResizability(.contentSize)
+        .defaultSize(width: 1180, height: 760)
+        // AppDelegate takes every opened file and link; a scene that matched one would open a window of its own.
+        .handlesExternalEvents(matching: [])
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                AppInfoWindowCommands()
+            }
+            CommandGroup(replacing: .help) {
+                HelpWindowCommands(model: model)
+            }
+            CommandGroup(replacing: .newItem) {
+                FileCommands(model: model)
+            }
+            CommandGroup(after: .newItem) {
+                LibraryRowCommands(model: model)
+            }
+            SidebarCommands()
+            CommandGroup(after: .sidebar) {
+                ViewCommands(model: model)
+            }
+            CommandGroup(after: .sidebar) {
+                ListOptionsCommands()
+            }
+            CommandGroup(after: .sidebar) {
+                GoCommands(model: model)
+            }
+            CommandGroup(after: .textEditing) {
+                EditCommands(model: model)
+            }
+            if RecordControl.primarySource(features: model.features) != nil {
+                CommandMenu("Recording") {
+                    RecordingCommands(model: model)
+                }
+            }
+            CommandMenu("Playback") {
+                PlaybackCommands(model: model)
+            }
+            if model.features.isEnabled(.dictation) {
+                CommandMenu("Dictation") {
+                    DictationCommands(model: model, scratchpad: scratchpad)
+                }
+            }
+            if model.features.isEnabled(.liveCaptions) {
+                CommandMenu("Captions") {
+                    CaptionsCommands(model: model, liveCaptions: liveCaptions)
+                }
+            }
+            CommandMenu("Transcript") {
+                TranscriptCommands(model: model)
+            }
+            CommandGroup(after: .windowArrangement) {
+                Button("Manage People…") { model.showingPeopleSheet = true }
+            }
+        }
+
+        Settings {
+            SettingsView()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .environment(liveCaptions)
+                .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity, minHeight: 600, idealHeight: 640, maxHeight: .infinity)
+                .preferredColorScheme(model.preferredColorScheme)
+                .bindsMainWindowOpening(to: model)
+        }
+
+        // No .id(themeRevision) here: re-identifying the view would release a live window's session.
+        WindowGroup("Transcript", id: EntryWindowScene.id, for: LibraryEntry.ID.self) { $entryID in
+            EntryWindowView(entryID: entryID)
+                .tint(DS.Color.accent)
+                .environment(model)
+                .serifTranscript(model.serifTranscript)
+                .transcriptTextStep(model.transcriptTextSizeStep)
+                .preferredColorScheme(model.preferredColorScheme)
+                .bindsMainWindowOpening(to: model)
+        }
+        .defaultSize(width: 900, height: 640)
+        .handlesExternalEvents(matching: [])
+
+        Window("About Parola", id: AboutWindowScene.id) {
+            AboutWindow()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .preferredColorScheme(model.preferredColorScheme)
+                .windowMinimizeBehavior(.disabled)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        .handlesExternalEvents(matching: [])
+
+        Window("Acknowledgements", id: AcknowledgementsWindowScene.id) {
+            AcknowledgementsWindow()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .preferredColorScheme(model.preferredColorScheme)
+        }
+        .defaultSize(width: 620, height: 640)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        .handlesExternalEvents(matching: [])
+
+        Window("Keyboard Shortcuts", id: ShortcutsWindowScene.id) {
+            ShortcutsWindow()
+                .tint(DS.Color.accent)
+                .environment(model)
+                .preferredColorScheme(model.preferredColorScheme)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+        .handlesExternalEvents(matching: [])
+
+        Window("Mini Player", id: "mini-player") {
+            MiniPlayerWindow()
+                .environment(model)
+                .bindsMainWindowOpening(to: model)
+        }
+        .windowStyle(.plain)
+        .windowLevel(.floating)
+        .windowBackgroundDragBehavior(.enabled)
+        .windowResizability(.contentSize)
+        .defaultWindowPlacement { content, context in
+            let size = content.sizeThatFits(.unspecified)
+            let visible = context.defaultDisplay.visibleRect
+            let inset = DS.Spacing.large
+            return WindowPlacement(
+                CGPoint(x: visible.maxX - size.width - inset, y: visible.maxY - size.height - inset),
+                size: size
+            )
+        }
+        .handlesExternalEvents(matching: [])
+    }
+}
+
+struct ParolaShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: OpenLastTranscriptIntent(),
+            phrases: [
+                "Open my last \(.applicationName) transcript",
+                "Show last transcript in \(.applicationName)"
+            ],
+            shortTitle: "Open Last Transcript",
+            systemImageName: "doc.text"
+        )
+        AppShortcut(
+            intent: StartDictationIntent(),
+            phrases: ["Start \(.applicationName) dictation"],
+            shortTitle: "Start Dictation",
+            systemImageName: "keyboard"
+        )
+        AppShortcut(
+            intent: StopDictationIntent(),
+            phrases: ["Stop \(.applicationName) dictation"],
+            shortTitle: "Stop Dictation",
+            systemImageName: "stop.circle"
+        )
+        AppShortcut(
+            intent: StartRecordingIntent(),
+            phrases: ["Start recording in \(.applicationName)"],
+            shortTitle: "Start Recording",
+            systemImageName: "record.circle"
+        )
+        AppShortcut(
+            intent: StopRecordingIntent(),
+            phrases: ["Stop recording in \(.applicationName)"],
+            shortTitle: "Stop Recording",
+            systemImageName: "stop.circle"
+        )
+        AppShortcut(
+            intent: TranscribeFileIntent(),
+            phrases: ["Transcribe a file with \(.applicationName)"],
+            shortTitle: "Transcribe File",
+            systemImageName: "waveform"
+        )
+        AppShortcut(
+            intent: SummarizeLastTranscriptIntent(),
+            phrases: ["Summarize my last \(.applicationName) transcript"],
+            shortTitle: "Summarize Last Transcript",
+            systemImageName: "text.line.3.summary"
+        )
+        AppShortcut(
+            intent: SearchTranscriptsIntent(),
+            phrases: ["Search \(.applicationName) transcripts"],
+            shortTitle: "Search Transcripts",
+            systemImageName: "magnifyingglass"
+        )
+        AppShortcut(
+            intent: GetTranscriptSummaryIntent(),
+            phrases: ["Get a \(.applicationName) summary"],
+            shortTitle: "Get Summary",
+            systemImageName: "text.line.3.summary"
+        )
+    }
+}

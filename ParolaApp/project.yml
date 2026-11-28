@@ -1,0 +1,265 @@
+name: ParolaApp
+options:
+  bundleIdPrefix: app.parola
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+configs:
+  Debug: debug
+  Dev: debug
+  Release: release
+settings:
+  configs:
+    Dev:
+      PAROLA_VARIANT: dev
+      PAROLA_APP_NAME: Parola Dev
+      PAROLA_URL_SCHEME: parola-dev
+      PAROLA_QUICKLOOK_TYPE: app.parola.dev.document
+  base:
+    PAROLA_VARIANT: standard
+    PAROLA_APP_NAME: Parola
+    PAROLA_URL_SCHEME: parola
+    PAROLA_QUICKLOOK_TYPE: app.parola.document
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    ARCHS: arm64
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    PRODUCT_NAME: Parola
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    SWIFT_STRICT_CONCURRENCY: complete
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  ParolaCore:
+    path: ../ParolaCore
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
+targets:
+  ParolaApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: ../Shared
+      - path: ParolaApp
+        excludes:
+          - "Resources/Assets.xcassets/AppIcon.appiconset/.gitkeep"
+    info:
+      path: ParolaApp/Info.plist
+      properties:
+        CFBundleName: $(PAROLA_APP_NAME)
+        CFBundleDisplayName: $(PAROLA_APP_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        ParolaVariant: $(PAROLA_VARIANT)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHumanReadableCopyright: © 2026 Stefano Valloncini
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHighResolutionCapable: YES
+        NSMicrophoneUsageDescription: Parola records audio from the microphone to transcribe it locally.
+        NSAudioCaptureUsageDescription: Parola captures system audio so it can transcribe what's playing on your Mac.
+        NSAppleEventsUsageDescription: Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Parola sends a transcript to a webhook or an Obsidian vault on your local network when you add one in Send To settings.
+        NSSpeechRecognitionUsageDescription: Parola uses Apple Speech to transcribe audio locally when you pick the Apple Speech engine.
+        NSScreenCaptureUsageDescription: Parola reads the frontmost window so the dictation cleanup AI has more context about what you're working on. You can disable this in Settings.
+        SUEnableAutomaticChecks: YES
+        SUFeedURL: "https://github.com/stefanovalloncini/Parola/releases/latest/download/appcast.xml"
+        SUPublicEDKey: "p/i0mWAGVCjGm+oJTSWjZXE1Rep8qTsJHEd1k30OlBU="
+        SUScheduledCheckInterval: 86400
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.audio
+          - CFBundleTypeName: Movie
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.movie
+          - CFBundleTypeName: Folder
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.folder
+          - CFBundleTypeName: Parola Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - app.parola.document
+            LSTypeIsPackage: YES
+          - CFBundleTypeName: Subtitles
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.subrip.srt
+              - org.w3.webvtt
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.subrip.srt
+            UTTypeDescription: SubRip Subtitles
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - srt
+          - UTTypeIdentifier: org.w3.webvtt
+            UTTypeDescription: WebVTT Subtitles
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - vtt
+              public.mime-type:
+                - text/vtt
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.parola.document
+            UTTypeDescription: Parola Document
+            UTTypeConformsTo:
+              - com.apple.package
+              - public.composite-content
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - parola
+          - UTTypeIdentifier: app.parola.row-drag
+            UTTypeDescription: Parola Row
+            UTTypeConformsTo:
+              - public.data
+          - UTTypeIdentifier: app.parola.folder-drag
+            UTTypeDescription: Parola Folder
+            UTTypeConformsTo:
+              - public.data
+        NSServices:
+          - NSMessage: transcribeFile
+            NSPortName: Parola
+            NSMenuItem:
+              default: Transcribe with Parola
+            NSSendTypes:
+              - public.file-url
+              - NSFilenamesPboardType
+          - NSMessage: translateFile
+            NSPortName: Parola
+            NSMenuItem:
+              default: Translate with Parola to English
+            NSSendTypes:
+              - public.file-url
+              - NSFilenamesPboardType
+        CFBundleURLTypes:
+          - CFBundleURLName: app.parola.url
+            CFBundleURLSchemes:
+              - $(PAROLA_URL_SCHEME)
+    entitlements:
+      path: ParolaApp/Parola.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.automation.apple-events: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: ParolaApp/Bridge/ObjCExceptionCatcher.h
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev
+          ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-Dev
+    postBuildScripts:
+      - name: Keep Parola Dev off Parola's document types and services
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        script: |
+          [ "$PAROLA_VARIANT" = dev ] || exit 0
+          for key in NSServices CFBundleDocumentTypes UTExportedTypeDeclarations UTImportedTypeDeclarations; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          done
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+      - package: ParolaCore
+        product: ParolaDictation
+      - package: ParolaCore
+        product: ParolaSpeech
+      - package: Sparkle
+        product: Sparkle
+      - target: ParolaQuickLook
+        embed: true
+
+  ParolaQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ParolaQuickLook
+    info:
+      path: ParolaQuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: Parola Quick Look
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ParolaPreviewProvider
+          NSExtensionAttributes:
+            QLSupportedContentTypes:
+              - $(PAROLA_QUICKLOOK_TYPE)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.QuickLook
+        PRODUCT_NAME: ParolaQuickLook
+        PRODUCT_MODULE_NAME: ParolaQuickLook
+        CODE_SIGN_ENTITLEMENTS: ParolaQuickLook/ParolaQuickLook.entitlements
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.QuickLook
+    dependencies:
+      - package: ParolaCore
+        product: ParolaCore
+      - package: ParolaCore
+        product: ParolaDictation
+
+  ParolaAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: ParolaAppTests
+    dependencies:
+      - target: ParolaApp
+      - package: ParolaCore
+        product: ParolaCore
+      - package: ParolaCore
+        product: ParolaDictation
+      - package: ParolaCore
+        product: ParolaSpeech
+      - package: ParolaCore
+        product: ParolaTestSupport
+      - package: ParolaCore
+        product: ParolaMCP
+      - package: Sparkle
+        product: Sparkle
+    settings:
+      base:
+        PRODUCT_NAME: ParolaAppTests
+        SWIFT_STRICT_CONCURRENCY: complete
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Parola.app/Contents/MacOS/Parola"
+
+schemes:
+  ParolaApp:
+    build:
+      targets:
+        ParolaApp: all
+        ParolaAppTests: [test]
+    test:
+      targets:
+        - ParolaAppTests

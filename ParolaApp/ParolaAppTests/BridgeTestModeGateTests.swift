@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+@MainActor
+@Suite("Bridge test-mode gate")
+struct BridgeTestModeGateTests {
+
+    private func makeRig(mode: AppBootstrap.Mode) throws -> (model: AppModel, server: ParolaAutomationServer) {
+        let model = AppModel(bootstrap: AppBootstrap(
+            mode: mode,
+            library: makeTempLibraryURL("test-mode-gate"),
+            defaultsOverride: temporaryDefaults(),
+            sideEffects: [],
+            filePicker: TestFilePicker()
+        ))
+        return (model, try ParolaAutomationServer(model: model))
+    }
+
+    private func testAreaNames(of server: ParolaAutomationServer) -> [String] {
+        server.commandNames().filter { server.command(named: $0)?.area == .test }
+    }
+
+    private func handshakeNames(_ server: ParolaAutomationServer) async throws -> Set<String> {
+        let reply = await server.dispatch(id: "handshake", cmd: "_handshake", args: AutomationArgs())
+        guard case .object(let fields)? = reply.result, case .array(let names)? = fields["commands"] else {
+            throw AutomationError.notFound(kind: "field", id: "commands")
+        }
+        return Set(names.compactMap { name -> String? in
+            guard case .string(let text) = name else { return nil }
+            return text
+        })
+    }
+
+    @Test("a launch outside test mode refuses every test-area command before it validates or runs")
+    func normalModeRefusesTestCommands() async throws {
+        let rig = try makeRig(mode: .normal)
+        let names = testAreaNames(of: rig.server)
+        #expect(names.count >= 41)
+
+        for name in names {
+            let reply = await rig.server.dispatch(id: "gate", cmd: name, args: AutomationArgs())
+            #expect(reply.ok == false, "\(name) ran outside test mode")
+            #expect(reply.error?.code == "PRECONDITION", "\(name) answered \(String(describing: reply.error?.code))")
+            #expect(reply.error?.message == "\(name) is only available in --test-mode")
+        }
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("the commands that act with Parola's own grants or controls are test-area commands")
+    func actingCommandsAreInTheTestArea() throws {
+        let rig = try makeRig(mode: .normal)
+        let moved = [
+            "pressNoticeAction", "setShortcuts", "answerVoiceAcknowledgement",
+            "pauseRecording", "resumeRecording", "addRecordingMarker", "discardRecording",
+            "clickElement", "listClickable",
+        ]
+        for name in moved {
+            #expect(rig.server.command(named: name)?.area == .test, "\(name) is not a test-area command")
+        }
+        withExtendedLifetime(rig.model) {}
+    }
+
+    @Test("the handshake lists the test-area commands in test mode and leaves them out otherwise")
+    func handshakeFollowsTheMode() async throws {
+        let normal = try makeRig(mode: .normal)
+        let normalNames = try await handshakeNames(normal.server)
+        #expect(normalNames.contains("ping"))
+        #expect(normalNames.isDisjoint(with: testAreaNames(of: normal.server)))
+
+        let test = try makeRig(mode: .test)
+        let testNames = try await handshakeNames(test.server)
+        #expect(testNames.isSuperset(of: testAreaNames(of: test.server)))
+        #expect(testNames.contains("ping"))
+
+        #expect(normal.server.commandNames() == test.server.commandNames(), "the catalog itself stays whole in every mode")
+        withExtendedLifetime((normal.model, test.model)) {}
+    }
+}

@@ -1,0 +1,183 @@
+import Foundation
+import ParolaCore
+
+enum IntentActionError: LocalizedError, Equatable {
+    case recordingInProgress
+    case batchInProgress
+    case transcriptionInProgress
+    case notRecording
+    case notMedia
+    case libraryEmpty
+    case cancelled
+    case failed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .recordingInProgress:
+            return "Parola is recording right now. Stop the recording first."
+        case .batchInProgress:
+            return "Parola is running a batch right now. Wait for it to finish."
+        case .transcriptionInProgress:
+            return "Parola is already transcribing. Wait for it to finish."
+        case .notRecording:
+            return "No recording is running."
+        case .notMedia:
+            return "Pick an audio or video file."
+        case .libraryEmpty:
+            return "There's nothing in your library yet."
+        case .cancelled:
+            return "The work was cancelled."
+        case .failed(let message):
+            return message
+        }
+    }
+}
+
+/// A Stop intent waiting on the take it stopped; one that names no take hears only outcomes that name none.
+struct RecordingOutcomeWaiter {
+    let takeID: Int?
+    let continuation: CheckedContinuation<String, any Error>
+}
+
+/// A finished file run's hand-off to the library: the text it produced and the save still copying its media.
+struct FileRunLanding {
+    let runToken: Int
+    let text: String
+    let entry: Task<LibraryEntry, any Error>
+}
+
+/// Why a file run failed, kept by its run token: a run that failed out of sight leaves the phase as it was.
+struct FileRunFailure {
+    let runToken: Int
+    let message: String
+}
+
+extension AppModel {
+
+    func registerIntentPerformers() {
+        IntentPerformers.library.withLock { $0 = library }
+        IntentPerformers.transcribeFile = { [weak self] url in
+            guard let self else { throw IntentActionError.cancelled }
+            return try await self.transcribeFileFromIntent(url)
+        }
+        IntentPerformers.stopRecording = { [weak self] in
+            guard let self else { throw IntentActionError.cancelled }
+            return try await self.stopRecordingFromIntent()
+        }
+        IntentPerformers.openLatest = { [weak self] in
+            guard let self else { throw IntentActionError.cancelled }
+            return try await self.openLatestFromIntent()
+        }
+        IntentPerformers.openEntry = { [weak self] id in
+            guard let self else { throw IntentActionError.cancelled }
+            _ = try await self.openEntryForIntent(id)
+        }
+        IntentPerformers.exportSpec = { [weak self] format in
+            self?.exportSpec(for: format) ?? ExportSpec.standard(for: format)
+        }
+        answersIntents = true
+        syncIntentEntryTitle()
+    }
+
+    /// Shortcuts names an entry the way the library list does, AI title included when it is shown.
+    func syncIntentEntryTitle() {
+        guard answersIntents else { return }
+        let showsAITitle = showAITitles
+        IntentPerformers.entryTitle.withLock { $0 = { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showsAITitle) } }
+    }
+
+    /// Opens the newest entry, whatever else is running: a take keeps recording on its own page.
+    func openLatestFromIntent() async throws -> String {
+        guard let latest = await library.list().first else { throw IntentActionError.libraryEmpty }
+        return try await openEntryForIntent(latest.id)
+    }
+
+    private func openEntryForIntent(_ id: LibraryEntry.ID) async throws -> String {
+        do {
+            return try await openEntry(id).text
+        } catch is CancellationError {
+            throw IntentActionError.cancelled
+        } catch {
+            throw IntentActionError.failed(FailureText.message(for: error))
+        }
+    }
+
+    /// Shortcuts can't answer the duplicate sheet, and the file's scope ends on return, so this waits for the media copy.
+    func transcribeFileFromIntent(_ url: URL) async throws -> String {
+        try ensureIntentCanStartFileRun()
+        guard url.isFileURL, url.pathExtension.lowercased() != "parola", !Self.isSubtitleImport(url) else {
+            throw IntentActionError.notMedia
+        }
+        introduction.defer()
+        let windowGeneration = loadEntryGeneration
+        let digest = await SourceDigest.digest(of: url, deadline: fileReadDeadline)
+        if let digest, duplicateImportPolicy != .transcribeAgain,
+           let existing = await library.findEntry(digest: digest) {
+            try ensureIntentCanStartFileRun()
+            return try await openEntryForIntent(existing.id)
+        }
+        try ensureIntentCanStartFileRun()
+        beginFileTranscription(fileURL: url, translateOverride: nil, sourceDigest: digest, windowGeneration: windowGeneration)
+        guard let run = fileTranscribeTask else {
+            throw IntentActionError.failed("Parola couldn't start transcribing \(url.lastPathComponent).")
+        }
+        let runToken = fileRunGeneration
+        await run.value
+        guard let landing = fileRunLanding, landing.runToken == runToken else {
+            if let failure = fileRunFailure, failure.runToken == runToken { throw IntentActionError.failed(failure.message) }
+            throw IntentActionError.cancelled
+        }
+        let entry: LibraryEntry
+        do {
+            entry = try await landing.entry.value
+        } catch {
+            throw IntentActionError.failed(FailureText.message(for: error))
+        }
+        await awaitLandingSteps()
+        if let audio = try? await library.load(entry.id).document.audioURL, sourceFileURL == url {
+            movePlayback(to: audio)
+        }
+        return landing.text
+    }
+
+    /// Checked again after every await: a drop or a recording can start while the file hashes.
+    private func ensureIntentCanStartFileRun() throws {
+        if takeIsRunning { throw IntentActionError.recordingInProgress }
+        if batchIsRunning { throw IntentActionError.batchInProgress }
+        if transcribeTaskRunning { throw IntentActionError.transcriptionInProgress }
+    }
+
+    func stopRecordingFromIntent() async throws -> String {
+        guard takeIsRunning, let take = recording?.takeID else { throw IntentActionError.notRecording }
+        makeActiveTakeTranscribe()
+        stopTake()
+        // A count-in, or a take that has captured nothing, ends on the spot: quietly, or with the reason on its session.
+        guard let session = recording, session.takeID == take else { throw IntentActionError.cancelled }
+        if case .failed(let message) = session.state { throw IntentActionError.failed(message) }
+        guard streamingConsumer != nil || fileTranscribeTask != nil || stopHeldForStartup else {
+            throw IntentActionError.notRecording
+        }
+        return try await awaitRecordingOutcome(of: take)
+    }
+
+    func awaitRecordingOutcome(of takeID: Int? = nil) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            recordingOutcomeWaiters.append(RecordingOutcomeWaiter(takeID: takeID, continuation: continuation))
+        }
+    }
+
+    /// Answers the intents waiting on `takeID`'s take, and no other take's.
+    func resolveRecordingOutcome(_ result: Result<String, any Error>, take takeID: Int?) {
+        let due = recordingOutcomeWaiters.filter { $0.takeID == takeID }
+        guard !due.isEmpty else { return }
+        recordingOutcomeWaiters.removeAll { $0.takeID == takeID }
+        for waiter in due { waiter.continuation.resume(with: result) }
+    }
+
+    /// A reset or a quit answers every intent still waiting, whatever take it waits on.
+    func resolveEveryRecordingOutcome(_ result: Result<String, any Error>) {
+        let due = recordingOutcomeWaiters
+        recordingOutcomeWaiters = []
+        for waiter in due { waiter.continuation.resume(with: result) }
+    }
+}

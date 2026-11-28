@@ -1,0 +1,488 @@
+import AppKit
+import Foundation
+import ParolaCore
+
+extension AppModel {
+    // MARK: - Export
+
+    func openExportSheet() {
+        guard transcript != nil else { return }
+        // The sheet reopens where it was left this session; the first opening starts from the top preset.
+        if !hasChosenExportSpec {
+            setExportSpec(exportPresets.first?.spec ?? .standard(for: .txt))
+        }
+        exportSheetOpen = true
+    }
+
+    /// A row's Export…: the entry opens in the main window with the export sheet over it.
+    func exportEntryFromLibrary(_ id: LibraryEntry.ID) {
+        let opening = loadEntry(id)
+        Task { [weak self] in
+            guard (try? await opening.value) != nil, let self, selectedEntryID == id else { return }
+            openExportSheet()
+        }
+    }
+
+    func closeExportSheet() {
+        exportSheetOpen = false
+    }
+
+    /// The one way the sheet's spec changes: the style follows the format and the options the format
+    /// cannot honour are dropped, so the preview and the file never disagree.
+    func setExportSpec(_ spec: ExportSpec) {
+        exportSheetSpec = spec.changing(format: spec.format)
+        hasChosenExportSpec = true
+    }
+
+    func exportFromSheet() {
+        exportSheetOpen = false
+        pendingExport = exportSheetSpec
+    }
+
+    func exportWithPreset(_ id: UUID) {
+        guard transcript != nil, let preset = exportPreset(id: id) else { return }
+        pendingExport = preset.spec
+    }
+
+    func saveExportSheetSpecAsPreset(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        addExportPreset(name: trimmed, spec: exportSheetSpec)
+    }
+
+    /// The pasteboard is a parameter, not `.general` reached for inside: a test that wants to read
+    /// back what was copied must not have to take the user's clipboard to do it.
+    /// The task answers whether the text reached the pasteboard, so the sheet can say Copied.
+    @discardableResult
+    func copyExportToPasteboard(pasteboard: NSPasteboard) -> Task<Bool, Never>? {
+        guard let transcript = exportSource(for: exportSheetSpec) else { return nil }
+        // docx and pdf have no text to paste; the clipboard gets what the preview shows.
+        var titled = exportSheetSpec.textRendering
+        titled.options.documentTitle = currentTranscriptTitle
+        let spec = titled
+        return Task { [weak self] in
+            do {
+                let text = try await AppModel.offMainIO { try Exporters.exporter(for: spec).renderText(transcript) }
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+                return true
+            } catch {
+                ParolaLog.error(.export, "copy failed as \(spec.format)", [.error: .error(error)])
+                self?.exportNotice = self?.exportFailed(error)
+                return false
+            }
+        }
+    }
+
+    /// The loaded transcript as the spec covers it: all of it, or the favorite segments.
+    func exportSource(for spec: ExportSpec) -> Transcript? {
+        transcript.map { spec.covering($0, favorites: favoriteSegmentIDs) }
+    }
+
+    /// Writes the transcript to `url` as the spec describes it. The bridge and the save panel share this.
+    func exportTranscript(spec: ExportSpec, to url: URL) async throws {
+        guard let transcript = exportSource(for: spec) else { throw ParolaError.ioError("No transcript to export.") }
+        var spec = spec
+        spec.options.documentTitle = currentTranscriptTitle
+        let titled = spec
+        try await AppModel.offMainIO {
+            let data = try Exporters.exporter(for: titled).render(transcript)
+            try data.write(to: url, options: .atomic)
+            OutputMarker.mark(url)
+        }
+    }
+
+    func exportSegmentNotesAsMarkdown() {
+        guard let transcript,
+              let entryID = selectedEntryID,
+              let entry = libraryEntry(id: entryID) else {
+            return
+        }
+        let notes = entry.segmentNotes
+        // The heading is read, the file name is written: only the latter has characters to lose.
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showAITitles)
+        let fileName = TranscriptShareFile.safeName(for: title)
+        Task { [weak self] in
+            guard let self else { return }
+            guard let url = await self.filePicker.chooseSaveDestination(
+                suggestedName: "\(fileName)-notes.md",
+                allowedTypes: [.plainText]
+            ) else { return }
+            let body = NotesMarkdownRenderer.render(transcript: transcript, notes: notes, title: title)
+            do {
+                try await AppModel.offMainIO {
+                    try Data(body.utf8).write(to: url, options: .atomic)
+                    OutputMarker.mark(url)
+                }
+            } catch {
+                ParolaLog.error(.export, "notes export failed", [.error: .error(error)])
+                self.exportNotice = self.exportFailed(error)
+            }
+        }
+    }
+
+    /// A failed export of the open transcript, tied to its entry so opening another one clears it.
+    func exportFailed(_ error: Error) -> ExportNotice {
+        var notice = ExportNotice.failed(error)
+        notice.entryID = selectedEntryID
+        return notice
+    }
+
+    /// The failed export of an entry that is no longer open goes, and so does one waiting behind another notice.
+    func dropExportNotice(ofOtherThan entryID: LibraryEntry.ID?) {
+        if let owner = coveredNotice?.entryID, owner != entryID { coveredNotice = nil }
+        if let owner = exportNotice?.entryID, owner != entryID { exportNotice = nil }
+    }
+
+    func dismissExportNotice() {
+        exportNotice = nil
+    }
+
+    /// Keeps what a newer notice went over, to come back once the strip is clear: one that waits to be dismissed, about something other than `takeID`, the newer one's take.
+    func keepCovered(_ covered: ExportNotice?, take takeID: Int?) {
+        guard let covered, covered.id != exportNotice?.id, !covered.autoDismisses else { return }
+        // One that lasts only while a take runs comes back only for the take it names, and only while that take still runs.
+        guard !covered.whileTakeRuns || (covered.takeID != nil && covered.takeID == recording?.takeID && takeIsRunning) else { return }
+        guard takeID == nil || covered.takeID != takeID else { return }
+        coveredNotice = covered
+    }
+
+    /// A notice's button: the notice goes first, then its action runs.
+    func performNoticeAction(_ action: ExportNotice.Action) {
+        dismissExportNotice()
+        switch action.handler {
+        case .openEntry(let id):
+            openEntryFromLibrary(id, inNewWindow: false)
+        case .transcribeEntry(let id):
+            Task { [weak self] in
+                guard let self, (try? await self.openEntry(id)) != nil else { return }
+                self.transcribeLoadedEntry()
+            }
+        case .retryTake(let takeID):
+            guard recording?.takeID == takeID else { return }
+            retryFailedTake()
+        case .showTake(let takeID):
+            guard recording?.takeID == takeID else { return }
+            showStage()
+        case .retrySavedTake(let failure):
+            guard !takeIsRunning else {
+                noteRunWaitsForTake()
+                return
+            }
+            retryTake(failure)
+        case .showSavedTake(let failure):
+            Task { [weak self] in
+                guard let entry = try? await failure.save?.value else { return }
+                self?.openEntryFromLibrary(entry.id, inNewWindow: false)
+            }
+        case .openRecentlyDeleted:
+            openRecentlyDeleted()
+        case .revealFile(let file):
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        case .retryRun(let retry):
+            retryRun(retry)
+        case .exportAs(let spec):
+            guard transcript != nil else { return }
+            setExportSpec(spec)
+            exportSheetOpen = true
+        }
+    }
+
+    /// A failed run's Retry, from its notice: the run starts again on its page, or waits for a take as a file or a link handed over during it does, so the Retry outlives its notice.
+    func retryRun(_ retry: RunRetry) {
+        switch retry {
+        case .file(let url, let translateOverride):
+            guard !takeIsRunning else {
+                deferredArrivals.append(url)
+                noteRunWaitsForTake()
+                return
+            }
+            // As for a file handed over now: a run beside the batch would fight it for the phase.
+            guard !batchIsRunning else {
+                importBatchFiles([url])
+                return
+            }
+            showRunPage()
+            beginFileTranscription(fileURL: url, translateOverride: translateOverride)
+        case .link(.transcribe(let link)):
+            showLinkRunPage()
+            transcribeYouTube(urlString: link)
+        case .link(.subtitles(let link)):
+            showLinkRunPage()
+            fetchYouTubeSubs(urlString: link)
+        }
+    }
+
+    func jumpToNextSpeaker() {
+        guard let transcript, !transcript.segments.isEmpty else { return }
+        let segments = transcript.segments
+        let startIdx: Int
+        if let current = currentSegmentID,
+           let idx = segments.firstIndex(where: { $0.id == current }) {
+            startIdx = idx
+        } else {
+            startIdx = -1
+        }
+        let currentSpeaker = startIdx >= 0 ? segments[startIdx].speaker : nil
+        for offset in 1..<segments.count {
+            let idx = (startIdx + offset) % segments.count
+            if segments[idx].speaker != currentSpeaker, segments[idx].speaker != nil {
+                seek(to: segments[idx])
+                return
+            }
+        }
+    }
+
+    /// A take still playing from its working file goes by its own title, never the file's name.
+    var transcriptHeaderTitle: String {
+        let entry = selectedEntryID.flatMap { libraryEntry(id: $0) }
+        return recordedTakeTitle(playing: sourceFileURL) ?? Self.transcriptDisplayTitle(
+            sourceFileURL: sourceFileURL,
+            entry: entry,
+            showsAITitle: showAITitles,
+            fallback: String(localized: "Untitled"),
+            entryIsTheTranscript: entry != nil && entry?.id == savedTranscriptEntryID
+        )
+    }
+
+    /// The transcript's name while the main window shows it; nil on any other page.
+    var shownTranscriptTitle: String? {
+        guard route == .transcript, hasTranscript, !isBrowsingLibrary, case .ready = transcriptRoutePhase else { return nil }
+        return transcriptHeaderTitle
+    }
+
+    var currentTranscriptTitle: String {
+        let entry = selectedEntryID.flatMap { libraryEntry(id: $0) }
+        return recordedTakeTitle(playing: sourceFileURL) ?? Self.transcriptDisplayTitle(
+            sourceFileURL: sourceFileURL,
+            entry: entry,
+            showsAITitle: showAITitles,
+            fallback: String(localized: "Transcript"),
+            entryIsTheTranscript: entry != nil && entry?.id == savedTranscriptEntryID
+        )
+    }
+
+    func shareTranscriptViaMail() {
+        guard let transcript else { return }
+        let title = currentTranscriptTitle
+        Task {
+            let body = await TranscriptMail.body(of: transcript)
+            if TranscriptMail.fitsInBody(body) {
+                openMailMessage(title: title, body: body)
+            } else {
+                composeMail(title: title, attaching: body)
+            }
+        }
+    }
+
+    private func openMailMessage(title: String, body: String) {
+        guard let url = TranscriptMail.mailtoURL(title: title, body: body) else { return }
+        NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+            guard let error else { return }
+            Task { @MainActor in
+                ParolaLog.error(.export, "mail failed", [.error: .error(error)])
+                self?.exportNotice = .mailFailed(error)
+            }
+        }
+    }
+
+    private func composeMail(title: String, attaching text: String) {
+        let fileURL: URL
+        do {
+            fileURL = try TranscriptShareFile.write(title: title, text: text)
+        } catch {
+            ParolaLog.error(.export, "mail attachment failed", [.error: .error(error)])
+            exportNotice = exportFailed(error)
+            return
+        }
+        guard let service = NSSharingService(named: .composeEmail), service.canPerform(withItems: [fileURL]) else {
+            shareTranscriptAsTextFile()
+            return
+        }
+        service.subject = title
+        service.perform(withItems: [fileURL])
+    }
+
+    func shareTranscriptAsTextFile() {
+        guard let transcript, let anchorView = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
+        let title = currentTranscriptTitle
+        Task {
+            let text = await Self.plainText(of: transcript)
+            let fileURL: URL
+            do {
+                fileURL = try TranscriptShareFile.write(title: title, text: text)
+            } catch {
+                ParolaLog.error(.export, "share file failed", [.error: .error(error)])
+                exportNotice = exportFailed(error)
+                return
+            }
+            let picker = NSSharingServicePicker(items: [fileURL])
+            let anchor = NSRect(x: anchorView.bounds.midX, y: anchorView.bounds.maxY - 1, width: 1, height: 1)
+            picker.show(relativeTo: anchor, of: anchorView, preferredEdge: .minY)
+        }
+    }
+
+    /// Copy Transcript's text, which Share… hands out too; a long one is built off the main actor.
+    static func plainText(of transcript: Transcript) async -> String {
+        guard transcript.segments.count > TranscriptDerive.synchronousCap else {
+            return TranscriptParagraphRule.plainText(of: transcript)
+        }
+        return await Task.detached(priority: .userInitiated) { TranscriptParagraphRule.plainText(of: transcript) }.value
+    }
+
+    func copyTranscriptAsPlainText(_ transcript: Transcript, to pasteboard: NSPasteboard = .general) async {
+        let text = await Self.plainText(of: transcript)
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
+    func copyTranscript(to pasteboard: NSPasteboard = .general) async {
+        guard let transcript else { return }
+        await copyTranscriptAsPlainText(transcript, to: pasteboard)
+    }
+
+    func copyTranscriptToPasteboard(withTimestamps: Bool, favoritesOnly: Bool = false, pasteboard: NSPasteboard) {
+        guard let transcript else { return }
+        let favorites = favoriteSegmentIDs
+        Task {
+            do {
+                let text = try await AppModel.offMainIO({
+                    var source = transcript
+                    if favoritesOnly {
+                        source.segments = source.segments.filter { favorites.contains($0.id) }
+                    }
+                    return withTimestamps ? TranscriptTimestampedText.render(source) : source.text
+                })
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+            } catch {
+                ParolaLog.error(.export, "copy failed", [.error: .error(error)])
+                exportNotice = exportFailed(error)
+            }
+        }
+    }
+
+    func copyTranscriptAsFormat(_ format: ExportFormat) {
+        guard let transcript else { return }
+        let exporter = makeExporter(for: format, documentTitle: currentTranscriptTitle)
+        Task {
+            do {
+                let data = try await AppModel.offMainIO({ try exporter.render(transcript) })
+                guard let text = String(data: data, encoding: .utf8) else { return }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            } catch {
+                ParolaLog.error(.export, "copy failed as \(format)", [.error: .error(error)])
+                exportNotice = exportFailed(error)
+            }
+        }
+    }
+
+    func printTranscript() {
+        guard let transcript else { return }
+        let title = currentTranscriptTitle
+        let attributed = Self.makePrintableAttributedString(for: transcript, title: title)
+
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 612, height: 792))
+        textView.isEditable = false
+        textView.textContainerInset = NSSize(width: 36, height: 48)
+        textView.textStorage?.setAttributedString(attributed)
+
+        let printInfo = NSPrintInfo.shared
+        printInfo.horizontalPagination = .fit
+        printInfo.verticalPagination = .automatic
+        printInfo.topMargin = 36
+        printInfo.bottomMargin = 36
+        printInfo.leftMargin = 36
+        printInfo.rightMargin = 36
+
+        let operation = NSPrintOperation(view: textView, printInfo: printInfo)
+        operation.showsPrintPanel = true
+        operation.showsProgressPanel = true
+        operation.jobTitle = title
+        operation.run()
+    }
+
+    private static func makePrintableAttributedString(for transcript: Transcript, title: String) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        let titleAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.boldSystemFont(ofSize: 18),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        result.append(NSAttributedString(string: title + "\n\n", attributes: titleAttrs))
+
+        let stampAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ]
+        let bodyAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        let speakerAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: NSColor.labelColor,
+        ]
+
+        for segment in transcript.segments {
+            result.append(NSAttributedString(string: Timecode.format(segment.start) + "  ", attributes: stampAttrs))
+            if let speaker = segment.speaker {
+                result.append(NSAttributedString(string: speaker + ": ", attributes: speakerAttrs))
+            }
+            result.append(NSAttributedString(string: segment.text.trimmingCharacters(in: .whitespaces) + "\n\n", attributes: bodyAttrs))
+        }
+        return result
+    }
+
+    func performExport(_ spec: ExportSpec) {
+        guard transcript != nil else { return }
+        let entryID = selectedEntryID
+        Task { [weak self] in
+            guard let self else { return }
+            let name = TranscriptShareFile.safeName(for: self.currentTranscriptTitle)
+            guard let url = await self.filePicker.chooseSaveDestination(
+                suggestedName: "\(name).\(spec.format.fileExtension)",
+                // Unconstrained: most export formats (docx, pdf, csv, srt, ...) don't conform to
+                // .plainText, and a constrained panel rewrites their extension to .txt.
+                allowedTypes: []
+            ) else { return }
+            do {
+                try await self.exportTranscript(spec: spec, to: url)
+            } catch {
+                ParolaLog.error(.export, "export failed as \(spec.format)", [.error: .error(error)])
+                var notice = ExportNotice.failed(error, exporting: spec)
+                notice.entryID = entryID
+                self.exportNotice = notice
+            }
+        }
+    }
+
+    var subtitleCaptionLength: CaptionLength {
+        CaptionLength(rawValue: subtitleCaptionLengthRaw) ?? .none
+    }
+
+    /// The spec the saved export settings describe for a format.
+    func exportSpec(for format: ExportFormat, includeTimestamps: Bool? = nil) -> ExportSpec {
+        var spec = ExportSpec.standard(for: format)
+        switch format {
+        case .txt:
+            spec.options.timestamps = includeTimestamps ?? txtExportTimestamps
+        case .md:
+            spec.options.timestamps = includeTimestamps ?? markdownTimestamps
+        case .html:
+            spec.options.timestamps = includeTimestamps ?? spec.options.timestamps
+            spec.options.htmlTheme = HtmlExportTheme(rawValue: htmlExportThemeRaw) ?? .light
+        case .srt, .vtt:
+            spec.options.captionLength = subtitleCaptionLength
+        default:
+            break
+        }
+        return spec
+    }
+
+    func makeExporter(for format: ExportFormat, includeTimestamps: Bool? = nil, documentTitle: String? = nil) -> TranscriptExporter {
+        var spec = exportSpec(for: format, includeTimestamps: includeTimestamps)
+        spec.options.documentTitle = documentTitle
+        return Exporters.exporter(for: spec)
+    }
+}

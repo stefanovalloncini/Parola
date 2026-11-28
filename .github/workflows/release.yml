@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-version:
+    name: Tag matches the version in source
+    runs-on: macos-15
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare tag against Parola.swift and every project.yml
+        id: check
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          SWIFT=$(grep -E 'public static let version' ParolaCore/Sources/ParolaCore/Parola.swift | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "tag=$TAG Parola.swift=$SWIFT"
+          if [ "$TAG" != "$SWIFT" ]; then
+            echo "::error::Tag v$TAG disagrees with Parola.swift ($SWIFT). Tag the commit made by scripts/bump.sh."
+            exit 1
+          fi
+          for yml in */project.yml; do
+            V=$(grep -E 'MARKETING_VERSION:' "$yml" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            echo "$yml=$V"
+            if [ "$TAG" != "$V" ]; then
+              echo "::error::Tag v$TAG disagrees with $yml ($V). Tag the commit made by scripts/bump.sh."
+              exit 1
+            fi
+          done
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Changelog has a section for this version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          if ! grep -qE "^## $TAG " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $TAG' section."
+            exit 1
+          fi

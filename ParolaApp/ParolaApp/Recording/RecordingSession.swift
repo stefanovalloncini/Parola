@@ -1,0 +1,274 @@
+import Foundation
+import ParolaCore
+
+struct RecordingSession: Equatable, Sendable {
+    /// Why a take's text zone has no live words: the transcript comes after Stop, or the session stopped partway.
+    enum LiveTextNote: Equatable, Sendable {
+        case unavailable(String)
+        case stopped
+    }
+
+    /// A model still downloading under a take that is already recording.
+    struct ModelDownload: Equatable, Sendable {
+        var name: String
+        var fraction: Double
+    }
+
+    enum Arming: Equatable, Sendable {
+        case countIn(remaining: Int)
+        case startingCapture
+        case preparingModel(name: String, download: Double?)
+    }
+
+    enum State: Equatable, Sendable {
+        case arming(Arming)
+        case recording
+        case paused(since: Date)
+        case finishing
+        case transcribing(progress: Double?)
+        case done(entryID: String?)
+        case failed(message: String)
+    }
+
+    /// What a failed take was doing when it failed, so its banner can say whether the recording or its transcription went wrong.
+    enum FailedWhile: Equatable, Sendable {
+        case starting
+        case recording
+        case transcribing
+    }
+
+    /// A privacy permission a take was refused for, so its banner can open the pane that grants it.
+    enum Permission: Equatable, Sendable {
+        case microphone
+        case screenRecording
+        case systemAudioRecording
+    }
+
+    /// What Retry needs of a take whose audio was saved but not transcribed.
+    struct Failure: Equatable, Sendable {
+        let audioURL: URL
+        /// The save that put the take in the library, so Retry fills in that entry instead of adding a twin.
+        let save: Task<LibraryEntry, any Error>?
+        /// The take's checkpoint, which a Retry from the working file retires once its own is on disk.
+        let recovery: Int?
+        let title: String
+        let category: EntryCategory
+        let source: EntrySource
+        let annotations: AppModel.TakeAnnotations
+    }
+
+    private static let markerDedupeWindow: TimeInterval = 1
+
+    let takeID: Int
+    let source: AppModel.RecordSource
+    var category: EntryCategory
+    var title: String
+    /// `.user` once the title is one the user typed; nil while it is the generated name.
+    var titleSource: TitleSource?
+    /// The moment the generated name is stamped with: when the take began.
+    let titleDate: Date
+    var device: String?
+    var sourceAppBundleID: String?
+    /// The library folder the take was started in; it lands there.
+    var folderID: UUID?
+    var isStreaming: Bool
+    /// The take's Stop saves its audio without a transcript, so no words show while it records.
+    var savesAudioOnly = false
+    /// A Mac take shows its words as it records; its own flag, so `isStreaming` keeps meaning a take that streams from the mic.
+    var hasLiveText = false
+    var liveTextNote: LiveTextNote?
+    var modelDownload: ModelDownload?
+    /// The live session has more than 20 s of heard audio it hasn't decoded yet.
+    var liveBehind = false
+    var audioURL: URL?
+    /// Set with a failure that kept audio, for its Retry; it lasts as long as the session.
+    var failure: Failure?
+    var missingPermission: Permission?
+    /// The refusal may be a grant macOS shows as on but no longer honours, so the banner offers Reset and ask again.
+    var permissionMayBeStale = false
+    /// The model that didn't load, so the banner offers to download it again.
+    var brokenModel: String?
+    private(set) var state: State
+    private(set) var startedAt: Date?
+    private(set) var pausedTotal: TimeInterval
+    private(set) var endedElapsed: TimeInterval?
+    private(set) var markers: [TimeInterval]
+    private(set) var pauses: [TimeInterval]
+    private(set) var failedWhile: FailedWhile?
+
+    init(
+        takeID: Int, source: AppModel.RecordSource, category: EntryCategory, title: String, isStreaming: Bool, arming: Arming,
+        titleDate: Date = Date()
+    ) {
+        self.takeID = takeID
+        self.source = source
+        self.category = category
+        self.title = title
+        self.titleSource = nil
+        self.titleDate = titleDate
+        self.device = nil
+        self.sourceAppBundleID = nil
+        self.isStreaming = isStreaming
+        self.audioURL = nil
+        self.failure = nil
+        self.missingPermission = nil
+        self.permissionMayBeStale = false
+        self.state = .arming(arming)
+        self.startedAt = nil
+        self.pausedTotal = 0
+        self.endedElapsed = nil
+        self.markers = []
+        self.pauses = []
+        self.failedWhile = nil
+    }
+
+    var isArming: Bool {
+        if case .arming = state { return true }
+        return false
+    }
+
+    /// Counting in: the take hasn't named or opened its input yet.
+    var isCountingIn: Bool {
+        if case .arming(.countIn) = state { return true }
+        return false
+    }
+
+    var isPaused: Bool {
+        if case .paused = state { return true }
+        return false
+    }
+
+    var isCapturing: Bool {
+        state == .recording || isPaused
+    }
+
+    var isRunning: Bool {
+        isArming || state == .recording || isPaused || state == .finishing
+    }
+
+    var isTranscribing: Bool {
+        if case .transcribing = state { return true }
+        return false
+    }
+
+    /// The take's one generated name, from when it began and its category now.
+    var generatedTitle: String {
+        AppModel.liveRecordingTitle(category: category, endedAt: titleDate)
+    }
+
+    var isOver: Bool {
+        switch state {
+        case .done, .failed: return true
+        default: return false
+        }
+    }
+
+    var failureMessage: String? {
+        guard case .failed(let message) = state else { return nil }
+        return message
+    }
+
+    func elapsed(at now: Date) -> TimeInterval {
+        if let endedElapsed { return endedElapsed }
+        guard let startedAt else { return 0 }
+        let runningPause: TimeInterval
+        if case .paused(let since) = state {
+            runningPause = max(0, now.timeIntervalSince(since))
+        } else {
+            runningPause = 0
+        }
+        return max(0, now.timeIntervalSince(startedAt) - pausedTotal - runningPause)
+    }
+
+    /// Finishing counts as recording while a take's file is still closing; a live take finishes its words then, so a failure there is its transcription's.
+    private var failurePoint: FailedWhile {
+        if isArming { return .starting }
+        if isTranscribing || (state == .finishing && isStreaming) { return .transcribing }
+        return .recording
+    }
+
+    /// A title the user typed becomes the take's own; an empty one gives it its generated name back.
+    mutating func rename(_ typed: String) {
+        if typed.isEmpty {
+            guard titleSource != nil else { return }
+            titleSource = nil
+            title = generatedTitle
+        } else if typed != title {
+            title = typed
+            titleSource = .user
+        }
+    }
+
+    @discardableResult
+    mutating func arm(_ arming: Arming) -> Bool {
+        guard isArming else { return false }
+        state = .arming(arming)
+        return true
+    }
+
+    @discardableResult
+    mutating func markCapturing(at date: Date) -> Bool {
+        guard isArming else { return false }
+        if case .arming(.preparingModel(let name, let fraction?)) = state { modelDownload = ModelDownload(name: name, fraction: fraction) }
+        startedAt = date
+        state = .recording
+        return true
+    }
+
+    @discardableResult
+    mutating func pause(at date: Date) -> Bool {
+        guard state == .recording else { return false }
+        pauses.append(elapsed(at: date))
+        state = .paused(since: date)
+        return true
+    }
+
+    @discardableResult
+    mutating func resume(at date: Date) -> Bool {
+        guard case .paused(let since) = state else { return false }
+        pausedTotal += date.timeIntervalSince(since)
+        state = .recording
+        return true
+    }
+
+    @discardableResult
+    mutating func addMarker(at date: Date) -> TimeInterval? {
+        guard state == .recording || isPaused else { return nil }
+        let mark = elapsed(at: date)
+        if let last = markers.last, abs(mark - last) < Self.markerDedupeWindow { return nil }
+        markers.append(mark)
+        return mark
+    }
+
+    @discardableResult
+    mutating func finish(at date: Date) -> Bool {
+        guard state == .recording || isPaused else { return false }
+        endedElapsed = elapsed(at: date)
+        state = .finishing
+        return true
+    }
+
+    @discardableResult
+    mutating func transcribing(progress: Double?) -> Bool {
+        switch state {
+        case .finishing, .transcribing:
+            state = .transcribing(progress: progress)
+            return true
+        default:
+            return false
+        }
+    }
+
+    mutating func land(entryID: String?, at date: Date = Date()) {
+        if case .failed = state { return }
+        if isCapturing { endedElapsed = elapsed(at: date) }
+        state = .done(entryID: entryID)
+    }
+
+    mutating func fail(_ message: String, at date: Date = Date()) {
+        if case .done = state { return }
+        if !isOver { failedWhile = failurePoint }
+        if isCapturing { endedElapsed = elapsed(at: date) }
+        state = .failed(message: message)
+    }
+}

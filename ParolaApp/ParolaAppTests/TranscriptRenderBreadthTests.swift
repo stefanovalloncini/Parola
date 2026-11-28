@@ -1,0 +1,382 @@
+import AppKit
+import Foundation
+import SwiftUI
+import Testing
+import ParolaCore
+@testable import Parola
+import ParolaTestSupport
+
+@MainActor
+@Suite("Transcript render breadth", .serialized)
+struct TranscriptRenderBreadthTests {
+    private func withIsolatedDefaults(_ body: (UserDefaults) async throws -> Void) async rethrows {
+        let previous = DefaultsStore.current
+        let suite = temporaryDefaults("test-render-breadth-")
+        DefaultsStore.current = suite
+        defer { DefaultsStore.current = previous }
+        try await body(suite)
+    }
+
+    private func makeModel(_ defaults: UserDefaults) -> AppModel {
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("render-breadth"))
+        model.libraryLoaded = true
+        return model
+    }
+
+    private static func talk(segments count: Int = 40) -> Transcript {
+        Transcript(
+            segments: (0..<count).map { index in
+                let start = Double(index * 4)
+                return TranscriptSegment(
+                    id: index,
+                    start: start,
+                    end: start + 3.5,
+                    text: "Turn number \(index) about the plan",
+                    speaker: index.isMultiple(of: 2) ? "SPEAKER_00" : "SPEAKER_01",
+                    words: ["Turn", "number", "\(index)", "about", "the", "plan"].enumerated().map { offset, word in
+                        WordTiming(id: "\(index)-\(offset)", word: word, start: start + Double(offset) * 0.5, end: start + Double(offset) * 0.5 + 0.4, probability: 0.95)
+                    }
+                )
+            },
+            language: "en",
+            modelName: "stub",
+            durationSeconds: Double(count * 4)
+        )
+    }
+
+    private func open(_ transcript: Transcript, in model: AppModel) async throws -> LibraryEntry {
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let entry = try await store.add(transcript: transcript, audioSource: nil, category: .transcription)
+        await model.library.dropCaches()
+        await model.refreshLibraryAndWait()
+        try await awaitGuarded("opening \(entry.id)") { _ = try await model.openEntry(entry.id) }
+        await awaitGuarded("the open's library refresh") { await model.libraryRefreshTask?.value }
+        model.phase = .ready
+        return entry
+    }
+
+    private func probe(_ name: String, _ model: AppModel) -> Int { BodyProbe.counts(for: model)[name] ?? 0 }
+
+    @Test("a library write that changes nothing the cards show re-runs none of them")
+    func libraryWritesLeaveTheCardsAlone() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            let entry = try await open(Self.talk(), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            await settle()
+
+            BodyProbe.reset(for: model)
+            model.patchLibraryEntry(id: entry.id) { $0.lastOpenedAt = Date() }
+            model.patchLibraryEntry(id: entry.id) { $0.title = "Renamed" }
+            await settle()
+            #expect(probe("SegmentCard", model) == 0, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
+        }
+    }
+
+    @Test("a segment boundary re-runs the two cards that change and nothing above them")
+    func aBoundaryTouchesTwoCards() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            BodyProbe.reset(for: model)
+            model.currentSegmentID = 1
+            let first = await waitUntil { probe("SegmentCard", model) >= 1 }
+            #expect(first)
+            await settle()
+
+            BodyProbe.reset(for: model)
+            model.currentSegmentID = 2
+            let second = await waitUntil { probe("SegmentCard", model) >= 1 }
+            #expect(second)
+            await settle()
+            let rerun = probe("SegmentCard", model)
+            #expect(rerun >= 1 && rerun <= 2, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
+        }
+    }
+
+    @Test("the word being spoken re-runs no card")
+    func aWordTouchesNoCard() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(), in: model)
+            model.karaokeHighlight = true
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            model.currentSegmentID = 2
+            model.currentWordID = "2-0"
+            await settle()
+
+            BodyProbe.reset(for: model)
+            for word in 1..<6 {
+                model.currentWordID = "2-\(word)"
+                await settle(for: .milliseconds(40))
+            }
+            #expect(probe("SegmentCard", model) == 0, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
+        }
+    }
+
+    @Test("the selected entry's favorites, notes and speaker map are stored copies that follow the library and the selection")
+    func selectedEntryMirrors() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            let entry = try await open(Self.talk(segments: 6), in: model)
+            let person = UUID()
+            model.patchLibraryEntry(id: entry.id) {
+                $0.favoriteSegments = [1, 4]
+                $0.segmentNotes = ["2": "check this"]
+                $0.speakerAssignments = ["SPEAKER_00": person]
+            }
+            #expect(model.selectedEntryFavorites == [1, 4])
+            #expect(model.isSegmentFavorite(4) && !model.isSegmentFavorite(0))
+            #expect(model.favoriteSegmentIDs == [1, 4])
+            #expect(model.currentSegmentNote(for: 2) == "check this")
+            #expect(model.currentSegmentNote(for: 1) == nil)
+            #expect(model.speakerAssignments == ["SPEAKER_00": person])
+            #expect(model.selectedEntryHasFavorites)
+
+            model.selectedEntryID = nil
+            #expect(model.selectedEntryFavorites.isEmpty && model.selectedEntryNotes.isEmpty && model.speakerAssignments.isEmpty)
+            #expect(!model.selectedEntryHasFavorites)
+            model.selectedEntryID = entry.id
+            #expect(model.selectedEntryFavorites == [1, 4])
+        }
+    }
+
+    @Test("the people order is built when the directory or the usage counts change, not when it is read")
+    func peopleOrderIsStored() async throws {
+        await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            let people = (0..<25).map { index in
+                Person(name: "Person \(String(format: "%02d", (index * 7) % 25))", lastUsedAt: Date(timeIntervalSince1970: Double(index * 100)))
+            }
+            model.people = people
+            let builds = model.peopleOrderBuilds
+            for _ in 0..<50 {
+                _ = model.peopleByUse
+                _ = model.personMenuChoices(limit: 10)
+                _ = model.segmentSpeakerChoices(peopleLimit: 10)
+            }
+            #expect(model.peopleOrderBuilds == builds)
+
+            let newest = people.sorted { $0.lastUsedAt > $1.lastUsedAt }
+            #expect(model.peopleByUse == newest)
+            let choices = model.personMenuChoices(excluding: [newest[0].name], limit: 10)
+            let offered = newest.filter { $0.name != newest[0].name }
+            #expect(choices.top == Array(offered.prefix(10)))
+            let expectedMore = offered.dropFirst(10).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            #expect(choices.more == expectedMore)
+
+            model.people = people + [Person(name: "Zed")]
+            #expect(model.peopleOrderBuilds == builds + 1)
+            let hasZed = model.peopleByUse.contains { $0.name == "Zed" }
+            #expect(hasZed)
+        }
+    }
+
+    private func visibleText(containing text: String, in hosted: HostedWindow) -> Bool {
+        hosted.host.layoutSubtreeIfNeeded()
+        let window = hosted.window.frame
+        return HostedAccessibility.elements(in: hosted.host).contains { element in
+            element.words.contains { $0.contains(text) } && element.frame.intersects(window)
+                && element.frame.height < window.height * 1.5
+        }
+    }
+
+    @Test("a search hit far down brings its segment on screen in both layouts", arguments: [(200, 180), (400, 380)])
+    func revealScrollsToTheHit(count: Int, hit: Int) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: count), in: model)
+            model.pendingRevealSegmentID = hit
+            let cards = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { cards.close() }
+            let cardShown = await waitUntil { visibleText(containing: "Turn number \(hit) about", in: cards) }
+            #expect(cardShown, "card \(hit) never reached the screen")
+
+            model.pendingRevealSegmentID = nil
+            model.pendingRevealSegmentID = hit - 1
+            let paragraphs = HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { paragraphs.close() }
+            let chunkShown = await waitUntil { visibleText(containing: "Turn number \(hit - 1) about", in: paragraphs) }
+            #expect(chunkShown, "the chunk holding \(hit - 1) never reached the screen")
+        }
+    }
+
+    private func startReading(_ model: AppModel, from segment: Int? = nil) async {
+        model.readAloud.mockVoice?.install(msPerUnit: 600_000, failAtUnit: nil)
+        await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segment))
+        await waitUntil { model.readAloud.state == .reading }
+    }
+
+    private func pillShows(in hosted: HostedWindow) -> Bool {
+        hosted.host.layoutSubtreeIfNeeded()
+        return HostedAccessibility.elements(in: hosted.host).contains {
+            $0.identifier?.hasSuffix("Reading.Button.BackToReading") == true
+        }
+    }
+
+    @Test("a sentence change re-runs only the cards that gain or lose the reading highlight")
+    func readingTouchesTwoCards() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            await startReading(model)
+            await settle()
+
+            BodyProbe.reset(for: model)
+            await model.skipReading(by: 1)
+            await waitUntil { model.readAloud.item?.unitIndex == 1 }
+            await settle()
+            #expect(probe("SegmentCard", model) >= 1 && probe("SegmentCard", model) <= 2, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentCardSlot", model) <= 2, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
+            await model.stopReading()
+        }
+    }
+
+    @Test("the reading brings its sentence on screen while following, in both layouts", arguments: [(200, 150), (400, 300)])
+    func followBringsTheSentenceIn(count: Int, from: Int) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: count), in: model)
+            let cards = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { cards.close() }
+            await waitUntil { probe("SegmentCard", model) > 3 }
+            await startReading(model, from: from)
+            #expect(model.readAloud.isFollowing)
+            let cardShown = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number \(from) about", in: cards) }
+            #expect(cardShown, "card \(from) never reached the screen: \(String(describing: model.readAloud.item)) following \(model.readAloud.isFollowing) highlight \(String(describing: model.readingHighlights())) key \(model.readingViewKey) words \(HostedAccessibility.words(in: cards.host).prefix(12))")
+            await settle(for: .seconds(1))
+            #expect(model.readAloud.isFollowing, "the follow scroll counted as the user's")
+            await model.stopReading()
+
+            let paragraphs = HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { paragraphs.close() }
+            await settle()
+            await startReading(model, from: from - 1)
+            let chunkShown = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number \(from - 1) about", in: paragraphs) }
+            #expect(chunkShown, "the chunk holding \(from - 1) never reached the screen")
+            await settle(for: .seconds(1))
+            #expect(model.readAloud.isFollowing, "the follow scroll counted as the user's")
+            await model.stopReading()
+        }
+    }
+
+    @Test("a user scroll away from the sentence shows the pill, the app's own scroll does not, and the pill brings the sentence back")
+    func pillAfterAUserScroll() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 200), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            await waitUntil { probe("SegmentCard", model) > 3 }
+            await startReading(model)
+            let first = await waitUntil { visibleText(containing: "Turn number 0 about", in: hosted) }
+            #expect(first)
+            #expect(!pillShows(in: hosted))
+
+            model.readAloud.requestScroll(to: .bottom, asUser: false)
+            await settle(for: .milliseconds(600))
+            #expect(model.readAloud.isFollowing, "the app's own scroll counted as the user's")
+            #expect(!pillShows(in: hosted))
+
+            model.readAloud.requestScroll(to: .bottom, asUser: true)
+            await waitUntil { !model.readAloud.isFollowing }
+            let shown = await waitUntil { pillShows(in: hosted) }
+            #expect(shown)
+
+            let away = await waitUntil(timeoutMs: 30_000) { !visibleText(containing: "Turn number 0 about", in: hosted) }
+            #expect(away)
+
+            model.followReading()
+            #expect(model.readAloud.isFollowing)
+            let back = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number 0 about", in: hosted) }
+            #expect(back, "the sentence never came back")
+            let gone = await waitUntil(timeoutMs: 30_000) { !pillShows(in: hosted) }
+            #expect(gone, "following \(model.readAloud.isFollowing) pending \(model.readAloud.revealPending)")
+            await model.stopReading()
+        }
+    }
+
+    @Test("the pill or Open into a view built after the request lands on the sentence", arguments: [true, false])
+    func revealIntoAFreshView(segments: Bool) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 200), in: model)
+            await startReading(model, from: 150)
+            model.readAloud.userScrolled()
+            model.followReading()
+            #expect(model.readAloud.revealPending)
+
+            let hosted = segments
+                ? HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+                : HostedWindow(ContinuousTranscriptView(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let shown = await waitUntil(timeoutMs: 30_000) { visibleText(containing: "Turn number 150 about", in: hosted) }
+            #expect(shown, "the sentence never reached the screen")
+            let consumed = await waitUntil(timeoutMs: 30_000) { !model.readAloud.revealPending }
+            #expect(consumed)
+            await model.stopReading()
+        }
+    }
+
+    @Test("a search jump while following turns following off and offers the way back")
+    func findDetaches() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 200), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            await waitUntil { probe("SegmentCard", model) > 3 }
+            await startReading(model)
+            #expect(model.readAloud.isFollowing)
+
+            model.pendingRevealSegmentID = 150
+            let detached = await waitUntil(timeoutMs: 30_000) { !model.readAloud.isFollowing }
+            #expect(detached)
+            let shown = await waitUntil(timeoutMs: 30_000) { pillShows(in: hosted) }
+            #expect(shown)
+            await model.stopReading()
+        }
+    }
+
+    @Test("coming back to the entry shows the highlight and the pill, and the view does not jump")
+    func comingBack() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            let entry = try await open(Self.talk(segments: 200), in: model)
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            await waitUntil { probe("SegmentCard", model) > 3 }
+            await startReading(model)
+            model.readAloud.requestScroll(to: .bottom, asUser: true)
+            await waitUntil { pillShows(in: hosted) }
+
+            model.readAloud.transcriptViewHidden()
+            model.readAloud.transcriptViewShown(entryKey: entry.id)
+            await model.skipReading(by: 1)
+            await waitUntil { model.readAloud.item?.unitIndex == 1 }
+            await settle()
+            #expect(!model.readAloud.isFollowing)
+            #expect(pillShows(in: hosted))
+            #expect(!visibleText(containing: "Turn number 1 about", in: hosted))
+            await model.stopReading()
+        }
+    }
+}

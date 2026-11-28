@@ -1,0 +1,919 @@
+import SwiftUI
+import ParolaCore
+
+/// How a click on a row reaches the list: it plays, it adds to the selection, or it extends it.
+enum SegmentPick {
+    case plain
+    case toggle
+    case extend
+}
+
+struct SegmentCard: View {
+    @Environment(\.serifTranscript) private var serif
+    @Environment(\.transcriptTextStep) private var textStep
+    let segment: TranscriptSegment
+    let isCurrent: Bool
+    var hoveredSpeaker: Binding<String?> = .constant(nil)
+    var confidenceBucket: SegmentConfidence.Bucket? = nil
+    var qcIssues: [SubtitleQC.Issue] = []
+    let translation: String?
+    let translationSideBySide: Bool
+    /// The width of each column when the translation sits beside its original; nil stacks it.
+    var pairColumn: CGFloat? = nil
+    var reading: ReadingHighlight.Marks?
+    let isFavorite: Bool
+    let note: String?
+    let speakerColor: Color?
+    let speakerHasPerson: Bool
+    let matches: [TranscriptMatch]
+    let currentMatchID: TranscriptMatch.ID?
+    let isHighlighting: Bool
+    let hasPlayer: Bool
+    let isLast: Bool
+    let entryID: LibraryEntry.ID?
+    let monospacedTimestamps: Bool
+    let karaoke: Bool
+    let themeRevision: Int
+    let isEditable: Bool
+    let pendingEdit: Bool
+    var isSelected = false
+    var isKeyFocused = false
+    let playback: TranscriptPlayback
+    let onEditAttempt: (() -> Void)?
+    var onPick: ((SegmentPick) -> Void)? = nil
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @State private var hovering: Bool = false
+    @State private var inlineEdit = InlineEdit()
+    @State private var draftText: String = ""
+    @State private var renamingSpeaker: Bool = false
+    @State private var draftSpeakerName: String = ""
+    @State private var assigningSpeaker: Bool = false
+    @State private var assigningPerson: Bool = false
+    @State private var draftAssignSpeakerName: String = ""
+    @State private var copied = false
+    @State private var copiedReset: Task<Void, Never>?
+    @FocusState private var editingFocus: Bool
+
+    private let radius: CGFloat = DS.Radius.regular
+
+    private var isEditing: Bool { inlineEdit.isEditing }
+
+    var body: some View {
+        BodyProbe.hit("SegmentCard", model)
+        return VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+            topLine
+            contentRow
+            if isEditing {
+                Text("Return to save · Esc to cancel")
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+            }
+            if let note, !note.isEmpty {
+                noteRow(text: note)
+            }
+        }
+        .padding(.horizontal, DS.Spacing.medium)
+        .padding(.vertical, DS.Spacing.regular)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if readingWashesCard {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(ReadingHighlightStyle.wash(increasedContrast: contrast == .increased))
+            }
+        }
+        .rowChrome(
+            selected: isSelected || isCurrent,
+            hovered: hovering,
+            radius: radius,
+            selection: .wash(fill: isSelected ? DS.Color.selectionWash : DS.Color.nowWash)
+        )
+        .overlay(alignment: .leading) {
+            if isCurrent {
+                Capsule()
+                    .fill(DS.Color.highlightInk)
+                    .frame(width: 3)
+                    .padding(.vertical, 10)
+                    .padding(.leading, DS.Spacing.snug)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay { rim }
+        .overlay(alignment: .bottom) { hairline }
+        // .textSelection consumes plain taps, so only a simultaneous tap also seeks from clicks on the text.
+        .simultaneousGesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .subviews : .all)
+        // Under word karaoke the text keeps its clicks for the word links, which a card seek would race; the rest replays.
+        .gesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .all : .subviews)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
+        .accessibilityElement(children: .contain)
+        .menuAccessibility(menuGroups)
+        .contextMenu { MenuActionGroups(groups: menuGroups).menuIcons() }
+        .draggable(draggablePayload)
+        .onHover { hovering = $0 }
+        .onChange(of: pendingEdit, initial: true) { _, pending in
+            guard pending, isEditable else { return }
+            model.pendingSegmentEditID = nil
+            beginEditing()
+        }
+        .modifier(SegmentCardAlerts(
+            isEditable: isEditable,
+            speaker: segment.speaker,
+            segmentID: segment.id,
+            renamingSpeaker: $renamingSpeaker,
+            draftSpeakerName: $draftSpeakerName,
+            assigningSpeaker: $assigningSpeaker,
+            draftAssignSpeakerName: $draftAssignSpeakerName
+        ))
+    }
+
+    /// The keyboard ring, and under Increase Contrast a rim on the row under the playhead, which its wash alone would not set apart.
+    @ViewBuilder
+    private var rim: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if isKeyFocused {
+            shape.strokeBorder(DS.Color.accentInk, lineWidth: 2).allowsHitTesting(false)
+        } else if isCurrent, contrast == .increased {
+            shape.strokeBorder(DS.Color.accentInk, lineWidth: 1).allowsHitTesting(false)
+        }
+    }
+
+    /// The library rows' rule: a hairline inset from both sides that leaves a row the pointer, the playhead or a selection holds.
+    @ViewBuilder
+    private var hairline: some View {
+        if !(isLast || hovering || isCurrent || isSelected || isKeyFocused) {
+            DS.Palette.divider
+                .frame(height: 1 / displayScale)
+                .padding(.horizontal, DS.Spacing.medium)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// A pair shows two columns when the layout leaves room for them, and the translation under its original otherwise.
+    @ViewBuilder
+    private var contentRow: some View {
+        if let translation, !isEditing, let pairColumn {
+            HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
+                content
+                    .frame(width: pairColumn, alignment: .leading)
+                translationText(translation)
+                    .frame(width: pairColumn, alignment: .leading)
+            }
+            .overlay { PairDivider() }
+        } else {
+            VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let translation, !isEditing {
+                    translationText(translation)
+                        .padding(.leading, DS.Spacing.regular)
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(DS.Palette.divider).frame(width: 2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var readingWash: Color { ReadingHighlightStyle.wash(increasedContrast: contrast == .increased) }
+
+    /// Word and synthetic karaoke draw the text themselves, so under them the whole card carries the reading wash.
+    private var readingWashesCard: Bool {
+        guard reading?.original != nil, !isEditing else { return false }
+        return showsWordKaraoke || (isCurrent && karaoke && hasPlayer)
+    }
+
+    private func translationText(_ text: String) -> some View {
+        Text(translationAttributed(text))
+            .font(DS.Font.transcript(step: textStep, serif: serif))
+            .lineSpacing(textStep.leading)
+            .foregroundStyle(DS.Color.secondaryText)
+            .textSelection(.enabled)
+            .axLeaf("Card.Text.Translation")
+    }
+
+    private func translationAttributed(_ text: String) -> AttributedString {
+        guard let range = reading?.translation else { return AttributedString(Self.displayText(text)) }
+        return ReadingHighlightStyle.attributed(text, extent: .range(range), wash: readingWash)
+    }
+
+    private var labelledSpeaker: (raw: String, label: String)? {
+        guard let raw = segment.speaker, let label = Self.speakerLabel(for: raw) else { return nil }
+        return (raw, label)
+    }
+
+    private var topLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+            if let speaker = labelledSpeaker {
+                speakerChip(raw: speaker.raw, label: speaker.label)
+            }
+            timestampButton
+            Spacer(minLength: DS.Spacing.small)
+            trailingSlot
+        }
+    }
+
+    static let slotWidth: CGFloat = 112
+    static let slotHeight: CGFloat = 24
+
+    private var showsHoverControls: Bool {
+        Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)
+    }
+
+    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line.
+    private var trailingSlot: some View {
+        ZStack(alignment: .trailing) {
+            restGlyphs
+                .opacity(showsHoverControls ? 0 : 1)
+            hoverControls
+                .opacity(showsHoverControls ? 1 : 0)
+                .allowsHitTesting(showsHoverControls)
+        }
+        .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)
+        .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsHoverControls)
+    }
+
+    private var restGlyphs: some View {
+        HStack(spacing: DS.Spacing.snug) {
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .accessibilityLabel("Favorite")
+                    .axLeaf("Card.Badge.Favorite")
+            }
+            if let note = Self.confidenceNote(confidenceBucket) {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.warningText)
+                    .help(note)
+                    .accessibilityLabel(note)
+                    .axLeaf("Card.Badge.LowConfidence")
+            } else if confidenceBucket == .medium {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help("Medium confidence")
+                    .accessibilityLabel("Medium confidence")
+                    .axLeaf("Card.Badge.MediumConfidence")
+            }
+            if !qcIssues.isEmpty {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help(Self.qcHelpText(qcIssues))
+                    .accessibilityLabel("Subtitle warnings")
+                    .axLeaf("Card.Badge.SubtitleQC")
+            }
+        }
+    }
+
+    private var hoverControls: some View {
+        HStack(spacing: DS.Spacing.hair) {
+            if hasPlayer {
+                glyphButton("play.fill", help: "Play from here") { playback.play(from: segment) }
+                    .axLeaf("Card.Button.Play")
+            }
+            if isEditable {
+                glyphButton(
+                    isFavorite ? "star.fill" : "star",
+                    help: isFavorite ? "Remove from favorites" : "Add to favorites",
+                    tint: isFavorite ? DS.Color.accentInk : DS.Color.secondaryText,
+                    unavailableReason: libraryOnlyReason
+                ) {
+                    model.toggleSegmentFavorite(segment.id)
+                }
+                .axLeaf("Card.Button.Favorite")
+                glyphButton("pencil", help: "Edit") { beginEditing() }
+                    .axLeaf("Card.Button.Edit")
+            }
+            moreMenu
+        }
+    }
+
+    private func glyphButton(
+        _ systemName: String,
+        help: LocalizedStringKey,
+        tint: Color = DS.Color.secondaryText,
+        unavailableReason: LocalizedStringKey? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13))
+        }
+        .buttonStyle(GlyphButtonStyle())
+        .foregroundStyle(tint)
+        .opacity(unavailableReason == nil ? 1 : DS.Opacity.disabled)
+        .disabled(unavailableReason != nil)
+        .help(unavailableReason ?? help)
+        .accessibilityLabel(help)
+    }
+
+    private var timestampButton: some View {
+        Button {
+            playback.play(from: segment)
+        } label: {
+            Text(Timecode.format(segment.start))
+                .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: monospacedTimestamps))
+                .foregroundStyle(isCurrent ? DS.Color.highlightInk : DS.Color.secondaryText)
+        }
+        .buttonStyle(.plain)
+        .help("Play from here")
+        .axLeaf("Card.Button.SeekTimestamp")
+    }
+
+    @ViewBuilder
+    private func speakerChip(raw: String, label: String) -> some View {
+        let name = Text(label)
+            .font(DS.Font.transcriptLabel(step: textStep))
+            .foregroundStyle(speakerColor ?? DS.Color.primaryText)
+        if isEditable {
+            Button {
+                assigningPerson = true
+            } label: {
+                name
+            }
+            .buttonStyle(.plain)
+            .help(!speakerHasPerson
+                ? String(localized: "Unknown speaker, click to assign")
+                : String(localized: "Click to reassign this speaker"))
+            .onHover { hovering in
+                hoveredSpeaker.wrappedValue = hovering ? raw : nil
+            }
+            .popover(isPresented: $assigningPerson, arrowEdge: .bottom) {
+                AssignSpeakerPopover(label: raw) {
+                    draftSpeakerName = label
+                    renamingSpeaker = true
+                }
+                .environment(model)
+            }
+            .contextMenu {
+                Group {
+                    Button("Rename \(label)…", systemImage: "pencil") {
+                        draftSpeakerName = label
+                        renamingSpeaker = true
+                    }
+                    assignSegmentMenu
+                }
+                .menuIcons()
+            }
+            .axLeaf("Card.Button.Speaker")
+        } else {
+            name
+                .onHover { hovering in
+                    hoveredSpeaker.wrappedValue = hovering ? raw : nil
+                }
+                .axLeaf("Card.Label.Speaker")
+        }
+    }
+
+    @ViewBuilder
+    private func noteRow(text: String) -> some View {
+        let body = HStack(alignment: .top, spacing: DS.Spacing.small) {
+            Capsule()
+                .fill(DS.Color.secondaryText.opacity(0.4))
+                .frame(width: 2)
+            Text(text)
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, DS.Spacing.hair)
+        if isEditable, entryID != nil {
+            Button { model.beginEditingNote(for: segment) } label: { body }
+                .buttonStyle(.plain)
+                .help("Edit note")
+        } else {
+            body
+        }
+    }
+
+    /// The stripe is colour alone, so a low segment also says so in a glyph that VoiceOver reads.
+    nonisolated static func confidenceNote(_ bucket: SegmentConfidence.Bucket?) -> String? {
+        bucket == .low ? String(localized: "Low confidence") : nil
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isEditing {
+            TextField("Segment text", text: $draftText, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
+                .lineLimit(1...20)
+                .padding(DS.Spacing.snug)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DS.Radius.small + 2, style: .continuous)
+                        .strokeBorder(DS.Color.accentInk, lineWidth: 1.5)
+                )
+                .padding(-DS.Spacing.snug)
+                .writingToolsBehavior(.complete)
+                .focused($editingFocus)
+                .onChange(of: editingFocus) { _, focused in
+                    if !focused { endEditing(.commit) }
+                }
+                .onSubmit { endEditing(.commit) }
+                .onKeyPress(.escape) {
+                    endEditing(.cancel)
+                    return .handled
+                }
+        } else if isHighlighting {
+            highlightedText
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
+                .textSelection(.enabled)
+        } else if showsWordKaraoke, let words = segment.words {
+            WordKaraoke(words: words, playback: playback)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
+                .textSelection(.enabled)
+                .tint(.primary)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url.scheme == "parola-seek-time",
+                          let seconds = url.host(percentEncoded: false).flatMap(Double.init) else {
+                        return .systemAction
+                    }
+                    playback.seekAndPlay(seconds: seconds)
+                    return .handled
+                })
+        } else if isCurrent, karaoke, hasPlayer {
+            SyntheticKaraoke(segment: segment, playback: playback)
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
+                .textSelection(.enabled)
+        } else {
+            Text(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
+                .font(DS.Font.transcript(step: textStep, serif: serif))
+                .lineSpacing(textStep.leading)
+                .textSelection(.enabled)
+        }
+    }
+
+    private func seekFromCard() {
+        // hoveredSpeaker is set only while the pointer sits on the chip, which opens its popover instead.
+        guard !isEditing, !(isEditable && hoveredSpeaker.wrappedValue != nil) else { return }
+        let modifiers = NSEvent.modifierFlags
+        if isEditable, modifiers.contains(.command) {
+            onPick?(.toggle)
+        } else if isEditable, modifiers.contains(.shift) {
+            onPick?(.extend)
+        } else {
+            onPick?(.plain)
+            playback.choose(segment)
+        }
+    }
+
+    private var showsWordKaraoke: Bool {
+        !isEditing
+            && !isHighlighting
+            && isCurrent
+            && karaoke
+            && segment.words?.isEmpty == false
+    }
+
+    static func displayText(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func qcHelpText(_ issues: [SubtitleQC.Issue]) -> String {
+        issues.map { issue in
+            switch issue {
+            case .lineTooLong(let limit):
+                return "Line longer than \(limit) characters"
+            case .tooFast(let charactersPerSecond):
+                return "\(charactersPerSecond) characters per second"
+            case .tooShort:
+                return "Shorter than \(SubtitleQC.minimumDuration) seconds"
+            }
+        }.joined(separator: "\n")
+    }
+
+    nonisolated static func speakerLabel(for speaker: String?) -> String? {
+        TranscriptParagraphRule.speakerLabel(for: speaker)
+    }
+
+    @State private var timingPopoverOpen = false
+
+    /// The strip holds the timing popover's anchor, so it outlives the hover while the popover is open.
+    static func showsActionStrip(hovering: Bool, timingPopoverOpen: Bool, isEditing: Bool) -> Bool {
+        (hovering || timingPopoverOpen) && !isEditing
+    }
+
+    /// The slot's `…` capsule; it carries everything the context menu does.
+    private var moreMenu: some View {
+        Menu {
+            MenuActionGroups(groups: menuGroups).menuIcons()
+        } label: {
+            RowActionGlyph(systemImage: "ellipsis")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More actions")
+        .accessibilityLabel("More actions")
+        .axLeaf("Card.Menu.More")
+        .popover(isPresented: $timingPopoverOpen, arrowEdge: .top) {
+            SegmentTimingPopover(segment: segment)
+                .environment(model)
+        }
+        // A popover follows its anchor out of the scroll view and past the window's edge.
+        .onScrollVisibilityChange { visible in
+            if !visible { timingPopoverOpen = false }
+        }
+    }
+
+    /// Everything the slot's `…` offers, for a right-click and VoiceOver too; a viewer offers what leaves the document alone.
+    private var menuGroups: [[MenuActionItem]] {
+        let libraryOnly = libraryOnlyReason != nil
+        var start: [MenuActionItem] = []
+        if hasPlayer {
+            start.append(MenuActionItem(id: "play", title: Text("Play from Here"), symbol: "play", leaf: "Card.MenuItem.Play") {
+                playback.play(from: segment)
+            })
+        }
+        guard isEditable else {
+            return [start, copyItems]
+        }
+        let model = model
+        start.append(MenuActionItem(
+            id: "readFromHere", title: Text("Read Aloud from Here"), symbol: DS.Symbol.readAloud,
+            isEnabled: { model.readingBlockedReason == nil }, leaf: "Card.MenuItem.ReadFromHere"
+        ) { readFromHere() })
+        let edit = [
+            MenuActionItem(id: "edit", title: Text("Edit Segment"), symbol: "pencil", leaf: "Card.MenuItem.Edit") { beginEditing() },
+            MenuActionItem(id: "note", title: Text("Add Note…"), symbol: "note.text", isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Note") {
+                model.beginEditingNote(for: segment)
+            },
+            MenuActionItem(
+                id: "favorite", title: Text(isFavorite ? "Unfavorite" : "Favorite"), symbol: isFavorite ? "star.slash" : "star",
+                isEnabled: { !libraryOnly }, leaf: "Card.MenuItem.Favorite"
+            ) { model.toggleSegmentFavorite(segment.id) },
+        ]
+        let isLast = isLast
+        let reshape = [
+            MenuActionItem(id: "timing", title: Text("Nudge Timing…"), symbol: "arrow.left.and.right", leaf: "Card.MenuItem.Timing") {
+                timingPopoverOpen = true
+            },
+            MenuActionItem(id: "split", title: Text("Split Segment"), symbol: "scissors", leaf: "Card.MenuItem.Split") { splitSegment() },
+            MenuActionItem(
+                id: "merge", title: Text("Merge with Next Segment"), symbol: "arrow.triangle.merge", isEnabled: { !isLast },
+                leaf: "Card.MenuItem.Merge"
+            ) { model.mergeSegmentWithNext(id: segment.id) },
+            MenuActionItem(id: "addBelow", title: Text("Add Segment Below"), symbol: "plus", leaf: "Card.MenuItem.AddBelow") {
+                model.addSegment(after: segment.id)
+            },
+        ]
+        let assign = MenuActionItem(
+            id: "assign", title: Text("Assign This Segment to"), symbol: "person.crop.circle",
+            submenu: AnyView(assignItems.environment(model))
+        )
+        let delete = MenuActionItem(
+            id: "delete", title: Text("Delete Segment"), symbol: "trash", isDestructive: true, leaf: "Card.MenuItem.Delete"
+        ) { model.deleteSegment(id: segment.id) }
+        return [start, edit, copyItems, reshape, [assign], [delete]]
+    }
+
+    private var copyItems: [MenuActionItem] {
+        let hasEntry = entryID != nil
+        return [
+            MenuActionItem(id: "copy", title: Text("Copy Segment"), symbol: "doc.on.doc", leaf: "Card.MenuItem.Copy") { copySegment() },
+            MenuActionItem(
+                id: "copyLink", title: Text("Copy Link to This Segment"), symbol: "link", isEnabled: { hasEntry },
+                leaf: "Card.MenuItem.CopyLink"
+            ) { copyDeeplink() },
+        ]
+    }
+
+    /// Notes and favorites are kept on the library entry, so a batch result, fetched subtitles or a restored take has nowhere to put them.
+    private var libraryOnlyReason: LocalizedStringKey? {
+        entryID == nil ? "Save the transcript to the library first" : nil
+    }
+
+    /// The ••• menu carries it too: a right-click over selectable text can land on the system editing menu instead.
+    private var assignSegmentMenu: some View {
+        Menu("Assign This Segment to", systemImage: "person.crop.circle") { assignItems }
+    }
+
+    private var assignItems: some View {
+        SegmentAssignItems(segment: segment) {
+            draftAssignSpeakerName = ""
+            assigningSpeaker = true
+        }
+        .equatable()
+    }
+
+    private func splitSegment() {
+        model.splitAtPlayingWord(segment)
+    }
+
+    private func readFromHere() {
+        Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segment.id)) }
+    }
+
+    private func beginEditing() {
+        draftText = segment.text
+        inlineEdit.begin()
+        Task { @MainActor in editingFocus = true }
+    }
+
+    /// How an inline edit ends: Return and focus loss keep the draft, Escape throws it away.
+    enum EditEnding {
+        case commit
+        case cancel
+
+        /// The text to write back, or nil when the transcript stays as it is.
+        func textToWrite(draft: String, original: String) -> String? {
+            guard self == .commit, draft != original else { return nil }
+            return draft
+        }
+    }
+
+    /// Tracks whether an edit is open, so the focus loss that follows Return or Escape writes nothing the second time.
+    struct InlineEdit {
+        private(set) var isEditing = false
+
+        mutating func begin() {
+            isEditing = true
+        }
+
+        mutating func end(_ ending: EditEnding, draft: String, original: String) -> String? {
+            guard isEditing else { return nil }
+            isEditing = false
+            return ending.textToWrite(draft: draft, original: original)
+        }
+    }
+
+    private func endEditing(_ ending: EditEnding) {
+        if let text = inlineEdit.end(ending, draft: draftText, original: segment.text) {
+            model.editSegment(id: segment.id, newText: text)
+        }
+    }
+
+    nonisolated static func syntheticKaraokeTokens(_ text: String) -> [String] {
+        text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+    }
+
+    nonisolated static func syntheticKaraokeIndex(cumulativeChars: [Int], progress: Double) -> Int {
+        guard let total = cumulativeChars.last, total > 0 else { return cumulativeChars.count - 1 }
+        let target = Int((min(1.0, max(0, progress)) * Double(total)).rounded())
+        return cumulativeChars.firstIndex { $0 >= target } ?? cumulativeChars.count - 1
+    }
+
+    static func syntheticKaraokeText(tokens: [String], spokenIndex: Int) -> AttributedString {
+        var attr = AttributedString()
+        for (index, token) in tokens.enumerated() {
+            var piece = AttributedString(token + (index == tokens.count - 1 ? "" : " "))
+            if index == spokenIndex {
+                piece.foregroundColor = DS.Color.primaryText
+                piece.backgroundColor = DS.Color.nowWordWash
+            }
+            attr.append(piece)
+        }
+        return attr
+    }
+
+    private var highlightedText: Text {
+        Text(TranscriptSearchHighlight.attributed(
+            segment.text,
+            matches: matches,
+            currentMatchID: currentMatchID,
+            reading: reading?.original.flatMap { ReadingHighlightStyle.bodyRange(of: $0, in: segment.text) },
+            readingWash: readingWash
+        ))
+    }
+
+    static func karaokeText(words: [WordTiming], activeWordID: WordTiming.ID?) -> AttributedString {
+        var attr = AttributedString()
+        for (index, word) in words.enumerated() {
+            if index > 0, word.word.first != "'", word.word.first != "\u{2019}" {
+                attr.append(AttributedString(" "))
+            }
+            var piece = AttributedString(word.word)
+            // Explicit foreground on every linked run, or the link tint overrides it (7977ad5).
+            piece.link = URL(string: "parola-seek-time://\(word.start)")
+            piece.underlineStyle = nil
+            piece.foregroundColor = DS.Color.primaryText
+            if word.id == activeWordID {
+                piece.backgroundColor = DS.Color.nowWordWash
+            }
+            attr.append(piece)
+        }
+        return attr
+    }
+
+    private func copySegment() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(draggablePayload, forType: .string)
+        copied = true
+        copiedReset?.cancel()
+        copiedReset = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            copied = false
+        }
+    }
+
+    private func copyDeeplink() {
+        guard let entryID else { return }
+        var components = URLComponents()
+        components.scheme = AppVariant.current.urlScheme
+        components.host = "open"
+        components.queryItems = [
+            URLQueryItem(name: "entry", value: entryID),
+            URLQueryItem(name: "t", value: String(format: "%.2f", segment.start)),
+        ]
+        guard let url = components.url else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+    }
+
+    private var draggablePayload: String {
+        let stamp = Timecode.format(segment.start)
+        let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let speaker = Self.speakerLabel(for: segment.speaker) {
+            return "\(stamp)  \(speaker): \(body)"
+        }
+        return "\(stamp)  \(body)"
+    }
+}
+
+/// Owns the playback tick so the whole card doesn't re-render five times a second while a segment plays.
+private struct SyntheticKaraoke: View {
+    let segment: TranscriptSegment
+    let playback: TranscriptPlayback
+
+    private let tokens: [String]
+    private let cumulativeChars: [Int]
+
+    init(segment: TranscriptSegment, playback: TranscriptPlayback) {
+        self.segment = segment
+        self.playback = playback
+        let tokens = SegmentCard.syntheticKaraokeTokens(segment.text)
+        self.tokens = tokens
+        var running = 0
+        cumulativeChars = tokens.map {
+            running += $0.count
+            return running
+        }
+    }
+
+    var body: some View {
+        if tokens.isEmpty {
+            Text(segment.text)
+        } else {
+            SyntheticKaraokeLine(tokens: tokens, spokenIndex: spokenIndex)
+                .equatable()
+        }
+    }
+
+    private var spokenIndex: Int {
+        let elapsed = max(0, playback.currentTime - segment.start)
+        let span = max(0.001, segment.end - segment.start)
+        return SegmentCard.syntheticKaraokeIndex(cumulativeChars: cumulativeChars, progress: elapsed / span)
+    }
+}
+
+private struct SyntheticKaraokeLine: View, Equatable {
+    let tokens: [String]
+    let spokenIndex: Int
+
+    var body: some View {
+        Text(SegmentCard.syntheticKaraokeText(tokens: tokens, spokenIndex: spokenIndex))
+    }
+}
+
+extension SegmentCard: Equatable {
+    nonisolated static func == (lhs: SegmentCard, rhs: SegmentCard) -> Bool {
+        lhs.segment == rhs.segment
+            && lhs.isCurrent == rhs.isCurrent
+            && lhs.confidenceBucket == rhs.confidenceBucket
+            && lhs.qcIssues == rhs.qcIssues
+            && lhs.translation == rhs.translation
+            && lhs.translationSideBySide == rhs.translationSideBySide
+            && lhs.pairColumn == rhs.pairColumn
+            && lhs.reading == rhs.reading
+            && lhs.isFavorite == rhs.isFavorite
+            && lhs.note == rhs.note
+            && lhs.speakerColor == rhs.speakerColor
+            && lhs.speakerHasPerson == rhs.speakerHasPerson
+            && lhs.matches == rhs.matches
+            && lhs.currentMatchID == rhs.currentMatchID
+            && lhs.isHighlighting == rhs.isHighlighting
+            && lhs.hasPlayer == rhs.hasPlayer
+            && lhs.isLast == rhs.isLast
+            && lhs.entryID == rhs.entryID
+            && lhs.monospacedTimestamps == rhs.monospacedTimestamps
+            && lhs.karaoke == rhs.karaoke
+            && lhs.themeRevision == rhs.themeRevision
+            && lhs.isEditable == rhs.isEditable
+            && lhs.pendingEdit == rhs.pendingEdit
+            && lhs.isSelected == rhs.isSelected
+            && lhs.isKeyFocused == rhs.isKeyFocused
+            && lhs.playback === rhs.playback
+    }
+}
+
+/// The two alerts the speaker chip and the assign menu raise; a viewer never opens them, so it never builds them.
+private struct SegmentCardAlerts: ViewModifier {
+    let isEditable: Bool
+    let speaker: String?
+    let segmentID: TranscriptSegment.ID
+    @Binding var renamingSpeaker: Bool
+    @Binding var draftSpeakerName: String
+    @Binding var assigningSpeaker: Bool
+    @Binding var draftAssignSpeakerName: String
+
+    @Environment(AppModel.self) private var model
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isEditable {
+            content
+                .alert("Rename speaker", isPresented: $renamingSpeaker, presenting: speaker) { current in
+                    TextField("Name", text: $draftSpeakerName)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Rename") {
+                        let trimmed = draftSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        model.renameSpeakerLabel(current, to: trimmed)
+                    }
+                }
+                .alert("Assign speaker", isPresented: $assigningSpeaker) {
+                    TextField("Name", text: $draftAssignSpeakerName)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Assign") {
+                        let trimmed = draftAssignSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Task { await model.assignSegment(segmentID, toNewPersonNamed: trimmed) }
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Its own view so the people lists are read when the menu is built, not on every pass of the card.
+private struct SegmentAssignItems: View, Equatable {
+    let segment: TranscriptSegment
+    let onNewPerson: () -> Void
+
+    nonisolated static func == (lhs: SegmentAssignItems, rhs: SegmentAssignItems) -> Bool {
+        lhs.segment == rhs.segment
+    }
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let choices = model.segmentSpeakerChoices(peopleLimit: 10)
+        ForEach(choices.speakers, id: \.self) { name in
+            Toggle(isOn: Binding(
+                get: { name == segment.speaker },
+                set: { _ in model.assignSpeaker(name, toSegmentID: segment.id) }
+            )) {
+                Text(verbatim: name)
+            }
+            .axLeaf("Card.MenuItem.AssignSpeaker.\(name)")
+        }
+        if !choices.speakers.isEmpty { Divider() }
+        ForEach(choices.people.top) { person in
+            Button(person.name) { model.assignSpeaker(person.name, toSegmentID: segment.id) }
+                .axLeaf("Card.MenuItem.AssignPerson.\(person.name)")
+        }
+        MorePeopleMenu(people: choices.people.more) { model.assignSpeaker($0.name, toSegmentID: segment.id) }
+        Button("New Person…", action: onNewPerson)
+            .axLeaf("Card.MenuItem.AssignNewPerson")
+        if segment.speaker != nil {
+            Divider()
+            Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }
+                .axLeaf("Card.MenuItem.NoSpeaker")
+        }
+    }
+}
+
+/// Owns the current word so the card doesn't re-render for every word spoken.
+private struct WordKaraoke: View {
+    let words: [WordTiming]
+    let playback: TranscriptPlayback
+
+    var body: some View {
+        WordKaraokeLine(words: words, activeWordID: playback.currentWordID)
+            .equatable()
+    }
+}
+
+private struct WordKaraokeLine: View, Equatable {
+    let words: [WordTiming]
+    let activeWordID: WordTiming.ID?
+
+    var body: some View {
+        Text(SegmentCard.karaokeText(words: words, activeWordID: activeWordID))
+    }
+}

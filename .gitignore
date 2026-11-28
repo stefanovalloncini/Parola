@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.vscode/
+
+# xcodegen output — regenerate with `xcodegen generate`
+ParolaApp/ParolaApp.xcodeproj/
+
+# SwiftPM
+Package.resolved.lock
+.swiftpm/

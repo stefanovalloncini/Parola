@@ -1,0 +1,216 @@
+import SwiftUI
+import ParolaCore
+
+/// Which window a transcript view draws: the main window's open entry, or a viewer's own.
+@MainActor
+enum TranscriptHost {
+    case main(AppModel)
+    case viewer(EntryWindowSession)
+
+    var playback: TranscriptPlayback {
+        switch self {
+        case .main(let model): model.playback
+        case .viewer(let session): session.playback
+        }
+    }
+
+    var find: TranscriptFinder {
+        switch self {
+        case .main(let model): model.find
+        case .viewer(let session): session.find
+        }
+    }
+
+    var entryID: LibraryEntry.ID? {
+        switch self {
+        case .main(let model): model.selectedEntryID
+        case .viewer(let session): session.entryID
+        }
+    }
+
+    var transcript: Transcript? {
+        switch self {
+        case .main(let model): model.transcript
+        case .viewer(let session): session.transcript
+        }
+    }
+
+    /// Moves when the transcript changes: the main window's counter, or the viewer's count of loads.
+    var version: Int {
+        switch self {
+        case .main(let model): model.transcriptVersion
+        case .viewer(let session): session.transcriptVersion
+        }
+    }
+
+    var speakers: [String] {
+        switch self {
+        case .main(let model): model.transcriptSpeakers
+        case .viewer(let session): session.speakers
+        }
+    }
+
+    var favorites: Set<Int> {
+        switch self {
+        case .main(let model): model.selectedEntryFavorites
+        case .viewer(let session): session.favorites
+        }
+    }
+
+    func note(for segmentID: TranscriptSegment.ID) -> String? {
+        switch self {
+        case .main(let model): model.currentSegmentNote(for: segmentID)
+        case .viewer(let session): session.notes[String(segmentID)]
+        }
+    }
+
+    /// The colour index each assigned speaker label wears, resolved through the people directory when read.
+    var speakerColorIndices: [String: Int] {
+        switch self {
+        case .main(let model): model.speakerColorIndices
+        case .viewer(let session): session.speakerColorIndices
+        }
+    }
+
+    func speakerColor(for label: String) -> Color {
+        switch self {
+        case .main(let model): model.speakerColor(for: label)
+        case .viewer(let session): DS.speakerColor(for: label, colorIndex: session.speakerColorIndices[label])
+        }
+    }
+
+    func hasPerson(forSpeaker label: String) -> Bool {
+        switch self {
+        case .main(let model): model.person(forSpeaker: label) != nil
+        case .viewer(let session): session.colorIndex(forSpeaker: label) != nil
+        }
+    }
+
+    /// A filter set in the main pane belongs to that pane, so a viewer never shows favourites only.
+    var favoritesOnly: Bool {
+        switch self {
+        case .main(let model): model.favoritesOnly
+        case .viewer: false
+        }
+    }
+
+    var speakerFilter: String? {
+        get {
+            switch self {
+            case .main(let model): model.selectedEntryID.flatMap { model.entrySpeakerFilters[$0] }
+            case .viewer(let session): session.speakerFilter
+            }
+        }
+        nonmutating set {
+            switch self {
+            case .main(let model):
+                guard let entryID = model.selectedEntryID else { return }
+                if let newValue {
+                    model.entrySpeakerFilters[entryID] = newValue
+                } else {
+                    model.entrySpeakerFilters.removeValue(forKey: entryID)
+                }
+            case .viewer(let session):
+                session.speakerFilter = newValue
+            }
+        }
+    }
+
+    /// Whether the window changes the document; the one switch for hover controls, the assign button and every editing action.
+    var isEditable: Bool {
+        if case .main = self { return true }
+        return false
+    }
+
+    /// The reading's key: set for the one window the Read Aloud highlight, follow and pill belong to.
+    var readingKey: String? {
+        switch self {
+        case .main(let model): model.readingViewKey
+        case .viewer: nil
+        }
+    }
+
+    /// Another entry opens at its top, unless a search hit or an Open from Now Reading is about to place it.
+    var startsAtTop: Bool {
+        guard playback.pendingRevealSegmentID == nil else { return false }
+        switch self {
+        case .main(let model): return !model.readAloud.revealPending
+        case .viewer: return true
+        }
+    }
+
+    var showsTitleHeading: Bool { isEditable }
+
+    var pendingEditSegmentID: TranscriptSegment.ID? {
+        switch self {
+        case .main(let model): model.pendingSegmentEditID
+        case .viewer: nil
+        }
+    }
+
+    func clearPendingEdit() {
+        if case .main(let model) = self { model.pendingSegmentEditID = nil }
+    }
+
+    func requestEditHint() {
+        if case .viewer(let session) = self { session.requestEditHint() }
+    }
+
+    /// A scroll the app didn't make itself ends the reading's follow; a viewer's scroll never reaches the reading.
+    func readingScrolledByUser() {
+        if case .main(let model) = self { model.readingScrolledByUser() }
+    }
+
+    /// Where a layout leaving for the Summary or Chat pane keeps its rows; nil while it leaves for anything else.
+    var rowsKeptForPaneSwitch: KeptTranscriptRows? {
+        guard case .main(let model) = self, model.transcriptPaneMode != .transcript else { return nil }
+        return model.keptTranscriptRows
+    }
+
+    var keptRows: KeptTranscriptRows? {
+        if case .main(let model) = self { model.keptTranscriptRows } else { nil }
+    }
+}
+
+/// A long transcript builds its rows off the main actor; kept across Summary or Chat, the switch back draws them at once.
+@MainActor
+final class KeptTranscriptRows {
+    private var kept: (matches: (Any) -> Bool, rows: Any)?
+
+    func keep<Key: Equatable, Rows>(_ rows: Rows, for key: Key) {
+        kept = ({ ($0 as? Key) == key }, rows)
+    }
+
+    /// The rows kept for `key`, once.
+    func take<Key: Equatable, Rows>(_: Rows.Type, for key: Key) -> Rows? {
+        defer { kept = nil }
+        guard let kept, kept.matches(key) else { return nil }
+        return kept.rows as? Rows
+    }
+
+    func clear() {
+        kept = nil
+    }
+}
+
+/// The wait both layouts make for the row or chunk a search result named: it exists only once the derive or the build lands.
+@MainActor
+enum PendingReveal {
+    static func waitUntil(_ isReady: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(60)
+        repeat {
+            try? await Task.sleep(for: .milliseconds(16))
+        } while !isReady() && !Task.isCancelled && ContinuousClock.now < deadline
+        return isReady()
+    }
+}
+
+extension TranscriptHost: Equatable {
+    nonisolated static func == (lhs: TranscriptHost, rhs: TranscriptHost) -> Bool {
+        switch (lhs, rhs) {
+        case let (.main(a), .main(b)): a === b
+        case let (.viewer(a), .viewer(b)): a === b
+        default: false
+        }
+    }
+}

@@ -1,0 +1,47 @@
+import SwiftUI
+import AppKit
+
+struct UpdatesPane: View {
+    @Environment(AppModel.self) private var model
+    @State private var feedConfigured: Bool = SparkleUpdater.shared.feedURLConfigured
+
+    var body: some View {
+        @Bindable var model = model
+        return SettingsForm {
+            if feedConfigured {
+                SettingsSection {
+                    SettingRow("Check automatically",
+                               description: "Looks for updates in the background once a day.") {
+                        Toggle("", isOn: $model.sparkleAutomatic).labelsHidden()
+                            .axLeaf("Updates.Toggle.Automatic")
+                    }
+                    SettingRow("Check now",
+                               description: "Looks for a new version straight away.") {
+                        Button("Check for Updates…") {
+                            SparkleUpdater.shared.checkForUpdates()
+                        }
+                        .axLeaf("Updates.Button.CheckNow")
+                    }
+                }
+                SettingHelper(text: "Updates are signed and verified with Sparkle's EdDSA keys before installation.")
+                ResetPaneButton(scope: .updates)
+            } else {
+                SettingsSection {
+                    SettingRow("New versions",
+                               description: "Automatic updates aren't available in this build.") {
+                        Button("Open Releases Page") {
+                            NSWorkspace.shared.open(SupportLinks.releases)
+                        }
+                        .axLeaf("Updates.Button.Releases")
+                    }
+                }
+                #if DEBUG
+                SettingHelper(text: "Set the SUFeedURL and SUPublicEDKey keys in project.yml before shipping. Generate the keypair once with Sparkle's generate_keys tool.")
+                #endif
+            }
+        }
+        .onAppear {
+            feedConfigured = SparkleUpdater.shared.feedURLConfigured
+        }
+    }
+}

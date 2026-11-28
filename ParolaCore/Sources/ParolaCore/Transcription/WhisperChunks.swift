@@ -1,0 +1,544 @@
+import Accelerate
+import Foundation
+import os
+@preconcurrency import WhisperKit
+
+/// WhisperKit decodes each VAD chunk as if the recording ended at its cut. Where the cut falls in a pause full of noise,
+/// turbo takes the noise before the padding for speech and writes lines nobody said: over IT babble10 the chunk at
+/// 147.8 s ended in "Non si può essere un'esplorazione" three times. A chunk cut in such a pause is decoded with the audio
+/// after it, so the pause reads as one, and keeps what it heard before the cut. A chunk cut in a quiet pause is decoded
+/// as WhisperKit decodes it.
+enum WhisperChunks {
+    struct Piece: Equatable, Sendable {
+        /// Samples: where the chunk starts and where it was cut.
+        var start: Int
+        var end: Int
+        /// How far its decode hears, past `end` when the cut is in a noisy pause.
+        var heardTo: Int
+    }
+
+    /// Seconds of audio after a noisy cut that its chunk is decoded with. On the bench 4 s took IT babble10 from 15 % to
+    /// 4.8 %; 8 s reached 4.2 % but cost English babble two points, as Whisper read more of each chunk anew.
+    static let lookahead = 4.0
+    /// A pause at least this many dB under the recording's speech ends a chunk cleanly. Babble, cafe and street noise sit
+    /// 4 to 18 dB under it; a far-field reverb tail sits at 19 to 21, a meeting room at 22 to 30, and neither gets lines
+    /// invented over it, while reading past them cost far-field Italian three points.
+    static let quietPause: Float = 18
+    /// Seconds: a line starting this close to the cut is the next chunk's.
+    static let cutMargin: Float = 0.3
+    static let frameSeconds = 0.1
+    /// Seconds either side of a cut its pause is measured over.
+    static let pauseReach = 0.5
+    /// Seconds: the stretch a moved cut goes to the middle of.
+    static let quietStretch = 0.5
+    /// A cut in noise moves only to a stretch at least this many dB quieter. Babble leaves stretches within a dB or two
+    /// of each other all over a window, and moving between them cost IT babble10 two points.
+    static let quieterBy: Float = 3
+    /// No cut moves in a recording whose quietest tenth sits within this many dB of its speech: the noise is as loud as
+    /// the voice and leaves no pause to find. Babble at 0 dB sits at 8.5, cafe at 5 dB at 11; moving EN babble0's cuts
+    /// only changed which chunk turbo gave up on, from one temperature retry to six and 21 s to 35 s.
+    static let minimumSpread: Float = 10
+    /// A silence EnergyVAD hears whose loudest frame comes this close to the recording's speech holds speech. EnergyVAD's
+    /// level is absolute (0.02 RMS, -34 dBFS); AMI ES2004d talks at -36 dBFS, so each window's second half read as one
+    /// silence and was cut in its middle, inside a word at 64 of 98 cuts. The bench's quiet and far-field copies come within
+    /// 3 to 6 dB; recordings at a normal level stay 9 dB or more under their speech and keep WhisperKit's cuts.
+    static let heldSpeech: Float = 6
+    /// WhisperKit's `VADAudioChunker` stops this many samples short of the end.
+    static let endPadding = 16000
+
+    /// WhisperKit's VAD chunking: a chunk is cut in the middle of the longest silence `vad` hears in the second half of
+    /// its `window`, or at the window's end when it hears none. EnergyVAD's silence is an absolute level, and under cafe
+    /// noise at 5 dB nothing falls below it: EN cafe was cut at 30 s sharp and inside sentences (74.0 s, 5 s into a
+    /// line), and each side lost the words around the cut. A cut in a pause that `quietPause` calls noisy moves to the
+    /// quietest `quietStretch` of the same half, where the sentences pause, when that is `quieterBy` quieter and the
+    /// recording leaves pauses at all (`minimumSpread`). A silence that holds speech (`heldSpeech`) is cut at its quietest
+    /// `quietStretch` instead of its middle. `moved` holds the cuts that moved out of noise.
+    static func chunks(
+        _ samples: [Float],
+        window: Int,
+        vad: VoiceActivityDetector,
+        sampleRate: Int = WhisperKit.sampleRate,
+        quietPause: Float = quietPause
+    ) -> (chunks: [Range<Int>], moved: Set<Int>) {
+        guard samples.count > window else { return ([0..<samples.count], []) }
+        let frame = max(1, Int(frameSeconds * Double(sampleRate)))
+        let levels = frameLevels(samples, frame: frame)
+        let speech = percentile(levels, 0.9)
+        let movesCuts = speech.flatMap { speech in percentile(levels, 0.1).map { speech - $0 >= minimumSpread } } ?? false
+        let reach = max(1, Int(pauseReach / frameSeconds))
+        let stretch = max(1, Int(quietStretch / frameSeconds))
+        var chunks: [Range<Int>] = []
+        var moved: Set<Int> = []
+        var start = 0
+        while start < samples.count - endPadding {
+            var end = samples.count
+            if start + window < samples.count {
+                let middle = start + window / 2
+                let silence = longestSilence(samples, from: middle, to: start + window, vad: vad)
+                end = silence?.middle ?? (start + window)
+                if let speech, let silence, let cut = quietestCut(
+                    in: silence.span, middle: silence.middle, levels: levels, frame: frame, stretch: stretch,
+                    below: speech - heldSpeech
+                ) {
+                    end = cut
+                }
+                if movesCuts, let speech, let pause = pauseLevel(at: end / frame, levels: levels, reach: reach),
+                   pause > speech - quietPause,
+                   let quiet = quietest(levels, frames: (middle + frame - 1) / frame..<(start + window) / frame, stretch: stretch) {
+                    let cut = quiet * frame + stretch * frame / 2
+                    if let level = pauseLevel(at: cut / frame, levels: levels, reach: reach), level < pause - quieterBy {
+                        end = cut
+                        moved.insert(cut)
+                    }
+                }
+            }
+            guard end > start else { break }
+            chunks.append(start..<end)
+            start = end
+        }
+        return (chunks, moved)
+    }
+
+    /// The longest silence `vad` hears between `lower` and `upper`, in samples, and its middle, where `VADAudioChunker` cuts.
+    static func longestSilence(
+        _ samples: [Float], from lower: Int, to upper: Int, vad: VoiceActivityDetector
+    ) -> (span: Range<Int>, middle: Int)? {
+        let activity = vad.voiceActivity(in: Array(samples[lower..<upper]))
+        guard let silence = vad.findLongestSilence(in: activity) else { return nil }
+        let sample = { lower + vad.voiceActivityIndexToAudioSampleIndex($0) }
+        let middle = silence.startIndex + (silence.endIndex - silence.startIndex) / 2
+        return (sample(silence.startIndex)..<sample(silence.endIndex), sample(middle))
+    }
+
+    /// The middle of the quietest `stretch` frames inside `silence` when its loudest frame reaches `below` and that stretch
+    /// is `quieterBy` quieter than the one around `middle`, else nil: a cut already in the quiet stays where it is.
+    static func quietestCut(
+        in silence: Range<Int>, middle: Int, levels: [Float], frame: Int, stretch: Int, below: Float
+    ) -> Int? {
+        let first = (silence.lowerBound + frame - 1) / frame, last = min(levels.count, silence.upperBound / frame)
+        guard first < last, let loudest = levels[first..<last].max(), loudest >= below,
+              let quiet = quietest(levels, frames: first..<last, stretch: stretch) else { return nil }
+        let level = { (start: Int) in levels[start..<(start + stretch)].reduce(0, +) / Float(stretch) }
+        let around = min(max(first, middle / frame - stretch / 2), last - stretch)
+        guard level(quiet) < level(around) - quieterBy else { return nil }
+        return quiet * frame + stretch * frame / 2
+    }
+
+    /// The first frame of the quietest `stretch` frames in a row within `frames`.
+    static func quietest(_ levels: [Float], frames: Range<Int>, stretch: Int) -> Int? {
+        let upper = min(frames.upperBound, levels.count)
+        guard upper - frames.lowerBound >= stretch else { return nil }
+        var sum = levels[frames.lowerBound..<(frames.lowerBound + stretch)].reduce(0, +)
+        var best = (frame: frames.lowerBound, sum: sum)
+        for first in (frames.lowerBound + 1)..<(upper - stretch + 1) {
+            sum += levels[first + stretch - 1] - levels[first - 1]
+            if sum < best.sum { best = (first, sum) }
+        }
+        return best.frame
+    }
+
+    /// A cut `chunks` moved is heard past whatever its pause: it was moved out of noise, and a moved cut at 22 dB under the
+    /// babble, read as the recording's end, got an English line invented over it.
+    static func pieces(
+        _ chunks: [Range<Int>],
+        in samples: [Float],
+        moved: Set<Int> = [],
+        sampleRate: Int = WhisperKit.sampleRate,
+        lookahead: Double = lookahead,
+        quietPause: Float = quietPause
+    ) -> [Piece] {
+        let frame = max(1, Int(frameSeconds * Double(sampleRate)))
+        let levels = frameLevels(samples, frame: frame)
+        let speech = percentile(levels, 0.9)
+        let reach = max(1, Int(pauseReach / frameSeconds))
+        return chunks.map { chunk in
+            let plain = Piece(start: chunk.lowerBound, end: chunk.upperBound, heardTo: chunk.upperBound)
+            guard chunk.upperBound < samples.count else { return plain }
+            if !moved.contains(chunk.upperBound) {
+                guard let speech, let pause = pauseLevel(at: chunk.upperBound / frame, levels: levels, reach: reach),
+                      pause > speech - quietPause else { return plain }
+            }
+            let heardTo = min(samples.count, chunk.upperBound + Int(lookahead * Double(sampleRate)))
+            return Piece(start: chunk.lowerBound, end: chunk.upperBound, heardTo: heardTo)
+        }
+    }
+
+    /// One decode of the piece's audio, whose seeking stops where the chunk was cut. A piece heard past its cut times its
+    /// words, so a line running over the cut can be cut with it.
+    static func options(_ options: DecodingOptions, for piece: Piece, sampleRate: Int = WhisperKit.sampleRate) -> DecodingOptions {
+        var options = options
+        options.chunkingStrategy = ChunkingStrategy.none
+        options.clipTimestamps = []
+        guard piece.heardTo > piece.end else { return options }
+        options.windowClipTime += Float(piece.heardTo - piece.end) / Float(sampleRate)
+        options.wordTimestamps = true
+        return options
+    }
+
+    /// The piece's lines on the recording's clock, cut where the chunk was. A timed word belongs to the side of the cut
+    /// its middle is on, as `seam` squares it with `opening`, the next chunk's first words; an untimed line starting just
+    /// short of the cut is the next chunk's. A piece decoded only up to its cut heard nothing after it, so a line it starts
+    /// there was made up over WhisperKit's padding. `keepsWords` is whether the run asked for word timings, which a piece
+    /// heard past its cut has whether or not.
+    static func kept(
+        _ segments: [TranscriptionSegment],
+        of piece: Piece,
+        keepsWords: Bool,
+        opening: [String] = [],
+        sampleRate: Int = WhisperKit.sampleRate
+    ) -> [TranscriptionSegment] {
+        let offset = Float(piece.start) / Float(sampleRate)
+        let shifted = segments.map { TranscriptionUtilities.updateSegmentTimings(segment: $0, seekTime: offset) }
+        let cut = Float(piece.end) / Float(sampleRate)
+        guard piece.heardTo > piece.end else { return shifted.filter { $0.start < cut } }
+        let heard = shifted.flatMap { $0.words ?? [] }
+        let before = heard.prefix { ($0.start + $0.end) / 2 < cut }.count
+        let mend = seam(kept: heard[..<before].map(\.word), past: heard[before...].map(\.word), opening: opening)
+        let limit = before + mend.restored - mend.doubled
+        var first = 0
+        return shifted.compactMap { segment in
+            var kept = segment
+            if !keepsWords { kept.words = nil }
+            guard let words = segment.words, !words.isEmpty else {
+                return segment.start < cut - cutMargin ? kept : nil
+            }
+            defer { first += words.count }
+            let before = words.prefix(max(0, limit - first))
+            guard let last = before.last else { return nil }
+            guard before.count < words.count else { return kept }
+            kept.text = before.map(\.word).joined()
+            kept.end = last.end
+            if keepsWords { kept.words = Array(before) }
+            return kept
+        }
+    }
+
+    /// How many of the next chunk's first words may come before it agrees with a piece heard past the cut.
+    static let seamLead = 3
+    /// Letters a single word needs to tie two decodes together on its own.
+    static let anchorLetters = 5
+
+    /// A piece heard past its cut and the next chunk both decode the seconds after the cut. Where they first agree, on two
+    /// words in a row or one long word, says how the cut fell: words heard past it before that point, which the next chunk
+    /// skipped, are `restored` ("in tutte le sue" was lost at a phone meeting's 16:09), and words kept before it that the
+    /// next chunk wrote again ahead of that point are `doubled` (an "e" straddling the cut at 21:24 came out twice).
+    static func seam(kept: [String], past: [String], opening: [String]) -> (restored: Int, doubled: Int) {
+        let keyed = { (words: [String]) in words.indices.compactMap { index in
+            let key = seamKey(words[index])
+            return key.isEmpty ? nil : (key: key, index: index)
+        } }
+        let past = keyed(past), tail = keyed(kept), opening = keyed(opening).map(\.key)
+        var anchor: (past: Int, opening: Int)?
+        for lead in 0..<min(opening.count, seamLead + 1) {
+            let found = past.indices.first { index in
+                let run = zip(past[index...], opening[lead...]).prefix { $0.key == $1 }.count
+                return run >= 2 || (run == 1 && past[index].key.count >= anchorLetters)
+            }
+            if let found, anchor.map({ found + lead < $0.past + $0.opening }) ?? true { anchor = (found, lead) }
+        }
+        guard let anchor else { return (0, 0) }
+        if anchor.opening == 0 {
+            let skipped = past[..<anchor.past].map(\.key)
+            guard !skipped.isEmpty, tail.suffix(skipped.count).map(\.key) != skipped else { return (0, 0) }
+            return (past[anchor.past].index, 0)
+        }
+        guard anchor.past == 0 else { return (0, 0) }
+        let lead = opening[..<anchor.opening]
+        guard let doubled = (1...lead.count).last(where: { length in
+            tail.count >= length && tail.suffix(length).map(\.key) == Array(lead.suffix(length))
+        }) else { return (0, 0) }
+        return (0, kept.count - tail[tail.count - doubled].index)
+    }
+
+    static func seamKey(_ word: String) -> String {
+        String(word.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// A decode heard past its cut that opens this late has stepped over the chunk's speech, as turbo did over street
+    /// noise; the chunk is decoded again as WhisperKit would, where `SkippedOpeningRescue` can see the step.
+    static func opensLate(_ segments: [TranscriptionSegment]) -> Bool {
+        guard let first = segments.first else { return false }
+        return first.start >= SkippedOpeningRescue.minimumOpening
+    }
+
+    /// A retry is sampled at random, and one that closes its window on a sign-off has WhisperKit take the rest of the
+    /// window for silence: a phone meeting's opening came back as "Grazie a tutti." over 3 s, and the 23 s of talk after
+    /// it were never decoded. A greedy decode can do the same, a sign-off stretched over the whole window: a lesson's
+    /// 28.9 s of talk came back as one "Thank you.". Where a piece closed on a sign-off that early, before audio that holds
+    /// voice, the rest of the piece is a piece of its own; a closing pause short of `SkippedOpeningRescue.minimumOpening`
+    /// is the chunk's own.
+    static func rest(
+        of piece: Piece,
+        after segments: [TranscriptionSegment],
+        in samples: [Float],
+        options: DecodingOptions,
+        sampleRate: Int = WhisperKit.sampleRate
+    ) -> Piece? {
+        let cut = Float(piece.end - piece.start) / Float(sampleRate)
+        guard let last = segments.last(where: { $0.start < cut }), isSignOff(last), let spoken = spokenEnd(of: last, options: options)
+        else { return nil }
+        let start = piece.start + max(0, Int(spoken * Float(sampleRate)))
+        guard piece.end - start >= Int(SkippedOpeningRescue.minimumOpening * Float(sampleRate)),
+              BlankFallbackRescue.hasSpeech(samples, in: start..<piece.end, floor: nil, sampleRate: sampleRate)
+        else { return nil }
+        return Piece(start: start, end: piece.end, heardTo: piece.heardTo)
+    }
+
+    static func isSignOff(_ segment: TranscriptionSegment) -> Bool {
+        ClosingHallucinations.stockLines.contains(SilentRepetitions.normalized(segment.text))
+    }
+
+    /// Where a sign-off that may have closed its piece early was done: a retry's own end, or for a greedy one stretched over
+    /// the window, the spoken length `PaddedSegmentSpan` gives it; nil for a greedy one that says where it ends.
+    static func spokenEnd(of signOff: TranscriptionSegment, options: DecodingOptions) -> Float? {
+        if signOff.temperature > options.temperature { return signOff.end }
+        guard isStretched(signOff) else { return nil }
+        return signOff.start + Float(PaddedSegmentSpan.assumedSpokenSpan)
+    }
+
+    static func isStretched(_ segment: TranscriptionSegment) -> Bool {
+        Double(segment.end - segment.start) > PaddedSegmentSpan.longestUnpaddedSpan
+    }
+
+    /// Whether voice sits under the spoken length `PaddedSegmentSpan` gives a line of `piece`.
+    static func isVoiced(_ segment: TranscriptionSegment, of piece: Piece, in samples: [Float], sampleRate: Int = WhisperKit.sampleRate) -> Bool {
+        let lower = min(piece.end, piece.start + max(0, Int(segment.start * Float(sampleRate))))
+        let upper = min(piece.end, lower + Int(PaddedSegmentSpan.assumedSpokenSpan * Double(sampleRate)))
+        return upper > lower && BlankFallbackRescue.hasSpeech(samples, in: lower..<upper, floor: nil, sampleRate: sampleRate)
+    }
+
+    /// A greedy sign-off a piece closed on, stretched over voice after its first seconds, stood in for that talk, which
+    /// `rest` decodes: it has no time of its own and `ClosingHallucinations` drops it. A rest's own is dropped too, its
+    /// talk left as heard.
+    static func givingWayToTheirTalk(
+        _ parts: [(Piece, Result<[TranscriptionResult], any Error>)], in samples: [Float], options: DecodingOptions
+    ) {
+        for (piece, result) in parts {
+            guard case .success(let decoded) = result else { continue }
+            let cut = Float(piece.end - piece.start) / Float(WhisperKit.sampleRate)
+            let lines = decoded.flatMap(\.segments)
+            guard let last = lines.last(where: { $0.start < cut }), last.temperature <= options.temperature, isStretched(last),
+                  rest(of: piece, after: lines, in: samples, options: options) != nil else { continue }
+            for outcome in decoded {
+                outcome.segments = outcome.segments.map { segment in
+                    guard segment == last else { return segment }
+                    var unplaced = segment
+                    unplaced.end = segment.start
+                    return unplaced
+                }
+            }
+        }
+    }
+
+    /// WhisperKit drops a line whose words its alignment places nowhere, but only in a run that asks for word timings;
+    /// any other run keeps it on the span of the timestamps around it, which is how AMI ES2004d kept three "Thank you."s
+    /// made up over silence, each running into the next line. A greedy decode gives the same tokens again, so a sign-off
+    /// from a greedy window that `timed`, the window decoded again with word timings, doesn't write over the same stretch
+    /// had no word placed: it gets no duration, which `ClosingHallucinations` reads as a line nobody said.
+    static func placingSignOffs(_ segments: [TranscriptionSegment], from timed: [TranscriptionSegment], options: DecodingOptions)
+        -> [TranscriptionSegment] {
+        let heard = timed.filter(isSignOff)
+        return segments.map { segment in
+            let key = SilentRepetitions.normalized(segment.text)
+            guard isSignOff(segment), segment.temperature <= options.temperature, !heard.contains(where: {
+                SilentRepetitions.normalized($0.text) == key && $0.end >= segment.start && $0.start <= segment.end
+            }) else { return segment }
+            var unplaced = segment
+            unplaced.end = segment.start
+            return unplaced
+        }
+    }
+
+    /// WhisperKit's VAD chunking as `chunks` moves it, with each chunk cut in a noisy pause decoded as `pieces` says. Nil
+    /// when WhisperKit's own run of a recording too short to chunk returns nothing.
+    static func transcribe(
+        _ samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit,
+        signOffs: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
+    ) async -> [TranscriptionResult]? {
+        let window = kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
+        guard samples.count > window, options.chunkingStrategy == .vad else {
+            return await kit.transcribe(audioArrays: [samples], decodeOptions: options, callback: nil).first ?? nil
+        }
+        let cut = Self.chunks(samples, window: window, vad: kit.voiceActivityDetector ?? EnergyVAD())
+        let pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
+        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs, tracking: tracking)
+    }
+
+    /// The pieces decoded, the rests and sign-offs seen to, and each piece's lines kept to its own side of its cut.
+    /// `signOffs` hears how far the sign-off pass has got.
+    static func transcribe(
+        _ samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit,
+        pieces: [Piece],
+        signOffs: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
+    ) async -> [TranscriptionResult] {
+        var pieces = pieces
+        tracking?.plan(pieces)
+        var results = await decode(pieces, of: samples, options: options, kit: kit, tracking: tracking)
+        let late = pieces.indices.filter { index in
+            guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }
+            return opensLate(decoded.flatMap(\.segments))
+        }
+        if !late.isEmpty, !Task.isCancelled {
+            ParolaLog.info(.engineWhisperKit, "decoded chunks again that opened past their speech", [.count: .int(late.count)])
+            for index in late { pieces[index].heardTo = pieces[index].end }
+            for (index, result) in zip(late, await decode(late.map { pieces[$0] }, of: samples, options: options, kit: kit)) {
+                results[index] = result
+            }
+        }
+        let rests = await decodedRests(of: pieces, results: results, in: samples, options: options, kit: kit)
+        givingWayToTheirTalk(Array(zip(pieces, results)) + rests.values, in: samples, options: options)
+        if !options.wordTimestamps {
+            await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
+        }
+        var outcomes: [TranscriptionResult] = []
+        for (index, (piece, result)) in zip(pieces, results).enumerated() {
+            let opening = index + 1 < results.count ? Self.opening(of: results[index + 1]) : []
+            for (part, result) in [(piece, result)] + (rests[index].map { [$0] } ?? []) {
+                guard case .success(let decoded) = result else { continue }
+                for outcome in decoded {
+                    outcome.seekTime = Float(part.start) / Float(WhisperKit.sampleRate)
+                    outcome.segments = kept(outcome.segments, of: part, keepsWords: options.wordTimestamps, opening: opening)
+                    outcomes.append(outcome)
+                }
+            }
+        }
+        return outcomes
+    }
+
+    /// The rest of each piece closed early on a sign-off, decoded, by the piece's index.
+    static func decodedRests(
+        of pieces: [Piece],
+        results: [Result<[TranscriptionResult], any Error>],
+        in samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit
+    ) async -> [Int: (Piece, Result<[TranscriptionResult], any Error>)] {
+        let rests = zip(pieces, results).enumerated().compactMap { index, pair -> (Int, Piece)? in
+            guard case .success(let decoded) = pair.1,
+                  let rest = rest(of: pair.0, after: decoded.flatMap(\.segments), in: samples, options: options)
+            else { return nil }
+            return (index, rest)
+        }
+        guard !rests.isEmpty, !Task.isCancelled else { return [:] }
+        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks closed early on a sign-off", [.count: .int(rests.count)])
+        let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
+        return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
+    }
+
+    /// Each window a piece decoded without word timings wrote a sign-off in is decoded again with them, from where that
+    /// window started to the piece's cut, so its first window is the one the sign-off came from, for `placingSignOffs`.
+    /// One stretched over silence is left to `ClosingHallucinations`, which weighs it over the spoken length
+    /// `PaddedSegmentSpan` gives it: a lesson's 3.6 h wrote 56 sign-offs in 54 windows, 33 of them stretched over silence.
+    static func placeSignOffs(
+        of pieces: [Piece],
+        results: [Result<[TranscriptionResult], any Error>],
+        in samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async {
+        let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
+            guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
+            let signing = decoded.flatMap(\.segments).filter {
+                isSignOff($0) && $0.temperature <= options.temperature && $0.end > $0.start
+                    && (!isStretched($0) || isVoiced($0, of: pieces[index], in: samples))
+            }
+            return Set(signing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
+                .map { (index, $0) }
+        }
+        guard !windows.isEmpty, !Task.isCancelled else { return }
+        var timed = options
+        timed.wordTimestamps = true
+        progress?(0)
+        let heard = await decode(windows.map { window in
+            let piece = pieces[window.index]
+            return Piece(start: piece.start + window.seek, end: piece.end, heardTo: piece.end)
+        }, of: samples, options: timed, kit: kit, progress: progress)
+        var lines: [Int: [TranscriptionSegment]] = [:]
+        for (window, result) in zip(windows, heard) {
+            guard case .success(let decoded) = result else { continue }
+            let seconds = Float(window.seek) / Float(WhisperKit.sampleRate)
+            lines[window.index, default: []] += decoded.flatMap(\.segments).map { segment in
+                var shifted = segment
+                shifted.start += seconds
+                shifted.end += seconds
+                return shifted
+            }
+        }
+        for (index, timedLines) in lines {
+            guard case .success(let decoded) = results[index] else { continue }
+            for outcome in decoded {
+                outcome.segments = placingSignOffs(outcome.segments, from: timedLines, options: options)
+            }
+        }
+        ParolaLog.info(.engineWhisperKit, "decoded windows with sign-offs again for their words", [.count: .int(windows.count)])
+    }
+
+    /// The first words a chunk's decode wrote, as many as `seam` reads.
+    static func opening(of result: Result<[TranscriptionResult], any Error>) -> [String] {
+        guard case .success(let decoded) = result else { return [] }
+        let words = decoded.lazy.flatMap(\.segments).flatMap { $0.text.split(whereSeparator: \.isWhitespace) }
+        return Array(words.lazy.map(String.init).filter { !seamKey($0).isEmpty }.prefix(seamLead + 2))
+    }
+
+    static func decode(
+        _ pieces: [Piece],
+        of samples: [Float],
+        options: DecodingOptions,
+        kit: WhisperKit,
+        progress: (@Sendable (Double) -> Void)? = nil,
+        tracking: PieceProgress? = nil
+    ) async -> [Result<[TranscriptionResult], any Error>] {
+        // WhisperKit 1.0 hands each batch's arrays `decodeOptionsArray[audioIndex]`, the first batch's options, so each call is one batch.
+        let size = options.concurrentWorkerCount > 0 ? options.concurrentWorkerCount : max(1, pieces.count)
+        let done = OSAllocatedUnfairLock(initialState: 0)
+        // WhisperKit predates Sendable; each turn runs after the one before it ends.
+        nonisolated(unsafe) let decoder = kit
+        return await CallYield.shared.paced(count: pieces.count, size: size) { turn in
+            let batch = pieces[turn]
+            let results = await decoder.transcribeWithOptions(
+                audioArrays: batch.map { Array(samples[$0.start..<$0.heardTo]) },
+                decodeOptionsArray: batch.map { Self.options(options, for: $0) },
+                seekOffsets: batch.map(\.start),
+                callback: nil
+            )
+            let decoded = done.withLock { $0 += results.count; return $0 }
+            progress?(Double(decoded) / Double(pieces.count))
+            tracking?.piecesDecoded(turn)
+            return results
+        }
+    }
+
+    /// dB of each frame's RMS.
+    static func frameLevels(_ samples: [Float], frame: Int) -> [Float] {
+        let count = samples.count / frame
+        guard count > 0 else { return [] }
+        return samples.withUnsafeBufferPointer { buffer in
+            (0..<count).map { index in
+                var rms: Float = 0
+                vDSP_rmsqv(buffer.baseAddress! + index * frame, 1, &rms, vDSP_Length(frame))
+                return 20 * log10(max(rms, 1e-7))
+            }
+        }
+    }
+
+    /// The quietest three frames in a row within `reach` frames of `frame`.
+    static func pauseLevel(at frame: Int, levels: [Float], reach: Int) -> Float? {
+        let lower = max(0, frame - reach), upper = min(levels.count, frame + reach)
+        guard upper - lower >= 3 else { return nil }
+        return (lower...(upper - 3)).map { (levels[$0] + levels[$0 + 1] + levels[$0 + 2]) / 3 }.min()
+    }
+
+    static func percentile(_ levels: [Float], _ share: Double) -> Float? {
+        guard !levels.isEmpty else { return nil }
+        let sorted = levels.sorted()
+        return sorted[min(sorted.count - 1, Int(share * Double(sorted.count - 1)))]
+    }
+}
+

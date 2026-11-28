@@ -1,0 +1,130 @@
+import AppKit
+
+struct FieldAnchor: Equatable {
+    enum Source: Equatable {
+        case caret
+        case field
+    }
+
+    var rect: NSRect
+    var source: Source
+    var screenFrame: NSRect
+    var screenVisibleFrame: NSRect
+}
+
+enum DictationHUDPlacement {
+    struct Context {
+        var style: DictationIndicatorStyle
+        var hasPartial: Bool
+        var failedMessageVisible: Bool
+        var listeningCompact: Bool
+        var anchor: FieldAnchor?
+        var screenFrame: NSRect
+        var screenVisibleFrame: NSRect
+        var downloading = false
+        var notch: NSRect?
+    }
+
+    /// The camera housing's rectangle in screen coordinates, from the screen's top safe-area inset and the two menu-bar areas either side of it; nil on a screen without one.
+    static func notch(safeAreaTop: CGFloat, screenFrame: NSRect, leftArea: NSRect?, rightArea: NSRect?) -> NSRect? {
+        guard safeAreaTop > 0, screenFrame != .zero else { return nil }
+        let minX = leftArea.map(\.maxX) ?? screenFrame.midX - 100
+        let maxX = rightArea.map(\.minX) ?? screenFrame.midX + 100
+        guard maxX > minX else { return nil }
+        return NSRect(x: minX, y: screenFrame.maxY - safeAreaTop, width: maxX - minX, height: safeAreaTop)
+    }
+
+    static func frame(_ context: Context) -> NSRect {
+        let size = size(for: context)
+        guard context.screenFrame != .zero else {
+            return NSRect(origin: .zero, size: size)
+        }
+        let visible = context.screenVisibleFrame
+        let origin: NSPoint
+        switch context.style {
+        case .nearField:
+            guard let anchor = context.anchor else {
+                origin = overlayOrigin(for: size, in: visible)
+                break
+            }
+            let anchorVisible = anchor.screenVisibleFrame
+            var y = anchor.rect.minY - 8 - size.height
+            if y < anchorVisible.minY {
+                y = anchor.rect.maxY + 8
+            }
+            y = min(y, anchorVisible.maxY - size.height - 8)
+            let x = min(max(anchor.rect.minX, anchorVisible.minX + 8), anchorVisible.maxX - size.width - 8)
+            origin = NSPoint(x: x, y: y)
+        case .overlay:
+            origin = overlayOrigin(for: size, in: visible)
+        case .notch:
+            if let notch = context.notch {
+                origin = NSPoint(x: notch.midX - size.width / 2, y: notch.minY - notchGap - size.height)
+            } else {
+                origin = NSPoint(x: visible.midX - size.width / 2, y: visible.maxY - size.height - 8)
+            }
+        case .minimal:
+            origin = NSPoint(x: visible.maxX - size.width - 24, y: visible.minY + 24)
+        }
+        return NSRect(origin: origin, size: size)
+    }
+
+    /// The panel sits this far under the camera housing, which puts the face 6 pt under it.
+    static let notchGap: CGFloat = 2
+
+    /// The point a dragged HUD keeps while its size changes: the edge its style grows away from.
+    static func spot(of frame: NSRect, style: DictationIndicatorStyle) -> NSPoint {
+        switch style {
+        case .notch: NSPoint(x: frame.midX, y: frame.maxY)
+        case .minimal: NSPoint(x: frame.maxX, y: frame.minY)
+        case .nearField, .overlay: NSPoint(x: frame.midX, y: frame.minY)
+        }
+    }
+
+    /// Where the user dragged the HUD, at the size its state needs and kept on that screen; the style's place when there is no spot, or its screen is gone.
+    static func frame(_ context: Context, spot: NSPoint?, screens: [NSRect]) -> NSRect {
+        let placed = frame(context)
+        guard context.style != .nearField, let spot,
+              let screen = screens.first(where: { $0.insetBy(dx: -1, dy: -1).contains(spot) }) else { return placed }
+        let size = placed.size
+        var origin = switch context.style {
+        case .notch: NSPoint(x: spot.x - size.width / 2, y: spot.y - size.height)
+        case .minimal: NSPoint(x: spot.x - size.width, y: spot.y)
+        case .nearField, .overlay: NSPoint(x: spot.x - size.width / 2, y: spot.y)
+        }
+        origin.x = min(max(origin.x, screen.minX), screen.maxX - size.width)
+        origin.y = min(max(origin.y, screen.minY), screen.maxY - size.height)
+        return NSRect(origin: origin, size: size)
+    }
+
+    /// Bottom centre of the visible screen, 100 pt up: the overlay's spot.
+    static func overlayOrigin(for size: NSSize, in visible: NSRect) -> NSPoint {
+        NSPoint(x: visible.midX - size.width / 2, y: visible.minY + 100)
+    }
+
+    /// The overlay's height with words in it, the most it grows to.
+    static let overlayTallestHeight: CGFloat = 156
+
+    /// The recording pill's spot until it is dragged: centred over the overlay at its tallest, so a dictation during a take never covers the pill's Stop.
+    static func aboveOverlayOrigin(for size: NSSize, in visible: NSRect) -> NSPoint {
+        let overlay = overlayOrigin(for: size, in: visible)
+        return NSPoint(x: overlay.x, y: overlay.y + overlayTallestHeight + 12)
+    }
+
+    private static func size(for context: Context) -> NSSize {
+        switch context.style {
+        case .nearField, .notch:
+            let expanded = context.hasPartial || context.failedMessageVisible
+            if expanded { return NSSize(width: 360, height: 96) }
+            return NSSize(width: context.downloading ? 308 : 200, height: 44)
+        case .overlay:
+            if context.failedMessageVisible { return NSSize(width: 380, height: 84) }
+            let compactWidth: CGFloat = context.listeningCompact ? 336 : 268
+            return NSSize(width: context.hasPartial ? 380 : compactWidth, height: context.hasPartial ? overlayTallestHeight : 64)
+        case .minimal:
+            // A failure borrows the near-field card: a lone dot can't say why.
+            if context.failedMessageVisible { return NSSize(width: 360, height: 96) }
+            return NSSize(width: 44, height: 44)
+        }
+    }
+}

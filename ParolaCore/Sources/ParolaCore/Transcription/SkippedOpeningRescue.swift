@@ -1,0 +1,71 @@
+import Foundation
+@preconcurrency import WhisperKit
+
+/// The model picks a window's first timestamp itself: WhisperKit 1.0 takes `maxInitialTimestamp` and never applies it.
+/// Over street noise turbo opened the chunk at 66.9 s on `<|20.00|>`, past an 18 s sentence, and WhisperKit stamped the
+/// one line it wrote from the chunk's start. A window that opens that late over audio holding voice has the stretch it
+/// stepped over decoded on its own, greedily; there the model starts where the speech does.
+enum SkippedOpeningRescue {
+    /// Seconds. Shorter openings are the model stepping over the pause a VAD chunk starts in: up to 6 s on the bench.
+    static let minimumOpening: Float = 8
+
+    static func rescued(
+        _ segments: [TranscriptionSegment],
+        in samples: [Float],
+        options: DecodingOptions,
+        speechFloor: Double?,
+        timeTokenBegin: Int,
+        sampleRate: Int = WhisperKit.sampleRate,
+        decode: BlankFallbackRescue.Decode
+    ) async throws -> [TranscriptionSegment] {
+        var out: [TranscriptionSegment] = []
+        var previousSeek: Int?
+        for segment in segments {
+            defer { previousSeek = segment.seek }
+            guard segment.seek != previousSeek,
+                  let opening = opening(of: segment, timeTokenBegin: timeTokenBegin), opening >= minimumOpening else {
+                out.append(segment)
+                continue
+            }
+            let windowStart = Float(segment.seek) / Float(sampleRate)
+            let lower = max(0, segment.seek)
+            let upper = min(samples.count, lower + Int(opening * Float(sampleRate)))
+            guard upper > lower,
+                  BlankFallbackRescue.hasSpeech(samples, in: lower..<upper, floor: speechFloor, sampleRate: sampleRate) else {
+                out.append(segment)
+                continue
+            }
+            let redecoded: [TranscriptionSegment]
+            do {
+                redecoded = try await decode(Array(samples[lower..<upper]), BlankFallbackRescue.greedy(options))
+            } catch {
+                if error is CancellationError || Task.isCancelled { throw error }
+                ParolaLog.error(.engineWhisperKit, "decoding a skipped opening failed", [.error: .error(error)])
+                out.append(segment)
+                continue
+            }
+            let kept = RepetitionLoop.collapsed(redecoded.filter {
+                BlankFallbackRescue.confident($0, options: options) && !SpokenText.normalized($0.text).isEmpty
+            })
+            guard !kept.isEmpty else {
+                out.append(segment)
+                continue
+            }
+            ParolaLog.info(
+                .engineWhisperKit, "decoded the speech a window opened past",
+                [.offset: .seconds(Double(windowStart)), .audioSeconds: .seconds(Double(opening)), .count: .int(kept.count)]
+            )
+            out += kept.map { BlankFallbackRescue.shifted($0, bySamples: lower, sampleRate: sampleRate) }
+            var opened = segment
+            opened.start = min(segment.end, max(segment.start, windowStart + opening))
+            out.append(opened)
+        }
+        return out
+    }
+
+    /// Seconds from the window's start to the first timestamp the model wrote in it.
+    static func opening(of segment: TranscriptionSegment, timeTokenBegin: Int) -> Float? {
+        guard let first = segment.tokens.first(where: { $0 >= timeTokenBegin }) else { return nil }
+        return Float(first - timeTokenBegin) * WhisperKit.secondsPerTimeToken
+    }
+}

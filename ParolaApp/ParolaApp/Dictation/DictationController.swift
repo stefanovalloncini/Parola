@@ -1,0 +1,870 @@
+import AppKit
+import Carbon.HIToolbox
+import Foundation
+import os
+import ParolaCore
+import ParolaDictation
+import SwiftUI
+
+@MainActor
+@Observable
+final class DictationController {
+    private(set) var state: DictationCoordinator.State = .idle
+    /// The meter the listening take writes; the HUD reads it when it draws.
+    private(set) var levelMeter: LevelMeter?
+    private(set) var partialText: String = "" {
+        didSet {
+            recentDictation = Self.capped(partialText)
+            if oldValue.isEmpty != partialText.isEmpty { placeHUD(animate: true) }
+        }
+    }
+    private(set) var recentDictation: String = ""
+    private(set) var hudIsUp = false
+    private(set) var lastOutcome: DictationOutcome?
+    private(set) var lastRecordID: UUID?
+    /// The text of a take that ended without typing, kept until its HUD goes so Copy can still reach it.
+    private(set) var heldText: String?
+    /// The model the failed take couldn't load; the HUD offers to download it again.
+    private(set) var brokenModel: String?
+    private(set) var beat: DictationBeat?
+    @ObservationIgnored private var beatTask: Task<Void, Never>?
+
+    var failureIsOnClipboard: Bool {
+        if case .onClipboard? = lastOutcome { true } else { false }
+    }
+
+    /// Set by a cancelled download, so its last progress hops don't bring the HUD back; the next press clears it.
+    @ObservationIgnored private var modelDownloadCancelled = false
+
+    private(set) var modelDownloadProgress: Double? {
+        didSet {
+            guard (oldValue == nil) != (modelDownloadProgress == nil) else { return }
+            placeHUD(animate: true)
+        }
+    }
+
+    private static let recentDictationCharLimit = 600
+
+    private static func capped(_ text: String) -> String {
+        guard text.count > recentDictationCharLimit else { return text }
+        let tail = text.suffix(recentDictationCharLimit)
+        guard let wordStart = tail.firstIndex(where: { $0 == " " || $0 == "\n" }) else {
+            return String(tail)
+        }
+        return "…" + tail[tail.index(after: wordStart)...]
+    }
+
+    var indicatorStyle: DictationIndicatorStyle = .nearField {
+        didSet {
+            guard oldValue != indicatorStyle, let panel = hud else { return }
+            anchorEpoch += 1
+            Task { [weak self] in
+                guard let self else { return }
+                await refreshAnchor()
+                placeHUD(animate: true)
+            }
+            if panel.isVisible { startRepositionLoop() }
+        }
+    }
+
+    @ObservationIgnored var speak: @MainActor (String, NSAccessibilityPriorityLevel) -> Void = { announce($0, priority: $1) }
+    @ObservationIgnored var transcriptionStopGrace: Duration = .seconds(3)
+    /// Silences what the microphone hands the engine while a dictation sound plays.
+    @ObservationIgnored let captureMute = CaptureMute()
+    private static let soundMuteCap: Duration = .milliseconds(300)
+
+    @ObservationIgnored var anchorProvider: any FieldAnchorProviding = FocusedFieldLocator()
+    @ObservationIgnored private let anchorQueue = DispatchQueue(label: "app.parola.dictation.anchor", qos: .userInitiated)
+    @ObservationIgnored private var anchorProbeTask: Task<Bool, Never>?
+    @ObservationIgnored private var anchorReprobe = false
+    @ObservationIgnored private var hudRevealTask: Task<Void, Never>?
+    private static let firstAnchorWait: Duration = .milliseconds(120)
+    @ObservationIgnored private var anchorEpoch = 0
+    @ObservationIgnored var hotkeyFactory: ((Int, NSEvent.ModifierFlags) -> any HotkeyMonitor)?
+    @ObservationIgnored var recorderFactory: ((Configuration) -> any DictationRecorder)?
+    @ObservationIgnored var inserterFactory: (() -> any TextInserter)?
+    @ObservationIgnored var targetReader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { workflows in
+        await DictationController.readTarget(workflows: workflows)
+    }
+    @ObservationIgnored private var pasteGate = PasteGate()
+    @ObservationIgnored private(set) var fallbackSession = TranscriptionSession()
+    private(set) var currentAnchor: FieldAnchor?
+
+    var configuration: Configuration?
+    weak var appModel: AppModel?
+
+    struct Configuration {
+        var pipeline: DictationPipelineConfiguration
+        var pipelineProvider: (@Sendable () async -> DictationPipelineConfiguration)? = nil
+        var hotkeyKeyCode: Int
+        var hotkeyModifiers: NSEvent.ModifierFlags = []
+        /// Off unless the launch owns the dictation hotkey: a test sandbox must not hear keys pressed in other apps.
+        var listensForHotkey = false
+        var mode: DictationMode
+        var mediaSession: MediaSession? = nil
+        var mediaConfigProvider: (@Sendable () async -> MediaSessionConfig)? = nil
+        var willListen: (@Sendable () async -> Void)? = nil
+    }
+
+    private var coordinator: DictationCoordinator?
+    /// Bumped whenever the live coordinator is replaced or dropped, so a replaced
+    /// coordinator's trailing state callbacks can't overwrite the live session's state.
+    @ObservationIgnored private(set) var coordinatorGeneration = 0
+    private var hud: FloatingPanel?
+    @ObservationIgnored private var copiedDismissTask: Task<Void, Never>?
+    private var hudPositioner: DictationHUDPositioner?
+    private var levelTask: Task<Void, Never>?
+    private var partialTask: Task<Void, Never>?
+    private var repositionTask: Task<Void, Never>?
+    @ObservationIgnored private var escapeMonitors: [Any] = []
+    @ObservationIgnored private(set) var monitorWork: Task<Void, Never>?
+
+    /// The coordinator actor is reentrant, so an unordered stop can complete while a
+    /// startMonitoring is still mid-install and orphan a live hotkey registration. Chaining
+    /// every monitor operation behind the previous one keeps teardown and install ordered.
+    private func enqueueMonitorWork(_ op: @escaping @Sendable () async -> Void) {
+        let previous = monitorWork
+        monitorWork = Task {
+            await previous?.value
+            await op()
+        }
+    }
+
+    isolated deinit {
+        levelTask?.cancel()
+        partialTask?.cancel()
+        repositionTask?.cancel()
+        stopWatchingEscape()
+    }
+
+    func afterTeardown(_ work: @escaping @Sendable () async -> Void) {
+        enqueueMonitorWork(work)
+    }
+
+    func start(configuration: Configuration) {
+        guard coordinator == nil else { return }
+        self.configuration = configuration
+        let pipeline = configuration.pipeline
+        let hotkey = hotkeyFactory?(configuration.hotkeyKeyCode, configuration.hotkeyModifiers)
+            ?? Self.hotkeyMonitor(for: configuration) { [weak self] in self?.pressRefused($0) }
+        let reader: @Sendable ([String: [DictationWorkflow]]) async -> DictationTarget? = { [weak self] workflows in
+            guard let current = await self?.targetReader else { return nil }
+            return await current(workflows)
+        }
+        // Own session so a stop never queues behind a file job; it outlives restarts.
+        let recorder = recorderFactory?(configuration) ?? MicDictationRecorder(
+            model: pipeline.modelName,
+            language: pipeline.language,
+            initialPrompt: pipeline.initialPrompt,
+            deviceUID: pipeline.deviceUID,
+            streamingEnabled: pipeline.streamingEnabled,
+            workflows: pipeline.workflows,
+            session: fallbackSession,
+            onRunEnded: { [weak self] in
+                Task { @MainActor in self?.appModel?.modelResidency.retryPendingUnloads() }
+            },
+            onModelBroken: { [weak self] name in
+                Task { @MainActor in self?.brokenModel = name }
+            },
+            workflowResolver: { @Sendable workflows in
+                guard let target = await reader(workflows) else { return nil }
+                return DictationWorkflowMap.resolve(in: workflows, bundleID: target.bundleID, url: target.url)
+            },
+            downloadProgress: { [weak self] fraction in
+                Task { @MainActor in self?.noteModelDownloadProgress(fraction) }
+            },
+            captureMute: captureMute
+        )
+        let override: (any TextInserter)?
+        if let inserterFactory {
+            override = inserterFactory()
+        } else if appModel?.mode == .test {
+            override = CapturingTextInserter()
+        } else {
+            override = nil
+        }
+        let gate = pasteGate
+        let finished: @Sendable () async -> Void = { [weak self] in
+            await MainActor.run { self?.playSound(.finish) }
+        }
+        let baseInserter = SoundingTextInserter(
+            base: override ?? ClipboardPasteInserter(preDelayMs: pipeline.pasteDelayMs), inserted: finished
+        )
+        let provider: (@Sendable () async -> DictationPipelineConfiguration)?
+        if let source = configuration.pipelineProvider {
+            provider = {
+                var next = await source()
+                if let bind = next.bind {
+                    next.bind = { target in
+                        var binding = bind(target)
+                        binding.inserter = GatedTextInserter(
+                            base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate
+                        )
+                        return binding
+                    }
+                }
+                return next
+            }
+        } else {
+            provider = nil
+        }
+        coordinatorGeneration += 1
+        let generation = coordinatorGeneration
+        let willListen = configuration.willListen
+        let coord = DictationCoordinator(
+            hotkey: hotkey,
+            recorder: recorder,
+            inserter: GatedTextInserter(base: baseInserter, gate: gate),
+            postProcessor: pipeline.postProcessor,
+            mode: configuration.mode,
+            mediaSession: configuration.mediaSession,
+            mediaConfigProvider: configuration.mediaConfigProvider,
+            configurationProvider: provider,
+            targetProvider: { await reader($0.workflows) },
+            willListen: { [weak self] in
+                await MainActor.run { self?.modelDownloadCancelled = false }
+                await willListen?()
+            },
+            onTakeFinished: { [weak self] report in
+                await MainActor.run { self?.takeFinished(report) }
+            }
+        ) { [weak self] state in
+            await MainActor.run { self?.handleStateChange(state, generation: generation) }
+        }
+        coordinator = coord
+        enqueueMonitorWork { await coord.startMonitoring() }
+    }
+
+    /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
+    static func hotkeyMonitor(
+        for configuration: Configuration, refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
+    ) -> any HotkeyMonitor {
+        guard configuration.listensForHotkey else { return SilentHotkeyMonitor() }
+        if let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers) {
+            return LoneModifierMonitor(key: key, mode: configuration.mode, refused: refused)
+        }
+        return GlobalHotkeyMonitor(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
+    }
+
+    func stop() {
+        coordinatorGeneration += 1
+        guard let coord = coordinator else {
+            state = .idle
+            appModel?.dictationState = .idle
+            modelDownloadProgress = nil
+            hideHUD()
+            return
+        }
+        coordinator = nil
+        // A last utterance still lands and is inserted, but nothing waits for it: a stuck take never holds up the next install.
+        enqueueMonitorWork { await coord.stopMonitoring(waitingForTakes: false) }
+        stopPartialStream()
+        stopWatchingEscape()
+        modelDownloadProgress = nil
+        hideHUD()
+        state = .idle
+        appModel?.dictationState = .idle
+    }
+
+    /// A take being recorded or transcribed; quitting now would drop it.
+    var hasTakeInFlight: Bool {
+        switch state {
+        case .listening, .transcribing: true
+        case .idle, .failed: false
+        }
+    }
+
+    /// A quit's stop: the take being recorded is transcribed and inserted as a release would, and this returns once every take has been reported.
+    func finishTakesForQuit() async {
+        guard let coord = coordinator else { return }
+        enqueueMonitorWork { await coord.stopMonitoring(waitingForTakes: true) }
+        await monitorWork?.value
+    }
+
+    /// Tears dictation down and DISCARDS any in-flight recording without transcribing
+    /// or inserting it. Unlike `stop()` (which flushes the pending utterance) this is the
+    /// teardown for a hard reset, so a leaked listening session can't bleed — coordinator,
+    /// HUD, and state — into the next test.
+    /// Turning dictation off drops what it would still paste, from this session or one a restart left finishing.
+    func discardAndStop() {
+        pasteGate.close()
+        pasteGate = PasteGate()
+        abort()
+    }
+
+    func abort() {
+        coordinatorGeneration += 1
+        guard let coord = coordinator else {
+            state = .idle
+            appModel?.dictationState = .idle
+            modelDownloadProgress = nil
+            hideHUD()
+            return
+        }
+        coordinator = nil
+        enqueueMonitorWork { await coord.abortMonitoring() }
+        stopPartialStream()
+        stopWatchingEscape()
+        modelDownloadProgress = nil
+        hideHUD()
+        state = .idle
+        appModel?.dictationState = .idle
+    }
+
+    func simulatePress() {
+        guard let coord = coordinator else { return }
+        Task { await coord.simulatePress() }
+    }
+
+    func simulateRelease() {
+        guard let coord = coordinator else { return }
+        Task { await coord.simulateRelease() }
+    }
+
+    /// Stops in every mode, unlike a simulated release. A final already under way lands and is inserted, unless `giveUpAfter` runs out first.
+    func requestStop(giveUpAfter grace: Duration? = nil) {
+        guard let coord = coordinator else { return }
+        guard case .transcribing = state, let grace else {
+            Task { await coord.stopListening() }
+            return
+        }
+        Task { _ = await coord.giveUpOnTranscription(after: grace) }
+    }
+
+    /// Ends the take being recorded without typing it. One already being transcribed is left to land as usual.
+    @discardableResult
+    func holdTake() -> Task<Void, Never>? {
+        guard let coord = coordinator else { return nil }
+        return Task { await coord.stopListeningWithoutInserting() }
+    }
+
+    /// Never a clipboard write of its own: only the HUD's Copy puts a held take there.
+    func copyHeldText() {
+        guard let text = heldText else { return }
+        appModel?.copyDictationText(text)
+        dismissFailure()
+    }
+
+    /// The HUD's Cancel: the take being processed is dropped at once and nothing is pasted; queued takes keep running.
+    func cancelTranscription() {
+        if modelDownloadProgress != nil {
+            cancelModelDownload()
+            return
+        }
+        guard let coord = coordinator, case .transcribing = state else { return }
+        Task { _ = await coord.abandonTranscription() }
+    }
+
+    /// Escape, as with macOS Dictation: what is being said or transcribed is dropped, and nothing is pasted.
+    func cancelDictation() {
+        switch state {
+        case .listening:
+            guard let coord = coordinator else { return }
+            Task { await coord.cancelListening() }
+        case .transcribing:
+            cancelTranscription()
+        case .failed:
+            dismissFailure()
+            return
+        case .idle:
+            guard modelDownloadProgress != nil else {
+                endBeat()
+                return
+            }
+            cancelModelDownload()
+            return
+        }
+        speak(String(localized: "Dictation cancelled"), .medium)
+    }
+
+    /// The first press's model download, which the coordinator still counts as a start: the press is dropped with it.
+    private func cancelModelDownload() {
+        modelDownloadCancelled = true
+        modelDownloadProgress = nil
+        stopWatchingEscape()
+        hideHUD()
+        if let coord = coordinator { Task { await coord.cancelListening() } }
+        speak(String(localized: "Download cancelled"), .medium)
+    }
+
+    /// News the coordinator rests on that needs no action: shown and gone without the failure sound.
+    nonisolated static func isNotice(_ message: String, bundle: Bundle = .main) -> Bool {
+        message == FailureText.reason(FixedFailureText.dictationModelReady, bundle: bundle)
+    }
+
+    nonisolated static func isHeldTake(_ message: String, bundle: Bundle = .main) -> Bool {
+        message == FailureText.reason(FixedFailureText.dictationHeldForLock, bundle: bundle)
+    }
+
+    /// Only while a dictation runs, and only for a launch that owns the keyboard: Escape anywhere cancels it.
+    private func watchEscape() {
+        guard escapeMonitors.isEmpty, configuration?.listensForHotkey == true else { return }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard Self.isPlainEscape(event) else { return }
+            MainActor.assumeIsolated { self?.cancelDictation() }
+        }) {
+            escapeMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard Self.isPlainEscape(event) else { return event }
+            let consumed = MainActor.assumeIsolated { self?.cancelByLocalEscape() ?? false }
+            return consumed ? nil : event
+        }) {
+            escapeMonitors.append(local)
+        }
+    }
+
+    /// A failed HUD is dismissed by Escape but never consumes it, so a sheet or field in Parola's own windows still gets it.
+    func cancelByLocalEscape() -> Bool {
+        var passesThrough = false
+        switch state {
+        case .failed, .idle: passesThrough = true
+        default: break
+        }
+        cancelDictation()
+        return !passesThrough
+    }
+
+    static func isPlainEscape(_ event: NSEvent) -> Bool {
+        event.keyCode == UInt16(kVK_Escape)
+            && event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .function]).isEmpty
+            && !event.isARepeat
+    }
+
+    private func stopWatchingEscape() {
+        for monitor in escapeMonitors { NSEvent.removeMonitor(monitor) }
+        escapeMonitors = []
+    }
+
+    nonisolated static func announcement(
+        from old: DictationCoordinator.State, to new: DictationCoordinator.State, bundle: Bundle = .main
+    ) -> (text: String, priority: NSAccessibilityPriorityLevel)? {
+        guard old != new else { return nil }
+        switch new {
+        case .listening: return (String(localized: "Listening", bundle: bundle), .high)
+        case .transcribing: return (String(localized: "Transcribing", bundle: bundle), .medium)
+        case .failed(let message): return (message.isEmpty ? String(localized: "Failed", bundle: bundle) : message, .high)
+        case .idle: return nil
+        }
+    }
+
+    /// A failure's HUD waits for this, or for the next press, so its reason can be read.
+    func dismissFailure() {
+        guard case .failed = state else { return }
+        guard let coord = coordinator else {
+            state = .idle
+            appModel?.dictationState = .idle
+            hideHUD()
+            return
+        }
+        Task { await coord.stopListening() }
+    }
+
+    /// A copy that stays on the clipboard is safe news, so its HUD goes by itself after `copiedHold` instead of waiting to be read away.
+    private func dismissCopiedLater() {
+        copiedDismissTask?.cancel()
+        copiedDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.copiedHold)
+            if !Task.isCancelled { self?.dismissFailure() }
+        }
+    }
+
+    private static let copiedHold: Duration = .seconds(4)
+
+    var isRunning: Bool { coordinator != nil }
+
+    /// The coordinator rests on Core's fixed sentences for what it words itself, as a microphone that stopped mid-take; the HUD shows them in the user's language.
+    nonisolated static func worded(_ state: DictationCoordinator.State, bundle: Bundle = .main) -> DictationCoordinator.State {
+        guard case .failed(let message) = state else { return state }
+        return .failed(FailureText.reason(message, bundle: bundle))
+    }
+
+    /// A first-ever dictation press downloads the model while the coordinator is still `.idle`
+    /// and the HUD hidden; showing it here is the only feedback the user gets during that wait.
+    /// `ModelStore.download` calls it once per whole percent.
+    func noteModelDownloadProgress(_ fraction: Double) {
+        guard isRunning, !modelDownloadCancelled else { return }
+        if fraction >= 1 {
+            modelDownloadProgress = nil
+            return
+        }
+        if modelDownloadProgress == nil, let coord = coordinator {
+            Task { await coord.startIsWaitingForModel() }
+        }
+        modelDownloadProgress = fraction
+        showHUD()
+        watchEscape()
+    }
+
+    func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
+        guard generation == coordinatorGeneration else { return }
+        let state = Self.worded(state)
+        let previous = self.state
+        if case .idle = state {} else { dismissBeat() }
+        if let line = Self.announcement(from: previous, to: state) {
+            let onClipboard = failureIsOnClipboard && { if case .failed = state { true } else { false } }()
+            speak(line.text, onClipboard ? .medium : line.priority)
+        }
+        self.state = state
+        appModel?.dictationState = state
+        modelDownloadProgress = nil
+        switch state {
+        case .idle:
+            stopWatchingEscape()
+            if previous != .idle, let next = DictationBeat(lastOutcome) { showBeat(next) } else { hideHUD() }
+            lastOutcome = nil
+            lastRecordID = nil
+            heldText = nil
+        case .listening:
+            brokenModel = nil
+            heldText = nil
+            if previous != .listening { playSound(.start) }
+            watchEscape()
+            showHUD()
+            startLevelStream()
+            startPartialStream()
+        case .transcribing:
+            watchEscape()
+            showHUD()
+            stopLevelStream()
+        case .failed(let message):
+            let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) || Self.isNotice(message)
+            if !onClipboard, !Self.isHeldTake(message) { playSound(.failure) }
+            watchEscape()
+            showHUD()
+            stopLevelStream()
+            stopPartialStream()
+            if onClipboard { dismissCopiedLater() }
+        }
+    }
+
+    /// A press the key monitor turned away says why on the HUD, and once in a notification while Parola is in the background.
+    func pressRefused(_ refusal: DictationKeyRefusal) {
+        guard isRunning, case .idle = state, let configuration else { return }
+        let key = LoneModifierKey(keyCode: configuration.hotkeyKeyCode, modifiers: configuration.hotkeyModifiers)
+        let message = Self.refusalMessage(refusal, key: key?.displayName ?? String(localized: "the dictation key"))
+        showBeat(.refused(message))
+        appModel?.dictationKeyRefused(refusal, message: message)
+    }
+
+    nonisolated static func refusalMessage(_ refusal: DictationKeyRefusal, key: String, bundle: Bundle = .main) -> String {
+        switch refusal {
+        case .accessibility:
+            return String(
+                localized: "Parola needs Accessibility to hear \(key). Turn Parola on in System Settings → Privacy & Security → Accessibility.",
+                bundle: bundle
+            ) + " " + FailureText.staleGrant(bundle: bundle)
+        case .secureInput(let app?):
+            return String(
+                localized: "\(app) has secure input on, so Parola can't hear \(key). Leave its password field or turn off its secure keyboard entry, then try again.",
+                bundle: bundle
+            )
+        case .secureInput(nil):
+            return String(
+                localized: "An app has secure input on, so Parola can't hear \(key). Leave the password field you're in, then try again.",
+                bundle: bundle
+            )
+        }
+    }
+
+    func takeFinished(_ report: DictationTakeReport) {
+        lastOutcome = report.outcome
+        lastRecordID = appModel?.recordDictationTake(report)
+        if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
+    }
+
+    private func showBeat(_ next: DictationBeat) {
+        beat = next
+        showHUD()
+        watchEscape()
+        switch next {
+        case .nothingHeard: speak(String(localized: "Nothing heard"), .low)
+        case .refused(let message): speak(message, .high)
+        case .inserted: break
+        }
+        beatTask?.cancel()
+        beatTask = Task { [weak self] in
+            try? await Task.sleep(for: next.hold)
+            if !Task.isCancelled { self?.endBeat() }
+        }
+    }
+
+    private func dismissBeat() {
+        beatTask?.cancel()
+        beatTask = nil
+        beat = nil
+    }
+
+    private func endBeat() {
+        guard beat != nil else { return }
+        dismissBeat()
+        guard case .idle = state else { return }
+        stopWatchingEscape()
+        hideHUD()
+    }
+
+    /// Every sound arms the mute, since one take's finish can play while the next take is already capturing.
+    func playSound(_ sound: DictationSound) {
+        guard let model = appModel, model.dictationSounds, let play = model.dictationSoundPlayer else { return }
+        let started = ContinuousClock.now
+        let length = play(sound)
+        captureMute.mute(for: min(.seconds(length), Self.soundMuteCap), from: started)
+    }
+
+    private func startLevelStream() {
+        guard let coord = coordinator else { return }
+        levelTask?.cancel()
+        levelTask = Task { @MainActor [weak self] in
+            let meter = await coord.levelMeter()
+            guard let self, !Task.isCancelled else { return }
+            levelMeter = meter
+        }
+    }
+
+    private func stopLevelStream() {
+        levelTask?.cancel()
+        levelTask = nil
+        if levelMeter != nil { levelMeter = nil }
+    }
+
+    private func startPartialStream() {
+        guard let coord = coordinator else { return }
+        partialTask?.cancel()
+        partialText = ""
+        recentDictation = ""
+        partialTask = Task { @MainActor [weak self] in
+            let stream = await coord.partials()
+            for await text in stream {
+                guard let self else { return }
+                if self.partialText != text {
+                    self.partialText = text
+                }
+            }
+        }
+    }
+
+    private func stopPartialStream() {
+        partialTask?.cancel()
+        partialTask = nil
+        partialText = ""
+        recentDictation = ""
+    }
+
+    private func showHUD() {
+        hudIsUp = true
+        guard let model = appModel else { return }
+        if hud == nil {
+            hudPositioner = DictationHUDPositioner(defaults: model.defaults)
+            let panel = FloatingPanel(kind: .hud, contentRect: NSRect(x: 0, y: 0, width: 200, height: 44))
+            panel.host(
+                DictationView(
+                    model: model,
+                    controller: self,
+                    onStop: { model.stopDictationFromIntent() },
+                    onCancel: { self.cancelTranscription() },
+                    onDismiss: { self.dismissFailure() }
+                )
+            )
+            hud = panel
+        }
+        guard let panel = hud else { return }
+        let awaitsFirstAnchor = indicatorStyle == .nearField && currentAnchor == nil && !panel.isVisible
+        placeHUD(animate: panel.isVisible)
+        if !awaitsFirstAnchor { panel.show() }
+        startRepositionLoop()
+        hudRevealTask?.cancel()
+        hudRevealTask = Task { [weak self] in
+            guard let self else { return }
+            if awaitsFirstAnchor {
+                let timer = Task { [weak self] in
+                    try? await Task.sleep(for: Self.firstAnchorWait)
+                    if !Task.isCancelled { self?.revealHUD() }
+                }
+                defer { timer.cancel() }
+                if await refreshAnchor() { placeHUD() }
+                revealHUD()
+            } else if await refreshAnchor() {
+                placeHUD(animate: true)
+            }
+        }
+    }
+
+    @discardableResult
+    func refreshAnchor() async -> Bool {
+        guard indicatorStyle == .nearField else { return setAnchor(nil) }
+        if let running = anchorProbeTask {
+            anchorReprobe = true
+            return await running.value
+        }
+        let task = Task { @MainActor [weak self] () -> Bool in
+            var changed = false
+            repeat {
+                guard let self else { return changed }
+                self.anchorReprobe = false
+                let epoch = self.anchorEpoch
+                let geometry = ScreenGeometry.current()
+                let provider = self.anchorProvider
+                let queue = self.anchorQueue
+                let anchor = await withCheckedContinuation { continuation in
+                    queue.async { continuation.resume(returning: provider.currentAnchor(on: geometry)) }
+                }
+                if epoch == self.anchorEpoch, self.indicatorStyle == .nearField {
+                    changed = self.setAnchor(anchor) || changed
+                }
+            } while self?.anchorReprobe == true
+            self?.anchorProbeTask = nil
+            return changed
+        }
+        anchorProbeTask = task
+        return await task.value
+    }
+
+    private func setAnchor(_ anchor: FieldAnchor?) -> Bool {
+        guard anchor != currentAnchor else { return false }
+        currentAnchor = anchor
+        return true
+    }
+
+    private func startRepositionLoop() {
+        repositionTask?.cancel()
+        guard indicatorStyle == .nearField else {
+            repositionTask = nil
+            return
+        }
+        repositionTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                guard let panel = self.hud, panel.isVisible else { continue }
+                guard await self.refreshAnchor() else { continue }
+                self.placeHUD(animate: true)
+            }
+        }
+    }
+
+    private func placeHUD(animate: Bool = false) {
+        guard let panel = hud else { return }
+        hudPositioner?.place(panel, hudContext(), animate: animate)
+    }
+
+    private func hudContext() -> DictationHUDPlacement.Context {
+        let listeningCompact: Bool
+        if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil }
+        let failedMessageVisible: Bool
+        if case .failed = state { failedMessageVisible = true } else { failedMessageVisible = false }
+        let screen = NSScreen.main
+        let frame = screen?.frame ?? .zero
+        return DictationHUDPlacement.Context(
+            style: indicatorStyle,
+            hasPartial: !partialText.isEmpty,
+            failedMessageVisible: failedMessageVisible,
+            listeningCompact: listeningCompact,
+            anchor: currentAnchor,
+            screenFrame: frame,
+            screenVisibleFrame: screen?.visibleFrame ?? .zero,
+            downloading: modelDownloadProgress != nil,
+            notch: screen.flatMap {
+                DictationHUDPlacement.notch(
+                    safeAreaTop: $0.safeAreaInsets.top,
+                    screenFrame: frame,
+                    leftArea: $0.auxiliaryTopLeftArea,
+                    rightArea: $0.auxiliaryTopRightArea
+                )
+            }
+        )
+    }
+
+    private func revealHUD() {
+        hud?.show()
+    }
+
+    private func hideHUD() {
+        hudIsUp = false
+        beatTask?.cancel()
+        beatTask = nil
+        beat = nil
+        hudRevealTask?.cancel()
+        hudRevealTask = nil
+        copiedDismissTask?.cancel()
+        copiedDismissTask = nil
+        anchorEpoch += 1
+        stopLevelStream()
+        repositionTask?.cancel()
+        repositionTask = nil
+        currentAnchor = nil
+        hud?.hide()
+    }
+
+    static func readTarget(
+        workflows: [String: [DictationWorkflow]],
+        frontmostApp: @MainActor () -> (processID: Int32, bundleID: String?, name: String?)? = {
+            NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.bundleIdentifier, $0.localizedName) }
+        },
+        browserURL: (String) async -> URL? = { await BrowserURLResolver.shared.currentURLIfAllowed(for: $0) },
+        isSecure: () async -> Bool = { await FocusedFieldLocator.focusedFieldIsSecure() }
+    ) async -> DictationTarget? {
+        guard let app = frontmostApp() else { return nil }
+        var url: URL?
+        if let bundleID = app.bundleID, DictationWorkflowMap.hasURLRules(in: workflows, for: bundleID) {
+            url = await browserURL(bundleID)
+        }
+        return DictationTarget(
+            processID: app.processID, bundleID: app.bundleID, appName: app.name, url: url, isSecure: await isSecure()
+        )
+    }
+}
+
+/// Open while dictation stays on. A final that lands after it closes would paste into whatever app is in front by then.
+private final class PasteGate: Sendable {
+    private let open = OSAllocatedUnfairLock(initialState: true)
+
+    var isOpen: Bool { open.withLock { $0 } }
+
+    func close() { open.withLock { $0 = false } }
+}
+
+/// Reports an insertion once the text is in, so the finish sound never plays for text that didn't land.
+private struct SoundingTextInserter: TextInserter {
+    let base: any TextInserter
+    let inserted: @Sendable () async -> Void
+
+    func insert(_ text: String) async throws {
+        try await base.insert(text)
+        await inserted()
+    }
+}
+
+private struct GatedTextInserter: TextInserter {
+    let base: any TextInserter
+    let gate: PasteGate
+
+    func insert(_ text: String) async throws {
+        guard gate.isOpen else { throw CancellationError() }
+        try await base.insert(text)
+    }
+}
+
+/// What the HUD shows for a moment once a take has landed and nothing else is going on.
+enum DictationBeat: Equatable {
+    case inserted
+    case nothingHeard
+    /// A press the key monitor turned away, with the reason.
+    case refused(String)
+
+    init?(_ outcome: DictationOutcome?) {
+        switch outcome {
+        case .inserted?: self = .inserted
+        case .empty?: self = .nothingHeard
+        default: return nil
+        }
+    }
+
+    var hold: Duration {
+        switch self {
+        case .inserted: .milliseconds(500)
+        case .nothingHeard: .milliseconds(1_200)
+        case .refused: .seconds(6)
+        }
+    }
+}

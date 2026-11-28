@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Parola doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The diagnostics file at the bottom saves a round of questions.
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in Parola → About Parola.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "macOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: mac-model
+    attributes:
+      label: Mac model
+      placeholder: "MacBook Pro, M3 Pro, 18 GB"
+    validations:
+      required: true
+  - type: input
+    id: engine-model
+    attributes:
+      label: Engine and model
+      description: The transcription engine and model you used.
+      placeholder: "WhisperKit, large-v3 turbo"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: |
+        In the app, choose Help → Export Diagnostics…, or run `/Applications/Parola.app/Contents/Helpers/parola diagnostics`. Drag the file into this box. It holds no transcript text, file names or paths, so you can read it first.
+    validations:
+      required: false

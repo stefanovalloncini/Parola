@@ -1,0 +1,32 @@
+import Foundation
+
+public struct Snippet: Codable, Sendable, Identifiable, Hashable {
+    public let id: UUID
+    public var trigger: String
+    public var replacement: String
+    public var enabled: Bool
+
+    public init(
+        id: UUID = UUID(),
+        trigger: String,
+        replacement: String,
+        enabled: Bool = true
+    ) {
+        self.id = id
+        self.trigger = trigger
+        self.replacement = replacement
+        self.enabled = enabled
+    }
+
+    public enum CodingKeys: String, CodingKey {
+        case id, trigger, replacement, enabled
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        trigger = try container.decode(String.self, forKey: .trigger)
+        replacement = try container.decode(String.self, forKey: .replacement)
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    }
+}

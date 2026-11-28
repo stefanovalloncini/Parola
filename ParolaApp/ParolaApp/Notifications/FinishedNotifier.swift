@@ -1,0 +1,249 @@
+import AppKit
+import ParolaCore
+import UserNotifications
+
+/// One run that has finished, and what its notification opens.
+enum FinishedRun: Equatable, Sendable {
+    case entry(id: String, title: String, seconds: Double, speakers: Int = 0)
+    case batch(done: Int, failed: Int)
+    case watchedFolders(files: Int, seconds: Double)
+    /// A recording whose audio is saved but whose words failed.
+    case failed(id: String, title: String)
+    /// A press of the dictation key that couldn't start a take, with the reason; it opens Settings › Dictation.
+    case dictationKeyRefused(message: String)
+
+    /// What a click on its notification opens. It travels in the notification, so a click never reads what is selected by then.
+    enum Target: Equatable {
+        case entry(String)
+        case queue
+        case library
+        case dictationSettings
+
+        var rawValue: String {
+            switch self {
+            case .entry(let id): "entry:\(id)"
+            case .queue: "queue"
+            case .library: "library"
+            case .dictationSettings: "settings.dictation"
+            }
+        }
+
+        init?(rawValue: String) {
+            switch rawValue {
+            case "queue": self = .queue
+            case "library": self = .library
+            case "settings.dictation": self = .dictationSettings
+            default:
+                guard rawValue.hasPrefix("entry:") else { return nil }
+                self = .entry(String(rawValue.dropFirst("entry:".count)))
+            }
+        }
+    }
+
+    var target: Target {
+        switch self {
+        case .entry(let id, _, _, _), .failed(let id, _): .entry(id)
+        case .batch: .queue
+        case .watchedFolders: .library
+        case .dictationKeyRefused: .dictationSettings
+        }
+    }
+
+    /// A batch is the run people walk away from, so it tells whatever its length; the rest must reach the minimum.
+    func reachesMinimum(minutes: Int) -> Bool {
+        switch self {
+        case .batch, .failed, .dictationKeyRefused: true
+        case .entry(_, _, let seconds, _), .watchedFolders(_, let seconds): seconds >= Double(minutes) * 60
+        }
+    }
+}
+
+/// Tells that a long transcription, a batch or a stretch of watched files has finished while Parola is in the background; Open brings the result up.
+@MainActor
+final class FinishedNotifier: NSObject {
+    nonisolated static let categoryID = "app.parola.finished"
+    nonisolated static let entryCategoryID = "app.parola.finished.entry"
+    nonisolated static let failedCategoryID = "app.parola.finished.failed"
+    nonisolated static let threadID = "app.parola.finished"
+    nonisolated static let openActionID = "app.parola.finished.open"
+    nonisolated static let copyActionID = "app.parola.finished.copy"
+    nonisolated static let retryActionID = "app.parola.finished.retry"
+    nonisolated static let targetKey = "finishedTarget"
+    nonisolated static let categoryIDs: Set<String> = [categoryID, entryCategoryID, failedCategoryID]
+
+    private weak var model: AppModel?
+    private let center: any NotificationCenterGateway
+    private let bringForward: @MainActor (AppModel) -> Void
+    private let pasteboard: @MainActor () -> NSPasteboard
+    private var askedForPermission = false
+    private var posting: [Task<Void, Never>] = []
+    private var postedIDs: [String] = []
+
+    init(
+        center: any NotificationCenterGateway,
+        bringForward: @escaping @MainActor (AppModel) -> Void = { $0.bringMainWindowForward() },
+        pasteboard: @escaping @MainActor () -> NSPasteboard = { .general }
+    ) {
+        self.center = center
+        self.bringForward = bringForward
+        self.pasteboard = pasteboard
+    }
+
+    /// Follows the model's finished runs from now on; notifications an earlier launch left behind go.
+    func bind(_ model: AppModel) {
+        self.model = model
+        model.finishedNotifier = self
+        center.register([Self.category(), Self.entryCategory(), Self.failedCategory()], delegate: self)
+        center.withdrawDelivered(inThread: Self.threadID)
+    }
+
+    func post(_ run: FinishedRun) {
+        posting.append(Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, self.model?.appIsActive() == false else { return }
+            let request = Self.request(for: run)
+            self.center.post(request)
+            self.postedIDs.append(request.identifier)
+        })
+    }
+
+    /// Waits for the notifications still on their way to the center.
+    func settled() async {
+        let pending = posting
+        posting = []
+        for task in pending { await task.value }
+    }
+
+    /// Takes every one of its notifications out of Notification Center, as becoming active and a quit do.
+    func withdraw() {
+        for task in posting { task.cancel() }
+        posting = []
+        for id in postedIDs { center.withdraw(id) }
+        postedIDs = []
+    }
+
+    /// Asked once, the first time there is something to post; an answer still pending posts nothing.
+    private func mayPost() async -> Bool {
+        switch await center.authorizationStatus() {
+        case .authorized, .provisional:
+            return true
+        case .notDetermined:
+            guard !askedForPermission else { return false }
+            askedForPermission = true
+            return await center.requestAuthorization()
+        default:
+            return false
+        }
+    }
+
+    /// Open, or a click on the body, brings the run's own result up: the entry it made, the Queue for a batch, the Library for several files. Copy and Retry act on the entry the notification names, whatever is selected by then.
+    func respond(to action: String, target: String) {
+        guard let model else { return }
+        let parsed = FinishedRun.Target(rawValue: target)
+        switch action {
+        case Self.copyActionID:
+            guard case .entry(let id)? = parsed else { return }
+            let board = pasteboard()
+            Task { await model.copySavedTake(id, to: board) }
+        case Self.retryActionID:
+            guard case .entry(let id)? = parsed, model.libraryEntry(id: id) != nil else { return }
+            bringForward(model)
+            Task { @MainActor in
+                guard (try? await model.openEntry(id)) != nil else { return }
+                model.transcribeLoadedEntry()
+            }
+        case Self.openActionID, UNNotificationDefaultActionIdentifier:
+            bringForward(model)
+            switch parsed {
+            case .entry(let id)?:
+                if model.libraryEntry(id: id) != nil { _ = model.loadEntry(id) } else { model.goHome() }
+            case .queue?:
+                model.openQueue()
+            case .dictationSettings?:
+                model.openSettings(route: .dictation)
+            case .library?, nil:
+                model.goHome()
+            }
+        default:
+            return
+        }
+    }
+
+    nonisolated static func request(for run: FinishedRun, bundle: Bundle = .main) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.categoryIdentifier = categoryID
+        switch run {
+        case .entry(_, let title, let seconds, let speakers):
+            content.title = title
+            content.body = entryBody(seconds: seconds, speakers: speakers, bundle: bundle)
+            content.categoryIdentifier = entryCategoryID
+        case .batch(let done, let failed):
+            content.title = String(localized: "Batch finished", bundle: bundle)
+            content.body = batchBody(done: done, failed: failed, bundle: bundle)
+        case .watchedFolders(let files, _):
+            content.title = String(localized: "Watched Folders", bundle: bundle)
+            content.body = String(localized: "\(files) new files transcribed.", bundle: bundle)
+        case .failed(_, let title):
+            content.title = String(localized: "Couldn't transcribe “\(title)”", bundle: bundle)
+            content.body = String(localized: "The audio is saved.", bundle: bundle)
+            content.categoryIdentifier = failedCategoryID
+            content.sound = .default
+        case .dictationKeyRefused(let message):
+            content.title = String(localized: "Dictation didn't start", bundle: bundle)
+            content.body = message
+        }
+        content.threadIdentifier = threadID
+        content.userInfo = [targetKey: run.target.rawValue]
+        return UNNotificationRequest(identifier: "\(threadID).\(UUID().uuidString)", content: content, trigger: nil)
+    }
+
+    /// "38 min · 3 speakers", with no words of the transcript: a notification can show on a locked screen.
+    nonisolated static func entryBody(seconds: Double, speakers: Int, bundle: Bundle = .main) -> String {
+        let parts = [
+            LibraryRowFormat.duration(seconds, bundle: bundle),
+            speakers > 1 ? String(localized: "\(speakers) speakers", bundle: bundle) : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Transcription finished.", bundle: bundle) : parts.joined(separator: " · ")
+    }
+
+    nonisolated static func batchBody(done: Int, failed: Int, bundle: Bundle = .main) -> String {
+        if failed == 0 { return String(localized: "\(done) files transcribed.", bundle: bundle) }
+        if done == 0 { return String(localized: "\(failed) files couldn't be transcribed.", bundle: bundle) }
+        return String(localized: "\(done) files transcribed, \(failed) failed.", bundle: bundle)
+    }
+
+    private nonisolated static func openAction(bundle: Bundle) -> UNNotificationAction {
+        UNNotificationAction(identifier: openActionID, title: String(localized: "Open", bundle: bundle), options: [.foreground])
+    }
+
+    nonisolated static func category(bundle: Bundle = .main) -> UNNotificationCategory {
+        UNNotificationCategory(identifier: categoryID, actions: [openAction(bundle: bundle)], intentIdentifiers: [], options: [])
+    }
+
+    /// A finished recording opens, or copies its transcript without bringing Parola forward.
+    nonisolated static func entryCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let copy = UNNotificationAction(identifier: copyActionID, title: String(localized: "Copy Transcript", bundle: bundle), options: [])
+        return UNNotificationCategory(identifier: entryCategoryID, actions: [openAction(bundle: bundle), copy], intentIdentifiers: [], options: [])
+    }
+
+    /// A failed recording tries again, which opens its entry.
+    nonisolated static func failedCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let retry = UNNotificationAction(identifier: retryActionID, title: String(localized: "Retry", bundle: bundle), options: [.foreground])
+        return UNNotificationCategory(identifier: failedCategoryID, actions: [retry, openAction(bundle: bundle)], intentIdentifiers: [], options: [])
+    }
+}
+
+extension FinishedNotifier: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let request = response.notification.request
+        guard Self.categoryIDs.contains(request.content.categoryIdentifier),
+              let target = request.content.userInfo[Self.targetKey] as? String else { return }
+        await respond(to: response.actionIdentifier, target: target)
+    }
+
+    /// Parola is in front, where the Library already shows the result.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        []
+    }
+}

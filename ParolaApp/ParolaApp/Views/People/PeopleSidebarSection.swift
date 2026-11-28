@@ -1,0 +1,86 @@
+import SwiftUI
+import ParolaCore
+
+/// The people assigned most often, each one a place of its own: the whole library narrowed to them.
+struct PeopleSidebarSection: View {
+    let people: [Person]
+    @Environment(AppModel.self) private var model
+
+    static let rowLimit = 5
+
+    /// The section is for people who are already in use; an empty directory shows nothing at all.
+    static func isVisible(showMostUsed: Bool, people: [Person]) -> Bool {
+        showMostUsed && !people.isEmpty
+    }
+
+    var body: some View {
+        Section("People") {
+            ForEach(people) { person in
+                Label {
+                    Text(verbatim: person.name)
+                } icon: {
+                    SidebarPersonMark(person: person)
+                }
+                .badge(model.transcriptCount(of: person))
+                .tag(SidebarItem.person(person.id))
+                .contextMenu { PersonRowMenu(model: model, person: person) }
+                .axLeaf("Row.Person.\(person.name)")
+            }
+            if model.people.count > people.count {
+                Button { model.showingPeopleSheet = true } label: {
+                    Label("All People…", systemImage: "ellipsis.circle")
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .axLeaf("Row.AllPeople")
+            }
+        }
+    }
+}
+
+/// A person's initials in the icon slot; on the row the list fills with the accent, it takes the light variant so its initials still read.
+private struct SidebarPersonMark: View {
+    let person: Person
+    @Environment(\.backgroundProminence) private var backgroundProminence
+
+    var body: some View {
+        PersonAvatar(
+            name: person.name,
+            colorIndex: person.colorIndex,
+            side: DS.Library.avatarSidebar,
+            form: backgroundProminence == .increased ? .header : .list
+        )
+    }
+}
+
+enum PeopleSheetRequest: Equatable {
+    case rename(UUID)
+    case delete(UUID)
+}
+
+/// A sidebar person's right-click: what can be done to them, then the whole directory.
+struct PersonRowMenu: View {
+    let model: AppModel
+    let person: Person
+
+    var body: some View {
+        Group {
+            Button("Show Transcripts", systemImage: "doc.text") { model.browsePerson(person.id) }
+                .axLeaf("MenuItem.ShowTranscripts")
+            Button("Rename…", systemImage: "pencil") { model.managePerson(.rename(person.id)) }
+                .axLeaf("MenuItem.Rename")
+            Toggle("This Is Me", isOn: Binding(
+                get: { person.isMe },
+                set: { isMe in Task { await model.setMePerson(isMe ? person.id : nil) } }
+            ))
+            .axLeaf("MenuItem.ThisIsMe")
+            Divider()
+            Button("Manage People…", systemImage: DS.Symbol.people) { model.showingPeopleSheet = true }
+                .axLeaf("MenuItem.ManagePeople")
+            Divider()
+            Button("Delete…", systemImage: "trash", role: .destructive) { model.managePerson(.delete(person.id)) }
+                .axLeaf("MenuItem.Delete")
+        }
+        .menuIcons()
+    }
+}

@@ -1,0 +1,302 @@
+# MCP server
+
+Parola ships a Model Context Protocol server, so Claude or any other MCP
+client can transcribe files and drive the running app.
+
+The transport is line-delimited JSON-RPC 2.0 over stdin and stdout. Only
+protocol messages go to stdout; logs and anything an engine prints go to
+stderr. Start it with:
+
+```sh
+parola mcp
+```
+
+`parola-mcp` is a separate binary that runs the same server. It exists for
+client configs written before the subcommand landed; new setups should use
+`parola mcp`.
+
+The release app bundles both binaries at `Parola.app/Contents/Helpers/`. To
+build them from source instead:
+
+```sh
+cd ParolaCore
+swift build          # .build/debug/parola, .build/debug/parola-mcp
+```
+
+## Setup
+
+### Claude Code
+
+```sh
+claude mcp add parola -- /Applications/Parola.app/Contents/Helpers/parola mcp
+```
+
+If `parola` is on your `PATH` (for example a source build you symlinked), a
+bare `parola mcp` works too:
+
+```sh
+claude mcp add parola -- parola mcp
+```
+
+To reach the app's bundled CLI as a bare `parola`, put a small wrapper script
+on your `PATH` that runs `exec /Applications/Parola.app/Contents/Helpers/parola "$@"`
+(a shell alias is enough for your own terminal) rather than a symlink: a
+symlinked binary keeps its own compiled-model cache, so it compiles every model
+again the first time it loads it.
+
+### Claude Desktop
+
+Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "parola": {
+      "command": "/Applications/Parola.app/Contents/Helpers/parola",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The path must be absolute. A GUI app doesn't inherit the `PATH` from your
+shell, so a bare `parola` won't resolve. Restart Claude Desktop after saving.
+
+### Other clients
+
+Any MCP-capable client works the same way: run `parola mcp` as a stdio server.
+The server negotiates protocol versions `2024-11-05`, `2025-03-26`, and
+`2025-06-18`, and answers `initialize`, `tools/list`, `tools/call`, `ping`, and
+`shutdown`.
+
+## Tools
+
+Two groups. Engine tools run in the server process and need nothing else
+installed. App tools talk to a running Parola.app over a local bridge.
+
+### Engine tools
+
+| Tool | What it does |
+|---|---|
+| `parola_transcribe` | Transcribe an audio or video file on device. See the reference below. |
+| `parola_list_models` | The model catalog by category, with `[x]` on the installed ones. |
+| `parola_list_engines` | Registered engines and whether each supports `translate` and `prompt`. |
+| `parola_search_library` | Full-text search over stored transcripts. Returns entry ids with a score, the time of the first hit in the recording (absent for a title-only match), a snippet and the folder an entry is filed in. Every word must appear, ignoring case and accents. See [Searching](#parola_search_library) below. Args: `query`, `limit`, `folder`. |
+| `parola_list_recent` | Titles of the most recent stored transcripts, each with its folder when it is filed in one. Args: `limit`, `folder`. |
+| `parola_library_stats` | What the library adds up to: transcripts, audio, words, time spent transcribing, coverage, and a per-model table with each model's speed. Entries in Recently Deleted are left out. The word total is partial on bundles written before word counts existed, so `wordsCountedFor` says how many entries it covers. No arguments. |
+| `parola_summarize` | Transcribe a file, then summarise it with the on-device LLM: a short summary followed by its chapters. Args: `path`, optional `model`, `language`. |
+| `parola_open_app` | Launch Parola.app and wait for its bridge. Args: `timeoutMs`, `bundleID`. |
+
+### App tools
+
+`parola_select_model`, `parola_transcribe_file`, `parola_transcribe_youtube`,
+`parola_load_entry`, `parola_start_batch`, `parola_add_batch_files`,
+`parola_run_prompt`, `parola_get_state`, `parola_get_state_revision`,
+`parola_get_accessibility_tree`, `parola_screenshot`, `parola_wait_for_phase`,
+`parola_wait_for_batch_job`, `parola_wait_for_revision`,
+`parola_start_dictation`, `parola_stop_dictation`, `parola_export_transcript`,
+`parola_open_settings`, `parola_reset_test_state`.
+
+`parola_app_dispatch` forwards any bridge command that has no typed tool. Call
+it with `{"command": "_handshake"}` for the commands this Parola serves; a normal
+launch leaves out the test-only ones.
+
+A wait tool called without `timeoutMs` sends the default its description names:
+10 s for `parola_wait_for_phase`, 30 s for `parola_wait_for_batch_job`, 10 s for
+`parola_wait_for_revision`. `parola-mcp` keeps the connection open for the wait
+plus 5 s. A `wait…` command sent through `parola_app_dispatch` without
+`timeoutMs` runs to the app's own default, so the connection stays open up to
+ten minutes. Cancelling a wait in the client closes the connection, and Parola
+stops the wait.
+
+`parola_get_state_revision` and `parola_wait_for_revision` read a counter that
+rises after each bridge command that changes app state. A change made in
+Parola's own window doesn't move it.
+
+App tools that record audio, read live captions or open or save a file you name (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
+
+These fail with a clean error when the app isn't running. Call
+`parola_open_app` first; it launches the app and blocks until the bridge
+answers. The wire protocol and the bridge's own gating live in
+[test-bridge.md](test-bridge.md).
+
+## parola_search_library
+
+`query` is a string of words, quoted phrases and tokens, the same one Parola's search field takes.
+
+- **Words.** Every word outside quotes must appear in the title or the transcript, and a word matches any word that starts with it. Case and accents don't matter: `perche` finds `perché`. When no recording holds every word, the ones holding some of them come back, and the reply says so.
+- **Phrases.** Words in double quotes, such as `"weekly sync"`, must appear together, in order, in the title or the transcript.
+- **Tokens.** A token narrows the search. Token names are English; a value with spaces goes in quotes, as in `person:"Anna Moretti"`. A prefix is enough for `person`, `folder` and `label`, and a prefix that fits several people means any of them.
+
+| Token | Narrows to |
+|---|---|
+| `in:titles`, `in:transcripts` | Matches in the title only, or in the transcript only. |
+| `person:Anna` | Recordings where that person is assigned to a speaker. |
+| `folder:Clients` | That folder and its subfolders. A path such as `folder:Clients/Acme` names one folder. |
+| `label:Work` | Recordings with that label. |
+| `lang:it` | Recordings in that language. |
+| `after:2026-10-01`, `before:2026-10-31` | Recordings made on or after, or on or before, that day. Relative values count back from today: `7d`, `2w`, `3m`, `1y`. |
+
+An unknown `key:value`, or a token with an empty or unreadable value, is searched as plain text. The `folder` argument adds a `folder:` token to the query. `person:` reads the people directory the server was started with.
+
+## parola_transcribe
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `path` | string, required | Absolute path to the audio or video file. |
+| `model` | string | Variant id from `parola_list_models`. Defaults to the recommended model. |
+| `language` | string | Two-letter code (`en`, `it`, …). Omit to auto-detect. |
+| `format` | string | `txt` (default), `md`, `srt`, `vtt`, `json`. |
+| `translate` | bool | Translate the speech to English instead of writing down what was said. Only engines whose `parola_list_engines` row reads `translate=true` accept it. |
+| `initial_prompt` | string | Words or proper nouns to bias decoding toward. Whisper truncates it internally to about 111 tokens, so keep it short. |
+| `output_path` | string | Absolute path to write the transcript to. Missing parent directories are created, and an existing file there is overwritten. A path nothing can be written to is refused before the audio is touched. |
+| `save` | bool | Also store the transcript in Parola's library. The entry keeps a copy of the source file. |
+| `folder` | string | With `save`, the library folder to file the entry in, as a path such as `Clients/Acme`. The folder must exist; folders are made in the app. |
+| `skip_duplicates` | bool | Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default. |
+
+An example call:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "parola_transcribe",
+    "arguments": {
+      "path": "/Users/you/Recordings/standup.m4a",
+      "model": "openai_whisper-large-v3_turbo",
+      "language": "en",
+      "format": "srt",
+      "output_path": "/Users/you/Recordings/standup.srt",
+      "initial_prompt": "Parola, WhisperKit, Parakeet"
+    }
+  }
+}
+```
+
+Without `output_path` the result is the whole transcript in the chosen format.
+With it, the file is written and the result carries a short report instead:
+
+```
+Wrote srt to /Users/you/Recordings/standup.srt
+42 segments, 00:07:31
+
+Preview:
+1
+00:00:00,000 --> 00:00:04,120
+Morning, everyone.
+```
+
+The preview stops at 500 characters. A two-hour recording stays out of the
+client's context that way. A file with no speech in it reports that instead of
+a preview.
+
+An existing file at `output_path` is replaced. Nothing warns first, so don't
+point a run at a transcript someone has edited by hand. If the write fails
+anyway — the disk filled, the folder went away — the transcript comes back in
+the result with the failure next to it, rather than being lost.
+
+Parola knows a file by the SHA-256 of its bytes, so a call on a recording the
+library already holds gets an extra text block saying which entry it is and when
+it was made. The run still happens; `skip_duplicates: true` returns that block on
+its own and transcribes nothing.
+
+`save` adds a second text block naming the library entry, which
+`parola_search_library` and `parola_list_recent` can then find. A `folder` path
+files the entry in that library folder; `folder` on the two read tools narrows them to
+that folder and its subfolders. An unknown or ambiguous path is an error that lists the
+folders there are. The entry keeps
+a copy of the source audio or video, so saving a 2 GB recording puts another
+2 GB in the library. A failed save is reported in that block rather than
+failing the call — the transcript itself is still returned.
+
+Every result also carries a block saying what the run cost:
+
+```
+Transcribed in 37 s (16× real time)
+transcription_seconds: 37.00
+speed_factor: 16.00
+```
+
+The two keys are always `%.2f` with a `.` decimal separator, whatever the
+machine's locale. The block is absent when the run did not go through a file
+transcription, and `speed_factor` is absent when the media duration is unknown,
+so a parser has to treat both as optional.
+
+## Progress notifications
+
+Transcription is slow enough that a client should show progress. The client
+opts in per call by putting a token in `_meta`:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "parola_transcribe",
+    "arguments": { "path": "/Users/you/Recordings/standup.m4a" },
+    "_meta": { "progressToken": 4 }
+  }
+}
+```
+
+The server then writes `notifications/progress` messages while the call runs,
+echoing the token verbatim:
+
+```json
+{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":4,"progress":37,"total":100,"message":"Transcribing with openai_whisper-large-v3_turbo"}}
+```
+
+`progress` is a percent on a 0–100 scale and rises strictly. `message` names
+the current stage: `Downloading <model>`, `Preparing audio`,
+`Transcribing with <model>`, `Checking the endings`,
+`Checking for other languages`, or `Detecting speakers`. When the run has to fetch a model first, that
+download takes the leading 30 points and the numbers keep climbing into the
+transcription. A Whisper run with no language set can check the file for
+turns in another language after the decode; it keeps 90–99 for that check. The
+five points before the check go to decoding the windows of closing lines once
+more, so the transcription itself stops at 85, or at 94 when no language check
+runs.
+
+Every notification for a call is written before that call's response. A call
+with no token gets no notifications. A cancelled call stops producing them.
+
+Progress matters most on a call that has to fetch a Whisper or Parakeet model
+first: that download runs for minutes on a large variant, and used to look like
+the server had hung. Apple Speech, the default on macOS 26, is the exception.
+Its locale assets are installed by the system, which reports nothing back, so
+the first call with it sits at `Preparing audio` until they land — and
+`parola_list_models` marks it `[x]` either way.
+
+## Troubleshooting
+
+**The first call takes forever.** It's fetching a model. With a Whisper or
+Parakeet variant a `progressToken` shows the download climbing;
+`parola_list_models` marks installed variants with `[x]` and anything else gets
+fetched on demand. With Apple Speech there's nothing to show: macOS installs
+its locale assets itself and reports no progress, and the row reads `[x]`
+whether or not they're on disk.
+
+**`parola mcp` isn't in `parola --help`.** The subcommand is gated on the
+`automation` feature unit. A managed config whose `enabledFeatures` omits
+`automation` hides it. See [deployment.md](deployment.md).
+
+**`parola_summarize` answers "AI is disabled in this deployment."** Same
+mechanism: `enabledFeatures` doesn't list `ai`. Every other tool keeps working.
+
+**App tools say the bridge is unreachable.** Call `parola_open_app`. If it
+still fails, the app is running with the automation bridge switched off —
+[test-bridge.md](test-bridge.md) covers the setting.
+
+**An app tool fails with `PERMISSION` or `TIMEOUT` and says the user didn't allow automation.** The tool records audio, reads live captions or uses a file, so Parola asks you first. `TIMEOUT` means the alert is still on screen: answer it in Parola and call the tool again. `PERMISSION` means it was answered Don't Allow, or the bridge was restarted while it was up. Settings → MCP & Automation → Recording and files → Ask Again lets Parola ask again. The answer lasts until Parola quits.
+
+**The client shows no tools at all.** Run the server by hand and look at
+stderr; it logs `parola-mcp listening on stdio` on startup. A crash on launch
+usually means the binary path in the client config is stale.
+
+**A call failed and stderr didn't say why.** The server records diagnostics
+while it runs. `parola diagnostics` writes them out as a plain-text report —
+structural facts only, no transcript text or paths — and prints its path;
+`parola diagnostics --clear` deletes what was recorded, sparing a file a live process is still writing.

@@ -1,0 +1,52 @@
+---
+import { links } from "../../data/links";
+import { localeOf, translator } from "../../i18n";
+import Base from "../../layouts/Base.astro";
+import Hero from "../home/Hero.astro";
+import ShotRows from "../home/ShotRows.astro";
+import WordByWord from "../home/WordByWord.astro";
+import AutomationSection from "../sections/AutomationSection.astro";
+import EnginesSection from "../sections/EnginesSection.astro";
+import FaqSection from "../sections/FaqSection.astro";
+import FeaturesSection from "../sections/FeaturesSection.astro";
+import FreeSection from "../sections/FreeSection.astro";
+import OpenWorkSection from "../sections/OpenWorkSection.astro";
+import PrivacySection from "../sections/PrivacySection.astro";
+
+const t = translator(Astro.currentLocale);
+const title = t({
+  en: "Parola – speech to text on your Mac",
+  it: "Parola – dalla voce al testo, sul tuo Mac",
+});
+const description = t({
+  en: "Parola transcribes recordings, meetings and dictation on your Mac. Free and open source.",
+  it: "Parola trascrive registrazioni, riunioni e dettature sul tuo Mac. Gratis e open source.",
+});
+const app = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Parola",
+  description,
+  inLanguage: localeOf(Astro.currentLocale),
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "macOS 26 or later, Apple Silicon",
+  downloadUrl: links.download,
+  license: "https://www.gnu.org/licenses/gpl-3.0.html",
+  author: { "@type": "Person", name: "Stefano Valloncini" },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<Base title={title} description={description}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(app)}></script>
+  <Hero />
+  <WordByWord />
+  <ShotRows />
+  <FeaturesSection />
+  <PrivacySection />
+  <EnginesSection />
+  <AutomationSection />
+  <OpenWorkSection />
+  <FaqSection />
+  <FreeSection />
+</Base>

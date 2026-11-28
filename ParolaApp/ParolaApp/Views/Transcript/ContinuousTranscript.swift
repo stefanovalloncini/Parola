@@ -1,0 +1,826 @@
+import SwiftUI
+import ParolaCore
+
+struct ContinuousTranscriptView: View {
+    let host: TranscriptHost
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.transcriptTextStep) private var textStep
+    @State private var scrollPosition = ScrollPosition()
+    @State private var follow = ReadingFollowMetrics()
+    @State private var playhead = ReadingFollowMetrics()
+    @State private var readingWidth = ReadingWidth()
+    @State private var visible = VisibleTargets()
+
+    var body: some View {
+        let sideBySide = model.translationSideBySide && host.transcript?.translation != nil
+        let layout = readingWidth.layout(step: textStep, sideBySide: sideBySide)
+        ScrollViewReader { proxy in
+            ScrollView {
+                ContinuousChunks(host: host, scrollProxy: proxy, pairColumn: layout.pairColumn, visible: visible)
+                    .frame(maxWidth: layout.width, alignment: .leading)
+                    .padding(.horizontal, DS.Spacing.large)
+                    .padding(.top, host.showsTitleHeading ? 0 : DS.Spacing.large)
+                    .padding(.bottom, DS.Spacing.large)
+                    .frame(maxWidth: .infinity)
+            }
+            .headerBandPage()
+            .headerBandSource()
+            .reportsTitleScroll(isActive: host.showsTitleHeading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                readingWidth.measured($0, inset: 2 * DS.Spacing.large, step: textStep, sideBySide: sideBySide)
+            }
+            .scrollPosition($scrollPosition)
+            .onChange(of: host.entryID) { _, _ in
+                if host.startsAtTop { scrollPosition.scrollTo(edge: .top) }
+            }
+            .readingFollow(metrics: follow, position: $scrollPosition, isEnabled: host.readingKey != nil) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .top)
+                }
+            }
+            .playheadFollow(metrics: playhead, position: $scrollPosition, host: host) { target in
+                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+                    proxy.scrollTo(target.key, anchor: .center)
+                }
+            }
+        }
+    }
+}
+
+struct ContinuousChunks: View {
+    @Environment(\.serifTranscript) private var serif
+    struct SegmentRun {
+        let offsets: Range<Int>
+        let baseColor: Color?
+        let rawText: String
+    }
+
+    struct Chunk: Identifiable {
+        let id: Int
+        var text: AttributedString
+        var translation: AttributedString?
+        let runs: [TranscriptSegment.ID: SegmentRun]
+        /// Where each segment's translation sits in `translation`, for the reading highlight.
+        var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
+        /// The speaker this run belongs to, so the chunk can offer to assign it.
+        var speaker: String?
+        /// Who opens this turn, and when; nil for the rest of a turn the chunk caps split.
+        var heading: Heading?
+
+        var firstSegmentID: TranscriptSegment.ID? {
+            runs.min { $0.value.offsets.lowerBound < $1.value.offsets.lowerBound }?.key
+        }
+    }
+
+    struct Heading: Equatable {
+        let label: String?
+        let start: Double
+    }
+
+    /// Holds the signature of the chunks currently on screen. A build that never lands must not claim one.
+    struct BuildGate {
+        private(set) var appliedSignature: Int?
+
+        func needsRebuild(for signature: Int) -> Bool {
+            signature != appliedSignature
+        }
+
+        mutating func applied(_ signature: Int) {
+            appliedSignature = signature
+        }
+
+        mutating func reset() {
+            appliedSignature = nil
+        }
+    }
+
+    nonisolated static let softSegmentCap = 40
+    nonisolated static let hardSegmentCap = 48
+
+    struct PaintedReading: Equatable {
+        let chunk: Int
+        let offsets: Range<Int>
+        let inTranslation: Bool
+    }
+
+    /// What the chunks on screen were built from, so chunks kept across a pane switch come back only for the same text.
+    private struct ChunksSource: Equatable {
+        let entryID: LibraryEntry.ID?
+        let signature: Int
+        let themeRevision: Int
+    }
+
+    private struct KeptChunks {
+        let chunks: [Chunk]
+        let chunkIndexBySegment: [TranscriptSegment.ID: Int]
+        let highlightedSegmentID: TranscriptSegment.ID?
+        let nowChunkID: Chunk.ID?
+        let paintedReading: [PaintedReading]
+    }
+
+    let host: TranscriptHost
+    let scrollProxy: ScrollViewProxy
+    /// The width of each column when a translation sits beside its original; nil stacks the pair.
+    var pairColumn: CGFloat?
+    let visible: VisibleTargets
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.transcriptTextStep) private var textStep
+    @Environment(ReadingFollowMetrics.self) private var follow: ReadingFollowMetrics?
+    @Environment(\.playheadMetrics) private var playhead
+    @State private var paintedReading: [PaintedReading] = []
+    @State private var readingChunkID: Chunk.ID?
+    @State private var readingInTranslation = false
+    @State private var chunks: [Chunk] = []
+    @State private var chunkIndexBySegment: [TranscriptSegment.ID: Int] = [:]
+    @State private var highlightedSegmentID: TranscriptSegment.ID?
+    @State private var nowChunkID: Chunk.ID?
+    @State private var hasLanded = false
+    @State private var revealAwaitingChunk: TranscriptSegment.ID?
+    @State private var gate = BuildGate()
+    @State private var builtFrom: ChunksSource?
+    @State private var buildTask: Task<Void, Never>?
+    @State private var assigningChunkID: Chunk.ID?
+    @State private var renamingSpeaker: String?
+    @State private var draftSpeakerName: String = ""
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if host.showsTitleHeading {
+                TranscriptTitleHeading()
+                TranslationColumnLabels(pairColumn: pairColumn)
+            }
+            ForEach(chunks) { chunk in
+                chunkRow(chunk)
+                    .id(chunk.id)
+            }
+        }
+        .overlayPreferenceValue(NowBarKey.self) { anchor in
+            NowBar(anchor: anchor)
+        }
+        .tint(.primary)
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "parola-seek", let id = url.host.flatMap(Int.init) else { return .systemAction }
+            host.playback.chooseSegment(id: id)
+            return .handled
+        })
+        .onAppear { rebuildChunks() }
+        .onDisappear {
+            if let builtFrom {
+                host.rowsKeptForPaneSwitch?.keep(
+                    KeptChunks(
+                        chunks: chunks, chunkIndexBySegment: chunkIndexBySegment, highlightedSegmentID: highlightedSegmentID,
+                        nowChunkID: nowChunkID, paintedReading: paintedReading
+                    ),
+                    for: builtFrom
+                )
+            }
+            let top = chunks.first { visible.ids.contains($0.id) }
+            host.playback.noteLayoutAnchor(top.flatMap { $0.id > 0 ? $0.firstSegmentID : nil }, in: host.entryID)
+        }
+        .onChange(of: host.version) { _, _ in rebuildChunks() }
+        .onChange(of: chunkIndexBySegment) { _, _ in
+            scrollToPendingReveal()
+            playhead?.expect(host.playback.currentSegmentID.flatMap(playheadTarget))
+        }
+        .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
+        .onChange(of: host.favorites) { _, _ in rebuildChunks() }
+        // The chunks cache resolved colours, so a theme change has to rebuild them.
+        .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
+        .onChange(of: textStep) { _, _ in keepPlace() }
+        .onChange(of: contrast) { _, _ in applyReadingHighlight() }
+        .onChange(of: model.translationSideBySide) { _, _ in applyReadingHighlight() }
+        .background {
+            ChunkFollower(
+                host: host,
+                moveHighlight: {
+                    applyHighlight()
+                    playheadMoved()
+                },
+                moveReading: { applyReadingHighlight() },
+                reveal: { await revealPendingSegment() }
+            )
+        }
+        .alert("Rename speaker", isPresented: isRenamingSpeaker, presenting: renamingSpeaker) { current in
+            TextField("Name", text: $draftSpeakerName)
+            Button("Cancel", role: .cancel) { renamingSpeaker = nil }
+            Button("Rename") {
+                let trimmed = draftSpeakerName.trimmingCharacters(in: .whitespacesAndNewlines)
+                renamingSpeaker = nil
+                model.renameSpeakerLabel(current, to: trimmed)
+            }
+        }
+    }
+
+    private var isRenamingSpeaker: Binding<Bool> {
+        Binding(get: { renamingSpeaker != nil }, set: { if !$0 { renamingSpeaker = nil } })
+    }
+
+    private func assigningBinding(for chunk: Chunk) -> Binding<Bool> {
+        Binding(
+            get: { assigningChunkID == chunk.id },
+            set: { assigningChunkID = $0 ? chunk.id : nil }
+        )
+    }
+
+    @ViewBuilder
+    private func chunkRow(_ chunk: Chunk) -> some View {
+        let find = host.find
+        let text = find.matches.isEmpty
+            ? chunk.text
+            : Self.searched(chunk, matches: find.matches(in:), currentMatchID: find.currentMatch?.id)
+        let probeOriginal = readingChunkID == chunk.id && !readingInTranslation
+        let probeTranslation = readingChunkID == chunk.id && readingInTranslation
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            if let heading = chunk.heading {
+                TurnHeader(
+                    host: host,
+                    heading: heading,
+                    speaker: chunk.speaker,
+                    firstSegmentID: chunk.firstSegmentID,
+                    copyText: { Self.turnText(chunk) },
+                    isAssigning: assigningBinding(for: chunk),
+                    onRenameLabel: { label in
+                        draftSpeakerName = label
+                        renamingSpeaker = label
+                    }
+                )
+            }
+            Group {
+                if let translation = chunk.translation, let pairColumn {
+                    HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
+                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                            .frame(width: pairColumn, alignment: .leading)
+                        chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                            .frame(width: pairColumn, alignment: .leading)
+                    }
+                    .overlay { PairDivider() }
+                } else {
+                    VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                        if let translation = chunk.translation {
+                            chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                                .padding(.leading, DS.Spacing.regular)
+                                .overlay(alignment: .leading) {
+                                    Rectangle().fill(DS.Palette.divider).frame(width: 2)
+                                }
+                        }
+                    }
+                }
+            }
+            .modifier(ChunkReadAloudAction(isOffered: host.readingKey != nil, firstSegmentID: chunk.firstSegmentID))
+        }
+        .padding(.top, chunk.id == 0 ? 0 : (chunk.heading == nil ? DS.Spacing.regular : DS.Layout.turnGap))
+        .anchorPreference(key: NowBarKey.self, value: .bounds) { chunk.id == nowChunkID ? $0 : nil }
+        .background {
+            if chunk.id == nowChunkID { PlayheadAnchorProbe(key: chunk.id) }
+        }
+        .onScrollVisibilityChange(threshold: 0.5) { shown in
+            if shown { visible.ids.insert(chunk.id) } else { visible.ids.remove(chunk.id) }
+        }
+        .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
+    }
+
+    private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
+        Text(text)
+            .font(DS.Font.transcript(step: textStep, serif: serif))
+            .lineSpacing(textStep.leading)
+            .textSelection(.enabled)
+            // Definite height; without it the inspector's constraint pass re-typesets the chunk Text in a loop (main-thread freeze on long audio).
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if let probe { ReadingAnchorProbe(key: probe) }
+            }
+    }
+
+    /// What Copy Turn puts on the pasteboard: the name on its own line, then the turn's words.
+    static func turnText(_ chunk: Chunk) -> String {
+        let body = String(chunk.text.characters)
+        guard let label = chunk.heading?.label else { return body }
+        return label + "\n" + body
+    }
+
+    /// A search result writes its segment before this view is built, so the jump is read here rather
+    /// than watched on `currentSegmentID`; the chunk holding it exists only once the build lands.
+    private func revealPendingSegment() async {
+        guard let id = host.playback.pendingRevealSegmentID else { return }
+        // The scroll on the chunk change lands before the new rows are laid out and can miss; this one follows it.
+        revealAwaitingChunk = id
+        defer { if revealAwaitingChunk == id { revealAwaitingChunk = nil } }
+        _ = await PendingReveal.waitUntil { chunkIndexBySegment[id] != nil }
+        guard revealAwaitingChunk == id, let chunkID = chunkIndexBySegment[id] else { return }
+        host.readingScrolledByUser()
+        withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+            scrollProxy.scrollTo(chunkID, anchor: .center)
+        }
+    }
+
+    private func scrollToPendingReveal() {
+        guard let id = revealAwaitingChunk, let chunkID = chunkIndexBySegment[id] else { return }
+        host.readingScrolledByUser()
+        scrollProxy.scrollTo(chunkID, anchor: .center)
+    }
+
+    static let synchronousBuildCap = 200
+
+    private func rebuildChunks(force: Bool = false) {
+        guard let transcript = host.transcript else {
+            buildTask?.cancel()
+            gate.reset()
+            builtFrom = nil
+            nowChunkID = nil
+            chunks = []
+            chunkIndexBySegment = [:]
+            highlightedSegmentID = nil
+            paintedReading = []
+            readingChunkID = nil
+            follow?.expect(nil)
+            return
+        }
+        let showsNames = host.speakers.count >= 2
+        let favoritesOnly = host.favoritesOnly
+        let favorites = host.favorites
+        let segments = favoritesOnly ? transcript.segments.filter { favorites.contains($0.id) } : transcript.segments
+        let translations = transcript.translation?.segments ?? [:]
+        // transcriptVersion also bumps for mutations that can't change the rendered text
+        // (duration backfill, playback bookkeeping); skip the expensive rebuild for those.
+        let signature = Self.contentSignature(
+            segments: segments, useSpeakerColor: showsNames, favoritesOnly: favoritesOnly,
+            favorites: favorites, translations: translations
+        )
+        let source = ChunksSource(entryID: host.entryID, signature: signature, themeRevision: model.themeRevision)
+        if !force, let kept = host.keptRows?.take(KeptChunks.self, for: source) {
+            restore(kept, from: source)
+            return
+        }
+        guard force || gate.needsRebuild(for: signature) else { return }
+        buildTask?.cancel()
+        // DS's resolved palette is main-actor storage; read it here so the detached build never touches it.
+        let primaryText = DS.Color.primaryText
+        let accent = DS.Color.accentInk
+        let secondaryText = DS.Color.secondaryText
+        if segments.count <= Self.synchronousBuildCap {
+            apply(
+                Self.build(
+                    segments: segments, useSpeakerColor: showsNames, primaryText: primaryText,
+                    favoriteColor: accent, favorites: favorites, translations: translations,
+                    translationColor: secondaryText
+                ),
+                source: source
+            )
+        } else {
+            buildTask = Task {
+                await Self.buildOffMain(
+                    segments: segments,
+                    useSpeakerColor: showsNames,
+                    primaryText: primaryText,
+                    favoriteColor: accent,
+                    favorites: favorites,
+                    translations: translations,
+                    translationColor: secondaryText,
+                    signature: signature,
+                    apply: { built, _ in apply(built, source: source) }
+                )
+            }
+        }
+    }
+
+    /// The gate records the signature only once the chunks land, so a build the next pass cancels leaves work to do.
+    static func buildOffMain(
+        segments: [TranscriptSegment],
+        useSpeakerColor: Bool,
+        primaryText: Color,
+        favoriteColor: Color,
+        favorites: Set<Int>,
+        translations: [Int: String],
+        translationColor: Color,
+        signature: Int,
+        apply: ([Chunk], Int) -> Void
+    ) async {
+        let built = await Task.detached(priority: .userInitiated) {
+            build(
+                segments: segments, useSpeakerColor: useSpeakerColor, primaryText: primaryText,
+                favoriteColor: favoriteColor, favorites: favorites, translations: translations,
+                translationColor: translationColor
+            )
+        }.value
+        guard !Task.isCancelled else { return }
+        apply(built, signature)
+    }
+
+    private func apply(_ built: [Chunk], source: ChunksSource) {
+        chunks = built
+        chunkIndexBySegment = Self.chunkIndexBySegment(for: built)
+        highlightedSegmentID = nil
+        paintedReading = []
+        gate.applied(source.signature)
+        builtFrom = source
+        applyHighlight()
+        applyReadingHighlight()
+        landOnCurrentSegment()
+    }
+
+    /// The highlights come back as they were painted, then move to where the playhead and the reading are now.
+    private func restore(_ kept: KeptChunks, from source: ChunksSource) {
+        buildTask?.cancel()
+        chunks = kept.chunks
+        chunkIndexBySegment = kept.chunkIndexBySegment
+        highlightedSegmentID = kept.highlightedSegmentID
+        nowChunkID = kept.nowChunkID
+        paintedReading = kept.paintedReading
+        gate.applied(source.signature)
+        builtFrom = source
+        applyHighlight()
+        applyReadingHighlight()
+        landOnCurrentSegment()
+    }
+
+    /// A layout switch brings you to the segment under the playhead, or with nothing playing to the one at the top, as the other layout had it.
+    private func landOnCurrentSegment() {
+        guard !hasLanded else { return }
+        hasLanded = true
+        guard host.playback.pendingRevealSegmentID == nil else { return }
+        guard let id = host.playback.currentSegmentID else {
+            Task { @MainActor in
+                guard let top = host.playback.takeLayoutAnchor(in: host.entryID),
+                      let chunk = chunkIndexBySegment[top] else { return }
+                scrollProxy.scrollTo(chunk, anchor: .top)
+            }
+            return
+        }
+        guard let chunk = chunkIndexBySegment[id] else { return }
+        Task { @MainActor in scrollProxy.scrollTo(chunk, anchor: .center) }
+    }
+
+    /// A new text size re-lays the text out under the reader; the turn under the playhead, or the first one in view, stays at the top.
+    private func keepPlace() {
+        let current = host.playback.currentSegmentID.flatMap { chunkIndexBySegment[$0] }
+        let place = current.flatMap { visible.ids.contains($0) ? $0 : nil }
+            ?? chunks.first { visible.ids.contains($0.id) }?.id
+        guard let place else { return }
+        Task { @MainActor in scrollProxy.scrollTo(place, anchor: .top) }
+    }
+
+    private func applyReadingHighlight() {
+        var updated = chunks
+        for painted in paintedReading where updated.indices.contains(painted.chunk) {
+            if painted.inTranslation {
+                guard var text = updated[painted.chunk].translation else { continue }
+                ReadingHighlightStyle.paint(&text, offsets: painted.offsets, wash: nil)
+                updated[painted.chunk].translation = text
+            } else {
+                ReadingHighlightStyle.paint(&updated[painted.chunk].text, offsets: painted.offsets, wash: nil)
+            }
+        }
+        let placement = host.readingKey == nil
+            ? ReadingPlacement()
+            : Self.readingPlacement(
+                for: model.readingHighlights(), in: updated, chunkIndexBySegment: chunkIndexBySegment,
+                sideBySide: model.translationSideBySide
+            )
+        let wash = ReadingHighlightStyle.wash(increasedContrast: contrast == .increased)
+        for painted in placement.painted {
+            if painted.inTranslation {
+                guard var text = updated[painted.chunk].translation else { continue }
+                ReadingHighlightStyle.paint(&text, offsets: painted.offsets, wash: wash)
+                updated[painted.chunk].translation = text
+            } else {
+                ReadingHighlightStyle.paint(&updated[painted.chunk].text, offsets: painted.offsets, wash: wash)
+            }
+        }
+        if !paintedReading.isEmpty || !placement.painted.isEmpty { chunks = updated }
+        paintedReading = placement.painted
+        readingChunkID = placement.target?.key
+        readingInTranslation = placement.targetInTranslation
+        follow?.expect(placement.target)
+    }
+
+    struct ReadingPlacement: Equatable {
+        var painted: [PaintedReading] = []
+        var target: ReadingFollowMetrics.Target?
+        var targetInTranslation = false
+    }
+
+    /// Which character spans of which chunks carry the wash, and where the first one sits in its chunk.
+    static func readingPlacement(
+        for highlight: ReadingHighlight?,
+        in chunks: [Chunk],
+        chunkIndexBySegment: [TranscriptSegment.ID: Int],
+        sideBySide: Bool
+    ) -> ReadingPlacement {
+        guard let highlight else { return ReadingPlacement() }
+        var placement = ReadingPlacement()
+        var seen = Set<TranscriptSegment.ID>()
+        for segmentID in highlight.spans.map(\.segmentID) where seen.insert(segmentID).inserted {
+            guard let index = chunkIndexBySegment[segmentID], chunks.indices.contains(index) else { continue }
+            let part = highlight.spans(for: segmentID)
+            let marks = ReadingHighlight.Part(entryID: highlight.entryID, spans: part, isPrimary: false).marks(sideBySide: sideBySide)
+            let chunk = chunks[index]
+            if let extent = marks.original, let run = chunk.runs[segmentID],
+               let offsets = Self.chunkOffsets(of: extent, in: run) {
+                placement.painted.append(PaintedReading(chunk: index, offsets: offsets, inTranslation: false))
+            }
+            if let range = marks.translation, let run = chunk.translationRuns[segmentID],
+               let offsets = Self.chunkOffsets(of: .range(range), in: run) {
+                placement.painted.append(PaintedReading(chunk: index, offsets: offsets, inTranslation: true))
+            }
+        }
+        guard let primary = highlight.primarySegmentID, let index = chunkIndexBySegment[primary],
+              let first = placement.painted.first(where: { $0.chunk == index }) else { return placement }
+        let length = Double(first.inTranslation ? (chunks[index].translation?.characters.count ?? 0) : chunks[index].text.characters.count)
+        guard length > 0 else { return placement }
+        let low = Double(first.offsets.lowerBound) / length
+        let high = max(Double(first.offsets.upperBound) / length, low)
+        placement.target = ReadingFollowMetrics.Target(key: chunks[index].id, span: low...min(high, 1))
+        placement.targetInTranslation = first.inTranslation
+        return placement
+    }
+
+    /// A span of a segment's stored text as chunk character offsets; the run may start with the space joining it to the segment before.
+    nonisolated static func chunkOffsets(of extent: ReadingHighlight.Extent, in run: SegmentRun) -> Range<Int>? {
+        guard let body = ReadingHighlightStyle.bodyRange(of: extent, in: run.rawText) else { return nil }
+        let bodyCount = run.rawText.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let prefix = run.offsets.count - bodyCount
+        guard prefix >= 0 else { return nil }
+        let lower = run.offsets.lowerBound + prefix + body.lowerBound
+        let upper = run.offsets.lowerBound + prefix + body.upperBound
+        return upper <= run.offsets.upperBound ? lower..<upper : nil
+    }
+
+    nonisolated static func contentSignature(
+        segments: [TranscriptSegment], useSpeakerColor: Bool, favoritesOnly: Bool, favorites: Set<Int>,
+        translations: [Int: String]
+    ) -> Int {
+        var hasher = Hasher()
+        hasher.combine(useSpeakerColor)
+        hasher.combine(favoritesOnly)
+        for seg in segments {
+            hasher.combine(seg.id)
+            hasher.combine(seg.text)
+            hasher.combine(seg.speaker)
+            // Timings are part of the render: a gap between two segments decides where a paragraph breaks.
+            hasher.combine(seg.start)
+            hasher.combine(seg.end)
+            hasher.combine(favorites.contains(seg.id))
+            hasher.combine(translations[seg.id])
+        }
+        return hasher.finalize()
+    }
+
+    private func applyHighlight() {
+        let nextID = host.playback.currentSegmentID
+        guard nextID != highlightedSegmentID else { return }
+        nowChunkID = nextID.flatMap { chunkIndexBySegment[$0] }
+        Self.moveHighlight(
+            in: &chunks,
+            chunkIndexBySegment: chunkIndexBySegment,
+            from: highlightedSegmentID,
+            to: nextID,
+            highlightColor: DS.Color.highlightInk
+        )
+        highlightedSegmentID = nextID
+    }
+
+    /// Where the playing segment sits in its chunk, as a share of the chunk's text, for the follow to place.
+    private func playheadTarget(for id: TranscriptSegment.ID) -> ReadingFollowMetrics.Target? {
+        guard let index = chunkIndexBySegment[id], chunks.indices.contains(index) else { return nil }
+        let chunk = chunks[index]
+        let length = Double(chunk.text.characters.count)
+        guard length > 0, let run = chunk.runs[id] else { return ReadingFollowMetrics.Target(key: chunk.id, span: 0...1) }
+        let low = min(Double(run.offsets.lowerBound) / length, 1)
+        let high = min(Double(run.offsets.upperBound) / length, 1)
+        return ReadingFollowMetrics.Target(key: chunk.id, span: low...max(high, low))
+    }
+
+    private func playheadMoved() {
+        let playback = host.playback
+        guard let id = playback.currentSegmentID else {
+            playhead?.expect(nil)
+            return
+        }
+        let scroll = playback.selectionScroll(for: id, findIsOpen: host.find.isOpen)
+        playhead?.followNext = scroll == .follow
+        playhead?.expect(playheadTarget(for: id))
+        guard scroll == .reveal, let chunkID = chunkIndexBySegment[id] else { return }
+        host.readingScrolledByUser()
+        withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
+            scrollProxy.scrollTo(chunkID, anchor: .center)
+        }
+    }
+
+    nonisolated static func build(
+        segments: [TranscriptSegment],
+        useSpeakerColor: Bool,
+        primaryText: Color,
+        favoriteColor: Color,
+        favorites: Set<Int>,
+        translations: [Int: String],
+        translationColor: Color,
+        softCap: Int = ContinuousChunks.softSegmentCap,
+        hardCap: Int = ContinuousChunks.hardSegmentCap,
+        paragraphPause: TimeInterval = TranscriptDerive.paragraphPauseSeconds
+    ) -> [Chunk] {
+        var chunks: [Chunk] = []
+        var text = AttributedString()
+        var translated = AttributedString()
+        // A paragraph break waits here until a translated line needs it, so a chunk
+        // that starts with untranslated segments still lines its two columns up.
+        var translatedPrefix = AttributedString()
+        var translatedSegments = 0
+        var runs: [TranscriptSegment.ID: SegmentRun] = [:]
+        var translationRuns: [TranscriptSegment.ID: SegmentRun] = [:]
+        var offset = 0
+        var segmentCount = 0
+        var lastEndedSentence = false
+        var shownSpeaker: String?
+        // The raw label, not the flattened one the heading shows: the manifest's speaker map is
+        // keyed by what the segment carries, and the assign popover has to look it up under that.
+        var chunkSpeaker: String?
+        var heading: Heading?
+        var lastEnd: Double?
+        var voice = TranscriptParagraphRule.SingleVoiceParagraphs(pause: paragraphPause)
+
+        func closeChunk() {
+            guard !text.characters.isEmpty else { return }
+            chunks.append(Chunk(
+                id: chunks.count,
+                text: text,
+                translation: translatedSegments == 0 ? nil : translated,
+                runs: runs,
+                translationRuns: translationRuns,
+                speaker: chunkSpeaker,
+                heading: heading
+            ))
+            heading = nil
+            text = AttributedString()
+            translated = AttributedString()
+            translatedPrefix = AttributedString()
+            translatedSegments = 0
+            runs = [:]
+            translationRuns = [:]
+            offset = 0
+            segmentCount = 0
+        }
+
+        for seg in segments {
+            let body = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            let pauseBreak = TranscriptParagraphs.breaksParagraph(after: lastEnd, start: seg.start, pause: paragraphPause)
+            lastEnd = seg.end
+            let opensVoiceParagraph = !useSpeakerColor && voice.opens(seg)
+            if let label = useSpeakerColor ? SegmentCard.speakerLabel(for: seg.speaker) : nil,
+               label != shownSpeaker {
+                closeChunk()
+                heading = Heading(label: label, start: seg.start)
+                shownSpeaker = label
+                chunkSpeaker = seg.speaker
+            } else if opensVoiceParagraph {
+                closeChunk()
+                heading = Heading(label: nil, start: seg.start)
+            } else if segmentCount >= hardCap || (segmentCount >= softCap && (lastEndedSentence || pauseBreak)) {
+                closeChunk()
+            } else if pauseBreak, !text.characters.isEmpty {
+                // A blank line, not padding between views: the break has to land in the copied text too.
+                let separator = AttributedString("\n\n")
+                offset += separator.characters.count
+                text.append(separator)
+                if !translated.characters.isEmpty { translatedPrefix.append(separator) }
+            }
+            let startsLine = text.characters.isEmpty || text.characters.last == "\n"
+            let isFavorite = favorites.contains(seg.id)
+            if isFavorite {
+                var star = AttributedString(startsLine ? "★ " : " ★ ")
+                star.foregroundColor = favoriteColor
+                offset += star.characters.count
+                text.append(star)
+            }
+            var piece = AttributedString(startsLine || isFavorite ? body : " " + body)
+            piece.foregroundColor = primaryText
+            piece.link = URL(string: "parola-seek://\(seg.id)")
+            piece.underlineStyle = nil
+            let length = piece.characters.count
+            runs[seg.id] = SegmentRun(offsets: offset..<offset + length, baseColor: primaryText, rawText: seg.text)
+            offset += length
+            text.append(piece)
+            if let translation = translations[seg.id]?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !translation.isEmpty {
+                translated.append(translatedPrefix)
+                translatedPrefix = AttributedString()
+                let startsTranslatedLine = translated.characters.isEmpty || translated.characters.last == "\n"
+                var translatedPiece = AttributedString(startsTranslatedLine ? translation : " " + translation)
+                translatedPiece.foregroundColor = translationColor
+                let translatedStart = translated.characters.count
+                translationRuns[seg.id] = SegmentRun(
+                    offsets: translatedStart..<translatedStart + translatedPiece.characters.count,
+                    baseColor: translationColor,
+                    rawText: translations[seg.id] ?? translation
+                )
+                translated.append(translatedPiece)
+                translatedSegments += 1
+            }
+            segmentCount += 1
+            lastEndedSentence = TranscriptParagraphRule.endsSentence(body)
+        }
+        closeChunk()
+        return chunks
+    }
+
+    /// Painted per row, not in the stored chunks: only the paragraphs on screen pay, and the playhead's tint survives.
+    static func searched(
+        _ chunk: Chunk,
+        matches: (TranscriptSegment.ID) -> [TranscriptMatch],
+        currentMatchID: TranscriptMatch.ID?
+    ) -> AttributedString {
+        var text = chunk.text
+        for (segmentID, run) in chunk.runs {
+            let segmentMatches = matches(segmentID)
+            guard !segmentMatches.isEmpty else { continue }
+            TranscriptSearchHighlight.paint(
+                in: &text,
+                runOffsets: run.offsets,
+                rawText: run.rawText,
+                matches: segmentMatches,
+                currentMatchID: currentMatchID
+            )
+        }
+        return text
+    }
+
+    nonisolated static func chunkIndexBySegment(for chunks: [Chunk]) -> [TranscriptSegment.ID: Int] {
+        var index: [TranscriptSegment.ID: Int] = [:]
+        for chunk in chunks {
+            for id in chunk.runs.keys { index[id] = chunk.id }
+        }
+        return index
+    }
+
+    static func moveHighlight(
+        in chunks: inout [Chunk],
+        chunkIndexBySegment: [TranscriptSegment.ID: Int],
+        from previousID: TranscriptSegment.ID?,
+        to nextID: TranscriptSegment.ID?,
+        highlightColor: Color
+    ) {
+        if let previousID, let i = chunkIndexBySegment[previousID], chunks.indices.contains(i),
+           let run = chunks[i].runs[previousID] {
+            recolor(&chunks[i].text, offsets: run.offsets, color: run.baseColor)
+        }
+        if let nextID, let i = chunkIndexBySegment[nextID], chunks.indices.contains(i),
+           let run = chunks[i].runs[nextID] {
+            recolor(&chunks[i].text, offsets: run.offsets, color: highlightColor)
+        }
+    }
+
+    private static func recolor(_ text: inout AttributedString, offsets: Range<Int>, color: Color?) {
+        let chars = text.characters
+        guard
+            let lo = chars.index(chars.startIndex, offsetBy: offsets.lowerBound, limitedBy: chars.endIndex),
+            let hi = chars.index(chars.startIndex, offsetBy: offsets.upperBound, limitedBy: chars.endIndex)
+        else { return }
+        text[lo..<hi].foregroundColor = color
+    }
+}
+
+/// Offers VoiceOver the chunk's Read Aloud from Here, in the one window the reading belongs to.
+private struct ChunkReadAloudAction: ViewModifier {
+    let isOffered: Bool
+    let firstSegmentID: TranscriptSegment.ID?
+
+    @Environment(AppModel.self) private var model
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOffered {
+            content.accessibilityAction(named: Text("Read Aloud from Here")) {
+                guard let first = firstSegmentID, model.readingBlockedReason == nil else { return }
+                Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: first)) }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Reads the playhead so the chunk list's own body doesn't; the highlight moves and the scroll follows from here.
+private struct ChunkFollower: View {
+    let host: TranscriptHost
+    let moveHighlight: () -> Void
+    let moveReading: () -> Void
+    let reveal: () async -> Void
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let playback = host.playback
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: playback.currentSegmentID) { _, _ in moveHighlight() }
+            .onChange(of: host.readingKey == nil ? nil : model.readingHighlights(), initial: true) { _, _ in moveReading() }
+            .task(id: playback.pendingRevealSegmentID) { await reveal() }
+    }
+}
