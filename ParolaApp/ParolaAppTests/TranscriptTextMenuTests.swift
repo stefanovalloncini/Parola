@@ -1,0 +1,299 @@
+import AppKit
+import Foundation
+import ParolaCore
+import SwiftUI
+import Testing
+@testable import Parola
+import ParolaTestSupport
+
+/// The paragraph menu in Paragraphs and the text view that raises it instead of the system's text menu.
+@MainActor
+@Suite("Transcript text menus", .serialized)
+struct TranscriptTextMenuTests {
+    private func titles(_ groups: [[MenuActionItem]]) -> [String] {
+        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups))
+        menu.update()
+        return menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+    }
+
+    private func enabledTitles(_ groups: [[MenuActionItem]]) -> [String] {
+        let items = Array(groups.joined())
+        return zip(titles(groups), items).filter { $0.1.isEnabled() }.map(\.0)
+    }
+
+    private func pasteboard() -> NSPasteboard {
+        let board = NSPasteboard(name: NSPasteboard.Name("TranscriptTextMenuTests-\(UUID().uuidString)"))
+        board.clearContents()
+        return board
+    }
+
+    private func mainModel(_ label: String, texts: [String], speakers: [String?]) async throws -> AppModel {
+        let model = EntryWindowTestSupport.makeModel(label)
+        let entry = try await EntryWindowTestSupport.seed(model, texts: texts, speakers: speakers, audio: nil)
+        model.openInMainWindow(entry.id) {}
+        _ = await waitUntil { model.selectedEntryID == entry.id && model.transcript != nil }
+        return model
+    }
+
+    private func context(selection: String? = nil, link: Int? = nil) -> TranscriptTextMenuContext {
+        TranscriptTextMenuContext(
+            selectedText: selection,
+            link: link.flatMap { URL(string: "parola-seek://\($0)") },
+            lookUp: selection == nil ? nil : {}
+        )
+    }
+
+    private func menu(_ model: AppModel, host: TranscriptHost, segment: Int, _ context: TranscriptTextMenuContext, board: NSPasteboard) -> ParagraphMenu {
+        ParagraphMenu(
+            segment: host.transcript?.segments.first { $0.id == segment },
+            context: context,
+            turnText: "Ada\nalpha one beta two",
+            isOneVoice: false,
+            host: host,
+            model: model,
+            pasteboard: board
+        )
+    }
+
+    @Test("with nothing selected the main window offers the place, the turn and the notes")
+    func mainWindowWithoutSelection() async throws {
+        let model = try await mainModel("text-menu-main", texts: ["alpha one", "beta two"], speakers: ["Ada", "Ada"])
+        model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptTextMenuTests.m4a"))
+        let groups = menu(model, host: .main(model), segment: 1, context(link: 1), board: pasteboard()).groups
+        #expect(titles(groups) == [
+            "Play from Here", "Read Aloud from Here", "Copy Turn", "Copy Link", "Add Note…", "Favorite",
+        ])
+        #expect(!titles(groups).contains { $0.contains("Look Up") || $0.contains("Services") || $0.contains("Share") })
+    }
+
+    @Test("a selection is what Copy takes, and Look Up names it")
+    func mainWindowWithSelection() async throws {
+        let model = try await mainModel("text-menu-selection", texts: ["alpha one", "beta two"], speakers: ["Ada", "Ada"])
+        let board = pasteboard()
+        let groups = menu(model, host: .main(model), segment: 0, context(selection: "one beta", link: 0), board: board).groups
+        #expect(titles(groups) == ["Read Aloud from Here", "Copy", "Copy Link", "Look Up “one beta”", "Add Note…", "Favorite"])
+        groups.joined().first { $0.id == "copy" }?.perform()
+        #expect(board.string(forType: .string) == "one beta")
+    }
+
+    @Test("with nothing selected Copy takes the whole turn")
+    func copyTakesTheTurn() async throws {
+        let model = try await mainModel("text-menu-turn", texts: ["alpha one", "beta two"], speakers: ["Ada", "Ada"])
+        let board = pasteboard()
+        let groups = menu(model, host: .main(model), segment: 0, context(link: 0), board: board).groups
+        groups.joined().first { $0.id == "copy" }?.perform()
+        #expect(board.string(forType: .string) == "Ada\nalpha one beta two")
+        groups.joined().first { $0.id == "copyLink" }?.perform()
+        let link = try #require(board.string(forType: .string))
+        #expect(link.contains("entry=\(model.selectedEntryID ?? "")"))
+        #expect(link.hasSuffix("t=0.00"))
+    }
+
+    @Test("a note already there is edited, and a favorite unfavorited")
+    func noteAndFavoriteFollowTheSegment() async throws {
+        let model = try await mainModel("text-menu-annotated", texts: ["alpha one", "beta two"], speakers: [nil, nil])
+        model.setSegmentNote("remember", segmentID: 1)
+        _ = try await model.setSegmentFavorite(1, isFavorite: true)
+        _ = await waitUntil { model.currentSegmentNote(for: 1) == "remember" }
+        let groups = menu(model, host: .main(model), segment: 1, context(link: 1), board: pasteboard()).groups
+        #expect(titles(groups).suffix(2) == ["Edit Note…", "Unfavorite"])
+    }
+
+    @Test("a viewer window offers what leaves the document alone")
+    func viewerLeavesTheDocumentAlone() async throws {
+        let model = EntryWindowTestSupport.makeModel("text-menu-viewer")
+        let entry = try await EntryWindowTestSupport.seed(model, texts: ["alpha one", "beta two"], speakers: [nil, nil], audio: nil)
+        let session = await EntryWindowTestSupport.openSession(model, entry)
+        defer { model.releaseEntryWindow(session) }
+        let host = TranscriptHost.viewer(session)
+        #expect(titles(menu(model, host: host, segment: 0, context(link: 0), board: pasteboard()).groups) == ["Copy Turn", "Copy Link"])
+        #expect(titles(menu(model, host: host, segment: 0, context(selection: "alpha", link: 0), board: pasteboard()).groups)
+            == ["Copy", "Copy Link", "Look Up “alpha”"])
+    }
+
+    @Test("Copy Link waits for a library entry")
+    func copyLinkNeedsAnEntry() {
+        let model = EntryWindowTestSupport.makeModel("text-menu-unsaved")
+        model.transcript = EntryWindowTestSupport.transcript(texts: ["alpha"], speakers: [nil])
+        let groups = menu(model, host: .main(model), segment: 0, context(link: 0), board: pasteboard()).groups
+        #expect(!enabledTitles(groups).contains("Copy Link"))
+        #expect(!enabledTitles(groups).contains("Favorite"))
+        #expect(titles(groups).contains("Copy Turn"))
+    }
+
+    @Test("a turn the caps split is copied whole, and the next turn left out")
+    func turnTextSpansItsChunks() {
+        let segments = (0..<5).map { index in
+            TranscriptSegment(id: index, start: Double(index), end: Double(index) + 0.9, text: "Line \(index).", speaker: index < 3 ? "A" : "B")
+        }
+        let chunks = ContinuousChunks.build(
+            segments: segments, useSpeakerColor: true, primaryText: .primary, favoriteColor: .yellow, favorites: [],
+            translations: [:], translationColor: .secondary, softCap: 1, hardCap: 1
+        )
+        #expect(chunks.count == 5)
+        #expect(ContinuousChunks.turnText(at: 1, in: chunks) == "A\nLine 0. Line 1. Line 2.")
+        #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3. Line 4.")
+    }
+
+    @Test("a text view a row gave up comes back blank for the next row")
+    func poolHandsBackBlankViews() {
+        let view = TranscriptTextViewPool.take()
+        view.show(AttributedString("alpha beta"), style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary))
+        view.setSelectedRange(NSRange(location: 0, length: 5))
+        view.handlers.onClick = { _, _ in }
+        TranscriptTextViewPool.give(view)
+        let again = TranscriptTextViewPool.take()
+        #expect(again === view)
+        #expect(again.string.isEmpty)
+        #expect(again.selectedText == nil)
+        #expect(again.handlers.onClick == nil)
+    }
+
+    @Test("the text takes no drops, so a file dropped on the transcript still reaches the window's drop zone")
+    func textTakesNoDrops() {
+        #expect(TranscriptNSTextView.make().registeredDraggedTypes.isEmpty)
+    }
+
+    @Test("the text view's own menu holds only our items, and a copy is plain text")
+    func textViewMenuIsOurs() throws {
+        let view = TranscriptNSTextView.make()
+        var text = AttributedString("alpha beta")
+        text.link = URL(string: "parola-seek://7")
+        view.show(text, style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary))
+        view.frame = NSRect(x: 0, y: 0, width: 300, height: view.height(forWidth: 300))
+        var seen: TranscriptTextMenuContext?
+        view.handlers.menu = { context in
+            seen = context
+            return [[MenuActionItem(id: "mine", title: Text(verbatim: "Mine"))]]
+        }
+        let event = try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: NSPoint(x: 5, y: 5), modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        let menu = try #require(view.menu(for: event))
+        menu.update()
+        #expect(menu.items.map(\.title) == ["Mine"])
+        #expect(!menu.allowsContextMenuPlugIns)
+        #expect(seen?.selectedText == nil)
+        #expect(seen?.link?.absoluteString == "parola-seek://7")
+
+        view.setSelectedRange(NSRange(location: 0, length: 5))
+        #expect(view.menuContext(clickedAt: 1).selectedText == "alpha")
+        #expect(view.writablePasteboardTypes == [.string])
+        let board = pasteboard()
+        view.copySelection(to: board)
+        #expect(board.string(forType: .string) == "alpha")
+        #expect(board.data(forType: .rtf) == nil)
+    }
+
+    @Test("VoiceOver lists the paragraph menu's enabled items as the text's actions, in order")
+    func textViewActionsFollowTheMenu() {
+        let view = TranscriptNSTextView.make()
+        view.show(AttributedString("alpha"), style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary))
+        view.handlers.menu = { _ in
+            [
+                [MenuActionItem(id: "a", title: Text(verbatim: "First"))],
+                [MenuActionItem(id: "b", title: Text(verbatim: "Dimmed"), isEnabled: { false }), MenuActionItem(id: "c", title: Text(verbatim: "Second"))],
+            ]
+        }
+        #expect(view.accessibilityCustomActions()?.map(\.name) == ["First", "Second"])
+    }
+
+    @Test("a recolour keeps the selection and the measured height; new words re-measure")
+    func recolourKeepsLayout() {
+        let view = TranscriptNSTextView.make()
+        let style = TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary)
+        var text = AttributedString(String(repeating: "word ", count: 80))
+        view.show(text, style: style)
+        let height = view.height(forWidth: 200)
+        #expect(height > view.height(forWidth: 2000))
+        view.setSelectedRange(NSRange(location: 5, length: 4))
+        text.foregroundColor = .red
+        view.show(text, style: style)
+        #expect(view.selectedRange() == NSRange(location: 5, length: 4))
+        #expect(view.height(forWidth: 200) == height)
+        view.show(AttributedString("word"), style: style)
+        #expect(view.height(forWidth: 200) < height)
+        view.show(AttributedString("word"), style: TranscriptTextStyle(step: TranscriptTextStep(3), serif: true, color: .primary))
+        #expect(view.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont == TranscriptTextStyle(step: TranscriptTextStep(3), serif: true, color: .primary).font)
+    }
+
+    @Test("a click on the text reaches its own handler once and never the tap gestures around it")
+    func clickReachesTheTextOnly() throws {
+        let counts = ClickCounts()
+        let hosted = hostedText(counts)
+        defer { hosted.close() }
+        try click(hosted.window, count: 1)
+        #expect(counts.clicks.map { $0?.absoluteString } == ["parola-seek://3"])
+        #expect(counts.taps == 0)
+    }
+
+    @Test("a double click asks for the edit hint once, and the second click seeks nothing")
+    func doubleClickAsksForTheEditHint() throws {
+        let counts = ClickCounts()
+        let hosted = hostedText(counts)
+        defer { hosted.close() }
+        try click(hosted.window, count: 1)
+        try click(hosted.window, count: 2)
+        #expect(counts.doubleClicks == 1)
+        #expect(counts.clicks.count == 1)
+        #expect(counts.taps == 0)
+    }
+
+    @Test("search and karaoke colours carry over, and a seek link draws as text AppKit never follows")
+    func highlightsSurviveTheConversion() throws {
+        var text = AttributedString("alpha beta gamma")
+        text.link = URL(string: "parola-seek://2")
+        let beta = try #require(text.range(of: "beta"))
+        text[beta].backgroundColor = .yellow
+        text[beta].foregroundColor = .red
+        let converted = TranscriptTextConversion.attributed(
+            text, style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .primary)
+        )
+        #expect(converted.attribute(.backgroundColor, at: 7, effectiveRange: nil) as? NSColor == TranscriptTextConversion.nsColor(.yellow))
+        #expect(converted.attribute(.foregroundColor, at: 7, effectiveRange: nil) as? NSColor == TranscriptTextConversion.nsColor(.red))
+        #expect(converted.attribute(.backgroundColor, at: 0, effectiveRange: nil) == nil)
+        #expect(converted.attribute(.link, at: 0, effectiveRange: nil) == nil)
+        #expect((converted.attribute(.transcriptSeek, at: 0, effectiveRange: nil) as? URL)?.absoluteString == "parola-seek://2")
+    }
+
+    private func hostedText(_ counts: ClickCounts) -> HostedWindow {
+        var text = AttributedString(String(repeating: "alpha ", count: 20))
+        text.link = URL(string: "parola-seek://3")
+        let handlers = TranscriptTextHandlers(
+            onClick: { url, _ in counts.clicks.append(url) },
+            onDoubleClick: { counts.doubleClicks += 1 }
+        )
+        let view = VStack {
+            TranscriptTextView(text: text, handlers: handlers)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+        }
+        .frame(width: 300, height: 200)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { counts.taps += 1 })
+        return HostedWindow(view, width: 300, height: 200)
+    }
+
+    private func click(_ window: NSWindow, count: Int) throws {
+        let point = NSPoint(x: 20, y: 190)
+        let down = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: count, pressure: 1
+        ))
+        let up = try #require(NSEvent.mouseEvent(
+            with: .leftMouseUp, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: count, pressure: 0
+        ))
+        NSApp.postEvent(up, atStart: false)
+        window.sendEvent(down)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+}
+
+@MainActor
+private final class ClickCounts {
+    var clicks: [URL?] = []
+    var doubleClicks = 0
+    var taps = 0
+}

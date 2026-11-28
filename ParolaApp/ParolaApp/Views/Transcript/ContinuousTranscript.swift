@@ -50,7 +50,6 @@ struct ContinuousTranscriptView: View {
 }
 
 struct ContinuousChunks: View {
-    @Environment(\.serifTranscript) private var serif
     struct SegmentRun {
         let offsets: Range<Int>
         let baseColor: Color?
@@ -163,11 +162,6 @@ struct ContinuousChunks: View {
             NowBar(anchor: anchor)
         }
         .tint(.primary)
-        .environment(\.openURL, OpenURLAction { url in
-            guard url.scheme == "parola-seek", let id = url.host.flatMap(Int.init) else { return .systemAction }
-            host.playback.chooseSegment(id: id)
-            return .handled
-        })
         .onAppear { rebuildChunks() }
         .onDisappear {
             if let builtFrom {
@@ -242,7 +236,7 @@ struct ContinuousChunks: View {
                     heading: heading,
                     speaker: chunk.speaker,
                     firstSegmentID: chunk.firstSegmentID,
-                    copyText: { Self.turnText(chunk) },
+                    copyText: { Self.turnText(at: chunk.id, in: chunks) },
                     isAssigning: assigningBinding(for: chunk),
                     onRenameLabel: { label in
                         draftSpeakerName = label
@@ -253,17 +247,17 @@ struct ContinuousChunks: View {
             Group {
                 if let translation = chunk.translation, let pairColumn {
                     HStack(alignment: .top, spacing: DS.Layout.readingPairGutter) {
-                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                        chunkText(text, chunk: chunk, probe: probeOriginal ? chunk.id : nil)
                             .frame(width: pairColumn, alignment: .leading)
-                        chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                        chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil)
                             .frame(width: pairColumn, alignment: .leading)
                     }
                     .overlay { PairDivider() }
                 } else {
                     VStack(alignment: .leading, spacing: DS.Spacing.snug) {
-                        chunkText(text, probe: probeOriginal ? chunk.id : nil)
+                        chunkText(text, chunk: chunk, probe: probeOriginal ? chunk.id : nil)
                         if let translation = chunk.translation {
-                            chunkText(translation, probe: probeTranslation ? chunk.id : nil)
+                            chunkText(translation, chunk: chunk, probe: probeTranslation ? chunk.id : nil)
                                 .padding(.leading, DS.Spacing.regular)
                                 .overlay(alignment: .leading) {
                                     Rectangle().fill(DS.Palette.divider).frame(width: 2)
@@ -272,7 +266,6 @@ struct ContinuousChunks: View {
                     }
                 }
             }
-            .modifier(ChunkReadAloudAction(isOffered: host.readingKey != nil, firstSegmentID: chunk.firstSegmentID))
         }
         .padding(.top, chunk.id == 0 ? 0 : (chunk.heading == nil ? DS.Spacing.regular : DS.Layout.turnGap))
         .anchorPreference(key: NowBarKey.self, value: .bounds) { chunk.id == nowChunkID ? $0 : nil }
@@ -285,17 +278,25 @@ struct ContinuousChunks: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
     }
 
-    private func chunkText(_ text: AttributedString, probe: Int? = nil) -> some View {
-        Text(text)
-            .font(DS.Font.transcript(step: textStep, serif: serif))
-            .lineSpacing(textStep.leading)
-            .textSelection(.enabled)
-            // Definite height; without it the inspector's constraint pass re-typesets the chunk Text in a loop (main-thread freeze on long audio).
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if let probe { ReadingAnchorProbe(key: probe) }
-            }
+    private func chunkText(_ text: AttributedString, chunk: Chunk, probe: Int? = nil) -> some View {
+        TranscriptTextView(
+            text: text,
+            leaf: "Chunk.Text",
+            handlers: TranscriptTextHandlers(
+                menu: { context in paragraphMenu(chunk, context).groups },
+                onClick: { url, _ in
+                    guard let id = Self.seekSegmentID(url) else { return }
+                    host.playback.chooseSegment(id: id)
+                },
+                onDoubleClick: { host.requestEditHint() }
+            )
+        )
+        // Definite height; without it the inspector's constraint pass re-measures the chunk text in a loop (main-thread freeze on long audio).
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if let probe { ReadingAnchorProbe(key: probe) }
+        }
     }
 
     /// What Copy Turn puts on the pasteboard: the name on its own line, then the turn's words.
@@ -303,6 +304,32 @@ struct ContinuousChunks: View {
         let body = String(chunk.text.characters)
         guard let label = chunk.heading?.label else { return body }
         return label + "\n" + body
+    }
+
+    /// The whole turn a chunk belongs to, the chunks the caps split off it included.
+    static func turnText(at index: Int, in chunks: [Chunk]) -> String {
+        guard chunks.indices.contains(index) else { return "" }
+        let start = chunks[...index].lastIndex { $0.heading != nil } ?? 0
+        let end = chunks[(index + 1)...].firstIndex { $0.heading != nil } ?? chunks.endIndex
+        let rest = chunks[(start + 1)..<max(end, start + 1)].map { String($0.text.characters) }
+        return ([turnText(chunks[start])] + rest).joined(separator: " ")
+    }
+
+    nonisolated static func seekSegmentID(_ url: URL?) -> TranscriptSegment.ID? {
+        guard let url, url.scheme == "parola-seek" else { return nil }
+        return url.host.flatMap(Int.init)
+    }
+
+    private func paragraphMenu(_ chunk: Chunk, _ context: TranscriptTextMenuContext) -> ParagraphMenu {
+        let id = Self.seekSegmentID(context.link) ?? chunk.firstSegmentID
+        return ParagraphMenu(
+            segment: id.flatMap { id in host.transcript?.segments.first { $0.id == id } },
+            context: context,
+            turnText: Self.turnText(at: chunk.id, in: chunks),
+            isOneVoice: host.speakers.count < 2,
+            host: host,
+            model: model
+        )
     }
 
     /// A search result writes its segment before this view is built, so the jump is read here rather
@@ -783,26 +810,6 @@ struct ContinuousChunks: View {
             let hi = chars.index(chars.startIndex, offsetBy: offsets.upperBound, limitedBy: chars.endIndex)
         else { return }
         text[lo..<hi].foregroundColor = color
-    }
-}
-
-/// Offers VoiceOver the chunk's Read Aloud from Here, in the one window the reading belongs to.
-private struct ChunkReadAloudAction: ViewModifier {
-    let isOffered: Bool
-    let firstSegmentID: TranscriptSegment.ID?
-
-    @Environment(AppModel.self) private var model
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isOffered {
-            content.accessibilityAction(named: Text("Read Aloud from Here")) {
-                guard let first = firstSegmentID, model.readingBlockedReason == nil else { return }
-                Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: first)) }
-            }
-        } else {
-            content
-        }
     }
 }
 

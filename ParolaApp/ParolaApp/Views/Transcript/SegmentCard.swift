@@ -104,10 +104,7 @@ struct SegmentCard: View {
         }
         .overlay { rim }
         .overlay(alignment: .bottom) { hairline }
-        // .textSelection consumes plain taps, so only a simultaneous tap also seeks from clicks on the text.
-        .simultaneousGesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .subviews : .all)
-        // Under word karaoke the text keeps its clicks for the word links, which a card seek would race; the rest replays.
-        .gesture(TapGesture().onEnded(seekFromCard), including: showsWordKaraoke ? .all : .subviews)
+        .simultaneousGesture(TapGesture().onEnded(seekFromCard))
         .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
         .accessibilityElement(children: .contain)
         .menuAccessibility(menuGroups)
@@ -188,12 +185,46 @@ struct SegmentCard: View {
     }
 
     private func translationText(_ text: String) -> some View {
-        Text(translationAttributed(text))
-            .font(DS.Font.transcript(step: textStep, serif: serif))
-            .lineSpacing(textStep.leading)
-            .foregroundStyle(DS.Color.secondaryText)
-            .textSelection(.enabled)
-            .axLeaf("Card.Text.Translation")
+        cardText(translationAttributed(text), color: DS.Color.secondaryText, leaf: "Card.Text.Translation")
+    }
+
+    private func cardText(_ text: AttributedString, color: Color = DS.Color.primaryText, leaf: String = "Card.Text") -> some View {
+        TranscriptTextView(text: text, color: color, leaf: leaf, handlers: textHandlers)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Clicks on the text reach the card as they would anywhere else on it; the text view keeps them from the card's own gestures.
+    private var textHandlers: TranscriptTextHandlers {
+        TranscriptTextHandlers(
+            menu: { context in textMenu(context) },
+            onClick: { url, _ in
+                if let url, url.scheme == "parola-seek-time", let seconds = url.host(percentEncoded: false).flatMap(Double.init) {
+                    playback.seekAndPlay(seconds: seconds)
+                } else {
+                    seekFromCard()
+                }
+            },
+            onDoubleClick: onEditAttempt,
+            takesModifiedClicks: isEditable,
+            listsMenuAsActions: false
+        )
+    }
+
+    /// With text selected, Copy and Look Up act on it; the card's own items follow.
+    private func textMenu(_ context: TranscriptTextMenuContext) -> [[MenuActionItem]] {
+        guard let selected = context.selectedText else { return menuGroups }
+        var selection = [
+            MenuActionItem(id: "copySelection", title: Text("Copy"), symbol: "doc.on.doc", leaf: "Card.MenuItem.CopySelection") {
+                TranscriptPasteboard.write(selected)
+            },
+        ]
+        if let lookUp = context.lookUp {
+            selection.append(MenuActionItem(
+                id: "lookUp", title: Text(verbatim: TranscriptPasteboard.lookUpTitle(selected)), symbol: "character.book.closed",
+                leaf: "Card.MenuItem.LookUp", perform: lookUp
+            ))
+        }
+        return [selection] + menuGroups
     }
 
     private func translationAttributed(_ text: String) -> AttributedString {
@@ -426,34 +457,13 @@ struct SegmentCard: View {
                     return .handled
                 }
         } else if isHighlighting {
-            highlightedText
-                .font(DS.Font.transcript(step: textStep, serif: serif))
-                .lineSpacing(textStep.leading)
-                .textSelection(.enabled)
+            cardText(highlightedText)
         } else if showsWordKaraoke, let words = segment.words {
-            WordKaraoke(words: words, playback: playback)
-                .font(DS.Font.transcript(step: textStep, serif: serif))
-                .lineSpacing(textStep.leading)
-                .textSelection(.enabled)
-                .tint(.primary)
-                .environment(\.openURL, OpenURLAction { url in
-                    guard url.scheme == "parola-seek-time",
-                          let seconds = url.host(percentEncoded: false).flatMap(Double.init) else {
-                        return .systemAction
-                    }
-                    playback.seekAndPlay(seconds: seconds)
-                    return .handled
-                })
+            WordKaraoke(words: words, playback: playback, handlers: textHandlers)
         } else if isCurrent, karaoke, hasPlayer {
-            SyntheticKaraoke(segment: segment, playback: playback)
-                .font(DS.Font.transcript(step: textStep, serif: serif))
-                .lineSpacing(textStep.leading)
-                .textSelection(.enabled)
+            SyntheticKaraoke(segment: segment, playback: playback, handlers: textHandlers)
         } else {
-            Text(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
-                .font(DS.Font.transcript(step: textStep, serif: serif))
-                .lineSpacing(textStep.leading)
-                .textSelection(.enabled)
+            cardText(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
         }
     }
 
@@ -598,7 +608,6 @@ struct SegmentCard: View {
         entryID == nil ? "Save the transcript to the library first" : nil
     }
 
-    /// The ••• menu carries it too: a right-click over selectable text can land on the system editing menu instead.
     private var assignSegmentMenu: some View {
         Menu("Assign This Segment to", systemImage: "person.crop.circle") { assignItems }
     }
@@ -681,14 +690,14 @@ struct SegmentCard: View {
         return attr
     }
 
-    private var highlightedText: Text {
-        Text(TranscriptSearchHighlight.attributed(
+    private var highlightedText: AttributedString {
+        TranscriptSearchHighlight.attributed(
             segment.text,
             matches: matches,
             currentMatchID: currentMatchID,
             reading: reading?.original.flatMap { ReadingHighlightStyle.bodyRange(of: $0, in: segment.text) },
             readingWash: readingWash
-        ))
+        )
     }
 
     static func karaokeText(words: [WordTiming], activeWordID: WordTiming.ID?) -> AttributedString {
@@ -723,17 +732,8 @@ struct SegmentCard: View {
     }
 
     private func copyDeeplink() {
-        guard let entryID else { return }
-        var components = URLComponents()
-        components.scheme = AppVariant.current.urlScheme
-        components.host = "open"
-        components.queryItems = [
-            URLQueryItem(name: "entry", value: entryID),
-            URLQueryItem(name: "t", value: String(format: "%.2f", segment.start)),
-        ]
-        guard let url = components.url else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        guard let entryID, let url = TranscriptPasteboard.link(entryID: entryID, seconds: segment.start) else { return }
+        TranscriptPasteboard.write(url.absoluteString)
     }
 
     private var draggablePayload: String {
@@ -750,13 +750,15 @@ struct SegmentCard: View {
 private struct SyntheticKaraoke: View {
     let segment: TranscriptSegment
     let playback: TranscriptPlayback
+    let handlers: TranscriptTextHandlers
 
     private let tokens: [String]
     private let cumulativeChars: [Int]
 
-    init(segment: TranscriptSegment, playback: TranscriptPlayback) {
+    init(segment: TranscriptSegment, playback: TranscriptPlayback, handlers: TranscriptTextHandlers) {
         self.segment = segment
         self.playback = playback
+        self.handlers = handlers
         let tokens = SegmentCard.syntheticKaraokeTokens(segment.text)
         self.tokens = tokens
         var running = 0
@@ -768,9 +770,10 @@ private struct SyntheticKaraoke: View {
 
     var body: some View {
         if tokens.isEmpty {
-            Text(segment.text)
+            TranscriptTextView(text: AttributedString(segment.text), leaf: "Card.Text", handlers: handlers)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
-            SyntheticKaraokeLine(tokens: tokens, spokenIndex: spokenIndex)
+            SyntheticKaraokeLine(tokens: tokens, spokenIndex: spokenIndex, handlers: handlers)
                 .equatable()
         }
     }
@@ -785,9 +788,17 @@ private struct SyntheticKaraoke: View {
 private struct SyntheticKaraokeLine: View, Equatable {
     let tokens: [String]
     let spokenIndex: Int
+    let handlers: TranscriptTextHandlers
+
+    nonisolated static func == (lhs: SyntheticKaraokeLine, rhs: SyntheticKaraokeLine) -> Bool {
+        lhs.tokens == rhs.tokens && lhs.spokenIndex == rhs.spokenIndex
+    }
 
     var body: some View {
-        Text(SegmentCard.syntheticKaraokeText(tokens: tokens, spokenIndex: spokenIndex))
+        TranscriptTextView(
+            text: SegmentCard.syntheticKaraokeText(tokens: tokens, spokenIndex: spokenIndex), leaf: "Card.Text", handlers: handlers
+        )
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -902,9 +913,10 @@ private struct SegmentAssignItems: View, Equatable {
 private struct WordKaraoke: View {
     let words: [WordTiming]
     let playback: TranscriptPlayback
+    let handlers: TranscriptTextHandlers
 
     var body: some View {
-        WordKaraokeLine(words: words, activeWordID: playback.currentWordID)
+        WordKaraokeLine(words: words, activeWordID: playback.currentWordID, handlers: handlers)
             .equatable()
     }
 }
@@ -912,8 +924,16 @@ private struct WordKaraoke: View {
 private struct WordKaraokeLine: View, Equatable {
     let words: [WordTiming]
     let activeWordID: WordTiming.ID?
+    let handlers: TranscriptTextHandlers
+
+    nonisolated static func == (lhs: WordKaraokeLine, rhs: WordKaraokeLine) -> Bool {
+        lhs.words == rhs.words && lhs.activeWordID == rhs.activeWordID
+    }
 
     var body: some View {
-        Text(SegmentCard.karaokeText(words: words, activeWordID: activeWordID))
+        TranscriptTextView(
+            text: SegmentCard.karaokeText(words: words, activeWordID: activeWordID), leaf: "Card.Text", handlers: handlers
+        )
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -31790,6 +31790,50 @@
           }
         }
       }
+    },
+    "Copy Link": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia link"
+          }
+        }
+      }
+    },
+    "Copy Paragraph": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia paragrafo"
+          }
+        }
+      }
+    },
+    "Edit Note…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica nota…"
+          }
+        }
+      }
+    },
+    "Look Up “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca “%@”"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

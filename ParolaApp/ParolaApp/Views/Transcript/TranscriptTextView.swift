@@ -1,0 +1,361 @@
+import AppKit
+import SwiftUI
+
+/// What a right-click on transcript text knows when its menu is built.
+struct TranscriptTextMenuContext {
+    let selectedText: String?
+    /// The seek link under the pointer, or at the start of the selection the click landed in.
+    let link: URL?
+    let lookUp: (() -> Void)?
+}
+
+/// What the text does with a right-click and with clicks that select nothing.
+struct TranscriptTextHandlers {
+    var menu: (TranscriptTextMenuContext) -> [[MenuActionItem]] = { _ in [] }
+    /// A click that selected nothing, with the seek link under it.
+    var onClick: ((URL?, NSEvent.ModifierFlags) -> Void)?
+    var onDoubleClick: (() -> Void)?
+    /// ⌘- and ⇧-clicks go to `onClick` instead of extending the text selection.
+    var takesModifiedClicks = false
+    /// Off where a container around the text already lists the same menu to VoiceOver, as a segment card does.
+    var listsMenuAsActions = true
+}
+
+/// Read-only selectable transcript text whose right-click menu is ours, not the system's text menu.
+struct TranscriptTextView: NSViewRepresentable {
+    let text: AttributedString
+    var color: Color = DS.Color.primaryText
+    var leaf: String?
+    var handlers = TranscriptTextHandlers()
+
+    func makeNSView(context: Context) -> TranscriptNSTextView {
+        TranscriptTextViewPool.take()
+    }
+
+    static func dismantleNSView(_ view: TranscriptNSTextView, coordinator: ()) {
+        TranscriptTextViewPool.give(view)
+    }
+
+    func updateNSView(_ view: TranscriptNSTextView, context: Context) {
+        let environment = context.environment
+        view.handlers = handlers
+        view.show(text, style: TranscriptTextStyle(environment: environment, color: color))
+        let identifier = leaf.map { (environment.accessibilityIdentifierPath + [$0]).joined(separator: ".") }
+        if view.accessibilityIdentifier() != identifier ?? "" { view.setAccessibilityIdentifier(identifier) }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView view: TranscriptNSTextView, context: Context) -> CGSize? {
+        view.show(text, style: TranscriptTextStyle(environment: context.environment, color: color))
+        guard let width = proposal.width, width.isFinite else {
+            let natural = view.naturalWidth()
+            return CGSize(width: natural, height: view.height(forWidth: natural))
+        }
+        let fitted = max(width, 1)
+        return CGSize(width: fitted, height: view.height(forWidth: fitted))
+    }
+}
+
+/// The reading font and spacing the Text Size and serif settings pick, and the ink for runs that carry none.
+struct TranscriptTextStyle: Equatable {
+    let points: CGFloat
+    let serif: Bool
+    let leading: CGFloat
+    let color: Color
+
+    init(step: TranscriptTextStep, serif: Bool, color: Color) {
+        points = step.points
+        self.serif = serif
+        leading = step.leading
+        self.color = color
+    }
+
+    init(environment: EnvironmentValues, color: Color) {
+        self.init(step: environment.transcriptTextStep, serif: environment.serifTranscript, color: color)
+    }
+
+    var font: NSFont {
+        let base = NSFont.systemFont(ofSize: points)
+        guard serif, let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
+        return NSFont(descriptor: descriptor, size: points) ?? base
+    }
+}
+
+extension NSAttributedString.Key {
+    static let transcriptSeek = NSAttributedString.Key("ParolaTranscriptSeek")
+}
+
+@MainActor
+enum TranscriptTextConversion {
+    private static var colors: [Color: NSColor] = [:]
+
+    static func nsColor(_ color: Color) -> NSColor {
+        if let cached = colors[color] { return cached }
+        let converted = NSColor(color)
+        if colors.count > 256 { colors.removeAll() }
+        colors[color] = converted
+        return converted
+    }
+
+    /// The SwiftUI runs as AppKit attributes; a seek link becomes `.transcriptSeek`, so AppKit draws and follows no link.
+    static func attributed(_ text: AttributedString, style: TranscriptTextStyle) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = style.leading
+        let base: [NSAttributedString.Key: Any] = [
+            .font: style.font,
+            .paragraphStyle: paragraph,
+            .foregroundColor: nsColor(style.color),
+        ]
+        let result = NSMutableAttributedString(string: String(text.characters), attributes: base)
+        for run in text.runs {
+            let foreground = run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self]
+            let background = run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self]
+            let link = run[AttributeScopes.FoundationAttributes.LinkAttribute.self]
+            guard foreground != nil || background != nil || link != nil else { continue }
+            let range = NSRange(run.range, in: text)
+            if let foreground { result.addAttribute(.foregroundColor, value: nsColor(foreground), range: range) }
+            if let background { result.addAttribute(.backgroundColor, value: nsColor(background), range: range) }
+            if let link {
+                result.addAttribute(.transcriptSeek, value: link, range: range)
+                result.addAttribute(.cursor, value: NSCursor.pointingHand, range: range)
+            }
+        }
+        return result
+    }
+}
+
+/// A lazy stack drops and builds rows all through a scroll; handing their text views on keeps AppKit's costly text view teardown out of it.
+@MainActor
+enum TranscriptTextViewPool {
+    private static var spare: [TranscriptNSTextView] = []
+    static let limit = 64
+
+    static func take() -> TranscriptNSTextView {
+        // SwiftUI may still be detaching a view it dismantled in this same update.
+        guard let index = spare.lastIndex(where: { $0.superview == nil }) else { return TranscriptNSTextView.make() }
+        return spare.remove(at: index)
+    }
+
+    static func give(_ view: TranscriptNSTextView) {
+        guard spare.count < limit else { return }
+        view.clear()
+        spare.append(view)
+    }
+}
+
+final class TranscriptNSTextView: NSTextView {
+    var handlers = TranscriptTextHandlers()
+
+    private var shownText: AttributedString?
+    private var shownStyle: TranscriptTextStyle?
+    private var heights: [CGFloat: CGFloat] = [:]
+    /// A second layout, made only for a width other than the one on screen, so SwiftUI's probing widths never re-wrap the text there.
+    private var measuring: (layout: NSLayoutManager, container: NSTextContainer)?
+
+    static func make() -> TranscriptNSTextView {
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        let view = TranscriptNSTextView(frame: .zero, textContainer: container)
+        view.isEditable = false
+        view.isSelectable = true
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.isVerticallyResizable = false
+        view.isHorizontallyResizable = false
+        view.usesFindPanel = false
+        view.usesFontPanel = false
+        view.allowsUndo = false
+        view.writingToolsBehavior = .none
+        view.linkTextAttributes = [:]
+        return view
+    }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
+
+    /// Lays out only what changed: new characters or a new font re-measure, a recolour keeps the layout and the selection.
+    func show(_ text: AttributedString, style: TranscriptTextStyle) {
+        guard text != shownText || style != shownStyle, let storage = textStorage else { return }
+        let attributed = TranscriptTextConversion.attributed(text, style: style)
+        let sameLayout = style.points == shownStyle?.points && style.serif == shownStyle?.serif
+            && style.leading == shownStyle?.leading && storage.string == attributed.string
+        shownText = text
+        shownStyle = style
+        if sameLayout {
+            storage.beginEditing()
+            attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attributes, range, _ in
+                storage.setAttributes(attributes, range: range)
+            }
+            storage.endEditing()
+            return
+        }
+        let selection = selectedRange()
+        heights.removeAll()
+        storage.setAttributedString(attributed)
+        if NSMaxRange(selection) <= storage.length, selection.length > 0 {
+            setSelectedRange(selection)
+        }
+    }
+
+    func height(forWidth width: CGFloat) -> CGFloat {
+        if let cached = heights[width] { return cached }
+        let (layout, container) = layout(measuring: width)
+        if container.size.width != width {
+            container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        }
+        layout.ensureLayout(for: container)
+        let height = ceil(layout.usedRect(for: container).height)
+        heights[width] = height
+        return height
+    }
+
+    /// The view's own layout while it is off screen or already that wide, which drawing then reuses.
+    private func layout(measuring width: CGFloat) -> (NSLayoutManager, NSTextContainer) {
+        if let layoutManager, let textContainer, window == nil || textContainer.size.width == width {
+            return (layoutManager, textContainer)
+        }
+        if let measuring { return measuring }
+        let layout = NSLayoutManager()
+        layout.backgroundLayoutEnabled = false
+        let container = NSTextContainer(size: NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        textStorage?.addLayoutManager(layout)
+        measuring = (layout, container)
+        return (layout, container)
+    }
+
+    func naturalWidth() -> CGFloat {
+        guard let storage = textStorage else { return 0 }
+        let unbounded = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let bounds = storage.boundingRect(with: unbounded, options: [.usesLineFragmentOrigin, .usesFontLeading])
+        return ceil(bounds.width)
+    }
+
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
+
+    override func copy(_ sender: Any?) {
+        copySelection(to: .general)
+    }
+
+    func copySelection(to pasteboard: NSPasteboard) {
+        guard let selectedText else { return }
+        TranscriptPasteboard.write(selectedText, to: pasteboard)
+    }
+
+    func clear() {
+        handlers = TranscriptTextHandlers()
+        shownText = nil
+        shownStyle = nil
+        heights.removeAll()
+        setSelectedRange(NSRange(location: 0, length: 0))
+        textStorage?.setAttributedString(NSAttributedString())
+        setAccessibilityIdentifier(nil)
+    }
+
+    var selectedText: String? {
+        let selection = selectedRange()
+        guard selection.length > 0, let storage = textStorage, NSMaxRange(selection) <= storage.length else { return nil }
+        return (storage.string as NSString).substring(with: selection)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned, selectedRange().length > 0 { setSelectedRange(NSRange(location: selectedRange().location, length: 0)) }
+        return resigned
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let modified = !event.modifierFlags.intersection([.command, .shift]).isEmpty
+        if handlers.takesModifiedClicks, modified, event.clickCount == 1 {
+            handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
+            return
+        }
+        super.mouseDown(with: event)
+        guard selectedRange().length == 0 || event.clickCount > 1 else { return }
+        switch event.clickCount {
+        case 1: handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
+        case 2: handlers.onDoubleClick?()
+        default: break
+        }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let index = characterIndex(for: event)
+        let selection = selectedRange()
+        let inSelection = selection.length > 0 && index.map { NSLocationInRange($0, selection) } == true
+        if !inSelection, selection.length > 0 {
+            setSelectedRange(NSRange(location: index ?? selection.location, length: 0))
+        }
+        let groups = handlers.menu(menuContext(clickedAt: inSelection ? selection.location : index))
+        guard groups.contains(where: { !$0.isEmpty }) else { return nil }
+        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups).menuIcons())
+        menu.allowsContextMenuPlugIns = false
+        return menu
+    }
+
+    func menuContext(clickedAt index: Int?) -> TranscriptTextMenuContext {
+        guard let selected = selectedText else {
+            return TranscriptTextMenuContext(selectedText: nil, link: seekLink(at: index), lookUp: nil)
+        }
+        return TranscriptTextMenuContext(
+            selectedText: selected,
+            link: seekLink(at: index ?? selectedRange().location),
+            lookUp: { [weak self] in self?.lookUpSelection() }
+        )
+    }
+
+    private func lookUpSelection() {
+        let selection = selectedRange()
+        guard selection.length > 0 else { return }
+        showDefinition(for: nil, range: selection, options: nil, baselineOriginProvider: nil)
+    }
+
+    private func characterIndex(for event: NSEvent) -> Int? {
+        guard let layoutManager, let textContainer, let storage = textStorage, storage.length > 0 else { return nil }
+        let point = convert(event.locationInWindow, from: nil)
+        var fraction: CGFloat = 0
+        let index = layoutManager.characterIndex(
+            for: point, in: textContainer, fractionOfDistanceBetweenInsertionPoints: &fraction
+        )
+        return min(index, storage.length - 1)
+    }
+
+    /// The link at `index`, or the nearest one after it, then before it: a click on a star or a blank line still names a segment.
+    func seekLink(at index: Int?) -> URL? {
+        guard let index, let storage = textStorage, storage.length > 0 else { return nil }
+        let clamped = min(max(index, 0), storage.length - 1)
+        var found: URL?
+        let after = NSRange(location: clamped, length: storage.length - clamped)
+        storage.enumerateAttribute(.transcriptSeek, in: after) { value, _, stop in
+            if let url = value as? URL { found = url; stop.pointee = true }
+        }
+        if let found { return found }
+        storage.enumerateAttribute(.transcriptSeek, in: NSRange(location: 0, length: clamped), options: .reverse) { value, _, stop in
+            if let url = value as? URL { found = url; stop.pointee = true }
+        }
+        return found
+    }
+
+    /// VoiceOver lists the menu's enabled items as the text's actions, in the menu's order and words.
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard handlers.listsMenuAsActions else { return nil }
+        let groups = handlers.menu(menuContext(clickedAt: nil))
+        let items = Array(groups.joined())
+        guard !items.isEmpty else { return nil }
+        let menu = NSHostingMenu(rootView: MenuActionGroups(groups: groups))
+        menu.update()
+        let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        guard titles.count == items.count else { return nil }
+        return zip(titles, items).compactMap { title, item in
+            guard item.isEnabled() else { return nil }
+            return NSAccessibilityCustomAction(name: title) {
+                item.performFromAccessibility()
+                return true
+            }
+        }
+    }
+}
