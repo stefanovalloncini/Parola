@@ -19,7 +19,7 @@ const copy = t({
     sub: ["Dalla voce al testo, sul tuo Mac.", "Gratis e open source."],
   },
 });
-const shot = shotsFor(locale)["hero-window"];
+const shot = shotsFor(locale).transcript.light;
 ---
 
 <!doctype html>
@@ -40,7 +40,7 @@ const shot = shotsFor(locale)["hero-window"];
         <h1>
           {copy.before}
           <span class="keep">
-            <span class="mark">{copy.mark}</span>.
+            <span class="marker">{copy.mark}</span>.
           </span>
         </h1>
         <p class="sub">
@@ -69,9 +69,7 @@ const shot = shotsFor(locale)["hero-window"];
     height: 630px;
     overflow: hidden;
     box-sizing: border-box;
-    background:
-      radial-gradient(70% 80% at 100% 100%, rgb(107 138 107 / 0.35), transparent 70%),
-      linear-gradient(180deg, #fff 30%, #e6eee4);
+    background: linear-gradient(180deg, #fff 30%, var(--panel));
   }
 
   .copy {

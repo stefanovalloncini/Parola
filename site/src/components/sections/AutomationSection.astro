@@ -1,5 +1,5 @@
 ---
-import { hues, type GlyphName, type Hue } from "../../data/icons";
+import type { GlyphName } from "../../data/icons";
 import { links } from "../../data/links";
 import { translator } from "../../i18n";
 import FeatureCard from "../cards/FeatureCard.astro";
@@ -9,14 +9,14 @@ import IconTile from "../IconTile.astro";
 import Lines from "../Lines.astro";
 
 const t = translator(Astro.currentLocale);
-const actions: { glyph: GlyphName; hue: Hue }[] = [
-  { glyph: "file-audio", hue: "slate" },
-  { glyph: "record", hue: "clay" },
-  { glyph: "stop", hue: "clay" },
-  { glyph: "microphone", hue: "sage" },
-  { glyph: "microphone-slash", hue: "sage" },
-  { glyph: "sparkle", hue: "plum" },
-  { glyph: "file-text", hue: "plum" },
+const actions: GlyphName[] = [
+  "file-audio",
+  "record",
+  "stop",
+  "microphone",
+  "microphone-slash",
+  "sparkle",
+  "file-text",
 ];
 
 const copy = t({
@@ -88,8 +88,8 @@ const copy = t({
       <h3 class="t-row">{copy.shortcuts}</h3>
       <ul>
         {actions.map((action, i) => (
-          <li style={`--hue: ${hues[action.hue].accent}`}>
-            <IconTile glyph={action.glyph} hue={action.hue} size="24px" />
+          <li>
+            <IconTile glyph={action} size="24px" />
             {copy.intents[i]}
           </li>
         ))}
@@ -128,8 +128,8 @@ const copy = t({
     padding: 9px 16px 9px 9px;
     border-radius: 999px;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--hue) 14%, #fff);
-    color: color-mix(in srgb, var(--hue) 70%, #000);
+    background: var(--panel);
+    color: var(--ink);
     font-size: 15px;
     font-weight: 600;
   }
@@ -143,13 +143,6 @@ const copy = t({
   @media (max-width: 820px) {
     .grid {
       grid-template-columns: 1fr;
-    }
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .shortcuts li {
-      background: var(--mist-deep);
-      color: var(--ink);
     }
   }
 </style>

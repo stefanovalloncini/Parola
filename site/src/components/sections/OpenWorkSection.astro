@@ -52,8 +52,7 @@ const copy = t(openWork);
     gap: 10px;
     padding: 24px 24px 28px;
     border-radius: var(--radius-card);
-    background: var(--paper);
-    box-shadow: inset 0 0 0 1px var(--hairline);
+    background: var(--panel);
   }
 
   .name {
@@ -91,8 +90,7 @@ const copy = t(openWork);
   .source {
     grid-column: span 2;
     align-content: space-between;
-    background:
-      radial-gradient(70% 90% at 100% 0%, rgb(107 138 107 / 0.35), transparent 70%), var(--night);
+    background: var(--forest);
     box-shadow: none;
   }
 
@@ -109,8 +107,8 @@ const copy = t(openWork);
     padding: 0 0.12em;
     margin-inline: -0.04em;
     border-radius: 0.2em;
-    color: #cfe0cb;
-    background: rgb(169 194 166 / 0.18);
+    color: var(--cream);
+    background: rgb(239 195 117 / 0.3);
     white-space: nowrap;
   }
 
@@ -120,7 +118,7 @@ const copy = t(openWork);
     padding: 12px 20px;
     border-radius: var(--radius-control);
     background: var(--cream);
-    color: #0f1a14;
+    color: #22362a;
     font-weight: 600;
     transition: transform 0.2s var(--ease-out);
   }
@@ -152,12 +150,6 @@ const copy = t(openWork);
     .source {
       grid-column: auto;
       margin-top: 16px;
-    }
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .source {
-      background: var(--mist);
     }
   }
 </style>

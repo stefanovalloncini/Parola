@@ -35,7 +35,7 @@ test.describe("light scheme", () => {
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(await background()).toBe("rgb(255, 255, 255)");
     await page.emulateMedia({ colorScheme: "dark" });
-    await expect.poll(background).toBe("rgb(10, 17, 13)");
+    await expect.poll(background).toBe("rgb(14, 21, 17)");
   });
 });
 
@@ -46,7 +46,7 @@ test.describe("dark scheme", () => {
     test(`${path} paints the night page`, async ({ page }) => {
       await page.goto(path);
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      expect(background).toBe("rgb(10, 17, 13)");
+      expect(background).toBe("rgb(14, 21, 17)");
     });
   }
 
@@ -54,7 +54,7 @@ test.describe("dark scheme", () => {
     test(`${path} keeps the light OG card`, async ({ page }) => {
       await page.goto(path);
       const h1 = await page.locator("h1").evaluate((element) => getComputedStyle(element).color);
-      expect(h1).toBe("rgb(15, 26, 20)");
+      expect(h1).toBe("rgb(20, 32, 25)");
       const card = page.locator(".card");
       const dark = await card.evaluate((element) => getComputedStyle(element).backgroundImage);
       await page.emulateMedia({ colorScheme: "light" });
@@ -79,29 +79,30 @@ test.describe("dark scheme", () => {
   test("the header stays dark from top to bottom", async ({ page }) => {
     await page.goto("/");
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    for (let y = 600; y < height; y += 1400) {
+    for (let y = 0; y < height; y += 1400) {
       await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
       await page.waitForTimeout(120);
       const background = await page
         .locator("[data-header]")
         .evaluate((header) => getComputedStyle(header).backgroundColor);
-      expect(Math.max(...channels(background)), `header at ${y}px`).toBeLessThan(60);
+      expect(luminance(background), `header at ${y}px`).toBeLessThan(0.1);
     }
   });
 
-  test("the stuck download card fades into the night page", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("the sage and forest bands darken with the page", async ({ page }) => {
     await page.goto("/");
-    const top = await page
-      .locator("[data-stick-mark]")
-      .evaluate((mark) => mark.getBoundingClientRect().top + window.scrollY);
-    await page.evaluate((y) => window.scrollTo(0, y), top);
-    await expect(page.locator("[data-stick-card]")).toHaveClass(/is-stuck/);
-    const fade = await page
-      .locator("[data-stick-card]")
-      .evaluate((dock) => getComputedStyle(dock, "::after").backgroundImage);
-    expect(fade).not.toContain("255, 255, 255");
-    expect(fade).toContain("10, 17, 13");
+    for (const band of ["[data-hero]", "#privacy", "#download", "footer"]) {
+      const background = await page
+        .locator(band)
+        .evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(luminance(background), band).toBeLessThan(0.1);
+      await page.emulateMedia({ colorScheme: "light" });
+      const light = await page
+        .locator(band)
+        .evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(light, band).not.toBe(background);
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
   });
 
   test("a black-background mark tile carries the light ring", async ({ page }) => {

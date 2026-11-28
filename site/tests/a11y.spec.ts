@@ -7,6 +7,8 @@ for (const path of ["/", "/privacy/", "/404", "/it/", "/it/privacy/", "/it/404.h
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(400);
     await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator("[data-header]")).not.toHaveAttribute("data-scrolled", "");
+    await page.waitForTimeout(400);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();

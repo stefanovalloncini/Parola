@@ -1,10 +1,9 @@
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const levelLagPerBar = 0.05;
 const previewRest = 1.6;
 const previewLoops = 3;
 
-/** Plays the app's demo clip: words light up on their timestamps and the brand bars follow the level envelope. */
+/** Plays the app's demo clip and lights each word on its timestamp. */
 export function watchKaraoke(root: HTMLElement): void {
   const audio = root.querySelector<HTMLAudioElement>("audio");
   const button = root.querySelector<HTMLButtonElement>("[data-play]");
@@ -13,9 +12,6 @@ export function watchKaraoke(root: HTMLElement): void {
     start: Number(el.dataset.s),
     end: Number(el.dataset.e),
   }));
-  const bars = [...root.querySelectorAll<HTMLElement>("[data-bar]")];
-  const levels = JSON.parse(root.dataset.levels ?? "[]") as number[];
-  const rate = Number(root.dataset.rate ?? 20);
   const duration = Number(root.dataset.duration ?? 0);
   if (!audio || !button || words.length === 0) return;
 
@@ -23,28 +19,18 @@ export function watchKaraoke(root: HTMLElement): void {
   let frame = 0;
   let previewStart = performance.now();
 
-  const level = (time: number) => (time < 0 ? 0 : (levels[Math.floor(time * rate)] ?? 0));
-
   let shown = "";
 
   const paint = (time: number) => {
     const spoken = words.filter((word) => time >= word.end).length;
     const current = words.findIndex((word) => time >= word.start && time < word.end);
-    const sample = time >= duration ? -1 : Math.floor(time * rate);
-    const key = `${spoken}:${current}:${sample}`;
+    const key = `${spoken}:${current}`;
     if (key === shown) return;
     shown = key;
     for (const word of words) {
       word.el.classList.toggle("is-spoken", time >= word.end);
       word.el.classList.toggle("is-current", time >= word.start && time < word.end);
     }
-    const centre = (bars.length - 1) / 2;
-    const resting = time >= duration;
-    bars.forEach((bar, index) => {
-      const lag = Math.abs(index - centre) * levelLagPerBar;
-      const value = resting ? 1 : Math.min(Math.max(level(time - lag), 0), 1);
-      bar.style.transform = `scaleY(${0.35 + 0.65 * value})`;
-    });
   };
 
   const tick = () => {

@@ -1,9 +1,9 @@
 ---
-import { hues, type GlyphName, type Hue } from "../data/icons";
+import type { GlyphName } from "../data/icons";
 import { marks, type MarkName } from "../data/marks";
 import Icon from "./Icon.astro";
 
-export type TileArt = { glyph: GlyphName; hue: Hue } | { mark: MarkName };
+export type TileArt = { glyph: GlyphName } | { mark: MarkName };
 
 type Props = TileArt & { size: string; class?: string };
 
@@ -11,7 +11,7 @@ const props = Astro.props;
 const style =
   "mark" in props
     ? `--size: ${props.size}; --scale: ${marks[props.mark].scale}; background: ${marks[props.mark].background}; color: ${marks[props.mark].color}`
-    : `--size: ${props.size}; --top: ${hues[props.hue].top}; --bottom: ${hues[props.hue].bottom}`;
+    : `--size: ${props.size}`;
 const edge = "mark" in props && marks[props.mark].edge;
 ---
 
@@ -45,8 +45,8 @@ const edge = "mark" in props && marks[props.mark].edge;
     width: var(--size);
     height: var(--size);
     border-radius: calc(var(--size) * 0.24);
-    background: linear-gradient(var(--top), var(--bottom));
-    color: #fff;
+    background: var(--field);
+    color: var(--cream);
     box-shadow: var(--tile-shadow);
   }
 

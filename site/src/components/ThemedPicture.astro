@@ -4,15 +4,26 @@ import { getImage } from "astro:assets";
 
 interface Props {
   light: ImageMetadata;
-  dark: ImageMetadata;
+  dark?: ImageMetadata | undefined;
   widths: number[];
   sizes: string;
+  alt?: string;
+  class?: string;
   loading?: "eager" | "lazy";
   fetchpriority?: "high" | "auto";
 }
 
-const { light, dark, widths, sizes, loading = "lazy", fetchpriority = "auto" } = Astro.props;
-if (dark.width !== light.width || dark.height !== light.height) {
+const {
+  light,
+  dark,
+  widths,
+  sizes,
+  alt = "",
+  class: className,
+  loading = "lazy",
+  fetchpriority = "auto",
+} = Astro.props;
+if (dark && (dark.width !== light.width || dark.height !== light.height)) {
   throw new Error(
     `Dark twin size ${dark.width}x${dark.height} differs from light ${light.width}x${light.height}`,
   );
@@ -23,10 +34,10 @@ const sets = (image: ImageMetadata) =>
       getImage({ src: image, format, widths: widths.filter((width) => width <= image.width) }),
     ),
   );
-const [darkSets, lightSets] = await Promise.all([sets(dark), sets(light)]);
+const [darkSets, lightSets] = await Promise.all([dark ? sets(dark) : [], sets(light)]);
 ---
 
-<picture>
+<picture class={className}>
   {darkSets.map((set) => (
     <source
       media="(prefers-color-scheme: dark)"
@@ -42,7 +53,7 @@ const [darkSets, lightSets] = await Promise.all([sets(dark), sets(light)]);
     src={lightSets[1]?.src}
     width={light.width}
     height={light.height}
-    alt=""
+    alt={alt}
     loading={loading}
     fetchpriority={fetchpriority}
     decoding="async"

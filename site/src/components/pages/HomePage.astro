@@ -2,11 +2,10 @@
 import { links } from "../../data/links";
 import { localeOf, translator } from "../../i18n";
 import Base from "../../layouts/Base.astro";
-import Story from "../hero/Story.astro";
-import StoryOutro from "../hero/StoryOutro.astro";
-import AISection from "../sections/AISection.astro";
+import Hero from "../home/Hero.astro";
+import ShotRows from "../home/ShotRows.astro";
+import WordByWord from "../home/WordByWord.astro";
 import AutomationSection from "../sections/AutomationSection.astro";
-import DropSection from "../sections/DropSection.astro";
 import EnginesSection from "../sections/EnginesSection.astro";
 import FaqSection from "../sections/FaqSection.astro";
 import FeaturesSection from "../sections/FeaturesSection.astro";
@@ -40,15 +39,14 @@ const app = {
 
 <Base title={title} description={description}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(app)}></script>
-  <Story />
-  <StoryOutro />
-  <DropSection />
+  <Hero />
+  <WordByWord />
+  <ShotRows />
   <FeaturesSection />
   <PrivacySection />
   <EnginesSection />
-  <AISection />
   <AutomationSection />
   <OpenWorkSection />
-  <FreeSection />
   <FaqSection />
+  <FreeSection />
 </Base>

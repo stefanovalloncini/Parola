@@ -1,63 +1,56 @@
 ---
 import { included as groups } from "../../data/included";
 import { requirements } from "../../data/links";
-import { translator } from "../../i18n";
-import BrandIcon from "../BrandIcon.astro";
+import { localeOf, translator } from "../../i18n";
 import DownloadButtons from "../DownloadButtons.astro";
+import Horizon from "../home/Horizon.astro";
 import Icon from "../Icon.astro";
 import IconTile from "../IconTile.astro";
 
-const t = translator(Astro.currentLocale);
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
 const included = t(groups);
 const copy = t({
   en: {
     title: "Free and open source.",
     lead: "Every feature is in the download. There’s no paid tier and no account.",
-    price: "Free",
     license: `GPL-3.0 license. ${requirements.en}.`,
+    list: "What’s in the download",
   },
   it: {
     title: "Gratis e open source.",
     lead: "Ogni funzione è inclusa nel download. Non c’è una versione a pagamento né un account.",
-    price: "Gratis",
     license: `Licenza GPL-3.0. ${requirements.it}.`,
+    list: "Cosa c’è nel download",
   },
 });
 ---
 
-<section class="free section" id="download" aria-labelledby="free-title">
+<section
+  class="close"
+  id="download"
+  data-theme="dark"
+  data-band="field"
+  aria-labelledby="free-title"
+>
+  <div class="container head">
+    <h2 id="free-title" class="t-section" data-words>
+      {copy.title}
+    </h2>
+    <p class="lead">{copy.lead}</p>
+    <DownloadButtons />
+    <p class="license">{copy.license}</p>
+  </div>
+
   <div class="container">
-    <div class="section-head">
-      <h2 id="free-title" class="t-section minor" data-words>
-        {copy.title}
-      </h2>
-      <p class="t-lead">{copy.lead}</p>
-    </div>
-
-    <div class="mark-line" data-stick-mark aria-hidden="true"></div>
-    <div class="dock" data-stick-card>
-      <div class="card">
-        <div class="who">
-          <BrandIcon size={64} />
-          <div>
-            <p class="name">Parola</p>
-            <p class="price">{copy.price}</p>
-            <p class="note">{copy.license}</p>
-          </div>
-        </div>
-        <div class="actions">
-          <DownloadButtons stacked />
-        </div>
-      </div>
-    </div>
-
+    <h3 class="visually-hidden">{copy.list}</h3>
     <div class="groups">
       {included.map((group) => (
         <div class="group">
-          <h3>
-            <IconTile glyph={group.glyph} hue={group.hue} size="32px" />
+          <h4>
+            <IconTile glyph={group.glyph} size="32px" />
             {group.title}
-          </h3>
+          </h4>
           <ul>
             {group.items.map((item) => (
               <li>
@@ -72,140 +65,39 @@ const copy = t({
       ))}
     </div>
   </div>
+  <Horizon class="line" flow />
 </section>
 
-<script>
-  const dock = document.querySelector<HTMLElement>("[data-stick-card]");
-  const mark = document.querySelector<HTMLElement>("[data-stick-mark]");
-  const section = document.querySelector<HTMLElement>("#download");
-  if (dock && mark && section) {
-    const line = parseFloat(getComputedStyle(dock).top) || 84;
-    let above = false;
-    let inSection = false;
-    const apply = () => {
-      const stuck = above && inSection && getComputedStyle(dock).position === "sticky";
-      if (stuck === dock.classList.contains("is-stuck")) return;
-      const before = dock.getBoundingClientRect().height;
-      dock.classList.toggle("is-stuck", stuck);
-      dock.style.marginBottom = stuck ? `${before - dock.getBoundingClientRect().height}px` : "";
-    };
-    const options = { rootMargin: `-${line}px 0px 0px 0px` };
-    new IntersectionObserver(([entry]) => {
-      above = entry ? !entry.isIntersecting && entry.boundingClientRect.top < line : false;
-      apply();
-    }, options).observe(mark);
-    new IntersectionObserver(([entry]) => {
-      inSection = entry?.isIntersecting ?? false;
-      apply();
-    }, options).observe(section);
-  }
-</script>
-
 <style>
-  .dock {
-    position: sticky;
-    top: calc(var(--header-height) + 12px);
-    z-index: 5;
-    margin-inline: calc(50% - 50vw);
-    padding-inline: calc(50vw - 50%);
+  .close {
+    padding-top: clamp(88px, 10vw, 120px);
+    overflow: hidden;
   }
 
-  .dock.is-stuck {
-    background: var(--paper);
-    box-shadow: 0 -12px 0 0 var(--paper);
+  .head {
+    display: grid;
+    justify-items: center;
+    text-align: center;
   }
 
-  .dock.is-stuck::after {
-    content: "";
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 24px;
-    background: linear-gradient(var(--paper), var(--paper-clear));
-    pointer-events: none;
+  .lead {
+    max-width: 40ch;
+    margin: 18px auto 32px;
+    font-size: 19px;
   }
 
-  .card {
-    max-width: var(--narrow);
-    margin-inline: auto;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 28px;
-    padding: 30px 32px;
-    border-radius: var(--radius-card);
-    background: var(--mist);
-    box-shadow: inset 0 0 0 1px var(--hairline);
-  }
-
-  .mark-line {
-    height: 1px;
-    margin-bottom: -1px;
-  }
-
-  .is-stuck .card {
-    padding-block: 14px;
-  }
-
-  .is-stuck .who :global(svg) {
-    width: 44px;
-    height: 44px;
-  }
-
-  .is-stuck .name {
-    font-size: 17px;
-  }
-
-  .is-stuck .price {
-    font-size: 34px;
-  }
-
-  .is-stuck .note {
-    display: none;
-  }
-
-  .is-stuck :global(.buttons) {
-    grid-auto-flow: column;
-  }
-
-  .who {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-  }
-
-  .name {
-    font-family: var(--font-display);
-    font-size: 22px;
-    font-weight: 650;
-    letter-spacing: -0.018em;
-    color: var(--ink);
-  }
-
-  .price {
-    font-family: var(--font-display);
-    font-size: 52px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.035em;
-    color: var(--ink);
-  }
-
-  .note {
-    margin-top: 8px;
-    font-size: 15px;
-    color: var(--muted);
-  }
-
-  .actions {
-    min-width: min(100%, 250px);
+  .license {
+    margin-top: 16px;
+    font-size: 14px;
   }
 
   .groups {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 44px 32px;
-    padding-top: 64px;
+    margin-top: clamp(64px, 8vw, 96px);
+    padding-top: 48px;
+    border-top: 1px solid var(--hairline);
   }
 
   .group {
@@ -214,7 +106,7 @@ const copy = t({
     gap: 16px;
   }
 
-  h3 {
+  h4 {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -223,6 +115,10 @@ const copy = t({
     font-weight: 650;
     letter-spacing: -0.015em;
     color: var(--ink);
+  }
+
+  h4 :global(.tile) {
+    background: rgb(252 242 230 / 0.16);
   }
 
   ul {
@@ -245,8 +141,13 @@ const copy = t({
     height: 18px;
     margin-top: 1px;
     border-radius: 50%;
-    background: var(--accent-fill);
-    color: #fff;
+    background: var(--cream);
+    color: var(--field);
+  }
+
+  .close :global(.line) {
+    margin-top: clamp(72px, 9vw, 110px);
+    height: clamp(90px, 11vw, 130px);
   }
 
   @media (max-width: 1000px) {
@@ -258,26 +159,6 @@ const copy = t({
   @media (max-width: 560px) {
     .groups {
       grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 720px) {
-    .dock {
-      position: static;
-    }
-
-    .card {
-      padding: 26px 22px;
-    }
-
-    .actions {
-      width: 100%;
-    }
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .card {
-      box-shadow: none;
     }
   }
 </style>

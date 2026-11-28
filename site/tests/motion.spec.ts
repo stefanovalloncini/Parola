@@ -2,9 +2,12 @@ import { expect, test } from "@playwright/test";
 
 test.use({ reducedMotion: "reduce" });
 
-test("reduced motion keeps the story readable and tabs still", async ({ page }) => {
+test("reduced motion shows the whole karaoke line at rest", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("[data-beat]").first()).toBeVisible();
-  const playing = await page.locator("[data-tabs][data-playing]").count();
-  expect(playing).toBe(0);
+  const card = page.locator("[data-karaoke]");
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const words = await card.locator("[data-s]").count();
+  await expect(card.locator(".is-spoken")).toHaveCount(words);
+  await expect(card.locator(".is-current")).toHaveCount(0);
 });

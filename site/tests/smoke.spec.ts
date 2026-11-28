@@ -58,20 +58,40 @@ test("the header keeps its blur in the production build", async ({ page }) => {
   expect(filter).not.toBe("none");
 });
 
-test("the header only turns dark over the dark band", async ({ page }) => {
+test("the header sits on the sage hero, turns paper on scroll and takes a band's color", async ({
+  page,
+}) => {
   await page.goto("/");
-  for (const y of [0, 900, 1500, 2200]) {
+  const header = page.locator("[data-header]");
+  const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  const background = () => header.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const field = await page
+    .locator("[data-hero]")
+    .evaluate((hero) => getComputedStyle(hero).backgroundColor);
+  expect(await background()).toBe(field);
+
+  for (const y of [300, 1500, 2600]) {
     await page.evaluate((top) => window.scrollTo(0, top), y);
-    await page.waitForTimeout(120);
-    await expect(page.locator("[data-header]")).not.toHaveAttribute("data-over-dark", "");
+    await page.waitForTimeout(150);
+    await expect(header).toHaveAttribute("data-scrolled", "");
+    await expect(header).not.toHaveAttribute("data-over-dark", "");
   }
-  await page
-    .locator('[data-theme="dark"]')
-    .first()
-    .evaluate((band) => {
-      window.scrollTo(0, band.getBoundingClientRect().top + window.scrollY + 200);
-    });
-  await expect(page.locator("[data-header]")).toHaveAttribute("data-over-dark", "");
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(channels(await background())).toEqual(channels(paper));
+
+  await page.locator("#privacy").evaluate((band) => {
+    window.scrollTo(0, band.getBoundingClientRect().top + window.scrollY + 200);
+  });
+  await expect(header).toHaveAttribute("data-over-dark", "");
+  const forest = await page
+    .locator("#privacy")
+    .evaluate((band) => getComputedStyle(band).backgroundColor);
+  await expect
+    .poll(async () => {
+      const [a, b] = [channels(await background()), channels(forest)];
+      return Math.max(...a.map((value, i) => Math.abs(value - (b[i] ?? 0))));
+    })
+    .toBeLessThan(12);
 });
 
 test("the page loads nothing from other servers", async ({ page, baseURL }) => {

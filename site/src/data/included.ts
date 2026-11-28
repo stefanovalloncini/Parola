@@ -1,9 +1,8 @@
-import type { GlyphName, Hue } from "./icons";
+import type { GlyphName } from "./icons";
 
 export interface IncludedGroup {
   title: string;
   glyph: GlyphName;
-  hue: Hue;
   items: string[];
 }
 
@@ -11,7 +10,6 @@ const english: IncludedGroup[] = [
   {
     title: "Transcription",
     glyph: "waveform",
-    hue: "sage",
     items: [
       "Audio and video files, one at a time or a whole folder",
       "Links from YouTube, Vimeo, SoundCloud and more",
@@ -23,7 +21,6 @@ const english: IncludedGroup[] = [
   {
     title: "Recording",
     glyph: "record",
-    hue: "rose",
     items: [
       "The microphone or anything your Mac plays",
       "A recording prompt when a call starts, in meeting apps and browsers",
@@ -34,7 +31,6 @@ const english: IncludedGroup[] = [
   {
     title: "Dictation",
     glyph: "microphone",
-    hue: "slate",
     items: [
       "Dictation into any app, on a key you choose",
       "Styles for messages, email, notes and code",
@@ -44,7 +40,6 @@ const english: IncludedGroup[] = [
   {
     title: "Export",
     glyph: "export",
-    hue: "clay",
     items: [
       "Thirteen formats with a live preview",
       "Captions burned into a copy of the video",
@@ -54,7 +49,6 @@ const english: IncludedGroup[] = [
   {
     title: "AI",
     glyph: "sparkle",
-    hue: "plum",
     items: [
       "Summaries, chapters and chat",
       "Nineteen prompts, plus your own",
@@ -64,7 +58,6 @@ const english: IncludedGroup[] = [
   {
     title: "Automation",
     glyph: "terminal-window",
-    hue: "graphite",
     items: [
       "Shortcuts actions and a parola:// URL scheme",
       "The parola command-line tool",
@@ -74,7 +67,6 @@ const english: IncludedGroup[] = [
   {
     title: "Library",
     glyph: "books",
-    hue: "teal",
     items: [
       "Search across every transcript",
       "Edit any line, and fix a name everywhere with find and replace",
@@ -85,7 +77,6 @@ const english: IncludedGroup[] = [
   {
     title: "Read Aloud",
     glyph: "speaker-high",
-    hue: "amber",
     items: [
       "Listen to a transcript, its summary or its translation",
       "The voices built into macOS, plus Supertonic and Pocket voices to download",
@@ -100,7 +91,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Trascrizione",
     glyph: "waveform",
-    hue: "sage",
     items: [
       "File audio e video, uno alla volta o un’intera cartella",
       "Link da YouTube, Vimeo, SoundCloud e altri siti",
@@ -112,7 +102,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Registrazione",
     glyph: "record",
-    hue: "rose",
     items: [
       "Il microfono o qualsiasi audio riprodotto dal Mac",
       "Un invito a registrare quando inizia una chiamata, nelle app per riunioni e nel browser",
@@ -123,7 +112,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Dettatura",
     glyph: "microphone",
-    hue: "slate",
     items: [
       "Dettatura in qualsiasi app, con il tasto che scegli",
       "Stili per messaggi, email, note e codice",
@@ -133,7 +121,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Esportazione",
     glyph: "export",
-    hue: "clay",
     items: [
       "Tredici formati con anteprima",
       "Sottotitoli impressi in una copia del video",
@@ -143,7 +130,6 @@ const italian: IncludedGroup[] = [
   {
     title: "AI",
     glyph: "sparkle",
-    hue: "plum",
     items: [
       "Riassunti, capitoli e chat",
       "Diciannove prompt, più i tuoi",
@@ -153,7 +139,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Automazione",
     glyph: "terminal-window",
-    hue: "graphite",
     items: [
       "Azioni per Comandi Rapidi e lo schema URL parola://",
       "Lo strumento a riga di comando parola",
@@ -163,7 +148,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Libreria",
     glyph: "books",
-    hue: "teal",
     items: [
       "Ricerca in tutte le trascrizioni",
       "Modifica qualsiasi riga e correggi un nome ovunque con Trova e sostituisci",
@@ -174,7 +158,6 @@ const italian: IncludedGroup[] = [
   {
     title: "Lettura ad alta voce",
     glyph: "speaker-high",
-    hue: "amber",
     items: [
       "Ascolta una trascrizione, il suo riassunto o la sua traduzione",
       "Le voci integrate in macOS, più le voci Supertonic e Pocket da scaricare",

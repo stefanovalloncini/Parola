@@ -1,7 +1,7 @@
 ---
 import { links } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
-import BrandIcon from "./BrandIcon.astro";
+import NibWave from "./NibWave.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -11,10 +11,10 @@ const switchTo = switchPath(other, path);
 const year = new Date().getFullYear();
 ---
 
-<footer class="site-footer">
+<footer class="site-footer" data-theme="dark" data-band="field">
   <div class="container footer-top">
     <div class="maker">
-      <BrandIcon size={40} />
+      <NibWave kind="mark" class="mark" />
       <p>
         {t({ en: "Made by Stefano Valloncini.", it: "Creato da Stefano Valloncini." })}
         <br />
@@ -51,10 +51,15 @@ const year = new Date().getFullYear();
 
 <style>
   .site-footer {
-    background: var(--mist);
-    border-top: 0.5px solid var(--hairline);
+    border-top: 1px solid var(--hairline);
     padding-block: 44px 36px;
     font-size: 15px;
+  }
+
+  .maker :global(.mark) {
+    height: 36px;
+    width: auto;
+    color: var(--cream);
   }
 
   .footer-top {

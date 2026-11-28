@@ -14,12 +14,13 @@ the build and the Playwright tests.
 
 ## Assets
 
-- `src/assets/shots/` holds captures of the real app, 1180 × 760 pt at 2x. `src/assets/shots/it/`
-  has the same set with the app running in Italian. The build cuts the tab shots into
-  `src/assets/crops/` (ignored by git) using the rectangles in `src/data/crops.ts`: a wide one and a
-  phone close-up for each, in points.
+- `src/assets/shots/` holds captures of the real app, 1180 × 760 pt at 2x, named
+  `<view>-light.png` and `<view>-dark.png`. `src/assets/shots/it/` has the ones taken with the app
+  running in Italian; the Italian page falls back to the English capture when there is none.
 - The karaoke card reads the app's own demo clip from
   `ParolaApp/ParolaApp/Resources/Introduction/`, so a new recording there shows up here too.
+- The waveform and nib in the header, the hero and the close are drawn from `src/data/horizon.ts`,
+  the icon's geometry on its full-bleed 1024 grid.
 - `pnpm brand` redraws `public/favicon.svg` and `public/apple-touch-icon.png` from the icon's bar
   geometry in `src/data/brand.ts`.
 - The icons are Phosphor glyphs (MIT) and brand marks from Simple Icons (CC0) and Lobe Icons (MIT);

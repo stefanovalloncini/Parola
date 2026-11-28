@@ -28,20 +28,21 @@ async function sourcesOf(picture: Locator): Promise<Sources> {
 const themed = "picture:has(source[media*='prefers-color-scheme: dark'])";
 
 async function visibleThemed(page: Page): Promise<Locator[]> {
-  const hero = page.locator(`.scene-window ${themed}`);
-  const drop = page.locator(`.drop [data-panel]:not([hidden]) ${themed}`);
-  await drop.scrollIntoViewIfNeeded();
+  const hero = page.locator(`[data-hero] ${themed}`);
+  const library = page.locator(`#library ${themed}`);
+  await library.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  return [hero, drop];
+  return [hero, library];
 }
 
 test.describe("dark scheme", () => {
   test.use({ colorScheme: "dark" });
 
-  test("every shot outside the band has a dark twin", async ({ page }) => {
-    await page.goto("/");
-    const count = await page.locator(themed).count();
-    expect(count).toBe(8);
+  test("every capture with a dark twin offers it", async ({ page }) => {
+    for (const path of ["/", "/it/"]) {
+      await page.goto(path);
+      expect(await page.locator(themed).count(), path).toBe(3);
+    }
   });
 
   test("the visible shots are the dark captures", async ({ page }) => {
@@ -64,15 +65,11 @@ test.describe("dark scheme", () => {
       await expect
         .poll(() => picture.evaluate((element) => element.querySelector("img")?.complete ?? false))
         .toBe(true);
-      const { dark, light } = await sourcesOf(picture);
+      const { dark, light, current } = await sourcesOf(picture);
+      expect(dark).toContain(current);
       light.filter((url) => !dark.includes(url)).forEach((url) => lightOnly.add(url));
     }
     expect(requested.filter((url) => lightOnly.has(url))).toEqual([]);
-
-    for (const picture of await page.locator(`.ai ${themed}`).all()) {
-      const { dark, current } = await sourcesOf(picture);
-      expect(dark).toContain(current);
-    }
   });
 
   test("the hero LCP image is not double-fetched", async ({ page }) => {
@@ -80,39 +77,25 @@ test.describe("dark scheme", () => {
     page.on("request", (request) => requested.push(request.url()));
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const hero = page.locator(`.scene-window ${themed}`);
+    const hero = page.locator(`[data-hero] ${themed}`);
     const { dark, light } = await sourcesOf(hero);
     const lightOnly = light.filter((url) => !dark.includes(url));
     expect(requested.filter((url) => lightOnly.includes(url))).toEqual([]);
     expect(requested.some((url) => dark.includes(url))).toBe(true);
   });
 
-  test("phones get the dark narrow crop", async ({ page }) => {
+  test("phones get a smaller hero capture than desktops", async ({ page }) => {
+    const widthOf = async () => {
+      await page.goto("/");
+      const hero = page.locator(`[data-hero] ${themed} img`);
+      await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
+      return hero.evaluate((img: HTMLImageElement) => img.naturalWidth);
+    };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const desktop = await widthOf();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    const drop = page.locator(`.drop [data-panel]:not([hidden]) ${themed}`);
-    await drop.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
-    const narrow = await drop.evaluate((element) => {
-      const source = [...element.querySelectorAll("source")].find(
-        (s) => s.media.includes("prefers-color-scheme: dark") && s.media.includes("max-width"),
-      );
-      return (source?.srcset ?? "")
-        .split(",")
-        .map((part) => new URL(part.trim().split(" ")[0] ?? "", location.href).href);
-    });
-    const { current } = await sourcesOf(drop);
-    expect(narrow).toContain(current);
-  });
-
-  test("the Italian page uses the Italian captures", async ({ page }) => {
-    await page.goto("/");
-    const english = await sourcesOf(page.locator(`.drop [data-panel] ${themed}`).first());
-    expect(english.dark.length).toBeGreaterThan(0);
-    await page.goto("/it/");
-    const italian = await sourcesOf(page.locator(`.drop [data-panel] ${themed}`).first());
-    expect(italian.dark.length).toBeGreaterThan(0);
-    expect(italian.dark.filter((url) => english.dark.includes(url))).toEqual([]);
+    const phone = await widthOf();
+    expect(phone).toBeLessThan(desktop);
   });
 });
 
@@ -129,7 +112,7 @@ test.describe("light scheme", () => {
 
   test("the shots follow a switch to dark without a reload", async ({ page }) => {
     await page.goto("/");
-    const hero = page.locator(`.scene-window ${themed}`);
+    const hero = page.locator(`[data-hero] ${themed}`);
     expect((await sourcesOf(hero)).light).toContain((await sourcesOf(hero)).current);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect
@@ -138,5 +121,35 @@ test.describe("light scheme", () => {
         return dark.includes(current);
       })
       .toBe(true);
+  });
+
+  test("the Italian page uses the Italian captures where they exist", async ({ page }) => {
+    const lightOf = async (path: string, selector: string) => {
+      await page.goto(path);
+      return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
+    };
+    for (const selector of ["[data-hero]", "#library"]) {
+      const english = await lightOf("/", selector);
+      const italian = await lightOf("/it/", selector);
+      expect(
+        italian.filter((url) => english.includes(url)),
+        selector,
+      ).toEqual([]);
+    }
+    expect(await lightOf("/it/", "#export")).toEqual(await lightOf("/", "#export"));
+  });
+
+  test("every capture carries a description", async ({ page }) => {
+    for (const path of ["/", "/it/"]) {
+      await page.goto(path);
+      const alts = await page
+        .locator("[data-hero] picture img, article.row picture img")
+        .evaluateAll((images) => images.map((img) => img.getAttribute("alt") ?? ""));
+      expect(alts.length, path).toBe(4);
+      expect(
+        alts.filter((alt) => alt.length < 20),
+        path,
+      ).toEqual([]);
+    }
   });
 });
