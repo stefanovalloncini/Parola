@@ -6,110 +6,163 @@ public enum ConversationTranscription {
     /// The share of the progress the tracks' transcriptions take; the mixdown takes the rest.
     static let transcribingShare = 0.95
 
+    /// One track's run: the file, the options, and where its progress, stages and decoded copy go.
+    struct TrackCall: Sendable {
+        let source: FileAudioSource
+        let options: TranscriptionOptions
+        let progress: @Sendable (Double) -> Void
+        let stage: @Sendable (TranscribeStage) -> Void
+        let keepsReadCopy: @Sendable (URL) -> Void
+    }
+
+    typealias TrackTranscriber = @Sendable (TrackCall) async throws -> Transcript
+
     /// Transcribes each track on its own, with the options' model and language and no speaker detection, then merges
     /// them by start time, every line under its track's speaker, leaving out a voice that only leaked into another
     /// microphone. The tracks are taken to start at the same moment. With `mixdown`, an .m4a path, the tracks mixed
     /// into one file are written there; its folder is made if missing, and a cancel or a failure leaves neither behind.
-    /// A track that fails ends the run with a ``ConversationTrackFailure`` naming it.
+    /// A track whose file can't be read ends the run with a ``ConversationTrackFailure`` naming it.
     public static func run(
         tracks: [ConversationTrack],
         options: TranscriptionOptions,
         session: TranscriptionSession,
         mixdown: URL?,
         downloadProgress: (@Sendable (Double) -> Void)? = nil,
-        progress: (@Sendable (Double) -> Void)? = nil
+        progress: (@Sendable (Double) -> Void)? = nil,
+        stage: (@Sendable (TranscribeStage) -> Void)? = nil
+    ) async throws -> Transcript {
+        try await run(
+            tracks: tracks, options: options, session: session, mixdown: mixdown, downloadProgress: downloadProgress,
+            progress: progress, stage: stage, afterMixChunk: nil
+        )
+    }
+
+    static func run(
+        tracks: [ConversationTrack],
+        options: TranscriptionOptions,
+        session: TranscriptionSession,
+        mixdown: URL?,
+        downloadProgress: (@Sendable (Double) -> Void)? = nil,
+        progress: (@Sendable (Double) -> Void)? = nil,
+        stage: (@Sendable (TranscribeStage) -> Void)? = nil,
+        afterMixChunk: (@Sendable () throws -> Void)?
+    ) async throws -> Transcript {
+        try await run(
+            tracks: tracks, options: options, mixdown: mixdown, progress: progress, stage: stage, afterMixChunk: afterMixChunk
+        ) { call in
+            try await session.transcribe(
+                source: call.source, options: call.options, downloadProgress: downloadProgress,
+                progressHandler: call.progress, stageHandler: call.stage, keepsReadCopy: call.keepsReadCopy
+            )
+        }
+    }
+
+    static func run(
+        tracks: [ConversationTrack],
+        options: TranscriptionOptions,
+        mixdown: URL?,
+        progress: (@Sendable (Double) -> Void)?,
+        stage: (@Sendable (TranscribeStage) -> Void)?,
+        afterMixChunk: (@Sendable () throws -> Void)? = nil,
+        transcribe: TrackTranscriber
     ) async throws -> Transcript {
         if let problem = ConversationTracks.problem(in: tracks) { throw problem }
         var options = options
         options.diarize = false
         options.expectedSpeakers = nil
         options.speakerSides = nil
-        var parts: [ConversationMerge.Part] = []
-        for (index, track) in tracks.enumerated() {
-            try Task.checkCancellation()
-            let duration = await AsyncTimeout.run(FileReadDeadline.header) { await FileAudioSource(url: track.url).estimatedDuration() } ?? nil
-            let step = TrackProgress(index: index, count: tracks.count, duration: duration, report: progress)
-            do {
-                let transcript = try await session.transcribe(
-                    source: FileAudioSource(url: track.url),
-                    options: options,
-                    downloadProgress: downloadProgress,
-                    progressHandler: { step.reached($0) },
-                    stageHandler: { step.entered($0) }
+        let copies = OSAllocatedUnfairLock(initialState: [URL?](repeating: nil, count: tracks.count))
+        defer { discard(copies.withLock { $0 }) }
+        let folder = try await offPool { try prepare(tracks, mixdown: mixdown) }
+        do {
+            var parts: [ConversationMerge.Part] = []
+            for (index, track) in tracks.enumerated() {
+                try Task.checkCancellation()
+                let duration = await AsyncTimeout.run(FileReadDeadline.header) { await FileAudioSource(url: track.url).estimatedDuration() } ?? nil
+                let step = TrackProgress(index: index, count: tracks.count, duration: duration, report: progress)
+                stage?(.transcribing)
+                let call = TrackCall(
+                    source: FileAudioSource(url: track.url), options: options, progress: { step.reached($0) },
+                    stage: { step.entered($0) }, keepsReadCopy: { copy in copies.withLock { $0[index] = copy } }
                 )
-                parts.append(ConversationMerge.Part(speaker: track.speaker, transcript: transcript))
-            } catch {
-                if isCancellation(error) { throw error }
-                throw ConversationTrackFailure(track: track, underlying: error)
+                do {
+                    parts.append(ConversationMerge.Part(speaker: track.speaker, transcript: try await transcribe(call)))
+                } catch {
+                    guard isAboutTheFile(error) else { throw error }
+                    throw ConversationTrackFailure(track: track, underlying: error)
+                }
             }
+            progress?(transcribingShare)
+            stage?(.mixingTracks)
+            let read = zip(tracks, copies.withLock { $0 }).map { track, copy in ConversationTrack(url: copy ?? track.url, speaker: track.speaker) }
+            let levels = try await mixed(read, into: mixdown, progress: progress, afterChunk: afterMixChunk)
+            progress?(1)
+            return ConversationMerge.merge(parts, levels: levels)
+        } catch {
+            if let folder { try? FileManager.default.removeItem(at: folder) }
+            throw error
         }
-        progress?(transcribingShare)
-        let levels = try await mixed(tracks, into: mixdown)
-        progress?(1)
-        return ConversationMerge.merge(parts, levels: levels)
     }
 
-    /// Off the Swift pool, as the reads and the encode block their thread for as long as they take; a cancel stops them
-    /// at the next chunk.
-    private static func mixed(_ tracks: [ConversationTrack], into destination: URL?) async throws -> TrackLevels {
-        let copies = try await openableCopies(of: tracks)
-        defer { discard(copies) }
-        let readable = zip(tracks, copies).map { track, copy in ConversationTrack(url: copy ?? track.url, speaker: track.speaker) }
+    /// Errors that are about a track's file; a model, download or engine failure is no track's fault.
+    static func isAboutTheFile(_ error: any Error) -> Bool {
+        if let parola = error as? ParolaError {
+            switch parola {
+            case .fileMissing, .unreadableFile, .fileReadTimedOut, .audioLoadFailed, .unsupportedAudioFormat: return true
+            default: return false
+            }
+        }
+        let domain = (error as NSError).domain
+        return domain == NSCocoaErrorDomain || domain == NSOSStatusErrorDomain || domain == "com.apple.coreaudio.avfaudio"
+    }
+
+    /// Checks the tracks and the encoder before any transcription; returns the mixdown's folder when this made it.
+    private static func prepare(_ tracks: [ConversationTrack], mixdown: URL?) throws -> URL? {
+        let folder = mixdown?.deletingLastPathComponent()
+        let madeFolder = folder.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false
+        if let folder, madeFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        do {
+            try ConversationMixdown.check(tracks, destination: mixdown, opensAsIs: opensAsIs)
+        } catch {
+            if let folder, madeFolder { try? FileManager.default.removeItem(at: folder) }
+            throw error
+        }
+        return madeFolder ? folder : nil
+    }
+
+    /// A container only ffmpeg reads is checked when the session converts it, and mixed from that copy.
+    private static func opensAsIs(_ url: URL) -> Bool {
+        #if os(macOS)
+        !MediaConversion.needsConversion(url)
+        #else
+        true
+        #endif
+    }
+
+    /// Off the Swift pool, as the reads and the encode block their thread; a cancel stops them at the next chunk.
+    private static func mixed(
+        _ tracks: [ConversationTrack],
+        into destination: URL?,
+        progress: (@Sendable (Double) -> Void)?,
+        afterChunk: (@Sendable () throws -> Void)?
+    ) async throws -> TrackLevels {
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                DispatchQueue.global(qos: .userInitiated).async {
-                    continuation.resume(with: Result {
-                        try mixing(readable, into: destination) { cancelled.withLock { $0 } }
-                    })
-                }
+            try await offPool {
+                try ConversationMixdown.mix(
+                    tracks, into: destination, isCancelled: { cancelled.withLock { $0 } },
+                    progress: { progress?(transcribingShare + (1 - transcribingShare) * $0) }, afterChunk: afterChunk
+                )
             }
         } onCancel: {
             cancelled.withLock { $0 = true }
         }
     }
 
-    /// A folder the mixdown needs is made here, and goes again with the file when the mix does not finish.
-    private static func mixing(_ tracks: [ConversationTrack], into destination: URL?, isCancelled: () -> Bool) throws -> TrackLevels {
-        if isCancelled() { throw CancellationError() }
-        let folder = destination?.deletingLastPathComponent()
-        let madeFolder = folder.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false
-        if let folder, madeFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        do {
-            return try ConversationMixdown.mix(tracks, into: destination, isCancelled: isCancelled)
-        } catch {
-            if let folder, madeFolder { try? FileManager.default.removeItem(at: folder) }
-            throw error
+    private static func offPool<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(with: Result { try work() }) }
         }
-    }
-
-    /// A copy AVFoundation opens of each track only ffmpeg reads, as the engines get one; nil for the rest.
-    private static func openableCopies(of tracks: [ConversationTrack]) async throws -> [URL?] {
-        var copies: [URL?] = []
-        #if os(macOS)
-        do {
-            for track in tracks {
-                guard MediaConversion.needsConversion(track.url) else {
-                    copies.append(nil)
-                    continue
-                }
-                do {
-                    copies.append(try await MediaConversion.openableCopy(
-                        of: track.url, ffmpeg: MediaConversion.ffmpegPath(), clock: SuspendingClock()
-                    ))
-                } catch {
-                    if isCancellation(error) { throw error }
-                    throw ConversationTrackFailure(track: track, underlying: error)
-                }
-            }
-        } catch {
-            discard(copies)
-            throw error
-        }
-        #else
-        copies = tracks.map { _ in nil }
-        #endif
-        return copies
     }
 
     private static func discard(_ copies: [URL?]) {
@@ -119,8 +172,7 @@ public enum ConversationTranscription {
     }
 }
 
-/// One track's part of a conversation's progress: its decode, as a share of all the tracks. A check after the decode
-/// reports its own seconds from zero, which would send the bar back, so it adds nothing.
+/// One track's part of a conversation's progress; a check after the decode restarts its seconds from zero, so it adds nothing.
 private struct TrackProgress: Sendable {
     let index: Int
     let count: Int

@@ -866,6 +866,7 @@ final class ParolaAutomationServer {
         case .checkingSignOffs: return "checkingSignOffs"
         case .checkingLanguages: return "checkingLanguages"
         case .detectingSpeakers: return "detectingSpeakers"
+        case .mixingTracks: return "mixingTracks"
         }
     }
 }

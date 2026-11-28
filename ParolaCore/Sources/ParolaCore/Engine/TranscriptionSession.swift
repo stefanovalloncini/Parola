@@ -118,6 +118,25 @@ public actor TranscriptionSession {
         preparingHandler: (@Sendable (Double) -> Void)? = nil,
         workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil
     ) async throws -> Transcript {
+        try await transcribe(
+            source: source, options: options, downloadProgress: downloadProgress, partialHandler: partialHandler,
+            progressHandler: progressHandler, stageHandler: stageHandler, preparingHandler: preparingHandler,
+            workProfileHandler: workProfileHandler, keepsReadCopy: nil
+        )
+    }
+
+    /// `keepsReadCopy` is handed the converted or decoded copy the engine read, when it read one, and the copy is then the caller's to discard.
+    func transcribe(
+        source: any AudioSource,
+        options: TranscriptionOptions,
+        downloadProgress: (@Sendable (Double) -> Void)? = nil,
+        partialHandler: (@Sendable (String) -> Void)? = nil,
+        progressHandler: (@Sendable (Double) -> Void)? = nil,
+        stageHandler: (@Sendable (TranscribeStage) -> Void)? = nil,
+        preparingHandler: (@Sendable (Double) -> Void)? = nil,
+        workProfileHandler: (@Sendable (VoicedProfile) -> Void)? = nil,
+        keepsReadCopy: (@Sendable (URL) -> Void)?
+    ) async throws -> Transcript {
         // Whole runs are serialized: interleaved calls would swap each other's transcriber out via
         // ensureTranscriber's unload and cross-wire the partial/progress callbacks. The exception
         // is a run abandoned after a cancel — its engine may still emit, so callers stamp their
@@ -185,7 +204,8 @@ public actor TranscriptionSession {
         let prepared = try await source.prepare()
         try Task.checkCancellation()
         let converted = try await openableCopy(of: prepared)
-        defer { if let converted { Self.discardConverted(converted) } }
+        var handedOver: URL?
+        defer { if let converted, converted != handedOver { Self.discardConverted(converted) } }
         let audioURL = converted ?? prepared
         // The file is proved openable here, off the actor and on a deadline, rather than inside an
         // engine that would park in the same uninterruptible open() with the transcribe slot held.
@@ -249,7 +269,7 @@ public actor TranscriptionSession {
             }
             decodedFile = copy
         }
-        defer { if let decodedFile { Self.discardConverted(decodedFile) } }
+        defer { if let decodedFile, decodedFile != handedOver { Self.discardConverted(decodedFile) } }
         let readURL = decodedFile ?? audioURL
         // An engine can answer a cancel with the chunks that finished, as if the run were complete.
         try Task.checkCancellation()
@@ -293,6 +313,10 @@ public actor TranscriptionSession {
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
         if readURL != prepared { transcript.sourceURL = prepared }
+        if let keepsReadCopy, readURL != prepared {
+            handedOver = readURL
+            keepsReadCopy(readURL)
+        }
         ParolaLog.info(
             .models, "transcribe finished",
             [

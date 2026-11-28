@@ -233,7 +233,7 @@ public actor BatchQueue {
         continuation.finish()
     }
 
-    /// The job's tracks one after another, its mixdown written where the job's input says.
+    /// The job's tracks one after another, its mixdown written where the job's input says; in flight only inside each track's run.
     private func transcribeConversation(
         _ tracks: [ConversationTrack],
         jobID: UUID,
@@ -242,20 +242,34 @@ public actor BatchQueue {
         continuation: AsyncStream<BatchEvent>.Continuation
     ) async throws -> Transcript {
         let lastPercent = OSAllocatedUnfairLock(initialState: -1)
+        let session = session
+        return try await ConversationTranscription.run(
+            tracks: tracks, options: input.options, mixdown: input.source,
+            progress: { fraction in
+                let fraction = min(1, max(0, fraction))
+                let percent = Int(fraction * 100)
+                let advanced = lastPercent.withLock { last in
+                    guard percent > last else { return false }
+                    last = percent
+                    return true
+                }
+                if advanced { continuation.yield(.progress(jobID: jobID, fraction: fraction)) }
+            },
+            stage: { continuation.yield(.stage(jobID: jobID, stage: $0)) }
+        ) { call in
+            try await self.inFlight {
+                try await session.transcribe(
+                    source: call.source, options: call.options, downloadProgress: downloadProgress,
+                    progressHandler: call.progress, stageHandler: call.stage, keepsReadCopy: call.keepsReadCopy
+                )
+            }
+        }
+    }
+
+    private func inFlight(_ run: @Sendable () async throws -> Transcript) async throws -> Transcript {
         jobInFlight = true
         defer { jobInFlight = false }
-        return try await ConversationTranscription.run(
-            tracks: tracks, options: input.options, session: session, mixdown: input.source, downloadProgress: downloadProgress
-        ) { fraction in
-            let fraction = min(1, max(0, fraction))
-            let percent = Int(fraction * 100)
-            let advanced = lastPercent.withLock { last in
-                guard percent > last else { return false }
-                last = percent
-                return true
-            }
-            if advanced { continuation.yield(.progress(jobID: jobID, fraction: fraction)) }
-        }
+        return try await run()
     }
 
     /// Throttled to whole percents, and from zero again for each check; a file whose duration we can't read gets

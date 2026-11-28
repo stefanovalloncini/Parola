@@ -11,6 +11,7 @@ public enum TranscribeStage: Sendable {
     case checkingSignOffs
     case checkingLanguages
     case detectingSpeakers
+    case mixingTracks
 }
 
 /// Observation hooks for a transcribe run. Engines call whichever hooks they can honor;

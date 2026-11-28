@@ -4,31 +4,54 @@ import Foundation
 
 /// A conversation's tracks played together as one file, and how loud each one is where.
 enum ConversationMixdown {
-    /// The rate the mix is written at: the highest among the tracks, up to what AAC takes.
-    static let highestRate: Double = 48_000
     static let bitRate = 128_000
 
-    /// Reads every track as one channel, silent past its end so all of them last as long as the longest, and returns their
-    /// levels on the same windows. With `destination`, an .m4a path, it also writes their sum there, softly limited so
-    /// crosstalk never clips; a cancel or a failure leaves nothing there. A video track gives its sound only.
-    static func mix(_ tracks: [ConversationTrack], into destination: URL?, isCancelled: () -> Bool) throws -> TrackLevels {
+    /// 48 kHz when a track has more than 44.1 kHz, else 44.1 kHz: Apple's AAC encoder refuses 128 kbps below 44.1 kHz.
+    static func rate(for trackRates: [Double]) -> Double {
+        (trackRates.max() ?? 0) > 44_100 ? 48_000 : 44_100
+    }
+
+    /// Opens the tracks AVFoundation reads as they are and the encoder, so what the mix can't take fails before any transcription.
+    static func check(_ tracks: [ConversationTrack], destination: URL?, opensAsIs: (URL) -> Bool) throws {
+        let rates = try tracks.filter { opensAsIs($0.url) }.map { try open($0).processingFormat.sampleRate }
+        guard let destination else { return }
+        _ = try MixdownWriter(destination: destination, rate: rate(for: rates))
+        try? FileManager.default.removeItem(at: destination)
+    }
+
+    /// The tracks' levels on shared windows, each silent past its end; with `destination` their sum goes there, or nothing does.
+    static func mix(
+        _ tracks: [ConversationTrack],
+        into destination: URL?,
+        isCancelled: () -> Bool,
+        progress: ((Double) -> Void)? = nil,
+        afterChunk: (() throws -> Void)? = nil
+    ) throws -> TrackLevels {
         do {
-            return try mixing(tracks, into: destination, isCancelled: isCancelled)
+            return try mixing(tracks, into: destination, isCancelled: isCancelled, progress: progress, afterChunk: afterChunk)
         } catch {
             if let destination { try? FileManager.default.removeItem(at: destination) }
             throw error
         }
     }
 
-    private static func mixing(_ tracks: [ConversationTrack], into destination: URL?, isCancelled: () -> Bool) throws -> TrackLevels {
-        let files = try tracks.map { track in
-            do {
-                return try AVAudioFile(forReading: track.url)
-            } catch {
-                throw ConversationTrackFailure(track: track, underlying: error)
-            }
+    private static func open(_ track: ConversationTrack) throws -> AVAudioFile {
+        do {
+            return try AVAudioFile(forReading: track.url)
+        } catch {
+            throw ConversationTrackFailure(track: track, underlying: error)
         }
-        let rate = min(highestRate, files.map(\.processingFormat.sampleRate).max() ?? highestRate)
+    }
+
+    private static func mixing(
+        _ tracks: [ConversationTrack],
+        into destination: URL?,
+        isCancelled: () -> Bool,
+        progress: ((Double) -> Void)?,
+        afterChunk: (() throws -> Void)?
+    ) throws -> TrackLevels {
+        let files = try tracks.map(open)
+        let rate = rate(for: files.map(\.processingFormat.sampleRate))
         let lengths = files.map { Int((Double($0.length) * rate / $0.processingFormat.sampleRate).rounded(.up)) }
         let frames = lengths.max() ?? 0
         var readers = try zip(files, lengths).map { file, length in
@@ -59,11 +82,13 @@ enum ConversationMixdown {
             }
             try writer?.write(sum(chunks, count: count))
             done += count
+            progress?(Double(done) / Double(frames))
+            try afterChunk?()
         }
         return levels.levels
     }
 
-    /// The tracks added up, then shaped by the take's limiter wherever the sum would clip.
+    /// The tracks added up and scaled by one over the root of their number, then limited wherever the sum would still clip.
     static func sum(_ chunks: [[Float]], count: Int) -> [Float] {
         var mixed = [Float](repeating: 0, count: count)
         mixed.withUnsafeMutableBufferPointer { out in
@@ -71,6 +96,8 @@ enum ConversationMixdown {
             for chunk in chunks where chunk.count >= count {
                 vDSP_vadd(base, 1, chunk, 1, base, 1, vDSP_Length(count))
             }
+            var scale = 1 / Float(max(1, chunks.count)).squareRoot()
+            vDSP_vsmul(base, 1, &scale, base, 1, vDSP_Length(count))
         }
         var peak: Float = 0
         vDSP_maxmgv(mixed, 1, &peak, vDSP_Length(count))

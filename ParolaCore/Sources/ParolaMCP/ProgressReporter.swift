@@ -116,6 +116,8 @@ struct TranscribeProgressMap: Sendable {
             ProgressSample(percent: checkFloor, message: Self.checkingMessage)
         case .detectingSpeakers:
             ProgressSample(percent: Self.ceiling, message: "Detecting speakers")
+        case .mixingTracks:
+            ProgressSample(percent: Self.ceiling, message: "Mixing the tracks")
         }
     }
 

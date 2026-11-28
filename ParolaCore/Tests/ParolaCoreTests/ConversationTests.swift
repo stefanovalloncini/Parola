@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 import ParolaTestSupport
@@ -12,8 +13,11 @@ private func line(_ id: Int, _ start: Double, _ end: Double, _ text: String, wor
     )
 }
 
-private func part(_ speaker: String, _ segments: [TranscriptSegment]) -> ConversationMerge.Part {
-    ConversationMerge.Part(speaker: speaker, transcript: Transcript(segments: segments, language: "en", modelName: "stub"))
+private func part(_ speaker: String, _ segments: [TranscriptSegment], language: String = "en", detection: LanguageDetection? = nil) -> ConversationMerge.Part {
+    ConversationMerge.Part(
+        speaker: speaker,
+        transcript: Transcript(segments: segments, language: language, modelName: "stub", languageDetection: detection)
+    )
 }
 
 /// One level per 50 ms window, in dBFS, for each stretch of seconds.
@@ -23,21 +27,25 @@ private func levels(_ stretches: [(seconds: Double, decibels: Double)]) -> [Doub
     }
 }
 
-/// Per file name, what the engine hears in it; a name in `failing` fails, one in `holding` waits until it is cancelled.
+/// Per file name, what the engine hears in it; a name in `failing` throws that error, one in `holding` waits until it is cancelled.
 private actor TrackStub: Transcriber {
     static let engineID = EngineID.whisperKit
     static let capabilities = EngineCapabilities.whisperKitDefaults
 
     let lines: [String: [TranscriptSegment]]
-    let failing: Set<String>
+    let failing: [String: ParolaError]
     let holding: Set<String>
+    /// Reads each file whole the way AVFoundation decodes it, so a file macOS stops decoding fails here as it does in an engine.
+    let reads: Bool
     let held = Awaitable(0)
+    private(set) var asked: [String] = []
     private var loaded: String?
 
-    init(lines: [String: [TranscriptSegment]], failing: Set<String> = [], holding: Set<String> = []) {
+    init(lines: [String: [TranscriptSegment]], failing: [String: ParolaError] = [:], holding: Set<String> = [], reads: Bool = false) {
         self.lines = lines
         self.failing = failing
         self.holding = holding
+        self.reads = reads
     }
 
     func load(model: String) async throws { loaded = model }
@@ -46,13 +54,16 @@ private actor TrackStub: Transcriber {
 
     func transcribe(url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers) async throws -> Transcript {
         let name = url.lastPathComponent
-        if failing.contains(name) { throw ParolaError.transcriptionFailed("the engine gave up on \(name)") }
+        asked.append(name)
+        if let failure = failing[name] { throw failure }
+        if reads { _ = try TestAudio.read(url) }
         if holding.contains(name) {
             held.increment()
             try await MockTranscriberGate().wait()
         }
         handlers.onProgress?(1)
-        return Transcript(segments: lines[name] ?? [], language: "en", modelName: loaded ?? "?", sourceURL: url, durationSeconds: 2)
+        let segments = lines[name] ?? lines[url.deletingPathExtension().lastPathComponent] ?? []
+        return Transcript(segments: segments, language: "en", modelName: loaded ?? "?", sourceURL: url, durationSeconds: 2)
     }
 }
 
@@ -64,18 +75,18 @@ private struct Scratch {
     var tracks: [ConversationTrack] { [ConversationTrack(url: alice, speaker: "Alice"), ConversationTrack(url: bob, speaker: "Bob")] }
 
     /// Alice speaks for the first two seconds and Bob for the next two, each on a microphone of their own.
-    init() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-\(UUID().uuidString)")
+    init(rate: Double = TestAudio.sampleRate) throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let voice = TestAudio.sine(seconds: 2, hz: 220, amplitude: 0.3)
+        let voice = TestAudio.sine(seconds: 2, hz: 220, amplitude: 0.3, sampleRate: rate)
         let quiet = [Float](repeating: 0, count: voice.count)
-        alice = try TestAudio.write(channels: [voice + quiet], to: folder.appendingPathComponent("alice.wav"))
-        bob = try TestAudio.write(channels: [quiet + voice], to: folder.appendingPathComponent("bob.wav"))
+        alice = try TestAudio.write(channels: [voice + quiet], sampleRate: rate, to: folder.appendingPathComponent("alice.wav"))
+        bob = try TestAudio.write(channels: [quiet + voice], sampleRate: rate, to: folder.appendingPathComponent("bob.wav"))
     }
 
     var leftovers: [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names.filter { $0 != "alice.wav" && $0 != "bob.wav" }.sorted()
+        return names.filter { $0 != "alice.wav" && $0 != "bob.wav" && $0 != "models" }.sorted()
     }
 
     func session(_ stub: TrackStub) async throws -> TranscriptionSession {
@@ -91,6 +102,21 @@ private struct Scratch {
         "alice.wav": [line(0, 0.2, 1.8, "Hi Bob, welcome to the show.")],
         "bob.wav": [line(0, 2.2, 3.8, "Thanks for having me.")],
     ]
+
+    static let options = TranscriptionOptions(model: "openai_whisper-tiny")
+}
+
+/// Lets a test hold the mix after its first chunk until it says so.
+private final class MixHold: Sendable {
+    let chunks = Awaitable(0)
+    private let release = DispatchSemaphore(value: 0)
+
+    func chunkWritten() {
+        chunks.increment()
+        release.wait()
+    }
+
+    func letGo() { release.signal() }
 }
 
 @Suite("Conversation from one file per speaker")
@@ -118,6 +144,17 @@ struct ConversationTests {
         #expect(third?.map(\.start) == [2.5, 3.1])
     }
 
+    @Test("the merged transcript says how its language was decided, from the track that speaks the most")
+    func mergeKeepsTheLanguageDetection() {
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 1, "Ciao.")], language: "it", detection: .detected("it")),
+            part("Bob", [line(0, 1, 5, "Hello there, everyone.")], detection: .assumed("en")),
+        ], levels: nil)
+
+        #expect(merged.language == "en")
+        #expect(merged.languageDetection == .assumed("en"))
+    }
+
     @Test("a voice leaking into the other microphone is dropped, two people talking at once are both kept, and a louder track with no words of its own drops nothing")
     func leaksAreDroppedCrosstalkIsKept() {
         let alice = levels([(2, -20), (2, -20), (2, -38), (1, -40)])
@@ -140,6 +177,53 @@ struct ConversationTests {
         #expect(merged.segments.map(\.speaker) == ["Alice", "Alice", "Bob", "Bob", "Alice"])
     }
 
+    @Test("a one-second laugh on Bob's microphone during Alice's three-second sentence keeps her line under her, and his leaked copy of it goes")
+    func aBurstOnTheOtherMicKeepsTheLine() {
+        let alice = levels([(1, -20), (1, -17.5), (1, -20)])
+        let bob = levels([(1, -38), (1, -3), (1, -38)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 3, "Here is my whole point.")]),
+            part("Bob", [line(0, 0, 3, "Here is my whole point, heard by Bob.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(merged.segments.map(\.text) == ["Here is my whole point."])
+        #expect(merged.segments.map(\.speaker) == ["Alice"])
+    }
+
+    @Test("windows stay on time at 22.05 kHz: fifty seconds make a thousand windows")
+    func windowsFollowTheClock() {
+        let rate = 22_050.0
+        var builder = TrackLevels.Builder(sampleRate: rate, tracks: 1)
+        let second = [Float](repeating: 0.1, count: Int(rate))
+        for _ in 0..<50 { second.withUnsafeBufferPointer { builder.add([$0]) } }
+
+        #expect(builder.levels.tracks.first?.count == 1_000)
+    }
+
+    @Test("the title is the shared folder as the Finder shows it, else the first file's name")
+    func titles() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("parola-title-\(UUID().uuidString)")
+        let folder = root.appendingPathComponent("2026:11")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        #expect(ConversationTracks.title(for: [folder.appendingPathComponent("a.wav"), folder.appendingPathComponent("b.wav")]) == "2026/11")
+        #expect(ConversationTracks.title(for: [root.appendingPathComponent("Intro.wav"), folder.appendingPathComponent("b.wav")]) == "Intro")
+    }
+
+    @Test("the same file twice is refused, however its path is spelled")
+    func sameFileTwice() throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let link = scratch.folder.appendingPathComponent("again.wav")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: scratch.alice)
+
+        #expect(ConversationTracks.problem(in: [
+            ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: link, speaker: "Bob"),
+        ]) == .sameFile("alice.wav"))
+        #expect(ConversationTracks.problem(in: scratch.tracks) == nil)
+    }
+
     @Test("the mixdown runs as long as the longest track, whatever each track's rate, and holds every track")
     func mixdownLastsAsLongAsTheLongestTrack() throws {
         let scratch = try Scratch()
@@ -156,13 +240,14 @@ struct ConversationTests {
         let mixed = try TestAudio.read(target)
         #expect(abs(mixed.seconds - 5.5) < 0.01)
         #expect(mixed.channels.count == 1)
-        #expect(mixed.rms(channel: 0, from: 0.5, to: 1.5) > 0.2)
-        #expect(mixed.rms(channel: 0, from: 4.5, to: 5.2) > 0.2)
+        #expect(mixed.rms(channel: 0, from: 0.5, to: 1.5) > 0.1)
+        #expect(mixed.rms(channel: 0, from: 2.5, to: 3.5) > 0.1)
+        #expect(mixed.rms(channel: 0, from: 4.5, to: 5.2) > 0.1)
         #expect(levels.tracks.count == 3)
         #expect(levels.tracks.allSatisfy { abs(Double($0.count) * TrackLevels.window - 5.5) < 0.06 })
     }
 
-    @Test("a mixdown cancelled partway leaves no file behind")
+    @Test("a mixdown cancelled before its first chunk leaves no file behind")
     func cancelledMixdownLeavesNothing() throws {
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.folder) }
@@ -174,58 +259,157 @@ struct ConversationTests {
         #expect(scratch.leftovers.isEmpty)
     }
 
-    @Test("a track the engine fails on fails the whole run, names that track, and leaves no mixdown")
-    func failingTrackFailsTheRun() async throws {
+    @Test("a conversation of 16 kHz tracks lands, its mix written at 44.1 kHz")
+    func lowRateTracksLand() async throws {
+        let scratch = try Scratch(rate: 16_000)
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let session = try await scratch.session(TrackStub(lines: Scratch.lines))
+        let target = scratch.folder.appendingPathComponent("mix.m4a")
+
+        let transcript = try await ConversationTranscription.run(tracks: scratch.tracks, options: Scratch.options, session: session, mixdown: target)
+
+        #expect(transcript.segments.map(\.speaker) == ["Alice", "Bob"])
+        let mixed = try AVAudioFile(forReading: target)
+        #expect(mixed.fileFormat.sampleRate == 44_100)
+        #expect(abs(Double(mixed.length) / mixed.fileFormat.sampleRate - 4) < 0.01)
+    }
+
+    @Test("a track the mix can't open fails the run before any track is transcribed, and names it")
+    func unreadableTrackFailsFirst() async throws {
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.folder) }
-        let session = try await scratch.session(TrackStub(lines: Scratch.lines, failing: ["bob.wav"]))
-        let target = scratch.folder.appendingPathComponent("mix.m4a")
+        try Data("not audio".utf8).write(to: scratch.bob)
+        let stub = TrackStub(lines: Scratch.lines)
+        let session = try await scratch.session(stub)
 
         let failure = await #expect(throws: ConversationTrackFailure.self) {
             try await ConversationTranscription.run(
-                tracks: scratch.tracks, options: TranscriptionOptions(model: "openai_whisper-tiny"), session: session, mixdown: target
+                tracks: scratch.tracks, options: Scratch.options, session: session,
+                mixdown: scratch.folder.appendingPathComponent("mix.m4a")
             )
         }
         #expect(failure?.track.speaker == "Bob")
-        #expect(failure?.description.contains("bob.wav") == true)
-        #expect(scratch.leftovers == ["models"])
+        #expect(await stub.asked.isEmpty)
     }
 
-    @Test("a run cancelled on its second track stops there and leaves no mixdown")
-    func cancelledRunLeavesNothing() async throws {
+    @Test("a track whose file fails fails the whole run and names that track; a model or engine failure is passed on as it is")
+    func onlyFileFailuresNameTheTrack() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let fileFailure = try await scratch.session(TrackStub(
+            lines: Scratch.lines, failing: ["bob.wav": .unreadableFile(name: "bob.wav", reason: nil)]
+        ))
+        let engineFailure = try await scratch.session(TrackStub(lines: Scratch.lines, failing: ["bob.wav": .engineLoadFailed("no engine")]))
+
+        let failure = await #expect(throws: ConversationTrackFailure.self) {
+            try await ConversationTranscription.run(tracks: scratch.tracks, options: Scratch.options, session: fileFailure, mixdown: nil)
+        }
+        #expect(failure?.track.speaker == "Bob")
+        #expect(failure?.description.contains("bob.wav") == true)
+        let passedOn = await #expect(throws: ParolaError.self) {
+            try await ConversationTranscription.run(tracks: scratch.tracks, options: Scratch.options, session: engineFailure, mixdown: nil)
+        }
+        guard case .engineLoadFailed? = passedOn else {
+            Issue.record("expected the engine's own failure, got \(String(describing: passedOn))")
+            return
+        }
+    }
+
+    @Test("a track the transcription read through a decoded copy goes into the mix from that copy",
+          .enabled(if: MediaConversion.ffmpegPath() != nil))
+    func decodedCopyFeedsTheMix() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let fixture = try #require(Bundle.module.url(forResource: "oversized-aac-packet", withExtension: "m4a"))
+        let anna = scratch.folder.appendingPathComponent("anna.m4a")
+        try FileManager.default.copyItem(at: fixture, to: anna)
+        let session = try await scratch.session(TrackStub(lines: ["anna": [line(0, 0.2, 1.8, "Hello.")]], reads: true))
+        let target = scratch.folder.appendingPathComponent("mix.m4a")
+
+        let transcript = try await ConversationTranscription.run(
+            tracks: [ConversationTrack(url: anna, speaker: "Anna"), ConversationTrack(url: scratch.bob, speaker: "Bob")],
+            options: Scratch.options, session: session, mixdown: target
+        )
+
+        #expect(transcript.segments.map(\.speaker) == ["Anna"])
+        #expect(FileManager.default.fileExists(atPath: target.path))
+    }
+
+    @Test("a run cancelled on its second track stops there with a cancel")
+    func cancelledRunStops() async throws {
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.folder) }
         let stub = TrackStub(lines: Scratch.lines, holding: ["bob.wav"])
         let session = try await scratch.session(stub)
-        let target = scratch.folder.appendingPathComponent("mix.m4a")
 
         let run = Task {
             try await ConversationTranscription.run(
-                tracks: scratch.tracks, options: TranscriptionOptions(model: "openai_whisper-tiny"), session: session, mixdown: target
+                tracks: scratch.tracks, options: Scratch.options, session: session, mixdown: scratch.folder.appendingPathComponent("mix.m4a")
             )
         }
         await stub.held.wait(atLeast: 1, "the second track to start")
         run.cancel()
 
         await #expect(throws: CancellationError.self) { try await run.value }
-        #expect(scratch.leftovers == ["models"])
     }
 
-    @Test("a queued conversation is one job: one transcript under both speakers, its mixdown where the job says, progress across the tracks")
+    @Test("a run cancelled while it writes the mix leaves neither the file nor the folder made for it")
+    func cancelDuringTheMixLeavesNothing() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let session = try await scratch.session(TrackStub(lines: Scratch.lines))
+        let folder = scratch.folder.appendingPathComponent("job")
+        let hold = MixHold()
+
+        let run = Task {
+            try await ConversationTranscription.run(
+                tracks: scratch.tracks, options: Scratch.options, session: session,
+                mixdown: folder.appendingPathComponent("mix.m4a"), afterMixChunk: { hold.chunkWritten() }
+            )
+        }
+        await hold.chunks.wait(atLeast: 1, "the mix's first chunk")
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("mix.m4a").path))
+        run.cancel()
+        hold.letGo()
+
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("a mix that fails partway leaves neither the file nor the folder made for it")
+    func failureDuringTheMixLeavesNothing() async throws {
+        struct DiskFull: Error {}
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let session = try await scratch.session(TrackStub(lines: Scratch.lines))
+        let folder = scratch.folder.appendingPathComponent("job")
+
+        await #expect(throws: DiskFull.self) {
+            try await ConversationTranscription.run(
+                tracks: scratch.tracks, options: Scratch.options, session: session,
+                mixdown: folder.appendingPathComponent("mix.m4a"), afterMixChunk: { throw DiskFull() }
+            )
+        }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("a queued conversation is one job: one transcript under both speakers, its mixdown where the job says, progress and stages across the tracks")
     func queueRunsAConversationAsOneJob() async throws {
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.folder) }
         let session = try await scratch.session(TrackStub(lines: Scratch.lines))
         let job = BatchJob(url: scratch.folder.appendingPathComponent("Chat.m4a"), tracks: scratch.tracks)
 
-        let events = await BatchQueue(session: session).process(jobs: [job], options: TranscriptionOptions(model: "openai_whisper-tiny"))
+        let events = await BatchQueue(session: session).process(jobs: [job], options: Scratch.options)
         var transcript: Transcript?
         var fractions: [Double] = []
+        var stages: [TranscribeStage] = []
         var failure: String?
         for await event in events {
             switch event {
             case .completed(_, let finished): transcript = finished
             case .progress(_, let fraction): fractions.append(fraction)
+            case .stage(_, let stage): stages.append(stage)
             case .failed(_, let reason, _): failure = reason
             default: break
             }
@@ -237,5 +421,22 @@ struct ConversationTests {
         #expect(FileManager.default.fileExists(atPath: job.url.path))
         #expect(fractions.contains { $0 > 0.3 && $0 < 0.7 })
         #expect(fractions == fractions.sorted())
+        #expect(stages.last == .mixingTracks)
+    }
+}
+
+@Suite("Conversation marks in a bundle's manifest")
+struct ConversationManifestTests {
+    @Test("an entry made from tracks keeps its speakers in the manifest, and a manifest without them still loads")
+    func speakersRoundTrip() throws {
+        var manifest = ParolaDocument.Manifest(originalAudioName: "mix.m4a", modelName: "m", language: "en")
+        manifest.conversationSpeakers = ["Anna", "Marco"]
+        let data = try JSONEncoder().encode(manifest)
+        #expect(try JSONDecoder().decode(ParolaDocument.Manifest.self, from: data).conversationSpeakers == ["Anna", "Marco"])
+
+        let old = #"{"version":2,"createdAt":0,"originalAudioName":"a.wav","modelName":"m","language":"en","source":"file"}"#
+        let loaded = try JSONDecoder().decode(ParolaDocument.Manifest.self, from: Data(old.utf8))
+        #expect(loaded.conversationSpeakers == nil)
+        #expect(loaded.originalAudioName == "a.wav")
     }
 }

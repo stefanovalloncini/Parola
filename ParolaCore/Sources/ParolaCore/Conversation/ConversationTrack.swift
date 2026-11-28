@@ -25,6 +25,7 @@ public enum ConversationTracks {
         case tooMany
         case unnamed
         case sameName(String)
+        case sameFile(String)
 
         public var description: String {
             switch self {
@@ -32,6 +33,7 @@ public enum ConversationTracks {
             case .tooMany: "A conversation takes at most \(ConversationTracks.allowed.upperBound) tracks."
             case .unnamed: "Every track needs a speaker name."
             case .sameName(let name): "Two tracks are both named \(name)."
+            case .sameFile(let name): "The same file is in two tracks: \(name)."
             }
         }
 
@@ -42,26 +44,33 @@ public enum ConversationTracks {
     public static func problem(in tracks: [ConversationTrack]) -> Problem? {
         if tracks.count < allowed.lowerBound { return .tooFew }
         if tracks.count > allowed.upperBound { return .tooMany }
-        var seen = Set<String>()
+        var files = Set<String>()
+        for track in tracks {
+            let file = track.url.resolvingSymlinksInPath().standardizedFileURL
+            guard files.insert(file.path).inserted else { return .sameFile(file.lastPathComponent) }
+        }
+        var names = Set<String>()
         for track in tracks {
             let name = track.speaker.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return .unnamed }
-            guard seen.insert(name.lowercased()).inserted else { return .sameName(name) }
+            guard names.insert(name.lowercased()).inserted else { return .sameName(name) }
         }
         return nil
     }
 
-    /// The name of the folder every file sits in, or the first file's name when they sit in more than one.
+    /// The folder every file sits in as the Finder names it, or the first file's name when they sit in more than one.
     public static func title(for urls: [URL]) -> String {
         guard let first = urls.first else { return "" }
         let folders = Set(urls.map { $0.deletingLastPathComponent().standardizedFileURL.path })
-        let folder = first.deletingLastPathComponent().lastPathComponent
-        if folders.count == 1, !folder.isEmpty, folder != "/" { return folder }
-        return first.deletingPathExtension().lastPathComponent
+        let folder = first.deletingLastPathComponent()
+        if folders.count == 1, !folder.lastPathComponent.isEmpty, folder.path != "/" {
+            return FileManager.default.displayName(atPath: folder.path)
+        }
+        return first.deletingPathExtension().lastPathComponent.replacingOccurrences(of: ":", with: "/")
     }
 }
 
-/// A conversation track that could not be read or transcribed; the run stops there and keeps nothing.
+/// A conversation track whose file could not be read; the run stops there and keeps nothing.
 public struct ConversationTrackFailure: Error, LocalizedError, CustomStringConvertible {
     public let track: ConversationTrack
     public let underlying: any Error
