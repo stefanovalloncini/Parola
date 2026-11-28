@@ -11,7 +11,11 @@ struct QuitFlush: Sendable {
     }
 
     private let steps: [(Step, @Sendable () async -> Void)]
-    private let reached = OSAllocatedUnfairLock<Step?>(initialState: nil)
+    private let reached = OSAllocatedUnfairLock<Int?>(initialState: nil)
+
+    init(steps: [(Step, @Sendable () async -> Void)]) {
+        self.steps = steps
+    }
 
     @MainActor
     init(model: AppModel?, flushDiagnostics: (@Sendable () async -> Void)?) {
@@ -31,20 +35,32 @@ struct QuitFlush: Sendable {
             }
         }
         if let flushDiagnostics { steps.append((.diagnostics, flushDiagnostics)) }
-        self.steps = steps
+        self.init(steps: steps)
     }
 
     func run() async {
-        for (step, work) in steps {
-            reached.withLock { $0 = step }
-            await work()
+        for (index, step) in steps.enumerated() {
+            reached.withLock { $0 = index }
+            await step.1()
         }
         reached.withLock { $0 = nil }
     }
 
-    /// For a wait that ran out of time: names the step still running, if the flush had not finished after all.
+    /// For a wait that ran out of time: names the step still running and the ones behind it, if the flush had not finished after all.
     func reportUnfinished() {
-        guard let step = reached.withLock({ $0 }) else { return }
-        ParolaLog.error(.appLifecycle, "the quit's flush ran out of time with \(step) unfinished")
+        guard let index = reached.withLock({ $0 }) else { return }
+        let step = steps[index].0
+        let behind = StepList(steps: steps[(index + 1)...].map { $0.0 })
+        if behind.steps.isEmpty {
+            ParolaLog.error(.appLifecycle, "the quit's flush ran out of time with \(step) unfinished")
+        } else {
+            ParolaLog.error(.appLifecycle, "the quit's flush ran out of time with \(step) unfinished and \(behind) not reached")
+        }
+    }
+
+    private struct StepList: LogSafe {
+        let steps: [Step]
+
+        var logToken: String { steps.map(\.rawValue).joined(separator: ", ") }
     }
 }

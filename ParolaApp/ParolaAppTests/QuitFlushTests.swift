@@ -96,6 +96,23 @@ struct QuitFlushTests {
         #expect(AppDelegate.terminateFlush(for: model) == .owed)
     }
 
+    @Test("a step that never returns is logged with the steps it held back, in their order")
+    func stuckStepNamesTheStepsBehindIt() async {
+        let stuck = StuckStep()
+        let flush = QuitFlush(steps: [(.library, { await stuck.wait() }), (.watchedFolderBaselines, {}), (.diagnostics, {})])
+        let running = Task { await flush.run() }
+        #expect(await waitUntil { await stuck.arrivals == 1 })
+        let sink = CapturingDiagnosticsSink()
+
+        ParolaLog.withSink(sink) { flush.reportUnfinished() }
+
+        #expect(sink.records.map(\.message.rendered) == [
+            "the quit's flush ran out of time with library unfinished and watchedFolderBaselines, diagnostics not reached",
+        ])
+        await stuck.open()
+        await running.value
+    }
+
     @Test("with no model the teardown writes the diagnostics log alone, and nothing reads as missed")
     func noModelOwesOnlyTheDiagnostics() {
         #expect(AppDelegate.terminateFlush(for: nil) == .diagnosticsOnly)
