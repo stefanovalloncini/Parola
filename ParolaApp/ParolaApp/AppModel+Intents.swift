@@ -35,6 +35,7 @@ enum IntentActionError: LocalizedError, Equatable {
 
 /// A Stop intent waiting on the take it stopped; one that names no take hears only outcomes that name none.
 struct RecordingOutcomeWaiter {
+    let id: UUID
     let takeID: Int?
     let continuation: CheckedContinuation<String, any Error>
 }
@@ -161,9 +162,19 @@ extension AppModel {
     }
 
     func awaitRecordingOutcome(of takeID: Int? = nil) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            recordingOutcomeWaiters.append(RecordingOutcomeWaiter(takeID: takeID, continuation: continuation))
+        let id = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                recordingOutcomeWaiters.append(RecordingOutcomeWaiter(id: id, takeID: takeID, continuation: continuation))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.dropRecordingOutcomeWaiter(id) }
         }
+    }
+
+    private func dropRecordingOutcomeWaiter(_ id: UUID) {
+        guard let index = recordingOutcomeWaiters.firstIndex(where: { $0.id == id }) else { return }
+        recordingOutcomeWaiters.remove(at: index).continuation.resume(throwing: IntentActionError.cancelled)
     }
 
     /// Answers the intents waiting on `takeID`'s take, and no other take's.

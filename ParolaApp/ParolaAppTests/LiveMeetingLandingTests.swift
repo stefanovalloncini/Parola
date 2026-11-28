@@ -210,7 +210,7 @@ extension TranscriberMockSuites {
             )
 
             let outcome = try await withCheckedThrowingContinuation { continuation in
-                model.recordingOutcomeWaiters.append(RecordingOutcomeWaiter(takeID: 7, continuation: continuation))
+                model.recordingOutcomeWaiters.append(RecordingOutcomeWaiter(id: UUID(), takeID: 7, continuation: continuation))
                 model.scheduleLivePass(for: entry, pass: pass)
             }
 

@@ -260,6 +260,20 @@ struct IntentActionsTests {
         }
     }
 
+    @Test("cancelling the Shortcut that waits on a take ends its wait and leaves no waiter behind", .timeLimit(.minutes(1)))
+    func cancelledShortcutStopsWaiting() async throws {
+        let model = makeModel()
+        let waiter = Task { try await model.awaitRecordingOutcome(of: 7) }
+        while model.recordingOutcomeWaiters.isEmpty { await Task.yield() }
+
+        waiter.cancel()
+
+        await #expect(throws: IntentActionError.cancelled) {
+            _ = try await awaitGuarded("the cancelled Shortcut's wait to end") { try await waiter.value }
+        }
+        #expect(model.recordingOutcomeWaiters.isEmpty)
+    }
+
 }
 
 extension TranscriberMockSuites {
