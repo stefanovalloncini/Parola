@@ -197,6 +197,7 @@ public actor TranscriptionSession {
             Task { await self.abandonIfCancelledRunStalls(runID) }
         }
         guard case .done(let probedDuration) = probe else {
+            try Task.checkCancellation()
             ParolaLog.error(
                 .models, "file read timed out before the engine ran",
                 [.model: .safe(ModelToken(modelName))]

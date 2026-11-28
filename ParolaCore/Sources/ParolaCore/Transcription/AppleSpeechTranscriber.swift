@@ -330,6 +330,7 @@ actor AppleSpeechTranscriber: Transcriber {
             Result { OpenedAudioFile(file: try AVAudioFile(forReading: url)) }
         }
         guard case .done(let opened) = read else {
+            try Task.checkCancellation()
             throw ParolaError.fileReadTimedOut(name: url.lastPathComponent)
         }
         return try opened.get().file

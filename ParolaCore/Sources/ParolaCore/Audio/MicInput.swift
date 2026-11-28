@@ -66,8 +66,9 @@ public extension LiveAudioSource {
         case .failure(let error)?:
             throw error
         case nil:
-            ParolaLog.error(.audioCapture, "the microphone did not start in time")
             Task { await self.cancel() }
+            try Task.checkCancellation()
+            ParolaLog.error(.audioCapture, "the microphone did not start in time")
             throw MicrophoneUnavailable(.noResponse)
         }
     }

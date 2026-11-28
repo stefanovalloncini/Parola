@@ -268,6 +268,16 @@ final class TestClock: Clock, @unchecked Sendable {
         )
     }
 
+    /// Returns once nothing is parked, so a test can tell a sleep was cancelled rather than left to run out.
+    @discardableResult
+    func waitForNoSleepers(
+        _ description: String,
+        timeout: Swift.Duration = .seconds(30),
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> Bool {
+        await parked.wait(until: { $0 == 0 }, description, timeout: timeout, sourceLocation: sourceLocation)
+    }
+
     func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {

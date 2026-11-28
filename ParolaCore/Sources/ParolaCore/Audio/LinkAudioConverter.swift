@@ -67,6 +67,7 @@ struct LinkAudioConverter: Sendable {
             FileAudioSource(url: file).synchronousDuration()
         }
         guard case .done(let duration) = read else {
+            try Task.checkCancellation()
             throw ParolaError.fileReadTimedOut(name: file.lastPathComponent)
         }
         return duration != nil

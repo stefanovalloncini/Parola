@@ -35,6 +35,40 @@ struct AsyncTimeoutTests {
         )
     }
 
+    @Test("work that wins leaves nothing asleep on the clock")
+    func workWinCancelsTheTimer() async throws {
+        let clock = TestClock()
+        let gate = UninterruptibleGate()
+        let raced = GuardedTask {
+            await AsyncTimeout.run(.seconds(3600), clock: clock) { () -> String in
+                await gate.wait()
+                return "done"
+            }
+        }
+        await clock.waitForSleeper()
+        gate.open()
+
+        #expect(try await raced.value("the work to win") == "done")
+        await clock.waitForNoSleepers("the deadline's timer to stop once the work won")
+    }
+
+    @Test("a cancel of the caller reaches the work")
+    func callerCancelReachesTheWork() async throws {
+        let clock = TestClock()
+        let workClock = TestClock()
+        let raced = GuardedTask {
+            await AsyncTimeout.run(.seconds(3600), clock: clock) { () -> String in
+                let slept = (try? await workClock.sleep(for: .seconds(3600), tolerance: nil)) != nil
+                return slept ? "slept" : "cancelled"
+            }
+        }
+        await workClock.waitForSleeper()
+        raced.cancel()
+
+        #expect(try await raced.value("the cancelled caller's wait to end") == "cancelled")
+        await clock.waitForNoSleepers("the deadline's timer to stop once the cancelled work returned")
+    }
+
     @Test("cancellable work is cancelled at the deadline")
     func timeoutCancelsResponsiveWork() async {
         let value = await AsyncTimeout.run(.milliseconds(50)) { () -> String in

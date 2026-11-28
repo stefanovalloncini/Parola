@@ -823,5 +823,19 @@ struct MicDeadlineTests {
         await #expect(throws: MicrophoneUnavailable(.noResponse)) { try await starting.value("the start to give up") }
         await capture.cancelled.wait("the hung start to be cancelled once it returns")
     }
+
+    @Test("a cancelled start that never returns ends as cancelled, not as a microphone that did not answer", .timeLimit(.minutes(1)))
+    func cancelledHungStartIsNotATimeout() async throws {
+        let clock = TestClock()
+        let capture = HangingCapture()
+        let starting = GuardedTask { try await capture.start(within: MicDeadline.start, clock: clock) }
+        await capture.entered.wait("the start to begin")
+        await clock.waitForSleeper()
+        starting.cancel()
+        clock.advance(by: MicDeadline.start)
+
+        await #expect(throws: CancellationError.self) { try await starting.value("the cancelled start to give up") }
+        await capture.cancelled.wait("the hung start to be cancelled once it returns")
+    }
 }
 

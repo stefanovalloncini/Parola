@@ -34,6 +34,7 @@ struct TranscriptionSessionFileReadTests {
         static let engineID = EngineID.whisperKit
         static let capabilities = EngineCapabilities.whisperKitDefaults
 
+        let swapped = TestSignal()
         private var loaded: String?
 
         func load(model: String) async throws { loaded = model }
@@ -47,6 +48,7 @@ struct TranscriptionSessionFileReadTests {
             guard mkfifo(url.path, 0o644) == 0 else {
                 throw ParolaError.ioError("could not create the FIFO the test needs")
             }
+            swapped.fire()
             return Transcript(
                 segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "ok")],
                 language: "en",
@@ -163,6 +165,39 @@ struct TranscriptionSessionFileReadTests {
         #expect(transcript?.segments.count == 1)
     }
 
+    @Test("a cancel inside the gate that outlasts its deadline ends the run as cancelled, not timed out")
+    func cancelInsideTheGateIsNotATimeout() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-gatecancel-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wedged = dir.appendingPathComponent("wedged.wav")
+        try Data("RIFFstub".utf8).write(to: wedged)
+
+        let clock = TestClock()
+        let session = try await makeSession(in: dir, fileReadClock: clock)
+        let inGate = TestSignal()
+        let unpark = DispatchSemaphore(value: 0)
+        defer { unpark.signal() }
+        await session.useReadabilityProbe { _ in
+            inGate.fire()
+            unpark.wait()
+            return nil
+        }
+        let options = TranscriptionOptions(model: "openai_whisper-tiny")
+
+        let run = GuardedTask {
+            try await session.transcribe(source: FileAudioSource(url: wedged), options: options)
+        }
+        await inGate.wait("the run to park inside the readability gate")
+        await clock.waitForSleeper()
+        run.cancel()
+        clock.advance(by: .seconds(3))
+
+        await #expect(throws: CancellationError.self) { try await run.value("the cancelled run to end") }
+    }
+
     @Test("a file that stops reading after the gate skips the energy pass instead of parking")
     func wedgedEnergyProbeSkipsInsteadOfParking() async throws {
         let dir = FileManager.default.temporaryDirectory
@@ -174,7 +209,8 @@ struct TranscriptionSessionFileReadTests {
         try Data("RIFFstub".utf8).write(to: audioURL)
 
         let clock = TestClock()
-        let session = try await makeSession(in: dir, transcriber: SwapsTheFileForAFifo(), fileReadClock: clock)
+        let swapper = SwapsTheFileForAFifo()
+        let session = try await makeSession(in: dir, transcriber: swapper, fileReadClock: clock)
         let sink = CapturingDiagnosticsSink()
         let transcript = try await FIFOFixture.holding(audioURL) {
             let run = GuardedTask {
@@ -185,8 +221,8 @@ struct TranscriptionSessionFileReadTests {
                     )
                 }
             }
-            // Two sleepers before the energy pass: the gate's, which outlives its quick read, and the duration fallback's.
-            await clock.waitForSleeper(count: 2)
+            await swapper.swapped.wait("the engine to swap the file for a FIFO")
+            await clock.waitForSleeper()
             clock.advance(by: .seconds(3))
             await clock.waitForSleeper()
             clock.advance(by: .seconds(3))

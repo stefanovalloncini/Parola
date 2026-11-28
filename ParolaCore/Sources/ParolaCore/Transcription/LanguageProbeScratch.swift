@@ -34,6 +34,7 @@ enum LanguageProbeScratch {
         }
         guard case .done(let windows) = read else {
             phase.withLock { $0 = .abandoned }
+            try Task.checkCancellation()
             throw ParolaError.fileReadTimedOut(name: source.lastPathComponent)
         }
         guard !windows.isEmpty else { return nil }
