@@ -354,7 +354,7 @@ public actor DictationCoordinator {
     /// ``abandonTranscription()`` does. A take that starts meanwhile is never touched.
     public func giveUpOnTranscription(after limit: Duration) async -> Bool {
         guard case .transcribing = state, let oldest = jobs.keys.min() else { return false }
-        try? await Task.sleep(for: limit)
+        guard (try? await Task.sleep(for: limit)) != nil else { return false }
         return await abandon(oldest)
     }
 

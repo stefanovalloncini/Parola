@@ -1049,6 +1049,28 @@ struct DictationCoordinatorTests {
         #expect(await inserter.inserted.isEmpty)
     }
 
+    @Test("a cancelled give-up leaves the final it was waiting on to finish and insert")
+    func cancelledGiveUpLeavesTheFinal() async throws {
+        let recorder = QueuedFinishRecorder(texts: ["kept"])
+        let inserter = MockInserter()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: inserter, mode: .toggle)
+        await coord.startMonitoring()
+        await coord.handle(.press)
+        let finish = Task { await coord.stopListening() }
+        let recorderIsWaitingOnce = await eventually { await recorder.waiting == 1 }
+        #expect(recorderIsWaitingOnce)
+
+        let giveUp = Task { await coord.giveUpOnTranscription(after: .seconds(3600)) }
+        giveUp.cancel()
+        #expect(await giveUp.value == false)
+        await #expect(coord.state == .transcribing)
+
+        await recorder.releaseNext()
+        await finish.value
+        await coord.drain()
+        #expect(await inserter.inserted == ["kept"])
+    }
+
     @Test("a stop in the failed state rests the session idle")
     func stopInFailedStateGoesIdle() async throws {
         let coord = DictationCoordinator(
