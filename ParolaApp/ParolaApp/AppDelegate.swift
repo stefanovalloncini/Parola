@@ -185,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for model: AppModel?,
         ask: @MainActor () -> AppModel.QuitDuringTake,
         flushDiagnostics: (@Sendable () async -> Void)? = DiagnosticsInstaller.current?.flushForTermination,
-        backstop: QuitBackstop = .mainQueue,
+        backstop: QuitBackstop? = QuitBackstop.standard(),
         reply: @escaping @MainActor (Bool) -> Void
     ) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictating = model.dictationController.hasTakeInFlight
         model.quitPending = true
         let quit = PendingQuit(phase: savesTakes ? .savingTakes : .finishingDictation, reply: reply)
-        backstop.arm(backstopLimit(for: model, savingTakes: savesTakes, dictating: dictating)) { [weak model] in
+        backstop?.arm(backstopLimit(for: model, savingTakes: savesTakes, dictating: dictating)) { [weak model] in
             guard !quit.isAnswered else { return }
             ParolaLog.error(.appLifecycle, "the quit's backstop answered for it in phase \(quit.phase)")
             model?.quitPending = false

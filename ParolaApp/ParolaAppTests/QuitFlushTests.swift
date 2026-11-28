@@ -166,6 +166,12 @@ struct QuitFlushTests {
         #expect(AppDelegate.terminateFlush(for: nil) == .diagnosticsOnly)
     }
 
+    @Test("in the unit-test host a quit arms no main-queue timer unless a test hands it a backstop")
+    func testHostArmsNoBackstop() {
+        #expect(QuitBackstop.standard() == nil)
+        #expect(QuitBackstop.standard(environment: [:]) != nil)
+    }
+
     @Test("a quit asked for while the last one is still writing is turned down")
     func secondQuitIsRefused() async {
         let model = makeModel(clock: TestClock())

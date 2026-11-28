@@ -98,6 +98,11 @@ final class PendingQuit {
 struct QuitBackstop {
     let arm: @MainActor (Duration, @escaping @MainActor @Sendable () -> Void) -> Void
 
+    /// The main queue's, except in the unit-test host, where a quit a test asks for without a probe arms nothing.
+    static func standard(environment: [String: String] = ProcessInfo.processInfo.environment) -> QuitBackstop? {
+        TestHostSandbox.isTestHost(environment) ? nil : .mainQueue
+    }
+
     static var mainQueue: QuitBackstop {
         QuitBackstop { delay, fire in
             DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1)))) {
