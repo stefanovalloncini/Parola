@@ -252,7 +252,8 @@ extension AppModel {
     }
 
     private func startLandingSteps(
-        after saving: Task<LibraryEntry, any Error>, _ landing: RunLanding, navigation: Int, sidecars: Task<Void, Never>?
+        after saving: Task<LibraryEntry, any Error>, _ landing: RunLanding, navigation: Int,
+        sidecars: Task<[ExportJobResult], Never>?
     ) {
         let policy = landing.policy
         landingSteps = Task { [weak self] in
@@ -260,21 +261,24 @@ extension AppModel {
             guard let self else { return }
             // Exports read nothing the AI writes, so they don't wait for the card.
             var exports: Task<Void, Never>?
+            var originals = sidecars
             if policy.export == .rules || policy.export == .transcriptRules {
-                exports = runAutoExports(
-                    transcript: landing.transcript, audioSource: landing.audioSource,
-                    source: landing.source, entry: entry, title: landing.title, folderOptions: landing.watchedOptions
+                let batch = exportTranscript(
+                    landing.transcript, audioSource: landing.audioSource, source: landing.source, entry: entry,
+                    title: landing.title, folderOptions: landing.watchedOptions
                 )
+                exports = batch.map { batch in Task { _ = await batch.value } }
+                originals = batch.map { batch in Task { await batch.value.results } }
             }
             var recording: Task<Void, Never>?
             if policy.export == .rules, let entry { recording = exportRecording(of: entry, source: landing.source) }
             if let entry, queueAutoTranslation(for: entry, landing: landing) != nil, policy.export != .none {
-                exportTranslatedSubtitles(of: entry, landing: landing)
+                exportTranslatedSubtitles(of: entry, landing: landing, originals: originals)
             }
             if let entry { await finishLanding(entry, landing, navigation: navigation) }
             await exports?.value
             await recording?.value
-            await sidecars?.value
+            _ = await sidecars?.value
         }
     }
 
@@ -364,7 +368,7 @@ extension AppModel {
     }
 
     /// Where each file's sidecars landed, which is not always `<stem>.<ext>`.
-    private func writeBatchSidecars(_ landing: RunLanding) -> Task<Void, Never>? {
+    private func writeBatchSidecars(_ landing: RunLanding) -> Task<[ExportJobResult], Never>? {
         guard let jobID = landing.batchJobID, let source = landing.audioSource,
               let sidecars = writeSidecars(
                   landing.transcript, presets: batchExportPresets, source: SidecarSource(besideFile: source)
@@ -374,6 +378,7 @@ extension AppModel {
             let results = await sidecars.value
             self?.batchExports[jobID] = BatchJobExports(results)
             self?.noteSidecarFailures(results, beside: source)
+            return results
         }
     }
 

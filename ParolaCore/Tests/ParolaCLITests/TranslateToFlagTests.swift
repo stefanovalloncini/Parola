@@ -17,6 +17,14 @@ struct TranslateToFlagTests {
         #expect(command.translateTo == nil)
     }
 
+    @Test("a code that is not a language is refused before anything runs")
+    func refusesUnknownCodes() throws {
+        #expect(throws: (any Error).self) { try Transcribe.parse(["clip.wav", "--translate-to", "english"]) }
+        #expect(throws: (any Error).self) { try Transcribe.parse(["clip.wav", "--translate-to", "xx1"]) }
+        #expect(try Transcribe.parse(["clip.wav", "--translate-to", "IT"]).translateTo == "IT")
+        #expect(try Transcribe.parse(["clip.wav", "--translate-to", "pt-BR"]).translateTo == "pt-BR")
+    }
+
     @Test("a blank language, or --translate beside it, is refused before anything runs")
     func refusesWhatCantRun() {
         #expect(throws: (any Error).self) { try Transcribe.parse(["clip.wav", "--translate-to", "  "]) }

@@ -40,6 +40,25 @@ struct SidecarExportTests {
         #expect(jobs.allSatisfy { !$0.createsDirectory })
     }
 
+    @Test("a translated copy takes its name from the file its original was written as, numbered or not")
+    func translatedCopyFollowsItsOriginal() async throws {
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("foreign".utf8).write(to: folder.appendingPathComponent("clip.srt"))
+        let rules = [AutoExportRule(sourceExtensions: ["wav"], presetIDs: [srt.id], addsTranslation: true)]
+        let source = SidecarSource(fileExtension: "wav", folder: folder, baseName: "clip", owner: "entry")
+        let jobs = SidecarExportPlanner.plan(presets: [], rules: rules, library: [srt], source: source)
+        let results = await ExportRunner.run(jobs, transcript: transcript())
+        #expect(results.map { $0.written?.lastPathComponent } == ["clip (2).srt"])
+        let copies = SidecarExportPlanner.translationPlan(
+            rules: rules, library: [srt, txt], sourceExtension: "wav", language: "it", originals: results
+        )
+        #expect(copies.count == 1)
+        #expect(copies[0].baseName == "clip (2)")
+        #expect(copies[0].target.lastPathComponent == "clip (2).it.srt")
+        #expect(copies[0].spec.options.content == .translation)
+    }
+
     @Test("a second preset of one format adds its name; the first keeps the plain one")
     func secondPresetOfAFormatAddsItsName() {
         var short = ExportSpec.standard(for: .srt)

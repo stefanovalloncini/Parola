@@ -125,6 +125,18 @@ struct TranslationStrip: View {
             DSProgressBar(value: nil, height: 4)
                 .frame(width: 120)
             Spacer()
+        case .waiting:
+            Text("Waiting to translate…")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+            Spacer()
+        case .failed:
+            Text("Couldn't translate automatically")
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("Translation.Label.AutoFailed")
+            Spacer()
+            dismissNoticeButton
         case .needsDownload(let pair):
             Text("Download \(AppModel.pairName(pair)) to translate automatically")
                 .font(DS.Font.secondary)

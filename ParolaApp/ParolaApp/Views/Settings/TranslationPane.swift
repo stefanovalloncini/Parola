@@ -14,7 +14,7 @@ struct TranslationPane: View {
                         .axLeaf("Translation.Toggle.AutoTranslate")
                 }
                 if model.autoTranslate {
-                    SettingRow("Translate into", description: "A transcript already in this language is left as it is.") {
+                    SettingRow("Translate into", description: "A transcript already in this language, or in an unknown one, is left as it is.") {
                         Picker("", selection: $model.autoTranslateTarget) {
                             ForEach(targets, id: \.code) { target in
                                 Text(verbatim: target.name).tag(target.code)

@@ -40,6 +40,11 @@ public enum InstalledPairTranslator {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// Whether a code names a language at all: `it` and `en-US` do, `english` does not.
+    public static func isKnownLanguage(_ code: String) -> Bool {
+        Locale.LanguageCode(baseCode(code)).isISOLanguage
+    }
+
     /// The language a transcript is in, as a code the translator takes; nil when it never settled on one.
     public static func sourceLanguage(of transcript: Transcript) -> String? {
         SpokenLanguage.realCode(transcript.language)?.lowercased()

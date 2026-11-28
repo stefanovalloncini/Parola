@@ -174,7 +174,7 @@ private struct AutoExportRuleRow: View {
             if writesSubtitles {
                 Toggle("Add a translated copy of the subtitles", isOn: $rule.addsTranslation)
                     .toggleStyle(.checkbox)
-                    .help("Once the automatic translation lands, writes name.it.srt beside name.srt. Turn on Translate new transcripts in Translation settings.")
+                    .help("When the automatic translation is ready, also writes name.it.srt next to name.srt. Turn on Translate new transcripts in Translation settings.")
                     .axLeaf("AutoExport.Toggle.AddsTranslation")
             }
         }

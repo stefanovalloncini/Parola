@@ -153,23 +153,36 @@ public enum SidecarExportPlanner {
         plan(presets: presets, rules: rules, library: library, source: SidecarSource(besideFile: sourceURL))
     }
 
-    /// The translated copies the rules ask for: each subtitle file such a rule writes, in the translation,
-    /// as `<name>.<language>.<ext>` beside the original.
+    /// The translated copies the rules ask for: each subtitle file the rules' presets wrote, again in the translation,
+    /// as `<written name>.<language>.<ext>` in the same folder, so a copy follows its original whatever number it got.
     public static func translationPlan(
-        rules: [AutoExportRule], library: [ExportPreset], source: SidecarSource, language: String
+        rules: [AutoExportRule], library: [ExportPreset], sourceExtension: String, language: String,
+        originals: [ExportJobResult]
     ) -> [ExportJob] {
         let asking = Set(
-            rules.filter { $0.addsTranslation && $0.matches(sourceExtension: source.fileExtension) }.flatMap(\.presetIDs)
+            rules.filter { $0.addsTranslation && $0.matches(sourceExtension: sourceExtension) }.flatMap(\.presetIDs)
         )
-        guard !asking.isEmpty else { return [] }
-        return planned(presets: [], rules: rules, library: library, source: source)
-            .filter { asking.contains($0.preset.id) && ExportStyle.style(for: $0.job.spec.format) == .subtitles }
-            .map { planned in
-                var translated = planned.job
-                translated.spec.options.content = .translation
-                translated.nameTail += ".\(language)"
-                return translated
-            }
+        let specs = library
+            .filter { asking.contains($0.id) && ExportStyle.style(for: $0.spec.format) == .subtitles }
+            .map { untitled($0.spec) }
+        var seen = Set<URL>()
+        return originals.compactMap { original in
+            guard let written = original.written, specs.contains(untitled(original.job.spec)),
+                  seen.insert(written).inserted else { return nil }
+            var spec = original.job.spec
+            spec.options.content = .translation
+            return ExportJob(
+                spec: spec, directory: written.deletingLastPathComponent(),
+                baseName: written.deletingPathExtension().lastPathComponent, nameTail: ".\(language)",
+                owner: original.job.owner, createsDirectory: false
+            )
+        }
+    }
+
+    private static func untitled(_ spec: ExportSpec) -> ExportSpec {
+        var spec = spec
+        spec.options.documentTitle = nil
+        return spec
     }
 
     /// A preset's name as part of a file name: letters and digits kept, every other run one dash.

@@ -70,6 +70,8 @@ final class AutoTranslationQueue {
     private(set) var pending: [Job] = []
     /// Entries whose language pair still needs its download, and the pair each waits on.
     private(set) var waitingForDownload: [LibraryEntry.ID: Pair] = [:]
+    /// Entries whose automatic translation failed or ran too long, and the language each was after.
+    private(set) var failedTargets: [LibraryEntry.ID: String] = [:]
     /// The pair the system is downloading at the user's ask.
     var downloading: Pair?
 
@@ -94,6 +96,7 @@ final class AutoTranslationQueue {
         guard !isQueuedOrRunning(job.entryID) else { return }
         forget(job.entryID)
         waitingForDownload[job.entryID] = nil
+        failedTargets[job.entryID] = nil
         pending.append(job)
         guard runner == nil else { return }
         runner = Task { [weak self] in
@@ -128,6 +131,7 @@ final class AutoTranslationQueue {
 
     func dismissNotice(for entryID: LibraryEntry.ID) {
         waitingForDownload[entryID] = nil
+        failedTargets[entryID] = nil
     }
 
     /// Test mode: every pair reads as still to download, so a sandbox shows the notice on a Mac that has them all.
@@ -150,7 +154,11 @@ final class AutoTranslationQueue {
     }
 
     private func complete(_ job: Job, with outcome: Outcome) {
-        if case .needsDownload(let pair) = outcome { waitingForDownload[job.entryID] = pair }
+        switch outcome {
+        case .needsDownload(let pair): waitingForDownload[job.entryID] = pair
+        case .failed, .timedOut: failedTargets[job.entryID] = job.target
+        case .landed, .skipped: break
+        }
         finished[job.entryID] = outcome
         finishedOrder.append(job.entryID)
         if finishedOrder.count > 64 { finished[finishedOrder.removeFirst()] = nil }

@@ -68,7 +68,7 @@ struct Transcribe: AsyncParsableCommand {
 
     func validate() throws {
         guard let translateTo else { return }
-        if InstalledPairTranslator.target(translateTo) == nil {
+        guard let target = InstalledPairTranslator.target(translateTo), InstalledPairTranslator.isKnownLanguage(target) else {
             throw ValidationError("--translate-to needs a language code, such as en or it.")
         }
         if translate {
@@ -167,8 +167,10 @@ struct Transcribe: AsyncParsableCommand {
             } catch {
                 throw addingYtDlpUpdateHint(to: error)
             }
-            let transcript = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(captions.transcript))
-            try emitTranscript(transcript, sourceURL: url, entrySource: input.entrySource, emitter: emitter)
+            let (transcript, translationNote) = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(captions.transcript))
+            try emitTranscript(
+                transcript, sourceURL: url, entrySource: input.entrySource, notes: [translationNote], emitter: emitter
+            )
             return
         }
 
@@ -249,12 +251,14 @@ struct Transcribe: AsyncParsableCommand {
                 stderr("warning: summary skipped — \(error.localizedDescription)")
             }
         }
-        transcript = await translatingIfAsked(transcript)
+        let translationNote: TranslationNote?
+        (transcript, translationNote) = await translatingIfAsked(transcript)
         warnIfLanguageAssumed(transcript)
         warnIfSpeakersSkipped(transcript)
         reportTiming(transcript)
         try emitTranscript(
-            transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title, emitter: emitter
+            transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title,
+            notes: [translationNote], emitter: emitter
         )
     }
 
@@ -286,14 +290,17 @@ struct Transcribe: AsyncParsableCommand {
         sourceURL: URL,
         entrySource: EntrySource,
         title: String? = nil,
+        notes: [TranslationNote?] = [],
         emitter: MCPProgressEmitter
     ) throws {
+        let notes = notes.compactMap { $0 }
+        if !mcp { notes.forEach(report) }
         let exporter = Exporters.exporter(for: Self.spec(for: format, translated: transcript.translation != nil))
         emitter.progress(.exporting, detail: format.rawValue)
 
         if mcp {
             let rendered = try exporter.renderText(transcript)
-            emitter.result(text: rendered)
+            emitter.result(text: rendered, notes: notes.map(\.message))
         } else if let output {
             let outURL = URL(fileURLWithPath: output)
             let data = try exporter.render(transcript)
@@ -318,24 +325,31 @@ struct Transcribe: AsyncParsableCommand {
         emitter.progress(.finished, fraction: 1.0)
     }
 
-    /// A failed translation is a warning, not an error: the transcript itself is done.
-    private func translatingIfAsked(_ transcript: Transcript) async -> Transcript {
-        guard let target = InstalledPairTranslator.target(translateTo) else { return transcript }
+    struct TranslationNote {
+        let message: String
+        let isWarning: Bool
+    }
+
+    /// A translation that can't run is a note, not an error: the transcript itself is done.
+    private func translatingIfAsked(_ transcript: Transcript) async -> (Transcript, TranslationNote?) {
+        guard let target = InstalledPairTranslator.target(translateTo) else { return (transcript, nil) }
         guard #available(macOS 26.0, *) else {
-            stderr("warning: translation skipped — \(InstalledPairTranslator.Failure.needsNewerSystem.localizedDescription)")
-            return transcript
+            return (transcript, TranslationNote(message: InstalledPairTranslator.Failure.needsNewerSystem.localizedDescription, isWarning: true))
         }
         var translated = transcript
         do {
             guard let translation = try await InstalledPairTranslator.translate(transcript, to: target) else {
-                if !mcp { stderr("note: the transcript is already in that language, so it has no translation.") }
-                return transcript
+                return (transcript, TranslationNote(message: "the transcript is already in that language, so it has no translation.", isWarning: false))
             }
             translated.translation = translation
         } catch {
-            stderr("warning: translation skipped — \(error.localizedDescription)")
+            return (transcript, TranslationNote(message: error.localizedDescription, isWarning: true))
         }
-        return translated
+        return (translated, nil)
+    }
+
+    private func report(_ note: TranslationNote) {
+        stderr(note.isWarning ? "warning: translation skipped — \(note.message)" : "note: \(note.message)")
     }
 
     /// A translated transcript writes both texts wherever the format can hold two.
@@ -364,7 +378,8 @@ struct Transcribe: AsyncParsableCommand {
             case .completed(let id, let transcript):
                 guard let job = jobByID[id] else { continue }
                 let target = outDirURL.appendingPathComponent("\(job.displayName).\(format.fileExtension)")
-                let finished = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(transcript))
+                let (finished, translationNote) = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(transcript))
+                if !mcp, let translationNote { report(translationNote) }
                 let rendered = try Exporters.exporter(for: Self.spec(for: format, translated: finished.translation != nil))
                     .render(finished)
                 try rendered.write(to: target, options: .atomic)

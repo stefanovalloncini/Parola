@@ -4,6 +4,8 @@ import ParolaCore
 /// What the translation strip says about the open entry's automatic translation.
 enum AutoTranslationNotice: Equatable {
     case translating(target: String)
+    case waiting(target: String)
+    case failed(target: String)
     case needsDownload(AutoTranslationQueue.Pair)
     case downloading(AutoTranslationQueue.Pair)
 }
@@ -27,9 +29,11 @@ extension AppModel {
         if let pair = autoTranslation.waitingForDownload[id] {
             return autoTranslation.downloading == pair ? .downloading(pair) : .needsDownload(pair)
         }
-        if let job = autoTranslation.job(for: id), transcript?.translation == nil {
-            return .translating(target: job.target)
+        guard transcript?.translation == nil else { return nil }
+        if let job = autoTranslation.job(for: id) {
+            return autoTranslation.current?.entryID == id ? .translating(target: job.target) : .waiting(target: job.target)
         }
+        if let target = autoTranslation.failedTargets[id] { return .failed(target: target) }
         return nil
     }
 
@@ -45,7 +49,8 @@ extension AppModel {
         case nil:
             guard autoTranslate, autoTranslateTakes.contains(take) else { return nil }
         }
-        return InstalledPairTranslator.target(folder?.translationTarget) ?? InstalledPairTranslator.target(autoTranslateTarget)
+        let folderTarget = folder?.translates == true ? folder?.translationTarget : nil
+        return InstalledPairTranslator.target(folderTarget) ?? InstalledPairTranslator.target(autoTranslateTarget)
     }
 
     /// Queues the entry's translation and returns at once; nil when it isn't translated.
@@ -78,6 +83,10 @@ extension AppModel {
         guard transcript.translation == nil else { return .skipped }
         let source = InstalledPairTranslator.sourceLanguage(of: transcript)
         if let source, InstalledPairTranslator.sameLanguage(source, job.target) { return .skipped }
+        guard source != nil else {
+            ParolaLog.notice(.library, "automatic translation skipped a transcript with no language of its own")
+            return .skipped
+        }
         let units = TranslationBatcher.units(from: transcript.segments)
         guard !units.isEmpty else { return .skipped }
         let translator: any TranscriptTranslating
@@ -128,14 +137,13 @@ extension AppModel {
     private func autoTranslator(for job: AutoTranslateJob, source: String?) async -> AutoTranslator {
         switch job.engine {
         case .apple:
-            guard let source else {
-                ParolaLog.notice(.library, "automatic translation skipped a transcript with no language of its own")
-                return .finished(.skipped)
-            }
+            guard let source else { return .finished(.skipped) }
             let pair = AutoTranslatePair(source: source, target: job.target)
             switch await autoTranslatePairStatus(pair) {
             case .needsDownload: return .finished(.needsDownload(pair))
-            case .unsupported: return .finished(.skipped)
+            case .unsupported:
+                ParolaLog.notice(.library, "automatic translation skipped a language pair the system can't translate")
+                return .finished(.skipped)
             case .installed: break
             }
             guard let installed = await translationCoordinator.installedTranslator(source: source, target: job.target) else {
@@ -164,6 +172,7 @@ extension AppModel {
     func landAutoTranslation(
         _ translation: TranscriptTranslation, sent: [Int: String], for entryID: LibraryEntry.ID
     ) async -> TranscriptTranslation? {
+        guard let stored = try? await library.load(entryID), stored.entry.deletedAt == nil else { return nil }
         if selectedEntryID == entryID, let live = transcript {
             guard let kept = Self.keptAutoTranslation(translation, sent: sent, over: live) else { return nil }
             transcript?.translation = kept
@@ -227,13 +236,14 @@ extension AppModel {
 
     // MARK: - Translated subtitles
 
-    /// Writes the translated copies the auto-export rules ask for once the translation lands; the originals have already gone out.
+    /// Writes the translated copies the auto-export rules ask for once the translation lands, beside the originals as they were written.
     @discardableResult
-    func exportTranslatedSubtitles(of entry: LibraryEntry, landing: RunLanding) -> Task<Void, Never>? {
+    func exportTranslatedSubtitles(
+        of entry: LibraryEntry, landing: RunLanding, originals: Task<[ExportJobResult], Never>?
+    ) -> Task<Void, Never>? {
         let route = sidecarRoute(audioSource: landing.audioSource, source: landing.source)
         let fileExtension = landing.audioSource?.pathExtension ?? "vtt"
-        guard route != .none, wantsTranslatedSubtitles(sourceExtension: fileExtension) else { return nil }
-        let name = LibraryEntryDisplay.title(for: entry)
+        guard let originals, route != .none, wantsTranslatedSubtitles(sourceExtension: fileExtension) else { return nil }
         let task = Task { [weak self] in
             guard let self else { return }
             let outcome = await autoTranslation.outcome(for: entry.id)
@@ -241,21 +251,22 @@ extension AppModel {
                 noteUntranslatedSubtitles(outcome)
                 return
             }
+            guard Self.covers(translation, every: landing.transcript) else {
+                noteUntranslatedSubtitles(because: String(localized: "The translation didn't cover every line."))
+                return
+            }
             var transcript = landing.transcript
             transcript.translation = translation
+            let jobs = SidecarExportPlanner.translationPlan(
+                rules: autoExportRules, library: exportPresets, sourceExtension: fileExtension,
+                language: translation.targetLanguage, originals: await originals.value
+            )
+            guard !jobs.isEmpty else { return }
             switch route {
             case .besideSource(let url):
-                let jobs = SidecarExportPlanner.translationPlan(
-                    rules: autoExportRules, library: exportPresets, source: SidecarSource(besideFile: url),
-                    language: translation.targetLanguage
-                )
                 noteSidecarFailures(await ExportRunner.run(jobs, transcript: transcript), beside: url)
             case .autoExportFolder:
                 guard let folder = autoExportFolder, case .resolved(let url, _) = await Self.resolve(folder) else { return }
-                let source = SidecarSource(fileExtension: fileExtension, folder: url, baseName: name, owner: entry.id)
-                let jobs = SidecarExportPlanner.translationPlan(
-                    rules: autoExportRules, library: exportPresets, source: source, language: translation.targetLanguage
-                )
                 let scoped = url.startAccessingSecurityScopedResource()
                 let results = await ExportRunner.run(jobs, transcript: transcript)
                 if scoped { url.stopAccessingSecurityScopedResource() }
@@ -270,6 +281,10 @@ extension AppModel {
         return task
     }
 
+    nonisolated static func covers(_ translation: TranscriptTranslation, every transcript: Transcript) -> Bool {
+        TranslationBatcher.units(from: transcript.segments).allSatisfy { translation.segments[$0.id] != nil }
+    }
+
     private func wantsTranslatedSubtitles(sourceExtension: String) -> Bool {
         AutoExportEngine.plannedPresets(
             rules: autoExportRules.filter(\.addsTranslation), sourceExtension: sourceExtension, presets: exportPresets
@@ -277,17 +292,19 @@ extension AppModel {
     }
 
     private func noteUntranslatedSubtitles(_ outcome: AutoTranslationQueue.Outcome) {
-        let reason: String
         switch outcome {
         case .needsDownload(let pair):
-            reason = String(localized: "Download \(Self.pairName(pair)) from the transcript to add it.")
+            noteUntranslatedSubtitles(because: String(localized: "Download \(Self.pairName(pair)) from the transcript to add it."))
         case .timedOut:
-            reason = String(localized: "The translation took too long.")
+            noteUntranslatedSubtitles(because: String(localized: "The translation took too long."))
         case .failed:
-            reason = String(localized: "The translation didn't finish.")
+            noteUntranslatedSubtitles(because: String(localized: "The translation didn't finish."))
         case .landed, .skipped:
-            return
+            break
         }
+    }
+
+    private func noteUntranslatedSubtitles(because reason: String) {
         noteAutoExport(
             ExportNotice(
                 message: String(localized: "Subtitles were exported without a translated copy. \(reason)"),

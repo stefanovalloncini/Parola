@@ -41,6 +41,24 @@ private struct GatedTranslator: TranscriptTranslating {
     }
 }
 
+private struct DroppingTranslator: TranscriptTranslating {
+    let dropping: Set<Int>
+    var providerName: String { "mock" }
+
+    func translate(_ texts: [(id: Int, text: String)], from source: String?, to target: String) async throws -> [Int: String] {
+        Dictionary(uniqueKeysWithValues: texts.filter { !dropping.contains($0.id) }.map { ($0.id, "[\(target)] \($0.text)") })
+    }
+}
+
+private struct FailingTranslator: TranscriptTranslating {
+    struct Broke: Error {}
+    var providerName: String { "mock" }
+
+    func translate(_ texts: [(id: Int, text: String)], from source: String?, to target: String) async throws -> [Int: String] {
+        throw Broke()
+    }
+}
+
 @MainActor
 private final class PairLog {
     var asked: [AutoTranslationQueue.Pair] = []
@@ -215,9 +233,139 @@ struct AutoTranslationTests {
         model.autoTranslateTakes = [.files, .watchedFolders]
         arrival.watchedOptions?.translates = false
         #expect(model.autoTranslateTarget(for: entry, landing: arrival) == nil)
+        arrival.watchedOptions?.translates = nil
+        #expect(model.autoTranslateTarget(for: entry, landing: arrival) == "it")
         model.autoTranslateTarget = "en"
         #expect(model.queueAutoTranslation(for: entry, landing: RunLanding(kind: .file, transcript: englishTranscript())) == nil)
         #expect(model.autoTranslation.isIdle)
+    }
+
+    @MainActor
+    private func subtitleModel(_ label: String, translator: any TranscriptTranslating) throws -> (model: AppModel, folder: URL, audio: URL) {
+        let model = autoTranslatingModel(label)
+        model.sweptFolders = { [] }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-at-\(label)-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let audio = folder.appendingPathComponent("clip.wav")
+        try Data("fake".utf8).write(to: audio)
+        model.autoExportRules = [
+            AutoExportRule(sourceExtensions: ["wav"], presetIDs: [ExportPreset.builtIn(for: .srt)!.id], addsTranslation: true)
+        ]
+        model.translationCoordinator.translatorOverride = translator
+        return (model, folder, audio)
+    }
+
+    @MainActor
+    private func landSubtitled(_ model: AppModel, audio: URL) async throws {
+        var landing = RunLanding(kind: .file, transcript: englishTranscript())
+        landing.audioSource = audio
+        _ = try await model.land(landing).value
+        await model.awaitLandingSteps()
+        await model.autoTranslation.lastExport?.value
+    }
+
+    @Test("the translated subtitle copy is written when every line has a translation", .timeLimit(.minutes(1)))
+    func completeTranslationWritesTheCopy() async throws {
+        let (model, folder, audio) = try subtitleModel("copy-full", translator: DroppingTranslator(dropping: []))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await landSubtitled(model, audio: audio)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        #expect(names == ["clip.it.srt", "clip.srt", "clip.wav"])
+        #expect(model.exportNotice == nil)
+    }
+
+    @Test("a translation that misses a line writes no copy and says so", .timeLimit(.minutes(1)))
+    func partialTranslationWritesNoCopy() async throws {
+        let (model, folder, audio) = try subtitleModel("copy-partial", translator: DroppingTranslator(dropping: [1]))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await landSubtitled(model, audio: audio)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        #expect(names == ["clip.srt", "clip.wav"])
+        #expect(model.exportNotice?.message.contains("without a translated copy") == true)
+    }
+
+    @Test("the translated copy follows an original that was numbered", .timeLimit(.minutes(1)))
+    func copyFollowsNumberedOriginal() async throws {
+        let (model, folder, audio) = try subtitleModel("copy-numbered", translator: DroppingTranslator(dropping: []))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("someone else's".utf8).write(to: folder.appendingPathComponent("clip.srt"))
+        try await landSubtitled(model, audio: audio)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+        #expect(names == ["clip (2).it.srt", "clip (2).srt", "clip.srt", "clip.wav"])
+    }
+
+    @Test("a failed run leaves a quiet notice on the entry that Dismiss clears", .timeLimit(.minutes(1)))
+    func failedRunLeavesNotice() async throws {
+        let model = autoTranslatingModel("autotranslate-failed")
+        model.translationCoordinator.translatorOverride = FailingTranslator()
+        model.transcript = englishTranscript()
+        let entry = try await model.land(RunLanding(kind: .file, transcript: englishTranscript())).value
+        await model.awaitLandingSteps()
+        let outcome = await model.autoTranslation.outcome(for: entry.id)
+        #expect(outcome == .failed)
+
+        #expect(model.autoTranslationNotice == .failed(target: "it"))
+        model.dismissAutoTranslationNotice()
+        #expect(model.autoTranslationNotice == nil)
+    }
+
+    @Test("an entry queued behind a running one reads as waiting", .timeLimit(.minutes(1)))
+    func queuedEntryReadsAsWaiting() async throws {
+        let model = autoTranslatingModel("autotranslate-waiting")
+        let gate = TranslatorGate()
+        model.translationCoordinator.translatorOverride = GatedTranslator(gate: gate)
+        let first = try await model.land(RunLanding(kind: .file, transcript: englishTranscript())).value
+        await gate.firstCall()
+        let second = try await model.land(RunLanding(kind: .file, transcript: englishTranscript())).value
+
+        #expect(model.autoTranslationNotice == .translating(target: "it"))
+        model.selectedEntryID = second.id
+        #expect(model.autoTranslationNotice == .waiting(target: "it"))
+        await gate.open()
+        _ = await model.autoTranslation.outcome(for: second.id)
+        #expect(first.id != second.id)
+    }
+
+    @Test("an entry moved to Recently Deleted while it translates gets nothing written", .timeLimit(.minutes(1)))
+    func trashedEntryIsLeftAlone() async throws {
+        let model = autoTranslatingModel("autotranslate-trashed", takes: [.recordings])
+        let gate = TranslatorGate()
+        model.translationCoordinator.translatorOverride = GatedTranslator(gate: gate)
+        let entry = try await model.library.add(transcript: englishTranscript(), audioSource: nil)
+        model.queueAutoTranslation(for: entry, landing: RunLanding(kind: .recording, transcript: englishTranscript()))
+        await gate.firstCall()
+        try await model.library.delete(entry.id)
+        await gate.open()
+
+        #expect(await model.autoTranslation.outcome(for: entry.id) == .skipped)
+        #expect(try await model.library.load(entry.id).document.transcript.translation == nil)
+    }
+
+    @Test("a transcript with no settled language is skipped by the AI engine too", .timeLimit(.minutes(1)))
+    func unknownLanguageIsSkippedByEveryEngine() async throws {
+        let model = autoTranslatingModel("autotranslate-unknown", takes: [.recordings])
+        var unknown = englishTranscript()
+        unknown.language = "auto"
+        let entry = try await model.library.add(transcript: unknown, audioSource: nil)
+
+        let outcome = await model.runAutoTranslation(.init(entryID: entry.id, target: "it", engine: .ai))
+        #expect(outcome == .skipped)
+        #expect(try await model.library.load(entry.id).document.transcript.translation == nil)
+    }
+
+    @Test("a translation covers a transcript only when every line has one")
+    func coverage() {
+        let transcript = englishTranscript()
+        func translation(_ ids: [Int]) -> TranscriptTranslation {
+            TranscriptTranslation(
+                targetLanguage: "it", segments: Dictionary(uniqueKeysWithValues: ids.map { ($0, "x") }), createdAt: Date(), provider: "mock"
+            )
+        }
+        #expect(AppModel.covers(translation([0, 1]), every: transcript))
+        #expect(!AppModel.covers(translation([1]), every: transcript))
     }
 }
 

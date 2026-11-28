@@ -31516,6 +31516,39 @@
         }
       }
     },
+    "Waiting to translate…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa di tradurre…"
+          }
+        }
+      }
+    },
+    "Couldn't translate automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduzione automatica non riuscita"
+          }
+        }
+      }
+    },
+    "The translation didn't cover every line.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduzione non copre tutte le righe."
+          }
+        }
+      }
+    },
     "Download %@ to translate automatically": {
       "extractionState": "manual",
       "localizations": {
@@ -31560,13 +31593,13 @@
         }
       }
     },
-    "A transcript already in this language is left as it is.": {
+    "A transcript already in this language, or in an unknown one, is left as it is.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una trascrizione già in questa lingua resta com'è."
+            "value": "Una trascrizione già in questa lingua, o in una lingua sconosciuta, resta com'è."
           }
         }
       }
@@ -31659,13 +31692,13 @@
         }
       }
     },
-    "Once the automatic translation lands, writes name.it.srt beside name.srt. Turn on Translate new transcripts in Translation settings.": {
+    "When the automatic translation is ready, also writes name.it.srt next to name.srt. Turn on Translate new transcripts in Translation settings.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando arriva la traduzione automatica, scrive nome.it.srt accanto a nome.srt. Attiva Traduci le nuove trascrizioni nelle impostazioni di Traduzione."
+            "value": "Quando la traduzione automatica è pronta, scrive anche nome.it.srt accanto a nome.srt. Attiva Traduci le nuove trascrizioni nelle impostazioni di Traduzione."
           }
         }
       }

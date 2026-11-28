@@ -1,10 +1,12 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+let macOSDeploymentTarget = "14.0"
+
 let package = Package(
     name: "ParolaCore",
     platforms: [
-        .macOS(.v14),
+        .macOS(macOSDeploymentTarget),
         .iOS(.v17),
     ],
     products: [
@@ -127,5 +129,5 @@ let package = Package(
 
 // SwiftPM links the tools with the deployment target as their SDK version, and Translation reports every downloaded pair as missing to a binary linked before the macOS 26.4 SDK.
 var translationSDKStamp: [LinkerSetting] {
-    [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", "14.0", "-Xlinker", "26.4"])]
+    [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", macOSDeploymentTarget, "-Xlinker", "26.4"], .when(platforms: [.macOS]))]
 }

@@ -29,10 +29,10 @@ public struct MCPProgressEmitter: Sendable {
         emit(payload, to: FileHandle.standardError)
     }
 
-    public func result(text: String, isError: Bool = false) {
+    public func result(text: String, notes: [String] = [], isError: Bool = false) {
         guard enabled else { return }
         let payload: [String: Any] = [
-            "content": [["type": "text", "text": text]],
+            "content": ([text] + notes).map { ["type": "text", "text": $0] },
             "isError": isError,
         ]
         emit(payload, to: FileHandle.standardOutput)
