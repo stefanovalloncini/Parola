@@ -6608,9 +6608,12 @@ final class AppModel {
     /// A dictation take recording or transcribing ends as a release would, and the quit waits, up to its limit, for it to reach History.
     func finishDictationForQuit() async {
         guard dictationController.hasTakeInFlight else { return }
-        _ = await AsyncTimeout.run(dictationQuitLimit, clock: clock) { @MainActor [weak self] in
+        let finished: Void? = await AsyncTimeout.run(dictationQuitLimit, clock: clock) { @MainActor [weak self] in
             await self?.dictationController.finishTakesForQuit()
             await self?.dictationHistory.settle()
+        }
+        if finished == nil {
+            ParolaLog.error(.appLifecycle, "the quit stopped waiting at its limit for a dictation take not yet in History")
         }
     }
 
@@ -6639,7 +6642,12 @@ final class AppModel {
     }
 
     private func withinQuitLimit(_ work: @escaping @MainActor @Sendable () async -> Void) async {
-        _ = await AsyncTimeout.run(quitSaveLimit, clock: clock) { await work() }
+        let finished: Void? = await AsyncTimeout.run(quitSaveLimit, clock: clock) { await work() }
+        if finished == nil {
+            ParolaLog.error(
+                .appLifecycle, "the quit stopped waiting at its limit for takes not yet in the library", [.count: .int(takeWork.count)]
+            )
+        }
     }
 
     /// A quit can't wait for a model, so a file take is saved as audio; a live take keeps what it transcribed.

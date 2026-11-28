@@ -1781,9 +1781,13 @@ extension TranscriberMockSuites {
                 ))
                 let model = makeModel(clock: InstantClock())
                 await transcribingTake(model, wav: wav)
+                let sink = CapturingDiagnosticsSink()
 
-                await model.finishTakeWorkForQuit()
+                await ParolaLog.withSink(sink) { await model.finishTakeWorkForQuit() }
 
+                let left = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
+                #expect(left.map(\.message.rendered) == ["the quit stopped waiting at its limit for takes not yet in the library"])
+                #expect(left.first?.fields[.count] == .int(1))
                 #expect(model.hasPendingTakeWork, "the limit ended the wait, not the work")
                 #expect(model.savingTakesBeforeQuit)
                 await waitUntil { !model.hasPendingTakeWork }

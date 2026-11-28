@@ -942,6 +942,31 @@ struct AppModelDictationTests {
         model.abortDictation()
     }
 
+    @Test("a dictation take that misses the quit's limit is logged as left behind, and the quit still says yes")
+    func dictationPastTheQuitLimitIsLogged() async {
+        let model = makeModel()
+        let recorders = RecorderTally(text: "never reached History in time")
+        model.dictationController.recorderFactory = { _ in recorders.make() }
+        model.dictationEnabled = true
+        model.dictationController.simulatePress()
+        #expect(await waitUntil { model.dictationState == .listening })
+        model.dictationQuitLimit = .zero
+        let sink = CapturingDiagnosticsSink()
+        var quits: Bool?
+
+        await ParolaLog.withSink(sink) {
+            let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: QuitBackstopProbe().backstop) { quits = $0 }
+            #expect(reply == .terminateLater)
+            #expect(await waitUntil { quits != nil })
+        }
+
+        #expect(quits == true)
+        let errors = sink.records.filter { $0.category == .appLifecycle && $0.level == .error }
+        #expect(errors.map(\.message.rendered) == ["the quit stopped waiting at its limit for a dictation take not yet in History"])
+        for recorder in recorders.made { await recorder.release() }
+        model.abortDictation()
+    }
+
     @Test("a dictation press while a quit is pending is refused with the beep a take gets, and its recorder never starts")
     func pressDuringQuitIsRefused() async throws {
         let model = makeModel()
