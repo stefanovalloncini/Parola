@@ -197,7 +197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Armed, not only mid-take: a press whose recorder is still opening can reach listening before the dictation wait looks.
         let dictationArmed = model.dictationController.isRunning
         model.quitPending = true
-        let quit = PendingQuit(phase: savesTakes ? .savingTakes : .finishingDictation, reply: reply)
+        let firstPhase: PendingQuit.Phase = choice == .discard ? .discardingTake : savesTakes ? .savingTakes : .finishingDictation
+        let quit = PendingQuit(phase: firstPhase, reply: reply)
         backstop?.arm(backstopLimit(for: model, savingTakes: savesTakes, dictationArmed: dictationArmed)) { [weak model] in
             guard !quit.isAnswered else { return }
             ParolaLog.error(.appLifecycle, "the quit's backstop answered for it in phase \(quit.phase)")

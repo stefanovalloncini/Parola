@@ -457,6 +457,8 @@ final class AppModel {
     @ObservationIgnored private(set) var quitFlushed = false
     /// The quit's last writes while they run, so a backstop that answers first can name the step it cut.
     @ObservationIgnored private(set) var runningQuitFlush: QuitFlush?
+    /// The quit prompt's answer while its take is still being stopped, before any save of that take is under way.
+    @ObservationIgnored private var quitStoppingTake: QuitDuringTake?
     @ObservationIgnored private var takeCounter = 0
     /// The take that owns the capture, the clock and the checkpoint; work an older take left running checks it first.
     @ObservationIgnored private(set) var activeTake: TakeContext?
@@ -6585,12 +6587,14 @@ final class AppModel {
         guard choice != .keepRecording else { return false }
         // Said at once: a live take's last decode can take a while before any save begins.
         if choice == .stopAndSave { savingTakesBeforeQuit = true }
+        quitStoppingTake = choice
         await withinQuitLimit { [weak self] in
             if choice == .discard {
                 await self?.discardCapture()
             } else {
                 await self?.saveTakeForQuit()
             }
+            self?.quitStoppingTake = nil
             await self?.waitForTakeWork()
         }
         return true
@@ -6647,7 +6651,13 @@ final class AppModel {
 
     private func withinQuitLimit(_ work: @escaping @MainActor @Sendable () async -> Void) async {
         let finished: Void? = await AsyncTimeout.run(quitSaveLimit, clock: clock) { await work() }
-        if finished == nil {
+        guard finished == nil else { return }
+        switch quitStoppingTake {
+        case .discard?: ParolaLog.error(.appLifecycle, "the quit stopped waiting at its limit for the take it was discarding")
+        case .stopAndSave?: ParolaLog.error(.appLifecycle, "the quit stopped waiting at its limit for the take it was stopping to save")
+        case .keepRecording?, nil: break
+        }
+        if !takeWork.isEmpty {
             ParolaLog.error(
                 .appLifecycle, "the quit stopped waiting at its limit for takes not yet in the library", [.count: .int(takeWork.count)]
             )

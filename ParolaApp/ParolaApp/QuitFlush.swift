@@ -69,7 +69,7 @@ struct QuitFlush: Sendable {
 @MainActor
 final class PendingQuit {
     enum Phase: String, LogSafe {
-        case savingTakes, finishingDictation, flushing
+        case savingTakes, discardingTake, finishingDictation, flushing
 
         var logToken: String { rawValue }
     }
