@@ -24,6 +24,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
     public var sourceDigest: String?
     /// The library folder the result lands in, taken when the file was queued.
     public var folderID: UUID?
+    /// A conversation recorded one file per speaker, run as one job: `url` is then where the tracks' mixdown is written.
+    public var tracks: [ConversationTrack]?
 
     public init(
         id: UUID = UUID(),
@@ -35,7 +37,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         entryID: String? = nil,
         segmentCount: Int? = nil,
         sourceDigest: String? = nil,
-        folderID: UUID? = nil
+        folderID: UUID? = nil,
+        tracks: [ConversationTrack]? = nil
     ) {
         self.id = id
         self.url = url
@@ -47,6 +50,7 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         self.segmentCount = segmentCount
         self.sourceDigest = sourceDigest
         self.folderID = folderID
+        self.tracks = tracks
     }
 
     public var displayName: String { url.deletingPathExtension().lastPathComponent }
@@ -172,6 +176,14 @@ public actor BatchQueue {
             let startedAt = ContinuousClock.now
             do {
                 let input = try await inputFor?(job, options) ?? BatchJobInput(source: job.url, options: options)
+                if let tracks = job.tracks {
+                    let transcript = try await transcribeConversation(
+                        tracks, jobID: job.id, input: input, downloadProgress: downloadProgress, continuation: continuation
+                    )
+                    completed += 1
+                    continuation.yield(.completed(jobID: job.id, transcript: transcript))
+                    continue
+                }
                 let source = FileAudioSource(url: input.source)
                 // AVFoundation's asset queue can park on a file that never opens, and one parked load stalls the rest.
                 let duration = await AsyncTimeout.run(durationProbeDeadline, clock: clock) { [durationProbe, url = job.url] in
@@ -219,6 +231,31 @@ public actor BatchQueue {
         )
         continuation.yield(.finished)
         continuation.finish()
+    }
+
+    /// The job's tracks one after another, its mixdown written where the job's input says.
+    private func transcribeConversation(
+        _ tracks: [ConversationTrack],
+        jobID: UUID,
+        input: BatchJobInput,
+        downloadProgress: (@Sendable (Double) -> Void)?,
+        continuation: AsyncStream<BatchEvent>.Continuation
+    ) async throws -> Transcript {
+        let lastPercent = OSAllocatedUnfairLock(initialState: -1)
+        jobInFlight = true
+        defer { jobInFlight = false }
+        return try await ConversationTranscription.run(
+            tracks: tracks, options: input.options, session: session, mixdown: input.source, downloadProgress: downloadProgress
+        ) { fraction in
+            let fraction = min(1, max(0, fraction))
+            let percent = Int(fraction * 100)
+            let advanced = lastPercent.withLock { last in
+                guard percent > last else { return false }
+                last = percent
+                return true
+            }
+            if advanced { continuation.yield(.progress(jobID: jobID, fraction: fraction)) }
+        }
     }
 
     /// Throttled to whole percents, and from zero again for each check; a file whose duration we can't read gets
