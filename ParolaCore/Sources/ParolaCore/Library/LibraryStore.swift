@@ -822,7 +822,8 @@ public actor LibraryStore {
         consumesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
         sourceAppBundleID: String? = nil,
-        folderID: UUID? = nil
+        folderID: UUID? = nil,
+        conversationSpeakers: [String]? = nil
     ) async throws -> LibraryEntry {
         let name = uniqueEntryName(at: Date())
         let bundleURL = libraryURL.appendingPathComponent(name)
@@ -846,7 +847,8 @@ public actor LibraryStore {
                     movesAudio: consumesAudio,
                     takeMarkers: takeMarkers,
                     sourceAppBundleID: sourceAppBundleID,
-                    folderID: folderID
+                    folderID: folderID,
+                    conversationSpeakers: conversationSpeakers
                 )
                 didWriteBundle?()
             }

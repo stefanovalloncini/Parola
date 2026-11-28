@@ -53,6 +53,8 @@ public struct ParolaDocument: Sendable {
         public var sourceLink: String?
         /// The library folder this transcript is filed in. Absent when unfiled; an ID the folder list doesn't hold also reads as unfiled.
         public var folderID: UUID?
+        /// The speakers of a conversation made from one file per speaker, in track order; the audio is then their mix. Absent on everything else.
+        public var conversationSpeakers: [String]?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -83,7 +85,8 @@ public struct ParolaDocument: Sendable {
             takeMarkers: [TimeInterval]? = nil,
             sourceAppBundleID: String? = nil,
             sourceLink: String? = nil,
-            folderID: UUID? = nil
+            folderID: UUID? = nil,
+            conversationSpeakers: [String]? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -114,6 +117,7 @@ public struct ParolaDocument: Sendable {
             self.sourceAppBundleID = sourceAppBundleID
             self.sourceLink = sourceLink
             self.folderID = folderID
+            self.conversationSpeakers = conversationSpeakers
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -151,6 +155,7 @@ public struct ParolaDocument: Sendable {
             case sourceAppBundleID
             case sourceLink
             case folderID
+            case conversationSpeakers
         }
 
         public init(from decoder: any Decoder) throws {
@@ -185,6 +190,7 @@ public struct ParolaDocument: Sendable {
             sourceAppBundleID = try c.decodeIfPresent(String.self, forKey: .sourceAppBundleID)
             sourceLink = try c.decodeIfPresent(String.self, forKey: .sourceLink)
             folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
+            conversationSpeakers = try c.decodeIfPresent([String].self, forKey: .conversationSpeakers)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -230,6 +236,7 @@ public struct ParolaDocument: Sendable {
             try c.encodeIfPresent(sourceAppBundleID, forKey: .sourceAppBundleID)
             try c.encodeIfPresent(sourceLink, forKey: .sourceLink)
             try c.encodeIfPresent(folderID, forKey: .folderID)
+            try c.encodeIfPresent(conversationSpeakers, forKey: .conversationSpeakers)
         }
     }
 
@@ -259,7 +266,8 @@ public struct ParolaDocument: Sendable {
         movesAudio: Bool = false,
         takeMarkers: [TimeInterval]? = nil,
         sourceAppBundleID: String? = nil,
-        folderID: UUID? = nil
+        folderID: UUID? = nil,
+        conversationSpeakers: [String]? = nil
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -310,7 +318,8 @@ public struct ParolaDocument: Sendable {
                 takeMarkers: markers,
                 sourceAppBundleID: sourceAppBundleID,
                 sourceLink: SourceLink.webAddress(of: transcript.sourceURL),
-                folderID: folderID
+                folderID: folderID,
+                conversationSpeakers: conversationSpeakers
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
