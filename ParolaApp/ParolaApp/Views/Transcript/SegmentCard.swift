@@ -718,9 +718,7 @@ struct SegmentCard: View {
                 attr.append(AttributedString(" "))
             }
             var piece = AttributedString(word.word)
-            // Explicit foreground on every linked run, or the link tint overrides it (7977ad5).
             piece.link = URL(string: "parola-seek-time://\(word.start)")
-            piece.underlineStyle = nil
             piece.foregroundColor = DS.Color.primaryText
             if word.id == activeWordID {
                 piece.backgroundColor = DS.Color.nowWordWash

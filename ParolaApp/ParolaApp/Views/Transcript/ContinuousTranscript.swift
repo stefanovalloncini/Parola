@@ -161,7 +161,6 @@ struct ContinuousChunks: View {
         .overlayPreferenceValue(NowBarKey.self) { anchor in
             NowBar(anchor: anchor)
         }
-        .tint(.primary)
         .onAppear { rebuildChunks() }
         .onDisappear {
             if let builtFrom {
@@ -733,7 +732,6 @@ struct ContinuousChunks: View {
             var piece = AttributedString(startsLine || isFavorite ? body : " " + body)
             piece.foregroundColor = primaryText
             piece.link = URL(string: "parola-seek://\(seg.id)")
-            piece.underlineStyle = nil
             let length = piece.characters.count
             runs[seg.id] = SegmentRun(offsets: offset..<offset + length, baseColor: primaryText, rawText: seg.text)
             offset += length
