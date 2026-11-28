@@ -191,6 +191,11 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         adopt(parts)
     }
 
+    /// Lets a test stand a handler in for a running tap, which a test host has no consent to build.
+    func adoptRunningTap(_ handler: TapHandler) {
+        self.handler = handler
+    }
+
     private func adopt(_ parts: TapParts) {
         tapID = parts.tapID
         tapDescription = parts.description
@@ -606,6 +611,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard let stopping else { return }
         await callbackQueue.drain()
         captureFailure = stopping.failure
+        stopping.writer.close()
     }
 
     private func teardownAll() {

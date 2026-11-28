@@ -39,6 +39,38 @@ struct ProcessTapFormatChangeTests {
         #expect(rebuilds.withLock { $0 } == 1)
     }
 
+    @Test("a stop closes the running tap's writer, though CoreAudio may still hold the IO block that writes to it")
+    @available(macOS 14.2, *)
+    func stopClosesTheRunningWriter() async throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true))
+        let description = format.streamDescription.pointee
+        let written = OSAllocatedUnfairLock(initialState: 0)
+        let handler = TapHandler(
+            converter: try #require(AVAudioConverter(from: format, to: Self.output)),
+            writer: CaptureFileWriter { buffer in
+                let frames = Int(buffer.frameLength)
+                written.withLock { $0 += frames }
+            },
+            outputFormat: Self.output,
+            srcFormat: format,
+            currentFormat: { description },
+            onFormatChange: {},
+            onLevel: { _ in }
+        )
+        let tap = ProcessTapAudioSource(
+            processObjects: [41], samples: { _ in }, processList: { [41] }, subscribeToProcessList: { _ in {} }
+        )
+        await tap.adoptRunningTap(handler)
+        try Self.feed(handler, seconds: 0.1, in: format)
+        let beforeStop = written.withLock { $0 }
+
+        await tap.cancel()
+        try Self.feed(handler, seconds: 0.1, in: format)
+
+        #expect(beforeStop > 0)
+        #expect(written.withLock { $0 } == beforeStop, "a buffer the IO block delivers after the stop must find the writer closed")
+    }
+
     /// Ten-millisecond callbacks of a tone, the way the IO proc hands them over.
     @available(macOS 14.2, *)
     private static func feed(_ handler: TapHandler, seconds: Double, in format: AVAudioFormat) throws {
