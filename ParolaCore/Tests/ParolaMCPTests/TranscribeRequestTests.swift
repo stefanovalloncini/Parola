@@ -323,7 +323,7 @@ struct TranscribeRequestTests {
         let data = try JSONEncoder().encode(EngineTool.transcribe.mcpTool)
         let parsed = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let schema = try #require(parsed["inputSchema"] as? [String: Any])
-        #expect(schema["required"] as? [String] == ["path"])
+        #expect(schema["required"] == nil)
         return try #require(schema["properties"] as? [String: Any])
     }
 

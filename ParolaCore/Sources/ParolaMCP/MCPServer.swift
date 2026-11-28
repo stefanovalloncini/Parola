@@ -159,6 +159,9 @@ public actor MCPServer {
     private func transcribe(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
         let request = try TranscribeRequest(args: args)
         let folderID = try await existingFolder(request.folder)?.id
+        if let tracks = request.tracks {
+            return try await transcribeConversation(tracks, request: request, folderID: folderID, progress: progress)
+        }
         let duplicate = await DuplicateNotice.lookup(for: request.sourceURL, in: libraryStore)
         if let existing = duplicate.entry, request.skipDuplicates {
             return MCPToolCallResult(text: DuplicateNotice.text(for: existing, skipping: true))
@@ -181,6 +184,43 @@ public actor MCPServer {
         if request.save {
             blocks.append(await saveNote(
                 for: transcript, sourceURL: request.sourceURL, digest: duplicate.digest, folderID: folderID
+            ))
+        }
+        return MCPToolCallResult(texts: blocks)
+    }
+
+    /// One file per speaker into one transcript; a save keeps the tracks' mix as the entry's audio.
+    private func transcribeConversation(
+        _ tracks: [ConversationTrack], request: TranscribeRequest, folderID: UUID?, progress: ProgressSink?
+    ) async throws -> MCPToolCallResult {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-\(UUID().uuidString)")
+        let mixdown = request.save ? scratch.appendingPathComponent("conversation.m4a") : nil
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let reporter = progress?.reporter()
+        let message = "Transcribing \(tracks.count) tracks"
+        let report: (@Sendable (Double) -> Void)? = reporter.map { reporter in
+            { @Sendable fraction in reporter.report(ProgressSample(percent: Int(min(1, max(0, fraction)) * 99), message: message)) }
+        }
+        var transcript: Transcript
+        do {
+            transcript = try await ConversationTranscription.run(
+                tracks: tracks, options: request.options, session: session, mixdown: mixdown, progress: report
+            )
+            await reporter?.finish()
+        } catch {
+            await reporter?.finish()
+            throw error
+        }
+        transcript = TranscriptPostProcessor.orthographyOnly.apply(transcript)
+        let translationNote = await translate(&transcript, to: request.translateTo)
+        let rendered = try request.format.render(transcript)
+        var blocks = outputBlocks(for: transcript, rendered: rendered, request: request)
+        if let translationNote { blocks.append(translationNote) }
+        if let timing = TranscribeReport.timingNote(for: transcript) { blocks.append(timing) }
+        if let mixdown {
+            blocks.append(await saveNote(
+                for: transcript, sourceURL: mixdown, folderID: folderID,
+                title: ConversationTracks.title(for: tracks.map(\.url)), consumesAudio: true
             ))
         }
         return MCPToolCallResult(texts: blocks)
@@ -223,10 +263,14 @@ public actor MCPServer {
 
     /// A failed library save is reported rather than thrown: the transcription itself succeeded and
     /// the caller still wants its text back.
-    func saveNote(for transcript: Transcript, sourceURL: URL, digest: String? = nil, folderID: UUID? = nil) async -> String {
+    func saveNote(
+        for transcript: Transcript, sourceURL: URL, digest: String? = nil, folderID: UUID? = nil, title: String? = nil,
+        consumesAudio: Bool = false
+    ) async -> String {
         do {
             let entry = try await libraryStore.add(
-                transcript: transcript, audioSource: sourceURL, sourceDigest: digest, folderID: folderID
+                transcript: transcript, audioSource: sourceURL, title: title, sourceDigest: digest, consumesAudio: consumesAudio,
+                folderID: folderID
             )
             return "Saved to the library as `\(entry.id)`."
         } catch {

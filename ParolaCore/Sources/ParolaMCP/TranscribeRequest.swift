@@ -32,7 +32,10 @@ enum TranscribeFormat: String, CaseIterable, Sendable {
 
 /// The arguments of one `parola_transcribe` call, parsed and validated before any audio is touched.
 struct TranscribeRequest: Sendable {
+    /// The file, or a conversation's first track.
     let sourceURL: URL
+    /// A conversation recorded one file per speaker, transcribed as one transcript; nil for a single file.
+    let tracks: [ConversationTrack]?
     let options: TranscriptionOptions
     let format: TranscribeFormat
     let outputURL: URL?
@@ -44,7 +47,11 @@ struct TranscribeRequest: Sendable {
     let folder: String?
 
     init(args: [String: Any]) throws {
-        guard let path = Self.text(args["path"]) else {
+        tracks = try Self.tracks(args["tracks"])
+        if tracks != nil, args["path"] != nil {
+            throw MCPToolError("Pass either path or tracks, not both.")
+        }
+        guard let path = Self.text(args["path"]) ?? tracks?.first?.url.path else {
             throw MCPToolError("Missing required argument: path")
         }
         let name = (Self.text(args["format"]) ?? TranscribeFormat.txt.rawValue).lowercased()
@@ -71,6 +78,21 @@ struct TranscribeRequest: Sendable {
         if folder != nil, !save {
             throw MCPToolError("folder files the transcript in the library, so it needs save: true.")
         }
+    }
+
+    /// Each `{path, speaker}` object of the `tracks` argument; a missing speaker is the file's name without its extension.
+    private static func tracks(_ value: Any?) throws -> [ConversationTrack]? {
+        guard let value else { return nil }
+        guard let items = value as? [[String: Any]] else {
+            throw MCPToolError("tracks must be a list of objects, each with a path and an optional speaker.")
+        }
+        let tracks = try items.map { item in
+            guard let path = text(item["path"]) else { throw MCPToolError("Every track needs a path.") }
+            let url = URL(fileURLWithPath: path)
+            return text(item["speaker"]).map { ConversationTrack(url: url, speaker: $0) } ?? ConversationTrack(url: url)
+        }
+        if let problem = ConversationTracks.problem(in: tracks) { throw MCPToolError(problem.description) }
+        return tracks
     }
 
     /// Writes the rendered transcript where the call asked for it, creating missing parents, and

@@ -71,6 +71,14 @@ swift build
 .build/debug/parola transcribe audio.wav --model openai_whisper-tiny --language en
 ```
 
+A podcast or an interview recorded with one file per speaker comes out as one transcript with every line under its speaker:
+
+```sh
+.build/debug/parola transcribe anna.wav marco.wav --tracks --track-name Anna --track-name Marco
+```
+
+Without `--track-name`, each speaker is named after the file. The files have to start at the same moment.
+
 `parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics` and `mcp`.
 
 If something goes wrong, `parola diagnostics` collects what this Mac runs and what Parola logged when it failed. It writes `Parola-Diagnostics-<date>.txt` in the current directory and prints the path. The report holds no transcript text, file names, or paths, so you can read it before you attach it to a bug report. Pass `--stdout` to print it instead of writing a file, and `--clear` to delete the recorded diagnostics once the report is out (a file a live process is still writing is spared).

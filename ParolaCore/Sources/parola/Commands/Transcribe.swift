@@ -9,7 +9,7 @@ struct Transcribe: AsyncParsableCommand {
         abstract: "Transcribe an audio or video file."
     )
 
-    @Argument(help: "Path to one or more audio/video files, or a single link to a page or to an audio or video file. Multiple paths require --output-dir.")
+    @Argument(help: "Path to one or more audio/video files, or a single link to a page or to an audio or video file. Multiple paths require --output-dir, unless --tracks makes them one conversation.")
     var inputs: [String]
 
     @Option(name: .shortAndLong, help: "Model variant (e.g. openai_whisper-large-v3_turbo). Defaults to the recommended model — Apple Speech on macOS 26, no download.")
@@ -48,6 +48,12 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .long, help: "Hint for the diarizer: number of speakers in the audio. Omit to auto-detect.")
     var speakers: Int?
 
+    @Flag(name: .long, help: "Treat the files as one conversation with one file per speaker, 2 to 8 files that start at the same moment. Each file is transcribed on its own and every line is labelled with its file's speaker; a voice that leaks into another microphone is written once. --save keeps a mix of all the files as the bundle's audio.")
+    var tracks: Bool = false
+
+    @Option(name: .long, help: "With --tracks, a file's speaker, once per file in the order the files are given. Defaults to each file's name without the extension.")
+    var trackName: [String] = []
+
     @Option(name: .long, help: "Also save a .parola bundle to this path (audio + transcript + manifest).")
     var save: String?
 
@@ -67,6 +73,7 @@ struct Transcribe: AsyncParsableCommand {
     var library: String?
 
     func validate() throws {
+        try validateTracks()
         guard let translateTo else { return }
         guard let target = InstalledPairTranslator.target(translateTo), InstalledPairTranslator.isKnownLanguage(target) else {
             throw ValidationError("--translate-to needs a language code, such as en or it.")
@@ -81,9 +88,10 @@ struct Transcribe: AsyncParsableCommand {
         guard !inputs.isEmpty else {
             throw usageError("At least one input file is required.")
         }
-        if inputs.count == 1 { try requireOutputFolder(for: output) }
+        if inputs.count == 1 || tracks { try requireOutputFolder(for: output) }
         try requireKnownModel(model)
         ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
+        if tracks { return try await transcribeConversation() }
 
         let resolved = try inputs.map(Self.resolveInput)
         if resolved.count > 1, resolved.contains(where: { $0.isURL }) {
@@ -469,3 +477,95 @@ private struct CheckProgress: Sendable {
 }
 
 extension ExportFormat: ExpressibleByArgument {}
+
+extension Transcribe {
+    /// --tracks makes one transcript of several files, so the options for one transcript per file don't apply.
+    func validateTracks() throws {
+        guard tracks else {
+            if !trackName.isEmpty { throw ValidationError("--track-name names the files of --tracks.") }
+            return
+        }
+        if diarize || speakers != nil {
+            throw ValidationError("--tracks labels each file with its own speaker, so it can't be combined with --diarize or --speakers.")
+        }
+        if outputDir != nil {
+            throw ValidationError("--tracks writes one transcript for all its files: use -o, or leave it out for stdout.")
+        }
+        if skipDuplicates {
+            throw ValidationError("--skip-duplicates checks single files; --tracks makes a new transcript from several.")
+        }
+        if !trackName.isEmpty, trackName.count != inputs.count {
+            throw ValidationError("--tracks got \(inputs.count) files and \(trackName.count) --track-name values: give one name per file, or none.")
+        }
+        if let problem = ConversationTracks.problem(in: named(inputs.map { URL(fileURLWithPath: $0) })) {
+            throw ValidationError(problem.description)
+        }
+    }
+
+    /// The files as a conversation's tracks, each under its --track-name or its own name.
+    func conversationTracks(_ urls: [URL]) throws -> [ConversationTrack] {
+        let tracks = named(urls)
+        if let problem = ConversationTracks.problem(in: tracks) { throw usageError(problem.description) }
+        return tracks
+    }
+
+    private func named(_ urls: [URL]) -> [ConversationTrack] {
+        guard !trackName.isEmpty else { return urls.map { ConversationTrack(url: $0) } }
+        return zip(urls, trackName).map { ConversationTrack(url: $0, speaker: $1.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    /// The --tracks run, its mixdown written to `mixdown` when given.
+    func conversation(session: TranscriptionSession, mixdown: URL?) async throws -> Transcript {
+        let urls = try inputs.map { raw -> URL in
+            guard case .file(let url) = try Self.resolveInput(raw) else { throw usageError("--tracks takes files, not links.") }
+            return url
+        }
+        let tracks = try conversationTracks(urls)
+        var options = TranscriptionOptions(
+            model: model, language: language, task: translate ? .translate : .transcribe, wordTimestamps: wordTimestamps,
+            verbose: verbose, initialPrompt: prompt
+        )
+        options.model = model ?? ModelCatalog.defaultModelID(for: options)
+        let modelName = options.model
+        let emitter = MCPProgressEmitter(enabled: mcp)
+        let bar = mcp ? nil : ProgressReporter(label: "transcribing \(tracks.count) tracks")
+        defer { bar?.finish() }
+        emitter.progress(.transcribing, detail: tracks.map(\.url.lastPathComponent).joined(separator: ", "))
+        return try await withStdoutRedirectedToStderr {
+            try await ConversationTranscription.run(
+                tracks: tracks, options: options, session: session, mixdown: mixdown,
+                downloadProgress: { emitter.progress(.downloading, fraction: $0, detail: modelName) },
+                progress: { fraction in
+                    bar?.update(fraction)
+                    emitter.progress(.transcribing, fraction: fraction)
+                }
+            )
+        }
+    }
+
+    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio.
+    private func transcribeConversation() async throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-conversation-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let mixdown = save == nil ? nil : scratch.appendingPathComponent("conversation.m4a")
+        var transcript = TranscriptPostProcessor.orthographyOnly.apply(
+            try await conversation(session: TranscriptionSession(), mixdown: mixdown)
+        )
+        if summarise {
+            do {
+                transcript.summary = try await SummaryService(features: ParolaCLI.features).summarise(transcript)
+            } catch {
+                stderr("warning: summary skipped — \(error.localizedDescription)")
+            }
+        }
+        let translationNote: TranslationNote?
+        (transcript, translationNote) = await translatingIfAsked(transcript)
+        warnIfLanguageAssumed(transcript)
+        reportTiming(transcript)
+        try emitTranscript(
+            transcript, sourceURL: mixdown ?? scratch, entrySource: .file,
+            title: ConversationTracks.title(for: inputs.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }),
+            notes: [translationNote], emitter: MCPProgressEmitter(enabled: mcp)
+        )
+    }
+}

@@ -143,7 +143,8 @@ An unknown `key:value`, or a token with an empty or unreadable value, is searche
 
 | Argument | Type | Meaning |
 |---|---|---|
-| `path` | string, required | Absolute path to the audio or video file. |
+| `path` | string | Absolute path to the audio or video file. Required unless `tracks` is given. |
+| `tracks` | array | Instead of `path`: a conversation recorded with one file per speaker, as 2 to 8 objects `{"path": …, "speaker": …}`. See below. |
 | `model` | string | Variant id from `parola_list_models`. Defaults to the recommended model. |
 | `language` | string | Two-letter code (`en`, `it`, …). Omit to auto-detect. |
 | `format` | string | `txt` (default), `md`, `srt`, `vtt`, `json`. |
@@ -210,6 +211,30 @@ folders there are. The entry keeps
 a copy of the source audio or video, so saving a 2 GB recording puts another
 2 GB in the library. A failed save is reported in that block rather than
 failing the call — the transcript itself is still returned.
+
+### One file per speaker
+
+A podcast or an interview recorded with a microphone per person can go in as
+`tracks`, one object per file:
+
+```json
+"tracks": [
+  { "path": "/Users/you/Episode 12/anna.wav", "speaker": "Anna" },
+  { "path": "/Users/you/Episode 12/marco.wav", "speaker": "Marco" }
+]
+```
+
+Each file is transcribed on its own, without speaker detection, and the result
+is one transcript in time order where every line carries its file's speaker. A
+`speaker` left out is the file's name without its extension; two tracks can't
+share a name. The files have to start at the same moment, as a multi-track
+recorder exports them; they may end at different times. Where one person's
+voice leaks into another person's microphone, the line is written once, under
+the louder microphone; two people talking over each other both keep their
+lines. With `save`, the entry is titled after the folder the files share, or
+the first file when they sit in different folders, and keeps a mix of all the
+tracks as its audio rather than copies of the files. `skip_duplicates` doesn't
+apply to tracks.
 
 Every result also carries a block saying what the run cost:
 

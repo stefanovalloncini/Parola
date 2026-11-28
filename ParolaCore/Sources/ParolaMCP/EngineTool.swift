@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 /// MCP tools served directly by the engine — no running app required. Exhaustively switched in `MCPServer.invoke` so registration and handling stay in sync.
 public enum EngineTool: String, CaseIterable, Sendable {
@@ -27,7 +28,21 @@ public enum EngineTool: String, CaseIterable, Sendable {
                 inputSchema: AnyEncodable([
                     "type": "object",
                     "properties": [
-                        "path": ["type": "string", "description": "Absolute path to the audio or video file."],
+                        "path": ["type": "string", "description": "Absolute path to the audio or video file. Required unless tracks is given."],
+                        "tracks": [
+                            "type": "array",
+                            "minItems": ConversationTracks.allowed.lowerBound,
+                            "maxItems": ConversationTracks.allowed.upperBound,
+                            "description": "Instead of path: a conversation recorded with one file per speaker, 2 to 8 files that start at the same moment. Each file is transcribed on its own without speaker detection, and the result is one transcript where every line carries its file's speaker; a voice that leaks into another microphone is written once. With save, the entry keeps a mix of all the files as its audio.",
+                            "items": [
+                                "type": "object",
+                                "properties": [
+                                    "path": ["type": "string", "description": "Absolute path to this speaker's audio or video file."],
+                                    "speaker": ["type": "string", "description": "The speaker's name. Defaults to the file's name without its extension."],
+                                ],
+                                "required": ["path"],
+                            ],
+                        ],
                         "model": ["type": "string", "description": "Model variant id (see parola_list_models). Defaults to the recommended model."],
                         "language": ["type": "string", "description": "Two-letter language code (en, it, ...). Omit to auto-detect."],
                         "format": ["type": "string", "description": "Output format: txt, md, srt, vtt, json", "enum": TranscribeFormat.allCases.map(\.rawValue)],
@@ -39,7 +54,6 @@ public enum EngineTool: String, CaseIterable, Sendable {
                         "folder": ["type": "string", "description": "With save, the existing library folder to file the entry in, as a path such as Clients/Acme. Folders are made in the Parola app; an unknown path is an error that lists them."],
                         "skip_duplicates": ["type": "boolean", "default": false, "description": "Return the existing entry's details instead of transcribing when the library already holds this exact file. Off by default: the run proceeds and the result carries a note."],
                     ],
-                    "required": ["path"],
                 ] as [String: Any])
             )
         case .listModels:
