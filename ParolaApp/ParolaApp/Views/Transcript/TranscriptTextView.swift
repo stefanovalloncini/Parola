@@ -142,6 +142,38 @@ enum TranscriptTextViewPool {
     }
 }
 
+/// TextKit 1 fills a run's background over the line spacing below the line as well; the washes keep to the line itself.
+final class TranscriptLayoutManager: NSLayoutManager {
+    override func fillBackgroundRectArray(
+        _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange charRange: NSRange, color: NSColor
+    ) {
+        guard let trimmed = trimmedRuns(UnsafeBufferPointer(start: rectArray, count: rectCount), at: charRange.location, color: color)
+        else {
+            super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
+            return
+        }
+        trimmed.withUnsafeBufferPointer { rects in
+            guard let base = rects.baseAddress else { return }
+            super.fillBackgroundRectArray(base, count: rects.count, forCharacterRange: charRange, color: color)
+        }
+    }
+
+    /// Nil for anything but a run's own background colour: the selection spans the spacing, as it does everywhere on the Mac.
+    private func trimmedRuns(_ rects: UnsafeBufferPointer<NSRect>, at index: Int, color: NSColor) -> [NSRect]? {
+        guard let storage = textStorage, index < storage.length,
+              storage.attribute(.backgroundColor, at: index, effectiveRange: nil) as? NSColor == color,
+              let style = storage.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle,
+              style.lineSpacing > 0,
+              let font = storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont
+        else { return nil }
+        let line = defaultLineHeight(for: font)
+        return rects.map { rect in
+            guard rect.height > line + style.lineSpacing / 2 else { return rect }
+            return NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - style.lineSpacing)
+        }
+    }
+}
+
 final class TranscriptNSTextView: NSTextView {
     var handlers = TranscriptTextHandlers()
 
@@ -153,7 +185,7 @@ final class TranscriptNSTextView: NSTextView {
 
     static func make() -> TranscriptNSTextView {
         let storage = NSTextStorage()
-        let layout = NSLayoutManager()
+        let layout = TranscriptLayoutManager()
         storage.addLayoutManager(layout)
         let container = NSTextContainer(size: NSSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true

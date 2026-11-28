@@ -135,6 +135,32 @@ struct TranscriptTextMenuTests {
         #expect(ContinuousChunks.turnText(at: 3, in: chunks) == "B\nLine 3. Line 4.")
     }
 
+    @Test("a highlight box is one line tall on every line, the last one included")
+    func highlightLeavesTheLineSpacingOut() throws {
+        let step = TranscriptTextStep(0)
+        let style = TranscriptTextStyle(step: step, serif: false, color: .black)
+        var text = AttributedString(Array(repeating: "same", count: 40).joined(separator: " "))
+        let wash = Color(red: 1, green: 0, blue: 0)
+        let first = try #require(text.range(of: "same"))
+        let last = try #require(text.range(of: "same", options: .backwards))
+        text[first].backgroundColor = wash
+        text[last].backgroundColor = wash
+        let view = TranscriptNSTextView.make()
+        view.appearance = NSAppearance(named: .aqua)
+        view.show(text, style: style)
+        view.frame = NSRect(x: 0, y: 0, width: 240, height: view.height(forWidth: 240))
+        let lineHeight = try #require(view.layoutManager).defaultLineHeight(for: style.font)
+        #expect(view.bounds.height > 3 * lineHeight)
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsHigh) / view.bounds.height
+        let boxes = Self.washedRowRuns(rep).map { CGFloat($0) / scale }
+        #expect(boxes.count == 2)
+        for box in boxes {
+            #expect(abs(box - lineHeight) <= 1.5, "box \(box) pt, line \(lineHeight) pt, spacing \(step.leading) pt")
+        }
+    }
+
     @Test("the current card's text under karaoke offers what the card is now, not what it was", arguments: [true, false])
     func karaokeTextMenuFollowsTheCard(timedWords: Bool) async throws {
         let model = EntryWindowTestSupport.makeModel("text-menu-karaoke-\(timedWords)")
@@ -360,6 +386,26 @@ struct TranscriptTextMenuTests {
             with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: view.window?.windowNumber ?? 0,
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1
         ))
+    }
+
+    /// How many pixel rows each band of the pure red wash covers, top to bottom.
+    static func washedRowRuns(_ rep: NSBitmapImageRep) -> [Int] {
+        var runs: [Int] = []
+        var current = 0
+        for y in 0..<rep.pixelsHigh {
+            let washed = (0..<rep.pixelsWide).contains { x in
+                guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return color.alphaComponent > 0.5 && color.redComponent > 0.8 && color.greenComponent < 0.3 && color.blueComponent < 0.3
+            }
+            if washed {
+                current += 1
+            } else if current > 0 {
+                runs.append(current)
+                current = 0
+            }
+        }
+        if current > 0 { runs.append(current) }
+        return runs
     }
 }
 
