@@ -27,4 +27,10 @@ struct BatchStatusLocalizationTests {
         #expect(String(localized: "1 segment", bundle: bundle) == "1 segmento")
         #expect(String(localized: "Completed · \(segments)", bundle: bundle) == "Completato · 12 segmenti")
     }
+
+    @Test("a conversation's track count follows the status after the same separator, in Italian too")
+    func trackCountKeepsItsSeparator() throws {
+        #expect(BatchJobStatus.tracksAfterStatus(2, bundle: try italianBundle()) == "· 2 tracce")
+        #expect(BatchJobStatus.tracksAfterStatus(2) == "· 2 tracks")
+    }
 }

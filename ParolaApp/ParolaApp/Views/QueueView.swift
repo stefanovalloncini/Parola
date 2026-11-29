@@ -87,13 +87,20 @@ struct QueueView: View {
 
     /// Cached once per queue change and read off the main thread: statting every file inside the sort would hit the disk on every progress tick.
     private func refreshFileSizes() async {
-        let files = Dictionary(model.batchBuckets.allRows.map { ($0.url, $0.tracks?.map(\.url) ?? [$0.url]) }, uniquingKeysWith: { first, _ in first })
+        let files = Self.sizedFiles(of: model.batchBuckets.allRows)
         guard sortOption == .largestFirst, Set(files.keys) != Set(fileSizes.keys) else { return }
-        // A conversation weighs what its tracks do, not its mix, which isn't written yet.
-        let sizes = try? await AppModel.offMainIO(qos: .utility) {
-            files.mapValues { urls in urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
-        }
+        let sizes = try? await AppModel.offMainIO(qos: .utility) { Self.sizes(of: files) }
         fileSizes = sizes ?? [:]
+    }
+
+    /// The files each row weighs for Largest First: a conversation its tracks, not its mix, which isn't written yet.
+    nonisolated static func sizedFiles(of rows: [BatchJob]) -> [URL: [URL]] {
+        Dictionary(rows.map { ($0.url, $0.tracks?.map(\.url) ?? [$0.url]) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Reads the disk, so it runs off the main thread.
+    nonisolated static func sizes(of files: [URL: [URL]]) -> [URL: Int] {
+        files.mapValues { urls in urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } }
     }
 
     /// The first row of the selection in the order the list shows, which is what the model's one selected job follows.

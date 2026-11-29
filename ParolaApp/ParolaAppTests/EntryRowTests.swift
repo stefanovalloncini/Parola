@@ -275,6 +275,44 @@ struct JobRowTests {
         #expect(JobRow(job: job, cancel: .oneJob(status: .transcribing)) != row)
     }
 
+    @Test("a conversation's row keeps its track count through the queue's buckets, on screen and for VoiceOver")
+    func conversationRowCountsItsTracks() throws {
+        let tracks = ["anna", "marco", "lucia"].map { ConversationTrack(url: URL(fileURLWithPath: "/tmp/JobRowTests/Episode 12/\($0).wav")) }
+        let job = BatchJob(url: URL(fileURLWithPath: "/tmp/JobRowTests/parola-conversation-1/Episode 12.m4a"), tracks: tracks)
+        let shown = try #require(BatchJobBuckets([job]).allRows.first)
+        let row = JobRow(job: shown)
+        #expect(row.trackCount == 3)
+        #expect(BatchJobStatus.tracksAfterStatus(3) == "· 3 tracks")
+        let hosted = HostedWindow(row, width: 700, height: 80)
+        defer { hosted.close() }
+        let spoken = HostedAccessibility.elements(in: hosted.host).compactMap(\.label)
+        #expect(spoken.contains("Episode 12, Queued, 3 tracks"))
+    }
+
+    @Test("Largest First weighs a conversation by what its tracks weigh, not by its mix")
+    func largestFirstWeighsTheTracks() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JobRowTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let anna = folder.appendingPathComponent("anna.wav")
+        let marco = folder.appendingPathComponent("marco.wav")
+        let solo = folder.appendingPathComponent("solo.wav")
+        try Data(count: 1_000).write(to: anna)
+        try Data(count: 2_500).write(to: marco)
+        try Data(count: 3_000).write(to: solo)
+        let single = BatchJob(url: solo)
+        let conversation = BatchJob(
+            url: folder.appendingPathComponent("parola-conversation-1/Chat.m4a"),
+            tracks: [ConversationTrack(url: anna), ConversationTrack(url: marco)]
+        )
+        let buckets = BatchJobBuckets([single, conversation])
+        let sizes = QueueView.sizes(of: QueueView.sizedFiles(of: buckets.allRows))
+        #expect(sizes[conversation.url] == 3_500)
+        #expect(sizes[single.url] == 3_000)
+        let order = JobListLayout.sections(buckets: buckets, query: "", sort: .largestFirst, sizes: sizes).flatMap(\.jobs).map(\.id)
+        #expect(order == [conversation.id, single.id])
+    }
+
     @Test("a running job has no glyph, since its bar is the indicator")
     func statusGlyphsMatchTheState() {
         #expect(BatchJobStatus.symbol(for: .transcribing) == nil)

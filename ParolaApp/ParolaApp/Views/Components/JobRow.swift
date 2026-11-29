@@ -50,6 +50,11 @@ enum BatchJobStatus {
         String(localized: "\(count) tracks", bundle: bundle)
     }
 
+    /// "· 3 tracks": the track count as the row draws it after the status.
+    static func tracksAfterStatus(_ count: Int, bundle: Bundle = .main) -> String {
+        "· " + tracks(count, bundle: bundle)
+    }
+
     static func symbol(for status: BatchJob.Status, exportFailed: Bool = false) -> String? {
         if status == .done, exportFailed { return "exclamationmark.triangle.fill" }
         switch status {
@@ -230,7 +235,7 @@ struct JobRow: View, Equatable {
             )
             .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : BatchJobStatus.textTint(for: status))
             if let trackCount {
-                Text(verbatim: BatchJobStatus.tracks(trackCount))
+                Text(verbatim: BatchJobStatus.tracksAfterStatus(trackCount))
                     .font(DS.Font.secondary)
                     .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.secondaryText)
                     .lineLimit(1)
