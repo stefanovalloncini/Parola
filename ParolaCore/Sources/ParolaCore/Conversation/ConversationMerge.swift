@@ -7,10 +7,12 @@ enum ConversationMerge {
         let transcript: Transcript
     }
 
-    /// How much louder another microphone has to be in a window, in dB: a voice in the next chair usually arrives 15 dB down or more.
-    static let leakMargin: Double = 10
+    /// In dB, how far below its own speaking level a window sits, and how much nearer its own the other track is, to read as its voice.
+    static let leakMargin: Double = 8
     /// The share of a segment's windows with sound in them that another track has to lead for the segment to read as its voice.
     static let leakShare = 0.6
+    /// Where among a track's windows inside its own lines its speaking level sits: the loud part, since lines that leaked in read lower.
+    static let speakingPercentile = 0.9
     /// How much of a segment that track's own lines have to cover: it has to be speaking there too.
     static let leakCover = 0.5
 
@@ -82,19 +84,34 @@ enum ConversationMerge {
     }
 }
 
-/// Which segments are another microphone's voice, judged window by window so a short loud sound never outweighs a line.
+/// Which segments are another microphone's voice, each track judged against its own speaking level and window by window.
 struct LeakRule {
     let parts: [ConversationMerge.Part]
     let levels: TrackLevels
-    /// For each track's segments, the tracks that are clearly louder through most of it.
+    /// Each track's speaking level in dBFS; nil for a track with no sound inside its lines.
+    let speaking: [Double?]
+    /// For each track's segments, the tracks that are clearly nearer their own speaking level through most of it.
     private let leaders: [[Set<Int>]]
 
     init(parts: [ConversationMerge.Part], levels: TrackLevels) {
         self.parts = parts
         self.levels = levels
+        let speaking = parts.indices.map { Self.speakingLevel(of: parts[$0].transcript.segments, in: $0, levels: levels) }
+        self.speaking = speaking
         leaders = parts.indices.map { track in
-            parts[track].transcript.segments.map { Self.leaders(of: $0, on: track, among: parts.indices, levels: levels) }
+            parts[track].transcript.segments.map { Self.leaders(of: $0, on: track, among: parts.indices, levels: levels, speaking: speaking) }
         }
+    }
+
+    /// What the track's microphone reads when its own speaker talks: a high level among the windows inside its lines.
+    static func speakingLevel(of segments: [TranscriptSegment], in track: Int, levels: TrackLevels) -> Double? {
+        let sounding = segments
+            .flatMap { levels.windows(from: $0.start, to: $0.end) }
+            .map { SpeakerSideAttribution.decibels(levels.tracks[track][$0]) }
+            .filter { $0 >= SpeakerSideAttribution.floor }
+            .sorted()
+        guard !sounding.isEmpty else { return nil }
+        return sounding[Int((Double(sounding.count - 1) * ConversationMerge.speakingPercentile).rounded())]
     }
 
     /// Led through most of its sound by a track whose own lines cover it; a line that is itself led never counts as its own.
@@ -106,11 +123,14 @@ struct LeakRule {
         }
     }
 
-    private static func leaders(of segment: TranscriptSegment, on track: Int, among tracks: Range<Int>, levels: TrackLevels) -> Set<Int> {
+    /// A speaker talking at their usual level is never led, however loud the other microphone is, whatever the gains.
+    private static func leaders(
+        of segment: TranscriptSegment, on track: Int, among tracks: Range<Int>, levels: TrackLevels, speaking: [Double?]
+    ) -> Set<Int> {
         let windows = levels.windows(from: segment.start, to: segment.end)
-        guard !windows.isEmpty else { return [] }
+        guard !windows.isEmpty, let ownLevel = speaking[track] else { return [] }
         return Set(tracks.filter { other in
-            guard other != track else { return false }
+            guard other != track, let otherLevel = speaking[other] else { return false }
             var sounding = 0
             var led = 0
             for window in windows {
@@ -118,7 +138,8 @@ struct LeakRule {
                 let theirs = SpeakerSideAttribution.decibels(levels.tracks[other][window])
                 guard max(own, theirs) >= SpeakerSideAttribution.floor else { continue }
                 sounding += 1
-                if theirs - own >= ConversationMerge.leakMargin { led += 1 }
+                let below = own - ownLevel
+                if below <= -ConversationMerge.leakMargin, (theirs - otherLevel) - below >= ConversationMerge.leakMargin { led += 1 }
             }
             return sounding > 0 && Double(led) >= ConversationMerge.leakShare * Double(sounding)
         })

@@ -190,6 +190,58 @@ struct ConversationTests {
         #expect(merged.segments.map(\.speaker) == ["Alice"])
     }
 
+    @Test("a laugh on Bob's microphone through most of Alice's line keeps her line under her, and his copy stays beside it")
+    func aLoudSoundOverMostOfALineKeepsIt() {
+        let alice = levels([(2, -17.5), (1, -20)])
+        let bob = levels([(2, -3), (1, -38)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 3, "Here is my whole point.")]),
+            part("Bob", [line(0, 0, 3, "Here is my whole point, heard by Bob.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(merged.segments.map(\.text) == ["Here is my whole point.", "Here is my whole point, heard by Bob."])
+        #expect(merged.segments.map(\.speaker) == ["Alice", "Bob"])
+    }
+
+    @Test("Alice's short interjection, said at her usual level, stays inside Bob's turn twelve decibels louder on his microphone")
+    func crosstalkAtDifferentLevelsKeepsBoth() {
+        let alice = levels([(1.5, -26), (1, -19), (1.5, -26)])
+        let bob = levels([(4, -8)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 1.5, 2.5, "Wait, no.")]),
+            part("Bob", [line(0, 0, 4, "So the plan is to ship it on Friday.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(merged.segments.map(\.text) == ["So the plan is to ship it on Friday.", "Wait, no."])
+        #expect(merged.segments.map(\.speaker) == ["Bob", "Alice"])
+    }
+
+    @Test("a quiet speaker who reaches the next, hotter microphone louder than her own keeps her line, and its copy there goes")
+    func aQuietVoiceOnAHotMicStaysItsOwn() {
+        let alice = levels([(2, -35), (2, -53)])
+        let bob = levels([(2, -24), (2, -6)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 2, "I think we should wait.")]),
+            part("Bob", [line(0, 0, 2, "I think we should wait, heard by Bob."), line(1, 2, 4, "Then let's wait.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(merged.segments.map(\.text) == ["I think we should wait.", "Then let's wait."])
+        #expect(merged.segments.map(\.speaker) == ["Alice", "Bob"])
+    }
+
+    @Test("a line led only by a track whose covering line is itself a leaked copy stays: a leaked copy never vouches")
+    func aLeakedCopyNeverVouches() {
+        let alice = levels([(2, -31), (4, -20)])
+        let bob = levels([(2, -15), (4, -38)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 2, "Mm, right."), line(1, 2, 6, "And the second thing is this.")]),
+            part("Bob", [line(0, 0, 6, "Ha, and the second thing is this.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(merged.segments.map(\.text) == ["Mm, right.", "And the second thing is this."])
+        #expect(merged.segments.map(\.speaker) == ["Alice", "Alice"])
+    }
+
     @Test("windows stay on time at 22.05 kHz: fifty seconds make a thousand windows")
     func windowsFollowTheClock() {
         let rate = 22_050.0
