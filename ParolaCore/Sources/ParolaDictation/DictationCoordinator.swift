@@ -230,6 +230,7 @@ public actor DictationCoordinator {
         guard isListening else {
             if startInFlight {
                 generation &+= 1
+                await announceDroppedStart()
                 await recorder.stopAndDiscard()
                 return
             }
@@ -492,7 +493,13 @@ public actor DictationCoordinator {
             await cancelListening()
         } else if startInFlight {
             generation &+= 1
+            await announceDroppedStart()
         }
+    }
+
+    /// A dropped start moves no state, so nothing is published, yet while idle the front end may be showing the press as starting.
+    private func announceDroppedStart() async {
+        if state == .idle { await onStateChange(.idle) }
     }
 
     private func beginListening() async {

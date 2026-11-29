@@ -357,6 +357,26 @@ struct ModelResidencyTests {
         model.abortDictation()
     }
 
+    @Test("a press dropped while the speech model loads takes the capsule down with it")
+    func droppedPressClearsTheCapsule() async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let model = await armDuringTheWarm(load: load, recorder: recorder).model
+        let controller = model.dictationController
+
+        controller.simulatePress()
+        await waitUntil { controller.preparingModel }
+        await controller.dropStartingTake()
+
+        #expect(!controller.preparingModel)
+        #expect(!controller.hudIsUp)
+        await load.release()
+        await waitUntil { await recorder.discards == 2 }
+        #expect(model.dictationState == .idle)
+        #expect(!controller.preparingModel)
+        model.abortDictation()
+    }
+
     // MARK: - Picker
 
     @Test("opening the picker refreshes the list and warms nothing")

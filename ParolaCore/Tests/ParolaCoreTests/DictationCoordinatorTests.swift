@@ -863,6 +863,29 @@ struct DictationCoordinatorTests {
         #expect(!(await states.captured).contains(.listening))
     }
 
+    @Test("a start withdrawn or cancelled while the recorder is still starting says the resting state again at once", arguments: [false, true])
+    func withdrawnStartReannouncesTheRest(byCancel: Bool) async throws {
+        let recorder = GatedRecorder()
+        let states = StateRecorder()
+        let coord = DictationCoordinator(hotkey: MockHotkey(), recorder: recorder, inserter: MockInserter()) { await states.record($0) }
+        await coord.startMonitoring()
+        let press = Task { await coord.handle(.press) }
+        var spins = 0
+        while await recorder.gateArmed == false, spins < 100_000 {
+            await Task.yield()
+            spins += 1
+        }
+
+        if byCancel { await coord.cancelListening() } else { await coord.handle(.cancel) }
+        #expect(await states.captured == [.idle], "the front end hears it before the recorder's start returns")
+
+        await recorder.openGate()
+        await press.value
+        await coord.drain()
+        await #expect(coord.state == .idle)
+        #expect(!(await states.captured).contains(.listening))
+    }
+
     @Test("a press that didn't start the take leaves it listening, and the next tap still inserts its text")
     func withdrawnIgnoredPressLeavesTheTakeAlone() async throws {
         let recorder = MockRecorder(outcome: .text("kept"))
