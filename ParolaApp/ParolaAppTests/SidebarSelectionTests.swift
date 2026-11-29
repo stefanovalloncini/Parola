@@ -141,31 +141,69 @@ struct SidebarOnScreenTests {
         #expect(model.phase == run, "the pick leaves the run alone")
     }
 
-    @Test("a pick reaches the screen before its page is built, and of two quick picks the later one wins")
-    func pickIsAcknowledgedBeforeTheRouteChanges() async throws {
+    @Test("a pick draws its row in the main window before its page is built, and of two quick picks the later one wins")
+    func pickIsDrawnBeforeTheRouteChanges() async throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("sidebar-ack"))
         await model.libraryRefreshTask?.value
-        let routesAtAcknowledgement = RouteLog()
-        model.sidebarPickAcknowledger = { routesAtAcknowledgement.routes.append(model.route) }
-        let sidebar = HostedWindow(LibrarySidebar().environment(model), width: 240, height: 600)
-        defer { sidebar.close() }
-        _ = await waitUntil { sidebar.rowCount > 4 }
-        let outline = try #require(sidebar.table)
-        let statistics = try #require(sidebar.row(identifiedBy: "Sidebar.Row.Statistics"))
-        let deleted = try #require(sidebar.row(identifiedBy: "Sidebar.Row.RecentlyDeleted"))
+        model.mainSidebar.userSet(.all)
+        let hosted = HostedWindow(ContentView().environment(model), width: 1180, height: 760, toolbar: true)
+        defer { hosted.close() }
+        let outline = try #require(await Self.sidebarTable(in: hosted))
+        #expect(model.mainWindow === hosted.window)
+        let statistics = try #require(Self.row(identifiedBy: "Sidebar.Row.Statistics", in: outline))
+        let deleted = try #require(Self.row(identifiedBy: "Sidebar.Row.RecentlyDeleted", in: outline))
+        let log = AcknowledgementLog()
+        model.sidebarPickAcknowledger = { [unowned model, weak outline] in
+            log.routes.append(model.route)
+            let committed = CALayer()
+            model.mainWindow?.contentView?.layer?.addSublayer(committed)
+            LibrarySidebar.acknowledge(model.mainWindow)
+            let picked = outline.flatMap { $0.rowView(atRow: $0.selectedRow, makeIfNecessary: false) }
+            if picked.map(Self.waitsToBeDrawn) != false || model.mainWindow?.viewsNeedDisplay != false || committed.presentation() == nil {
+                log.picksNotOnScreen += 1
+            }
+            committed.removeFromSuperlayer()
+        }
 
         outline.selectRowIndexes([statistics], byExtendingSelection: false)
-        #expect(routesAtAcknowledgement.routes == [.transcript])
+        #expect(log.routes == [.transcript])
         #expect(model.route == .statistics)
 
         outline.selectRowIndexes([deleted], byExtendingSelection: false)
         outline.selectRowIndexes([statistics], byExtendingSelection: false)
-        #expect(routesAtAcknowledgement.routes == [.transcript, .statistics, .recentlyDeleted])
+        #expect(log.routes == [.transcript, .statistics, .recentlyDeleted])
         #expect(model.route == .statistics)
+        #expect(log.picksNotOnScreen == 0, "a picked row was not laid out, drawn and committed before its page began")
+    }
+
+    private static func sidebarTable(in hosted: HostedWindow) async -> NSTableView? {
+        func tables(in view: NSView) -> [NSTableView] {
+            (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables(in:))
+        }
+        var found: NSTableView?
+        _ = await waitUntil {
+            hosted.host.layoutSubtreeIfNeeded()
+            hosted.window.displayIfNeeded()
+            found = tables(in: hosted.host).first { row(identifiedBy: "Sidebar.Row.Statistics", in: $0) != nil }
+            return found != nil
+        }
+        return found
+    }
+
+    private static func waitsToBeDrawn(_ view: NSView) -> Bool {
+        view.needsLayout || view.needsDisplay || view.subviews.contains(where: waitsToBeDrawn)
+    }
+
+    private static func row(identifiedBy identifier: String, in table: NSTableView) -> Int? {
+        (0..<table.numberOfRows).first { row in
+            guard let view = table.rowView(atRow: row, makeIfNecessary: true) else { return false }
+            return HostedAccessibility.elements(in: view).contains { $0.identifier?.hasSuffix(identifier) == true }
+        }
     }
 
     @MainActor
-    private final class RouteLog {
+    private final class AcknowledgementLog {
         var routes: [AppModel.Route] = []
+        var picksNotOnScreen = 0
     }
 }

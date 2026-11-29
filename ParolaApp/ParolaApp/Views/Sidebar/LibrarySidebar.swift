@@ -92,13 +92,13 @@ struct LibrarySidebar: View {
 
     /// A click or an arrow key: the row's new highlight goes to the screen first, then the page is built in its one long turn.
     static func pick(_ item: SidebarItem, model: AppModel) {
-        if let acknowledge = model.sidebarPickAcknowledger {
-            acknowledge()
-        } else {
-            model.mainWindow?.displayIfNeeded()
-            CATransaction.flush()
-        }
+        if let hook = model.sidebarPickAcknowledger { hook() } else { acknowledge(model.mainWindow) }
         open(item, model: model)
+    }
+
+    static func acknowledge(_ window: NSWindow?) {
+        window?.displayIfNeeded()
+        CATransaction.flush()
     }
 
     private func current(people: [UUID]) -> SidebarItem? {
