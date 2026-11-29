@@ -129,44 +129,48 @@ public enum ConversationTranscription {
         return domain == NSCocoaErrorDomain || domain == NSOSStatusErrorDomain || domain == "com.apple.coreaudio.avfaudio"
     }
 
-    /// The rates of the tracks AVFoundation opens, read before any track runs, off the pool, on the read deadline, ended by a cancel.
+    /// Before any track runs: the same file twice through a link, a container only ffmpeg reads with no ffmpeg, a file that won't open.
     private static func checked(_ tracks: [ConversationTrack], preflight: Preflight) async throws -> [Double] {
-        let reached = OSAllocatedUnfairLock(initialState: 0)
-        let outcome = await AsyncTimeout.run(preflight.deadline, clock: preflight.clock) { () async -> Result<[Double], any Error> in
+        var files: [String] = []
+        for track in tracks {
+            files.append(try await bounded(track, preflight) { ConversationTracks.resolvedFile(of: track.url) })
+        }
+        if let problem = ConversationTracks.problem(in: tracks, files: files) { throw problem }
+        var rates: [Double] = []
+        for track in tracks {
+            if let opened = try await bounded(track, preflight, { try rate(of: track, ffmpeg: preflight.ffmpeg) }) { rates.append(opened) }
+        }
+        return rates
+    }
+
+    /// One track's read off the pool, on a read deadline of its own, ended at once by a cancel; running out of time names the track.
+    private static func bounded<T: Sendable>(
+        _ track: ConversationTrack, _ preflight: Preflight, _ read: @escaping @Sendable () throws -> T
+    ) async throws -> T {
+        let outcome = await AsyncTimeout.run(preflight.deadline, clock: preflight.clock) { () async -> Result<T, any Error> in
             do {
-                return .success(try await abandonableOffPool { try check(tracks, ffmpeg: preflight.ffmpeg, reached: reached) })
+                return .success(try await abandonableOffPool(read))
             } catch {
                 return .failure(error)
             }
         }
         try Task.checkCancellation()
         guard let outcome else {
-            let track = tracks[min(reached.withLock { $0 }, tracks.count - 1)]
             throw ConversationTrackFailure(track: track, underlying: ParolaError.fileReadTimedOut(name: track.url.lastPathComponent))
         }
         return try outcome.get()
     }
 
-    /// The same file twice through a link, a container only ffmpeg reads with no ffmpeg here, or a file that won't open.
-    private static func check(
-        _ tracks: [ConversationTrack], ffmpeg: @Sendable () -> String?, reached: OSAllocatedUnfairLock<Int>
-    ) throws -> [Double] {
-        if let problem = ConversationTracks.problem(in: tracks, files: ConversationTracks.resolvedFiles(of: tracks.map(\.url))) {
-            throw problem
-        }
-        var rates: [Double] = []
-        for (index, track) in tracks.enumerated() {
-            reached.withLock { $0 = index }
-            guard opensAsIs(track.url) else {
-                guard ffmpeg() != nil else {
-                    let missing = ParolaError.unreadableFile(name: track.url.lastPathComponent, reason: FixedFailureText.fileNeedsFFmpeg)
-                    throw ConversationTrackFailure(track: track, underlying: missing)
-                }
-                continue
+    /// Nil for a container only ffmpeg reads, which the session converts before the mix opens it.
+    private static func rate(of track: ConversationTrack, ffmpeg: @Sendable () -> String?) throws -> Double? {
+        guard opensAsIs(track.url) else {
+            guard ffmpeg() != nil else {
+                let missing = ParolaError.unreadableFile(name: track.url.lastPathComponent, reason: FixedFailureText.fileNeedsFFmpeg)
+                throw ConversationTrackFailure(track: track, underlying: missing)
             }
-            rates.append(try ConversationMixdown.sampleRate(of: track))
+            return nil
         }
-        return rates
+        return try ConversationMixdown.sampleRate(of: track)
     }
 
     /// A container only ffmpeg reads is opened when the session converts it, and mixed from that copy.

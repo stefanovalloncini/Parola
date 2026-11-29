@@ -61,7 +61,11 @@ public enum ConversationTracks {
 
     /// Each file's path through its links. It reads the disk, so it runs off the main thread and the Swift pool.
     public static func resolvedFiles(of urls: [URL]) -> [String] {
-        urls.map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
+        urls.map(resolvedFile(of:))
+    }
+
+    static func resolvedFile(of url: URL) -> String {
+        url.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// The folder every file sits in as the Finder names it, or the first file's name when they sit in more than one.

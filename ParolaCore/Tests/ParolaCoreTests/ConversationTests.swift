@@ -156,6 +156,20 @@ private func backstop(_ pipe: URL) -> Task<Void, Never> {
     }
 }
 
+/// A track's check that waits until the test lets it pass, one track at a time.
+private final class SlowCheck: Sendable {
+    let entered = Awaitable(0)
+    private let release = DispatchSemaphore(value: 0)
+
+    func pass() -> String? {
+        entered.increment()
+        release.wait()
+        return "/usr/local/bin/ffmpeg"
+    }
+
+    func letGo() { release.signal() }
+}
+
 /// Lets a test hold the mix after its first chunk until it says so.
 private final class MixHold: Sendable {
     let chunks = Awaitable(0)
@@ -567,6 +581,48 @@ struct ConversationTests {
         }
         #expect(await stub.asked.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("each track's checks get the whole read deadline: two slow tracks that together run past it still go through", .timeLimit(.minutes(1)))
+    func eachTrackGetsTheWholeDeadline() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let tracks = try ["Alice", "Bob"].map { name in
+            let url = scratch.folder.appendingPathComponent("\(name.lowercased()).mkv")
+            try Data("matroska".utf8).write(to: url)
+            return ConversationTrack(url: url, speaker: name)
+        }
+        let decoded = try [scratch.alice, scratch.bob].map { source in
+            let folder = scratch.folder.appendingPathComponent("decoded-\(source.lastPathComponent)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = folder.appendingPathComponent(source.lastPathComponent)
+            try FileManager.default.copyItem(at: source, to: copy)
+            return copy
+        }
+        let clock = TestClock()
+        let check = SlowCheck()
+        let preflight = ConversationTranscription.Preflight(deadline: .seconds(10), clock: clock, ffmpeg: { check.pass() })
+
+        let run = Task {
+            try await ConversationTranscription.run(
+                tracks: tracks, options: Scratch.options, mixdown: nil, preflight: preflight, progress: nil, stage: nil
+            ) { call in
+                let index = call.source.url == tracks[0].url ? 0 : 1
+                call.keepsReadCopy(decoded[index])
+                return Transcript(segments: Scratch.lines[decoded[index].lastPathComponent] ?? [], language: "en", modelName: "stub")
+            }
+        }
+        await check.entered.wait(atLeast: 1, "Alice's check")
+        await clock.waitForSleeper()
+        clock.advance(by: .seconds(7))
+        check.letGo()
+        await check.entered.wait(atLeast: 2, "Bob's check")
+        await clock.waitForSleeper()
+        clock.advance(by: .seconds(7))
+        check.letGo()
+
+        let transcript = try await run.value
+        #expect(transcript.segments.map(\.speaker) == ["Alice", "Bob"])
     }
 
     @Test("a cancel while a track's file won't open ends the run at once, the read still parked", .timeLimit(.minutes(1)))
