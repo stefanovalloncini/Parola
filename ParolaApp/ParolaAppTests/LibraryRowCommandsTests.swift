@@ -178,7 +178,7 @@ struct LibraryRowCommandsTests {
         #expect(row.actions == menuTitles)
     }
 
-    @Test("the row menu's submenus keep their words, and none of its titles is a LocalizedStringKey", .timeLimit(.minutes(1)))
+    @Test("the row menu's submenus keep their words, and a source guard finds no LocalizedStringKey title in its menu types", .timeLimit(.minutes(1)))
     func rowMenuTitlesComeLocalized() async throws {
         let model = makeModel("rowcommands-titles")
         let entry = try await add("titles", to: model)
@@ -198,9 +198,9 @@ struct LibraryRowCommandsTests {
         // A LocalizedStringKey title re-reads the whole strings file each time the menu is built.
         func body(of type: String, in file: String) throws -> String {
             let source = try Self.source(file)
-            let start = try #require(source.range(of: "struct \(type)"))
+            let start = try #require(source.range(of: "struct \(type):"))
             let rest = source[start.upperBound...]
-            return String(rest[..<(rest.range(of: "\nstruct ")?.lowerBound ?? rest.endIndex)])
+            return String(rest[..<(rest.range(of: "\n}")?.lowerBound ?? rest.endIndex)])
         }
         let menuTypes = [
             ("LibraryRowItemView", "Views/Library/LibraryRowItems"), ("LibraryRowSubmenu", "Views/Library/LibraryRowItems"),
