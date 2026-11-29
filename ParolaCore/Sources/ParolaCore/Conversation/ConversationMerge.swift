@@ -17,6 +17,8 @@ enum ConversationMerge {
     static let leakCover = 0.5
     /// In dB, how much louder in raw level another track has to be for a window not to count toward this track's speaking level.
     static let drownedMargin: Double = 10
+    /// The share of a led segment's words its covering lines have to say for it to go; a segment of one word needs that word.
+    static let leakWords = 0.6
 
     /// Every track's segments by start time under its speaker; with `levels`, one track per part, leaked voices are left out.
     static func merge(_ parts: [Part], levels: TrackLevels?) -> Transcript {
@@ -73,6 +75,35 @@ enum ConversationMerge {
         return total / (segment.end - segment.start)
     }
 
+    /// Whether `covering` says most of `text`'s words in the same order, with case, punctuation and apostrophes set aside.
+    static func repeats(_ text: String, in covering: [String]) -> Bool {
+        let said = words(text)
+        let found = inOrder(said, words(covering.joined(separator: " ")))
+        return said.count < 2 ? found == said.count : Double(found) >= leakWords * Double(said.count)
+    }
+
+    static func words(_ text: String) -> [String] {
+        var words: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .byWords) { word, _, _, _ in
+            guard let word else { return }
+            words.append(word.lowercased().filter { !"'\u{2019}\u{02BC}".contains($0) })
+        }
+        return words
+    }
+
+    /// How many of `words` `other` holds in the same order.
+    private static func inOrder(_ words: [String], _ other: [String]) -> Int {
+        var previous = [Int](repeating: 0, count: other.count + 1)
+        for word in words {
+            var current = [Int](repeating: 0, count: other.count + 1)
+            for (index, candidate) in other.enumerated() {
+                current[index + 1] = word == candidate ? previous[index] + 1 : max(previous[index + 1], current[index])
+            }
+            previous = current
+        }
+        return previous[other.count]
+    }
+
     private static func speakingTime(_ part: Part) -> Double {
         part.transcript.segments.reduce(0) { $0 + $1.duration }
     }
@@ -86,7 +117,7 @@ enum ConversationMerge {
     }
 }
 
-/// Which segments are another microphone's voice, each track judged against its own speaking level and window by window.
+/// Which segments are another microphone's voice: led by another track against its own speaking level, and said in its lines.
 struct LeakRule {
     let parts: [ConversationMerge.Part]
     let levels: TrackLevels
@@ -94,14 +125,20 @@ struct LeakRule {
     let speaking: [Double?]
     /// For each track's segments, the tracks that are clearly nearer their own speaking level through most of it.
     private let leaders: [[Set<Int>]]
+    /// Each track's segments that no track leads, in order: the only ones that can cover another's.
+    private let own: [[TranscriptSegment]]
 
     init(parts: [ConversationMerge.Part], levels: TrackLevels) {
         self.parts = parts
         self.levels = levels
         let speaking = parts.indices.map { Self.speakingLevel(of: parts[$0].transcript.segments, in: $0, levels: levels) }
         self.speaking = speaking
-        leaders = parts.indices.map { track in
+        let leaders = parts.indices.map { track in
             parts[track].transcript.segments.map { Self.leaders(of: $0, on: track, among: parts.indices, levels: levels, speaking: speaking) }
+        }
+        self.leaders = leaders
+        own = parts.indices.map { track in
+            zip(parts[track].transcript.segments, leaders[track]).filter { $0.1.isEmpty }.map(\.0)
         }
     }
 
@@ -119,12 +156,13 @@ struct LeakRule {
         return heard[Int((Double(heard.count - 1) * ConversationMerge.speakingPercentile).rounded())]
     }
 
-    /// Led through most of its sound by a track whose own lines cover it; a line that is itself led never counts as its own.
+    /// Led through most of its sound by a track whose own lines cover it and say most of its words; a led line never vouches.
     func isLeak(track: Int, index: Int) -> Bool {
         let segment = parts[track].transcript.segments[index]
         return leaders[track][index].contains { other in
-            let own = parts[other].transcript.segments.indices.filter { leaders[other][$0].isEmpty }
-            return ConversationMerge.covered(segment, by: own.map { parts[other].transcript.segments[$0] }) >= ConversationMerge.leakCover
+            let covering = own[other].filter { $0.start < segment.end && $0.end > segment.start }
+            return ConversationMerge.covered(segment, by: covering) >= ConversationMerge.leakCover
+                && ConversationMerge.repeats(segment.text, in: covering.map(\.text))
         }
     }
 

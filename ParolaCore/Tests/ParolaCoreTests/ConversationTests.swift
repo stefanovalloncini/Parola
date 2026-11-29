@@ -213,18 +213,62 @@ struct ConversationTests {
             part("Alice", [
                 line(0, 0, 2, "Alice talks."),
                 line(1, 2, 4, "Alice over Bob."),
-                line(2, 4, 6, "Bob, heard by Alice."),
+                line(2, 4, 6, "Bob talks."),
                 line(3, 6, 7, "Alice aside."),
             ]),
             part("Bob", [
-                line(0, 0, 2, "Alice, heard by Bob."),
+                line(0, 0, 2, "Alice talks."),
                 line(1, 2, 4, "Bob over Alice."),
                 line(2, 4, 6, "Bob talks."),
             ]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(merged.segments.map(\.text) == ["Alice talks.", "Alice over Bob.", "Bob over Alice.", "Bob talks.", "Alice aside."])
-        #expect(merged.segments.map(\.speaker) == ["Alice", "Alice", "Bob", "Bob", "Alice"])
+        #expect(said(merged) == ["Alice: Alice talks.", "Alice: Alice over Bob.", "Bob: Bob over Alice.", "Bob: Bob talks.", "Alice: Alice aside."])
+    }
+
+    @Test("Alice's soft aside under a long line of Bob's stays, since Bob's line doesn't say its words")
+    func aSoftAsideUnderALongLineStays() {
+        let alice = levels([(2, -20), (2, -20), (2, -38), (1, -40)])
+        let bob = levels([(2, -40), (2, -21), (2, -20), (1, -20)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [
+                line(0, 0, 2, "Alice talks."),
+                line(1, 2, 4, "Alice over Bob."),
+                line(2, 4, 6, "Bob talks."),
+                line(3, 6, 7, "Alice aside."),
+            ]),
+            part("Bob", [
+                line(0, 0, 2, "Alice talks."),
+                line(1, 2, 4, "Bob over Alice."),
+                line(2, 4, 7, "Bob talks."),
+            ]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(said(merged) == ["Alice: Alice talks.", "Alice: Alice over Bob.", "Bob: Bob over Alice.", "Bob: Bob talks.", "Alice: Alice aside."])
+    }
+
+    @Test("Alice's short line inside Bob's turn stays when its segment runs well past her words into his bleed")
+    func aShortLineWithLooseEdgesStays() {
+        let alice = levels([(2.8, -32), (0.4, -20), (2.8, -32), (0.5, -60), (1.5, -20)])
+        let bob = levels([(6, -20), (0.5, -60), (1.5, -32)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 2, 4, "Okay, sure."), line(1, 6.5, 8, "Then we agree.")]),
+            part("Bob", [line(0, 0, 6, "So the plan is to ship it on Friday and then rest.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(said(merged) == ["Bob: So the plan is to ship it on Friday and then rest.", "Alice: Okay, sure.", "Alice: Then we agree."])
+    }
+
+    @Test("a leaked copy with one word heard wrong still goes, case, punctuation and apostrophes aside; a one-word copy heard wrong stays")
+    func aMisheardCopyStillGoes() {
+        let alice = levels([(3, -20), (0.5, -60), (1.5, -35), (0.5, -60), (0.5, -20)])
+        let bob = levels([(3, -35), (0.5, -60), (1.5, -20), (0.5, -60), (0.5, -35)])
+        let merged = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 3, "It's ready, we ship on Friday."), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Right.")]),
+            part("Bob", [line(0, 0, 3, "its ready. We chip on friday"), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Bright.")]),
+        ], levels: TrackLevels(tracks: [alice, bob]))
+
+        #expect(said(merged) == ["Alice: It's ready, we ship on Friday.", "Bob: Sounds good to me.", "Alice: Right.", "Bob: Bright."])
     }
 
     @Test("a host who asks two short questions keeps them, and the thirty lines of the guest's that leaked into the host's microphone go")
@@ -264,11 +308,10 @@ struct ConversationTests {
         let bob = levels([(1, -38), (1, -3), (1, -38)])
         let merged = ConversationMerge.merge([
             part("Alice", [line(0, 0, 3, "Here is my whole point.")]),
-            part("Bob", [line(0, 0, 3, "Here is my whole point, heard by Bob.")]),
+            part("Bob", [line(0, 0, 3, "Here is my whole point.")]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(merged.segments.map(\.text) == ["Here is my whole point."])
-        #expect(merged.segments.map(\.speaker) == ["Alice"])
+        #expect(said(merged) == ["Alice: Here is my whole point."])
     }
 
     @Test("a laugh on Bob's microphone through most of Alice's line keeps her line under her, and his copy stays beside it")
@@ -277,11 +320,10 @@ struct ConversationTests {
         let bob = levels([(2, -3), (1, -38)])
         let merged = ConversationMerge.merge([
             part("Alice", [line(0, 0, 3, "Here is my whole point.")]),
-            part("Bob", [line(0, 0, 3, "Here is my whole point, heard by Bob.")]),
+            part("Bob", [line(0, 0, 3, "Here is my whole point.")]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(merged.segments.map(\.text) == ["Here is my whole point.", "Here is my whole point, heard by Bob."])
-        #expect(merged.segments.map(\.speaker) == ["Alice", "Bob"])
+        #expect(said(merged) == ["Alice: Here is my whole point.", "Bob: Here is my whole point."])
     }
 
     @Test("Alice's short interjection, said at her usual level, stays inside Bob's turn twelve decibels louder on his microphone")
@@ -303,11 +345,10 @@ struct ConversationTests {
         let bob = levels([(2, -24), (2, -6)])
         let merged = ConversationMerge.merge([
             part("Alice", [line(0, 0, 2, "I think we should wait.")]),
-            part("Bob", [line(0, 0, 2, "I think we should wait, heard by Bob."), line(1, 2, 4, "Then let's wait.")]),
+            part("Bob", [line(0, 0, 2, "I think we should wait."), line(1, 2, 4, "Then let's wait.")]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(merged.segments.map(\.text) == ["I think we should wait.", "Then let's wait."])
-        #expect(merged.segments.map(\.speaker) == ["Alice", "Bob"])
+        #expect(said(merged) == ["Alice: I think we should wait.", "Bob: Then let's wait."])
     }
 
     @Test("a line led only by a track whose covering line is itself a leaked copy stays: a leaked copy never vouches")
