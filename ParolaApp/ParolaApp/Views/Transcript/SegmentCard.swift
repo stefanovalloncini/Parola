@@ -461,13 +461,17 @@ struct SegmentCard: View {
                     endEditing(.cancel)
                     return .handled
                 }
-        } else if isHighlighting {
-            cardText(highlightedText)
-        } else if let line = karaokeLine {
-            cardText(line.text, karaoke: line.karaoke)
         } else {
-            cardText(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
+            let shown = shownText
+            cardText(shown.text, karaoke: shown.karaoke)
         }
+    }
+
+    /// One text view whatever the card shows, so turning current and back changes its text in place: no view fades out still following the clock.
+    private var shownText: (text: AttributedString, karaoke: TranscriptKaraoke?) {
+        if isHighlighting { return (highlightedText, nil) }
+        if let line = karaokeLine { return (line.text, line.karaoke) }
+        return (ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash), nil)
     }
 
     /// The current card's text under karaoke, and the wash the clock moves over it without this card running again.

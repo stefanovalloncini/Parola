@@ -179,6 +179,53 @@ struct TranscriptRenderBreadthTests {
         }
     }
 
+    @Test("playing on across segments, a card keeps its text view as it turns current and back, and a card left behind shows no wash, not even while its look animates", arguments: [false, true])
+    func pastCardsLetGoOfTheWash(timedWords: Bool) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(timedWords: timedWords), in: model)
+            model.karaokeHighlight = true
+            model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptRenderBreadthTests.m4a"))
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 1400)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            @MainActor func text(of segment: Int) -> TranscriptNSTextView? {
+                TranscriptTextMenuTests.textViews(in: hosted.host).first { $0.string.contains("number \(segment) ") && $0.window != nil }
+            }
+
+            var replaced: [Int] = []
+            var leftBehind: [String] = []
+            for segment in 0..<8 {
+                let before = text(of: segment)
+                for step in 0..<8 {
+                    let time = Double(segment * 4) + Double(step) * 0.5
+                    model.playback.currentTime = time
+                    model.playback.updateCurrentSegment(time: time)
+                    await settle(for: .milliseconds(30))
+                    for view in TranscriptTextMenuTests.textViews(in: hosted.host) where !view.string.contains("number \(segment) ") {
+                        if let washed = Self.washedText(in: view) ?? Self.storedWash(in: view) {
+                            leftBehind.append("at \(time) s: “\(washed)” in “\(view.string)”")
+                        }
+                    }
+                }
+                if let before, text(of: segment) !== before { replaced.append(segment) }
+            }
+            #expect(replaced.isEmpty, "these cards built a new text view as they turned current: \(replaced)")
+            #expect(leftBehind.isEmpty, "\(leftBehind.prefix(4))")
+        }
+    }
+
+    /// A wash written into the text itself, as the karaoke line once did.
+    private static func storedWash(in view: TranscriptNSTextView) -> String? {
+        guard let storage = view.textStorage, storage.length > 0 else { return nil }
+        var found: String?
+        storage.enumerateAttribute(.backgroundColor, in: NSRange(location: 0, length: storage.length)) { value, range, stop in
+            if value != nil { found = (storage.string as NSString).substring(with: range); stop.pointee = true }
+        }
+        return found
+    }
+
     /// The characters under a drawing-only wash, which is how the spoken word is marked.
     private static func washedText(in view: TranscriptNSTextView) -> String? {
         guard let layout = view.layoutManager, let storage = view.textStorage else { return nil }
