@@ -49,9 +49,23 @@ extension TranscriberMockSuites {
             return (folder, [anna, marco])
         }
 
-        private func start(_ model: AppModel, files: [URL]) throws -> BatchJob {
+        private func start(_ model: AppModel, files: [URL]) async throws -> BatchJob {
             model.presentConversationSheet(files: files)
-            return try #require(model.startConversation())
+            return try #require(await model.startConversation())
+        }
+
+        private func installTwoLines(gate: MockTranscriberGate? = nil, log: MockTranscriberLog? = nil) async {
+            await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                segments: [
+                    TranscriptSegmentSeed(start: 0.2, end: 1.8, text: "Welcome to the show."),
+                    TranscriptSegmentSeed(start: 2.2, end: 3.8, text: "Glad to be here."),
+                ],
+                durationSeconds: 4, gate: gate, log: log
+            ))
+        }
+
+        private func setAge(_ seconds: TimeInterval, of folder: URL) throws {
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-seconds)], ofItemAtPath: folder.path)
         }
 
         @Test("a conversation lands as one entry titled after its folder, every line under its speaker, its mix as the audio, and its scratch folder goes", .timeLimit(.minutes(1)))
@@ -68,7 +82,7 @@ extension TranscriberMockSuites {
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
-                let job = try start(model, files: tracks.files)
+                let job = try await start(model, files: tracks.files)
                 #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
                 await model.conversationScratchCleanup?.value
                 let entries = await model.library.list()
@@ -100,7 +114,7 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 try Data("not audio".utf8).write(to: tracks.files[1])
 
-                let job = try start(model, files: tracks.files)
+                let job = try await start(model, files: tracks.files)
                 #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .failed })
 
                 #expect(model.batchJobs.count == 1)
@@ -127,7 +141,7 @@ extension TranscriberMockSuites {
                     return transcript
                 }
 
-                let job = try start(model, files: tracks.files)
+                let job = try await start(model, files: tracks.files)
                 #expect(await waitUntil { await hold.arrived })
                 #expect(FileManager.default.fileExists(atPath: job.url.path))
                 model.cancelBatchJob(job.id)
@@ -153,7 +167,7 @@ extension TranscriberMockSuites {
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
-                let job = try start(model, files: tracks.files)
+                let job = try await start(model, files: tracks.files)
                 #expect(await waitUntil { await !log.urls.isEmpty })
                 model.cancelBatchJob(job.id)
 
@@ -179,11 +193,11 @@ extension TranscriberMockSuites {
                 model.combineOfferedFiles()
                 model.conversationDraft?.rows[1].speaker = " anna "
                 #expect(model.conversationDraft?.problem == .sameName("anna"))
-                #expect(model.startConversation() == nil)
+                #expect(await model.startConversation() == nil)
                 model.conversationDraft?.rows[1].speaker = ""
                 #expect(model.conversationDraft?.problem == .unnamed)
                 model.conversationDraft?.rows[1].speaker = "Marco"
-                let job = try #require(model.startConversation())
+                let job = try #require(await model.startConversation())
 
                 #expect(model.conversationDraft == nil)
                 #expect(model.batchJobs.map(\.id) == [job.id])
@@ -214,8 +228,8 @@ extension TranscriberMockSuites {
             let id = UUID()
             let tracks = [ConversationTrack(url: URL(fileURLWithPath: "/tmp/Show/Anna.wav"), speaker: "Anna"),
                           ConversationTrack(url: URL(fileURLWithPath: "/tmp/Show/Marco.wav"), speaker: "Marco")]
-            model.batchConversations[id] = ConversationRun(model: "openai_whisper-small", language: "it")
-            model.batchJobs = [BatchJob(id: id, url: AppModel.conversationMixdownURL(title: "Show", jobID: id), tracks: tracks),
+            model.batchConversations[id] = ConversationRun(model: "openai_whisper-small", language: "it", title: "Show 2026/11")
+            model.batchJobs = [BatchJob(id: id, url: AppModel.conversationMixdownURL(title: "Show 2026/11", folder: id), tracks: tracks),
                                BatchJob(url: URL(fileURLWithPath: "/tmp/Show/intro.wav"))]
 
             let relaunched = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
@@ -225,7 +239,8 @@ extension TranscriberMockSuites {
             let conversation = try #require(relaunched.batchJobs.first)
             #expect(conversation.tracks == tracks)
             #expect(conversation.status == .pending)
-            #expect(relaunched.batchConversations[conversation.id] == ConversationRun(model: "openai_whisper-small", language: "it"))
+            #expect(relaunched.batchConversations[conversation.id] == ConversationRun(model: "openai_whisper-small", language: "it", title: "Show 2026/11"))
+            #expect(conversation.url.lastPathComponent == "Show 2026-11.m4a")
             #expect(conversation.url.deletingLastPathComponent().lastPathComponent == "parola-conversation-\(conversation.id.uuidString)")
             #expect(relaunched.batchJobs.last?.tracks == nil)
 
@@ -256,6 +271,20 @@ extension TranscriberMockSuites {
             let found = AppModel.staleConversationFolders(in: temp, now: Date(), keeping: [queued.lastPathComponent])
 
             #expect(found.map(\.lastPathComponent) == [stale.lastPathComponent])
+        }
+
+        @Test("the sheet tells the same file apart under a link once its files are read off the main thread")
+        func sheetReadsLinks() async throws {
+            let tracks = try makeTracks()
+            defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
+            let link = tracks.folder.appendingPathComponent("Anna again.wav")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: tracks.files[0])
+            let model = makeModel()
+
+            model.presentConversationSheet(files: [tracks.files[0], link])
+            await model.conversationFilesRead?.value
+
+            #expect(model.conversationDraft?.problem == .sameFile("Anna.wav"))
         }
 
         @Test("a track moves up and down the sheet's list, as VoiceOver's Move Up and Move Down do")

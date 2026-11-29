@@ -960,6 +960,8 @@ final class AppModel {
     /// The files of the last intake that queued several, which the Queue offers to combine into one conversation.
     var conversationOffer: [URL]?
     @ObservationIgnored var conversationScratchCleanup: Task<Void, Never>?
+    /// The sheet's files read through their links, off the main thread.
+    @ObservationIgnored var conversationFilesRead: Task<Void, Never>?
     @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.

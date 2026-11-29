@@ -69,13 +69,13 @@ struct RunLanding {
     var policy: LandingPolicy { kind.policy }
 
     /// A conversation's audio is its mix, which the entry takes; its sidecars go beside its first track, under its title.
-    static func batchJob(_ job: BatchJob, transcript: Transcript) -> RunLanding {
+    static func batchJob(_ job: BatchJob, transcript: Transcript, title: String? = nil) -> RunLanding {
         var landing = RunLanding(
             kind: .batchJob, transcript: transcript, audioSource: job.url,
             sourceDigest: job.sourceDigest, folderID: job.folderID, batchJobID: job.id
         )
         if let tracks = job.tracks, let first = tracks.first {
-            landing.title = ConversationTracks.title(for: tracks.map(\.url))
+            landing.title = title ?? job.displayName
             landing.consumesAudio = true
             landing.sidecarsBeside = first.url.deletingLastPathComponent().appendingPathComponent(job.url.lastPathComponent)
             landing.conversationSpeakers = tracks.map(\.speaker)

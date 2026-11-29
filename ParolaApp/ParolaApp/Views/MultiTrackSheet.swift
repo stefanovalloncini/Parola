@@ -103,7 +103,7 @@ struct MultiTrackSheet: View {
                 .sheetSecondaryAction()
                 .keyboardShortcut(.cancelAction)
                 .axLeaf("Button.Cancel")
-            Button("Transcribe") { model.startConversation() }
+            Button("Transcribe") { Task { await model.startConversation() } }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
                 .disabled(problem != nil)

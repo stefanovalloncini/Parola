@@ -7,34 +7,52 @@ struct ConversationDraft: Identifiable, Equatable {
         let id = UUID()
         let url: URL
         var speaker: String
+        /// The file through its links once that is read off the main thread, its path as written until then.
+        var file: String
+
+        init(url: URL, file: String? = nil) {
+            self.url = url
+            speaker = ConversationTrack(url: url).speaker
+            self.file = file ?? url.standardizedFileURL.path
+        }
     }
 
     let id = UUID()
-    var rows: [Row]
+    var rows: [Row] {
+        didSet { problem = Self.problem(of: rows) }
+    }
     /// Whether the sheet came from the Queue's offer, whose separate runs of these files the conversation replaces.
     var replacesQueuedFiles = false
+    /// What keeps Transcribe off, worked out once per change to the rows rather than on every redraw.
+    private(set) var problem: ConversationTracks.Problem?
 
     init(files: [URL], replacesQueuedFiles: Bool = false) {
-        rows = files.map { Row(url: $0, speaker: ConversationTrack(url: $0).speaker) }
+        rows = files.map { Row(url: $0) }
         self.replacesQueuedFiles = replacesQueuedFiles
+        problem = Self.problem(of: rows)
     }
 
-    var tracks: [ConversationTrack] {
+    var tracks: [ConversationTrack] { Self.tracks(of: rows) }
+
+    mutating func add(_ files: [URL], resolved: [String]) {
+        let known = Set(rows.map(\.url.standardizedFileURL))
+        rows += zip(files, resolved).filter { !known.contains($0.0.standardizedFileURL) }.map { Row(url: $0.0, file: $0.1) }
+    }
+
+    private static func tracks(of rows: [Row]) -> [ConversationTrack] {
         rows.map { ConversationTrack(url: $0.url, speaker: $0.speaker.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    var problem: ConversationTracks.Problem? { ConversationTracks.problem(in: tracks) }
-
-    mutating func add(_ files: [URL]) {
-        let known = Set(rows.map(\.url.standardizedFileURL))
-        rows += files.filter { !known.contains($0.standardizedFileURL) }.map { Row(url: $0, speaker: ConversationTrack(url: $0).speaker) }
+    private static func problem(of rows: [Row]) -> ConversationTracks.Problem? {
+        ConversationTracks.problem(in: tracks(of: rows), files: rows.map(\.file))
     }
 }
 
-/// The model and language a queued conversation runs with.
+/// The model and language a queued conversation runs with, and the title its entry takes.
 struct ConversationRun: Equatable {
     let model: String
     let language: String?
+    let title: String
 }
 
 extension AppModel {
@@ -42,7 +60,19 @@ extension AppModel {
     /// File ▸ New Multi-Track Transcript…, or the Queue's offer with the files it holds.
     func presentConversationSheet(files: [URL] = [], replacesQueuedFiles: Bool = false) {
         guard features.isEnabled(.batch) else { return }
-        conversationDraft = ConversationDraft(files: files, replacesQueuedFiles: replacesQueuedFiles)
+        let draft = ConversationDraft(files: files, replacesQueuedFiles: replacesQueuedFiles)
+        conversationDraft = draft
+        guard !files.isEmpty else { return }
+        conversationFilesRead = Task { [weak self] in
+            guard let resolved = try? await Self.offMainIO(qos: .utility, { ConversationTracks.resolvedFiles(of: files) }),
+                  let self, var current = conversationDraft, current.id == draft.id else { return }
+            var rows = current.rows
+            for index in rows.indices {
+                if let found = files.firstIndex(of: rows[index].url) { rows[index].file = resolved[found] }
+            }
+            current.rows = rows
+            conversationDraft = current
+        }
     }
 
     func closeConversationSheet() {
@@ -77,25 +107,26 @@ extension AppModel {
             )
             guard !urls.isEmpty else { return }
             let media = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg).media
-            conversationDraft?.add(media)
+            let resolved = (try? await Self.offMainIO(qos: .utility, { ConversationTracks.resolvedFiles(of: media) }))
+                ?? media.map(\.standardizedFileURL.path)
+            conversationDraft?.add(media, resolved: resolved)
         }
     }
 
     /// One queued job for the whole conversation, run with the model and language the sheet showed.
     @discardableResult
-    func startConversation() -> BatchJob? {
+    func startConversation() async -> BatchJob? {
         guard let draft = conversationDraft, draft.problem == nil else { return nil }
-        let tracks = draft.tracks
-        let title = ConversationTracks.title(for: tracks.map(\.url))
-        let id = UUID()
-        let job = BatchJob(
-            id: id,
-            url: Self.conversationMixdownURL(title: title, jobID: id),
-            folderID: windowIntakeFolder ?? queueDefaultFolder,
-            tracks: tracks
-        )
-        batchConversations[job.id] = ConversationRun(model: selectedModel, language: selectedLanguage)
         conversationDraft = nil
+        let tracks = draft.tracks
+        let urls = tracks.map(\.url)
+        let model = selectedModel
+        let language = selectedLanguage
+        let folderID = windowIntakeFolder ?? queueDefaultFolder
+        let title = (try? await Self.offMainIO { ConversationTracks.title(for: urls) }) ?? ConversationTrack(url: urls[0]).speaker
+        let id = UUID()
+        let job = BatchJob(id: id, url: Self.conversationMixdownURL(title: title, folder: id), folderID: folderID, tracks: tracks)
+        batchConversations[job.id] = ConversationRun(model: model, language: language, title: title)
         if draft.replacesQueuedFiles {
             conversationOffer = nil
             takeOffQueue(Set(tracks.map(\.url)))
@@ -113,12 +144,16 @@ extension AppModel {
     }
 
     /// Where a conversation's mix is written while it runs: a folder of its own, which goes once the entry holds the file.
-    nonisolated static func conversationMixdownURL(title: String, jobID: BatchJob.ID) -> URL {
+    nonisolated static func conversationMixdownURL(title: String, folder: UUID) -> URL {
         let name = title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return FileManager.default.temporaryDirectory
-            .appendingPathComponent(conversationFolderPrefix + jobID.uuidString, isDirectory: true)
-            .appendingPathComponent((name.isEmpty || name.hasPrefix(".") ? "Conversation" : name) + ".m4a")
+        return conversationMixdownURL(fileName: (name.isEmpty || name.hasPrefix(".") ? "Conversation" : name) + ".m4a", folder: folder)
+    }
+
+    nonisolated static func conversationMixdownURL(fileName: String, folder: UUID) -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent(conversationFolderPrefix + folder.uuidString, isDirectory: true)
+            .appendingPathComponent(fileName)
     }
 
     nonisolated static let conversationFolderPrefix = "parola-conversation-"

@@ -101,7 +101,8 @@ extension AppModel {
                 if let rerun = batchReruns[id] {
                     await landBatchRerun(job, rerun, transcript: processed)
                 } else if job.tracks != nil {
-                    discardConversationScratch(after: land(.batchJob(job, transcript: processed)), of: job)
+                    let landing = RunLanding.batchJob(job, transcript: processed, title: batchConversations[id]?.title)
+                    discardConversationScratch(after: land(landing), of: job)
                 } else {
                     land(.batchJob(job, transcript: processed))
                 }
@@ -390,7 +391,10 @@ extension AppModel {
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
         let saved = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }.map { job in
-            SavedQueueJob(url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model, language: batchConversations[job.id]?.language)
+            SavedQueueJob(
+                url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model,
+                language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title
+            )
         }
         guard saved != lastSavedBatchQueue else { return }
         lastSavedBatchQueue = saved
@@ -419,10 +423,11 @@ extension AppModel {
         let jobs = saved.map { saved -> BatchJob in
             guard let tracks = saved.tracks else { return BatchJob(url: saved.url) }
             let id = UUID()
-            if let model = saved.model { batchConversations[id] = ConversationRun(model: model, language: saved.language) }
-            return BatchJob(
-                id: id, url: Self.conversationMixdownURL(title: ConversationTracks.title(for: tracks.map(\.url)), jobID: id), tracks: tracks
+            batchConversations[id] = ConversationRun(
+                model: saved.model ?? selectedModel, language: saved.model == nil ? selectedLanguage : saved.language,
+                title: saved.title ?? saved.url.deletingPathExtension().lastPathComponent
             )
+            return BatchJob(id: id, url: Self.conversationMixdownURL(fileName: saved.url.lastPathComponent, folder: id), tracks: tracks)
         }
         batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
@@ -640,10 +645,11 @@ extension AppModel {
     }
 }
 
-/// One queued job as the queue file keeps it across a quit; a conversation keeps its tracks, model and language.
+/// One queued job as the queue file keeps it across a quit; a conversation keeps its tracks, model, language and title.
 struct SavedQueueJob: Codable, Equatable {
     var url: URL
     var tracks: [ConversationTrack]?
     var model: String?
     var language: String?
+    var title: String?
 }
