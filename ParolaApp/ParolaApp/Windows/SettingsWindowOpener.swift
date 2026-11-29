@@ -9,12 +9,14 @@ enum SettingsWindowOpener {
         open(appMenu: appMenu)
     }
 
+    /// Validates the item first, as ⌘, does: a disabled item, or one an app-modal alert holds, opens nothing.
     static func open(appMenu: NSMenu) {
+        appMenu.update()
         guard let index = settingsItemIndex(in: appMenu) else { return }
         let item = appMenu.items[index]
-        // performActionForItem flashes the menu bar title, and unhighlighting it flushes the new window's first layout outside the display cycle.
-        if let action = item.action, NSApp.sendAction(action, to: item.target, from: item) { return }
-        appMenu.performActionForItem(at: index)
+        guard item.isEnabled, let action = item.action else { return }
+        // Not performActionForItem: it flashes the menu bar title, and unhighlighting it flushes the new window's first layout outside the display cycle.
+        NSApp.sendAction(action, to: item.target, from: item)
     }
 
     /// The item carries no identifier of its own; ⌘, is what marks it.
