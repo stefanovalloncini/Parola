@@ -543,6 +543,10 @@ extension AppModel {
             jobs[idx].segmentCount = nil
             // The file may have changed since it was hashed; the add takes its own digest.
             jobs[idx].sourceDigest = nil
+            // The run being replaced may still be unwinding, and its cleanup takes the folder it was given.
+            if jobs[idx].tracks != nil {
+                jobs[idx].url = Self.conversationMixdownURL(fileName: jobs[idx].url.lastPathComponent, folder: UUID())
+            }
             batchProgress.reset(jobs[idx].id)
             batchExports[jobs[idx].id] = nil
             retried.append(jobs[idx])

@@ -330,6 +330,34 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a conversation retried while its cancelled run unwinds runs in a folder of its own, and lands", .timeLimit(.minutes(1)))
+        func retryRunsInAFolderOfItsOwn() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                let log = MockTranscriberLog()
+                defer { Task { await gate.open() } }
+                await installTwoLines(gate: gate, log: log)
+                let model = makeModel()
+                let tracks = try makeTracks()
+                defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
+
+                let job = try await start(model, files: tracks.files)
+                #expect(await waitUntil { await !log.urls.isEmpty })
+                model.cancelBatchJob(job.id)
+                model.retryBatchJob(job.id)
+                let retried = try #require(model.batchJobs.first)
+                await gate.open()
+
+                #expect(retried.url.deletingLastPathComponent() != job.url.deletingLastPathComponent())
+                #expect(retried.url.lastPathComponent == job.url.lastPathComponent)
+                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
+                await model.conversationScratchCleanup?.value
+                #expect(await model.library.list().count == 1)
+                #expect(!FileManager.default.fileExists(atPath: retried.url.deletingLastPathComponent().path))
+                model.clearBatch()
+            }
+        }
+
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")
         func sheetReadsLinks() async throws {
             let tracks = try makeTracks()
