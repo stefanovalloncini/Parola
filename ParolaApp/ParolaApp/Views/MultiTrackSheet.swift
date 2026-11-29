@@ -8,7 +8,7 @@ struct MultiTrackSheet: View {
     @State private var installedOnly = false
 
     private var rows: [ConversationDraft.Row] { model.conversationDraft?.rows ?? [] }
-    private var problem: ConversationTracks.Problem? { model.conversationDraft?.problem ?? .tooFew }
+    private var problem: ConversationTracks.Problem? { model.conversationDraft.map(\.problem) ?? .tooFew }
     private var isStarting: Bool { model.conversationDraft?.isStarting == true }
 
     private var reason: String? {
