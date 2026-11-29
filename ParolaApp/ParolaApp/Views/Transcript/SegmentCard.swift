@@ -257,14 +257,15 @@ struct SegmentCard: View {
         Self.showsActionStrip(hovering: hovering, timingPopoverOpen: timingPopoverOpen, isEditing: isEditing)
     }
 
-    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line.
+    /// Fixed in size, so the state glyphs and the hover controls trade places without moving the line; the controls exist only while they show.
     private var trailingSlot: some View {
         ZStack(alignment: .trailing) {
             restGlyphs
                 .opacity(showsHoverControls ? 0 : 1)
-            hoverControls
-                .opacity(showsHoverControls ? 1 : 0)
-                .allowsHitTesting(showsHoverControls)
+            if showsHoverControls {
+                hoverControls
+                    .transition(.opacity)
+            }
         }
         .frame(width: Self.slotWidth, height: Self.slotHeight, alignment: .trailing)
         .animation(reduceMotion ? nil : DS.Motion.rowState, value: showsHoverControls)
