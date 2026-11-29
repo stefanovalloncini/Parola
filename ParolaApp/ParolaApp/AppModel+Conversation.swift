@@ -23,6 +23,10 @@ struct ConversationDraft: Identifiable, Equatable {
     }
     /// Whether the sheet came from the Queue's offer, whose separate runs of these files the conversation replaces.
     var replacesQueuedFiles = false
+    /// Transcribe was pressed and the title is still being read from the files' disk.
+    var isStarting = false
+    /// A read of the files' disk ran out of time; the sheet says so until a later one answers.
+    var filesDidNotAnswer = false
     /// What keeps Transcribe off, worked out once per change to the rows rather than on every redraw.
     private(set) var problem: ConversationTracks.Problem?
 
@@ -48,6 +52,12 @@ struct ConversationDraft: Identifiable, Equatable {
     }
 }
 
+/// The sheet's reads of its files' disk, which a test holds to stand for a disk that stopped answering.
+struct ConversationFileReads: Sendable {
+    var links: @Sendable ([URL]) -> [String] = ConversationTracks.resolvedFiles(of:)
+    var title: @Sendable ([URL]) -> String = ConversationTracks.title(for:)
+}
+
 /// The model and language a queued conversation runs with, and the title its entry takes.
 struct ConversationRun: Equatable {
     let model: String
@@ -63,9 +73,15 @@ extension AppModel {
         let draft = ConversationDraft(files: files, replacesQueuedFiles: replacesQueuedFiles)
         conversationDraft = draft
         guard !files.isEmpty else { return }
+        let links = conversationFileReads.links
+        let deadline = fileReadDeadline
         conversationFilesRead = Task { [weak self] in
-            guard let resolved = try? await Self.offMainIO(qos: .utility, { ConversationTracks.resolvedFiles(of: files) }),
-                  let self, var current = conversationDraft, current.id == draft.id else { return }
+            let read = await BoundedFileRead.run(deadline: deadline) { links(files) }
+            guard let self, var current = conversationDraft, current.id == draft.id else { return }
+            guard case .done(let resolved) = read else {
+                conversationDraft?.filesDidNotAnswer = true
+                return
+            }
             var rows = current.rows
             for index in rows.indices {
                 if let found = files.firstIndex(of: rows[index].url) { rows[index].file = resolved[found] }
@@ -106,24 +122,40 @@ extension AppModel {
                 message: String(localized: "Choose one audio or video file per speaker.")
             )
             guard !urls.isEmpty else { return }
-            let media = await DroppedFiles.classifyOffMain(urls, hasFFmpeg: hasFFmpeg).media
-            let resolved = (try? await Self.offMainIO(qos: .utility, { ConversationTracks.resolvedFiles(of: media) }))
-                ?? media.map(\.standardizedFileURL.path)
-            conversationDraft?.add(media, resolved: resolved)
+            let hasFFmpeg = hasFFmpeg
+            let links = conversationFileReads.links
+            let read = await BoundedFileRead.run(deadline: fileReadDeadline) { () -> (media: [URL], files: [String]) in
+                let media = DroppedFiles.classify(urls, hasFFmpeg: hasFFmpeg).media
+                return (media, links(media))
+            }
+            guard case .done(let picked) = read else {
+                conversationDraft?.filesDidNotAnswer = true
+                return
+            }
+            conversationDraft?.filesDidNotAnswer = false
+            conversationDraft?.add(picked.media, resolved: picked.files)
         }
     }
 
-    /// One queued job for the whole conversation, run with the model and language the sheet showed.
+    /// One queued job for the whole conversation, with the sheet's model and language; the sheet stays until the files' disk answers.
     @discardableResult
     func startConversation() async -> BatchJob? {
-        guard let draft = conversationDraft, draft.problem == nil else { return nil }
-        conversationDraft = nil
+        guard let draft = conversationDraft, draft.problem == nil, !draft.isStarting else { return nil }
+        conversationDraft?.isStarting = true
         let tracks = draft.tracks
         let urls = tracks.map(\.url)
         let model = selectedModel
         let language = selectedLanguage
         let folderID = windowIntakeFolder ?? queueDefaultFolder
-        let title = (try? await Self.offMainIO { ConversationTracks.title(for: urls) }) ?? ConversationTrack(url: urls[0]).speaker
+        let readTitle = conversationFileReads.title
+        let read = await BoundedFileRead.run(deadline: fileReadDeadline) { readTitle(urls) }
+        guard conversationDraft?.id == draft.id else { return nil }
+        guard case .done(let title) = read else {
+            conversationDraft?.isStarting = false
+            conversationDraft?.filesDidNotAnswer = true
+            return nil
+        }
+        conversationDraft = nil
         let id = UUID()
         let mixdown = Self.conversationMixdownURL(title: title, folder: id, in: conversationScratchRoot)
         let job = BatchJob(id: id, url: mixdown, folderID: folderID, tracks: tracks)
@@ -206,6 +238,10 @@ extension AppModel {
             _ = try? await saving.value
             _ = try? await Self.offMainIO { try FileManager.default.removeItem(at: folder) }
         }
+    }
+
+    nonisolated static func conversationFilesDidNotAnswerText(bundle: Bundle = .main) -> String {
+        String(localized: "The disk with these files isn't answering. Check that it's connected, then try again.", bundle: bundle)
     }
 
     /// Why the sheet's Transcribe is off, in the words it shows under the rows.

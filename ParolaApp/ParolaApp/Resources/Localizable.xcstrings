@@ -32132,6 +32132,17 @@
         }
       }
     },
+    "The disk with these files isn't answering. Check that it's connected, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il disco con questi file non risponde. Controlla che sia collegato, poi riprova."
+          }
+        }
+      }
+    },
     "Move Up": {
       "extractionState": "manual",
       "localizations": {

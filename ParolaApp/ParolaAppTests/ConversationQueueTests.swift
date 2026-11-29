@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Parola
 import ParolaCore
@@ -20,6 +21,24 @@ private actor PostProcessHold {
         open = true
         waiting?.resume()
         waiting = nil
+    }
+}
+
+/// Stands for a disk that stopped answering: every read waits until the test lets them all go.
+private final class DiskStall: Sendable {
+    private let open = DispatchGroup()
+    private let opened = OSAllocatedUnfairLock(initialState: false)
+
+    init() { open.enter() }
+
+    func hold<Value>(_ value: Value) -> Value {
+        open.wait()
+        return value
+    }
+
+    func letGo() {
+        guard opened.withLock({ opened in defer { opened = true }; return !opened }) else { return }
+        open.leave()
     }
 }
 
@@ -395,6 +414,53 @@ extension TranscriberMockSuites {
                 #expect(await model.library.list().first?.manifest.conversationSpeakers == ["Anna", "Marco"])
                 model.clearBatch()
             }
+        }
+
+        @Test("when the files' disk doesn't answer, the sheet says so, in Italian too, keeps its files and queues nothing", .timeLimit(.minutes(1)))
+        func aDiskThatDoesNotAnswerKeepsTheSheet() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installTwoLines()
+                try await diskStallKeepsTheSheet()
+            }
+        }
+
+        private func diskStallKeepsTheSheet() async throws {
+            let model = AppModel(bootstrap: AppBootstrap(
+                mode: .test, library: makeTempLibraryURL("conversation-stall"), defaultsOverride: temporaryDefaults(), sideEffects: [],
+                filePicker: TestFilePicker(), fileReadDeadline: .milliseconds(200)
+            ))
+            model.selectedModel = "openai_whisper-tiny"
+            let stall = DiskStall()
+            let backstop = Task {
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+                stall.letGo()
+            }
+            defer {
+                backstop.cancel()
+                stall.letGo()
+            }
+            let files = [URL(fileURLWithPath: "/Volumes/Share/Show/Anna.wav"), URL(fileURLWithPath: "/Volumes/Share/Show/Marco.wav")]
+            model.conversationFileReads = ConversationFileReads(links: { stall.hold($0.map(\.path)) }, title: { _ in "Show" })
+
+            model.presentConversationSheet(files: files)
+            await model.conversationFilesRead?.value
+            #expect(model.conversationDraft?.filesDidNotAnswer == true)
+            #expect(model.conversationDraft?.rows.map(\.url) == files)
+
+            model.conversationFileReads = ConversationFileReads(links: { $0.map(\.path) }, title: { _ in stall.hold("Show") })
+            model.presentConversationSheet(files: files)
+            await model.conversationFilesRead?.value
+            #expect(model.conversationDraft?.filesDidNotAnswer == false)
+            let job = await model.startConversation()
+
+            #expect(job == nil)
+            #expect(model.batchJobs.isEmpty)
+            #expect(model.conversationDraft?.rows.map(\.url) == files)
+            #expect(model.conversationDraft?.filesDidNotAnswer == true)
+            #expect(model.conversationDraft?.isStarting == false)
+            let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
+            let italian = try #require(Bundle(path: path))
+            #expect(AppModel.conversationFilesDidNotAnswerText(bundle: italian).hasPrefix("Il disco con questi file non risponde."))
         }
 
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")

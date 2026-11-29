@@ -9,6 +9,12 @@ struct MultiTrackSheet: View {
 
     private var rows: [ConversationDraft.Row] { model.conversationDraft?.rows ?? [] }
     private var problem: ConversationTracks.Problem? { model.conversationDraft?.problem ?? .tooFew }
+    private var isStarting: Bool { model.conversationDraft?.isStarting == true }
+
+    private var reason: String? {
+        if model.conversationDraft?.filesDidNotAnswer == true { return AppModel.conversationFilesDidNotAnswerText() }
+        return problem.map { AppModel.conversationProblemText($0) }
+    }
 
     var body: some View {
         SheetFrame(
@@ -85,13 +91,14 @@ struct MultiTrackSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .axLeaf("Text.StartTogether")
         }
+        .disabled(isStarting)
         .padding(DS.Spacing.regular)
     }
 
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
-            if let problem {
-                Text(verbatim: AppModel.conversationProblemText(problem))
+            if let reason {
+                Text(verbatim: reason)
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
                     .lineLimit(2)
@@ -106,7 +113,7 @@ struct MultiTrackSheet: View {
             Button("Transcribe") { Task { await model.startConversation() } }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
-                .disabled(problem != nil)
+                .disabled(problem != nil || isStarting)
                 .help(problem.map { AppModel.conversationProblemText($0) } ?? String(localized: "Transcribe the tracks as one conversation."))
                 .axLeaf("Button.Transcribe")
         }
