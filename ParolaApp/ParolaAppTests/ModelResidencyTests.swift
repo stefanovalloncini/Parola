@@ -5,6 +5,7 @@ import Testing
 import ParolaCore
 import ParolaDictation
 import ParolaTestSupport
+import SwiftUI
 
 private final class EventLog: Sendable {
     private let lines = OSAllocatedUnfairLock<[String]>(initialState: [])
@@ -374,6 +375,36 @@ struct ModelResidencyTests {
         await waitUntil { await recorder.discards == 2 }
         #expect(model.dictationState == .idle)
         #expect(!controller.preparingModel)
+        model.abortDictation()
+    }
+
+    @Test("Preparing offers the download's ×, and the × or Escape drops the press and takes the capsule down", arguments: [false, true])
+    func preparingCanBeCancelled(byEscape: Bool) async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let pasted = CapturedInsertionStore()
+        let model = await armDuringTheWarm(load: load, recorder: recorder, pasted: pasted).model
+        let controller = model.dictationController
+        controller.simulatePress()
+        await waitUntil { controller.preparingModel }
+
+        if byEscape {
+            controller.cancelDictation()
+        } else {
+            let hosted = HostedWindow(
+                DictationView(model: model, controller: controller, onCancel: { controller.cancelTranscription() }).frame(width: 400, height: 120)
+            )
+            defer { hosted.close() }
+            #expect(HostedAccessibility.press(endingWith: "HUD.Button.CancelPreparing", in: hosted.host))
+        }
+
+        #expect(!controller.preparingModel)
+        #expect(!controller.hudIsUp)
+        await waitUntil { await recorder.discards == 1 }
+        await load.release()
+        await waitUntil { await recorder.discards == 2 }
+        #expect(model.dictationState == .idle)
+        #expect(pasted.all().isEmpty)
         model.abortDictation()
     }
 

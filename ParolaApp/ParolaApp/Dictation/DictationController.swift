@@ -366,6 +366,10 @@ final class DictationController {
             cancelModelDownload()
             return
         }
+        if preparingModel {
+            cancelPreparing()
+            return
+        }
         guard let coord = coordinator, case .transcribing = state else { return }
         Task { _ = await coord.abandonTranscription() }
     }
@@ -382,11 +386,13 @@ final class DictationController {
             dismissFailure()
             return
         case .idle:
-            guard modelDownloadProgress != nil else {
+            if modelDownloadProgress != nil {
+                cancelModelDownload()
+            } else if preparingModel {
+                cancelPreparing()
+            } else {
                 endBeat()
-                return
             }
-            cancelModelDownload()
             return
         }
         speak(String(localized: "Dictation cancelled"), .medium)
@@ -400,6 +406,15 @@ final class DictationController {
         hideHUD()
         if let coord = coordinator { Task { await coord.cancelListening() } }
         speak(String(localized: "Download cancelled"), .medium)
+    }
+
+    /// The press is dropped and its recorder let go; the warm goes on loading for the next press.
+    private func cancelPreparing() {
+        preparingModel = false
+        stopWatchingEscape()
+        hideHUD()
+        if let coord = coordinator { Task { await coord.cancelListening() } }
+        speak(String(localized: "Dictation cancelled"), .medium)
     }
 
     /// News the coordinator rests on that needs no action: shown and gone without the failure sound.
@@ -517,6 +532,7 @@ final class DictationController {
         dismissBeat()
         preparingModel = true
         showHUD()
+        watchEscape()
     }
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {

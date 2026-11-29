@@ -25540,6 +25540,17 @@
         }
       }
     },
+    "Cancel dictation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla dettatura"
+          }
+        }
+      }
+    },
     "Cancel download": {
       "extractionState": "manual",
       "localizations": {

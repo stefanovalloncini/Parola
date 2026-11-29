@@ -24,7 +24,7 @@ struct DictationView: View {
             clock: .running(since: startedAt),
             opacity: model.dictationHudOpacity,
             onStop: onStop,
-            onCancel: cancelOffered || controller.modelDownloadProgress != nil ? onCancel : nil,
+            onCancel: cancelOffered || controller.modelDownloadProgress != nil || controller.preparingModel ? onCancel : nil,
             onDismiss: onDismiss,
             onShowHistory: showInHistory,
             onCopy: copyHeld,

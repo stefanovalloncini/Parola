@@ -322,7 +322,9 @@ struct DictationHUDFace: View {
             if let onDismiss { circle("xmark", size: 11, weight: .semibold, label: "Dismiss", id: "HUD.Button.Dismiss", action: onDismiss) }
         case .downloading:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
-        case .ready, .inserted, .nothingHeard, .preparing:
+        case .preparing:
+            if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel dictation", id: "HUD.Button.CancelPreparing", action: onCancel) }
+        case .ready, .inserted, .nothingHeard:
             EmptyView()
         }
     }
