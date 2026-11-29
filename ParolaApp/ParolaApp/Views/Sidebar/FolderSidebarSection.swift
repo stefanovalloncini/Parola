@@ -208,10 +208,10 @@ struct EntryFolderMenuItems: View {
             ) { model.fileEntries(ids, in: $0) }
             Divider()
         }
-        Button("New Folder…") { model.askForNewFolder(.entries(ids)) }
+        Button(String(localized: "New Folder…")) { model.askForNewFolder(.entries(ids)) }
             .axLeaf("MenuItem.NewFolder")
         if homes != [nil] {
-            Button("Remove from Folder") { model.fileEntries(ids, in: nil) }
+            Button(String(localized: "Remove from Folder")) { model.fileEntries(ids, in: nil) }
                 .axLeaf("MenuItem.RemoveFromFolder")
         }
     }

@@ -188,7 +188,8 @@ struct LibraryRowSubmenu: View {
         case .sendTo: SendToItems(model: model, entryIDs: ids)
         case .exportFormats:
             ForEach(ExportFormat.allCases) { format in
-                Button("\(format.displayName) (.\(format.fileExtension))") {
+                let title = "\(format.displayName) (.\(format.fileExtension))"
+                Button(title) {
                     model.bulkExportEntries(ids: Set(ids), format: format)
                 }
             }
@@ -216,7 +217,7 @@ struct LibraryLabelItems: View {
             }
         }
         if !known.isEmpty { Divider() }
-        Button("New Label…") { model.askForNewLabel(for: ids) }
+        Button(String(localized: "New Label…")) { model.askForNewLabel(for: ids) }
             .axLeaf("Menu.Selection.NewLabel")
     }
 }

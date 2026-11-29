@@ -42,7 +42,7 @@ struct SendToItems: View {
     var body: some View {
         Group {
             if model.sendableDestinations.isEmpty {
-                Button("Set Up Destinations…") {
+                Button(String(localized: "Set Up Destinations…")) {
                     model.openSettings(route: .sendTo)
                 }
                 .accessibilityIdentifier("SendTo.MenuItem.SetUp")

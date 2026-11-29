@@ -178,6 +178,43 @@ struct LibraryRowCommandsTests {
         #expect(row.actions == menuTitles)
     }
 
+    @Test("the row menu's submenus keep their words, and none of its titles is a LocalizedStringKey", .timeLimit(.minutes(1)))
+    func rowMenuTitlesComeLocalized() async throws {
+        let model = makeModel("rowcommands-titles")
+        let entry = try await add("titles", to: model)
+        await model.refreshLibraryAndWait()
+        let shown = try #require(model.libraryEntry(id: entry.id))
+
+        let menu = NSHostingMenu(rootView: LibraryRowMenu(model: model, entries: [shown], rename: { _ in }, delete: { _ in }).environment(model))
+        menu.update()
+        func submenu(_ title: String) -> [String] {
+            guard let sub = menu.items.first(where: { $0.title == title })?.submenu else { return [] }
+            sub.update()
+            return sub.items.map(\.title)
+        }
+        #expect(submenu("Labels").last == "New Label…", "\(submenu("Labels"))")
+        #expect(submenu("Move to Folder").contains("New Folder…"), "\(submenu("Move to Folder"))")
+
+        // A LocalizedStringKey title re-reads the whole strings file each time the menu is built.
+        func body(of type: String, in file: String) throws -> String {
+            let source = try Self.source(file)
+            let start = try #require(source.range(of: "struct \(type)"))
+            let rest = source[start.upperBound...]
+            return String(rest[..<(rest.range(of: "\nstruct ")?.lowerBound ?? rest.endIndex)])
+        }
+        let menuTypes = [
+            ("LibraryRowItemView", "Views/Library/LibraryRowItems"), ("LibraryRowSubmenu", "Views/Library/LibraryRowItems"),
+            ("LibraryLabelItems", "Views/Library/LibraryRowItems"), ("LibraryCategoryItems", "Views/Library/LibraryRowItems"),
+            ("EntryFolderMenuItems", "Views/Sidebar/FolderSidebarSection"), ("SendToItems", "Views/SendToMenu"),
+        ]
+        for (type, file) in menuTypes {
+            let text = try body(of: type, in: file)
+            for literal in ["Button(\"", "Text(\"", "Label(\"", "Toggle(\"", "Menu(\""] {
+                #expect(!text.contains(literal), "\(type) has \(literal)…")
+            }
+        }
+    }
+
     @Test("both lists take Delete, the library list hands its rows to the File menu")
     func listsWireTheKeyboard() throws {
         let rows = try Self.source("Views/LibraryRowList")
