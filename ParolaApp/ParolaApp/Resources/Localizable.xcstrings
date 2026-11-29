@@ -32154,24 +32154,24 @@
         }
       }
     },
-    "It was made from one file per speaker, so this run uses the mixed audio and works out the speakers from scratch.": {
+    "It was made from one file per speaker. This run reads the mixed audio, so the speaker names from those files aren't kept.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "È stata fatta da un file per speaker, quindi questa trascrizione usa l'audio unito e riconosce gli speaker da capo."
+            "value": "È stata fatta da un file per speaker. Questa trascrizione legge l'audio unito, quindi i nomi degli speaker presi da quei file non vengono mantenuti."
           }
         }
       }
     },
-    "Any made from one file per speaker runs on the mixed audio, with the speakers worked out from scratch.": {
+    "Those made from one file per speaker run on the mixed audio, so the speaker names from their files aren't kept.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quelle fatte da un file per speaker usano l'audio unito e riconoscono gli speaker da capo."
+            "value": "Quelle fatte da un file per speaker usano l'audio unito, quindi i nomi degli speaker presi dai loro file non vengono mantenuti."
           }
         }
       }

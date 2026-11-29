@@ -409,14 +409,18 @@ extension TranscriberMockSuites {
             #expect(model.conversationDraft?.rows.map(\.speaker) == ["C", "A", "B"])
         }
 
-        @Test("Transcribe Again on an entry made from tracks says it runs the mixed audio and works the speakers out again, in Italian too")
+        @Test("Transcribe Again on an entry made from tracks says it runs the mixed audio and the files' speaker names go, for one entry or several, in Italian too")
         func transcribeAgainSaysItUsesTheMix() throws {
             let ask = RetranscribeAsk(modelName: "m", language: nil, choiceLabel: "Model", substituteModelLabel: nil, fromTracks: true)
-            #expect(ContentSheetsModifier.retranscribeMessage(for: ask).contains("mixed audio"))
+            let single = ContentSheetsModifier.retranscribeMessage(for: ask)
+            #expect(single.contains("mixed audio") && single.contains("speaker names") && !single.contains("from scratch"))
             let plain = RetranscribeAsk(modelName: "m", language: nil, choiceLabel: "Model", substituteModelLabel: nil)
             #expect(!ContentSheetsModifier.retranscribeMessage(for: plain).contains("mixed audio"))
             let bulk = BulkRetranscribeAsk(entryIDs: ["a", "b"], skipped: 0, modelLabel: "Model", fromTracks: true)
-            #expect(LibrarySelectionAlerts.retranscribeMessage(for: bulk).contains("mixed audio"))
+            let several = LibrarySelectionAlerts.retranscribeMessage(for: bulk)
+            #expect(several.contains("Those made from one file per speaker") && !several.contains("from scratch"))
+            let one = BulkRetranscribeAsk(entryIDs: ["a"], skipped: 0, modelLabel: "Model", fromTracks: true)
+            #expect(LibrarySelectionAlerts.retranscribeMessage(for: one).contains(ContentSheetsModifier.fromTracksNote()))
             let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
             let italian = try #require(Bundle(path: path))
             #expect(ContentSheetsModifier.fromTracksNote(bundle: italian).contains("audio unito"))

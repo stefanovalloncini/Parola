@@ -100,7 +100,7 @@ struct ContentSheetsModifier: ViewModifier {
     }
 
     nonisolated static func fromTracksNote(bundle: Bundle = .main) -> String {
-        String(localized: "It was made from one file per speaker, so this run uses the mixed audio and works out the speakers from scratch.", bundle: bundle)
+        String(localized: "It was made from one file per speaker. This run reads the mixed audio, so the speaker names from those files aren't kept.", bundle: bundle)
     }
 
     static func retranscribeMessage(for ask: RetranscribeAsk) -> String {
