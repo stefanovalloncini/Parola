@@ -125,7 +125,8 @@ extension AppModel {
         let folderID = windowIntakeFolder ?? queueDefaultFolder
         let title = (try? await Self.offMainIO { ConversationTracks.title(for: urls) }) ?? ConversationTrack(url: urls[0]).speaker
         let id = UUID()
-        let job = BatchJob(id: id, url: Self.conversationMixdownURL(title: title, folder: id), folderID: folderID, tracks: tracks)
+        let mixdown = Self.conversationMixdownURL(title: title, folder: id, in: conversationScratchRoot)
+        let job = BatchJob(id: id, url: mixdown, folderID: folderID, tracks: tracks)
         batchConversations[job.id] = ConversationRun(model: model, language: language, title: title)
         if draft.replacesQueuedFiles {
             conversationOffer = nil
@@ -144,16 +145,14 @@ extension AppModel {
     }
 
     /// Where a conversation's mix is written while it runs: a folder of its own, which goes once the entry holds the file.
-    nonisolated static func conversationMixdownURL(title: String, folder: UUID) -> URL {
+    nonisolated static func conversationMixdownURL(title: String, folder: UUID, in root: URL) -> URL {
         let name = title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return conversationMixdownURL(fileName: (name.isEmpty || name.hasPrefix(".") ? "Conversation" : name) + ".m4a", folder: folder)
+        return conversationMixdownURL(fileName: (name.isEmpty || name.hasPrefix(".") ? "Conversation" : name) + ".m4a", folder: folder, in: root)
     }
 
-    nonisolated static func conversationMixdownURL(fileName: String, folder: UUID) -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent(ConversationScratch.appPrefix + folder.uuidString, isDirectory: true)
-            .appendingPathComponent(fileName)
+    nonisolated static func conversationMixdownURL(fileName: String, folder: UUID, in root: URL) -> URL {
+        root.appendingPathComponent(ConversationScratch.appPrefix + folder.uuidString, isDirectory: true).appendingPathComponent(fileName)
     }
 
     /// Only a normal launch that owns the app's state sweeps: a sandbox or a test host shares the temporary folder with the real app.
@@ -162,9 +161,9 @@ extension AppModel {
     }
 
     /// At launch: what a quit or a crash left behind of a conversation's mix. A queued job's folder stays, and so does one a run holds, in any process.
-    func sweepConversationScratch(in temp: URL = FileManager.default.temporaryDirectory) async {
+    func sweepConversationScratch() async {
         let keeping = Set((batchJobs + deferredConversations).filter { $0.tracks != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
-        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.appPrefix, keeping: keeping)
+        await ConversationScratch.sweep(in: conversationScratchRoot, prefix: ConversationScratch.appPrefix, keeping: keeping)
     }
 
     /// The scratch folder of a conversation job that ended or left the queue; a landing that still needs its mix removes it itself.

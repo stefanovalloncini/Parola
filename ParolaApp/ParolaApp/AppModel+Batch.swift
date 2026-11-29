@@ -435,7 +435,8 @@ extension AppModel {
                 model: saved.model ?? selectedModel, language: saved.model == nil ? selectedLanguage : saved.language,
                 title: saved.title ?? saved.url.deletingPathExtension().lastPathComponent
             )
-            return BatchJob(id: id, url: Self.conversationMixdownURL(fileName: saved.url.lastPathComponent, folder: id), tracks: tracks)
+            let mixdown = Self.conversationMixdownURL(fileName: saved.url.lastPathComponent, folder: id, in: conversationScratchRoot)
+            return BatchJob(id: id, url: mixdown, tracks: tracks)
         }
         batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
@@ -554,7 +555,7 @@ extension AppModel {
             jobs[idx].sourceDigest = nil
             // The run being replaced may still be unwinding, and its cleanup takes the folder it was given.
             if jobs[idx].tracks != nil {
-                jobs[idx].url = Self.conversationMixdownURL(fileName: jobs[idx].url.lastPathComponent, folder: UUID())
+                jobs[idx].url = Self.conversationMixdownURL(fileName: jobs[idx].url.lastPathComponent, folder: UUID(), in: conversationScratchRoot)
             }
             batchProgress.reset(jobs[idx].id)
             batchExports[jobs[idx].id] = nil

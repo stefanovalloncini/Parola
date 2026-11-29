@@ -235,7 +235,8 @@ extension TranscriberMockSuites {
             let tracks = [ConversationTrack(url: URL(fileURLWithPath: "/tmp/Show/Anna.wav"), speaker: "Anna"),
                           ConversationTrack(url: URL(fileURLWithPath: "/tmp/Show/Marco.wav"), speaker: "Marco")]
             model.batchConversations[id] = ConversationRun(model: "openai_whisper-small", language: "it", title: "Show 2026/11")
-            model.batchJobs = [BatchJob(id: id, url: AppModel.conversationMixdownURL(title: "Show 2026/11", folder: id), tracks: tracks),
+            let mixdown = AppModel.conversationMixdownURL(title: "Show 2026/11", folder: id, in: model.conversationScratchRoot)
+            model.batchJobs = [BatchJob(id: id, url: mixdown, tracks: tracks),
                                BatchJob(url: URL(fileURLWithPath: "/tmp/Show/intro.wav"))]
 
             let relaunched = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
@@ -279,7 +280,10 @@ extension TranscriberMockSuites {
                 let log = MockTranscriberLog()
                 defer { Task { await gate.open() } }
                 await installTwoLines(gate: gate, log: log)
+                let temp = FileManager.default.temporaryDirectory.appendingPathComponent("parola-sweep-test-\(UUID().uuidString)", isDirectory: true)
+                defer { try? FileManager.default.removeItem(at: temp) }
                 let running = makeModel()
+                running.conversationScratchRoot = temp
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 let job = try await start(running, files: tracks.files)
@@ -288,10 +292,10 @@ extension TranscriberMockSuites {
                 let folder = job.url.deletingLastPathComponent()
                 try setAge(3600, of: folder)
                 let other = makeModel()
+                other.conversationScratchRoot = temp
                 let queuedID = UUID()
-                let queued = AppModel.conversationMixdownURL(title: "Earlier", folder: queuedID).deletingLastPathComponent()
+                let queued = AppModel.conversationMixdownURL(title: "Earlier", folder: queuedID, in: temp).deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: queued, withIntermediateDirectories: true)
-                defer { try? FileManager.default.removeItem(at: queued) }
                 try setAge(3600, of: queued)
                 other.batchJobs = [BatchJob(
                     id: queuedID, url: queued.appendingPathComponent("Earlier.m4a"),
@@ -300,6 +304,7 @@ extension TranscriberMockSuites {
 
                 await other.sweepConversationScratch()
 
+                #expect(folder.deletingLastPathComponent().standardizedFileURL == temp.standardizedFileURL)
                 #expect(FileManager.default.fileExists(atPath: folder.path))
                 #expect(FileManager.default.fileExists(atPath: queued.path))
                 await gate.open()

@@ -964,6 +964,8 @@ final class AppModel {
     @ObservationIgnored var conversationFilesRead: Task<Void, Never>?
     /// Conversations started while a run or a take held the foreground: each waits as the job it is, since its tracks aren't one file.
     @ObservationIgnored var deferredConversations: [BatchJob] = []
+    /// The folder conversations' mixes are written in while they run, and the one the launch sweep looks in.
+    @ObservationIgnored var conversationScratchRoot = FileManager.default.temporaryDirectory
     @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.
