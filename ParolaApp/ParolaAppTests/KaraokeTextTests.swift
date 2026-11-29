@@ -197,4 +197,72 @@ struct KaraokeTextTests {
         clock.currentTime = 0
         #expect(layout.temporaryAttribute(.backgroundColor, atCharacterIndex: 0, effectiveRange: nil) == nil)
     }
+
+    @Test("the card's own wash colour keeps to the line too, in light and dark", arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func themeWashKeepsToTheLine(_ appearanceName: NSAppearance.Name) throws {
+        let style = TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: DS.Color.primaryText)
+        let line = SegmentCard.syntheticKaraokeLine(tokens: Array(repeating: "same", count: 40))
+        let clock = TranscriptPlayback()
+        let view = TranscriptNSTextView.make()
+        let appearance = try #require(NSAppearance(named: appearanceName))
+        view.appearance = appearance
+        view.show(line.text, style: style)
+        view.frame = NSRect(x: 0, y: 0, width: 240, height: view.height(forWidth: 240))
+        let lineHeight = try #require(view.layoutManager).defaultLineHeight(for: style.font)
+        let unwashed = try Self.render(view, in: appearance)
+        view.follow(TranscriptKaraoke(clock: clock, wash: DS.Color.nowWordWash) { clock in
+            line.ranges[min(Int(clock.watchedTime), line.ranges.count - 1)]
+        })
+        for time in [0.0, 39.0] {
+            clock.currentTime = time
+            let washed = try Self.render(view, in: appearance)
+            let scale = CGFloat(washed.pixelsHigh) / view.bounds.height
+            let boxes = Self.changedRowRuns(unwashed, washed).map { CGFloat($0) / scale }
+            #expect(boxes.count == 1, "boxes \(boxes) pt")
+            #expect(boxes.allSatisfy { abs($0 - lineHeight) <= 1.5 }, "boxes \(boxes) pt, line \(lineHeight) pt")
+        }
+    }
+
+    @Test("a text view SwiftUI lets go of stops following the clock, also when the pool has no room left for it")
+    func droppedViewLeavesTheClock() {
+        let clock = TranscriptPlayback()
+        let view = TranscriptNSTextView.make()
+        view.show(AttributedString("uno due"), style: TranscriptTextStyle(step: TranscriptTextStep(0), serif: false, color: .black))
+        view.follow(TranscriptKaraoke(clock: clock, wash: .red) { _ in NSRange(location: 0, length: 4) })
+        #expect(clock.clockWatcherCount == 1)
+        for _ in 0..<TranscriptTextViewPool.limit { TranscriptTextViewPool.give(TranscriptNSTextView.make()) }
+        defer { for _ in 0..<TranscriptTextViewPool.limit { _ = TranscriptTextViewPool.take() } }
+        TranscriptTextView.dismantleNSView(view, coordinator: ())
+        #expect(clock.clockWatcherCount == 0)
+        #expect(view.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 0, effectiveRange: nil) == nil)
+    }
+
+    private static func render(_ view: NSView, in appearance: NSAppearance) throws -> NSBitmapImageRep {
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        appearance.performAsCurrentDrawingAppearance { view.cacheDisplay(in: view.bounds, to: rep) }
+        return rep
+    }
+
+    /// How many pixel rows each band that differs between two renders covers, top to bottom.
+    private static func changedRowRuns(_ before: NSBitmapImageRep, _ after: NSBitmapImageRep) -> [Int] {
+        var runs: [Int] = []
+        var current = 0
+        for y in 0..<after.pixelsHigh {
+            let changed = (0..<after.pixelsWide).contains { x in
+                guard let old = before.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                      let new = after.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                let deltas = [old.redComponent - new.redComponent, old.greenComponent - new.greenComponent,
+                              old.blueComponent - new.blueComponent, old.alphaComponent - new.alphaComponent]
+                return deltas.contains { abs($0) > 0.02 }
+            }
+            if changed {
+                current += 1
+            } else if current > 0 {
+                runs.append(current)
+                current = 0
+            }
+        }
+        if current > 0 { runs.append(current) }
+        return runs
+    }
 }

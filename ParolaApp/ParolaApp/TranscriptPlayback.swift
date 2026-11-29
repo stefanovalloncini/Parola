@@ -153,6 +153,8 @@ final class TranscriptPlayback {
         clockWatchers[ObjectIdentifier(owner)] = nil
     }
 
+    var clockWatcherCount: Int { clockWatchers.count }
+
     private func clockMoved() {
         for moved in clockWatchers.values { moved() }
     }

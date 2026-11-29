@@ -140,8 +140,7 @@ struct TranscriptRenderBreadthTests {
             #expect(drawn)
             model.playback.currentTime = 8
             model.playback.updateCurrentSegment(time: 8)
-            await settle()
-            hosted.host.layoutSubtreeIfNeeded()
+            await Self.update(hosted)
             let current = TranscriptTextMenuTests.textViews(in: hosted.host).first { $0.string.contains("number 2 ") }
             let text = try #require(current)
             let layout = try #require(text.layoutManager)
@@ -163,9 +162,9 @@ struct TranscriptRenderBreadthTests {
                 let time = 8 + Double(step) * 0.5
                 model.playback.currentTime = time
                 model.playback.updateCurrentSegment(time: time)
-                await settle(for: .milliseconds(40))
+                await Self.update(hosted)
                 layout.ensureLayout(for: container)
-                washed.append(Self.washedText(in: text))
+                washed.append(Self.washedText(in: text) ?? Self.storedWash(in: text))
                 expected.append(Self.spoken(in: segment, at: time))
             }
             layout.delegate = nil
@@ -190,33 +189,46 @@ struct TranscriptRenderBreadthTests {
             defer { hosted.close() }
             let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
             #expect(drawn)
-            @MainActor func text(of segment: Int) -> TranscriptNSTextView? {
-                TranscriptTextMenuTests.textViews(in: hosted.host).first { $0.string.contains("number \(segment) ") && $0.window != nil }
+            @MainActor func texts(of segment: Int) -> [TranscriptNSTextView] {
+                TranscriptTextMenuTests.textViews(in: hosted.host).filter { $0.string.contains("number \(segment) ") && $0.window != nil }
             }
 
-            var replaced: [Int] = []
+            var replaced: Set<Int> = []
             var leftBehind: [String] = []
+            var watchers: Set<Int> = []
+            var first: [Int: TranscriptNSTextView] = [:]
+            for card in 0..<8 { first[card] = texts(of: card).first }
             for segment in 0..<8 {
-                let before = text(of: segment)
                 for step in 0..<8 {
                     let time = Double(segment * 4) + Double(step) * 0.5
                     model.playback.currentTime = time
                     model.playback.updateCurrentSegment(time: time)
-                    await settle(for: .milliseconds(30))
+                    await Self.update(hosted)
+                    for card in max(0, segment - 1)...segment {
+                        let shown = texts(of: card)
+                        if shown.count != 1 || shown.first !== first[card] { replaced.insert(card) }
+                    }
+                    watchers.insert(model.playback.clockWatcherCount)
                     for view in TranscriptTextMenuTests.textViews(in: hosted.host) where !view.string.contains("number \(segment) ") {
                         if let washed = Self.washedText(in: view) ?? Self.storedWash(in: view) {
                             leftBehind.append("at \(time) s: “\(washed)” in “\(view.string)”")
                         }
                     }
                 }
-                if let before, text(of: segment) !== before { replaced.append(segment) }
             }
-            #expect(replaced.isEmpty, "these cards built a new text view as they turned current: \(replaced)")
+            #expect(replaced.isEmpty, "these cards built a new text view as they turned current or back: \(replaced.sorted())")
             #expect(leftBehind.isEmpty, "\(leftBehind.prefix(4))")
+            #expect(watchers.allSatisfy { $0 <= 1 }, "clock watchers seen: \(watchers.sorted())")
         }
     }
 
-    /// A wash written into the text itself, as the karaoke line once did.
+    /// Runs the SwiftUI update a model change scheduled, so a check straight after it sees what that update did.
+    private static func update(_ hosted: HostedWindow) async {
+        await Task.yield()
+        hosted.host.layoutSubtreeIfNeeded()
+    }
+
+    /// A wash written into the text storage rather than drawn over it.
     private static func storedWash(in view: TranscriptNSTextView) -> String? {
         guard let storage = view.textStorage, storage.length > 0 else { return nil }
         var found: String?

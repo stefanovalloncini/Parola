@@ -470,12 +470,12 @@ struct SegmentCard: View {
     /// One text view whatever the card shows, so turning current and back changes its text in place: no view fades out still following the clock.
     private var shownText: (text: AttributedString, karaoke: TranscriptKaraoke?) {
         if isHighlighting { return (highlightedText, nil) }
-        if let line = karaokeLine { return (line.text, line.karaoke) }
+        if let line = currentKaraoke { return (line.text, line.karaoke) }
         return (ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash), nil)
     }
 
     /// The current card's text under karaoke, and the wash the clock moves over it without this card running again.
-    private var karaokeLine: (text: AttributedString, karaoke: TranscriptKaraoke)? {
+    private var currentKaraoke: (text: AttributedString, karaoke: TranscriptKaraoke)? {
         if showsWordKaraoke, let words = segment.words {
             let line = Self.karaokeLine(words: words)
             return (line.text, TranscriptKaraoke(clock: playback, wash: DS.Color.nowWordWash) { clock in
@@ -705,7 +705,7 @@ struct SegmentCard: View {
         return cumulativeChars.firstIndex { $0 >= target } ?? cumulativeChars.count - 1
     }
 
-    /// The tokens spaced as the card shows them; each token's wash takes the space after it, as the line always drew it.
+    /// The tokens spaced as the card shows them; each token's wash takes the space after it.
     static func syntheticKaraokeLine(tokens: [String]) -> (text: AttributedString, ranges: [NSRange], cumulativeChars: [Int]) {
         var ranges: [NSRange] = []
         var cumulativeChars: [Int] = []

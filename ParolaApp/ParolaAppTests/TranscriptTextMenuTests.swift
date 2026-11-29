@@ -198,6 +198,20 @@ struct TranscriptTextMenuTests {
         #expect(!view.isAutomaticLinkDetectionEnabled)
     }
 
+    @Test("turning checking off in transcript text leaves every other text view's checking as the user's settings have it")
+    func otherTextKeepsItsChecking() {
+        func checking(_ view: NSTextView) -> [Bool] {
+            [view.isContinuousSpellCheckingEnabled, view.isGrammarCheckingEnabled, view.isAutomaticSpellingCorrectionEnabled,
+             view.isAutomaticTextReplacementEnabled, view.isAutomaticQuoteSubstitutionEnabled, view.isAutomaticDashSubstitutionEnabled,
+             view.isAutomaticDataDetectionEnabled, view.isAutomaticLinkDetectionEnabled]
+        }
+        let before = NSTextView()
+        _ = TranscriptNSTextView.make()
+        let after = NSTextView()
+        #expect(checking(after) == checking(before))
+        #expect(after.enabledTextCheckingTypes == before.enabledTextCheckingTypes)
+    }
+
     @Test("a highlight box is one line tall on every line, the last one included")
     func highlightLeavesTheLineSpacingOut() throws {
         let step = TranscriptTextStep(0)

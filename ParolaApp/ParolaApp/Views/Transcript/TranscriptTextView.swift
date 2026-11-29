@@ -42,6 +42,7 @@ struct TranscriptTextView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ view: TranscriptNSTextView, coordinator: ()) {
+        view.follow(nil)
         TranscriptTextViewPool.give(view)
     }
 
