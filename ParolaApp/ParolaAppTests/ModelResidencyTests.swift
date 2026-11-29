@@ -372,6 +372,7 @@ struct ModelResidencyTests {
 
         controller.simulatePress()
         await waitUntil { controller.preparingModel }
+        await waitUntil { await recorder.started }
         await controller.dropStartingTake()
 
         #expect(!controller.preparingModel)
@@ -392,6 +393,7 @@ struct ModelResidencyTests {
         let controller = model.dictationController
         controller.simulatePress()
         await waitUntil { controller.preparingModel }
+        await waitUntil { await recorder.started }
 
         if byEscape {
             controller.cancelDictation()
