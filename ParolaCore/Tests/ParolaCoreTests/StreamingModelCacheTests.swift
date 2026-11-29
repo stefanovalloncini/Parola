@@ -312,6 +312,39 @@ struct StreamingModelCacheTests {
         await probe.unloads.wait(atLeast: 1, "the unload a full timeout after the last release")
     }
 
+    @available(macOS 26.0, iOS 26.0, *)
+    @Test("a borrow that joins a warm's load lifts the load to the borrower's priority", .timeLimit(.minutes(1)))
+    func borrowLiftsTheWarmsLoad() async throws {
+        let gate = LoadGate()
+        let loading = TestSignal()
+        let lifted = Awaitable<TaskPriority?>(nil)
+        let cache = StreamingModelCache(
+            loader: { name, _ in
+                try await withTaskPriorityEscalationHandler {
+                    loading.fire()
+                    await gate.wait(name)
+                    return try await StreamingModelCache.makeUnloadedKit()
+                } onPriorityEscalated: { _, raised in
+                    lifted.update { $0 = raised }
+                }
+            },
+            reloader: { _ in },
+            unloader: { _ in },
+            observesMemoryPressure: false
+        )
+        let store = Self.makeStore()
+        let warm = Task(priority: .utility) { await cache.warm(Self.tiny, store: store) }
+        await loading.wait("the warm's load to start")
+
+        let borrow = Task(priority: .userInitiated) { try await cache.borrow(Self.tiny, store: store) }
+        await lifted.wait(until: { ($0 ?? .background) >= .userInitiated }, "the load to run at the borrow's priority")
+
+        await gate.open(Self.tiny)
+        let lease = try await borrow.value
+        await lease.release()
+        await warm.value
+    }
+
     @Test("a warm with no borrower idles out")
     func warmWithoutBorrowerIdlesOut() async throws {
         let probe = CacheProbe()
