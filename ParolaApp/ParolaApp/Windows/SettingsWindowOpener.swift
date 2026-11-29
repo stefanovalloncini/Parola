@@ -10,6 +10,9 @@ enum SettingsWindowOpener {
 
     static func open(appMenu: NSMenu) {
         guard let index = settingsItemIndex(in: appMenu) else { return }
+        let item = appMenu.items[index]
+        // performActionForItem flashes the menu bar title, and unhighlighting it flushes the new window's first layout outside the display cycle.
+        if let action = item.action, NSApp.sendAction(action, to: item.target, from: item) { return }
         appMenu.performActionForItem(at: index)
     }
 

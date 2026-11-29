@@ -15,6 +15,22 @@ struct SettingsWindowOpenerTests {
         #expect(target.picked == ["Settings…"])
     }
 
+    @Test("sends the item's action straight to its target, so the menu bar title never flashes")
+    func skipsTheMenuHighlight() {
+        let target = MenuTarget()
+        let menu = appMenu(target: target, settingsKey: ",", settingsModifiers: .command)
+        let menuSends = SendCount()
+        let observer = NotificationCenter.default.addObserver(forName: NSMenu.willSendActionNotification, object: menu, queue: nil) { _ in
+            MainActor.assumeIsolated { menuSends.count += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        SettingsWindowOpener.open(appMenu: menu)
+
+        #expect(target.picked == ["Settings…"])
+        #expect(menuSends.count == 0)
+    }
+
     @Test("a menu with no ⌘, item opens nothing")
     func needsTheCommandComma() {
         let target = MenuTarget()
@@ -35,6 +51,11 @@ struct SettingsWindowOpenerTests {
             if title == "About Parola" { menu.addItem(.separator()) }
         }
         return menu
+    }
+
+    @MainActor
+    private final class SendCount {
+        var count = 0
     }
 
     private final class MenuTarget: NSObject {
