@@ -250,27 +250,58 @@ extension TranscriberMockSuites {
             #expect(older.batchJobs.map(\.url) == [URL(fileURLWithPath: "/tmp/old.wav")])
         }
 
-        @Test("at launch a conversation scratch folder left quiet for ten minutes goes; a fresh one, a queued job's, and the CLI's stay")
-        func launchSweep() throws {
-            let temp = FileManager.default.temporaryDirectory.appendingPathComponent("parola-sweep-\(UUID().uuidString)")
-            defer { try? FileManager.default.removeItem(at: temp) }
-            func folder(_ name: String, age: TimeInterval) throws -> URL {
-                let url = temp.appendingPathComponent(name)
-                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-                let file = url.appendingPathComponent("Show.m4a")
-                try Data("mix".utf8).write(to: file)
-                let date = Date().addingTimeInterval(-age)
-                for item in [file, url] { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: item.path) }
-                return url
+        @Test("only a normal launch that owns the app's state sweeps the temporary folder; a sandbox, a test host or a test model never does")
+        func sweepRunsOnlyFromANormalLaunch() throws {
+            let normal = AppBootstrap(mode: .normal, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+            let dev = AppBootstrap(mode: .normal, sideEffects: BootstrapSideEffect.dev, filePicker: TestFilePicker())
+            let skipped = AppBootstrap(mode: .normal, sideEffects: [], filePicker: TestFilePicker())
+            let sandbox = try #require(AppBootstrap.test(from: ["Parola", "--test-mode"]))
+            let host = try #require(AppBootstrap.testHost(environment: ["XCTestConfigurationFilePath": ""]))
+            let testModeWithEverything = AppBootstrap(mode: .test, sideEffects: BootstrapSideEffect.all, filePicker: TestFilePicker())
+
+            #expect(AppModel.sweepsConversationScratch(normal))
+            #expect(AppModel.sweepsConversationScratch(dev))
+            for bootstrap in [skipped, sandbox, host, testModeWithEverything] {
+                #expect(!AppModel.sweepsConversationScratch(bootstrap))
             }
-            let stale = try folder("parola-conversation-\(UUID().uuidString)", age: 3600)
-            _ = try folder("parola-conversation-\(UUID().uuidString)", age: 10)
-            let queued = try folder("parola-conversation-\(UUID().uuidString)", age: 3600)
-            _ = try folder("parola-cli-conversation-\(UUID().uuidString)", age: 3600)
+        }
 
-            let found = AppModel.staleConversationFolders(in: temp, now: Date(), keeping: [queued.lastPathComponent])
+        @Test("a sweep from another Parola while a conversation's tracks still transcribe leaves its folder, and the sweeping one keeps its own queued job's", .timeLimit(.minutes(1)))
+        func sweepLeavesFoldersInUse() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                let log = MockTranscriberLog()
+                defer { Task { await gate.open() } }
+                await installTwoLines(gate: gate, log: log)
+                let running = makeModel()
+                let tracks = try makeTracks()
+                defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
+                let job = try await start(running, files: tracks.files)
+                #expect(await waitUntil { await !log.urls.isEmpty })
+                let folder = job.url.deletingLastPathComponent()
+                try setAge(3600, of: folder)
+                let other = makeModel()
+                let queuedID = UUID()
+                let queued = AppModel.conversationMixdownURL(title: "Earlier", folder: queuedID).deletingLastPathComponent()
+                try FileManager.default.createDirectory(at: queued, withIntermediateDirectories: true)
+                defer { try? FileManager.default.removeItem(at: queued) }
+                try setAge(3600, of: queued)
+                other.batchJobs = [BatchJob(
+                    id: queuedID, url: queued.appendingPathComponent("Earlier.m4a"),
+                    tracks: tracks.files.map { ConversationTrack(url: $0) }
+                )]
 
-            #expect(found.map(\.lastPathComponent) == [stale.lastPathComponent])
+                await other.sweepConversationScratch()
+
+                #expect(FileManager.default.fileExists(atPath: folder.path))
+                #expect(FileManager.default.fileExists(atPath: queued.path))
+                await gate.open()
+                #expect(await waitUntil { running.batchTask == nil && running.batchJobs.first?.status == .done })
+                await running.conversationScratchCleanup?.value
+                #expect(await running.library.list().count == 1)
+                other.clearBatch()
+                running.clearBatch()
+            }
         }
 
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")

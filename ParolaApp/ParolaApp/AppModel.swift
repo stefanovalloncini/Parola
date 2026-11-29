@@ -3005,7 +3005,7 @@ final class AppModel {
         loadPendingRecovery()
         sweepInflightRecordings()
         Task { _ = try? await AppModel.offMainIO(qos: .utility) { ReceivedFiles.sweep() } }
-        sweepConversationScratch()
+        if Self.sweepsConversationScratch(bootstrap) { Task { await sweepConversationScratch() } }
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }

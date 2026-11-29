@@ -152,43 +152,26 @@ extension AppModel {
 
     nonisolated static func conversationMixdownURL(fileName: String, folder: UUID) -> URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent(conversationFolderPrefix + folder.uuidString, isDirectory: true)
+            .appendingPathComponent(ConversationScratch.appPrefix + folder.uuidString, isDirectory: true)
             .appendingPathComponent(fileName)
     }
 
-    nonisolated static let conversationFolderPrefix = "parola-conversation-"
-
-    /// A conversation's scratch folder from a run that ended without cleaning up, once ten minutes quiet; a queued job's is kept.
-    nonisolated static func staleConversationFolders(in temp: URL, now: Date, keeping: Set<String>) -> [URL] {
-        let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
-        let listed = (try? FileManager.default.contentsOfDirectory(at: temp, includingPropertiesForKeys: keys)) ?? []
-        return listed.filter { folder in
-            guard folder.lastPathComponent.hasPrefix(conversationFolderPrefix), !keeping.contains(folder.lastPathComponent),
-                  let values = try? folder.resourceValues(forKeys: Set(keys)), values.isDirectory == true else { return false }
-            let contents = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
-            let dates = contents.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
-            return (dates + [values.contentModificationDate ?? .distantPast]).max() ?? .distantPast < now.addingTimeInterval(-10 * 60)
-        }
+    /// Only a normal launch that owns the app's state sweeps: a sandbox or a test host shares the temporary folder with the real app.
+    nonisolated static func sweepsConversationScratch(_ bootstrap: AppBootstrap) -> Bool {
+        bootstrap.mode == .normal && !bootstrap.sideEffects.isEmpty
     }
 
-    /// At launch: what a quit or a crash left behind of a conversation's mix.
-    func sweepConversationScratch() {
+    /// At launch: what a quit or a crash left behind of a conversation's mix. A queued job's folder stays, and so does one a run holds, in any process.
+    func sweepConversationScratch(in temp: URL = FileManager.default.temporaryDirectory) async {
         let keeping = Set(batchJobs.filter { $0.tracks != nil }.map { $0.url.deletingLastPathComponent().lastPathComponent })
-        Task {
-            _ = try? await Self.offMainIO(qos: .utility) {
-                let temp = FileManager.default.temporaryDirectory
-                for folder in Self.staleConversationFolders(in: temp, now: Date(), keeping: keeping) {
-                    try? FileManager.default.removeItem(at: folder)
-                }
-            }
-        }
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.appPrefix, keeping: keeping)
     }
 
     /// The scratch folder of a conversation job that ended or left the queue; a landing that still needs its mix removes it itself.
     func discardConversationFolder(of job: BatchJob) {
         guard job.tracks != nil else { return }
         let folder = job.url.deletingLastPathComponent()
-        guard folder.lastPathComponent.hasPrefix(Self.conversationFolderPrefix) else { return }
+        guard folder.lastPathComponent.hasPrefix(ConversationScratch.appPrefix) else { return }
         Task { _ = try? await Self.offMainIO { try FileManager.default.removeItem(at: folder) } }
     }
 
