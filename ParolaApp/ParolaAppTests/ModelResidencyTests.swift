@@ -126,6 +126,11 @@ private final class TimedKey: HotkeyMonitor {
     func fire(_ event: HotkeyEvent, at date: Date = Date()) { handler.withLock { $0 }?(event, date) }
 }
 
+@MainActor
+private final class SpokenLines {
+    var lines: [String] = []
+}
+
 private actor SlowFinalRecorder: DictationRecorder {
     func stopCapture() async throws -> DictationTake {
         DictationTake(finalize: { try await self.stopAndTranscribe() })
@@ -405,6 +410,33 @@ struct ModelResidencyTests {
         await waitUntil { await recorder.discards == 2 }
         #expect(model.dictationState == .idle)
         #expect(pasted.all().isEmpty)
+        model.abortDictation()
+    }
+
+    @Test("the capsule says the model is being prepared, in English and in Italian, and VoiceOver hears it once")
+    func preparingIsShownAndSpokenOnce() async throws {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let model = await armDuringTheWarm(load: load, recorder: recorder).model
+        let controller = model.dictationController
+        let spoken = SpokenLines()
+        controller.speak = { line, _ in spoken.lines.append(line) }
+
+        controller.simulatePress()
+        await waitUntil { controller.preparingModel }
+        let hosted = HostedWindow(DictationView(model: model, controller: controller).frame(width: 400, height: 120))
+        let shown = HostedAccessibility.words(in: hosted.host)
+        hosted.close()
+        await load.release()
+        await waitUntil { model.dictationState == .listening }
+
+        let preparing = DictationHUDPhase.preparingLine()
+        #expect(preparing == "Preparing the speech model…")
+        #expect(shown.contains(preparing), "\(shown)")
+        #expect(spoken.lines.filter { $0 == preparing }.count == 1, "\(spoken.lines)")
+        #expect(spoken.lines.first == preparing, "\(spoken.lines)")
+        let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(DictationHUDPhase.preparingLine(bundle: italian) == "Preparazione del modello vocale…")
         model.abortDictation()
     }
 

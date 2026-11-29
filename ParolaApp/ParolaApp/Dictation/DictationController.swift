@@ -528,11 +528,12 @@ final class DictationController {
 
     /// The press started while a warm is still loading its model: the HUD says so until the press is listening.
     func noteWaitingForWarm() {
-        guard isRunning, case .idle = state, modelDownloadProgress == nil else { return }
+        guard isRunning, case .idle = state, modelDownloadProgress == nil, !preparingModel else { return }
         dismissBeat()
         preparingModel = true
         showHUD()
         watchEscape()
+        speak(DictationHUDPhase.preparingLine(), .medium)
     }
 
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {

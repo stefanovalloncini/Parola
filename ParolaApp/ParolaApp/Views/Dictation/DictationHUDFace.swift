@@ -13,6 +13,11 @@ enum DictationHUDPhase: Equatable {
     case notice(String)
     case inserted
     case nothingHeard
+
+    /// What the capsule says, and VoiceOver once, while a press waits for its model to load.
+    static func preparingLine(bundle: Bundle = .main) -> String {
+        String(localized: "Preparing the speech model…", bundle: bundle)
+    }
 }
 
 enum DictationHUDClock {
@@ -279,7 +284,7 @@ struct DictationHUDFace: View {
         case .listening: String(localized: "Listening")
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
-        case .preparing: String(localized: "Preparing the speech model…")
+        case .preparing: DictationHUDPhase.preparingLine()
         case .failed(let message), .copied(let message), .notice(let message): message.isEmpty ? String(localized: "Failed") : message
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
