@@ -325,9 +325,10 @@ final class DictationController {
         Task { await coord.simulatePress() }
     }
 
-    func simulateRelease() {
-        guard let coord = coordinator else { return }
-        Task { await coord.simulateRelease() }
+    @discardableResult
+    func simulateRelease() -> Task<Void, Never>? {
+        guard let coord = coordinator else { return nil }
+        return Task { await coord.simulateRelease() }
     }
 
     /// Drops a press whose start is still under way, before its recorder opens.

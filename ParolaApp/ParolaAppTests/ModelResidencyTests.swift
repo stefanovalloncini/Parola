@@ -116,6 +116,15 @@ private actor LoadBoundRecorder: DictationRecorder {
     func stopAndDiscard() async { discards += 1 }
 }
 
+/// A dictation key whose events carry the time the test gives them.
+private final class TimedKey: HotkeyMonitor {
+    private let handler = OSAllocatedUnfairLock<(@Sendable (HotkeyEvent, Date) -> Void)?>(initialState: nil)
+    func start(handler: @escaping @Sendable (HotkeyEvent) -> Void) async { await startTimed { event, _ in handler(event) } }
+    func startTimed(_ handler: @escaping @Sendable (HotkeyEvent, Date) -> Void) async { self.handler.withLock { $0 = handler } }
+    func stop() async { handler.withLock { $0 = nil } }
+    func fire(_ event: HotkeyEvent, at date: Date = Date()) { handler.withLock { $0 }?(event, date) }
+}
+
 private actor SlowFinalRecorder: DictationRecorder {
     func stopCapture() async throws -> DictationTake {
         DictationTake(finalize: { try await self.stopAndTranscribe() })
@@ -246,6 +255,7 @@ struct ModelResidencyTests {
         _ mode: DictationMode = .pushToTalk,
         load: Gate,
         recorder: LoadBoundRecorder,
+        key: TimedKey = TimedKey(),
         pasted: CapturedInsertionStore = CapturedInsertionStore()
     ) async -> Rig {
         let rig = makeRig(warmGate: load)
@@ -255,6 +265,7 @@ struct ModelResidencyTests {
         model.selectedModel = Self.turbo
         model.useStreaming = true
         model.dictationModeRaw = mode.rawValue
+        controller.hotkeyFactory = { _, _ in key }
         controller.recorderFactory = { _ in recorder }
         controller.inserterFactory = { CapturingTextInserter(store: pasted) }
         model.dictationEnabled = true
@@ -296,6 +307,53 @@ struct ModelResidencyTests {
         await waitUntil { await recorder.started }
         #expect(!controller.preparingModel, "the press asks about the model before its recorder starts")
         await waitUntil { model.dictationState == .listening }
+        model.abortDictation()
+    }
+
+    private static func isFailed(_ state: DictationCoordinator.State) -> Bool {
+        if case .failed = state { true } else { false }
+    }
+
+    @Test("a key let go while the speech model loads keeps the take: what was said lands once the model is in", arguments: [false, true])
+    func releaseWhileTheModelLoadsKeepsTheTake(throughTheKey: Bool) async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let key = TimedKey()
+        let pasted = CapturedInsertionStore()
+        let model = await armDuringTheWarm(load: load, recorder: recorder, key: key, pasted: pasted).model
+        let controller = model.dictationController
+
+        if throughTheKey { key.fire(.press) } else { controller.simulatePress() }
+        await waitUntil { controller.preparingModel }
+        if throughTheKey { key.fire(.release) } else { await controller.simulateRelease()?.value }
+        await load.release()
+
+        await waitUntil { !pasted.all().isEmpty || Self.isFailed(model.dictationState) }
+        #expect(pasted.all() == ["said while it loaded"], "\(model.dictationState)")
+        await waitUntil { model.dictationState == .idle }
+        model.abortDictation()
+    }
+
+    @Test("a quick tap of the key while the speech model loads locks the take hands-free once the model is in")
+    func tapWhileTheModelLoadsLocks() async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let key = TimedKey()
+        let pasted = CapturedInsertionStore()
+        let model = await armDuringTheWarm(.hybrid, load: load, recorder: recorder, key: key, pasted: pasted).model
+        let controller = model.dictationController
+        let pressed = Date()
+
+        key.fire(.press, at: pressed)
+        await waitUntil { controller.preparingModel }
+        key.fire(.release, at: pressed.addingTimeInterval(0.1))
+        await load.release()
+
+        await waitUntil { model.dictationState == .listening || Self.isFailed(model.dictationState) }
+        #expect(model.dictationState == .listening)
+        model.stopDictationFromIntent()
+        await waitUntil { !pasted.all().isEmpty || Self.isFailed(model.dictationState) }
+        #expect(pasted.all() == ["said while it loaded"], "\(model.dictationState)")
         model.abortDictation()
     }
 
