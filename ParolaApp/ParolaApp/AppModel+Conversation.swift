@@ -150,11 +150,13 @@ extension AppModel {
         let readTitle = conversationFileReads.title
         let read = await BoundedFileRead.run(deadline: fileReadDeadline) { readTitle(urls) }
         guard conversationDraft?.id == draft.id else { return nil }
+        conversationDraft?.isStarting = false
         guard case .done(let title) = read else {
-            conversationDraft?.isStarting = false
             conversationDraft?.filesDidNotAnswer = true
             return nil
         }
+        // The sheet's own link read may have landed meanwhile and found the same file twice.
+        guard conversationDraft?.problem == nil else { return nil }
         conversationDraft = nil
         let id = UUID()
         let mixdown = Self.conversationMixdownURL(title: title, folder: id, in: conversationScratchRoot)

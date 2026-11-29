@@ -463,6 +463,43 @@ extension TranscriberMockSuites {
             #expect(AppModel.conversationFilesDidNotAnswerText(bundle: italian).hasPrefix("Il disco con questi file non risponde."))
         }
 
+        @Test("a start waiting on the title queues nothing when a link read landing meanwhile finds the same file twice", .timeLimit(.minutes(1)))
+        func aLinkReadDuringTheTitleReadStopsTheStart() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installTwoLines()
+                try await sameFileFoundWhileStarting()
+            }
+        }
+
+        private func sameFileFoundWhileStarting() async throws {
+            let model = makeModel()
+            let links = DiskStall()
+            let title = DiskStall()
+            defer {
+                links.letGo()
+                title.letGo()
+            }
+            let files = [URL(fileURLWithPath: "/Volumes/Share/Show/Anna.wav"), URL(fileURLWithPath: "/Volumes/Share/Show/Anna again.wav")]
+            model.conversationFileReads = ConversationFileReads(
+                links: { urls in links.hold(urls.map { _ in "/Volumes/Share/Show/Anna.wav" }) }, title: { _ in title.hold("Show") }
+            )
+
+            model.presentConversationSheet(files: files)
+            let starting = Task { await model.startConversation() }
+            let waiting = await waitUntil { model.conversationDraft?.isStarting == true }
+            #expect(waiting)
+            links.letGo()
+            await model.conversationFilesRead?.value
+            #expect(model.conversationDraft?.problem == .sameFile("Anna.wav"))
+            title.letGo()
+            let job = await starting.value
+
+            #expect(job == nil)
+            #expect(model.batchJobs.isEmpty)
+            #expect(model.conversationDraft?.isStarting == false)
+            #expect(model.conversationDraft?.rows.map(\.url) == files)
+        }
+
         @Test("a conversation waiting behind a file run says so, as one behind a take does, and a quit keeps it as a held job")
         func aWaitingConversationSurvivesAQuit() async throws {
             let library = makeTempLibraryURL("conversation-deferred")
