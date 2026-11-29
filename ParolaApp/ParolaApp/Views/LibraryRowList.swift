@@ -571,7 +571,6 @@ struct LibraryRowMenu: View {
         return EntryCategory.shown(by: features).filter { shared != [$0] }
     }
 
-    // Titles below are String(localized:): a LocalizedStringKey title re-reads the whole strings file each time the menu is built.
     var body: some View {
         LibraryRowItemGroups(
             groups: LibraryRowItem.groups(for: entries, model: model),
