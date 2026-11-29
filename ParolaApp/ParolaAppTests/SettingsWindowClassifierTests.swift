@@ -2,9 +2,11 @@ import AppKit
 import Foundation
 import SwiftUI
 import Testing
+import ParolaCore
 @testable import Parola
+import ParolaTestSupport
 
-@Suite("closeSettings window guard")
+@Suite("closeSettings window guard", .serialized)
 struct SettingsWindowClassifierTests {
 
     @Test("the main WindowGroup window is never classified as settings")
@@ -114,8 +116,34 @@ struct SettingsWindowClassifierTests {
         other.window.title = "Parola Settings"
 
         #expect(SettingsWindowClassifier.markedWindow === settings.window)
-        #expect(SettingsWindowClassifier.isSettings(settings.window))
-        #expect(!SettingsWindowClassifier.isSettings(other.window))
+        #expect(SettingsWindowClassifier.isSettings(settings.window, mainWindow: nil))
+        #expect(!SettingsWindowClassifier.isSettings(other.window, mainWindow: nil))
+        #expect(!SettingsWindowClassifier.isSettings(settings.window, mainWindow: settings.window))
+    }
+
+    @MainActor
+    @Test("closeSettings leaves the main window open whatever the mark says")
+    func closeSettingsSparesTheMainWindow() async throws {
+        let previous = SettingsWindowClassifier.markedWindow
+        defer { SettingsWindowClassifier.markedWindow = previous }
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("settings-close-main"))
+        let server = try ParolaAutomationServer(model: model)
+        let context = AutomationContext(model: model, server: server)
+        let close = try #require(server.settingsCommands().first { $0.name == "closeSettings" })
+        let main = HostedWindow(ContentView().environment(model), toolbar: true)
+        defer { main.close() }
+        #expect(model.mainWindow === main.window)
+
+        SettingsWindowClassifier.markedWindow = main.window
+        let reply = try await close.handler(try close.validate(AutomationArgs()), context)
+        withExtendedLifetime(server) {}
+
+        guard case .object(let fields) = reply else {
+            Issue.record("expected an object reply, got \(reply)")
+            return
+        }
+        #expect(fields["closed"] == .bool(false))
+        #expect(main.window.isVisible)
     }
 
     @Test("a transcript window titled with the file name is not settings")

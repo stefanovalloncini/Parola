@@ -3,21 +3,18 @@ import AppKit
 import ParolaCore
 
 @MainActor
-private func isSettingsWindow(_ win: NSWindow) -> Bool {
-    SettingsWindowClassifier.isSettings(win)
-}
-
-@MainActor
-private func visibleSettingsWindow() -> NSWindow? {
-    NSApp.windows.first { $0.isVisible && isSettingsWindow($0) }
+private func visibleSettingsWindow(besides mainWindow: NSWindow?) -> NSWindow? {
+    NSApp.windows.first { $0.isVisible && SettingsWindowClassifier.isSettings($0, mainWindow: mainWindow) }
 }
 
 /// True only for the SwiftUI `Settings` scene window: the window its content marks, else by identifier or title, never by width.
 enum SettingsWindowClassifier {
     @MainActor static weak var markedWindow: NSWindow?
 
+    /// The main window is never Settings, whatever the mark says: in test mode it can show the Settings content.
     @MainActor
-    static func isSettings(_ window: NSWindow) -> Bool {
+    static func isSettings(_ window: NSWindow, mainWindow: NSWindow?) -> Bool {
+        if window === mainWindow { return false }
         if let markedWindow { return window === markedWindow }
         return isSettings(
             identifier: window.identifier?.rawValue,
@@ -67,8 +64,8 @@ extension ParolaAutomationServer {
                     NSApp.activate(ignoringOtherApps: true)
                     ctx.model.showSettingsWindow()
 
-                    _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 800) { visibleSettingsWindow() != nil }
-                    let settingsWin = visibleSettingsWindow()
+                    _ = await pollUntilHolds(on: ctx.model.clock, timeoutMs: 800) { visibleSettingsWindow(besides: ctx.model.mainWindow) != nil }
+                    let settingsWin = visibleSettingsWindow(besides: ctx.model.mainWindow)
 
                     return .object([
                         "opened": .bool(settingsWin != nil),
@@ -87,9 +84,9 @@ extension ParolaAutomationServer {
                 area: .settings,
                 summary: "Closes the Settings window only; never the main window.",
                 kind: .mutating,
-                handler: { _, _ in
+                handler: { _, ctx in
                     var closed = false
-                    for win in NSApp.windows where win.isVisible && isSettingsWindow(win) {
+                    for win in NSApp.windows where win.isVisible && SettingsWindowClassifier.isSettings(win, mainWindow: ctx.model.mainWindow) {
                         win.close()
                         closed = true
                     }
