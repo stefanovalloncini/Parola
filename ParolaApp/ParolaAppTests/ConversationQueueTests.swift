@@ -83,7 +83,8 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
+                let finished = await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done }
+                #expect(finished)
                 await model.conversationScratchCleanup?.value
                 let entries = await model.library.list()
                 let loaded = try await model.library.load(try #require(entries.first?.id))
@@ -115,13 +116,15 @@ extension TranscriberMockSuites {
                 try Data("not audio".utf8).write(to: tracks.files[1])
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .failed })
+                let failed = await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .failed }
+                #expect(failed)
 
                 #expect(model.batchJobs.count == 1)
                 #expect(model.batchJobs.first?.error?.contains("Marco") == true)
                 #expect(await log.urls.isEmpty)
                 #expect(await model.library.list().isEmpty)
-                #expect(await waitUntil { !FileManager.default.fileExists(atPath: job.url.deletingLastPathComponent().path) })
+                let folderGone = await waitUntil { !FileManager.default.fileExists(atPath: job.url.deletingLastPathComponent().path) }
+                #expect(folderGone)
                 model.clearBatch()
             }
         }
@@ -142,12 +145,14 @@ extension TranscriberMockSuites {
                 }
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { await hold.arrived })
+                let held = await waitUntil { await hold.arrived }
+                #expect(held)
                 #expect(FileManager.default.fileExists(atPath: job.url.path))
                 model.cancelBatchJob(job.id)
                 await hold.letGo()
 
-                #expect(await waitUntil { !FileManager.default.fileExists(atPath: job.url.deletingLastPathComponent().path) })
+                let folderGone = await waitUntil { !FileManager.default.fileExists(atPath: job.url.deletingLastPathComponent().path) }
+                #expect(folderGone)
                 #expect(model.batchJobs.first?.status == .cancelled)
                 #expect(await model.library.list().isEmpty)
                 model.clearBatch()
@@ -168,7 +173,8 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { await !log.urls.isEmpty })
+                let trackStarted = await waitUntil { await !log.urls.isEmpty }
+                #expect(trackStarted)
                 model.cancelBatchJob(job.id)
 
                 #expect(model.batchJobs.first?.status == .cancelled)
@@ -277,7 +283,8 @@ extension TranscriberMockSuites {
                 let tracks = try makeTracks()
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
                 let job = try await start(running, files: tracks.files)
-                #expect(await waitUntil { await !log.urls.isEmpty })
+                let trackStarted = await waitUntil { await !log.urls.isEmpty }
+                #expect(trackStarted)
                 let folder = job.url.deletingLastPathComponent()
                 try setAge(3600, of: folder)
                 let other = makeModel()
@@ -296,7 +303,8 @@ extension TranscriberMockSuites {
                 #expect(FileManager.default.fileExists(atPath: folder.path))
                 #expect(FileManager.default.fileExists(atPath: queued.path))
                 await gate.open()
-                #expect(await waitUntil { running.batchTask == nil && running.batchJobs.first?.status == .done })
+                let finished = await waitUntil { running.batchTask == nil && running.batchJobs.first?.status == .done }
+                #expect(finished)
                 await running.conversationScratchCleanup?.value
                 #expect(await running.library.list().count == 1)
                 other.clearBatch()
@@ -315,7 +323,8 @@ extension TranscriberMockSuites {
                 model.beforeLandingSave = { await hold.arrive() }
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { await hold.arrived })
+                let held = await waitUntil { await hold.arrived }
+                #expect(held)
                 #expect(model.batchJobs.first?.status == .done)
                 model.deleteBatchJobs([job.id])
                 await hold.letGo()
@@ -342,7 +351,8 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
 
                 let job = try await start(model, files: tracks.files)
-                #expect(await waitUntil { await !log.urls.isEmpty })
+                let trackStarted = await waitUntil { await !log.urls.isEmpty }
+                #expect(trackStarted)
                 model.cancelBatchJob(job.id)
                 model.retryBatchJob(job.id)
                 let retried = try #require(model.batchJobs.first)
@@ -350,7 +360,8 @@ extension TranscriberMockSuites {
 
                 #expect(retried.url.deletingLastPathComponent() != job.url.deletingLastPathComponent())
                 #expect(retried.url.lastPathComponent == job.url.lastPathComponent)
-                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
+                let finished = await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done }
+                #expect(finished)
                 await model.conversationScratchCleanup?.value
                 #expect(await model.library.list().count == 1)
                 #expect(!FileManager.default.fileExists(atPath: retried.url.deletingLastPathComponent().path))
@@ -372,7 +383,8 @@ extension TranscriberMockSuites {
                 if holder == "take" { model.endTestTake() } else { model.fileTranscribeTask = nil }
                 await model.awaitArrivalDrain()
 
-                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
+                let finished = await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done }
+                #expect(finished)
                 #expect(model.batchJobs.map(\.id) == [job.id])
                 await model.conversationScratchCleanup?.value
                 #expect(await model.library.list().first?.manifest.conversationSpeakers == ["Anna", "Marco"])
