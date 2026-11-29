@@ -27,6 +27,11 @@ private func levels(_ stretches: [(seconds: Double, decibels: Double)]) -> [Doub
     }
 }
 
+/// Each line of the merged transcript as "Speaker: text".
+private func said(_ transcript: Transcript) -> [String] {
+    transcript.segments.map { "\($0.speaker ?? "?"): \($0.text)" }
+}
+
 /// Per file name, what the engine hears in it; a name in `failing` throws, in `holding` waits for a cancel, in `removing` takes a folder away.
 private actor TrackStub: Transcriber {
     static let engineID = EngineID.whisperKit
@@ -220,6 +225,37 @@ struct ConversationTests {
 
         #expect(merged.segments.map(\.text) == ["Alice talks.", "Alice over Bob.", "Bob over Alice.", "Bob talks.", "Alice aside."])
         #expect(merged.segments.map(\.speaker) == ["Alice", "Alice", "Bob", "Bob", "Alice"])
+    }
+
+    @Test("a host who asks two short questions keeps them, and the thirty lines of the guest's that leaked into the host's microphone go")
+    func aQuietHostLosesTheLeakedCopies() {
+        let answers = (0..<30).map { line($0, 1.5 + 2 * Double($0), 3 + 2 * Double($0), "This is part \($0) of my long answer.") }
+        let host = levels([(1, -20), (0.5, -60)] + Array(repeating: [(1.5, -35), (0.5, -60)], count: 30).flatMap { $0 } + [(1, -20)])
+        let guest = levels([(1, -35), (0.5, -60)] + Array(repeating: [(1.5, -20), (0.5, -60)], count: 30).flatMap { $0 } + [(1, -35)])
+        let merged = ConversationMerge.merge([
+            part("Host", [line(0, 0, 1, "What brought you here?")] + answers + [line(31, 61.5, 62.5, "And what comes next?")]),
+            part("Guest", answers),
+        ], levels: TrackLevels(tracks: [host, guest]))
+
+        #expect(said(merged) == ["Host: What brought you here?"] + answers.map { "Guest: \($0.text)" } + ["Host: And what comes next?"])
+    }
+
+    @Test("a panel of eight equal talkers on eight microphones that each hear everyone keeps every line once, under its speaker")
+    func anEightTrackPanelKeepsEachLineOnce() {
+        let speakers = (0..<8).map { "Speaker \($0 + 1)" }
+        let turns = speakers.indices.map { line($0, 2 * Double($0), 2 * Double($0) + 2, "\(speakers[$0]) makes point \($0 + 1).") }
+        func syllables(_ loud: Double) -> [(seconds: Double, decibels: Double)] {
+            Array(repeating: [(0.05, loud), (0.05, loud - 8)], count: 20).flatMap { $0 }
+        }
+        let tracks = speakers.indices.map { mic in
+            levels(speakers.indices.flatMap { talker in syllables(talker == mic ? -20 : -35) })
+        }
+        let merged = ConversationMerge.merge(
+            speakers.indices.map { part(speakers[$0], turns) },
+            levels: TrackLevels(tracks: tracks)
+        )
+
+        #expect(said(merged) == turns.indices.map { "\(speakers[$0]): \(turns[$0].text)" })
     }
 
     @Test("a one-second laugh on Bob's microphone during Alice's three-second sentence keeps her line under her, and his leaked copy of it goes")

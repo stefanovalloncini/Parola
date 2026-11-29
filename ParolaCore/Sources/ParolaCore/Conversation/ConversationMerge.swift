@@ -15,6 +15,8 @@ enum ConversationMerge {
     static let speakingPercentile = 0.9
     /// How much of a segment that track's own lines have to cover: it has to be speaking there too.
     static let leakCover = 0.5
+    /// In dB, how much louder in raw level another track has to be for a window not to count toward this track's speaking level.
+    static let drownedMargin: Double = 10
 
     /// Every track's segments by start time under its speaker; with `levels`, one track per part, leaked voices are left out.
     static func merge(_ parts: [Part], levels: TrackLevels?) -> Transcript {
@@ -103,15 +105,18 @@ struct LeakRule {
         }
     }
 
-    /// What the track's microphone reads when its own speaker talks: a high level among the windows inside its lines.
+    /// A high level among the windows inside the track's lines that no other track drowns, or among all of them when every one is.
     static func speakingLevel(of segments: [TranscriptSegment], in track: Int, levels: TrackLevels) -> Double? {
+        let decibels = { (track: Int, window: Int) in SpeakerSideAttribution.decibels(levels.tracks[track][window]) }
         let sounding = segments
             .flatMap { levels.windows(from: $0.start, to: $0.end) }
-            .map { SpeakerSideAttribution.decibels(levels.tracks[track][$0]) }
-            .filter { $0 >= SpeakerSideAttribution.floor }
-            .sorted()
-        guard !sounding.isEmpty else { return nil }
-        return sounding[Int((Double(sounding.count - 1) * ConversationMerge.speakingPercentile).rounded())]
+            .filter { decibels(track, $0) >= SpeakerSideAttribution.floor }
+        let clear = sounding.filter { window in
+            !levels.tracks.indices.contains { $0 != track && decibels($0, window) - decibels(track, window) >= ConversationMerge.drownedMargin }
+        }
+        let heard = (clear.isEmpty ? sounding : clear).map { decibels(track, $0) }.sorted()
+        guard !heard.isEmpty else { return nil }
+        return heard[Int((Double(heard.count - 1) * ConversationMerge.speakingPercentile).rounded())]
     }
 
     /// Led through most of its sound by a track whose own lines cover it; a line that is itself led never counts as its own.
