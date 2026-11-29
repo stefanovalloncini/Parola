@@ -620,7 +620,7 @@ struct LibraryBulkActions: View {
                 HStack(spacing: DS.Spacing.small) {
                     Menu {
                         ForEach(ExportFormat.allCases) { format in
-                            Button("\(format.displayName) (.\(format.fileExtension))") {
+                            Button(format.menuTitle()) {
                                 model?.bulkExportEntries(ids: selection, format: format)
                             }
                             .axLeaf("Header.MenuItem.Export\(format.rawValue.capitalized)")

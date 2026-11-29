@@ -188,13 +188,19 @@ struct LibraryRowSubmenu: View {
         case .sendTo: SendToItems(model: model, entryIDs: ids)
         case .exportFormats:
             ForEach(ExportFormat.allCases) { format in
-                let title = "\(format.displayName) (.\(format.fileExtension))"
-                Button(title) {
+                Button(format.menuTitle()) {
                     model.bulkExportEntries(ids: Set(ids), format: format)
                 }
             }
         default: EmptyView()
         }
+    }
+}
+
+extension ExportFormat {
+    /// The format as an export menu names it, such as "Plain Text (.txt)".
+    func menuTitle(bundle: Bundle = .main) -> String {
+        "\(String(localized: String.LocalizationValue(displayName), bundle: bundle)) (.\(fileExtension))"
     }
 }
 

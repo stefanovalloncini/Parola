@@ -215,6 +215,27 @@ struct LibraryRowCommandsTests {
         }
     }
 
+    @Test("the Export submenu of several rows names each format in the app's language", .timeLimit(.minutes(1)))
+    func exportSubmenuNamesFormatsInTheAppsLanguage() async throws {
+        let model = makeModel("rowcommands-export")
+        let first = try await add("first", to: model)
+        let second = try await add("second", to: model)
+        await model.refreshLibraryAndWait()
+        let shown = try [first, second].map { try #require(model.libraryEntry(id: $0.id)) }
+
+        let menu = NSHostingMenu(rootView: LibraryRowMenu(model: model, entries: shown, rename: { _ in }, delete: { _ in }).environment(model))
+        menu.update()
+        let export = try #require(menu.items.first { $0.title == "Export" }?.submenu)
+        export.update()
+        #expect(export.items.map(\.title) == ExportFormat.allCases.map { $0.menuTitle() })
+        #expect(export.items.first?.title == "Plain Text (.txt)")
+
+        let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(ExportFormat.txt.menuTitle(bundle: italian) == "Testo semplice (.txt)")
+        #expect(ExportFormat.docx.menuTitle(bundle: italian) == "Documento Word (.docx)")
+        #expect(ExportFormat.json.menuTitle(bundle: italian) == "JSON (.json)")
+    }
+
     @Test("both lists take Delete, the library list hands its rows to the File menu")
     func listsWireTheKeyboard() throws {
         let rows = try Self.source("Views/LibraryRowList")
