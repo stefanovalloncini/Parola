@@ -222,6 +222,30 @@ struct TranscriptRenderBreadthTests {
         }
     }
 
+    @Test("back to playback far down the list lands on the playing card and builds only the cards around it, not every card on the way")
+    func farFollowBuildsFewCards() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(segments: 600), in: model)
+            model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptRenderBreadthTests.m4a"))
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            model.playback.isPlaying = true
+            model.playback.suspendFollowing()
+            model.playback.currentTime = 2001
+            model.playback.updateCurrentSegment(time: 2001)
+            await Self.update(hosted)
+
+            BodyProbe.reset(for: model)
+            model.playback.resumeFollowing()
+            let landed = await waitUntil { visibleText(containing: "Turn number 500 about", in: hosted) }
+            #expect(landed)
+            #expect(probe("SegmentCard", model) <= 80, "\(BodyProbe.counts(for: model))")
+        }
+    }
+
     /// Runs the SwiftUI update a model change scheduled, so a check straight after it sees what that update did.
     private static func update(_ hosted: HostedWindow) async {
         await Task.yield()

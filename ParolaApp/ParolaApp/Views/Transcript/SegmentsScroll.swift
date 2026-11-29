@@ -156,9 +156,8 @@ struct SegmentsScroll: View {
                 }
             }
             .playheadFollow(metrics: playhead, position: $scrollPosition, host: host) { target in
-                withAnimation(DS.Motion.follow(reduceMotion: reduceMotion)) {
-                    proxy.scrollTo(target.key, anchor: .center)
-                }
+                // A card not built yet is jumped to: an animated scroll there builds every card it passes on the way.
+                proxy.scrollTo(target.key, anchor: .center)
             }
             .onChange(of: host.entryID) { _, _ in
                 selection.clear()
