@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ParolaCore
 @testable import ParolaMCP
 
 @Suite("StdioRunner")
@@ -60,5 +61,26 @@ struct StdioRunnerTests {
         #expect(Darwin.write(protocolPipe.write, stray, stray.utf8.count) == stray.utf8.count)
         #expect(readAvailable(diagnosticsPipe.read) == stray)
         #expect(readAvailable(protocolPipe.read).isEmpty)
+    }
+
+    @Test("at start the server sweeps the folders its killed runs left, and leaves a fresh one, the app's and the command line's")
+    func startSweepsLeftovers() async throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("parola-mcp-sweep-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        func folder(_ prefix: String, age: TimeInterval) throws -> String {
+            let url = temp.appendingPathComponent(prefix + UUID().uuidString)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
+            return url.lastPathComponent
+        }
+        _ = try folder(ConversationScratch.mcpPrefix, age: 3600)
+        let fresh = try folder(ConversationScratch.mcpPrefix, age: 10)
+        let app = try folder(ConversationScratch.appPrefix, age: 3600)
+        let commandLine = try folder(ConversationScratch.commandLinePrefix, age: 3600)
+
+        await StdioRunner.sweepLeftovers(in: temp)
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: temp.path))
+
+        #expect(left == [fresh, app, commandLine])
     }
 }

@@ -15,7 +15,7 @@ public enum StdioRunner {
         let decoder = JSONDecoder()
 
         log("parola-mcp listening on stdio")
-        Task { await ConversationScratch.sweep(prefix: ConversationScratch.mcpPrefix) }
+        Task { await sweepLeftovers() }
 
         installSignalHandlers()
 
@@ -53,6 +53,11 @@ public enum StdioRunner {
         await dispatcher.cancelAll()
         drainOutput()
         await ParolaLog.flush()
+    }
+
+    /// What a killed server's conversations left in the temporary folder; the app's and the command line's stay.
+    static func sweepLeftovers(in temp: URL = FileManager.default.temporaryDirectory) async {
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.mcpPrefix)
     }
 
     /// Second-pass parse so a malformed body still surfaces the envelope id, letting the client correlate the error.
