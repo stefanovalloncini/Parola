@@ -51,6 +51,7 @@ struct SegmentsScroll: View {
     @State private var visible = VisibleTargets()
     @State private var selection = SegmentSelection()
     @State private var showsFocusRing = false
+    @State private var rowsWindow = WindowAnchor()
     @FocusState private var focusedRow: Int?
 
     private var speakerFilterBinding: Binding<String?> {
@@ -139,6 +140,7 @@ struct SegmentsScroll: View {
             .onMoveCommand { moveFocus($0, proxy: proxy) }
             .scrollPosition($scrollPosition)
             .background {
+                WindowAnchorView(anchor: rowsWindow).frame(width: 0, height: 0)
                 PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding) { id in
                     derived.visible.contains { $0.id == id }
                 }
@@ -229,7 +231,13 @@ struct SegmentsScroll: View {
 
     /// Return plays from the row, E edits it, and a number gives it (or the selection it belongs to) that speaker; 0 clears the speaker.
     private func handleKey(_ press: KeyPress, row: TranscriptSegment, proxy: ScrollViewProxy) -> KeyPress.Result {
-        guard press.modifiers.isEmpty, !(NSApp.keyWindow?.firstResponder is NSText) else { return .ignored }
+        guard !Self.editorHasKeys(in: rowsWindow.view?.window) else { return .ignored }
+        // Taken here rather than left to onMoveCommand: clicked card text has the keys and would scroll a line with them.
+        if press.modifiers.isDisjoint(with: [.shift, .control, .option, .command]), press.key == .upArrow || press.key == .downArrow {
+            moveFocus(press.key == .upArrow ? .up : .down, proxy: proxy)
+            return .handled
+        }
+        guard press.modifiers.isEmpty else { return .ignored }
         showsFocusRing = true
         if press.key == .return {
             host.playback.chooseSegment(id: row.id)
@@ -250,6 +258,12 @@ struct SegmentsScroll: View {
             return .handled
         }
         return .ignored
+    }
+
+    /// A field or the segment editor has the keys; the read-only transcript text leaves them to the rows.
+    private static func editorHasKeys(in window: NSWindow?) -> Bool {
+        guard let text = window?.firstResponder as? NSText else { return false }
+        return !(text is TranscriptNSTextView)
     }
 
     private var derivedKey: DerivedKey {
@@ -434,6 +448,26 @@ struct SegmentCardSlot: View {
             if reading?.isPrimary == true { ReadingAnchorProbe(key: segment.id) }
             if playback.currentSegmentID == segment.id { PlayheadAnchorProbe(key: segment.id) }
         }
+    }
+}
+
+/// The rows' own window, whose first responder the row keys check; an inactive app, as under test, has no key window.
+@MainActor
+private final class WindowAnchor {
+    weak var view: NSView?
+}
+
+private struct WindowAnchorView: NSViewRepresentable {
+    let anchor: WindowAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        anchor.view = view
     }
 }
 

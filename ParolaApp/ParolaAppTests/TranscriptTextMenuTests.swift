@@ -291,6 +291,47 @@ struct TranscriptTextMenuTests {
         #expect(picks.all == [.toggle, .extend])
     }
 
+    @Test("after a click on a card's text, ↓ and ↑ move the row focus, Return plays that row and E opens its editor")
+    func segmentKeysPassTheCardText() async throws {
+        let (model, hosted) = try await hostedSegments("text-menu-segment-keys")
+        defer { hosted.close() }
+        let first = try #require(Self.textViews(in: hosted.host).first { $0.string == "alpha one" })
+        try click(hosted.window, count: 1, at: first.convert(NSPoint(x: 4, y: 4), to: nil))
+        #expect(model.playback.currentSegmentID == 0)
+        // In a key window a second click on the focused row's text leaves it the keys; this window can't become key.
+        #expect(hosted.window.makeFirstResponder(first))
+
+        try Self.press(.down, in: hosted.window)
+        #expect(model.playback.keyFocusedSegmentID == 1, "↓ moves the row focus off the clicked text")
+        try Self.press(.down, in: hosted.window)
+        try Self.press(.up, in: hosted.window)
+        #expect(model.playback.keyFocusedSegmentID == 1, "↓ then ↑ come back to the same row")
+        try Self.press(.return, in: hosted.window)
+        #expect(model.playback.currentSegmentID == 1, "Return plays the focused row")
+        try Self.press(.e, in: hosted.window)
+        let editing = await waitUntil { (hosted.window.firstResponder as? NSTextView)?.isEditable == true }
+        #expect(editing, "E opens an editor")
+        #expect((hosted.window.firstResponder as? NSTextView)?.string == "beta two", "E opens the focused row's editor")
+    }
+
+    @Test("the segment editor keeps its keys: a digit and E type into it, and ↓ moves no row focus")
+    func segmentEditorKeepsItsKeys() async throws {
+        let (model, hosted) = try await hostedSegments("text-menu-segment-editor-keys")
+        defer { hosted.close() }
+        model.pendingSegmentEditID = 2
+        let editing = await waitUntil { (hosted.window.firstResponder as? NSTextView)?.isEditable == true }
+        let editor = try #require(hosted.window.firstResponder as? NSTextView, "the editor opened")
+        #expect(editing)
+        let focused = model.playback.keyFocusedSegmentID
+
+        try Self.press(.two, in: hosted.window)
+        try Self.press(.e, in: hosted.window)
+        try Self.press(.down, in: hosted.window)
+        #expect(editor.string.contains("2e"), "typed: \(editor.string.debugDescription)")
+        #expect(model.transcript?.segments.map(\.speaker) == ["Ada", "Bo", "Ada"], "no digit gave the row a speaker")
+        #expect(model.playback.keyFocusedSegmentID == focused, "↓ stays in the editor")
+    }
+
     @Test("the menu the text view hands AppKit holds only our items, and AppKit may add none of its own")
     func textViewMenuTurnsOffSystemItems() throws {
         let view = TranscriptNSTextView.make()
@@ -469,6 +510,51 @@ struct TranscriptTextMenuTests {
         ))
         NSApp.postEvent(up, atStart: false)
         window.sendEvent(down)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+
+    private func hostedSegments(_ label: String) async throws -> (AppModel, HostedWindow) {
+        let model = try await mainModel(label, texts: ["alpha one", "beta two", "gamma three"], speakers: ["Ada", "Bo", "Ada"])
+        let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 600)
+        let drawn = await waitUntil { Self.textViews(in: hosted.host).count == 3 }
+        #expect(drawn)
+        return (model, hosted)
+    }
+
+    enum Key {
+        case down, up, `return`, e, two
+
+        var code: UInt16 {
+            switch self {
+            case .down: 125
+            case .up: 126
+            case .return: 36
+            case .e: 14
+            case .two: 19
+            }
+        }
+
+        var characters: String {
+            switch self {
+            case .down: String(UnicodeScalar(NSDownArrowFunctionKey)!)
+            case .up: String(UnicodeScalar(NSUpArrowFunctionKey)!)
+            case .return: "\r"
+            case .e: "e"
+            case .two: "2"
+            }
+        }
+
+        var modifiers: NSEvent.ModifierFlags { self == .down || self == .up ? [.function, .numericPad] : [] }
+    }
+
+    /// The key as its window hands it to the first responder, which offers it to the SwiftUI views around it first.
+    static func press(_ key: Key, in window: NSWindow) throws {
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: key.modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: key.characters, charactersIgnoringModifiers: key.characters,
+            isARepeat: false, keyCode: key.code
+        ))
+        window.sendEvent(event)
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     }
 
