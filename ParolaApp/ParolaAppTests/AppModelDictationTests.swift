@@ -957,7 +957,8 @@ struct AppModelDictationTests {
         await ParolaLog.withSink(sink) {
             let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: QuitBackstopProbe().backstop) { quits = $0 }
             #expect(reply == .terminateLater)
-            #expect(await waitUntil { quits != nil })
+            let answered = await waitUntil { quits != nil }
+            #expect(answered)
         }
 
         #expect(quits == true)
@@ -1009,14 +1010,16 @@ struct AppModelDictationTests {
             let reply = AppDelegate.terminateReply(for: model, ask: { .keepRecording }, backstop: probe.backstop) { answers.append($0) }
             try #require(reply == .terminateLater)
             #expect(probe.delay == model.dictationQuitLimit + model.quitFlushLimit + .seconds(1))
-            #expect(await waitUntil { model.dictationState == .transcribing })
+            let transcribing = await waitUntil { model.dictationState == .transcribing }
+            #expect(transcribing)
 
             probe.fire()
 
             try #require(answers == [true])
             #expect(!model.quitPending)
             for recorder in recorders.made { await recorder.release() }
-            #expect(await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } })
+            let finishedLate = await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } }
+            #expect(finishedLate)
         }
 
         #expect(answers == [true])

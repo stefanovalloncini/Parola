@@ -146,14 +146,16 @@ struct QuitFlushTests {
             ) { quit.all.append($0) }
             try #require(reply == .terminateLater)
             #expect(probe.delay == model.quitFlushLimit + .seconds(1))
-            #expect(await waitUntil { await stuck.arrivals == 1 })
+            let arrived = await waitUntil { await stuck.arrivals == 1 }
+            #expect(arrived)
 
             probe.fire()
 
             try #require(quit.all == [true])
             #expect(!model.quitPending, "a quit AppKit never carried out can be asked for again")
             await stuck.open()
-            #expect(await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } })
+            let finishedLate = await waitUntil { sink.records.contains { $0.message.rendered == "the quit's work finished after its backstop had answered" } }
+            #expect(finishedLate)
         }
 
         #expect(quit.all == [true])
@@ -177,7 +179,8 @@ struct QuitFlushTests {
                 for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: probe.backstop
             ) { quit.all.append($0) }
             try #require(reply == .terminateLater)
-            #expect(await waitUntil { await stuck.arrivals == 1 })
+            let arrived = await waitUntil { await stuck.arrivals == 1 }
+            #expect(arrived)
 
             probe.fire()
         }
@@ -232,12 +235,14 @@ struct QuitFlushTests {
                 for: model, ask: { .keepRecording }, flushDiagnostics: { await stuck.wait() }, backstop: QuitBackstopProbe().backstop
             ) { quit.value = $0 }
             try #require(reply == .terminateLater)
-            #expect(await waitUntil { await stuck.arrivals == 1 && clock.sleeperCount > sleepersBefore })
+            let parked = await waitUntil { await stuck.arrivals == 1 && clock.sleeperCount > sleepersBefore }
+            #expect(parked)
             #expect(quit.value == nil, "the step is still running and the limit has not passed")
 
             clock.advance(by: model.quitFlushLimit)
 
-            #expect(await waitUntil { quit.value != nil })
+            let answered = await waitUntil { quit.value != nil }
+            #expect(answered)
         }
         await stuck.open()
 
