@@ -20,6 +20,7 @@ final class TranscriptPlayback {
     var currentSegmentID: TranscriptSegment.ID? {
         didSet {
             if hasCurrentSegment != (currentSegmentID != nil) { hasCurrentSegment = currentSegmentID != nil }
+            noteNextSegment()
             if currentSegmentID != oldValue { onSelectionChanged?() }
         }
     }
@@ -32,6 +33,8 @@ final class TranscriptPlayback {
     }
     var pendingRevealSegmentID: TranscriptSegment.ID?
     private(set) var hasCurrentSegment = false
+    /// Whether a segment follows the current one; it flips far less often than the segment moves, so a menu can read it.
+    private(set) var currentSegmentHasNext = false
     /// Whether the transcript scrolls after the playhead: a reader's own scroll ends it, and a click, a seek or a Play starts it again.
     private(set) var following = true
     private(set) var rate: Double = 1
@@ -41,6 +44,7 @@ final class TranscriptPlayback {
         didSet {
             currentSegmentIndex = nil
             dropSelectionOfRemovedSegments()
+            noteNextSegment()
         }
     }
     @ObservationIgnored var currentSegmentIndex: Int?
@@ -379,6 +383,11 @@ final class TranscriptPlayback {
         let match = segments.last { $0.start <= currentTime && currentTime <= $0.end }
         currentSegmentID = match?.id
         currentWordID = match?.word(at: currentTime)?.id
+    }
+
+    private func noteNextSegment() {
+        let hasNext = currentSegmentID != nil && segments.last.map { $0.id != currentSegmentID } == true
+        if currentSegmentHasNext != hasNext { currentSegmentHasNext = hasNext }
     }
 
     private func cachedOrSearchedIndex(coveringTime time: Double) -> Int? {

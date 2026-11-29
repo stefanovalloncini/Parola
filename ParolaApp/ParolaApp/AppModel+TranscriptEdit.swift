@@ -118,8 +118,7 @@ extension AppModel {
     }
 
     var focusedSegmentHasNext: Bool {
-        guard let id = focusedSegmentIDForCommands, let last = transcript?.segments.last else { return false }
-        return last.id != id
+        transcript != nil && playback.currentSegmentHasNext
     }
 
     /// The playing word when this is the current segment and it has word times; the middle otherwise.

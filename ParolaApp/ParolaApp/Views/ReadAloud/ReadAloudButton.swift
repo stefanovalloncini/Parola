@@ -172,6 +172,7 @@ struct ReadAloudMenuItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let _ = BodyProbe.hit("ReadAloudMenuItems", model)
         let blocked = model.readingBlockedReason != nil
         let status = model.readButtonStatus(for: kind)
         Group {
@@ -205,7 +206,7 @@ struct ReadAloudMenuItems: View {
                 } label: {
                     Label("Read from Current Segment", systemImage: "text.line.first.and.arrowtriangle.forward")
                 }
-                .disabled(blocked || model.currentSegmentID == nil)
+                .disabled(blocked || !model.hasCurrentSegment)
                 .axLeaf("Toolbar.Transcript.MenuItem.ReadFromCurrentSegment")
             }
             if kind == .summary, status.action == .start {

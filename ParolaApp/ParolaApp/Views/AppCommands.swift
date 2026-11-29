@@ -640,6 +640,7 @@ private struct MergeSegmentMenuItem: View {
     let help: LocalizedStringKey
 
     var body: some View {
+        let _ = BodyProbe.hit("MergeSegmentMenuItem", model)
         Button("Merge with Next Segment") { model.mergeFocusedSegmentWithNext() }
             .disabled(isDisabled || !model.focusedSegmentHasNext)
             .help(help)

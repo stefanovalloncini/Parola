@@ -101,6 +101,32 @@ struct SegmentCommandsTests {
         #expect(model.transcript?.segments.count == 3)
     }
 
+    @Test("the playing segment moving on re-runs neither the Read Aloud menu's items nor Merge with Next Segment")
+    func segmentMovesLeaveTheMenusAlone() async {
+        let hosted = HostedWindow(VStack {
+            ReadAloudMenuItems(kind: .transcript)
+            TranscriptCommands(model: model)
+        }.environment(model), width: 500, height: 1400)
+        defer { hosted.close() }
+        model.currentSegmentID = 0
+        await Task.yield()
+        hosted.host.layoutSubtreeIfNeeded()
+        let built = BodyProbe.counts(for: model)
+        #expect(built["ReadAloudMenuItems", default: 0] > 0 && built["MergeSegmentMenuItem", default: 0] > 0, "\(built)")
+
+        BodyProbe.reset(for: model)
+        for id in [1, 0, 1] {
+            model.currentSegmentID = id
+            await Task.yield()
+            hosted.host.layoutSubtreeIfNeeded()
+        }
+        let counts = BodyProbe.counts(for: model)
+        #expect(counts["ReadAloudMenuItems", default: 0] == 0, "\(counts)")
+        #expect(counts["MergeSegmentMenuItem", default: 0] == 0, "\(counts)")
+        model.currentSegmentID = 2
+        #expect(!model.focusedSegmentHasNext)
+    }
+
     private func hostCard(_ index: Int) throws -> HostedWindow {
         let segment = try #require(model.transcript?.segments[index])
         let card = SegmentCardSlot(
