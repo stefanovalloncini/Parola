@@ -272,6 +272,25 @@ struct TranscriptTextMenuTests {
         #expect(picks.all == [.toggle, .extend])
     }
 
+    @Test("a ⌘- or ⇧-click on a karaoke word takes its own mouse-up, so the card's tap never sees a plain click")
+    func modifiedClickTakesItsMouseUp() throws {
+        let model = EntryWindowTestSupport.makeModel("text-menu-karaoke-modified-click")
+        let picks = PickLog()
+        let card = Self.card(
+            Self.karaokeSegment(timedWords: true), isCurrent: true, karaoke: true, playback: TranscriptPlayback(),
+            onPick: { picks.all.append($0) }
+        )
+        let hosted = HostedWindow(card.environment(model), width: 600, height: 240)
+        defer { hosted.close() }
+        let text = try #require(Self.textViews(in: hosted.host).first)
+        let word = text.convert(NSPoint(x: 4, y: 4), to: nil)
+        for modifiers: NSEvent.ModifierFlags in [.command, .shift] {
+            try click(hosted.window, count: 1, at: word, modifiers: modifiers)
+            #expect(NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true) == nil)
+        }
+        #expect(picks.all == [.toggle, .extend])
+    }
+
     @Test("the menu the text view hands AppKit holds only our items, and AppKit may add none of its own")
     func textViewMenuTurnsOffSystemItems() throws {
         let view = TranscriptNSTextView.make()
@@ -437,14 +456,15 @@ struct TranscriptTextMenuTests {
         return HostedWindow(view, width: 300, height: 200)
     }
 
-    private func click(_ window: NSWindow, count: Int) throws {
-        let point = NSPoint(x: 20, y: 190)
+    private func click(
+        _ window: NSWindow, count: Int, at point: NSPoint = NSPoint(x: 20, y: 190), modifiers: NSEvent.ModifierFlags = []
+    ) throws {
         let down = try #require(NSEvent.mouseEvent(
-            with: .leftMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: .leftMouseDown, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: count, pressure: 1
         ))
         let up = try #require(NSEvent.mouseEvent(
-            with: .leftMouseUp, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: .leftMouseUp, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: count, pressure: 0
         ))
         NSApp.postEvent(up, atStart: false)

@@ -319,6 +319,7 @@ final class TranscriptNSTextView: NSTextView {
     override func mouseDown(with event: NSEvent) {
         let modified = !event.modifierFlags.intersection([.command, .shift]).isEmpty
         if handlers.takesModifiedClicks, modified, event.clickCount == 1 {
+            takeMouseUp()
             handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
             return
         }
@@ -328,6 +329,15 @@ final class TranscriptNSTextView: NSTextView {
         case 1: handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
         case 2: handlers.onDoubleClick?()
         default: break
+        }
+    }
+
+    /// Follows the click to its mouse-up, as NSTextView's own tracking does, so the tap gestures around the text never see it.
+    private func takeMouseUp() {
+        window?.trackEvents(
+            matching: [.leftMouseUp, .leftMouseDragged], timeout: NSEvent.foreverDuration, mode: .eventTracking
+        ) { next, stop in
+            if next?.type != .leftMouseDragged { stop.pointee = true }
         }
     }
 
