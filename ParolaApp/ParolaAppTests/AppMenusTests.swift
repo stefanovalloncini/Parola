@@ -38,7 +38,10 @@ struct AppMenusTests {
         let newMenu = titles(NewMenuItems().environment(model))
         #expect(newMenu.count == 3, "\(newMenu)")
         let everything = titles(FileCommands(model: model))
-        #expect(everything == ["New Recording", "New System Audio Recording", "—"] + newMenu + ["New Folder…", "Open Recent", "Save As Parola Document…"])
+        #expect(
+            everything == ["New Recording", "New System Audio Recording", "—"] + newMenu
+                + ["New Multi-Track Transcript…", "New Folder…", "Open Recent", "Save As Parola Document…"]
+        )
 
         let plainModel = makeModel("file-menu-plain", features: [])
         let plainNewMenu = titles(NewMenuItems().environment(plainModel))
