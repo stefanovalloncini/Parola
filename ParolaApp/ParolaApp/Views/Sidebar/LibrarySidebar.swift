@@ -84,10 +84,21 @@ struct LibrarySidebar: View {
             },
             set: { item in
                 guard let item else { return }
-                open(item)
+                Self.pick(item, model: model)
                 Task { await letGoIfRefused(item, people: ids) }
             }
         )
+    }
+
+    /// A click or an arrow key: the row's new highlight goes to the screen first, then the page is built in its one long turn.
+    static func pick(_ item: SidebarItem, model: AppModel) {
+        if let acknowledge = model.sidebarPickAcknowledger {
+            acknowledge()
+        } else {
+            model.mainWindow?.displayIfNeeded()
+            CATransaction.flush()
+        }
+        open(item, model: model)
     }
 
     private func current(people: [UUID]) -> SidebarItem? {
@@ -111,7 +122,7 @@ struct LibrarySidebar: View {
         if current(people: people) != item { model.sidebarRefusedPicks &+= 1 }
     }
 
-    private func open(_ item: SidebarItem) {
+    private static func open(_ item: SidebarItem, model: AppModel) {
         switch item {
         case .recording: model.showStage()
         case .library: model.goHome()

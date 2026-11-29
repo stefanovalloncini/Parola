@@ -140,4 +140,32 @@ struct SidebarOnScreenTests {
         #expect(letGo, "the Library row stayed lit over the progress pane")
         #expect(model.phase == run, "the pick leaves the run alone")
     }
+
+    @Test("a pick reaches the screen before its page is built, and of two quick picks the later one wins")
+    func pickIsAcknowledgedBeforeTheRouteChanges() async throws {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("sidebar-ack"))
+        await model.libraryRefreshTask?.value
+        let routesAtAcknowledgement = RouteLog()
+        model.sidebarPickAcknowledger = { routesAtAcknowledgement.routes.append(model.route) }
+        let sidebar = HostedWindow(LibrarySidebar().environment(model), width: 240, height: 600)
+        defer { sidebar.close() }
+        _ = await waitUntil { sidebar.rowCount > 4 }
+        let outline = try #require(sidebar.table)
+        let statistics = try #require(sidebar.row(identifiedBy: "Sidebar.Row.Statistics"))
+        let deleted = try #require(sidebar.row(identifiedBy: "Sidebar.Row.RecentlyDeleted"))
+
+        outline.selectRowIndexes([statistics], byExtendingSelection: false)
+        #expect(routesAtAcknowledgement.routes == [.transcript])
+        #expect(model.route == .statistics)
+
+        outline.selectRowIndexes([deleted], byExtendingSelection: false)
+        outline.selectRowIndexes([statistics], byExtendingSelection: false)
+        #expect(routesAtAcknowledgement.routes == [.transcript, .statistics, .recentlyDeleted])
+        #expect(model.route == .statistics)
+    }
+
+    @MainActor
+    private final class RouteLog {
+        var routes: [AppModel.Route] = []
+    }
 }

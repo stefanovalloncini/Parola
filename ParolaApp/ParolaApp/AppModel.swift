@@ -736,6 +736,8 @@ final class AppModel {
     @ObservationIgnored var activationPolicyApplier: (@MainActor (NSApplication.ActivationPolicy) -> Void)?
     /// Set by the app delegate at launch; nil in tests, which must not put a Settings window up.
     @ObservationIgnored var settingsWindowOpener: (@MainActor () -> Void)?
+    /// Tests stand in for the sidebar's on-screen acknowledgement of a pick; nil draws and commits the main window.
+    @ObservationIgnored var sidebarPickAcknowledger: (@MainActor () -> Void)?
     /// A headless launch has no UI to show, so neither half of the mode is applied to it.
     @ObservationIgnored var isHeadless = CommandLine.arguments.contains("--headless")
 
