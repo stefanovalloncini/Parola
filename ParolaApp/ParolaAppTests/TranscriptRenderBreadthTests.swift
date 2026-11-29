@@ -23,7 +23,7 @@ struct TranscriptRenderBreadthTests {
         return model
     }
 
-    private static func talk(segments count: Int = 40) -> Transcript {
+    private static func talk(segments count: Int = 40, timedWords: Bool = true) -> Transcript {
         Transcript(
             segments: (0..<count).map { index in
                 let start = Double(index * 4)
@@ -33,9 +33,9 @@ struct TranscriptRenderBreadthTests {
                     end: start + 3.5,
                     text: "Turn number \(index) about the plan",
                     speaker: index.isMultiple(of: 2) ? "SPEAKER_00" : "SPEAKER_01",
-                    words: ["Turn", "number", "\(index)", "about", "the", "plan"].enumerated().map { offset, word in
+                    words: timedWords ? ["Turn", "number", "\(index)", "about", "the", "plan"].enumerated().map { offset, word in
                         WordTiming(id: "\(index)-\(offset)", word: word, start: start + Double(offset) * 0.5, end: start + Double(offset) * 0.5 + 0.4, probability: 0.95)
-                    }
+                    } : nil
                 )
             },
             language: "en",
@@ -125,6 +125,81 @@ struct TranscriptRenderBreadthTests {
             #expect(probe("SegmentCard", model) == 0, "\(BodyProbe.counts(for: model))")
             #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
         }
+    }
+
+    @Test("the clock moving through the playing segment re-runs no card and moves the wash without touching the text or its layout", arguments: [false, true])
+    func aTickMovesOnlyTheWash(timedWords: Bool) async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            _ = try await open(Self.talk(timedWords: timedWords), in: model)
+            model.karaokeHighlight = true
+            model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptRenderBreadthTests.m4a"))
+            let hosted = HostedWindow(SegmentsScroll(host: .main(model)).environment(model), width: 700, height: 900)
+            defer { hosted.close() }
+            let drawn = await waitUntil { probe("SegmentCard", model) > 3 }
+            #expect(drawn)
+            model.playback.currentTime = 8
+            model.playback.updateCurrentSegment(time: 8)
+            await settle()
+            hosted.host.layoutSubtreeIfNeeded()
+            let current = TranscriptTextMenuTests.textViews(in: hosted.host).first { $0.string.contains("number 2 ") }
+            let text = try #require(current)
+            let layout = try #require(text.layoutManager)
+            let container = try #require(text.textContainer)
+            let storage = try #require(text.textStorage)
+            layout.ensureLayout(for: container)
+            let segment = try #require(model.transcript?.segments[2])
+            let edits = StorageEdits(storage)
+            defer { edits.stop() }
+            let passes = LayoutPasses()
+            layout.delegate = passes
+            let untouched = Sentinel()
+            text.handlers.onDoubleClick = { untouched.fired = true }
+
+            BodyProbe.reset(for: model)
+            var washed: [String?] = []
+            var expected: [String?] = []
+            for step in 1...6 {
+                let time = 8 + Double(step) * 0.5
+                model.playback.currentTime = time
+                model.playback.updateCurrentSegment(time: time)
+                await settle(for: .milliseconds(40))
+                layout.ensureLayout(for: container)
+                washed.append(Self.washedText(in: text))
+                expected.append(Self.spoken(in: segment, at: time))
+            }
+            layout.delegate = nil
+            text.handlers.onDoubleClick?()
+            #expect(untouched.fired, "SwiftUI updated the card's text view on a tick")
+            #expect(probe("SegmentCard", model) == 0, "\(BodyProbe.counts(for: model))")
+            #expect(probe("SegmentsScroll", model) == 0, "\(BodyProbe.counts(for: model))")
+            #expect(edits.count == 0, "the tick rewrote the card's text \(edits.count) times")
+            #expect(passes.count == 0, "the tick laid the card's text out again \(passes.count) times")
+            #expect(washed == expected)
+        }
+    }
+
+    /// The characters under a drawing-only wash, which is how the spoken word is marked.
+    private static func washedText(in view: TranscriptNSTextView) -> String? {
+        guard let layout = view.layoutManager, let storage = view.textStorage else { return nil }
+        var index = 0
+        while index < storage.length {
+            var run = NSRange()
+            let wash = layout.temporaryAttribute(.backgroundColor, atCharacterIndex: index, effectiveRange: &run)
+            if wash != nil { return (storage.string as NSString).substring(with: run) }
+            index = max(NSMaxRange(run), index + 1)
+        }
+        return nil
+    }
+
+    /// The timed word at `time`, or without timings the token the clock's share of the segment has reached, with the space after it.
+    private static func spoken(in segment: TranscriptSegment, at time: Double) -> String? {
+        if segment.words != nil { return segment.word(at: time)?.word }
+        let tokens = SegmentCard.syntheticKaraokeTokens(segment.text)
+        var running = 0
+        let cumulative = tokens.map { running += $0.count; return running }
+        let index = SegmentCard.syntheticKaraokeIndex(cumulativeChars: cumulative, progress: (time - segment.start) / (segment.end - segment.start))
+        return tokens[index] + (index == tokens.count - 1 ? "" : " ")
     }
 
     @Test("the selected entry's favorites, notes and speaker map are stored copies that follow the library and the selection")
@@ -379,4 +454,37 @@ struct TranscriptRenderBreadthTests {
             await model.stopReading()
         }
     }
+}
+
+/// Counts the edits a text storage processes, attribute-only ones included.
+@MainActor
+private final class StorageEdits {
+    private(set) var count = 0
+    private var observer: NSObjectProtocol?
+
+    init(_ storage: NSTextStorage) {
+        observer = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification, object: storage, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.count += 1 }
+        }
+    }
+
+    func stop() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+    }
+}
+
+/// Counts the layout passes a layout manager completes, which it runs only after its layout was invalidated.
+private final class LayoutPasses: NSObject, NSLayoutManagerDelegate {
+    var count = 0
+
+    func layoutManager(_ layoutManager: NSLayoutManager, didCompleteLayoutFor textContainer: NSTextContainer?, atEnd layoutFinishedFlag: Bool) {
+        count += 1
+    }
+}
+
+/// Stays set only while nothing replaces the handler it was handed.
+@MainActor
+private final class Sentinel {
+    var fired = false
 }

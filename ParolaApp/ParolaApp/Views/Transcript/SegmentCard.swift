@@ -188,8 +188,10 @@ struct SegmentCard: View {
         cardText(translationAttributed(text), color: DS.Color.secondaryText, leaf: "Card.Text.Translation")
     }
 
-    private func cardText(_ text: AttributedString, color: Color = DS.Color.primaryText, leaf: String = "Card.Text") -> some View {
-        TranscriptTextView(text: text, color: color, leaf: leaf, handlers: textHandlers)
+    private func cardText(
+        _ text: AttributedString, color: Color = DS.Color.primaryText, leaf: String = "Card.Text", karaoke: TranscriptKaraoke? = nil
+    ) -> some View {
+        TranscriptTextView(text: text, color: color, leaf: leaf, handlers: textHandlers, karaoke: karaoke)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -461,20 +463,30 @@ struct SegmentCard: View {
                 }
         } else if isHighlighting {
             cardText(highlightedText)
-        } else if showsWordKaraoke, let words = segment.words {
-            WordKaraoke(words: words, playback: playback, handlers: textHandlers)
-        } else if isCurrent, karaoke, hasPlayer {
-            SyntheticKaraoke(segment: segment, playback: playback, handlers: textHandlers, menuKey: textMenuKey)
+        } else if let line = karaokeLine {
+            cardText(line.text, karaoke: line.karaoke)
         } else {
             cardText(ReadingHighlightStyle.attributed(segment.text, extent: reading?.original, wash: readingWash))
         }
     }
 
-    private var textMenuKey: KaraokeMenuKey {
-        KaraokeMenuKey(
-            segment: segment, isFavorite: isFavorite, note: note, isLast: isLast, entryID: entryID, hasPlayer: hasPlayer,
-            isEditable: isEditable
-        )
+    /// The current card's text under karaoke, and the wash the clock moves over it without this card running again.
+    private var karaokeLine: (text: AttributedString, karaoke: TranscriptKaraoke)? {
+        if showsWordKaraoke, let words = segment.words {
+            let line = Self.karaokeLine(words: words)
+            return (line.text, TranscriptKaraoke(clock: playback, wash: DS.Color.nowWordWash) { clock in
+                clock.watchedWordID.flatMap { line.ranges[$0] }
+            })
+        }
+        guard isCurrent, karaoke, hasPlayer else { return nil }
+        let line = Self.syntheticKaraokeLine(tokens: Self.syntheticKaraokeTokens(segment.text))
+        guard !line.ranges.isEmpty else { return nil }
+        let start = segment.start
+        let span = max(0.001, segment.end - segment.start)
+        return (line.text, TranscriptKaraoke(clock: playback, wash: DS.Color.nowWordWash) { clock in
+            let progress = max(0, clock.watchedTime - start) / span
+            return line.ranges[Self.syntheticKaraokeIndex(cumulativeChars: line.cumulativeChars, progress: progress)]
+        })
     }
 
     private func seekFromCard(_ modifiers: NSEvent.ModifierFlags = NSEvent.modifierFlags) {
@@ -689,17 +701,20 @@ struct SegmentCard: View {
         return cumulativeChars.firstIndex { $0 >= target } ?? cumulativeChars.count - 1
     }
 
-    static func syntheticKaraokeText(tokens: [String], spokenIndex: Int) -> AttributedString {
-        var attr = AttributedString()
+    /// The tokens spaced as the card shows them; each token's wash takes the space after it, as the line always drew it.
+    static func syntheticKaraokeLine(tokens: [String]) -> (text: AttributedString, ranges: [NSRange], cumulativeChars: [Int]) {
+        var ranges: [NSRange] = []
+        var cumulativeChars: [Int] = []
+        var location = 0
+        var characters = 0
         for (index, token) in tokens.enumerated() {
-            var piece = AttributedString(token + (index == tokens.count - 1 ? "" : " "))
-            if index == spokenIndex {
-                piece.foregroundColor = DS.Color.primaryText
-                piece.backgroundColor = DS.Color.nowWordWash
-            }
-            attr.append(piece)
+            let piece = index == tokens.count - 1 ? token : token + " "
+            ranges.append(NSRange(location: location, length: piece.utf16.count))
+            location += piece.utf16.count
+            characters += token.count
+            cumulativeChars.append(characters)
         }
-        return attr
+        return (AttributedString(tokens.joined(separator: " ")), ranges, cumulativeChars)
     }
 
     private var highlightedText: AttributedString {
@@ -712,21 +727,24 @@ struct SegmentCard: View {
         )
     }
 
-    static func karaokeText(words: [WordTiming], activeWordID: WordTiming.ID?) -> AttributedString {
+    /// The words as the card shows them, each linked to its start time, and where each one sits for its wash.
+    static func karaokeLine(words: [WordTiming]) -> (text: AttributedString, ranges: [WordTiming.ID: NSRange]) {
         var attr = AttributedString()
+        var ranges: [WordTiming.ID: NSRange] = [:]
+        var location = 0
         for (index, word) in words.enumerated() {
             if index > 0, word.word.first != "'", word.word.first != "\u{2019}" {
                 attr.append(AttributedString(" "))
+                location += 1
             }
             var piece = AttributedString(word.word)
             piece.link = URL(string: "parola-seek-time://\(word.start)")
             piece.foregroundColor = DS.Color.primaryText
-            if word.id == activeWordID {
-                piece.backgroundColor = DS.Color.nowWordWash
-            }
             attr.append(piece)
+            ranges[word.id] = NSRange(location: location, length: word.word.utf16.count)
+            location += word.word.utf16.count
         }
-        return attr
+        return (attr, ranges)
     }
 
     private func copySegment() {
@@ -753,76 +771,6 @@ struct SegmentCard: View {
             return "\(stamp)  \(speaker): \(body)"
         }
         return "\(stamp)  \(body)"
-    }
-}
-
-/// Owns the playback tick so the whole card doesn't re-render five times a second while a segment plays.
-private struct SyntheticKaraoke: View {
-    let segment: TranscriptSegment
-    let playback: TranscriptPlayback
-    let handlers: TranscriptTextHandlers
-    let menuKey: KaraokeMenuKey
-
-    private let tokens: [String]
-    private let cumulativeChars: [Int]
-
-    init(segment: TranscriptSegment, playback: TranscriptPlayback, handlers: TranscriptTextHandlers, menuKey: KaraokeMenuKey) {
-        self.segment = segment
-        self.playback = playback
-        self.handlers = handlers
-        self.menuKey = menuKey
-        let tokens = SegmentCard.syntheticKaraokeTokens(segment.text)
-        self.tokens = tokens
-        var running = 0
-        cumulativeChars = tokens.map {
-            running += $0.count
-            return running
-        }
-    }
-
-    var body: some View {
-        if tokens.isEmpty {
-            TranscriptTextView(text: AttributedString(segment.text), leaf: "Card.Text", handlers: handlers)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            SyntheticKaraokeLine(tokens: tokens, spokenIndex: spokenIndex, handlers: handlers, menuKey: menuKey)
-                .equatable()
-        }
-    }
-
-    private var spokenIndex: Int {
-        let elapsed = max(0, playback.currentTime - segment.start)
-        let span = max(0.001, segment.end - segment.start)
-        return SegmentCard.syntheticKaraokeIndex(cumulativeChars: cumulativeChars, progress: elapsed / span)
-    }
-}
-
-/// What the card's text menu and clicks are built from: the karaoke line, which skips most redraws, still redraws for these.
-private struct KaraokeMenuKey: Equatable {
-    let segment: TranscriptSegment
-    let isFavorite: Bool
-    let note: String?
-    let isLast: Bool
-    let entryID: LibraryEntry.ID?
-    let hasPlayer: Bool
-    let isEditable: Bool
-}
-
-private struct SyntheticKaraokeLine: View, Equatable {
-    let tokens: [String]
-    let spokenIndex: Int
-    let handlers: TranscriptTextHandlers
-    let menuKey: KaraokeMenuKey
-
-    nonisolated static func == (lhs: SyntheticKaraokeLine, rhs: SyntheticKaraokeLine) -> Bool {
-        lhs.tokens == rhs.tokens && lhs.spokenIndex == rhs.spokenIndex && lhs.menuKey == rhs.menuKey
-    }
-
-    var body: some View {
-        TranscriptTextView(
-            text: SegmentCard.syntheticKaraokeText(tokens: tokens, spokenIndex: spokenIndex), leaf: "Card.Text", handlers: handlers
-        )
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -930,29 +878,5 @@ private struct SegmentAssignItems: View, Equatable {
             Button("No Speaker") { model.assignSpeaker(nil, toSegmentID: segment.id) }
                 .axLeaf("Card.MenuItem.NoSpeaker")
         }
-    }
-}
-
-/// Owns the current word so the card doesn't re-render for every word spoken.
-private struct WordKaraoke: View {
-    let words: [WordTiming]
-    let playback: TranscriptPlayback
-    let handlers: TranscriptTextHandlers
-
-    var body: some View {
-        WordKaraokeLine(words: words, activeWordID: playback.currentWordID, handlers: handlers)
-    }
-}
-
-private struct WordKaraokeLine: View {
-    let words: [WordTiming]
-    let activeWordID: WordTiming.ID?
-    let handlers: TranscriptTextHandlers
-
-    var body: some View {
-        TranscriptTextView(
-            text: SegmentCard.karaokeText(words: words, activeWordID: activeWordID), leaf: "Card.Text", handlers: handlers
-        )
-        .fixedSize(horizontal: false, vertical: true)
     }
 }

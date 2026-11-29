@@ -8,7 +8,12 @@ import ParolaCore
 @Observable
 final class TranscriptPlayback {
     var player: AVPlayer?
-    var currentTime: Double = 0
+    var currentTime: Double = 0 {
+        didSet {
+            watchedTime = currentTime
+            clockMoved()
+        }
+    }
     var isPlaying = false {
         didSet { if isPlaying, !oldValue { onStartedPlaying?() } }
     }
@@ -18,7 +23,13 @@ final class TranscriptPlayback {
             if currentSegmentID != oldValue { onSelectionChanged?() }
         }
     }
-    var currentWordID: WordTiming.ID?
+    var currentWordID: WordTiming.ID? {
+        didSet {
+            guard currentWordID != oldValue else { return }
+            watchedWordID = currentWordID
+            clockMoved()
+        }
+    }
     var pendingRevealSegmentID: TranscriptSegment.ID?
     private(set) var hasCurrentSegment = false
     /// Whether the transcript scrolls after the playhead: a reader's own scroll ends it, and a click, a seek or a Play starts it again.
@@ -55,6 +66,11 @@ final class TranscriptPlayback {
         didSet { if hasKeyFocusedSegment != (keyFocusedSegmentID != nil) { hasKeyFocusedSegment = keyFocusedSegmentID != nil } }
     }
     private(set) var hasKeyFocusedSegment = false
+
+    @ObservationIgnored private var clockWatchers: [ObjectIdentifier: @MainActor () -> Void] = [:]
+    /// The clock as its watchers read it: unobserved, so a read inside a view's update doesn't make SwiftUI run that update on every tick.
+    @ObservationIgnored private(set) var watchedTime: Double = 0
+    @ObservationIgnored private(set) var watchedWordID: WordTiming.ID?
 
     @ObservationIgnored var skipsSilences: @MainActor () -> Bool = { false }
     @ObservationIgnored var onStartedPlaying: (@MainActor () -> Void)?
@@ -126,6 +142,19 @@ final class TranscriptPlayback {
         currentSegmentID = nil
         pendingRevealSegmentID = nil
         currentWordID = nil
+    }
+
+    /// `moved` runs after every move of the clock or of the spoken word, outside SwiftUI: for what follows the playhead as it draws.
+    func watchClock(_ owner: AnyObject, _ moved: @escaping @MainActor () -> Void) {
+        clockWatchers[ObjectIdentifier(owner)] = moved
+    }
+
+    func unwatchClock(_ owner: AnyObject) {
+        clockWatchers[ObjectIdentifier(owner)] = nil
+    }
+
+    private func clockMoved() {
+        for moved in clockWatchers.values { moved() }
     }
 
     private func tick(to seconds: Double) {

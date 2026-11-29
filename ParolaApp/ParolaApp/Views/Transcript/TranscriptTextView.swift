@@ -21,12 +21,21 @@ struct TranscriptTextHandlers {
     var listsMenuAsActions = true
 }
 
+/// The spoken word's wash: the text view moves it as the clock moves, so a tick marks other characters and lays nothing out.
+struct TranscriptKaraoke {
+    let clock: TranscriptPlayback
+    let wash: Color
+    /// The characters to wash where the clock stands now, nil for none.
+    let marked: @MainActor (TranscriptPlayback) -> NSRange?
+}
+
 /// Read-only selectable transcript text whose right-click menu is ours, not the system's text menu.
 struct TranscriptTextView: NSViewRepresentable {
     let text: AttributedString
     var color: Color = DS.Color.primaryText
     var leaf: String?
     var handlers = TranscriptTextHandlers()
+    var karaoke: TranscriptKaraoke?
 
     func makeNSView(context: Context) -> TranscriptNSTextView {
         TranscriptTextViewPool.take()
@@ -40,6 +49,7 @@ struct TranscriptTextView: NSViewRepresentable {
         let environment = context.environment
         view.handlers = handlers
         view.show(text, style: TranscriptTextStyle(environment: environment, color: color))
+        view.follow(karaoke)
         let identifier = leaf.map { (environment.accessibilityIdentifierPath + [$0]).joined(separator: ".") }
         if view.accessibilityIdentifier() != identifier ?? "" { view.setAccessibilityIdentifier(identifier) }
     }
@@ -169,7 +179,8 @@ final class TranscriptLayoutManager: NSLayoutManager {
     /// Nil for anything but a run's own background colour: the selection spans the spacing, as it does everywhere on the Mac.
     private func trimmedRuns(_ rects: UnsafeBufferPointer<NSRect>, at index: Int, color: NSColor) -> [NSRect]? {
         guard let storage = textStorage, index < storage.length,
-              storage.attribute(.backgroundColor, at: index, effectiveRange: nil) as? NSColor == color,
+              storage.attribute(.backgroundColor, at: index, effectiveRange: nil) as? NSColor == color
+                || temporaryAttribute(.backgroundColor, atCharacterIndex: index, effectiveRange: nil) as? NSColor == color,
               let style = storage.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle,
               style.lineSpacing > 0,
               let font = storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont
@@ -190,6 +201,8 @@ final class TranscriptNSTextView: NSTextView {
     private var heights: [CGFloat: CGFloat] = [:]
     /// A second layout, made only for a width other than the one on screen, so SwiftUI's probing widths never re-wrap the text there.
     private var measuring: (layout: NSLayoutManager, container: NSTextContainer)?
+    private var karaoke: TranscriptKaraoke?
+    private var marked: (range: NSRange, wash: NSColor)?
 
     static func make() -> TranscriptNSTextView {
         let storage = NSTextStorage()
@@ -235,9 +248,36 @@ final class TranscriptNSTextView: NSTextView {
         }
         let selection = selectedRange()
         heights.removeAll()
+        unmark()
         storage.setAttributedString(attributed)
         guard selection.length > 0 else { return }
         setSelectedRange(sameCharacters ? selection : NSRange(location: min(selection.location, storage.length), length: 0))
+    }
+
+    /// Washes the characters the clock is on with a drawing-only attribute, and moves the wash each time the clock moves.
+    func follow(_ karaoke: TranscriptKaraoke?) {
+        if let clock = self.karaoke?.clock, clock !== karaoke?.clock { clock.unwatchClock(self) }
+        self.karaoke = karaoke
+        if let karaoke { karaoke.clock.watchClock(self) { [weak self] in self?.moveMark() } }
+        moveMark()
+    }
+
+    private func moveMark() {
+        guard let karaoke, let layoutManager, let storage = textStorage,
+              let range = karaoke.marked(karaoke.clock), range.length > 0, NSMaxRange(range) <= storage.length
+        else { return unmark() }
+        let wash = TranscriptTextConversion.nsColor(karaoke.wash)
+        if let marked, marked.range == range, marked.wash == wash { return }
+        unmark()
+        layoutManager.addTemporaryAttribute(.backgroundColor, value: wash, forCharacterRange: range)
+        marked = (range, wash)
+    }
+
+    private func unmark() {
+        guard let marked else { return }
+        self.marked = nil
+        guard let layoutManager, let storage = textStorage, NSMaxRange(marked.range) <= storage.length else { return }
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: marked.range)
     }
 
     func height(forWidth width: CGFloat) -> CGFloat {
@@ -295,6 +335,7 @@ final class TranscriptNSTextView: NSTextView {
     }
 
     func clear() {
+        follow(nil)
         handlers = TranscriptTextHandlers()
         shownText = nil
         shownStyle = nil
