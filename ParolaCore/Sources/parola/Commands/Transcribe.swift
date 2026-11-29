@@ -548,15 +548,16 @@ extension Transcribe {
 
     /// Ctrl-C ends the process without running a `defer`, so the scratch folder has a cleanup of its own.
     private func transcribeConversation() async throws {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-cli-conversation-\(UUID().uuidString)")
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(ConversationScratch.commandLinePrefix + UUID().uuidString)
         let cleanup = InterruptCleanup { try? FileManager.default.removeItem(at: scratch) }
         defer { cleanup.stop() }
         try await transcribeConversation(session: TranscriptionSession(), scratch: scratch)
     }
 
-    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio.
+    /// One transcript from one file per speaker, written as a single file's is; --save keeps the tracks' mix as its audio. A killed run's folder goes first.
     func transcribeConversation(session: TranscriptionSession, scratch: URL) async throws {
         defer { try? FileManager.default.removeItem(at: scratch) }
+        await ConversationScratch.sweep(in: scratch.deletingLastPathComponent(), prefix: ConversationScratch.commandLinePrefix)
         let mixdown = save == nil ? nil : scratch.appendingPathComponent("conversation.m4a")
         var transcript = TranscriptPostProcessor.orthographyOnly.apply(try await conversation(session: session, mixdown: mixdown))
         if summarise {

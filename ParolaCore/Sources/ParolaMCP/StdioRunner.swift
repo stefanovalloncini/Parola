@@ -15,6 +15,7 @@ public enum StdioRunner {
         let decoder = JSONDecoder()
 
         log("parola-mcp listening on stdio")
+        Task { await ConversationScratch.sweep(prefix: ConversationScratch.mcpPrefix) }
 
         installSignalHandlers()
 

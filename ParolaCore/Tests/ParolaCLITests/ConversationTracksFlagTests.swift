@@ -70,7 +70,7 @@ struct ConversationTracksFlagTests {
 
 @Suite("transcribe --tracks --save")
 struct ConversationTracksSaveTests {
-    @Test("--save writes a bundle titled after the tracks' folder, its audio the mix, its manifest naming the speakers, and the scratch folder goes")
+    @Test("--save writes a bundle titled after the tracks' folder, its audio the mix, its manifest naming the speakers, and the scratch folder goes, with one a killed run left")
     func saveWritesTheBundle() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("parola-cli-save-\(UUID().uuidString)")
         let folder = root.appendingPathComponent("Episode 12")
@@ -91,7 +91,11 @@ struct ConversationTracksSaveTests {
         )
         let output = root.appendingPathComponent("out.json")
         let bundle = root.appendingPathComponent("chat.parola")
-        let scratch = root.appendingPathComponent("scratch")
+        let scratch = root.appendingPathComponent(ConversationScratch.commandLinePrefix + UUID().uuidString)
+        let killed = root.appendingPathComponent(ConversationScratch.commandLinePrefix + UUID().uuidString)
+        let running = root.appendingPathComponent(ConversationScratch.commandLinePrefix + UUID().uuidString)
+        for folder in [killed, running] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: killed.path)
         let command = try Transcribe.parse([
             alice.path, bob.path, "--tracks", "--track-name", "Alice", "--track-name", "Bob", "-m", "openai_whisper-tiny",
             "-f", "json", "-o", output.path, "--save", bundle.path,
@@ -107,5 +111,7 @@ struct ConversationTracksSaveTests {
         #expect(abs(try TestAudio.read(audio).seconds - 4) < 0.01)
         #expect(FileManager.default.fileExists(atPath: output.path))
         #expect(!FileManager.default.fileExists(atPath: scratch.path))
+        #expect(!FileManager.default.fileExists(atPath: killed.path))
+        #expect(FileManager.default.fileExists(atPath: running.path))
     }
 }

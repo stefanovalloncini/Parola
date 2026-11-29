@@ -193,7 +193,7 @@ public actor MCPServer {
     private func transcribeConversation(
         _ tracks: [ConversationTrack], request: TranscribeRequest, folderID: UUID?, progress: ProgressSink?
     ) async throws -> MCPToolCallResult {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("parola-mcp-conversation-\(UUID().uuidString)")
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(ConversationScratch.mcpPrefix + UUID().uuidString)
         let mixdown = request.save ? scratch.appendingPathComponent("conversation.m4a") : nil
         defer { try? FileManager.default.removeItem(at: scratch) }
         let reporter = progress?.reporter()
