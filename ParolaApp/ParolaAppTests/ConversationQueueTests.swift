@@ -304,6 +304,32 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("deleting a finished conversation's row while its entry saves keeps the entry and its audio", .timeLimit(.minutes(1)))
+        func deleteWhileTheEntrySaves() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installTwoLines()
+                let model = makeModel()
+                let tracks = try makeTracks()
+                defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
+                let hold = PostProcessHold()
+                model.beforeLandingSave = { await hold.arrive() }
+
+                let job = try await start(model, files: tracks.files)
+                #expect(await waitUntil { await hold.arrived })
+                #expect(model.batchJobs.first?.status == .done)
+                model.deleteBatchJobs([job.id])
+                await hold.letGo()
+                await model.conversationScratchCleanup?.value
+                let entries = await model.library.list()
+
+                #expect(entries.count == 1)
+                let loaded = try await model.library.load(try #require(entries.first?.id))
+                let audio = try #require(loaded.document.audioURL)
+                #expect(abs(try TestAudio.read(audio).seconds - 4) < 0.01)
+                #expect(!FileManager.default.fileExists(atPath: job.url.deletingLastPathComponent().path))
+            }
+        }
+
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")
         func sheetReadsLinks() async throws {
             let tracks = try makeTracks()

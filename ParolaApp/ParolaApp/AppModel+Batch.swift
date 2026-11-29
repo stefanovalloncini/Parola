@@ -447,7 +447,8 @@ extension AppModel {
     func cancelBatchJob(_ id: BatchJob.ID) {
         guard let idx = batchJobs.firstIndex(where: { $0.id == id }) else { return }
         let job = batchJobs[idx]
-        discardConversationFolder(of: job)
+        // A finished conversation's landing is still moving its mix into the entry, and removes the folder itself.
+        if job.status != .done { discardConversationFolder(of: job) }
         switch job.status {
         case .transcribing:
             stopBatchRun()
