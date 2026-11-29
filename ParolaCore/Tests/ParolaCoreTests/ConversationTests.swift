@@ -27,7 +27,7 @@ private func levels(_ stretches: [(seconds: Double, decibels: Double)]) -> [Doub
     }
 }
 
-/// Per file name, what the engine hears in it; a name in `failing` throws that error, one in `holding` waits until it is cancelled.
+/// Per file name, what the engine hears in it; a name in `failing` throws, in `holding` waits for a cancel, in `removing` takes a folder away.
 private actor TrackStub: Transcriber {
     static let engineID = EngineID.whisperKit
     static let capabilities = EngineCapabilities.whisperKitDefaults
@@ -35,16 +35,21 @@ private actor TrackStub: Transcriber {
     let lines: [String: [TranscriptSegment]]
     let failing: [String: ParolaError]
     let holding: Set<String>
+    let removing: [String: URL]
     /// Reads each file whole the way AVFoundation decodes it, so a file macOS stops decoding fails here as it does in an engine.
     let reads: Bool
     let held = Awaitable(0)
     private(set) var asked: [String] = []
     private var loaded: String?
 
-    init(lines: [String: [TranscriptSegment]], failing: [String: ParolaError] = [:], holding: Set<String> = [], reads: Bool = false) {
+    init(
+        lines: [String: [TranscriptSegment]], failing: [String: ParolaError] = [:], holding: Set<String> = [],
+        removing: [String: URL] = [:], reads: Bool = false
+    ) {
         self.lines = lines
         self.failing = failing
         self.holding = holding
+        self.removing = removing
         self.reads = reads
     }
 
@@ -56,6 +61,7 @@ private actor TrackStub: Transcriber {
         let name = url.lastPathComponent
         asked.append(name)
         if let failure = failing[name] { throw failure }
+        if let folder = removing[name] { try FileManager.default.removeItem(at: folder) }
         if reads { _ = try TestAudio.read(url) }
         if holding.contains(name) {
             held.increment()
@@ -89,13 +95,26 @@ private struct Scratch {
         return names.filter { $0 != "alice.wav" && $0 != "bob.wav" && $0 != "models" }.sorted()
     }
 
-    func session(_ stub: TrackStub) async throws -> TranscriptionSession {
+    func session(
+        _ stub: TrackStub, deadline: Duration = FileReadDeadline.header,
+        ffmpeg: @escaping @Sendable () -> String? = TranscriptionSession.defaultFFmpegPath
+    ) async throws -> TranscriptionSession {
         let registry = EngineRegistry()
         await registry.register(engineID: .whisperKit, capabilities: .whisperKitDefaults) { _ in stub }
         let models = folder.appendingPathComponent("models")
         let store = ModelStore(modelsDirectory: models)
         try store.seedInstalledModel("openai_whisper-tiny")
-        return TranscriptionSession(modelStore: store, registry: registry, idleTimeout: 5)
+        return TranscriptionSession(
+            modelStore: store, registry: registry, idleTimeout: 5, fileReadDeadline: deadline, fileReadClock: SuspendingClock(),
+            ffmpegPath: ffmpeg
+        )
+    }
+
+    /// A track whose file never opens, as one on a stalled share: a pipe nothing writes to.
+    func stalledTrack(_ name: String) throws -> URL {
+        let url = folder.appendingPathComponent(name)
+        guard mkfifo(url.path, 0o644) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        return url
     }
 
     static let lines = [
@@ -104,6 +123,32 @@ private struct Scratch {
     ]
 
     static let options = TranscriptionOptions(model: "openai_whisper-tiny")
+}
+
+/// Opens the pipe's other end once a read waits on it, so that read moves from its open to a read that still waits; nil if none came.
+private func writerOnceRead(_ pipe: URL) async -> Int32? {
+    for _ in 0..<1_500 {
+        let descriptor = open(pipe.path, O_WRONLY | O_NONBLOCK)
+        if descriptor >= 0 { return descriptor }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return nil
+}
+
+/// Lets the read parked on the pipe go: a writer opened and closed again ends the file, and bytes that aren't audio end the read.
+private func letGo(of pipe: URL) {
+    let descriptor = open(pipe.path, O_WRONLY | O_NONBLOCK)
+    guard descriptor >= 0 else { return }
+    _ = Array(repeating: UInt8(0x2A), count: 4_096).withUnsafeBytes { write(descriptor, $0.baseAddress, $0.count) }
+    close(descriptor)
+}
+
+/// Lets the pipe go if the run under test never does, so a broken check fails the test instead of hanging the whole run.
+private func backstop(_ pipe: URL) -> Task<Void, Never> {
+    Task {
+        guard (try? await Task.sleep(for: .seconds(20))) != nil else { return }
+        letGo(of: pipe)
+    }
 }
 
 /// Lets a test hold the mix after its first chunk until it says so.
@@ -263,17 +308,22 @@ struct ConversationTests {
         #expect(ConversationTracks.title(for: [root.appendingPathComponent("Intro.wav"), folder.appendingPathComponent("b.wav")]) == "Intro")
     }
 
-    @Test("the same file twice is refused, however its path is spelled")
-    func sameFileTwice() throws {
+    @Test("the same file twice is refused, however its path is spelled: through a link once the files are read, and by the run")
+    func sameFileTwice() async throws {
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.folder) }
         let link = scratch.folder.appendingPathComponent("again.wav")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: scratch.alice)
+        let linked = [ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: link, speaker: "Bob")]
+        let session = try await scratch.session(TrackStub(lines: Scratch.lines))
 
-        #expect(ConversationTracks.problem(in: [
-            ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: link, speaker: "Bob"),
-        ]) == .sameFile("alice.wav"))
-        #expect(ConversationTracks.problem(in: scratch.tracks) == nil)
+        #expect(ConversationTracks.problem(in: linked, files: ConversationTracks.resolvedFiles(of: linked.map(\.url))) == .sameFile("alice.wav"))
+        #expect(ConversationTracks.problem(in: [linked[0], ConversationTrack(url: URL(fileURLWithPath: scratch.folder.path + "/./alice.wav"), speaker: "Bob")])
+            == .sameFile("alice.wav"))
+        #expect(ConversationTracks.problem(in: scratch.tracks, files: ConversationTracks.resolvedFiles(of: scratch.tracks.map(\.url))) == nil)
+        await #expect(throws: ConversationTracks.Problem.sameFile("alice.wav")) {
+            try await ConversationTranscription.run(tracks: linked, options: Scratch.options, session: session, mixdown: nil)
+        }
     }
 
     @Test("the mixdown runs as long as the longest track, whatever each track's rate, and holds every track")
@@ -385,6 +435,158 @@ struct ConversationTests {
 
         #expect(transcript.segments.map(\.speaker) == ["Anna"])
         #expect(FileManager.default.fileExists(atPath: target.path))
+    }
+
+    @Test("a track only ffmpeg reads fails the run before any track is transcribed when ffmpeg isn't installed, and names it")
+    func aTrackNeedingFFmpegFailsFirst() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let bob = scratch.folder.appendingPathComponent("bob.mkv")
+        try Data("matroska".utf8).write(to: bob)
+        let stub = TrackStub(lines: Scratch.lines)
+        let session = try await scratch.session(stub, ffmpeg: { nil })
+        let folder = scratch.folder.appendingPathComponent("job")
+
+        let failure = await #expect(throws: ConversationTrackFailure.self) {
+            try await ConversationTranscription.run(
+                tracks: [ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: bob, speaker: "Bob")],
+                options: Scratch.options, session: session, mixdown: folder.appendingPathComponent("mix.m4a")
+            )
+        }
+        #expect(failure?.track.speaker == "Bob")
+        guard case .unreadableFile(_, let reason)? = failure?.underlying as? ParolaError else {
+            Issue.record("expected an unreadable file, got \(String(describing: failure?.underlying))")
+            return
+        }
+        #expect(reason == FixedFailureText.fileNeedsFFmpeg)
+        #expect(await stub.asked.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("a track whose file never opens fails the run at the session's read deadline, names it, and no track is transcribed", .timeLimit(.minutes(1)))
+    func aStalledTrackTimesOut() async throws {
+        let scratch = try Scratch()
+        let bob = try scratch.stalledTrack("bob.wav.pipe")
+        let stuck = backstop(bob)
+        defer {
+            stuck.cancel()
+            letGo(of: bob)
+            try? FileManager.default.removeItem(at: scratch.folder)
+        }
+        let stub = TrackStub(lines: Scratch.lines)
+        let session = try await scratch.session(stub, deadline: .milliseconds(300))
+        let folder = scratch.folder.appendingPathComponent("job")
+
+        let failure = await #expect(throws: ConversationTrackFailure.self) {
+            try await ConversationTranscription.run(
+                tracks: [ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: bob, speaker: "Bob")],
+                options: Scratch.options, session: session, mixdown: folder.appendingPathComponent("mix.m4a")
+            )
+        }
+        #expect(failure?.track.speaker == "Bob")
+        guard case .fileReadTimedOut? = failure?.underlying as? ParolaError else {
+            Issue.record("expected a read that timed out, got \(String(describing: failure?.underlying))")
+            return
+        }
+        #expect(await stub.asked.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("a cancel while a track's file won't open ends the run at once, the read still parked", .timeLimit(.minutes(1)))
+    func aCancelEndsAStalledCheck() async throws {
+        let scratch = try Scratch()
+        let bob = try scratch.stalledTrack("bob.wav.pipe")
+        let stuck = backstop(bob)
+        defer {
+            stuck.cancel()
+            try? FileManager.default.removeItem(at: scratch.folder)
+        }
+        let stub = TrackStub(lines: Scratch.lines)
+        let session = try await scratch.session(stub, deadline: .seconds(600))
+
+        let run = Task {
+            try await ConversationTranscription.run(
+                tracks: [ConversationTrack(url: scratch.alice, speaker: "Alice"), ConversationTrack(url: bob, speaker: "Bob")],
+                options: Scratch.options, session: session, mixdown: scratch.folder.appendingPathComponent("job/mix.m4a")
+            )
+        }
+        let writer = try #require(await writerOnceRead(bob))
+        defer { close(writer) }
+        run.cancel()
+
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(await stub.asked.isEmpty)
+    }
+
+    @Test("a run whose folder was taken while its tracks ran makes it again for the mix, and lands")
+    func theMixMakesItsFolderAgain() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let folder = scratch.folder.appendingPathComponent("job")
+        let session = try await scratch.session(TrackStub(lines: Scratch.lines, removing: ["bob.wav": folder]))
+
+        let transcript = try await ConversationTranscription.run(
+            tracks: scratch.tracks, options: Scratch.options, session: session, mixdown: folder.appendingPathComponent("mix.m4a")
+        )
+
+        #expect(transcript.segments.map(\.speaker) == ["Alice", "Bob"])
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("mix.m4a").path))
+    }
+
+    @Test("a sweep from another process while the tracks still transcribe leaves the run's folder, however long it sat quiet")
+    func aSweepLeavesARunningConversation() async throws {
+        let scratch = try Scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.folder) }
+        let temp = scratch.folder.appendingPathComponent("temp")
+        let folder = temp.appendingPathComponent(ConversationScratch.appPrefix + UUID().uuidString)
+        let stub = TrackStub(lines: Scratch.lines, holding: ["bob.wav"])
+        let session = try await scratch.session(stub)
+
+        let run = Task {
+            try await ConversationTranscription.run(
+                tracks: scratch.tracks, options: Scratch.options, session: session, mixdown: folder.appendingPathComponent("mix.m4a")
+            )
+        }
+        await stub.held.wait(atLeast: 1, "the second track to start")
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: folder.path)
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.appPrefix)
+
+        #expect(FileManager.default.fileExists(atPath: folder.path))
+        run.cancel()
+        _ = try? await run.value
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test("a sweep takes a folder left quiet for ten minutes and leaves a fresh one, a kept one, one a run holds, and another front end's")
+    func sweepLeavesWhatIsInUse() async throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("parola-sweep-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        func folder(_ prefix: String, age: TimeInterval) throws -> URL {
+            let url = temp.appendingPathComponent(prefix + UUID().uuidString)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            let file = url.appendingPathComponent("Show.m4a")
+            try Data("mix".utf8).write(to: file)
+            let date = Date().addingTimeInterval(-age)
+            for item in [file, url] { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: item.path) }
+            return url
+        }
+        let stale = try folder(ConversationScratch.appPrefix, age: 3600)
+        let fresh = try folder(ConversationScratch.appPrefix, age: 10)
+        let kept = try folder(ConversationScratch.appPrefix, age: 3600)
+        let held = try folder(ConversationScratch.appPrefix, age: 3600)
+        let commandLine = try folder(ConversationScratch.commandLinePrefix, age: 3600)
+        let mcp = try folder(ConversationScratch.mcpPrefix, age: 3600)
+        let hold = try #require(ConversationScratch.hold(held))
+        func left() -> Set<String> { Set(((try? FileManager.default.contentsOfDirectory(atPath: temp.path)) ?? [])) }
+
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.appPrefix, keeping: [kept.lastPathComponent])
+        #expect(left() == Set([fresh, kept, held, commandLine, mcp].map(\.lastPathComponent)))
+        #expect(!left().contains(stale.lastPathComponent))
+
+        hold.release()
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.appPrefix, keeping: [kept.lastPathComponent])
+        await ConversationScratch.sweep(in: temp, prefix: ConversationScratch.mcpPrefix)
+        #expect(left() == Set([fresh, kept, commandLine].map(\.lastPathComponent)))
     }
 
     @Test("a run cancelled on its second track stops there with a cancel")

@@ -11,11 +11,14 @@ enum ConversationMixdown {
         (trackRates.max() ?? 0) > 44_100 ? 48_000 : 44_100
     }
 
-    /// Opens the tracks AVFoundation reads as they are and the encoder, so what the mix can't take fails before any transcription.
-    static func check(_ tracks: [ConversationTrack], destination: URL?, opensAsIs: (URL) -> Bool) throws {
-        let rates = try tracks.filter { opensAsIs($0.url) }.map { try open($0).processingFormat.sampleRate }
-        guard let destination else { return }
-        _ = try MixdownWriter(destination: destination, rate: rate(for: rates))
+    /// The rate of a track AVFoundation opens; a track it can't open fails here, naming it, before any transcription.
+    static func sampleRate(of track: ConversationTrack) throws -> Double {
+        try open(track).processingFormat.sampleRate
+    }
+
+    /// Opens the encoder where the mix will go and takes it away again, so a mix the encoder can't take fails first.
+    static func checkWriter(at destination: URL, rate: Double) throws {
+        _ = try MixdownWriter(destination: destination, rate: rate)
         try? FileManager.default.removeItem(at: destination)
     }
 
@@ -64,7 +67,11 @@ enum ConversationMixdown {
             )
         }
         var levels = TrackLevels.Builder(sampleRate: rate, tracks: tracks.count)
-        let writer = try destination.map { try MixdownWriter(destination: $0, rate: rate) }
+        let writer = try destination.map { destination in
+            // The folder sat empty while the tracks ran, so the mix doesn't count on it still being there.
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return try MixdownWriter(destination: destination, rate: rate)
+        }
         var done = 0
         while done < frames {
             if isCancelled() { throw CancellationError() }

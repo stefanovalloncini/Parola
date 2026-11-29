@@ -40,14 +40,15 @@ public enum ConversationTracks {
         public var errorDescription: String? { description }
     }
 
-    /// The first thing that stops the tracks from running, or nil when they can.
-    public static func problem(in tracks: [ConversationTrack]) -> Problem? {
+    /// The first thing that stops the tracks from running, or nil when they can. Files are told apart by their paths as
+    /// written; `files`, one per track from ``resolvedFiles(of:)``, tells them apart through their links too.
+    public static func problem(in tracks: [ConversationTrack], files: [String]? = nil) -> Problem? {
         if tracks.count < allowed.lowerBound { return .tooFew }
         if tracks.count > allowed.upperBound { return .tooMany }
-        var files = Set<String>()
-        for track in tracks {
-            let file = track.url.resolvingSymlinksInPath().standardizedFileURL
-            guard files.insert(file.path).inserted else { return .sameFile(file.lastPathComponent) }
+        let paths = files.flatMap { $0.count == tracks.count ? $0 : nil } ?? tracks.map(\.url.standardizedFileURL.path)
+        var seen = Set<String>()
+        for path in paths {
+            guard seen.insert(path).inserted else { return .sameFile(URL(fileURLWithPath: path).lastPathComponent) }
         }
         var names = Set<String>()
         for track in tracks {
@@ -58,7 +59,13 @@ public enum ConversationTracks {
         return nil
     }
 
+    /// Each file's path through its links. It reads the disk, so it runs off the main thread and the Swift pool.
+    public static func resolvedFiles(of urls: [URL]) -> [String] {
+        urls.map { $0.resolvingSymlinksInPath().standardizedFileURL.path }
+    }
+
     /// The folder every file sits in as the Finder names it, or the first file's name when they sit in more than one.
+    /// It reads the disk, so it runs off the main thread and the Swift pool.
     public static func title(for urls: [URL]) -> String {
         guard let first = urls.first else { return "" }
         let folders = Set(urls.map { $0.deletingLastPathComponent().standardizedFileURL.path })

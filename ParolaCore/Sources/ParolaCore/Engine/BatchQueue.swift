@@ -244,7 +244,7 @@ public actor BatchQueue {
         let lastPercent = OSAllocatedUnfairLock(initialState: -1)
         let session = session
         return try await ConversationTranscription.run(
-            tracks: tracks, options: input.options, mixdown: input.source,
+            tracks: tracks, options: input.options, mixdown: input.source, preflight: .init(session: session),
             progress: { fraction in
                 let fraction = min(1, max(0, fraction))
                 let percent = Int(fraction * 100)

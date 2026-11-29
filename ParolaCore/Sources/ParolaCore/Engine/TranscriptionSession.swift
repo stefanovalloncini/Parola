@@ -37,13 +37,13 @@ public actor TranscriptionSession {
     private var readabilityProbe: ReadabilityProbe = { FileAudioSource(url: $0).synchronousDuration() }
 
     /// How long the readability probe waits before the file counts as out of reach.
-    private let fileReadDeadline: Duration
-    private let fileReadClock: any Clock<Duration>
+    let fileReadDeadline: Duration
+    let fileReadClock: any Clock<Duration>
 
     /// How long a cancelled run has to unwind before its slot is taken away from it.
     private let abandonGrace: Duration
     private let keepAwake: KeepAwake
-    private let ffmpegPath: @Sendable () -> String?
+    let ffmpegPath: @Sendable () -> String?
 
     static let defaultFFmpegPath: @Sendable () -> String? = {
         #if os(macOS)

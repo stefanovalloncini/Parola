@@ -48,7 +48,8 @@ public enum ConversationTranscription {
         afterMixChunk: (@Sendable () throws -> Void)?
     ) async throws -> Transcript {
         try await run(
-            tracks: tracks, options: options, mixdown: mixdown, progress: progress, stage: stage, afterMixChunk: afterMixChunk
+            tracks: tracks, options: options, mixdown: mixdown, preflight: Preflight(session: session), progress: progress, stage: stage,
+            afterMixChunk: afterMixChunk
         ) { call in
             try await session.transcribe(
                 source: call.source, options: call.options, downloadProgress: downloadProgress,
@@ -57,10 +58,18 @@ public enum ConversationTranscription {
         }
     }
 
+    /// How the tracks are checked before the first one is transcribed: on the session's read deadline, with its ffmpeg.
+    struct Preflight: Sendable {
+        var deadline: Duration = FileReadDeadline.header
+        var clock: any Clock<Duration> = SuspendingClock()
+        var ffmpeg: @Sendable () -> String? = TranscriptionSession.defaultFFmpegPath
+    }
+
     static func run(
         tracks: [ConversationTrack],
         options: TranscriptionOptions,
         mixdown: URL?,
+        preflight: Preflight = Preflight(),
         progress: (@Sendable (Double) -> Void)?,
         stage: (@Sendable (TranscribeStage) -> Void)?,
         afterMixChunk: (@Sendable () throws -> Void)? = nil,
@@ -71,9 +80,10 @@ public enum ConversationTranscription {
         options.diarize = false
         options.expectedSpeakers = nil
         options.speakerSides = nil
+        let rates = try await checked(tracks, preflight: preflight)
+        // Not offActorThrowingIO: its check for a cancel after the hop would drop a folder already made and held.
+        let workspace = try await offActorIO { Result { try Workspace(mixdown: mixdown, rate: ConversationMixdown.rate(for: rates)) } }.get()
         let copies = OSAllocatedUnfairLock(initialState: [URL?](repeating: nil, count: tracks.count))
-        defer { discard(copies.withLock { $0 }) }
-        let folder = try await offPool { try prepare(tracks, mixdown: mixdown) }
         do {
             var parts: [ConversationMerge.Part] = []
             for (index, track) in tracks.enumerated() {
@@ -97,9 +107,12 @@ public enum ConversationTranscription {
             let read = zip(tracks, copies.withLock { $0 }).map { track, copy in ConversationTrack(url: copy ?? track.url, speaker: track.speaker) }
             let levels = try await mixed(read, into: mixdown, progress: progress, afterChunk: afterMixChunk)
             progress?(1)
+            let held = copies.withLock { $0 }
+            await offActorIO { workspace.end(failed: false); discard(held) }
             return ConversationMerge.merge(parts, levels: levels)
         } catch {
-            if let folder { try? FileManager.default.removeItem(at: folder) }
+            let held = copies.withLock { $0 }
+            await offActorIO { workspace.end(failed: true); discard(held) }
             throw error
         }
     }
@@ -116,21 +129,47 @@ public enum ConversationTranscription {
         return domain == NSCocoaErrorDomain || domain == NSOSStatusErrorDomain || domain == "com.apple.coreaudio.avfaudio"
     }
 
-    /// Checks the tracks and the encoder before any transcription; returns the mixdown's folder when this made it.
-    private static func prepare(_ tracks: [ConversationTrack], mixdown: URL?) throws -> URL? {
-        let folder = mixdown?.deletingLastPathComponent()
-        let madeFolder = folder.map { !FileManager.default.fileExists(atPath: $0.path) } ?? false
-        if let folder, madeFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        do {
-            try ConversationMixdown.check(tracks, destination: mixdown, opensAsIs: opensAsIs)
-        } catch {
-            if let folder, madeFolder { try? FileManager.default.removeItem(at: folder) }
-            throw error
+    /// The rates of the tracks AVFoundation opens, read before any track runs, off the pool, on the read deadline, ended by a cancel.
+    private static func checked(_ tracks: [ConversationTrack], preflight: Preflight) async throws -> [Double] {
+        let reached = OSAllocatedUnfairLock(initialState: 0)
+        let outcome = await AsyncTimeout.run(preflight.deadline, clock: preflight.clock) { () async -> Result<[Double], any Error> in
+            do {
+                return .success(try await abandonableOffPool { try check(tracks, ffmpeg: preflight.ffmpeg, reached: reached) })
+            } catch {
+                return .failure(error)
+            }
         }
-        return madeFolder ? folder : nil
+        try Task.checkCancellation()
+        guard let outcome else {
+            let track = tracks[min(reached.withLock { $0 }, tracks.count - 1)]
+            throw ConversationTrackFailure(track: track, underlying: ParolaError.fileReadTimedOut(name: track.url.lastPathComponent))
+        }
+        return try outcome.get()
     }
 
-    /// A container only ffmpeg reads is checked when the session converts it, and mixed from that copy.
+    /// The same file twice through a link, a container only ffmpeg reads with no ffmpeg here, or a file that won't open.
+    private static func check(
+        _ tracks: [ConversationTrack], ffmpeg: @Sendable () -> String?, reached: OSAllocatedUnfairLock<Int>
+    ) throws -> [Double] {
+        if let problem = ConversationTracks.problem(in: tracks, files: ConversationTracks.resolvedFiles(of: tracks.map(\.url))) {
+            throw problem
+        }
+        var rates: [Double] = []
+        for (index, track) in tracks.enumerated() {
+            reached.withLock { $0 = index }
+            guard opensAsIs(track.url) else {
+                guard ffmpeg() != nil else {
+                    let missing = ParolaError.unreadableFile(name: track.url.lastPathComponent, reason: FixedFailureText.fileNeedsFFmpeg)
+                    throw ConversationTrackFailure(track: track, underlying: missing)
+                }
+                continue
+            }
+            rates.append(try ConversationMixdown.sampleRate(of: track))
+        }
+        return rates
+    }
+
+    /// A container only ffmpeg reads is opened when the session converts it, and mixed from that copy.
     private static func opensAsIs(_ url: URL) -> Bool {
         #if os(macOS)
         !MediaConversion.needsConversion(url)
@@ -139,7 +178,7 @@ public enum ConversationTranscription {
         #endif
     }
 
-    /// Off the Swift pool, as the reads and the encode block their thread; a cancel stops them at the next chunk.
+    /// A cancel stops the mix at its next chunk.
     private static func mixed(
         _ tracks: [ConversationTrack],
         into destination: URL?,
@@ -148,7 +187,7 @@ public enum ConversationTranscription {
     ) async throws -> TrackLevels {
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         return try await withTaskCancellationHandler {
-            try await offPool {
+            try await offActorThrowingIO {
                 try ConversationMixdown.mix(
                     tracks, into: destination, isCancelled: { cancelled.withLock { $0 } },
                     progress: { progress?(transcribingShare + (1 - transcribingShare) * $0) }, afterChunk: afterChunk
@@ -159,9 +198,29 @@ public enum ConversationTranscription {
         }
     }
 
-    private static func offPool<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(with: Result { try work() }) }
+    /// GCD, as `offActorThrowingIO`, except that a cancel ends the wait at once and leaves a parked open to return on its own.
+    private static func abandonableOffPool<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let waiting = OSAllocatedUnfairLock<CheckedContinuation<T, any Error>?>(initialState: nil)
+        let take: @Sendable () -> CheckedContinuation<T, any Error>? = {
+            waiting.withLock { continuation in
+                defer { continuation = nil }
+                return continuation
+            }
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                waiting.withLock { $0 = continuation }
+                if Task.isCancelled {
+                    take()?.resume(throwing: CancellationError())
+                    return
+                }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let result = Result { try work() }
+                    take()?.resume(with: result)
+                }
+            }
+        } onCancel: {
+            take()?.resume(throwing: CancellationError())
         }
     }
 
@@ -169,6 +228,39 @@ public enum ConversationTranscription {
         #if os(macOS)
         for copy in copies.compactMap({ $0 }) { MediaConversion.discard(copy) }
         #endif
+    }
+
+    /// The mixdown's folder for the length of a run: made by it or not, and held so no sweep takes it meanwhile.
+    private struct Workspace: Sendable {
+        let made: URL?
+        let hold: ConversationScratch.Hold?
+
+        init(mixdown: URL?, rate: Double) throws {
+            guard let mixdown else {
+                made = nil
+                hold = nil
+                return
+            }
+            let folder = mixdown.deletingLastPathComponent()
+            let existed = FileManager.default.fileExists(atPath: folder.path)
+            if !existed { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+            let hold = ConversationScratch.hold(folder)
+            do {
+                try ConversationMixdown.checkWriter(at: mixdown, rate: rate)
+            } catch {
+                hold?.release()
+                if !existed { try? FileManager.default.removeItem(at: folder) }
+                throw error
+            }
+            made = existed ? nil : folder
+            self.hold = hold
+        }
+
+        /// A failed or cancelled run takes away the folder it made; it reads and writes the disk, so off the Swift pool.
+        func end(failed: Bool) {
+            if failed, let made { try? FileManager.default.removeItem(at: made) }
+            hold?.release()
+        }
     }
 }
 
@@ -199,5 +291,11 @@ private struct TrackProgress: Sendable {
 
     private func share(of fraction: Double) -> Double {
         (Double(index) + fraction) / Double(count) * ConversationTranscription.transcribingShare
+    }
+}
+
+extension ConversationTranscription.Preflight {
+    init(session: TranscriptionSession) {
+        self.init(deadline: session.fileReadDeadline, clock: session.fileReadClock, ffmpeg: session.ffmpegPath)
     }
 }
