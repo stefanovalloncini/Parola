@@ -463,6 +463,29 @@ extension TranscriberMockSuites {
             #expect(AppModel.conversationFilesDidNotAnswerText(bundle: italian).hasPrefix("Il disco con questi file non risponde."))
         }
 
+        @Test("a conversation waiting behind a file run says so, as one behind a take does, and a quit keeps it as a held job")
+        func aWaitingConversationSurvivesAQuit() async throws {
+            let library = makeTempLibraryURL("conversation-deferred")
+            let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
+            model.selectedModel = "openai_whisper-tiny"
+            model.fileTranscribeTask = Task {}
+            let files = [URL(fileURLWithPath: "/tmp/Show/Anna.wav"), URL(fileURLWithPath: "/tmp/Show/Marco.wav")]
+
+            model.presentConversationSheet(files: files)
+            await model.conversationFilesRead?.value
+            let job = try #require(await model.startConversation())
+            #expect(model.batchJobs.isEmpty)
+            #expect(model.exportNotice?.message == "Starts when the current transcription ends.")
+
+            let relaunched = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
+            relaunched.restoreBatchQueue()
+            let restored = try #require(relaunched.batchJobs.first)
+            #expect(relaunched.batchJobs.map(\.tracks) == [job.tracks])
+            #expect(restored.status == .pending)
+            #expect(relaunched.heldBatchJobIDs == [restored.id])
+            #expect(relaunched.batchConversations[restored.id]?.title == "Show")
+        }
+
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")
         func sheetReadsLinks() async throws {
             let tracks = try makeTracks()

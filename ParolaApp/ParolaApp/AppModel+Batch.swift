@@ -312,7 +312,7 @@ extension AppModel {
     private func deferBatchJobs(_ jobs: [BatchJob]) {
         deferredArrivals.append(contentsOf: jobs.filter { $0.tracks == nil }.map(\.url))
         deferredConversations.append(contentsOf: jobs.filter { $0.tracks != nil })
-        if takeIsRunning { noteRunWaitsForTake() }
+        if takeIsRunning { noteRunWaitsForTake() } else { noteArrivalWaitsForRun() }
     }
 
     /// A run, a take, a batch in flight or the duplicate sheet: what the parked arrivals wait for.
@@ -398,7 +398,8 @@ extension AppModel {
 
     func saveBatchQueueSnapshot() {
         let restorable: Set<BatchJob.Status> = [.pending, .transcribing, .failed]
-        let saved = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }.map { job in
+        let queued = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }
+        let saved = (queued + deferredConversations).map { job in
             SavedQueueJob(
                 url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model,
                 language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title

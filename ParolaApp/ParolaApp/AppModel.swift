@@ -963,7 +963,9 @@ final class AppModel {
     /// The sheet's files read through their links, off the main thread.
     @ObservationIgnored var conversationFilesRead: Task<Void, Never>?
     /// Conversations started while a run or a take held the foreground: each waits as the job it is, since its tracks aren't one file.
-    @ObservationIgnored var deferredConversations: [BatchJob] = []
+    @ObservationIgnored var deferredConversations: [BatchJob] = [] {
+        didSet { saveBatchQueueSnapshot() }
+    }
     /// The folder conversations' mixes are written in while they run, and the one the launch sweep looks in.
     @ObservationIgnored var conversationScratchRoot = FileManager.default.temporaryDirectory
     @ObservationIgnored var conversationFileReads = ConversationFileReads()
@@ -3468,10 +3470,7 @@ final class AppModel {
     private func parkBehindRun(_ urls: [URL]) -> Bool {
         guard !takeIsRunning, takeRun != nil || transcribeTaskRunning else { return false }
         deferredArrivals.append(contentsOf: urls)
-        guard exportNotice.map({ $0.actions.isEmpty && $0.tone != .failure }) ?? true else { return true }
-        exportNotice = ExportNotice(
-            message: String(localized: "Starts when the current transcription ends."), failures: [], folder: nil, tone: .info
-        )
+        noteArrivalWaitsForRun()
         return true
     }
 
@@ -4826,6 +4825,14 @@ final class AppModel {
             ]
         } ?? []
         exportNotice = ExportNotice(message: message, failures: [], folder: nil, tone: .failure, actions: actions)
+    }
+
+    /// A file or a conversation that arrives during a single-file run waits for it, and says so.
+    func noteArrivalWaitsForRun() {
+        guard exportNotice.map({ $0.actions.isEmpty && $0.tone != .failure }) ?? true else { return }
+        exportNotice = ExportNotice(
+            message: String(localized: "Starts when the current transcription ends."), failures: [], folder: nil, tone: .info
+        )
     }
 
     /// A run asked for while a take records waits for it, or is turned away; either way the user hears why.
