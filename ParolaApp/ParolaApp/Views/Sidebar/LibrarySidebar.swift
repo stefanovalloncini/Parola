@@ -84,15 +84,17 @@ struct LibrarySidebar: View {
             },
             set: { item in
                 guard let item else { return }
-                Self.pick(item, model: model)
+                Self.pick(item, model: model, changesPage: item != current(people: ids))
                 Task { await letGoIfRefused(item, people: ids) }
             }
         )
     }
 
-    /// A click or an arrow key: the row's new highlight goes to the screen first, then the page is built in its one long turn.
-    static func pick(_ item: SidebarItem, model: AppModel) {
-        if let hook = model.sidebarPickAcknowledger { hook() } else { acknowledge(model.mainWindow) }
+    /// A click or an arrow key onto another page: the row's new highlight goes to the screen first, then the page is built in its one long turn.
+    static func pick(_ item: SidebarItem, model: AppModel, changesPage: Bool) {
+        if changesPage {
+            if let hook = model.sidebarPickAcknowledger { hook() } else { acknowledge(model.mainWindow) }
+        }
         open(item, model: model)
     }
 

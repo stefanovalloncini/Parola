@@ -176,6 +176,27 @@ struct SidebarOnScreenTests {
         #expect(log.picksNotOnScreen == 0, "a picked row was not laid out, drawn and committed before its page began")
     }
 
+    @Test("a pick of the row already showing its page draws nothing early")
+    func samePickIsNotAcknowledged() async throws {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("sidebar-same"))
+        await model.libraryRefreshTask?.value
+        let log = AcknowledgementLog()
+        model.sidebarPickAcknowledger = { [unowned model] in log.routes.append(model.route) }
+        let sidebar = HostedWindow(LibrarySidebar().environment(model), width: 240, height: 600)
+        defer { sidebar.close() }
+        _ = await waitUntil { sidebar.rowCount > 4 }
+        let outline = try #require(sidebar.table)
+        let statistics = try #require(sidebar.row(identifiedBy: "Sidebar.Row.Statistics"))
+
+        outline.selectRowIndexes([statistics], byExtendingSelection: false)
+        #expect(log.routes == [.transcript])
+
+        outline.deselectAll(nil)
+        outline.selectRowIndexes([statistics], byExtendingSelection: false)
+        #expect(model.route == .statistics)
+        #expect(log.routes == [.transcript], "the same row's echo drew the window")
+    }
+
     private static func sidebarTable(in hosted: HostedWindow) async -> NSTableView? {
         func tables(in view: NSView) -> [NSTableView] {
             (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables(in:))
