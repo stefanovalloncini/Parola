@@ -2,20 +2,9 @@ import Foundation
 import AppKit
 import ParolaCore
 
-/// True only for the SwiftUI `Settings` scene window. The main `WindowGroup` window has a
-/// `com.apple.SwiftUI.Window`-style identifier and can become the main window; Settings carries a
-/// `com.apple.SwiftUI.Settings` identifier and is titled with its pane ("General"), so only the identifier
-/// finds it; the title fallback is for untagged windows titled "Settings". Width is not a reliable
-/// discriminator — the panes can be wider than the default main window — so we never key off it,
-/// and we hard-guard against ever matching the main/key content window.
 @MainActor
 private func isSettingsWindow(_ win: NSWindow) -> Bool {
-    SettingsWindowClassifier.isSettings(
-        identifier: win.identifier?.rawValue,
-        title: win.title,
-        isMainWindow: win.isMainWindow,
-        isTitled: win.styleMask.contains(.titled)
-    )
+    SettingsWindowClassifier.isSettings(win)
 }
 
 @MainActor
@@ -23,7 +12,21 @@ private func visibleSettingsWindow() -> NSWindow? {
     NSApp.windows.first { $0.isVisible && isSettingsWindow($0) }
 }
 
+/// True only for the SwiftUI `Settings` scene window: the window its content marks, else by identifier or title, never by width.
 enum SettingsWindowClassifier {
+    @MainActor static weak var markedWindow: NSWindow?
+
+    @MainActor
+    static func isSettings(_ window: NSWindow) -> Bool {
+        if let markedWindow { return window === markedWindow }
+        return isSettings(
+            identifier: window.identifier?.rawValue,
+            title: window.title,
+            isMainWindow: window.isMainWindow,
+            isTitled: window.styleMask.contains(.titled)
+        )
+    }
+
     static func isSettings(identifier: String?, title: String, isMainWindow: Bool, isTitled: Bool) -> Bool {
         if isMainWindow { return false }
         let identifier = identifier ?? ""

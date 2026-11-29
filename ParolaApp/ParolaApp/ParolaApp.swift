@@ -179,6 +179,7 @@ struct ParolaApp: App {
                 .frame(minWidth: 880, idealWidth: 900, maxWidth: .infinity, minHeight: 600, idealHeight: 640, maxHeight: .infinity)
                 .preferredColorScheme(model.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
+                .background(SettingsWindowMarker())
         }
 
         // No .id(themeRevision) here: re-identifying the view would release a live window's session.

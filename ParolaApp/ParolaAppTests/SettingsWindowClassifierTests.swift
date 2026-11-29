@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import Parola
 
@@ -95,6 +97,25 @@ struct SettingsWindowClassifierTests {
             isMainWindow: false,
             isTitled: true
         ) == false)
+    }
+
+    @MainActor
+    @Test("the window the Settings scene marks is settings whatever its pane title says, and no other window is")
+    func markedWindowIsSettings() {
+        let previous = SettingsWindowClassifier.markedWindow
+        defer { SettingsWindowClassifier.markedWindow = previous }
+        let settings = HostedWindow(Color.clear.background(SettingsWindowMarker()), width: 400, height: 300, toolbar: true)
+        let other = HostedWindow(Color.clear, width: 400, height: 300, toolbar: true)
+        defer {
+            settings.close()
+            other.close()
+        }
+        settings.window.title = "General"
+        other.window.title = "Parola Settings"
+
+        #expect(SettingsWindowClassifier.markedWindow === settings.window)
+        #expect(SettingsWindowClassifier.isSettings(settings.window))
+        #expect(!SettingsWindowClassifier.isSettings(other.window))
     }
 
     @Test("a transcript window titled with the file name is not settings")
