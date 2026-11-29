@@ -29,7 +29,7 @@ final class ParolaAutomationServer {
     /// Test mode: the gate a mock live take's model load waits behind, from `holdStart` until it is released.
     var heldStreamingStart: MockTranscriberGate?
     /// Test seam: what `quit` does once its work is done; a test host must not terminate.
-    var terminateApp: @MainActor () -> Void = { NSApp.terminate(nil) }
+    var terminateApp: @MainActor () -> Void = { AppQuit.request() }
     private let auditLog: AutomationAuditLog?
     let revisionLog: RevisionLog
 

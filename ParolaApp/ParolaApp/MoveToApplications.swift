@@ -65,7 +65,7 @@ enum MoveToApplications {
                 return installed
             }
             relaunch(installed)
-            NSApp.terminate(nil)
+            AppQuit.request()
         } catch {
             let alert = NSAlert()
             alert.messageText = String(localized: "Parola couldn't move itself to Applications")

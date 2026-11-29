@@ -762,7 +762,7 @@ final class MenuBarController: NSObject {
     }
 
     @objc private func quitApp() {
-        NSApp.terminate(nil)
+        AppQuit.request()
     }
 }
 
