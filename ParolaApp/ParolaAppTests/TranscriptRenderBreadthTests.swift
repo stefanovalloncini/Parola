@@ -218,7 +218,8 @@ struct TranscriptRenderBreadthTests {
             }
             #expect(replaced.isEmpty, "these cards built a new text view as they turned current or back: \(replaced.sorted())")
             #expect(leftBehind.isEmpty, "\(leftBehind.prefix(4))")
-            #expect(watchers.allSatisfy { $0 <= 1 }, "clock watchers seen: \(watchers.sorted())")
+            let oneWatcherAtMost = watchers.allSatisfy { $0 <= 1 }
+            #expect(oneWatcherAtMost, "clock watchers seen: \(watchers.sorted())")
         }
     }
 
