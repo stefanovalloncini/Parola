@@ -962,6 +962,8 @@ final class AppModel {
     @ObservationIgnored var conversationScratchCleanup: Task<Void, Never>?
     /// The sheet's files read through their links, off the main thread.
     @ObservationIgnored var conversationFilesRead: Task<Void, Never>?
+    /// Conversations started while a run or a take held the foreground: each waits as the job it is, since its tracks aren't one file.
+    @ObservationIgnored var deferredConversations: [BatchJob] = []
     @ObservationIgnored var deferredReruns: [LibraryEntry.ID] = []
     var selectedBatchJobID: BatchJob.ID?
     /// The file of the job whose run `phase` shows; nil once the batch lets go of the phase.
@@ -2627,6 +2629,7 @@ final class AppModel {
         if !keepsTake {
             deferredArrivals = []
             deferredLinks = []
+            deferredConversations = []
         }
         forgetIntakeFoldersOfStoppedWork()
         cancelAndTrack(&downloadTask)

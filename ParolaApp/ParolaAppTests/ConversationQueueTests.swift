@@ -358,6 +358,28 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a conversation started while a file runs or a take records waits its turn, then runs and lands", .timeLimit(.minutes(1)), arguments: ["file run", "take"])
+        func waitsForTheRunInFront(holder: String) async throws {
+            try await withMocksCleared(.transcriber) {
+                await installTwoLines()
+                let model = makeModel()
+                let tracks = try makeTracks()
+                defer { try? FileManager.default.removeItem(at: tracks.folder.deletingLastPathComponent()) }
+                if holder == "take" { model.installTestTake(source: .microphone) } else { model.fileTranscribeTask = Task {} }
+
+                let job = try await start(model, files: tracks.files)
+                #expect(model.batchJobs.isEmpty)
+                if holder == "take" { model.endTestTake() } else { model.fileTranscribeTask = nil }
+                await model.awaitArrivalDrain()
+
+                #expect(await waitUntil { model.batchTask == nil && model.batchJobs.first?.status == .done })
+                #expect(model.batchJobs.map(\.id) == [job.id])
+                await model.conversationScratchCleanup?.value
+                #expect(await model.library.list().first?.manifest.conversationSpeakers == ["Anna", "Marco"])
+                model.clearBatch()
+            }
+        }
+
         @Test("the sheet tells the same file apart under a link once its files are read off the main thread")
         func sheetReadsLinks() async throws {
             let tracks = try makeTracks()

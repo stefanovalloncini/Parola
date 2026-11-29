@@ -31,8 +31,7 @@ extension AppModel {
         // A single-file or YouTube run owns phase and transcript until it drains; starting here
         // would let both flows write them and leave whichever finished last on screen.
         if takeIsRunning || transcribeTaskRunning {
-            deferredArrivals.append(contentsOf: jobs.map(\.url))
-            if takeIsRunning { noteRunWaitsForTake() }
+            deferBatchJobs(jobs)
             return
         }
         batchJobs = jobs
@@ -301,13 +300,19 @@ extension AppModel {
         } else if batchJobs.isEmpty {
             startBatch(jobs: jobs, showsActivity: showsActivity)
         } else if takeIsRunning || transcribeTaskRunning {
-            deferredArrivals.append(contentsOf: jobs.map(\.url))
-            if takeIsRunning { noteRunWaitsForTake() }
+            deferBatchJobs(jobs)
         } else {
             batchJobs.append(contentsOf: jobs)
             resumeBatch(pendingJobs: jobs)
             if showsActivity { showBatchActivity() }
         }
+    }
+
+    /// A file waits as its URL, as any arrival does; a conversation's URL is a mix not yet written, so it waits as its job.
+    private func deferBatchJobs(_ jobs: [BatchJob]) {
+        deferredArrivals.append(contentsOf: jobs.filter { $0.tracks == nil }.map(\.url))
+        deferredConversations.append(contentsOf: jobs.filter { $0.tracks != nil })
+        if takeIsRunning { noteRunWaitsForTake() }
     }
 
     /// A run, a take, a batch in flight or the duplicate sheet: what the parked arrivals wait for.
@@ -352,7 +357,7 @@ extension AppModel {
     }
 
     func drainDeferredArrivals() {
-        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty || !deferredReruns.isEmpty else { return }
+        guard !deferredArrivals.isEmpty || !deferredLinks.isEmpty || !deferredReruns.isEmpty || !deferredConversations.isEmpty else { return }
         let urls = deferredArrivals
         deferredArrivals = []
         let parolaURLs = urls.filter(DroppedFiles.isProject)
@@ -371,6 +376,9 @@ extension AppModel {
         for url in parolaURLs {
             Task { [weak self] in await self?.openProjectDocument(at: url) }
         }
+        let conversations = deferredConversations
+        deferredConversations = []
+        if !conversations.isEmpty { addBatchJobs(conversations, showsActivity: false) }
         drainDeferredReruns()
         let links = deferredLinks
         deferredLinks = []
@@ -508,7 +516,8 @@ extension AppModel {
         batchJobs = []
         batchExports = [:]
         batchReruns = [:]
-        batchConversations = [:]
+        let waiting = Set(deferredConversations.map(\.id))
+        batchConversations = batchConversations.filter { waiting.contains($0.key) }
         conversationOffer = nil
         selectedBatchJobID = nil
         batchDuplicatesSkipped = 0
