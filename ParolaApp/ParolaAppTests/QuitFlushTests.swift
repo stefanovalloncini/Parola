@@ -29,7 +29,7 @@ private final class QuitAnswer {
     var all: [Bool] = []
 }
 
-/// Stands in for the quit's main-queue backstop: holds what it was armed with, and fires only when a test says so.
+/// Stands in for the quit's run-loop backstop: holds what it was armed with, and fires only when a test says so.
 @MainActor
 final class QuitBackstopProbe {
     private(set) var delay: Duration?
@@ -132,7 +132,7 @@ struct QuitFlushTests {
         await running.value
     }
 
-    @Test("a quit whose work never ends is answered once, by its main-queue backstop after its limits and a second, which lets a later quit through")
+    @Test("a quit whose work never ends is answered once, by its run-loop backstop after its limits and a second, which lets a later quit through")
     func backstopAnswersAStuckIdleQuit() async throws {
         let model = makeModel(clock: TestClock())
         let stuck = StuckStep()
@@ -200,7 +200,7 @@ struct QuitFlushTests {
         #expect(AppDelegate.terminateFlush(for: nil) == .diagnosticsOnly)
     }
 
-    @Test("in the unit-test host a quit arms no main-queue timer unless a test hands it a backstop")
+    @Test("in the unit-test host a quit arms no run-loop timer unless a test hands it a backstop")
     func testHostArmsNoBackstop() {
         #expect(QuitBackstop.standard() == nil)
         #expect(QuitBackstop.standard(environment: [:]) != nil)

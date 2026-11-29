@@ -94,20 +94,25 @@ final class PendingQuit {
     }
 }
 
-/// A quit's last resort when its own limits did not end it, as a Swift pool with every thread parked would not: a timer on the main queue.
+/// A quit's last resort when its own limits did not end it, as a Swift pool with every thread parked would not, or when AppKit's wait for the answer can't drain the main queue: a timer on the main run loop.
 struct QuitBackstop {
     let arm: @MainActor (Duration, @escaping @MainActor @Sendable () -> Void) -> Void
 
-    /// The main queue's, except in the unit-test host, where a quit a test asks for without a probe arms nothing.
+    /// The main run loop's, except in the unit-test host, where a quit a test asks for without a probe arms nothing.
     static func standard(environment: [String: String] = ProcessInfo.processInfo.environment) -> QuitBackstop? {
-        TestHostSandbox.isTestHost(environment) ? nil : .mainQueue
+        TestHostSandbox.isTestHost(environment) ? nil : .mainRunLoop
     }
 
-    static var mainQueue: QuitBackstop {
-        QuitBackstop { delay, fire in
-            DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(Int(delay / .nanoseconds(1)))) {
-                MainActor.assumeIsolated { fire() }
-            }
+    static var mainRunLoop: QuitBackstop {
+        QuitBackstop { delay, fire in _ = timer(after: delay, fire) }
+    }
+
+    /// In the common modes, which take in the modal-panel loop AppKit waits in for the quit's answer.
+    static func timer(after delay: Duration, _ fire: @escaping @MainActor @Sendable () -> Void) -> Timer {
+        let timer = Timer(timeInterval: delay / .seconds(1), repeats: false) { _ in
+            MainActor.assumeIsolated { fire() }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        return timer
     }
 }
