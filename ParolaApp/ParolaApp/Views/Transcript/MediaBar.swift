@@ -105,6 +105,7 @@ struct MediaBar: View {
     }
 
     var body: some View {
+        let _ = BodyProbe.hit("MediaBar", model)
         GlassEffectContainer(spacing: 0) {
             HStack(spacing: 0) {
                 transport

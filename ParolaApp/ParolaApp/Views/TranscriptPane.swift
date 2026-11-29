@@ -25,7 +25,7 @@ struct PlayerSurface: NSViewRepresentable {
 struct VideoPanel: View {
     let player: AVPlayer
     let hasTranslation: Bool
-    let maxHeight: CGFloat
+    let columnHeight: ColumnHeight
     let hide: () -> Void
 
     @State private var hovering = false
@@ -48,7 +48,7 @@ struct VideoPanel: View {
                 .accessibilityLabel("Hide Video")
                 .axLeaf("Video.Button.Hide")
             }
-            .frame(maxHeight: maxHeight)
+            .frame(maxHeight: columnHeight.value * 0.38)
             .onHover { hovering = $0 }
             .padding(.vertical, DS.Spacing.regular)
             .onReadingColumn(hasTranslation: hasTranslation)
@@ -163,7 +163,7 @@ struct TranscriptPane: View {
     private var inspectorForcedAtNarrowWidth = false
     @State private var paneIsNarrow = false
     @State private var lastPaneWidth = LastPaneWidth()
-    @State private var columnHeight: CGFloat = 600
+    @State private var columnHeight = ColumnHeight()
     @State private var titleInToolbar = false
 
     private var displayMode: TranscriptDisplayMode {
@@ -171,6 +171,7 @@ struct TranscriptPane: View {
     }
 
     var body: some View {
+        let _ = BodyProbe.hit("TranscriptPane", model)
         transcriptColumn
             .frame(minWidth: MainWindowLayout.transcriptMinWidth, maxWidth: .infinity)
             .inspector(isPresented: inspectorPresented) {
@@ -218,7 +219,7 @@ struct TranscriptPane: View {
                     if model.videoStripShows {
                         VideoHiddenStrip(hasTranslation: model.transcript?.translation != nil) { model.hidesVideo = false }
                     } else {
-                        VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, maxHeight: columnHeight * 0.38) {
+                        VideoPanel(player: player, hasTranslation: model.transcript?.translation != nil, columnHeight: columnHeight) {
                             model.hidesVideo = true
                         }
                     }
@@ -237,7 +238,7 @@ struct TranscriptPane: View {
                 .stageLandingDestination(.band)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight.value = $0 }
         .onPreferenceChange(TranscriptTitleAwayKey.self) { titleInToolbar = $0 }
         .toolbar {
             // Only while it shows: an idle item beside the inspector's separator pulls the other items off the right edge.
@@ -346,4 +347,11 @@ struct TranscriptPane: View {
 /// The pane's last width, read again when a drag to size ends; a plain box, so writing it redraws nothing.
 private final class LastPaneWidth {
     var value: CGFloat?
+}
+
+/// The transcript column's height, kept out of the pane's state: a resize redraws the video panel that reads it, not the whole pane.
+@MainActor
+@Observable
+final class ColumnHeight {
+    var value: CGFloat = 600
 }
