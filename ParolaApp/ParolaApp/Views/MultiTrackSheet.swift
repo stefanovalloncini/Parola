@@ -11,6 +11,11 @@ struct MultiTrackSheet: View {
     private var problem: ConversationTracks.Problem? { model.conversationDraft.map(\.problem) ?? .tooFew }
     private var isStarting: Bool { model.conversationDraft?.isStarting == true }
 
+    /// Every track the sheet takes shows at once, so the list never scrolls a row under its edge.
+    private var listHeight: CGFloat {
+        max(150, CGFloat(min(rows.count, ConversationTracks.allowed.upperBound)) * MultiTrackRow.height + 2)
+    }
+
     private var reason: String? {
         if let problem { return AppModel.conversationProblemText(problem) }
         return model.conversationDraft?.filesDidNotAnswer == true ? AppModel.conversationFilesDidNotAnswerText() : nil
@@ -44,7 +49,8 @@ struct MultiTrackSheet: View {
             }
             .listStyle(.bordered)
             .alternatingRowBackgrounds()
-            .frame(minHeight: 150)
+            .frame(height: listHeight)
+            .axLeaf("List.Tracks")
             .overlay {
                 if rows.isEmpty {
                     Text("Add one file per speaker.")
@@ -53,7 +59,6 @@ struct MultiTrackSheet: View {
                         .axLeaf("Text.Empty")
                 }
             }
-            .axLeaf("List.Tracks")
             HStack {
                 Button("Add Files…") { model.addConversationFiles() }
                     .disabled(rows.count >= ConversationTracks.allowed.upperBound)
@@ -138,6 +143,9 @@ struct MultiTrackSheet: View {
 
 /// A track: its file, the speaker it is labelled with, and a way to take it out. Dragged to change the order.
 private struct MultiTrackRow: View {
+    /// The field, its padding and the bordered list's row insets.
+    static let height: CGFloat = 36
+
     let position: Int
     let row: ConversationDraft.Row
     @Binding var speaker: String
