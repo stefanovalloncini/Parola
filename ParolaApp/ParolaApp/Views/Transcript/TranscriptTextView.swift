@@ -224,6 +224,16 @@ final class TranscriptNSTextView: NSTextView {
         view.allowsUndo = false
         view.writingToolsBehavior = .none
         view.linkTextAttributes = [:]
+        view.enabledTextCheckingTypes = 0
+        view.isContinuousSpellCheckingEnabled = false
+        view.isGrammarCheckingEnabled = false
+        view.isAutomaticSpellingCorrectionEnabled = false
+        view.isAutomaticTextReplacementEnabled = false
+        view.isAutomaticTextCompletionEnabled = false
+        view.isAutomaticQuoteSubstitutionEnabled = false
+        view.isAutomaticDashSubstitutionEnabled = false
+        view.isAutomaticDataDetectionEnabled = false
+        view.isAutomaticLinkDetectionEnabled = false
         return view
     }
 

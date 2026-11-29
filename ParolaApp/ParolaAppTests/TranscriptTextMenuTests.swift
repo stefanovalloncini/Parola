@@ -183,6 +183,21 @@ struct TranscriptTextMenuTests {
         #expect(view.selectedText == "beta two")
     }
 
+    @Test("transcript text is never edited, so it checks no spelling or grammar and substitutes and detects nothing, whatever the user's text settings")
+    func textRunsNoChecking() {
+        let view = TranscriptNSTextView.make()
+        #expect(view.enabledTextCheckingTypes == 0)
+        #expect(!view.isContinuousSpellCheckingEnabled)
+        #expect(!view.isGrammarCheckingEnabled)
+        #expect(!view.isAutomaticSpellingCorrectionEnabled)
+        #expect(!view.isAutomaticTextReplacementEnabled)
+        #expect(!view.isAutomaticTextCompletionEnabled)
+        #expect(!view.isAutomaticQuoteSubstitutionEnabled)
+        #expect(!view.isAutomaticDashSubstitutionEnabled)
+        #expect(!view.isAutomaticDataDetectionEnabled)
+        #expect(!view.isAutomaticLinkDetectionEnabled)
+    }
+
     @Test("a highlight box is one line tall on every line, the last one included")
     func highlightLeavesTheLineSpacingOut() throws {
         let step = TranscriptTextStep(0)
