@@ -12,8 +12,8 @@ struct MultiTrackSheet: View {
     private var isStarting: Bool { model.conversationDraft?.isStarting == true }
 
     private var reason: String? {
-        if model.conversationDraft?.filesDidNotAnswer == true { return AppModel.conversationFilesDidNotAnswerText() }
-        return problem.map { AppModel.conversationProblemText($0) }
+        if let problem { return AppModel.conversationProblemText(problem) }
+        return model.conversationDraft?.filesDidNotAnswer == true ? AppModel.conversationFilesDidNotAnswerText() : nil
     }
 
     var body: some View {
@@ -106,6 +106,12 @@ struct MultiTrackSheet: View {
                     .axLeaf("Text.Reason")
             }
             Spacer()
+            if isStarting {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(Text("Reading the files…"))
+                    .axLeaf("Progress.Reading")
+            }
             Button("Cancel") { model.closeConversationSheet() }
                 .sheetSecondaryAction()
                 .keyboardShortcut(.cancelAction)
