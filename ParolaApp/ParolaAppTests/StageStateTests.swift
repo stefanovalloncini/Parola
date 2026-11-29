@@ -390,14 +390,15 @@ struct StageStateTests {
     }
 
     @MainActor
-    @Test("only a take landing off its Stage takes the landing's time; leaving mid-take is the usual crossfade, and nothing fades into the Stage")
+    @Test("only a take landing off its Stage animates; every other page change, leaving mid-take too, switches at once")
     func landingRouteAnimation() {
         #expect(ContentRoutes.routeAnimation(from: .stage, to: .phase, landing: true, reduceMotion: false) == DS.Motion.takeLanding)
         #expect(ContentRoutes.routeAnimation(from: .stage, to: .phase, landing: true, reduceMotion: true) == DS.Motion.crossfade)
-        #expect(ContentRoutes.routeAnimation(from: .stage, to: .library, landing: false, reduceMotion: false) == DS.Motion.route)
+        #expect(ContentRoutes.routeAnimation(from: .stage, to: .library, landing: false, reduceMotion: false) == nil)
         #expect(ContentRoutes.routeAnimation(from: .stage, to: .library, landing: false, reduceMotion: true) == nil)
         #expect(ContentRoutes.routeAnimation(from: .library, to: .stage, landing: false, reduceMotion: false) == nil)
-        #expect(ContentRoutes.routeAnimation(from: .library, to: .statistics, landing: false, reduceMotion: false) == DS.Motion.route)
+        #expect(ContentRoutes.routeAnimation(from: .library, to: .statistics, landing: false, reduceMotion: false) == nil)
+        #expect(ContentRoutes.routeAnimation(from: .library, to: .phase, landing: false, reduceMotion: false) == nil)
         #expect(ContentRoutes.routeAnimation(from: .library, to: .statistics, landing: false, reduceMotion: true) == nil)
     }
 

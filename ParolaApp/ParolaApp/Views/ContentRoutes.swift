@@ -81,10 +81,10 @@ struct ContentRoutes: View {
 
     private var routeID: RouteID { Self.routeID(for: model) }
 
-    /// A take landing off its Stage takes the landing's time, a crossfade under Reduce Motion; nothing fades into the Stage, so the page it replaces is gone before the sidebar folds.
+    /// A take landing off its Stage takes the landing's time, a crossfade under Reduce Motion; every other page change switches at once, as the system's apps do.
     static func routeAnimation(from shown: RouteID?, to next: RouteID, landing: Bool, reduceMotion: Bool) -> Animation? {
         if shown == .stage, next != .stage, landing { return reduceMotion ? DS.Motion.crossfade : DS.Motion.takeLanding }
-        return reduceMotion || next == .stage ? nil : DS.Motion.route
+        return nil
     }
 
     /// Coarse on purpose: one case per library filter keeps the list's identity across a category switch.
