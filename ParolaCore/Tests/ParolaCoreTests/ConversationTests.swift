@@ -273,16 +273,44 @@ struct ConversationTests {
         #expect(said(merged) == ["Bob: So the plan is to ship it on Friday and then rest.", "Alice: Okay, sure.", "Alice: Then we agree."])
     }
 
-    @Test("a leaked copy with one word heard wrong still goes, case, punctuation and apostrophes aside; a one-word copy heard wrong stays")
-    func aMisheardCopyStillGoes() {
-        let alice = levels([(3, -20), (0.5, -60), (1.5, -35), (0.5, -60), (0.5, -20)])
-        let bob = levels([(3, -35), (0.5, -60), (1.5, -20), (0.5, -60), (0.5, -35)])
+    @Test("a leaked copy goes only when it says every word of its line, case, punctuation and apostrophes aside; one with a word heard wrong stays beside it")
+    func aCopyGoesOnlyWhenEveryWordRepeats() {
+        let alice = levels([(3, -20), (0.5, -60), (1.5, -35), (0.5, -60), (0.5, -20), (0.5, -60), (3, -20)])
+        let bob = levels([(3, -35), (0.5, -60), (1.5, -20), (0.5, -60), (0.5, -35), (0.5, -60), (3, -35)])
         let merged = ConversationMerge.merge([
-            part("Alice", [line(0, 0, 3, "It's ready, we ship on Friday."), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Right.")]),
-            part("Bob", [line(0, 0, 3, "its ready. We chip on friday"), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Bright.")]),
+            part("Alice", [
+                line(0, 0, 3, "It's ready, we ship on Friday."), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Right."),
+                line(3, 6.5, 9.5, "We ship it on Friday then."),
+            ]),
+            part("Bob", [
+                line(0, 0, 3, "its ready. We ship on friday"), line(1, 3.5, 5, "Sounds good to me."), line(2, 5.5, 6, "Bright."),
+                line(3, 6.5, 9.5, "We chip it on Friday then."),
+            ]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(said(merged) == ["Alice: It's ready, we ship on Friday.", "Bob: Sounds good to me.", "Alice: Right.", "Bob: Bright."])
+        #expect(said(merged) == [
+            "Alice: It's ready, we ship on Friday.", "Bob: Sounds good to me.", "Alice: Right.", "Bob: Bright.",
+            "Alice: We ship it on Friday then.", "Bob: We chip it on Friday then.",
+        ])
+    }
+
+    @Test("a real line that says some of the covering line's words stays: Alice's soft no under Bob's turn, and her short line inside it")
+    func aLineThatEchoesTheOtherStays() {
+        let aside = ConversationMerge.merge([
+            part("Alice", [line(0, 0, 2, "Alice talks."), line(1, 2, 4, "Alice over Bob."), line(2, 4, 6, "Bob talks."), line(3, 6, 7, "No, I don't think so.")]),
+            part("Bob", [line(0, 0, 2, "Alice talks."), line(1, 2, 4, "Bob over Alice."), line(2, 4, 7, "I think so too, the numbers were good.")]),
+        ], levels: TrackLevels(tracks: [
+            levels([(2, -20), (2, -20), (2, -38), (1, -40)]), levels([(2, -40), (2, -21), (2, -20), (1, -20)]),
+        ]))
+        let inside = ConversationMerge.merge([
+            part("Alice", [line(0, 2, 4, "Not on Friday."), line(1, 6.5, 8, "Then we agree.")]),
+            part("Bob", [line(0, 0, 6, "So we ship it on Friday if the tests pass.")]),
+        ], levels: TrackLevels(tracks: [
+            levels([(2.8, -32), (0.4, -20), (2.8, -32), (0.5, -60), (1.5, -20)]), levels([(6, -20), (0.5, -60), (1.5, -32)]),
+        ]))
+
+        #expect(said(aside).last == "Alice: No, I don't think so.")
+        #expect(said(inside) == ["Bob: So we ship it on Friday if the tests pass.", "Alice: Not on Friday.", "Alice: Then we agree."])
     }
 
     @Test("a host who asks two short questions keeps them, and the thirty lines of the guest's that leaked into the host's microphone go")
@@ -365,7 +393,7 @@ struct ConversationTests {
         #expect(said(merged) == ["Alice: I think we should wait.", "Bob: Then let's wait."])
     }
 
-    @Test("a line led only by a track whose covering line is itself a leaked copy stays: a leaked copy never vouches")
+    @Test("a line led only by a track whose covering line is itself led stays, since a led line never vouches; and a led line holding a word its cover never says stays whole")
     func aLeakedCopyNeverVouches() {
         let alice = levels([(2, -31), (4, -20)])
         let bob = levels([(2, -15), (4, -38)])
@@ -374,8 +402,7 @@ struct ConversationTests {
             part("Bob", [line(0, 0, 6, "Ha, and the second thing is this.")]),
         ], levels: TrackLevels(tracks: [alice, bob]))
 
-        #expect(merged.segments.map(\.text) == ["Mm, right.", "And the second thing is this."])
-        #expect(merged.segments.map(\.speaker) == ["Alice", "Alice"])
+        #expect(said(merged) == ["Alice: Mm, right.", "Bob: Ha, and the second thing is this.", "Alice: And the second thing is this."])
     }
 
     @Test("windows stay on time at 22.05 kHz: fifty seconds make a thousand windows")

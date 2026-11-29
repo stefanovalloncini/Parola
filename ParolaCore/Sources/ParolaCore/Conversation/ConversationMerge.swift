@@ -17,8 +17,6 @@ enum ConversationMerge {
     static let leakCover = 0.5
     /// In dB, how much louder in raw level another track has to be for a window not to count toward this track's speaking level.
     static let drownedMargin: Double = 10
-    /// The share of a led segment's words its covering lines have to say for it to go; a segment of one word needs that word.
-    static let leakWords = 0.6
 
     /// Every track's segments by start time under its speaker; with `levels`, one track per part, leaked voices are left out.
     static func merge(_ parts: [Part], levels: TrackLevels?) -> Transcript {
@@ -75,11 +73,10 @@ enum ConversationMerge {
         return total / (segment.end - segment.start)
     }
 
-    /// Whether `covering` says most of `text`'s words in the same order, with case, punctuation and apostrophes set aside.
+    /// Whether `covering` says every one of `text`'s words in the same order, with case, punctuation and apostrophes set aside.
     static func repeats(_ text: String, in covering: [String]) -> Bool {
         let said = words(text)
-        let found = inOrder(said, words(covering.joined(separator: " ")))
-        return said.count < 2 ? found == said.count : Double(found) >= leakWords * Double(said.count)
+        return inOrder(said, words(covering.joined(separator: " "))) == said.count
     }
 
     static func words(_ text: String) -> [String] {
@@ -156,7 +153,7 @@ struct LeakRule {
         return heard[Int((Double(heard.count - 1) * ConversationMerge.speakingPercentile).rounded())]
     }
 
-    /// Led through most of its sound by a track whose own lines cover it and say most of its words; a led line never vouches.
+    /// Led through most of its sound by a track whose own lines cover it and say all its words; a led line never vouches.
     func isLeak(track: Int, index: Int) -> Bool {
         let segment = parts[track].transcript.segments[index]
         return leaders[track][index].contains { other in
