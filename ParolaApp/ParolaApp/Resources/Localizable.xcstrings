@@ -16047,6 +16047,17 @@
         }
       }
     },
+    "Preparing the speech model…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparazione del modello vocale…"
+          }
+        }
+      }
+    },
     "Preparing the translation…": {
       "extractionState": "manual",
       "localizations": {

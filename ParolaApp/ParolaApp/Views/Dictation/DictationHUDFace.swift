@@ -6,6 +6,7 @@ enum DictationHUDPhase: Equatable {
     case listening
     case transcribing
     case downloading(Double)
+    case preparing
     case failed(String)
     case copied(String)
     /// News that needs no action, like a model that finished downloading.
@@ -238,7 +239,7 @@ struct DictationHUDFace: View {
                 RecDot(side: 6)
                 meterView
             }
-        case .transcribing:
+        case .transcribing, .preparing:
             DSSpinner(size: .small)
         case .downloading(let fraction):
             DSSpinner(fraction: fraction, size: .small)
@@ -278,6 +279,7 @@ struct DictationHUDFace: View {
         case .listening: String(localized: "Listening")
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
+        case .preparing: String(localized: "Preparing the speech model…")
         case .failed(let message), .copied(let message), .notice(let message): message.isEmpty ? String(localized: "Failed") : message
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
@@ -320,7 +322,7 @@ struct DictationHUDFace: View {
             if let onDismiss { circle("xmark", size: 11, weight: .semibold, label: "Dismiss", id: "HUD.Button.Dismiss", action: onDismiss) }
         case .downloading:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
-        case .ready, .inserted, .nothingHeard:
+        case .ready, .inserted, .nothingHeard, .preparing:
             EmptyView()
         }
     }
@@ -357,7 +359,7 @@ struct DictationHUDFace: View {
     private func dotFace(stops: Bool) -> some View {
         ZStack {
             switch phase {
-            case .transcribing:
+            case .transcribing, .preparing:
                 DSSpinner(size: .mini)
             case .downloading(let fraction):
                 DSSpinner(fraction: fraction, size: .mini)

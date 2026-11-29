@@ -342,6 +342,7 @@ extension AppModel {
             },
             willListen: { [weak self] in
                 guard await self?.refusesDictationForQuit() != true else { return }
+                await self?.dictationPressNeedsModel()
                 await self?.readAloud.yield(to: .dictation)
             }
         )
@@ -361,6 +362,12 @@ extension AppModel {
             return
         }
         modelResidency.requestWarm(name, start: activeSideEffects.contains(.dictationHotkey))
+    }
+
+    /// A press whose model is still being warmed waits for that load, so the capsule says so meanwhile.
+    func dictationPressNeedsModel() {
+        guard let name = modelResidency.warmingModel, name == dictationPrewarmCandidate() else { return }
+        dictationController.noteWaitingForWarm()
     }
 
     func dictationPrewarmCandidate() -> String? {

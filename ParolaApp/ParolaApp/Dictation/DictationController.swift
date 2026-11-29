@@ -43,6 +43,11 @@ final class DictationController {
         }
     }
 
+    /// A press waiting for a warm that is still loading the model, which can take seconds after a macOS update.
+    private(set) var preparingModel = false {
+        didSet { if oldValue != preparingModel { placeHUD(animate: true) } }
+    }
+
     private static let recentDictationCharLimit = 600
 
     private static func capped(_ text: String) -> String {
@@ -252,6 +257,7 @@ final class DictationController {
             state = .idle
             appModel?.dictationState = .idle
             modelDownloadProgress = nil
+            preparingModel = false
             hideHUD()
             return
         }
@@ -261,6 +267,7 @@ final class DictationController {
         stopPartialStream()
         stopWatchingEscape()
         modelDownloadProgress = nil
+        preparingModel = false
         hideHUD()
         state = .idle
         appModel?.dictationState = .idle
@@ -298,6 +305,7 @@ final class DictationController {
             state = .idle
             appModel?.dictationState = .idle
             modelDownloadProgress = nil
+            preparingModel = false
             hideHUD()
             return
         }
@@ -306,6 +314,7 @@ final class DictationController {
         stopPartialStream()
         stopWatchingEscape()
         modelDownloadProgress = nil
+        preparingModel = false
         hideHUD()
         state = .idle
         appModel?.dictationState = .idle
@@ -501,6 +510,14 @@ final class DictationController {
         watchEscape()
     }
 
+    /// The press started while a warm is still loading its model: the HUD says so until the press is listening.
+    func noteWaitingForWarm() {
+        guard isRunning, case .idle = state, modelDownloadProgress == nil else { return }
+        dismissBeat()
+        preparingModel = true
+        showHUD()
+    }
+
     func handleStateChange(_ state: DictationCoordinator.State, generation: Int) {
         guard generation == coordinatorGeneration else { return }
         let state = Self.worded(state)
@@ -513,6 +530,7 @@ final class DictationController {
         self.state = state
         appModel?.dictationState = state
         modelDownloadProgress = nil
+        preparingModel = false
         switch state {
         case .idle:
             stopWatchingEscape()
@@ -755,7 +773,7 @@ final class DictationController {
 
     private func hudContext() -> DictationHUDPlacement.Context {
         let listeningCompact: Bool
-        if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil }
+        if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil || preparingModel }
         let failedMessageVisible: Bool
         if case .failed = state { failedMessageVisible = true } else { failedMessageVisible = false }
         let screen = NSScreen.main
@@ -768,7 +786,7 @@ final class DictationController {
             anchor: currentAnchor,
             screenFrame: frame,
             screenVisibleFrame: screen?.visibleFrame ?? .zero,
-            downloading: modelDownloadProgress != nil,
+            downloading: modelDownloadProgress != nil || preparingModel,
             notch: screen.flatMap {
                 DictationHUDPlacement.notch(
                     safeAreaTop: $0.safeAreaInsets.top,

@@ -41,6 +41,7 @@ struct DictationView: View {
 
     private var phase: DictationHUDPhase {
         if let progress = controller.modelDownloadProgress { return .downloading(progress) }
+        if controller.preparingModel { return .preparing }
         switch state {
         case .idle:
             switch controller.beat {

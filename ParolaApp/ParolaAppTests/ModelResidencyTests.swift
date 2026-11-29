@@ -102,6 +102,20 @@ private actor ListeningRecorder: DictationRecorder {
     }
 }
 
+/// Its start waits for the model load, as a streaming take's does, and what it heard meanwhile is transcribed at the stop.
+private actor LoadBoundRecorder: DictationRecorder {
+    let load: Gate
+    private(set) var started = false
+    private(set) var discards = 0
+    init(load: Gate) { self.load = load }
+    func start() async throws {
+        started = true
+        await load.wait()
+    }
+    func stopAndTranscribe() async throws -> String { "said while it loaded" }
+    func stopAndDiscard() async { discards += 1 }
+}
+
 private actor SlowFinalRecorder: DictationRecorder {
     func stopCapture() async throws -> DictationTake {
         DictationTake(finalize: { try await self.stopAndTranscribe() })
@@ -223,6 +237,66 @@ struct ModelResidencyTests {
 
         #expect(rig.log.events.contains("warm openai_whisper-base"))
         #expect(!residency.isWarming)
+    }
+
+    // MARK: - Waiting for the warm
+
+    /// Dictation on with its streaming model installed, and a warm of that model still loading until `load` opens.
+    private func armDuringTheWarm(
+        _ mode: DictationMode = .pushToTalk,
+        load: Gate,
+        recorder: LoadBoundRecorder,
+        pasted: CapturedInsertionStore = CapturedInsertionStore()
+    ) async -> Rig {
+        let rig = makeRig(warmGate: load)
+        let model = rig.model
+        let controller = model.dictationController
+        model.modelResidency.isInstalled = { _ in true }
+        model.selectedModel = Self.turbo
+        model.useStreaming = true
+        model.dictationModeRaw = mode.rawValue
+        controller.recorderFactory = { _ in recorder }
+        controller.inserterFactory = { CapturingTextInserter(store: pasted) }
+        model.dictationEnabled = true
+        await controller.monitorWork?.value
+        model.modelResidency.requestWarm(Self.turbo, start: true)
+        return rig
+    }
+
+    @Test("a press while its model is still warming says so on the capsule until the take is listening")
+    func pressDuringTheWarmSaysTheModelIsBeingPrepared() async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let model = await armDuringTheWarm(load: load, recorder: recorder).model
+        let controller = model.dictationController
+        #expect(!controller.preparingModel)
+
+        controller.simulatePress()
+        await waitUntil { controller.preparingModel }
+        #expect(controller.hudIsUp)
+        #expect(model.dictationState == .idle)
+
+        await load.release()
+        await waitUntil { model.dictationState == .listening }
+        #expect(!controller.preparingModel)
+        model.abortDictation()
+    }
+
+    @Test("a press once the warm has finished says nothing about preparing the model")
+    func pressAfterTheWarmSaysNothing() async {
+        let load = Gate()
+        let recorder = LoadBoundRecorder(load: load)
+        let model = await armDuringTheWarm(load: load, recorder: recorder).model
+        let controller = model.dictationController
+        await load.release()
+        await model.modelResidency.awaitWarm()
+        #expect(model.modelResidency.warmingModel == nil)
+
+        controller.simulatePress()
+        await waitUntil { await recorder.started }
+        #expect(!controller.preparingModel, "the press asks about the model before its recorder starts")
+        await waitUntil { model.dictationState == .listening }
+        model.abortDictation()
     }
 
     // MARK: - Picker
