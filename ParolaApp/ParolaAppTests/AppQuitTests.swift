@@ -29,6 +29,11 @@ private final class NestedWaitProbe {
 }
 
 @MainActor
+private final class TurnProbe {
+    var insideTask: Bool?
+}
+
+@MainActor
 private final class FireCount {
     var count = 0
 }
@@ -48,6 +53,18 @@ struct AppQuitTests {
         let ran = await waitUntil { probe.drainedTheMainQueue != nil }
         #expect(ran)
         #expect(probe.drainedTheMainQueue == true)
+    }
+
+    @Test("work put on a later run-loop turn runs outside any Swift task, so a modal it starts isn't nested in one")
+    func runLoopTurnRunsOutsideATask() async {
+        let probe = TurnProbe()
+
+        MainRunLoopTurn.perform { probe.insideTask = withUnsafeCurrentTask { $0 != nil } }
+
+        #expect(probe.insideTask == nil, "asked for from a main-actor job, the work waits for the run loop")
+        let ran = await waitUntil { probe.insideTask != nil }
+        #expect(ran)
+        #expect(probe.insideTask == false)
     }
 
     @Test("a quit's backstop is a main run-loop timer in the modal-panel mode AppKit waits in, set for its delay, and fires once")

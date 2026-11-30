@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if model?.activeSideEffects.contains(.sparkle) == true {
             SparkleUpdater.shared.start()
         }
-        if let model { Task { @MainActor in MoveToApplications.offerIfWanted(model: model) } }
+        if let model { MainRunLoopTurn.perform { MoveToApplications.offerIfWanted(model: model) } }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

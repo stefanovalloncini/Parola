@@ -70,7 +70,7 @@ enum MoveToApplications {
             let alert = NSAlert()
             alert.messageText = String(localized: "Parola couldn't move itself to Applications")
             alert.informativeText = error.localizedDescription + " " + String(localized: "Parola keeps running from where it is.")
-            _ = alert.runModal()
+            MainRunLoopTurn.perform { _ = alert.runModal() }
         }
     }
 
