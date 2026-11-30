@@ -29,58 +29,97 @@ enum CaptionCues {
         let translated = translation.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         let source = translated ?? segment.text
         let words = source.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return [] }
-        let groups = groups(of: words, limit: 2 * lineLength)
-        let wordTimes = translated == nil ? spokenStarts(segment, wordCount: words.count) : nil
+        let tokens = tokens(of: words)
+        guard !tokens.isEmpty else { return [] }
+        let groups = groups(of: tokens, limit: 2 * lineLength)
+        let wordTimes = translated == nil && tokens.count == words.count ? spokenStarts(segment, wordCount: words.count) : nil
         let span = max(0, segment.end - segment.start)
-        let total = Double(words.joined(separator: " ").count)
+        let total = Double(width(joined(tokens)))
         var cues: [CaptionCue] = []
-        var wordsBefore = 0
-        var charactersBefore = 0
+        var tokensBefore = 0
+        var widthBefore = 0
         for group in groups {
-            let start = wordTimes?[wordsBefore] ?? segment.start + span * Double(charactersBefore) / max(1, total)
+            let start = wordTimes?[tokensBefore] ?? segment.start + span * Double(widthBefore) / max(1, total)
             cues.append(CaptionCue(segmentID: segment.id, start: start, end: segment.end, text: twoLines(group)))
-            wordsBefore += group.count
-            charactersBefore += group.joined(separator: " ").count + 1
+            tokensBefore += group.count
+            widthBefore += width(joined(group)) + 1
         }
         for i in cues.indices.dropLast() { cues[i].end = cues[i + 1].start }
         return cues
     }
 
-    /// Words in runs of about equal length, none longer than `limit` characters unless a single word is.
-    static func groups(of words: [String], limit: Int) -> [[String]] {
-        let total = words.joined(separator: " ").count
+    /// A piece of a caption; a glued one follows the piece before it with no space, as the characters of a line written without spaces do.
+    struct Token: Equatable {
+        var text: String
+        var glued = false
+    }
+
+    /// Words as tokens; a word too long for a line, as a Japanese or Chinese line is, splits into its characters.
+    static func tokens(of words: [String]) -> [Token] {
+        words.flatMap { word -> [Token] in
+            guard width(word) > lineLength else { return [Token(text: word)] }
+            return word.enumerated().map { Token(text: String($1), glued: $0 > 0) }
+        }
+    }
+
+    static func joined<C: Collection>(_ tokens: C) -> String where C.Element == Token {
+        var out = ""
+        for token in tokens {
+            if !out.isEmpty, !token.glued { out += " " }
+            out += token.text
+        }
+        return out
+    }
+
+    /// Columns the text takes on screen: two for a wide East Asian character, one for anything else.
+    static func width(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { sum, scalar in
+            switch scalar.value {
+            case 0x1100...0x115F, 0x2E80...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE30...0xFE4F, 0xFF00...0xFF60, 0xFFE0...0xFFE6, 0x20000...0x3FFFD:
+                sum + 2
+            default:
+                sum + 1
+            }
+        }
+    }
+
+    /// Tokens in runs of about equal width, none wider than `limit` unless a single token is.
+    static func groups(of tokens: [Token], limit: Int) -> [[Token]] {
+        let total = width(joined(tokens))
         let count = max(1, Int((Double(total) / Double(limit)).rounded(.up)))
         let target = Double(total) / Double(count)
-        var groups: [[String]] = [[]]
+        var groups: [[Token]] = [[]]
         var length = 0
-        for word in words {
-            let grown = length == 0 ? word.count : length + 1 + word.count
+        for token in tokens {
+            let added = width(token.text)
+            let grown = length == 0 ? added : length + (token.glued ? 0 : 1) + added
             if length > 0, grown > limit || (Double(length) >= target && groups.count < count) {
-                groups.append([word])
-                length = word.count
+                groups.append([Token(text: token.text)])
+                length = added
             } else {
-                groups[groups.count - 1].append(word)
+                groups[groups.count - 1].append(token)
                 length = grown
             }
         }
         return groups
     }
 
-    /// One line when the words fit, else two of about equal length.
-    static func twoLines(_ words: [String]) -> String {
-        let joined = words.joined(separator: " ")
-        guard joined.count > lineLength, words.count > 1 else { return joined }
+    /// One line when the tokens fit, else two of about equal width.
+    static func twoLines(_ tokens: [Token]) -> String {
+        let whole = joined(tokens)
+        guard width(whole) > lineLength, tokens.count > 1 else { return whole }
         var best = 1
-        var bestLongest = Int.max
-        for cut in 1..<words.count {
-            let longest = max(words[..<cut].joined(separator: " ").count, words[cut...].joined(separator: " ").count)
-            if longest < bestLongest {
+        var bestWidest = Int.max
+        for cut in 1..<tokens.count {
+            let widest = max(width(joined(tokens[..<cut])), width(joined(tokens[cut...])))
+            if widest < bestWidest {
                 best = cut
-                bestLongest = longest
+                bestWidest = widest
             }
         }
-        return words[..<best].joined(separator: " ") + "\n" + words[best...].joined(separator: " ")
+        var rest = Array(tokens[best...])
+        rest[0].glued = false
+        return joined(tokens[..<best]) + "\n" + joined(rest)
     }
 
     private static func spokenStarts(_ segment: TranscriptSegment, wordCount: Int) -> [Double]? {

@@ -32549,6 +32549,17 @@
           }
         }
       }
+    },
+    "Show or Hide Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra o nascondi sottotitoli"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

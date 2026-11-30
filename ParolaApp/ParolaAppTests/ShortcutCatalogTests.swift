@@ -44,7 +44,8 @@ struct ShortcutCatalogTests {
         let it = try #require(Bundle(path: path))
         let sections = ShortcutCatalog.sections(features: .all, bundle: it)
         #expect(sections.map(\.title) == [
-            "Acquisizione", "Registrazione", "Trascrizione", "Trova", "Copia ed esporta", "Riproduzione", "Navigazione", "Vai",
+            "Acquisizione", "Registrazione", "Trascrizione", "Trova", "Copia ed esporta", "Riproduzione", "Video a tutto schermo",
+            "Navigazione", "Vai",
             "Libreria", "Aiuto",
         ])
         let italian = sections.flatMap(\.entries).map(\.label)

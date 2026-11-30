@@ -64,7 +64,7 @@ struct VideoPanel: View {
                     GeometryReader { geo in
                         VideoCaptionLayer(
                             playback: model.playback,
-                            translation: { [weak model] in model?.transcript?.translation?.segments },
+                            translation: { model.transcript?.translation?.segments },
                             fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: geo.size.width)
                         )
                         .frame(maxWidth: geo.size.width * 0.9)

@@ -130,7 +130,8 @@ final class PlaybackKeyMonitor {
 
     /// The event to pass on, or nil when it was used here or handed straight to its window past the menu.
     static func route(_ event: NSEvent, window: NSWindow?, model: AppModel) -> NSEvent? {
-        if window is FullscreenVideoWindow {
+        // A reading in progress keeps Space in full screen too, through the same handler as everywhere else.
+        if window is FullscreenVideoWindow, !(model.readAloud.readingOwnsKeys && event.keyCode == 49) {
             return FullscreenVideoKeys.handle(event, model: model) ? nil : event
         }
         let used = handle(

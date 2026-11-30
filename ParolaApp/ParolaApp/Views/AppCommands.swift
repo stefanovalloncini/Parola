@@ -291,9 +291,9 @@ struct ViewCommands: View {
             .keyboardShortcut("v", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled || !model.hasVideo)
             .axLeaf("Menu.View.HideVideo")
-        // The key goes with the item only while it can run, so ⌃⌘F still reaches the window's own full screen without a video.
+        // The key goes with the item only while it can run, so ⌃⌘F still reaches the window's own Enter and Exit Full Screen otherwise.
         Button("Enter Full Screen Video") { model.enterFullscreenVideo() }
-            .keyboardShortcut(fullscreenVideoEnabled ? KeyboardShortcut("f", modifiers: [.command, .control]) : nil)
+            .keyboardShortcut(fullscreenVideoEnabled && model.fullscreenVideoOwnsKey ? KeyboardShortcut("f", modifiers: [.command, .control]) : nil)
             .disabled(!fullscreenVideoEnabled)
             .axLeaf("Menu.View.FullScreenVideo")
         Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)

@@ -75,6 +75,11 @@ final class FullscreenVideo {
         if shown == .fullScreen { window.toggleFullScreen(nil) }
     }
 
+    func bringForward() {
+        guard let window, !Self.staysClear else { return }
+        window.makeKeyAndOrderFront(nil)
+    }
+
     /// Back to the main window where it was; the player keeps its place and whether it was playing.
     func exit() {
         guard let window else { return }
@@ -133,23 +138,29 @@ final class FullscreenChrome {
     @ObservationIgnored var isPlaying: @MainActor () -> Bool = { false }
     @ObservationIgnored private var lastActivity = ContinuousClock.now
     @ObservationIgnored private var hideTask: Task<Void, Never>?
+    @ObservationIgnored private var hideGeneration = 0
 
     func noteActivity() {
         lastActivity = .now
         if !controlsShown { controlsShown = true }
         guard hideTask == nil else { return }
-        hideTask = Task { [weak self] in await self?.hideWhenIdle() }
+        hideGeneration &+= 1
+        let generation = hideGeneration
+        hideTask = Task { [weak self] in await self?.hideWhenIdle(generation) }
     }
+
+    var hasHideTimer: Bool { hideTask != nil }
 
     func reset() {
         hideTask?.cancel()
         hideTask = nil
+        hideGeneration &+= 1
         controlsShown = true
     }
 
     /// Sleeps until the last activity is `hideDelay` old, then hides unless paused or the pointer rests on the controls.
-    private func hideWhenIdle() async {
-        defer { hideTask = nil }
+    private func hideWhenIdle(_ generation: Int) async {
+        defer { if hideGeneration == generation { hideTask = nil } }
         while !Task.isCancelled {
             let due = lastActivity + hideDelay
             if ContinuousClock.now < due {

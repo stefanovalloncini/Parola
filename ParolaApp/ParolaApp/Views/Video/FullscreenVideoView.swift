@@ -24,7 +24,7 @@ struct FullscreenVideoView: View {
                 if captionsShown {
                     VideoCaptionLayer(
                         playback: playback,
-                        translation: { [weak model] in model?.transcript?.translation?.segments },
+                        translation: { model.transcript?.translation?.segments },
                         fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: geo.size.width)
                     )
                     .frame(maxWidth: geo.size.width * 0.86)
@@ -43,7 +43,7 @@ struct FullscreenVideoView: View {
         .onContinuousHover { _ in video.chrome.noteActivity() }
         .environment(\.colorScheme, .dark)
         .onAppear {
-            video.chrome.isPlaying = { [weak playback] in playback?.isPlaying ?? false }
+            video.chrome.isPlaying = { playback.isPlaying }
             video.chrome.noteActivity()
         }
         .onChange(of: playback.isPlaying) { _, _ in video.chrome.noteActivity() }

@@ -111,6 +111,14 @@ struct ShortcutCatalog {
                 Entry(label: text("Full Screen Video"),          keys: "⌘ ⌃ F"),
                 Entry(label: text("Read Aloud"),                 keys: "⌘ ⌥ R"),
             ]),
+            Section(title: text("Full Screen Video"), entries: [
+                Entry(label: text("Play / Pause"),               keys: space),
+                Entry(label: text("Skip Back 5 Seconds"),        keys: "←"),
+                Entry(label: text("Skip Forward 5 Seconds"),     keys: "→"),
+                Entry(label: text("Show or Hide Captions"),      keys: "C"),
+                Entry(label: text("Add Flag"),                   keys: "M"),
+                Entry(label: text("Exit Full Screen"),           keys: "Esc"),
+            ]),
             Section(title: text("Navigation"), entries: [
                 Entry(label: text("Back to the List"),           keys: "⌘ ["),
                 Entry(label: text("Open Settings"),              keys: "⌘ ,"),

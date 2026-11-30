@@ -117,6 +117,34 @@ struct FullscreenVideoTests {
         #expect(key(12, [.command], "q") == nil)
     }
 
+    @Test("a line written without spaces is cut by its characters, each caption two lines at most")
+    func linesWithoutSpaces() {
+        let text = String(repeating: "今日は新しい製品について話します。", count: 6)
+        let cues = CaptionCues.cues(for: TranscriptSegment(id: 3, start: 0, end: 30, text: text))
+        #expect(cues.count > 1)
+        for cue in cues {
+            let lines = cue.text.split(separator: "\n")
+            #expect(lines.count <= 2)
+            #expect(lines.allSatisfy { CaptionCues.width(String($0)) <= CaptionCues.lineLength })
+            #expect(!cue.text.contains(" "))
+        }
+        #expect(cues.map { $0.text.replacingOccurrences(of: "\n", with: "") }.joined() == text)
+    }
+
+    @Test("one hide timer at a time: a timer cancelled by a reset never clears the next one")
+    func oneHideTimer() async {
+        let chrome = FullscreenChrome()
+        chrome.hideDelay = .milliseconds(50)
+        chrome.isPlaying = { false }
+        chrome.noteActivity()
+        chrome.reset()
+        chrome.noteActivity()
+        for _ in 0..<5 { await Task.yield() }
+        #expect(chrome.hasHideTimer)
+        _ = await waitUntil(timeoutMs: 2000) { !chrome.hasHideTimer }
+        #expect(chrome.controlsShown, "paused, the controls stay")
+    }
+
     private func videoModel(_ label: String) -> AppModel {
         let model = EntryWindowTestSupport.makeModel(label)
         model.transcript = Transcript(segments: Self.lines, language: "en", modelName: "stub")
@@ -126,13 +154,19 @@ struct FullscreenVideoTests {
     }
 
     @Test("entering opens the video's own window; Esc leaves it, and the player keeps its place and its pause")
-    func entryAndExit() throws {
+    func entryAndExit() async throws {
         let model = videoModel("fullscreen-enter")
         model.playback.currentTime = 3.5
         #expect(model.canEnterFullscreenVideo)
+        let watchers = model.playback.clockWatcherCount
 
         model.enterFullscreenVideo()
         let window = try #require(model.fullscreenVideo.window)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let watching = await waitUntil(timeoutMs: 3000) { model.playback.clockWatcherCount > watchers }
+        #expect(watching, "the full-screen caption follows the clock")
+        model.enterFullscreenVideo()
+        #expect(model.fullscreenVideo.window === window)
         #expect(model.fullscreenVideo.isShown)
         #expect(!model.canEnterFullscreenVideo)
         #expect(model.fullscreenVideo.chrome.controlsShown)
@@ -148,6 +182,8 @@ struct FullscreenVideoTests {
         #expect(model.playback.currentTime == 3.5)
         #expect(!model.playback.isPlaying)
         #expect(model.canEnterFullscreenVideo)
+        let unwatched = await waitUntil(timeoutMs: 3000) { model.playback.clockWatcherCount == watchers }
+        #expect(unwatched, "a closed full screen leaves no caption on the clock")
     }
 
     @Test("no video, no full screen: audio alone or no player leaves the command off")
@@ -173,7 +209,7 @@ struct FullscreenVideoTests {
         #expect(left)
     }
 
-    @Test("View ▸ Enter Full Screen Video holds ⌃⌘F only while a video can go full screen")
+    @Test("View ▸ Enter Full Screen Video holds ⌃⌘F only while a video can go full screen and the main window is not full screen itself")
     func viewMenu() throws {
         let model = videoModel("fullscreen-menu")
         func item() -> NSMenuItem? {
@@ -188,6 +224,13 @@ struct FullscreenVideoTests {
         #expect(on.keyEquivalent == "f")
         #expect(on.keyEquivalentModifierMask == [.command, .control])
 
+        let fullScreenMain = FullScreenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        model.mainWindow = fullScreenMain
+        let kept = try #require(item())
+        #expect(kept.isEnabled)
+        #expect(kept.keyEquivalent.isEmpty, "a main window in full screen keeps ⌃⌘F for its own Exit Full Screen")
+        model.mainWindow = nil
+
         model.hasVideo = false
         let off = try #require(item())
         #expect(!off.isEnabled)
@@ -195,6 +238,7 @@ struct FullscreenVideoTests {
     }
 }
 
+// @unchecked: the count sits behind its own lock.
 private final class ChangeCount: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -204,3 +248,9 @@ private final class ChangeCount: @unchecked Sendable {
     func bump() { lock.withLock { count += 1 } }
 }
 
+private final class FullScreenWindow: NSWindow {
+    override var styleMask: NSWindow.StyleMask {
+        get { super.styleMask.union(.fullScreen) }
+        set { super.styleMask = newValue }
+    }
+}
