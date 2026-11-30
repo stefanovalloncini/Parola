@@ -44,6 +44,7 @@ const english: IncludedGroup[] = [
       "Thirteen formats with a live preview",
       "Captions burned into a copy of the video",
       "Notes written straight into an Obsidian folder",
+      "Exports and YouTube chapters use your own chapters",
     ],
   },
   {
@@ -71,6 +72,8 @@ const english: IncludedGroup[] = [
       "Search across every transcript",
       "Edit any line, and fix a name everywhere with find and replace",
       "Favorite lines, pins and labels",
+      "Flag a moment with M, start a chapter on any line, and jump between them from a list",
+      "Full-screen video with the current line as a caption, and its translation when one is shown",
       "Recently Deleted keeps transcripts for 30 days",
     ],
   },
@@ -125,6 +128,7 @@ const italian: IncludedGroup[] = [
       "Tredici formati con anteprima",
       "Sottotitoli impressi in una copia del video",
       "Note scritte direttamente in una cartella di Obsidian",
+      "Esportazioni e capitoli YouTube usano i tuoi capitoli",
     ],
   },
   {
@@ -152,6 +156,8 @@ const italian: IncludedGroup[] = [
       "Ricerca in tutte le trascrizioni",
       "Modifica qualsiasi riga e correggi un nome ovunque con Trova e sostituisci",
       "Righe preferite, trascrizioni fissate in alto ed etichette",
+      "Segna un momento con una bandiera (M), inizia un capitolo da qualsiasi riga e salta dall’uno all’altro da un elenco",
+      "Video a tutto schermo con la riga corrente come sottotitolo, tradotta quando è visibile la traduzione",
       "Eliminati di recente conserva le trascrizioni per 30 giorni",
     ],
   },
