@@ -63,6 +63,31 @@ struct ExportSheetLayoutTests {
         #expect(!sheet.contains(".frame(width: 180"))
     }
 
+    @Test("a picker row's label stays on one line in English and Italian, for every format")
+    func pickerLabelsNeverWrap() throws {
+        let rows: [(ExportFormat, [String: String])] = [
+            (.html, ["Theme": "Tema", "Grouping": "Raggruppamento"]),
+            (.srt, ["Caption length": "Lunghezza dei sottotitoli", "Grouping": "Raggruppamento"]),
+            (.txt, ["Grouping": "Raggruppamento"]),
+        ]
+        for (format, titles) in rows {
+            for italian in [false, true] {
+                let model = makeModel()
+                model.setExportSpec(ExportSpec(style: .transcript, format: format))
+                let view = ExportSheet().environment(model).environment(\.locale, Locale(identifier: italian ? "it" : "en"))
+                let hosted = HostedWindow(view, width: 760, height: 620)
+                defer { hosted.close() }
+                let elements = HostedAccessibility.elements(in: hosted.host)
+                for (english, translated) in titles {
+                    let title = italian ? translated : english
+                    let found = elements.first { $0.words.contains(title) }
+                    let label = try #require(found, "no \(title) for \(format.rawValue)")
+                    #expect(label.frame.height < 20, "\(title) wraps to \(label.frame.height) pt for \(format.rawValue)")
+                }
+            }
+        }
+    }
+
     @Test("Style and Format keep their chips, and VoiceOver hears which one is chosen")
     func chosenPillsReadAsSelected() throws {
         let model = makeModel()

@@ -278,7 +278,6 @@ struct ExportSheet: View {
             control()
                 .labelsHidden()
                 .pickerStyle(.menu)
-                .fixedSize()
                 .axLeaf("Export.Picker.\(leaf)")
         }
     }
@@ -293,6 +292,9 @@ struct ExportSheet: View {
                 Text(title)
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Color.primaryText)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
                 Spacer(minLength: DS.Spacing.small)
                 control()
             }
