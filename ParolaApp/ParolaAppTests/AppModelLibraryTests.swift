@@ -340,7 +340,7 @@ struct AppModelLibraryTests {
         #expect(model.transcript?.summary == nil)
     }
 
-    @Test("a summary generated after the chapters brings its own, and the reload shows the same list")
+    @Test("a summary generated after the chapters keeps them, and the reload shows the same list")
     func summaryAfterChaptersKeepsOneList() async throws {
         let model = makeModel()
         let seedStore = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
@@ -370,17 +370,18 @@ struct AppModelLibraryTests {
         model.summariseTranscript()
         let summaryLanded = await waitUntil { !model.isSummarising && model.transcript?.summary != nil }
         #expect(summaryLanded)
-        #expect(model.smartChapters == summarized)
+        #expect(model.smartChapters == generated)
         let persistedSummaryChaptersMatch = await waitUntil {
-            (try? await model.library.load(seeded.id).document.transcript.chapters) == summarized
+            let document = try? await model.library.load(seeded.id).document
+            return document?.transcript.chapters == generated && document?.transcript.summary?.chapters == generated
         }
         #expect(persistedSummaryChaptersMatch)
 
         model.clearLoadedEntry()
         model.loadEntry(seeded.id)
-        let smartChaptersWait = await waitUntil { model.smartChapters == summarized }
+        let smartChaptersWait = await waitUntil { model.smartChapters == generated }
         #expect(smartChaptersWait)
-        #expect(model.transcript?.summary?.chapters == summarized)
+        #expect(model.transcript?.summary?.chapters == generated)
     }
 
     @Test("Clear during a regenerate keeps the summary cleared, on screen and on disk")
