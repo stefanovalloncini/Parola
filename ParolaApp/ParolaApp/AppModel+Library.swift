@@ -973,7 +973,7 @@ extension AppModel {
     }
 
     /// Enough to swallow a burst of keystrokes; the index itself answers well inside one.
-    static let searchDebounce = Duration.milliseconds(70)
+    static let searchDebounce = Duration.milliseconds(150)
 
     func search(_ query: String) {
         let isNewQuery = query != searchQuery

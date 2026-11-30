@@ -703,7 +703,7 @@ struct AppModelLibraryTests {
 
     @Test("the search debounce stays short enough to feel immediate")
     func searchDebounceIsShort() {
-        #expect(AppModel.searchDebounce == .milliseconds(70))
+        #expect(AppModel.searchDebounce == .milliseconds(150))
     }
 
     /// The bridge's search waiter counts versions rather than clearing the results first, so a repeat query has to bump it too.
