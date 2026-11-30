@@ -155,6 +155,24 @@ struct SystemAudioSourceTests {
         handler.writer.write(buffer)
         #expect(heard.value == 0, "a buffer that reaches the writer after the start gave up must find it closed")
     }
+
+    @Test("a stream that fails to open closes the writer the start made")
+    func failedOpenClosesTheWriter() async throws {
+        let heard = Awaitable(0)
+        let opened = OSAllocatedUnfairLock<SampleHandler?>(initialState: nil)
+        let source = SystemAudioSource(samples: { samples in heard.update { $0 += samples.count } }, openStream: { handler in
+            opened.withLock { $0 = handler }
+            throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart)
+        })
+        await #expect(throws: ParolaError.self) { try await source.start() }
+
+        let handler = try #require(opened.withLock { $0 })
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160))
+        buffer.frameLength = 160
+        handler.writer.write(buffer)
+        #expect(heard.value == 0, "a buffer that reaches the writer after the open failed must find it closed")
+    }
 }
 
 private struct CountingStream: SystemAudioStream {

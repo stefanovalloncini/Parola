@@ -74,6 +74,7 @@ public actor SystemAudioSource: LiveAudioSource {
         do {
             opened = try await openStream(handler)
         } catch {
+            handler.writer.close()
             removeScratchFile()
             throw error
         }
