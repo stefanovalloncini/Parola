@@ -257,6 +257,14 @@ struct ReadingHighlightTests {
         #expect(ReadingFollowRules.offset(placing: CGRect(x: 0, y: -50, width: 1, height: 1), viewport: CGSize(width: 1, height: 100), visibleTop: 10) == 0)
     }
 
+    @Test("a follow gliding to a place is not asked again for the same place, only for another one")
+    func followInFlight() {
+        #expect(ReadingFollowRules.asksAgain(for: 809.6, inFlight: nil))
+        #expect(!ReadingFollowRules.asksAgain(for: 809.6, inFlight: 809.6))
+        #expect(!ReadingFollowRules.asksAgain(for: 812, inFlight: 809.6))
+        #expect(ReadingFollowRules.asksAgain(for: 900, inFlight: 809.6))
+    }
+
     @Test("the pill shows when this view reads, following is off and the sentence is out of view", arguments: [
         (true, false, CGRect(x: 0, y: 1500, width: 600, height: 40), true),
         (true, false, CGRect(x: 0, y: -500, width: 600, height: 40), true),

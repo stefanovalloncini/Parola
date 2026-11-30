@@ -47,8 +47,12 @@ private struct PlayheadFollowModifier: ViewModifier {
                 switch phase {
                 case .tracking, .interacting, .decelerating:
                     metrics.userScrolling = true
+                    metrics.followInFlight = nil
                     host.playback.suspendFollowing()
-                case .idle, .animating:
+                case .idle:
+                    metrics.userScrolling = false
+                    metrics.followInFlight = nil
+                case .animating:
                     metrics.userScrolling = false
                 @unknown default: break
                 }
@@ -133,7 +137,9 @@ private struct PlayheadFollower: View {
         let offset = ReadingFollowRules.offset(
             placing: rect, viewport: metrics.viewport, visibleTop: metrics.visibleTop, topInset: metrics.topInset
         )
+        guard force || ReadingFollowRules.asksAgain(for: offset, inFlight: metrics.followInFlight) else { return }
         host.readingScrolledByUser()
+        metrics.followInFlight = reduceMotion ? nil : offset
         withAnimation(reduceMotion ? nil : DS.Motion.follow) {
             position.scrollTo(y: offset)
         }

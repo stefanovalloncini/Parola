@@ -23,6 +23,15 @@ enum ReadingFollowRules {
         return max(0, visibleTop + sentence.minY - (topInset + usable * restingPoint))
     }
 
+    /// Closer than this to where a follow is already gliding counts as the same place.
+    static let samePlace: CGFloat = 8
+
+    /// A follow already gliding to the same place is left to land; asking again restarts its glide from wherever it got to.
+    static func asksAgain(for offset: CGFloat, inFlight: CGFloat?) -> Bool {
+        guard let inFlight else { return true }
+        return abs(offset - inFlight) >= samePlace
+    }
+
     static func isVisible(_ sentence: CGRect?, viewport: CGSize, topInset: CGFloat = 0) -> Bool {
         guard let sentence, viewport.height > 0 else { return false }
         return sentence.maxY > topInset && sentence.minY < viewport.height
@@ -68,6 +77,8 @@ final class ReadingFollowMetrics {
     @ObservationIgnored var topInset: CGFloat = 0
     @ObservationIgnored var settle: Settle?
     @ObservationIgnored var userScrolling = false
+    /// Where an animated follow is headed until the scroll view settles.
+    @ObservationIgnored var followInFlight: CGFloat?
     /// Set by the layout when the next target is a move the follow should place, not a click's or a search's.
     @ObservationIgnored var followNext = false
 
