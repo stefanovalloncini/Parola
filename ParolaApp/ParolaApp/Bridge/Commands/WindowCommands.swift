@@ -30,6 +30,17 @@ enum WindowFrameRequest {
 }
 
 extension ParolaAutomationServer {
+    static func fullscreenVideoState(_ model: AppModel) -> AutomationValue {
+        let video = model.fullscreenVideo
+        return .object([
+            "shown": .bool(video.isShown),
+            "fullScreen": .bool(video.window?.styleMask.contains(.fullScreen) ?? false),
+            "windowNumber": video.window.map { .int($0.windowNumber) } ?? .null,
+            "controlsShown": .bool(video.chrome.controlsShown),
+            "captionsShown": .bool(FullscreenVideoKeys.captionsShown),
+        ])
+    }
+
     func windowCommands() -> [AutomationCommand] {
         [
             AutomationCommand(
@@ -85,6 +96,66 @@ extension ParolaAutomationServer {
                         "w": .int(Int(applied.size.width)),
                         "h": .int(Int(applied.size.height)),
                     ])
+                }
+            ),
+
+            AutomationCommand(
+                name: "enterFullscreenVideo",
+                area: .window,
+                summary: "Plays the main window's video full screen, the way View ▸ Enter Full Screen Video does. With x, y, w and h it opens as a plain window at that frame instead, which takes no Space and can sit off the main screen.",
+                kind: .mutating,
+                args: [
+                    .init(name: "x", kind: .double, required: false, summary: "Left edge in screen points"),
+                    .init(name: "y", kind: .double, required: false, summary: "Bottom edge in screen points"),
+                    .init(name: "w", kind: .double, required: false, summary: "Width in points"),
+                    .init(name: "h", kind: .double, required: false, summary: "Height in points"),
+                ],
+                handler: { args, ctx in
+                    guard ctx.model.canEnterFullscreenVideo else {
+                        throw AutomationError.precondition("no video loaded, or it is already full screen")
+                    }
+                    let w = try args.optionalDouble("w")
+                    let h = try args.optionalDouble("h")
+                    if let w, let h {
+                        let frame = try WindowFrameRequest.resolve(
+                            current: .zero, x: try args.optionalDouble("x") ?? 0, y: try args.optionalDouble("y") ?? 0, w: w, h: h
+                        )
+                        ctx.model.enterFullscreenVideo(.window(frame))
+                    } else {
+                        ctx.model.enterFullscreenVideo()
+                    }
+                    return Self.fullscreenVideoState(ctx.model)
+                }
+            ),
+
+            AutomationCommand(
+                name: "setPlayback",
+                area: .window,
+                summary: "Moves and starts or stops the main window's player: seconds seeks first, then playing plays or pauses. Replies {playing, seconds}.",
+                kind: .mutating,
+                args: [
+                    .init(name: "seconds", kind: .double, required: false, summary: "Where to seek to"),
+                    .init(name: "playing", kind: .boolean, required: false, summary: "Play or pause"),
+                ],
+                handler: { args, ctx in
+                    let playback = ctx.model.playback
+                    guard playback.player != nil else { throw AutomationError.precondition("nothing loaded to play") }
+                    if let seconds = try args.optionalDouble("seconds") { playback.seek(to: seconds) }
+                    if let playing = try args.optionalBool("playing") {
+                        if playing { playback.play() } else { playback.pauseIfPlaying() }
+                    }
+                    return .object(["playing": .bool(playback.isPlaying), "seconds": .double(playback.playerTime)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "exitFullscreenVideo",
+                area: .window,
+                summary: "Leaves the full-screen video, the way Esc does.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    ctx.model.exitFullscreenVideo()
+                    return Self.fullscreenVideoState(ctx.model)
                 }
             ),
 

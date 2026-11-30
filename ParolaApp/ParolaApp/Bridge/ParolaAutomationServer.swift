@@ -630,6 +630,7 @@ final class ParolaAutomationServer {
             "exportSpec": model.exportSheetOpen ? Self.encode(model.exportSheetSpec) : .null,
             "translation": Self.translationState(model),
             "translationSideBySide": .bool(model.translationSideBySide),
+            "fullscreenVideo": Self.fullscreenVideoState(model),
             "destinations": Self.destinationsState(model),
             "aiServices": Self.aiServicesState(model),
             "languageModelSelection": Self.encode(model.languageModelSelection),

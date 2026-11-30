@@ -45,7 +45,7 @@ struct TranscriptResizeTests {
         #expect(followed, "the video went from \(videoHeight) to \(video.frame.height) pt as the column lost 120 pt")
     }
 
-    private static func videoView(in view: NSView) -> AVPlayerView? {
-        view as? AVPlayerView ?? view.subviews.lazy.compactMap(videoView(in:)).first
+    private static func videoView(in view: NSView) -> PlayerLayerView? {
+        view as? PlayerLayerView ?? view.subviews.lazy.compactMap(videoView(in:)).first
     }
 }

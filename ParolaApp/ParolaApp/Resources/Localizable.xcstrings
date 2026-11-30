@@ -32450,6 +32450,105 @@
           }
         }
       }
+    },
+    "Enter Full Screen Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video a tutto schermo"
+          }
+        }
+      }
+    },
+    "Full Screen Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video a tutto schermo"
+          }
+        }
+      }
+    },
+    "Full Screen Video (⌃⌘F)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video a tutto schermo (⌃⌘F)"
+          }
+        }
+      }
+    },
+    "Show Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra sottotitoli"
+          }
+        }
+      }
+    },
+    "Hide Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi sottotitoli"
+          }
+        }
+      }
+    },
+    "Show Captions (C)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra sottotitoli (C)"
+          }
+        }
+      }
+    },
+    "Hide Captions (C)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi sottotitoli (C)"
+          }
+        }
+      }
+    },
+    "Exit Full Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esci da tutto schermo"
+          }
+        }
+      }
+    },
+    "Exit Full Screen (Esc)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esci da tutto schermo (Esc)"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

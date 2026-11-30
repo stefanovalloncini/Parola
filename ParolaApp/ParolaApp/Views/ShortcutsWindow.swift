@@ -108,6 +108,7 @@ struct ShortcutCatalog {
                 Entry(label: text("Next Flag"),                  keys: "⌘ ⌥ →"),
                 Entry(label: text("Show Mini Player"),           keys: "⌘ ⌥ M"),
                 Entry(label: text("Show or Hide Video"),         keys: "⌘ ⇧ V"),
+                Entry(label: text("Full Screen Video"),          keys: "⌘ ⌃ F"),
                 Entry(label: text("Read Aloud"),                 keys: "⌘ ⌥ R"),
             ]),
             Section(title: text("Navigation"), entries: [

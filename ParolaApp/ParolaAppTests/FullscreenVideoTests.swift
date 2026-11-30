@@ -1,0 +1,206 @@
+import AppKit
+import AVFoundation
+import Foundation
+import Observation
+import SwiftUI
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+@MainActor
+@Suite("Full-screen video and captions", .serialized)
+struct FullscreenVideoTests {
+    private static let lines = [
+        TranscriptSegment(id: 0, start: 0, end: 2, text: "Hello there"),
+        TranscriptSegment(id: 1, start: 2.5, end: 5, text: "General Kenobi"),
+        TranscriptSegment(id: 2, start: 10, end: 12, text: "Much later"),
+    ]
+
+    @Test("the caption is the line that covers the time, held a moment into a pause, and gone before the first and after a long gap")
+    func timeToLine() {
+        #expect(CaptionCues.cue(at: 1, in: Self.lines)?.text == "Hello there")
+        #expect(CaptionCues.cue(at: 3, in: Self.lines)?.text == "General Kenobi")
+        #expect(CaptionCues.cue(at: 2.2, in: Self.lines)?.text == "Hello there")
+        #expect(CaptionCues.cue(at: 6, in: Self.lines)?.text == "General Kenobi")
+        #expect(CaptionCues.cue(at: 7, in: Self.lines) == nil)
+        #expect(CaptionCues.cue(at: 11, in: Self.lines)?.segmentID == 2)
+        #expect(CaptionCues.cue(at: -1, in: Self.lines) == nil)
+        #expect(CaptionCues.cue(at: 3, in: Self.lines, hint: 0)?.segmentID == 1)
+        #expect(CaptionCues.cue(at: 3, in: Self.lines, hint: 9)?.segmentID == 1)
+        #expect(CaptionCues.cue(at: 3, in: []) == nil)
+    }
+
+    @Test("with a translation shown, the caption is the line's translation; a line without one keeps its own words")
+    func translationChoice() {
+        let translation = [1: "Generale Kenobi", 0: "   "]
+        #expect(CaptionCues.cue(at: 3, in: Self.lines, translation: translation)?.text == "Generale Kenobi")
+        #expect(CaptionCues.cue(at: 1, in: Self.lines, translation: translation)?.text == "Hello there")
+        #expect(CaptionCues.cue(at: 11, in: Self.lines, translation: translation)?.text == "Much later")
+    }
+
+    @Test("a long line is cut into captions of two lines at most, timed through the line in order")
+    func twoLineCap() throws {
+        let text = (1...40).map { "word\($0)" }.joined(separator: " ")
+        let segment = TranscriptSegment(id: 7, start: 100, end: 120, text: text)
+        let cues = CaptionCues.cues(for: segment)
+        #expect(cues.count > 1)
+        for cue in cues {
+            let lines = cue.text.split(separator: "\n")
+            #expect(lines.count <= 2, "\(cue.text)")
+            #expect(cue.text.replacingOccurrences(of: "\n", with: " ").count <= 2 * CaptionCues.lineLength)
+        }
+        #expect(cues.map { $0.text.replacingOccurrences(of: "\n", with: " ") }.joined(separator: " ") == text)
+        #expect(cues.first?.start == 100)
+        #expect(cues.last?.end == 120)
+        #expect(zip(cues, cues.dropFirst()).allSatisfy { $0.end == $1.start && $0.start < $1.start })
+        let middle = try #require(CaptionCues.cue(at: 110, in: [segment]))
+        #expect(cues.contains(middle) && middle != cues.first)
+
+        let short = CaptionCues.cues(for: TranscriptSegment(id: 8, start: 0, end: 1, text: "A short line that fits on one"))
+        #expect(short.map(\.text) == ["A short line that fits on one"])
+    }
+
+    @Test("a cut follows the spoken word when the line has word timings")
+    func cutsAtSpokenWords() {
+        let words = (0..<30).map { WordTiming(id: "9-\($0)", word: "spoken\($0)", start: Double($0), end: Double($0) + 0.9, probability: 1) }
+        let segment = TranscriptSegment(id: 9, start: 0, end: 30, text: words.map(\.word).joined(separator: " "), words: words)
+        let cues = CaptionCues.cues(for: segment)
+        #expect(cues.count > 1)
+        let secondFirstWord = cues[1].text.split(whereSeparator: \.isWhitespace).first.map(String.init)
+        let spoken = words.first { $0.word == secondFirstWord }
+        #expect(cues[1].start == spoken?.start)
+    }
+
+    @Test("the caption feed publishes on a change of caption, not on every tick of the clock")
+    func feedChangesPerLine() {
+        let playback = TranscriptPlayback()
+        playback.segments = Self.lines
+        let feed = CaptionFeed()
+        feed.attach(playback) { nil }
+        defer { feed.detach() }
+        #expect(feed.cue?.segmentID == 0)
+
+        let changes = ChangeCount()
+        withObservationTracking { _ = feed.cue } onChange: { changes.bump() }
+        for t in stride(from: 0.2, through: 1.8, by: 0.2) { playback.currentTime = t }
+        #expect(changes.value == 0)
+        playback.currentTime = 3
+        #expect(changes.value == 1)
+        #expect(feed.cue?.segmentID == 1)
+        #expect(playback.clockWatcherCount == 1)
+        feed.detach()
+        #expect(playback.clockWatcherCount == 0)
+    }
+
+    @Test("full-screen keys: Space, the arrows, Esc and ⌃⌘F, M only where flags can go, C, and the speed keys")
+    func keys() {
+        func key(_ code: UInt16, _ mods: NSEvent.ModifierFlags = [], _ chars: String? = nil, repeats: Bool = false, flag: Bool = true) -> FullscreenVideoKey? {
+            FullscreenVideoKeys.action(keyCode: code, modifiers: mods, characters: chars, isRepeat: repeats, canFlag: flag)
+        }
+        #expect(key(49, [], " ") == .togglePlayPause)
+        #expect(key(49, [], " ", repeats: true) == .swallowRepeat)
+        #expect(key(123) == .skipBack)
+        #expect(key(124) == .skipForward)
+        #expect(key(123, [.command]) == .skipBack)
+        #expect(key(124, [.command, .option]) == .nextFlag)
+        #expect(key(123, [.command, .option]) == .previousFlag)
+        #expect(key(53) == .exit)
+        #expect(key(3, [.command, .control], "f") == .exit)
+        #expect(key(46, [], "m") == .addFlag)
+        #expect(key(46, [], "m", flag: false) == nil)
+        #expect(key(46, [.command], "m") == nil)
+        #expect(key(8, [], "c") == .toggleCaptions)
+        #expect(key(47, [.shift], ">") == .faster)
+        #expect(key(43, [.shift], "<") == .slower)
+        #expect(key(0, [], "a") == nil)
+        #expect(key(12, [.command], "q") == nil)
+    }
+
+    private func videoModel(_ label: String) -> AppModel {
+        let model = EntryWindowTestSupport.makeModel(label)
+        model.transcript = Transcript(segments: Self.lines, language: "en", modelName: "stub")
+        model.player = AVPlayer()
+        model.hasVideo = true
+        return model
+    }
+
+    @Test("entering opens the video's own window; Esc leaves it, and the player keeps its place and its pause")
+    func entryAndExit() throws {
+        let model = videoModel("fullscreen-enter")
+        model.playback.currentTime = 3.5
+        #expect(model.canEnterFullscreenVideo)
+
+        model.enterFullscreenVideo()
+        let window = try #require(model.fullscreenVideo.window)
+        #expect(model.fullscreenVideo.isShown)
+        #expect(!model.canEnterFullscreenVideo)
+        #expect(model.fullscreenVideo.chrome.controlsShown)
+
+        let esc = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        ))
+        #expect(PlaybackKeyMonitor.route(esc, window: window, model: model) == nil)
+        #expect(!model.fullscreenVideo.isShown)
+        #expect(model.fullscreenVideo.window == nil)
+        #expect(!window.isVisible)
+        #expect(model.playback.currentTime == 3.5)
+        #expect(!model.playback.isPlaying)
+        #expect(model.canEnterFullscreenVideo)
+    }
+
+    @Test("no video, no full screen: audio alone or no player leaves the command off")
+    func needsVideo() {
+        let model = videoModel("fullscreen-audio")
+        model.hasVideo = false
+        model.enterFullscreenVideo()
+        #expect(!model.fullscreenVideo.isShown)
+        model.hasVideo = true
+        model.player = nil
+        model.enterFullscreenVideo()
+        #expect(!model.fullscreenVideo.isShown)
+    }
+
+    @Test("losing the video while full screen goes back to the main window")
+    func losingTheVideoExits() async throws {
+        let model = videoModel("fullscreen-lost")
+        model.enterFullscreenVideo()
+        let window = try #require(model.fullscreenVideo.window)
+        window.contentView?.layoutSubtreeIfNeeded()
+        model.hasVideo = false
+        let left = await waitUntil(timeoutMs: 3000) { !model.fullscreenVideo.isShown }
+        #expect(left)
+    }
+
+    @Test("View ▸ Enter Full Screen Video holds ⌃⌘F only while a video can go full screen")
+    func viewMenu() throws {
+        let model = videoModel("fullscreen-menu")
+        func item() -> NSMenuItem? {
+            let menu = NSHostingMenu(rootView: ViewCommands(model: model))
+            menu.update()
+            return menu.items.first { $0.title == "Enter Full Screen Video" }
+        }
+        model.route = .transcript
+        #expect(model.mainTranscriptCommandsEnabled)
+        let on = try #require(item())
+        #expect(on.isEnabled)
+        #expect(on.keyEquivalent == "f")
+        #expect(on.keyEquivalentModifierMask == [.command, .control])
+
+        model.hasVideo = false
+        let off = try #require(item())
+        #expect(!off.isEnabled)
+        #expect(off.keyEquivalent.isEmpty)
+    }
+}
+
+private final class ChangeCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int { lock.withLock { count } }
+
+    func bump() { lock.withLock { count += 1 } }
+}
+

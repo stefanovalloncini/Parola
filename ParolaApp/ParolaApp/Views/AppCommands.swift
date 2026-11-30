@@ -291,6 +291,11 @@ struct ViewCommands: View {
             .keyboardShortcut("v", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled || !model.hasVideo)
             .axLeaf("Menu.View.HideVideo")
+        // The key goes with the item only while it can run, so ⌃⌘F still reaches the window's own full screen without a video.
+        Button("Enter Full Screen Video") { model.enterFullscreenVideo() }
+            .keyboardShortcut(fullscreenVideoEnabled ? KeyboardShortcut("f", modifiers: [.command, .control]) : nil)
+            .disabled(!fullscreenVideoEnabled)
+            .axLeaf("Menu.View.FullScreenVideo")
         Toggle("Subtitle Warnings", isOn: $model.showSubtitleQC)
             .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptDisplayMode != .segments)
             .axLeaf("Menu.View.SubtitleWarnings")
@@ -303,6 +308,10 @@ struct ViewCommands: View {
         .axLeaf("Menu.View.Inspector")
         Toggle("Always on Top", isOn: $model.mainWindowAlwaysOnTop)
         MiniPlayerCommand()
+    }
+
+    private var fullscreenVideoEnabled: Bool {
+        model.mainTranscriptCommandsEnabled && model.canEnterFullscreenVideo
     }
 
     private func layoutBinding(_ layout: TranscriptDisplayMode) -> Binding<Bool> {

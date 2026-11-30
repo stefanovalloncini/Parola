@@ -2,22 +2,46 @@ import SwiftUI
 import AVKit
 import ParolaCore
 
+/// A player's picture and nothing else: no controls of its own, and a double-click handed to `onDoubleClick`.
+final class PlayerLayerView: NSView {
+    let playerLayer = AVPlayerLayer()
+    var onDoubleClick: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        playerLayer.videoGravity = .resizeAspect
+        playerLayer.backgroundColor = NSColor.black.cgColor
+        layer = playerLayer
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, let onDoubleClick {
+            onDoubleClick()
+            return
+        }
+        super.mouseDown(with: event)
+    }
+}
+
 struct PlayerSurface: NSViewRepresentable {
     let player: AVPlayer
+    var onDoubleClick: (() -> Void)?
 
-    func makeNSView(context: Context) -> AVPlayerView {
-        let view = AVPlayerView()
-        view.player = player
-        view.controlsStyle = .none
-        view.showsFullScreenToggleButton = false
-        view.updatesNowPlayingInfoCenter = false
+    func makeNSView(context: Context) -> PlayerLayerView {
+        let view = PlayerLayerView()
+        view.playerLayer.player = player
+        view.onDoubleClick = onDoubleClick
         return view
     }
 
-    func updateNSView(_ nsView: AVPlayerView, context: Context) {
-        if nsView.player !== player {
-            nsView.player = player
+    func updateNSView(_ nsView: PlayerLayerView, context: Context) {
+        if nsView.playerLayer.player !== player {
+            nsView.playerLayer.player = player
         }
+        nsView.onDoubleClick = onDoubleClick
     }
 }
 
@@ -28,30 +52,60 @@ struct VideoPanel: View {
     let columnHeight: ColumnHeight
     let hide: () -> Void
 
+    @Environment(AppModel.self) private var model
+    @AppStorage(VideoCaptionsSetting.key, store: DefaultsStore.current) private var captionsShown = true
     @State private var hovering = false
 
     var body: some View {
-        PlayerSurface(player: player)
+        PlayerSurface(player: player) { model.enterFullscreenVideo() }
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .overlay(alignment: .bottom) {
+                if captionsShown {
+                    GeometryReader { geo in
+                        VideoCaptionLayer(
+                            playback: model.playback,
+                            translation: { [weak model] in model?.transcript?.translation?.segments },
+                            fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: geo.size.width)
+                        )
+                        .frame(maxWidth: geo.size.width * 0.9)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, DS.Spacing.small)
+                    }
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.regular, style: .continuous))
             .overlay(alignment: .topTrailing) {
-                Button(action: hide) {
-                    Image(systemName: "chevron.up.circle.fill")
-                        .font(.system(size: 20))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .black.opacity(0.55))
+                HStack(spacing: DS.Spacing.small) {
+                    overlayButton(captionsShown ? "captions.bubble.fill" : "captions.bubble", label: captionsShown ? "Hide Captions" : "Show Captions") {
+                        captionsShown.toggle()
+                    }
+                    .axLeaf("Video.Button.Captions")
+                    overlayButton("arrow.up.left.and.arrow.down.right.circle.fill", label: "Full Screen Video", help: "Full Screen Video (⌃⌘F)") {
+                        model.enterFullscreenVideo()
+                    }
+                    .axLeaf("Video.Button.FullScreen")
+                    overlayButton("chevron.up.circle.fill", label: "Hide Video", action: hide)
+                        .axLeaf("Video.Button.Hide")
                 }
-                .buttonStyle(.plain)
                 .padding(DS.Spacing.small)
                 .opacity(hovering ? 1 : 0)
-                .help("Hide Video")
-                .accessibilityLabel("Hide Video")
-                .axLeaf("Video.Button.Hide")
             }
             .frame(maxHeight: columnHeight.value * 0.38)
             .onHover { hovering = $0 }
             .padding(.vertical, DS.Spacing.regular)
             .onReadingColumn(hasTranslation: hasTranslation)
+    }
+
+    private func overlayButton(_ symbol: String, label: LocalizedStringKey, help: LocalizedStringKey? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 20))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .black.opacity(0.55))
+        }
+        .buttonStyle(.plain)
+        .help(help ?? label)
+        .accessibilityLabel(label)
     }
 }
 

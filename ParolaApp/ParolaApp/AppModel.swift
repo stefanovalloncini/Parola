@@ -1134,6 +1134,7 @@ final class AppModel {
     var sourceFileURL: URL?
 
     var hasVideo: Bool = false
+    let fullscreenVideo = FullscreenVideo()
     @ObservationIgnored var playerInstallToken: Int = 0
     /// Length of the media the player holds, from the asset or a probe of the file being transcribed.
     @ObservationIgnored var mediaDurationSeconds: Double?

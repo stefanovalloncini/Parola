@@ -204,8 +204,19 @@ struct MediaBar: View {
     }
 
     private var speedMenu: some View {
+        PlaybackSpeedMenu(playback: playback)
+    }
+}
+
+/// The speed and Skip Silences, behind a label that reads the speed.
+struct PlaybackSpeedMenu: View {
+    let playback: TranscriptPlayback
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         let rate = playback.rate
-        return Menu {
+        Menu {
             ForEach(PlaybackSpeed.all, id: \.self) { s in
                 Toggle(isOn: Binding(get: { abs(s - rate) < 0.001 }, set: { _ in playback.setRate(s) })) {
                     Text(verbatim: PlaybackSpeed.label(s))
