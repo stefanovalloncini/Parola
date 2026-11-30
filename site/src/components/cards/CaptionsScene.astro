@@ -1,53 +1,39 @@
 ---
+import { captions } from "../../data/captions";
 import { translator } from "../../i18n";
+import CaptionsVideo from "./CaptionsVideo.astro";
 
 const t = translator(Astro.currentLocale);
-const lines = t({
-  en: [
-    "Morning, everyone. Thanks for coming.",
-    "Today we're looking at the spring pilot.",
-    "Three schools took part this year,",
-    "and two of them want to keep going.",
-    "Let's start with attendance.",
-  ],
-  it: [
-    "Buongiorno a tutti, grazie di esserci.",
-    "Oggi vediamo il progetto di primavera.",
-    "Quest'anno hanno partecipato tre scuole,",
-    "e due vogliono continuare.",
-    "Cominciamo dalle presenze.",
-  ],
-});
-const steps = lines.slice(1).map((_, i) => [i * 1900, `l${i}`]);
+const copy = t(captions);
+const steps = copy.lines.slice(1).map((_, i) => [i * 1900, `l${i}`]);
 ---
 
 <div
   class="captions"
   data-scene-loop={JSON.stringify(steps)}
-  data-duration={String((lines.length - 1) * 1900)}
+  data-duration={String((copy.lines.length - 1) * 1900)}
   data-still="l1"
   data-state="l1"
   aria-hidden="true"
 >
-  <div class="slide">
-    <p class="slide-title">{t({ en: "Spring pilot", it: "Progetto di primavera" })}</p>
-    <span class="chart">
-      <i style="--h: .45"></i>
-      <i style="--h: .7"></i>
-      <i style="--h: .9"></i>
-    </span>
-  </div>
+  <CaptionsVideo title={copy.windowTitle} time={copy.time} />
   <div class="panel">
-    <span class="chip">
-      <svg viewBox="0 0 12 16">
-        <rect x="3" y="0.5" width="6" height="10" rx="3"></rect>
-        <path d="M1 7.5a5 5 0 0 0 10 0M6 12.5V15"></path>
-      </svg>
-      {t({ en: "Mic", it: "Microfono" })}
-    </span>
+    <div class="controls">
+      <span class="pill">
+        <svg viewBox="0 0 16 16">
+          <path d="M2.5 6h2.6l3.4-2.8v9.6L5.1 10H2.5V6Z" fill="currentColor" stroke="none"></path>
+          <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4"></path>
+        </svg>
+        {copy.source}
+      </span>
+      <span class="pill accent">{copy.lang}</span>
+      <span class="spacer"></span>
+      <span class="circle">Aa</span>
+      <span class="circle">×</span>
+    </div>
     <div class="window">
       <div class="lines">
-        {lines.map((line) => (
+        {copy.lines.map((line) => (
           <p>{line}</p>
         ))}
       </div>
@@ -57,87 +43,80 @@ const steps = lines.slice(1).map((_, i) => [i * 1900, `l${i}`]);
 
 <style>
   .captions {
-    --line: calc(30 * var(--u));
+    --line: calc(27 * var(--u));
     position: absolute;
     inset: 0;
-    background: #2f3b34;
-  }
-
-  .slide {
-    position: absolute;
-    inset: calc(26 * var(--u)) calc(26 * var(--u)) calc(90 * var(--u));
-    padding: calc(28 * var(--u));
-    border-radius: calc(10 * var(--u));
-    background: linear-gradient(150deg, #f7f5ef, #e7ece4);
-    filter: blur(calc(1.4 * var(--u)));
-    opacity: 0.92;
-  }
-
-  .slide-title {
-    font-family: var(--font-display);
-    font-size: calc(30 * var(--u));
-    font-weight: 700;
-    color: #2c3530;
-  }
-
-  .chart {
-    position: absolute;
-    left: calc(28 * var(--u));
-    right: calc(160 * var(--u));
-    bottom: calc(26 * var(--u));
-    height: calc(120 * var(--u));
-    display: flex;
-    align-items: flex-end;
-    gap: calc(18 * var(--u));
-  }
-
-  .chart i {
-    flex: 1;
-    height: calc(var(--h) * 100%);
-    border-radius: calc(6 * var(--u)) calc(6 * var(--u)) 0 0;
-    background: var(--sage);
+    background: var(--scene-tint);
   }
 
   .panel {
     position: absolute;
-    left: calc(34 * var(--u));
-    right: calc(34 * var(--u));
-    bottom: calc(24 * var(--u));
-    padding: calc(16 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: rgb(12 14 13 / 0.78);
+    left: calc(18 * var(--u));
+    right: calc(18 * var(--u));
+    bottom: calc(20 * var(--u));
+    padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: rgb(15 19 17 / 0.9);
     box-shadow:
-      inset 0 0 0 calc(1 * var(--u)) rgb(255 255 255 / 0.06),
-      0 calc(18 * var(--u)) calc(40 * var(--u)) rgb(0 0 0 / 0.35);
-    backdrop-filter: blur(16px);
+      inset 0 0 0 calc(1 * var(--u)) rgb(255 255 255 / 0.11),
+      0 calc(18 * var(--u)) calc(40 * var(--u)) rgb(0 0 0 / 0.42);
+    backdrop-filter: blur(18px);
   }
 
-  .chip {
-    position: absolute;
-    top: calc(-11 * var(--u));
-    right: calc(14 * var(--u));
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+    margin-bottom: calc(10 * var(--u));
+  }
+
+  .pill,
+  .circle {
     display: inline-flex;
     align-items: center;
-    gap: calc(4 * var(--u));
-    height: calc(20 * var(--u));
-    padding-inline: calc(8 * var(--u));
+    justify-content: center;
+    height: max(22px, calc(22 * var(--u)));
     border-radius: 999px;
-    background: #3a403c;
-    color: rgb(255 255 255 / 0.8);
-    font: 600 calc(9.5 * var(--u)) var(--font-mono);
-    text-transform: uppercase;
+    background: rgb(255 255 255 / 0.14);
+    color: rgb(255 255 255 / 0.94);
+    font-size: max(11px, calc(10.5 * var(--u)));
+    font-weight: 550;
   }
 
-  .chip svg {
-    width: calc(8 * var(--u));
+  .pill {
+    gap: calc(5 * var(--u));
+    padding-inline: max(8px, calc(9 * var(--u)));
+    white-space: nowrap;
+  }
+
+  .pill svg {
+    width: max(11px, calc(12 * var(--u)));
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.4;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .pill.accent {
+    background: #3f6048;
+    color: var(--cream);
+    font-family: var(--font-mono);
+    font-size: max(11px, calc(10 * var(--u)));
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .circle {
+    width: max(22px, calc(22 * var(--u)));
+    flex: none;
   }
 
   .window {
     height: calc(var(--line) * 2);
     overflow: hidden;
+    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.55), #000 32%);
   }
 
   .lines {
@@ -146,13 +125,12 @@ const steps = lines.slice(1).map((_, i) => [i * 1900, `l${i}`]);
 
   .lines p {
     height: var(--line);
-    font-size: calc(19 * var(--u));
+    font-size: calc(18 * var(--u));
     font-weight: 600;
     line-height: var(--line);
     color: #fff;
     text-align: center;
     white-space: nowrap;
-    transition: opacity 0.4s;
   }
 
   [data-state="l0"] .lines {

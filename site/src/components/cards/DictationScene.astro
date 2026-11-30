@@ -1,6 +1,7 @@
 ---
 import { dictation } from "../../data/dictation";
 import { translator } from "../../i18n";
+import DictationPill from "./DictationPill.astro";
 
 const t = translator(Astro.currentLocale);
 const steps = [
@@ -10,7 +11,6 @@ const steps = [
   [5700, "done"],
 ];
 const copy = t(dictation);
-const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
 ---
 
 <div
@@ -25,25 +25,20 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
     <span>⌘</span>
   </div>
   <div class="thread">
-    <p class="who">{copy.who}</p>
-    <p class="bubble them">{copy.them}</p>
-    <p class="bubble me">{copy.me}</p>
-    <div class="pill">
-      <span class="row">
-        <span class="bars">
-          {levels.map((level, i) => (
-            <i style={`--l: ${level}; --i: ${i}`} />
-          ))}
-        </span>
-        <span class="label">
-          <span class="on">{copy.listening}</span>
-          <span class="off">{copy.transcribing}</span>
-        </span>
-        <span class="stop">
-          <i></i>
-        </span>
+    <div class="head">
+      <span class="lights">
+        <i></i>
+        <i></i>
+        <i></i>
       </span>
+      <p class="who">{copy.who}</p>
     </div>
+    <div class="messages">
+      <p class="bubble them">{copy.earlier}</p>
+      <p class="bubble me">{copy.me}</p>
+      <p class="bubble them">{copy.them}</p>
+    </div>
+    <DictationPill listening={copy.listening} transcribing={copy.transcribing} />
     <div class="field">
       <span data-type="listening" data-text={copy.said}>
         {copy.said}
@@ -62,11 +57,10 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
 
   .thread {
     position: absolute;
-    left: calc(40 * var(--u));
-    right: calc(40 * var(--u));
-    top: calc(44 * var(--u));
+    left: calc(36 * var(--u));
+    right: calc(36 * var(--u));
+    top: calc(38 * var(--u));
     bottom: calc(-10 * var(--u));
-    padding: calc(22 * var(--u)) calc(20 * var(--u));
     border-radius: calc(16 * var(--u));
     background: var(--mac-sheet);
     box-shadow:
@@ -74,20 +68,47 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
       0 calc(16 * var(--u)) calc(36 * var(--u)) rgb(15 26 20 / 0.16);
     font-size: max(11px, calc(13.5 * var(--u)));
     line-height: 1.35;
+    overflow: hidden;
+  }
+
+  .head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(38 * var(--u));
+    padding-inline: calc(14 * var(--u));
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .lights {
+    position: absolute;
+    left: calc(14 * var(--u));
+    display: flex;
+    gap: calc(6 * var(--u));
+  }
+
+  .lights i {
+    width: calc(8.5 * var(--u));
+    height: calc(8.5 * var(--u));
+    border-radius: 50%;
+    background: rgb(var(--mac-edge) / 0.16);
   }
 
   .who {
-    margin-bottom: calc(16 * var(--u));
-    text-align: center;
-    font-size: max(11px, calc(11.5 * var(--u)));
+    font-size: max(11px, calc(12 * var(--u)));
     font-weight: 600;
     color: var(--muted);
+  }
+
+  .messages {
+    padding: calc(16 * var(--u)) calc(18 * var(--u));
   }
 
   .bubble {
     width: fit-content;
     max-width: 78%;
-    margin-bottom: calc(8 * var(--u));
+    margin-bottom: calc(9 * var(--u));
     padding: calc(8 * var(--u)) calc(12 * var(--u));
     border-radius: calc(16 * var(--u));
   }
@@ -125,85 +146,16 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
     animation: blink 1.1s steps(1) 12;
   }
 
-  .pill {
-    position: absolute;
-    left: calc(16 * var(--u));
-    bottom: calc(76 * var(--u));
-    width: calc(196 * var(--u));
-    padding: calc(7 * var(--u)) calc(10 * var(--u));
-    border-radius: calc(14 * var(--u));
-    background: rgb(0 0 0 / 0.88);
-    color: rgb(255 255 255 / 0.9);
-    font-size: max(11px, calc(11.5 * var(--u)));
-    box-shadow: 0 calc(10 * var(--u)) calc(22 * var(--u)) rgb(0 0 0 / 0.25);
-    opacity: 0;
-    translate: 0 calc(6 * var(--u));
-    transition:
-      opacity 0.25s var(--ease-out),
-      translate 0.35s var(--ease-out);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: calc(8 * var(--u));
-  }
-
-  .bars {
-    display: flex;
-    align-items: center;
-    gap: calc(1.6 * var(--u));
-    width: calc(24 * var(--u));
-    height: calc(16 * var(--u));
-  }
-
-  .bars i {
-    flex: 1;
-    height: calc(var(--l) * 100%);
-    border-radius: calc(2 * var(--u));
-    background: #fff;
-  }
-
-  .label {
-    flex: 1;
-    display: grid;
-  }
-
-  .label > span {
-    grid-area: 1 / 1;
-    transition: opacity 0.12s;
-  }
-
-  .off {
-    opacity: 0;
-  }
-
-  .stop {
-    display: grid;
-    place-items: center;
-    width: calc(20 * var(--u));
-    height: calc(20 * var(--u));
-    border-radius: 50%;
-    background: rgb(255 255 255 / 0.14);
-  }
-
-  .stop i {
-    width: calc(6 * var(--u));
-    height: calc(6 * var(--u));
-    border-radius: calc(1.5 * var(--u));
-    background: #fff;
-  }
-
   .key {
     --side: #cfd5cd;
     position: absolute;
-    left: calc(14 * var(--u));
+    right: calc(14 * var(--u));
     top: calc(14 * var(--u));
     z-index: 2;
     display: grid;
     place-items: center;
-    width: calc(58 * var(--u));
-    height: calc(54 * var(--u));
+    width: calc(54 * var(--u));
+    height: calc(50 * var(--u));
     border-radius: calc(10 * var(--u));
     background: linear-gradient(180deg, #fdfdfc, #eceeea);
     box-shadow:
@@ -211,17 +163,11 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
       0 calc(4 * var(--u)) 0 var(--side),
       0 calc(10 * var(--u)) calc(18 * var(--u)) rgb(15 26 20 / 0.2);
     color: var(--ink-body);
-    font-size: max(11px, calc(13 * var(--u)));
+    font-size: max(11px, calc(14 * var(--u)));
     font-weight: 600;
     transition:
       translate 0.15s,
       box-shadow 0.15s;
-  }
-
-  [data-state="listening"] .pill,
-  [data-state="transcribing"] .pill {
-    opacity: 1;
-    translate: 0 0;
   }
 
   [data-state="listening"] .key {
@@ -230,28 +176,6 @@ const levels = [0.4, 0.75, 1, 0.6, 0.85, 0.5, 0.7];
       0 0 0 calc(0.6 * var(--u)) rgb(var(--mac-edge) / 0.16),
       0 calc(1 * var(--u)) 0 var(--side),
       0 calc(4 * var(--u)) calc(10 * var(--u)) rgb(15 26 20 / 0.2);
-  }
-
-  [data-state="transcribing"] .on {
-    opacity: 0;
-  }
-
-  [data-state="transcribing"] .off {
-    opacity: 1;
-    transition: opacity 0.18s 0.12s;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    [data-state="listening"] .bars i {
-      animation: level 0.8s var(--ease-in-out) 24 alternate;
-      animation-delay: calc(var(--i) * -0.21s);
-    }
-  }
-
-  @keyframes level {
-    to {
-      transform: scaleY(0.35);
-    }
   }
 
   @keyframes blink {

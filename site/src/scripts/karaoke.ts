@@ -3,10 +3,19 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const previewRest = 1.6;
 const previewLoops = 3;
 
+function formatClock(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const mins = String(Math.floor(whole / 60)).padStart(2, "0");
+  const secs = String(whole % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
 /** Plays the app's demo clip and lights each word on its timestamp. */
 export function watchKaraoke(root: HTMLElement): void {
   const audio = root.querySelector<HTMLAudioElement>("audio");
   const button = root.querySelector<HTMLButtonElement>("[data-play]");
+  const clockEl = root.querySelector<HTMLElement>("[data-clock]");
+  const progressEl = root.querySelector<HTMLElement>("[data-progress]");
   const words = [...root.querySelectorAll<HTMLElement>("[data-s]")].map((el) => ({
     el,
     start: Number(el.dataset.s),
@@ -15,13 +24,22 @@ export function watchKaraoke(root: HTMLElement): void {
   const duration = Number(root.dataset.duration ?? 0);
   if (!audio || !button || words.length === 0) return;
 
+  const totalLabel = formatClock(duration);
   let onScreen = false;
   let frame = 0;
   let previewStart = performance.now();
-
   let shown = "";
 
-  const paint = (time: number) => {
+  const paint = (time: number, audible = false) => {
+    const clamped = duration > 0 ? Math.min(Math.max(time, 0), duration) : 0;
+    if (progressEl && duration > 0) {
+      progressEl.style.transform = `scaleX(${(clamped / duration).toFixed(4)})`;
+    }
+    if (clockEl) {
+      clockEl.textContent = audible
+        ? `${formatClock(clamped)} / ${totalLabel}`
+        : `00:00 – ${totalLabel}`;
+    }
     const spoken = words.filter((word) => time >= word.end).length;
     const current = words.findIndex((word) => time >= word.start && time < word.end);
     const key = `${spoken}:${current}`;
@@ -37,7 +55,7 @@ export function watchKaraoke(root: HTMLElement): void {
     frame = 0;
     const playing = !audio.paused && !audio.ended;
     if (playing) {
-      paint(audio.currentTime);
+      paint(audio.currentTime, true);
     } else if (onScreen && !reduceMotion.matches) {
       const elapsed = (performance.now() - previewStart) / 1000;
       const loop = duration + previewRest;
@@ -60,6 +78,14 @@ export function watchKaraoke(root: HTMLElement): void {
     if (label)
       label.textContent = (playing ? root.dataset.pauseLabel : root.dataset.playLabel) ?? "";
   };
+
+  for (const word of words) {
+    word.el.addEventListener("click", () => {
+      audio.currentTime = word.start;
+      paint(word.start, true);
+      void audio.play();
+    });
+  }
 
   button.addEventListener("click", () => {
     if (audio.paused) {

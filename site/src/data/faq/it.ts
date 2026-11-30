@@ -59,7 +59,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Nell’app puoi scegliere una delle 13 lingue o lasciare che Parola la riconosca. Parakeet v3 copre 25 lingue europee e la riga di comando accetta qualsiasi codice di lingua che Whisper conosce.",
+          "Nell’app puoi scegliere la lingua o lasciare che Parola la riconosca. Whisper copre quasi cento lingue, Parakeet v3 copre 25 lingue europee e Apple Speech offre le lingue installate sul tuo Mac.",
         ],
       },
     ],

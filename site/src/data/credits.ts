@@ -4,6 +4,7 @@ import demoIt from "../../../ParolaApp/ParolaApp/Resources/Introduction/demo-it.
 const whisperKit = "https://github.com/argmaxinc/WhisperKit";
 const supertonic = "https://huggingface.co/Supertone/supertonic-3";
 const pocketTts = "https://huggingface.co/kyutai/pocket-tts";
+const sparkle = "https://sparkle-project.org";
 
 export interface Credit {
   before: string;
@@ -98,6 +99,14 @@ export const credits: Record<"en" | "it", Credit[]> = {
       maker: "Kyutai",
       href: pocketTts,
     },
+    {
+      before: "Checks for signed updates and installs them",
+      mark: "inside the app",
+      after: ".",
+      name: "Sparkle",
+      maker: "Sparkle Project",
+      href: sparkle,
+    },
   ],
   it: [
     {
@@ -181,6 +190,14 @@ export const credits: Record<"en" | "it", Credit[]> = {
       name: "Pocket TTS",
       maker: "Kyutai",
       href: pocketTts,
+    },
+    {
+      before: "Controlla gli aggiornamenti firmati e li installa",
+      mark: "dentro l’app",
+      after: ".",
+      name: "Sparkle",
+      maker: "Sparkle Project",
+      href: sparkle,
     },
   ],
 };

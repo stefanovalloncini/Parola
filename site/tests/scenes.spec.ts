@@ -7,6 +7,14 @@ test("the karaoke card lights words on its own when it is on screen", async ({ p
   await expect.poll(() => card.locator(".is-spoken").count(), { timeout: 5000 }).toBeGreaterThan(3);
 });
 
+test("clicking a word in the karaoke card jumps to it", async ({ page }) => {
+  await page.goto("/");
+  const card = page.locator("[data-karaoke]");
+  await card.scrollIntoViewIfNeeded();
+  await card.locator("[data-s]").nth(12).click();
+  await expect.poll(() => card.locator(".is-spoken").count()).toBeGreaterThanOrEqual(12);
+});
+
 test("feature scenes run only while they are on screen", async ({ page }) => {
   await page.goto("/");
   const scene = page.locator(".meeting[data-scene-loop]");

@@ -47,6 +47,11 @@ const title = t({ en: ["Questions,", "answered."], it: ["Domande", "e risposte."
     border-radius: 14px;
     background: var(--mist);
     interpolate-size: allow-keywords;
+    transition: background-color 0.2s var(--ease-out);
+  }
+
+  details:hover {
+    background: var(--mist-deep);
   }
 
   summary {

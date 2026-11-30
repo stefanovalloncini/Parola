@@ -46,10 +46,13 @@ const clock = (seconds: number) =>
     >
       <p class="who">
         <span>{copy.speaker}</span>
-        <span class="time">
+        <span class="time" data-clock>
           {clock(0)} – {clock(demo.duration)}
         </span>
       </p>
+      <div class="progress" aria-hidden="true">
+        <i data-progress></i>
+      </div>
       <p class="line">
         {demo.words.map((word) => (
           <Fragment>
@@ -109,8 +112,24 @@ const clock = (seconds: number) =>
     font-variant-numeric: tabular-nums;
   }
 
+  .progress {
+    height: 2px;
+    margin-top: 10px;
+    border-radius: 999px;
+    background: var(--hairline);
+    overflow: hidden;
+  }
+
+  .progress i {
+    display: block;
+    height: 100%;
+    background: var(--field);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
   .line {
-    margin-top: 14px;
+    margin-top: 16px;
     font-family: var(--font-serif);
     font-size: clamp(30px, 4.4vw, 50px);
     line-height: 1.24;
@@ -120,11 +139,18 @@ const clock = (seconds: number) =>
   }
 
   .line span {
+    cursor: pointer;
     border-radius: 4px;
     transition:
       color 0.15s,
       background-color 0.18s,
       box-shadow 0.18s;
+  }
+
+  .line span:hover {
+    color: var(--ink);
+    background: var(--sage-tint);
+    box-shadow: 0 0 0 3px var(--sage-tint);
   }
 
   .line span:global(.is-spoken),

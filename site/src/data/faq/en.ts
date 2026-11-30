@@ -59,7 +59,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "In the app you can pick one of 13 languages or let Parola detect it. Parakeet v3 covers 25 European languages, and the command line takes any language code Whisper understands.",
+          "Pick a language in the app or let Parola detect it. Whisper covers nearly a hundred languages, Parakeet v3 covers 25 European languages, and Apple Speech offers the languages installed on your Mac.",
         ],
       },
     ],

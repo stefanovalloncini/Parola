@@ -3,7 +3,7 @@ const rows = [
   "English:en Italiano:it Español:es Français:fr Deutsch:de Português:pt Nederlands:nl Polski:pl",
   "日本語:ja 中文:zh 한국어:ko العربية:ar हिन्दी:hi Русский:ru Українська:uk Ελληνικά:el",
   "Svenska:sv Dansk:da Suomi:fi Eesti:et Latviešu:lv Lietuvių:lt Čeština:cs Slovenčina:sk",
-  "Slovenščina:sl Magyar:hu Română:ro Hrvatski:hr Български:bg Malti:mt",
+  "Slovenščina:sl Magyar:hu Română:ro Hrvatski:hr Български:bg Malti:mt Türkçe:tr Tiếng Việt:vi",
 ].map((row) => row.split(" ").map((pair) => pair.split(":") as [string, string]));
 ---
 
@@ -45,12 +45,20 @@ const rows = [
     padding: calc(9 * var(--u)) calc(16 * var(--u));
     border-radius: calc(12 * var(--u));
     background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--hairline);
     color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
     font-size: calc(24 * var(--u));
     font-weight: 600;
     letter-spacing: -0.01em;
     white-space: nowrap;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    li {
+      background: var(--panel-deep);
+      box-shadow: inset 0 0 0 1px rgb(252 242 230 / 0.1);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
