@@ -447,19 +447,29 @@ private struct ConfidenceMeter {
 
 /// Keeps every new analyzer in the process from starting while a cancelled one is still being torn down.
 final class SettleGate: Sendable {
+    struct Timekeeper: Sendable {
+        let now: @Sendable () -> ContinuousClock.Instant
+        let sleep: @Sendable (Duration) async throws -> Void
+
+        static let continuous = Timekeeper(now: { ContinuousClock.now }, sleep: { try await Task.sleep(for: $0) })
+    }
+
     // Speech keeps tearing a cancelled analyzer down for ~10 ms after cancelAndFinishNow returns; one started sooner can transcribe differently (2 ms gap: 6 of 8 runs differed, 20 ms: 0 of 24).
     static let shared = SettleGate(duration: .milliseconds(100))
 
     private struct State {
         var stopping = 0
-        var settledAt = ContinuousClock.now
+        var settledAt: ContinuousClock.Instant
     }
 
     private let duration: Duration
-    private let state = OSAllocatedUnfairLock(initialState: State())
+    private let clock: Timekeeper
+    private let state: OSAllocatedUnfairLock<State>
 
-    init(duration: Duration) {
+    init(duration: Duration, clock: Timekeeper = .continuous) {
         self.duration = duration
+        self.clock = clock
+        state = OSAllocatedUnfairLock(initialState: State(settledAt: clock.now()))
     }
 
     func beginStop() {
@@ -469,7 +479,7 @@ final class SettleGate: Sendable {
     func endStop() {
         state.withLock {
             $0.stopping -= 1
-            $0.settledAt = ContinuousClock.now + duration
+            $0.settledAt = clock.now() + duration
         }
     }
 
@@ -477,16 +487,16 @@ final class SettleGate: Sendable {
     /// hold every later run; sleeps in a fresh task so a cancelled caller still waits.
     func waitUntilSettled(limit: Duration = .seconds(2)) async {
         await Task {
-            let deadline = ContinuousClock.now + limit
+            let deadline = clock.now() + limit
             while true {
                 let (stopping, settledAt) = state.withLock { ($0.stopping, $0.settledAt) }
-                if stopping == 0, ContinuousClock.now >= settledAt { return }
-                guard ContinuousClock.now < deadline else {
+                if stopping == 0, clock.now() >= settledAt { return }
+                guard clock.now() < deadline else {
                     ParolaLog.notice(.engineAppleSpeech, "analyzer settle wait gave up")
                     return
                 }
-                let wait = stopping > 0 ? .milliseconds(5) : ContinuousClock.now.duration(to: settledAt)
-                try? await Task.sleep(for: min(wait, ContinuousClock.now.duration(to: deadline)))
+                let wait = stopping > 0 ? .milliseconds(5) : clock.now().duration(to: settledAt)
+                try? await clock.sleep(min(wait, clock.now().duration(to: deadline)))
             }
         }.value
     }

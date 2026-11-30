@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 
@@ -92,43 +93,97 @@ struct AppleSpeechTranscriberTests {
 
     @Test("a run starting while a stop is in flight waits for it and then for the settle")
     func gateHoldsNewRunsUntilSettled() async {
-        let idleGate = SettleGate(duration: .seconds(30))
-        let idle = await ContinuousClock().measure { await idleGate.waitUntilSettled() }
-        #expect(idle < .seconds(10))
+        let idleClock = ManualClock()
+        let idleGate = SettleGate(duration: .seconds(30), clock: idleClock.timekeeper)
+        await idleGate.waitUntilSettled()
+        #expect(idleClock.elapsed == .zero)
 
-        let gate = SettleGate(duration: .milliseconds(150))
+        let clock = ManualClock()
+        let gate = SettleGate(duration: .milliseconds(150), clock: clock.timekeeper)
 
         gate.beginStop()
-        let stopEnded = ContinuousClock.now + .milliseconds(100)
         let ender = Task {
-            try? await Task.sleep(until: stopEnded)
+            try? await clock.timekeeper.sleep(.milliseconds(100))
             gate.endStop()
         }
-        let waited = await ContinuousClock().measure { await gate.waitUntilSettled() }
+        let waiter = Task { await gate.waitUntilSettled() }
+        await clock.run(until: waiter)
         await ender.value
-        #expect(waited >= .milliseconds(240))
+        #expect(clock.elapsed >= .milliseconds(250))
     }
 
     @Test("a cancelled caller still waits out the settle")
     func gateWaitSurvivesCancellation() async {
-        let gate = SettleGate(duration: .milliseconds(100))
+        let clock = ManualClock()
+        let gate = SettleGate(duration: .milliseconds(100), clock: clock.timekeeper)
         gate.beginStop()
         gate.endStop()
-        let ended = ContinuousClock.now
-        let waiter = Task {
-            await gate.waitUntilSettled()
-            return ContinuousClock.now
-        }
+        let waiter = Task { await gate.waitUntilSettled() }
         waiter.cancel()
-        #expect(ended.duration(to: await waiter.value) >= .milliseconds(80))
+        await clock.run(until: waiter)
+        #expect(clock.elapsed >= .milliseconds(100))
     }
 
     @Test("a stop that never returns holds new runs only up to the limit")
     func gateGivesUpOnAHungStop() async {
-        let gate = SettleGate(duration: .milliseconds(100))
+        let clock = ManualClock()
+        let gate = SettleGate(duration: .milliseconds(100), clock: clock.timekeeper)
         gate.beginStop()
-        let waited = await ContinuousClock().measure { await gate.waitUntilSettled(limit: .milliseconds(200)) }
-        #expect(waited >= .milliseconds(200))
-        #expect(waited < .seconds(10))
+        let waiter = Task { await gate.waitUntilSettled(limit: .milliseconds(200)) }
+        await clock.run(until: waiter)
+        #expect(clock.elapsed >= .milliseconds(200))
+        #expect(clock.elapsed < .seconds(1))
+    }
+}
+
+private final class ManualClock: Sendable {
+    private struct State {
+        var elapsed = Duration.zero
+        var sleepers: [(wake: Duration, continuation: CheckedContinuation<Void, Never>)] = []
+    }
+
+    private let origin = ContinuousClock.now
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    var elapsed: Duration { state.withLock { $0.elapsed } }
+
+    var timekeeper: SettleGate.Timekeeper {
+        SettleGate.Timekeeper(
+            now: { [self] in origin + elapsed },
+            sleep: { [self] duration in
+                await withCheckedContinuation { continuation in
+                    let ready = state.withLock { state -> Bool in
+                        let wake = state.elapsed + duration
+                        guard wake > state.elapsed else { return true }
+                        state.sleepers.append((wake, continuation))
+                        return false
+                    }
+                    if ready { continuation.resume() }
+                }
+            })
+    }
+
+    func run(until task: Task<Void, Never>) async {
+        let finished = OSAllocatedUnfairLock(initialState: false)
+        let watcher = Task {
+            await task.value
+            finished.withLock { $0 = true }
+        }
+        while !finished.withLock({ $0 }) {
+            advanceToNextSleeper()
+            await Task.yield()
+        }
+        await watcher.value
+    }
+
+    private func advanceToNextSleeper() {
+        let due = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            guard let next = state.sleepers.map(\.wake).min() else { return [] }
+            state.elapsed = max(state.elapsed, next)
+            let due = state.sleepers.filter { $0.wake <= state.elapsed }.map(\.continuation)
+            state.sleepers.removeAll { $0.wake <= state.elapsed }
+            return due
+        }
+        for continuation in due { continuation.resume() }
     }
 }
