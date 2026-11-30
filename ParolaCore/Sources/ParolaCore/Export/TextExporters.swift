@@ -39,9 +39,15 @@ public struct MarkdownExporter: TranscriptExporter {
 
     public func encode(_ transcript: Transcript) throws -> Data {
         var out = "# \(Format.documentTitle(for: transcript, options: options))\n\n"
+        let chapters = transcript.chapterList
+        let titles = Dictionary(chapters.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let openings = ChapterPlacement.openings(chapters: chapters, segments: transcript.segments)
         for seg in transcript.segments {
             let body = seg.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
+            for id in openings[seg.id] ?? [] {
+                if let title = titles[id] { out += "## \(title)\n\n" }
+            }
             let label = options.speakers ? Format.presentationSpeakerLabel(seg.speaker) : nil
             // Two trailing spaces: the markdown line break that keeps both languages in one paragraph.
             let tail = translation(for: seg, in: transcript).map { "  \n\($0)" } ?? ""

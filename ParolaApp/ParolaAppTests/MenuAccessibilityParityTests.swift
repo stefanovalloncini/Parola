@@ -111,7 +111,7 @@ struct MenuAccessibilityParityTests {
         #expect(drawn)
         let card = try #require(HostedAccessibility.elements(in: hosted.host).first { $0.actions.contains("Delete Segment") })
         let order = [
-            "Play from Here", "Read Aloud from Here", "Edit Segment", "Add Note…", "Favorite", "Unfavorite", "Copy Segment",
+            "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Unfavorite", "Copy Segment",
             "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below",
             "Assign This Segment to", "Delete Segment",
         ]

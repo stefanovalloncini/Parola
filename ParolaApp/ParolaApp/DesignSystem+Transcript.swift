@@ -64,6 +64,10 @@ extension DS.Font {
         SwiftUI.Font.system(size: step.scaled(13), weight: .medium)
     }
 
+    static func transcriptChapter(step: TranscriptTextStep) -> SwiftUI.Font {
+        SwiftUI.Font.system(size: step.scaled(20), weight: .semibold)
+    }
+
     static func transcriptTimestamp(step: TranscriptTextStep, monospaced: Bool) -> SwiftUI.Font {
         monospaced
             ? SwiftUI.Font.system(size: step.scaled(12), design: .monospaced).monospacedDigit()

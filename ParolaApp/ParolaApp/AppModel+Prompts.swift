@@ -45,8 +45,14 @@ extension AppModel {
         }
     }
 
+    /// A transcript with chapters lists those, as YouTube reads them, without a model run; one without asks the model.
     func generateYouTubeChapters() {
         guard features.isEnabled(.ai), let transcript else { return }
+        if !smartChapters.isEmpty {
+            aiJobs.cancel(.prompt, for: selectedEntryID)
+            promptOutput = PromptOutput(promptName: String(localized: "YouTube Chapters"), text: YouTubeChapters.lines(from: smartChapters))
+            return
+        }
         let budget = tokenBudget(for: .summary)
         startPromptJob(named: String(localized: "YouTube Chapters"), failure: .chapterGeneration) { [weak self] in
             guard let self else { throw CancellationError() }
@@ -157,6 +163,7 @@ extension AppModel {
         if promptOutput != nil { promptOutput = nil }
         if !actionItems.isEmpty { actionItems = [] }
         if !smartChapters.isEmpty { smartChapters = [] }
+        if renamingChapterID != nil { renamingChapterID = nil }
         if !inspectorOutline.isEmpty { inspectorOutline = [] }
         if actionItemsError != nil { actionItemsError = nil }
         if chaptersError != nil { chaptersError = nil }
@@ -181,7 +188,7 @@ extension AppModel {
 
     /// Call after the transcript installs — `clearDerivedArtifacts()` runs before it, and Chapters reads runtime state only.
     func adoptSavedChapters() {
-        let saved = transcript.map { $0.chapters ?? $0.summary?.chapters ?? [] } ?? []
+        let saved = transcript?.chapterList ?? []
         if smartChapters != saved { smartChapters = saved }
     }
 

@@ -208,7 +208,7 @@ public struct WebhookBody: Encodable, Sendable, Equatable {
         sourceApp = payload.sourceAppBundleID
         text = payload.transcript.text
         summary = payload.summary?.text
-        chapters = (payload.summary?.chapters ?? []).map { Chapter(title: $0.title, start: $0.start) }
+        chapters = payload.chapters.map { Chapter(title: $0.title, start: $0.start) }
         actionItems = payload.summary?.actionItems ?? []
         segments = includeSegments
             ? payload.transcript.segments.map { Segment(start: $0.start, end: $0.end, speaker: $0.speaker, text: $0.text) }

@@ -8,13 +8,14 @@ public enum EngineTool: String, CaseIterable, Sendable {
     case listEngines      = "parola_list_engines"
     case searchLibrary    = "parola_search_library"
     case listRecent       = "parola_list_recent"
+    case chaptersAndFlags = "parola_get_chapters_and_flags"
     case libraryStats     = "parola_library_stats"
     case summarize        = "parola_summarize"
     case openApp          = "parola_open_app"
 
     var readsLibrary: Bool {
         switch self {
-        case .transcribe, .searchLibrary, .listRecent, .libraryStats: true
+        case .transcribe, .searchLibrary, .listRecent, .chaptersAndFlags, .libraryStats: true
         case .listModels, .listEngines, .summarize, .openApp: false
         }
     }
@@ -92,6 +93,18 @@ public enum EngineTool: String, CaseIterable, Sendable {
                         "limit": ["type": "integer", "default": 10],
                         "folder": ["type": "string", "description": "Only entries in this library folder and its subfolders, as a path such as Clients/Acme."],
                     ],
+                ] as [String: Any])
+            )
+        case .chaptersAndFlags:
+            return MCPTool(
+                name: rawValue,
+                description: "Read a library transcript's chapters and flags as JSON: chapters (id, title, start in seconds), in time order, whether the AI wrote them or the user did; flags (id, time in seconds, optional label), the moments the user marked while listening or recording.",
+                inputSchema: AnyEncodable([
+                    "type": "object",
+                    "properties": [
+                        "id": ["type": "string", "description": "The entry id, as parola_search_library returns it."],
+                    ],
+                    "required": ["id"],
                 ] as [String: Any])
             )
         case .libraryStats:

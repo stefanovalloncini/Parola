@@ -61,7 +61,7 @@ struct TranscriptTextMenuTests {
         model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptTextMenuTests.m4a"))
         let groups = menu(model, host: .main(model), segment: 1, context(link: 1), board: pasteboard()).groups
         #expect(titles(groups) == [
-            "Play from Here", "Read Aloud from Here", "Copy Turn", "Copy Link", "Add Note…", "Favorite",
+            "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy Turn", "Copy Link", "Add Note…", "Favorite",
         ])
         #expect(!titles(groups).contains { $0.contains("Look Up") || $0.contains("Services") || $0.contains("Share") })
     }
@@ -71,7 +71,9 @@ struct TranscriptTextMenuTests {
         let model = try await mainModel("text-menu-selection", texts: ["alpha one", "beta two"], speakers: ["Ada", "Ada"])
         let board = pasteboard()
         let groups = menu(model, host: .main(model), segment: 0, context(selection: "one beta", link: 0), board: board).groups
-        #expect(titles(groups) == ["Read Aloud from Here", "Copy", "Copy Link", "Look Up “one beta”", "Add Note…", "Favorite"])
+        #expect(titles(groups) == [
+            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy", "Copy Link", "Look Up “one beta”", "Add Note…", "Favorite",
+        ])
         groups.joined().first { $0.id == "copy" }?.perform()
         #expect(board.string(forType: .string) == "one beta")
     }
@@ -246,8 +248,8 @@ struct TranscriptTextMenuTests {
         defer { hosted.close() }
         let text = try #require(Self.textViews(in: hosted.host).first)
         let cardItems = [
-            "Read Aloud from Here", "Edit Segment", "Add Note…", "Favorite", "Copy Segment", "Copy Link to This Segment",
-            "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below", "Assign This Segment to", "Delete Segment",
+            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Copy Segment",
+            "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below", "Assign This Segment to", "Delete Segment",
         ]
         let plain = try #require(text.menu(for: Self.rightClick(on: text, at: 2)))
         #expect(Self.titles(of: plain) == cardItems)

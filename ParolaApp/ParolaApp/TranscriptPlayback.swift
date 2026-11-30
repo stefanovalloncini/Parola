@@ -263,14 +263,22 @@ final class TranscriptPlayback {
         play()
     }
 
+    /// A jump to a flag or a chapter from the keys: lands there and keeps playing or paused as it was.
+    func jump(toSeconds seconds: Double) {
+        resumeFollowing()
+        seek(to: seconds)
+    }
+
     func skip(by seconds: Double) {
         resumeFollowing()
-        var current = currentTime
-        if let player {
-            let playerTime = CMTimeGetSeconds(player.currentTime())
-            if playerTime.isFinite { current = playerTime }
-        }
-        seek(to: Self.skipTarget(current: current, by: seconds))
+        seek(to: Self.skipTarget(current: playerTime, by: seconds))
+    }
+
+    /// The player's own clock, finer than `currentTime`, which moves in ticks.
+    var playerTime: Double {
+        guard let player else { return currentTime }
+        let seconds = CMTimeGetSeconds(player.currentTime())
+        return seconds.isFinite ? seconds : currentTime
     }
 
     /// Play from Here: a click on this segment's row.

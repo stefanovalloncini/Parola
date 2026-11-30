@@ -583,6 +583,7 @@ struct SegmentCard: View {
             id: "readFromHere", title: Text("Read Aloud from Here"), symbol: DS.Symbol.readAloud,
             isEnabled: { model.readingBlockedReason == nil }, leaf: "Card.MenuItem.ReadFromHere"
         ) { readFromHere() })
+        start += MarkMenuItems.items(at: segment, hasEntry: !libraryOnly, model: model, leafPrefix: "Card")
         let edit = [
             MenuActionItem(id: "edit", title: Text("Edit Segment"), symbol: "pencil", leaf: "Card.MenuItem.Edit") { beginEditing() },
             MenuActionItem(

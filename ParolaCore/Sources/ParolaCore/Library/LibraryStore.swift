@@ -1451,6 +1451,19 @@ public actor LibraryStore {
         try updateFavorites(for: id) { $0 = ids }
     }
 
+    /// Replaces the entry's flags. An empty list is kept as one, so take markers never come back as flags.
+    @discardableResult
+    public func setFlags(_ flags: [EntryFlag], for id: LibraryEntry.ID) throws -> LibraryEntry {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.flags = flags.sortedByTime()
+        }
+        return try recacheEntry(at: bundleURL)
+    }
+
     /// The favorites become the segments the entry's take markers pick, or none when it has no markers:
     /// what a new transcript does to favorites that named the old segments.
     @discardableResult

@@ -10,6 +10,9 @@ enum PlaybackKeyAction: Equatable {
     case toggleReading
     case previousSentence
     case skipSentence
+    case addFlag
+    case previousFlag
+    case nextFlag
     /// Space held on the Stage: the press toggled the take once, and its repeats end here.
     case swallowRepeat
 }
@@ -28,7 +31,8 @@ final class PlaybackKeyMonitor {
         isRepeat: Bool = false,
         focusedControlTakesSpace: Bool = false,
         readingOwnsKeys: Bool = false,
-        characters: String? = nil
+        characters: String? = nil,
+        canFlag: Bool = false
     ) -> PlaybackKeyAction? {
         guard !textInputActive else { return nil }
         let relevant = modifiers.intersection([.command, .option, .control, .shift])
@@ -47,12 +51,20 @@ final class PlaybackKeyMonitor {
         }
         guard hasPlayer else { return nil }
         if !stageShowsTake, let speed = speedAction(characters: characters, modifiers: relevant) { return speed }
+        if !stageShowsTake, isFlagKey(characters: characters, modifiers: relevant) { return canFlag ? .addFlag : nil }
         switch (keyCode, relevant) {
         case (49, []): return .togglePlayPause
         case (123, [.command]): return .skipBack
         case (124, [.command]): return .skipForward
+        case (123, [.command, .option]): return .previousFlag
+        case (124, [.command, .option]): return .nextFlag
         default: return nil
         }
+    }
+
+    /// M by what it types, as `<` and `>` are read.
+    nonisolated private static func isFlagKey(characters: String?, modifiers: NSEvent.ModifierFlags) -> Bool {
+        modifiers.isEmpty && characters?.lowercased() == "m"
     }
 
     /// `<` and `>` by what they type, since the keys that make them differ between layouts.
@@ -84,7 +96,8 @@ final class PlaybackKeyMonitor {
             isRepeat: isRepeat,
             focusedControlTakesSpace: takesSpace(firstResponder),
             readingOwnsKeys: model.readAloud.readingOwnsKeys,
-            characters: characters
+            characters: characters,
+            canFlag: inMainWindow && model.keyViewerSession == nil && model.canAddFlags
         ) else { return false }
         switch action {
         case .togglePlayPause: model.keyWindowPlayback.togglePlayPause()
@@ -96,17 +109,21 @@ final class PlaybackKeyMonitor {
         case .toggleReading: Task { await model.toggleReading() }
         case .previousSentence: Task { await model.skipReading(by: -1) }
         case .skipSentence: Task { await model.skipReading(by: 1) }
+        case .addFlag: model.addFlagAtPlayhead()
+        case .previousFlag: model.jumpToFlag(forward: false)
+        case .nextFlag: model.jumpToFlag(forward: true)
         case .swallowRepeat: break
         }
         return true
     }
 
-    /// The keys the Playback menu shows, Space, ⌘←, ⌘→, `<` and `>`; the monitor owns them, so the menu's key equivalents never fire.
+    /// The keys the Playback menu shows, Space, ⌘←, ⌘→, `<`, `>`, M, ⌥⌘← and ⌥⌘→; the monitor owns them, so the menu's key equivalents never fire.
     nonisolated static func isMenuKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags, characters: String? = nil) -> Bool {
         let relevant = modifiers.intersection([.command, .option, .control, .shift])
         if speedAction(characters: characters, modifiers: relevant) != nil { return true }
+        if isFlagKey(characters: characters, modifiers: relevant) { return true }
         switch (keyCode, relevant) {
-        case (49, []), (123, [.command]), (124, [.command]): return true
+        case (49, []), (123, [.command]), (124, [.command]), (123, [.command, .option]), (124, [.command, .option]): return true
         default: return false
         }
     }

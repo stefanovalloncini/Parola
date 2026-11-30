@@ -30,12 +30,13 @@ public enum NotionBlocks {
                     blocks.append(block("to_do", ["rich_text": .array(richText(item)), "checked": .bool(false)]))
                 }
             }
-            if !summary.chapters.isEmpty {
-                heading(headings.chapters)
-                for chapter in summary.chapters {
-                    let line = "\(Timecode.format(chapter.start)) \(chapter.title)"
-                    blocks.append(contentsOf: textBlocks(type: "bulleted_list_item", runs: richText(line)))
-                }
+        }
+        let chapters = payload.chapters
+        if !chapters.isEmpty {
+            heading(headings.chapters)
+            for chapter in chapters {
+                let line = "\(Timecode.format(chapter.start)) \(chapter.title)"
+                blocks.append(contentsOf: textBlocks(type: "bulleted_list_item", runs: richText(line)))
             }
         }
         let turns = transcriptTurns(payload.transcript)

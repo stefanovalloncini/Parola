@@ -377,7 +377,7 @@ struct EntryWindowViewerTests {
         let cards = HostedAccessibility.elements(in: hosted.host).filter { $0.actions.contains("Copy Segment") }
         #expect(cards.count == 3)
         let editing: Set<String> = [
-            "Edit Segment", "Favorite", "Unfavorite", "Add Note…", "Read Aloud from Here",
+            "Edit Segment", "Favorite", "Unfavorite", "Add Note…", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here",
             "Split Segment", "Merge with Next Segment", "Delete Segment",
         ]
         for card in cards {

@@ -377,6 +377,19 @@ struct PlaybackCommands: View {
             .disabled(playback.player == nil)
             .axLeaf("Menu.Playback.SkipSilences")
         Divider()
+        Button("Add Flag") { model.addFlagAtPlayhead() }
+            .keyboardShortcut("m", modifiers: [])
+            .disabled(playback.player == nil || model.keyViewerSession != nil || !model.canAddFlags)
+            .axLeaf("Menu.Playback.AddFlag")
+        Button("Previous Flag") { model.jumpToFlag(forward: false) }
+            .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+            .disabled(playback.player == nil || !model.keyWindowHasFlags)
+            .axLeaf("Menu.Playback.PreviousFlag")
+        Button("Next Flag") { model.jumpToFlag(forward: true) }
+            .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+            .disabled(playback.player == nil || !model.keyWindowHasFlags)
+            .axLeaf("Menu.Playback.NextFlag")
+        Divider()
         readAloudItems
     }
 
@@ -528,6 +541,9 @@ struct TranscriptCommands: View {
             .keyboardShortcut("o", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled)
             .axLeaf("Menu.Transcript.ShowChapters")
+        Button("Start Chapter at Playhead") { model.startChapterAtPlayhead() }
+            .disabled(!model.mainTranscriptCommandsEnabled || model.player == nil)
+            .axLeaf("Menu.Transcript.StartChapter")
         Divider()
         Button("Rename…") { model.renameRequests &+= 1 }
             .disabled(!model.canRenameOpenTranscript)

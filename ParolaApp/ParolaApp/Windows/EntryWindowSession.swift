@@ -57,6 +57,7 @@ final class EntryWindowSession {
     private(set) var favorites: Set<Int> = []
     private(set) var notes: [String: String] = [:]
     private(set) var speakerAssignments: [String: UUID] = [:]
+    private(set) var flags: [EntryFlag] = []
 
     var translations: [Int: String] { document?.transcript.translation?.segments ?? [:] }
 
@@ -88,7 +89,8 @@ final class EntryWindowSession {
         editHintRequests &+= 1
     }
 
-    private func refreshMirrors(favorites: Set<Int>, notes: [String: String], assignments: [String: UUID]) {
+    private func refreshMirrors(favorites: Set<Int>, notes: [String: String], assignments: [String: UUID], flags: [EntryFlag]) {
+        if self.flags != flags { self.flags = flags }
         if self.favorites != favorites { self.favorites = favorites }
         if self.notes != notes { self.notes = notes }
         if speakerAssignments != assignments { speakerAssignments = assignments }
@@ -121,7 +123,7 @@ final class EntryWindowSession {
         }
         let shown = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.showAITitles)
         if shown != title { title = shown }
-        refreshMirrors(favorites: entry.favoriteSegments, notes: entry.segmentNotes, assignments: entry.speakerAssignments)
+        refreshMirrors(favorites: entry.favoriteSegments, notes: entry.segmentNotes, assignments: entry.speakerAssignments, flags: entry.flags)
         guard entry.updatedAt != appliedUpdatedAt else { return }
         reload()
     }
@@ -154,7 +156,8 @@ final class EntryWindowSession {
         refreshMirrors(
             favorites: Set(loaded.document.manifest.favoriteSegments),
             notes: loaded.document.manifest.segmentNotes,
-            assignments: loaded.document.manifest.speakerAssignments
+            assignments: loaded.document.manifest.speakerAssignments,
+            flags: loaded.entry.flags
         )
         rebuildDerivations(storedWordCount: loaded.entry.wordCount)
         playback.segments = transcript?.segments ?? []
@@ -198,7 +201,7 @@ final class EntryWindowSession {
         isLoading = false
         loadFailed = true
         transcriptVersion &+= 1
-        refreshMirrors(favorites: [], notes: [:], assignments: [:])
+        refreshMirrors(favorites: [], notes: [:], assignments: [:], flags: [])
         rebuildDerivations(storedWordCount: nil)
         playback.segments = []
         playback.durationSeconds = 0

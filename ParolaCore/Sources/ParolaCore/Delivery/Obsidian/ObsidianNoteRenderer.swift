@@ -227,7 +227,7 @@ public enum ObsidianNoteRenderer {
         let text = (payload.summary?.text ?? payload.shortSummary ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let actionItems = (payload.summary?.actionItems ?? []).map(oneLine).filter { !$0.isEmpty }
-        let chapters = payload.summary?.chapters ?? []
+        let chapters = payload.chapters
         guard !text.isEmpty || !actionItems.isEmpty || !chapters.isEmpty else { return nil }
 
         var blocks = ["## Summary"]

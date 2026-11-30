@@ -67,6 +67,8 @@ struct ContinuousChunks: View {
         var speaker: String?
         /// Who opens this turn, and when; nil for the rest of a turn the chunk caps split.
         var heading: Heading?
+        /// The chapters whose headings sit above this chunk.
+        var chapterIDs: [Chapter.ID] = []
 
         var firstSegmentID: TranscriptSegment.ID? {
             runs.min { $0.value.offsets.lowerBound < $1.value.offsets.lowerBound }?.key
@@ -182,6 +184,7 @@ struct ContinuousChunks: View {
         }
         .onChange(of: host.favoritesOnly) { _, _ in rebuildChunks() }
         .onChange(of: host.favorites) { _, _ in rebuildChunks() }
+        .onChange(of: Self.chapterStarts(host.chapters)) { _, _ in rebuildChunks() }
         // The chunks cache resolved colours, so a theme change has to rebuild them.
         .onChange(of: model.themeRevision) { _, _ in rebuildChunks(force: true) }
         .onChange(of: textStep) { _, _ in keepPlace() }
@@ -209,6 +212,16 @@ struct ContinuousChunks: View {
         }
     }
 
+    /// What decides where headings sit; a renamed chapter keeps its place and its chunk.
+    static func chapterStarts(_ chapters: [Chapter]) -> [ChapterStart] {
+        chapters.map { ChapterStart(id: $0.id, start: $0.start) }
+    }
+
+    struct ChapterStart: Equatable {
+        let id: Chapter.ID
+        let start: Double
+    }
+
     private var isRenamingSpeaker: Binding<Bool> {
         Binding(get: { renamingSpeaker != nil }, set: { if !$0 { renamingSpeaker = nil } })
     }
@@ -229,6 +242,9 @@ struct ContinuousChunks: View {
         let probeOriginal = readingChunkID == chunk.id && !readingInTranslation
         let probeTranslation = readingChunkID == chunk.id && readingInTranslation
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            ForEach(chapters(of: chunk)) { chapter in
+                ChapterHeading(host: host, chapter: chapter)
+            }
             if let heading = chunk.heading {
                 TurnHeader(
                     host: host,
@@ -275,6 +291,12 @@ struct ContinuousChunks: View {
             if shown { visible.ids.insert(chunk.id) } else { visible.ids.remove(chunk.id) }
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { host.requestEditHint() }, including: host.isEditable ? .subviews : .all)
+    }
+
+    private func chapters(of chunk: Chunk) -> [Chapter] {
+        guard !chunk.chapterIDs.isEmpty else { return [] }
+        let chapters = host.chapters
+        return chunk.chapterIDs.compactMap { id in chapters.first { $0.id == id } }
     }
 
     private func chunkText(_ text: AttributedString, chunk: Chunk, probe: Int? = nil, translated: Bool = false) -> some View {
@@ -377,11 +399,12 @@ struct ContinuousChunks: View {
         let favorites = host.favorites
         let segments = favoritesOnly ? transcript.segments.filter { favorites.contains($0.id) } : transcript.segments
         let translations = transcript.translation?.segments ?? [:]
+        let openings = ChapterPlacement.openings(chapters: host.chapters, segments: segments)
         // transcriptVersion also bumps for mutations that can't change the rendered text
         // (duration backfill, playback bookkeeping); skip the expensive rebuild for those.
         let signature = Self.contentSignature(
             segments: segments, useSpeakerColor: showsNames, favoritesOnly: favoritesOnly,
-            favorites: favorites, translations: translations
+            favorites: favorites, translations: translations, chapterOpenings: openings
         )
         let source = ChunksSource(entryID: host.entryID, signature: signature, themeRevision: model.themeRevision)
         if !force, let kept = host.keptRows?.take(KeptChunks.self, for: source) {
@@ -399,7 +422,7 @@ struct ContinuousChunks: View {
                 Self.build(
                     segments: segments, useSpeakerColor: showsNames, primaryText: primaryText,
                     favoriteColor: accent, favorites: favorites, translations: translations,
-                    translationColor: secondaryText
+                    translationColor: secondaryText, chapterOpenings: openings
                 ),
                 source: source
             )
@@ -413,6 +436,7 @@ struct ContinuousChunks: View {
                     favorites: favorites,
                     translations: translations,
                     translationColor: secondaryText,
+                    chapterOpenings: openings,
                     signature: signature,
                     apply: { built, _ in apply(built, source: source) }
                 )
@@ -429,6 +453,7 @@ struct ContinuousChunks: View {
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
+        chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:],
         signature: Int,
         apply: ([Chunk], Int) -> Void
     ) async {
@@ -436,7 +461,7 @@ struct ContinuousChunks: View {
             build(
                 segments: segments, useSpeakerColor: useSpeakerColor, primaryText: primaryText,
                 favoriteColor: favoriteColor, favorites: favorites, translations: translations,
-                translationColor: translationColor
+                translationColor: translationColor, chapterOpenings: chapterOpenings
             )
         }.value
         guard !Task.isCancelled else { return }
@@ -584,11 +609,12 @@ struct ContinuousChunks: View {
 
     nonisolated static func contentSignature(
         segments: [TranscriptSegment], useSpeakerColor: Bool, favoritesOnly: Bool, favorites: Set<Int>,
-        translations: [Int: String]
+        translations: [Int: String], chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
     ) -> Int {
         var hasher = Hasher()
         hasher.combine(useSpeakerColor)
         hasher.combine(favoritesOnly)
+        hasher.combine(chapterOpenings)
         for seg in segments {
             hasher.combine(seg.id)
             hasher.combine(seg.text)
@@ -651,6 +677,7 @@ struct ContinuousChunks: View {
         favorites: Set<Int>,
         translations: [Int: String],
         translationColor: Color,
+        chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:],
         softCap: Int = ContinuousChunks.softSegmentCap,
         hardCap: Int = ContinuousChunks.hardSegmentCap,
         paragraphPause: TimeInterval = TranscriptDerive.paragraphPauseSeconds
@@ -672,6 +699,7 @@ struct ContinuousChunks: View {
         // keyed by what the segment carries, and the assign popover has to look it up under that.
         var chunkSpeaker: String?
         var heading: Heading?
+        var chapterIDs: [Chapter.ID] = []
         var lastEnd: Double?
         var voice = TranscriptParagraphRule.SingleVoiceParagraphs(pause: paragraphPause)
 
@@ -684,9 +712,11 @@ struct ContinuousChunks: View {
                 runs: runs,
                 translationRuns: translationRuns,
                 speaker: chunkSpeaker,
-                heading: heading
+                heading: heading,
+                chapterIDs: chapterIDs
             ))
             heading = nil
+            chapterIDs = []
             text = AttributedString()
             translated = AttributedString()
             translatedPrefix = AttributedString()
@@ -703,12 +733,19 @@ struct ContinuousChunks: View {
             let pauseBreak = TranscriptParagraphs.breaksParagraph(after: lastEnd, start: seg.start, pause: paragraphPause)
             lastEnd = seg.end
             let opensVoiceParagraph = !useSpeakerColor && voice.opens(seg)
+            let opensChapter = chapterOpenings[seg.id] != nil
+            if let opened = chapterOpenings[seg.id] {
+                closeChunk()
+                chapterIDs = opened
+            }
             if let label = useSpeakerColor ? SegmentCard.speakerLabel(for: seg.speaker) : nil,
                label != shownSpeaker {
                 closeChunk()
                 heading = Heading(label: label, start: seg.start)
                 shownSpeaker = label
                 chunkSpeaker = seg.speaker
+            } else if opensChapter {
+                heading = Heading(label: useSpeakerColor ? shownSpeaker : nil, start: seg.start)
             } else if opensVoiceParagraph {
                 closeChunk()
                 heading = Heading(label: nil, start: seg.start)

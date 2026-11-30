@@ -119,3 +119,10 @@ public extension DeliveryPayload {
         return try DeliveryPayload(entry: loaded.entry, document: loaded.document)
     }
 }
+
+extension DeliveryPayload {
+    /// The transcript's own chapter list, or the summary's for a transcript that never had one of its own.
+    var chapters: [Chapter] {
+        (transcript.chapters ?? (summary ?? transcript.summary)?.chapters ?? []).sorted { $0.start < $1.start }
+    }
+}

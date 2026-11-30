@@ -54,7 +54,8 @@ struct EntryWindowView: View {
             if session.playback.player != nil {
                 MediaBar(
                     playback: session.playback,
-                    chapters: session.transcript?.chapters ?? [],
+                    chapters: session.transcript?.chapterList ?? [],
+                    flags: session.flags,
                     hasTranslation: session.transcript?.translation != nil
                 )
                 .id(model.themeRevision)

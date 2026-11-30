@@ -150,6 +150,7 @@ public actor MCPServer {
         case .listEngines:   return await listEngines()
         case .searchLibrary: return await searchLibrary(args: args)
         case .listRecent:    return await listRecent(args: args)
+        case .chaptersAndFlags: return try await chaptersAndFlags(args: args)
         case .libraryStats:  return await libraryStats()
         case .summarize:     return try await summarize(args: args)
         case .openApp:       return try await openApp(args: args)
@@ -377,6 +378,19 @@ public actor MCPServer {
             lines.insert("No recording holds every word. These hold some of them:", at: 0)
         }
         return MCPToolCallResult(text: lines.joined(separator: "\n"))
+    }
+
+    private func chaptersAndFlags(args: [String: Any]) async throws -> MCPToolCallResult {
+        guard let id = TranscribeRequest.text(args["id"]) else {
+            throw MCPToolError("Missing required argument: id")
+        }
+        let loaded: LoadedEntry
+        do {
+            loaded = try await libraryStore.load(id)
+        } catch {
+            return MCPToolCallResult(text: "No transcript in the library has the id \(id).", isError: true)
+        }
+        return MCPToolCallResult(text: EntryMarks(document: loaded.document).json)
     }
 
     private func listRecent(args: [String: Any]) async -> MCPToolCallResult {

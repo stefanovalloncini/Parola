@@ -55,6 +55,8 @@ public struct ParolaDocument: Sendable {
         public var folderID: UUID?
         /// The speakers of a conversation made from one file per speaker, in track order; the audio is then their mix. Absent on everything else.
         public var conversationSpeakers: [String]?
+        /// Moments the user flagged, by time. Nil until the first flag lands; a manifest that has take markers and no flags reads them as flags.
+        public var flags: [EntryFlag]?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -86,7 +88,8 @@ public struct ParolaDocument: Sendable {
             sourceAppBundleID: String? = nil,
             sourceLink: String? = nil,
             folderID: UUID? = nil,
-            conversationSpeakers: [String]? = nil
+            conversationSpeakers: [String]? = nil,
+            flags: [EntryFlag]? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -118,6 +121,7 @@ public struct ParolaDocument: Sendable {
             self.sourceLink = sourceLink
             self.folderID = folderID
             self.conversationSpeakers = conversationSpeakers
+            self.flags = flags
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -156,6 +160,7 @@ public struct ParolaDocument: Sendable {
             case sourceLink
             case folderID
             case conversationSpeakers
+            case flags
         }
 
         public init(from decoder: any Decoder) throws {
@@ -191,6 +196,8 @@ public struct ParolaDocument: Sendable {
             sourceLink = try c.decodeIfPresent(String.self, forKey: .sourceLink)
             folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
             conversationSpeakers = try c.decodeIfPresent([String].self, forKey: .conversationSpeakers)
+            flags = try c.decodeIfPresent([EntryFlag].self, forKey: .flags)
+                ?? takeMarkers.flatMap { $0.isEmpty ? nil : EntryFlag.fromTakeMarkers($0) }
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -237,6 +244,7 @@ public struct ParolaDocument: Sendable {
             try c.encodeIfPresent(sourceLink, forKey: .sourceLink)
             try c.encodeIfPresent(folderID, forKey: .folderID)
             try c.encodeIfPresent(conversationSpeakers, forKey: .conversationSpeakers)
+            try c.encodeIfPresent(flags, forKey: .flags)
         }
     }
 
@@ -319,7 +327,8 @@ public struct ParolaDocument: Sendable {
                 sourceAppBundleID: sourceAppBundleID,
                 sourceLink: SourceLink.webAddress(of: transcript.sourceURL),
                 folderID: folderID,
-                conversationSpeakers: conversationSpeakers
+                conversationSpeakers: conversationSpeakers,
+                flags: markers.map(EntryFlag.fromTakeMarkers)
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.

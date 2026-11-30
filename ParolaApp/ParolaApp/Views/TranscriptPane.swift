@@ -232,6 +232,8 @@ struct TranscriptPane: View {
                 MediaBar(
                     playback: model.playback,
                     chapters: model.smartChapters,
+                    flags: model.selectedEntryFlags,
+                    onFlag: model.canAddFlags ? { model.addFlagAtPlayhead() } : nil,
                     hasTranslation: model.transcript?.translation != nil,
                     quietsPlay: model.readingIsOfShownEntry
                 )

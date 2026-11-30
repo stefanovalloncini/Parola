@@ -51,6 +51,13 @@ public struct FcpxmlExporter: TranscriptExporter {
             """
             styleNumber += 1
         }
+        for chapter in transcript.chapterList {
+            let start = Self.rationalTime(chapter.start)
+            out += """
+                                        <chapter-marker start="\(start)" duration="1/30000s" value="\(Format.escapeXML(chapter.title))" posterOffset="0s"/>
+
+            """
+        }
         out += """
                                 </gap>
                             </spine>

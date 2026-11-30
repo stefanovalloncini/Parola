@@ -54,7 +54,7 @@ A 2xx answer counts as delivered. These answers will not change on a second try,
 | `sourceApp` | string | Bundle ID of the app the audio came from. Left out when unknown. |
 | `text` | string | The transcript as one string, segments joined by a space. |
 | `summary` | string | Left out when there is no summary. |
-| `chapters` | array | `title` and `start` (seconds). Empty when there are none. |
+| `chapters` | array | `title` and `start` (seconds), as the transcript shows them, the user's edits included. Empty when there are none. |
 | `actionItems` | array of strings | Empty when there are none. |
 | `segments` | array | `start`, `end`, `speaker` (left out when unlabelled) and `text`. Present only when "Include segments" is on. |
 

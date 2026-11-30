@@ -97,3 +97,44 @@ struct MCPStatsTests {
 private struct NullBridge: BridgeProtocol {
     func call(_ cmd: String, argsJSON: Data) async throws -> String { "{}" }
 }
+
+@Suite("MCP chapters and flags")
+struct MCPChaptersAndFlagsTests {
+    private func call(_ server: MCPServer, _ arguments: [String: Any]) async throws -> (text: String, isError: Bool) {
+        let request = JSONRPCRequest(
+            jsonrpc: "2.0",
+            id: .int(301),
+            method: "tools/call",
+            params: AnyDecodable(["name": "parola_get_chapters_and_flags", "arguments": arguments] as [String: Any])
+        )
+        let response = try #require(try await server.handle(request))
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(response)) as? [String: Any])
+        let result = try #require(json["result"] as? [String: Any])
+        let content = try #require(result["content"] as? [[String: Any]])
+        return (content.compactMap { $0["text"] as? String }.joined(), result["isError"] as? Bool ?? false)
+    }
+
+    @Test("parola_get_chapters_and_flags returns an entry's chapters and flags as JSON")
+    func readsMarks() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-mcp-marks-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = LibraryStore(libraryURL: folder, extraIndexer: nil)
+        let transcript = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 60, text: "una prova")],
+            language: "it", modelName: "m", chapters: [Chapter(id: "c1", title: "Apertura", start: 0)]
+        )
+        let entry = try await store.add(transcript: transcript, audioSource: nil, takeMarkers: [42])
+        let server = MCPServer(libraryStore: store, bridge: NullBridge())
+
+        #expect(ToolRegistry.allToolNames().contains("parola_get_chapters_and_flags"))
+        let reply = try await call(server, ["id": entry.id])
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(reply.text.utf8)) as? [String: Any])
+        #expect((json["chapters"] as? [[String: Any]])?.first?["title"] as? String == "Apertura")
+        #expect((json["flags"] as? [[String: Any]])?.first?["time"] as? Double == 42)
+
+        let missing = try await call(server, ["id": "nope"])
+        #expect(missing.isError)
+    }
+}

@@ -25,6 +25,8 @@ private struct JsonExport: Encodable {
     let sourceURL: String?
     let durationSeconds: Double?
     let summary: Summary?
+    /// The transcript's chapter list, which the summary's own copy may lag behind; absent when it has none.
+    let chapters: [Chapter]?
     let translation: TranscriptTranslation?
 
     init(_ transcript: Transcript) {
@@ -35,6 +37,7 @@ private struct JsonExport: Encodable {
         sourceURL = transcript.sourceURL.map { $0.isFileURL ? $0.lastPathComponent : $0.absoluteString }
         durationSeconds = transcript.durationSeconds
         summary = transcript.summary
+        chapters = transcript.chapterList.isEmpty ? nil : transcript.chapterList
         translation = transcript.translation
     }
 }

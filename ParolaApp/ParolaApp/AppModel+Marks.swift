@@ -1,0 +1,162 @@
+import Foundation
+import ParolaCore
+
+/// Flags and chapters the user sets while listening: flags live on the library entry, chapters on the transcript.
+extension AppModel {
+    // MARK: - Flags
+
+    /// Flags are kept on the library entry, so a batch result, fetched subtitles or a restored take has nowhere to put them.
+    var canAddFlags: Bool { selectedEntryID != nil && transcript != nil }
+
+    func addFlagAtPlayhead() {
+        guard canAddFlags else { return }
+        addFlag(at: playback.playerTime)
+    }
+
+    func addFlag(at seconds: Double) {
+        guard canAddFlags, seconds.isFinite else { return }
+        let time = max(0, seconds)
+        replaceFlags(selectedEntryFlags + [EntryFlag(time: time)], actionName: String(localized: "Add Flag"))
+    }
+
+    func deleteFlag(_ id: EntryFlag.ID) {
+        replaceFlags(selectedEntryFlags.filter { $0.id != id }, actionName: String(localized: "Delete Flag"))
+    }
+
+    func renameFlag(_ id: EntryFlag.ID, to label: String) {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let flags = selectedEntryFlags.map { flag in
+            guard flag.id == id else { return flag }
+            var renamed = flag
+            renamed.label = trimmed.isEmpty ? nil : trimmed
+            return renamed
+        }
+        replaceFlags(flags, actionName: String(localized: "Rename Flag"))
+    }
+
+    /// The one write path for the open entry's flags: shown at once, written in order, and undone by putting the list back.
+    func replaceFlags(_ flags: [EntryFlag], actionName: String) {
+        guard let entryID = selectedEntryID else { return }
+        let before = selectedEntryFlags
+        let after = flags.sortedByTime()
+        guard before != after else { return }
+        registerUndoStep(actionName: actionName) { model in
+            guard model.selectedEntryID == entryID else { return }
+            model.replaceFlags(before, actionName: actionName)
+        }
+        selectedEntryFlags = after
+        segmentMarkWritesInFlight += 1
+        flagWritesInFlight += 1
+        flagWritesEntryID = entryID
+        let previous = flagWrites
+        flagWrites = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            defer {
+                segmentMarkWritesInFlight -= 1
+                flagWritesInFlight -= 1
+                if flagWritesInFlight == 0 { flagWritesEntryID = nil }
+            }
+            do {
+                try await library.setFlags(after, for: entryID)
+            } catch {
+                nonFatalWarning = FailureText.message(for: error)
+            }
+            if flagWritesInFlight == 1 { await refreshLibraryAndWait() }
+        }
+    }
+
+    /// Next or previous flag in the window with the keys, keeping play or pause as it was.
+    func jumpToFlag(forward: Bool) {
+        let playback = keyWindowPlayback
+        guard playback.player != nil else { return }
+        let flags = keyViewerSession?.flags ?? selectedEntryFlags
+        let now = playback.playerTime
+        let target = forward ? flags.next(after: now) : flags.previous(before: now)
+        guard let target else { return }
+        playback.jump(toSeconds: target.time)
+    }
+
+    var keyWindowHasFlags: Bool {
+        !(keyViewerSession?.flags ?? selectedEntryFlags).isEmpty
+    }
+
+    // MARK: - Chapters
+
+    /// Chapters live on the transcript, so the main window can mark them on anything it shows; a saved entry keeps them.
+    var canEditChapters: Bool { transcript != nil }
+
+    /// Starts a chapter at `seconds` and puts its heading's name field up; a start already taken renames that chapter instead.
+    func startChapter(at seconds: Double, title: String) {
+        guard canEditChapters, seconds.isFinite else { return }
+        let start = max(0, seconds)
+        if let existing = smartChapters.first(where: { abs($0.start - start) < 0.5 }) {
+            renamingChapterID = existing.id
+            return
+        }
+        let chapter = Chapter(id: "user-\(UUID().uuidString)", title: title, start: start)
+        replaceChapters(smartChapters + [chapter], actionName: String(localized: "Start Chapter"))
+        renamingChapterID = chapter.id
+    }
+
+    func startChapter(at segment: TranscriptSegment) {
+        startChapter(at: segment.start, title: Self.chapterTitle(openingWith: segment.text))
+    }
+
+    func startChapterAtPlayhead() {
+        let time = playback.playerTime
+        let segment = transcript?.segments.first { $0.end > time && !$0.text.allSatisfy(\.isWhitespace) }
+        startChapter(at: time, title: segment.map { Self.chapterTitle(openingWith: $0.text) } ?? String(localized: "New Chapter"))
+    }
+
+    func renameChapter(_ id: Chapter.ID, to title: String) {
+        if renamingChapterID == id { renamingChapterID = nil }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        replaceChapters(smartChapters.map { chapter in
+            guard chapter.id == id else { return chapter }
+            var renamed = chapter
+            renamed.title = trimmed
+            return renamed
+        }, actionName: String(localized: "Rename Chapter"))
+    }
+
+    func deleteChapter(_ id: Chapter.ID) {
+        if renamingChapterID == id { renamingChapterID = nil }
+        replaceChapters(smartChapters.filter { $0.id != id }, actionName: String(localized: "Delete Chapter"))
+    }
+
+    /// Moves the chapter's start to where the main window's playhead stands.
+    func moveChapterStartToPlayhead(_ id: Chapter.ID) {
+        let time = max(0, playback.playerTime)
+        replaceChapters(smartChapters.map { chapter in
+            guard chapter.id == id else { return chapter }
+            var moved = chapter
+            moved.start = time
+            return moved
+        }, actionName: String(localized: "Move Chapter Start"))
+    }
+
+    /// The one edit path for the chapter list, AI chapters included: shown at once, saved, and undone by putting the list back.
+    func replaceChapters(_ chapters: [Chapter], actionName: String) {
+        guard transcript != nil else { return }
+        let entryID = selectedEntryID
+        let artifacts = derivedArtifactsGeneration
+        let before = smartChapters
+        let after = chapters.sorted { $0.start < $1.start }
+        guard before != after else { return }
+        registerUndoStep(actionName: actionName) { model in
+            guard model.isOnScreen(entryID, askedAt: artifacts) else { return }
+            model.replaceChapters(before, actionName: actionName)
+        }
+        smartChapters = after
+        persistChapters(after)
+    }
+
+    /// The opening words of the line a chapter starts at, as its first name.
+    static func chapterTitle(openingWith text: String) -> String {
+        let words = text.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
+        let title = words.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        return title.isEmpty ? String(localized: "New Chapter") : title
+    }
+}

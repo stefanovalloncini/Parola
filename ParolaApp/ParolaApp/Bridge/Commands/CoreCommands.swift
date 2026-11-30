@@ -125,7 +125,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "getTranscript",
                 area: .core,
-                summary: "Returns the open transcript's text and metadata, or null. text is the trimmed segments joined by spaces, as parola_transcribe returns it; speakerText, present when a segment has a speaker, is the speaker-labelled lines the LLM features send.",
+                summary: "Returns the open transcript's text and metadata, or null. text is the trimmed segments joined by spaces, as parola_transcribe returns it; speakerText, present when a segment has a speaker, is the speaker-labelled lines the LLM features send. chapters (id, title, start) and flags (id, time, label) are in time order, as the transcript shows them.",
                 kind: .sync,
                 handler: { _, ctx in
                     guard let t = ctx.model.transcript else { return .null }
@@ -135,6 +135,16 @@ extension ParolaAutomationServer {
                         "modelName": .string(t.modelName),
                         "segmentCount": .int(t.segments.count),
                         "durationSeconds": .double(t.durationSeconds ?? 0),
+                        "chapters": .array(ctx.model.smartChapters.map { chapter in
+                            .object(["id": .string(chapter.id), "title": .string(chapter.title), "start": .double(chapter.start)])
+                        }),
+                        "flags": .array(ctx.model.selectedEntryFlags.map { flag in
+                            .object([
+                                "id": .string(flag.id.uuidString),
+                                "time": .double(flag.time),
+                                "label": flag.label.map { .string($0) } ?? .null,
+                            ])
+                        }),
                     ]
                     if t.segments.contains(where: { $0.speaker?.isEmpty == false }) {
                         reply["speakerText"] = .string(t.promptText)

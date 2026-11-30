@@ -6,6 +6,7 @@ struct SegmentsScroll: View {
         var pauseByPrev: [Int: Double] = [:]
         var confidenceByID: [Int: SegmentConfidence.Bucket] = [:]
         var visible: [TranscriptSegment] = []
+        var chapterOpenings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
     }
 
     /// What a derive was made from, so rows kept across a pane switch come back only for the same rows.
@@ -15,6 +16,7 @@ struct SegmentsScroll: View {
         let speakerFilter: String?
         let favoritesOnly: Bool
         let favorites: Set<Int>
+        let chapters: [ContinuousChunks.ChapterStart]
     }
 
     private struct DerivedKey: Equatable {
@@ -23,6 +25,7 @@ struct SegmentsScroll: View {
         let speakerFilter: String?
         let favoritesOnly: Bool
         let favorites: Set<Int>
+        let chapters: [ContinuousChunks.ChapterStart]
     }
 
     private struct QCKey: Equatable {
@@ -87,7 +90,13 @@ struct SegmentsScroll: View {
                             .padding(.horizontal, DS.Spacing.medium)
                             .padding(.bottom, DS.Spacing.regular)
                         }
+                        let chapters = derived.chapterOpenings.isEmpty ? [] : host.chapters
                         ForEach(derived.visible) { seg in
+                            if let opened = derived.chapterOpenings[seg.id] {
+                                ForEach(opened.compactMap { id in chapters.first { $0.id == id } }) { chapter in
+                                    ChapterHeading(host: host, chapter: chapter, inset: DS.Spacing.medium)
+                                }
+                            }
                             SegmentCardSlot(
                                 host: host,
                                 segment: seg,
@@ -273,7 +282,8 @@ struct SegmentsScroll: View {
             favoritesOnly: host.favoritesOnly,
             // With the filter off the set cannot change the result, and carrying it would re-derive
             // the whole transcript on every star click.
-            favorites: host.favoritesOnly ? host.favorites : []
+            favorites: host.favoritesOnly ? host.favorites : [],
+            chapters: ContinuousChunks.chapterStarts(host.chapters)
         )
     }
 
@@ -296,8 +306,10 @@ struct SegmentsScroll: View {
         let speakerFilter = key.speakerFilter
         let favorites = key.favorites
         let favoritesOnly = key.favoritesOnly
+        let chapters = key.chapters.map { Chapter(id: $0.id, title: "", start: $0.start) }
         let source = DerivedSource(
-            entryID: key.entryID, segments: segments, speakerFilter: speakerFilter, favoritesOnly: favoritesOnly, favorites: favorites
+            entryID: key.entryID, segments: segments, speakerFilter: speakerFilter, favoritesOnly: favoritesOnly, favorites: favorites,
+            chapters: key.chapters
         )
         if let kept = host.keptRows?.take(Derived.self, for: source) {
             derived = kept
@@ -305,13 +317,17 @@ struct SegmentsScroll: View {
             return
         }
         guard segments.count > TranscriptDerive.synchronousCap else {
-            derived = Self.derive(segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
+            derived = Self.derive(
+                segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
+            )
             derivedSource = source
             return
         }
         deriveTask = Task {
             let computed = await Task.detached(priority: .userInitiated) {
-                Self.derive(segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
+                Self.derive(
+                    segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
+                )
             }.value
             guard !Task.isCancelled else { return }
             derived = computed
@@ -342,7 +358,7 @@ struct SegmentsScroll: View {
     }
 
     nonisolated static func derive(
-        segments: [TranscriptSegment], speakerFilter: String?, favorites: Set<Int>, favoritesOnly: Bool
+        segments: [TranscriptSegment], speakerFilter: String?, favorites: Set<Int>, favoritesOnly: Bool, chapters: [Chapter] = []
     ) -> Derived {
         var pauseByPrev: [Int: Double] = [:]
         for pause in SegmentPauses.detect(segments: segments, thresholdSeconds: 3.0) {
@@ -354,10 +370,12 @@ struct SegmentsScroll: View {
                 confidenceByID[segment.id] = SegmentConfidence.bucket(for: value)
             }
         }
+        let visible = visibleSegments(from: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
         return Derived(
             pauseByPrev: pauseByPrev,
             confidenceByID: confidenceByID,
-            visible: visibleSegments(from: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
+            visible: visible,
+            chapterOpenings: ChapterPlacement.openings(chapters: chapters, segments: visible)
         )
     }
 

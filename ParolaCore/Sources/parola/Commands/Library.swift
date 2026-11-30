@@ -6,7 +6,7 @@ struct Library: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "library",
         abstract: "Inspect and maintain the local Parola library.",
-        subcommands: [Verify.self, Stats.self, Folders.self]
+        subcommands: [Verify.self, Stats.self, Folders.self, Marks.self]
     )
 
     struct Stats: AsyncParsableCommand {
@@ -129,6 +129,40 @@ struct Library: AsyncParsableCommand {
             )
             let data = (try? JSONEncoder.pretty.encode(payload)) ?? Data()
             return String(decoding: data, as: UTF8.self)
+        }
+    }
+
+    struct Marks: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "marks",
+            abstract: "List a transcript's chapters and flags."
+        )
+
+        @Argument(help: "The entry's id, or the path to a .parola bundle.")
+        var entry: String
+
+        @Flag(help: "Output as JSON.")
+        var json: Bool = false
+
+        @Option(name: .long, help: "Library folder to read. Defaults to the app's library.")
+        var library: String?
+
+        func run() async throws {
+            CLIDiagnostics.installIfWanted(alwaysOn: false)
+            let marks = EntryMarks(document: try await document())
+            print(json ? marks.json : marks.text)
+        }
+
+        func document() async throws -> ParolaDocument {
+            let path = URL(fileURLWithPath: entry).resolvingSymlinksInPath()
+            if path.pathExtension == "parola", FileManager.default.fileExists(atPath: path.path) {
+                return try ParolaDocument.read(at: path)
+            }
+            do {
+                return try await libraryStore(at: library).load(entry).document
+            } catch {
+                throw usageError("No transcript in the library has the id \(entry), and it is not a .parola bundle.")
+            }
         }
     }
 

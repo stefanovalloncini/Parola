@@ -85,6 +85,10 @@ struct PlayPauseButton: View {
 struct MediaBar: View {
     let playback: TranscriptPlayback
     var chapters: [Chapter] = []
+    var flags: [EntryFlag] = []
+    /// Drops a flag at the playhead; nil in a window that leaves the document alone.
+    var onFlag: (() -> Void)?
+    var flagHelp: LocalizedStringKey = "Add Flag (M)"
     var hasTranslation = false
     var quietsPlay = false
 
@@ -113,6 +117,7 @@ struct MediaBar: View {
                     playback: playback,
                     scrubbingTo: $scrubbingTo,
                     chapters: chapters,
+                    flags: flags,
                     bandWidth: columnWidth,
                     preview: model.hasVideo ? preview : nil
                 )
@@ -159,12 +164,29 @@ struct MediaBar: View {
 
     private var options: some View {
         HStack(spacing: 2) {
+            if let onFlag {
+                flagButton(onFlag)
+            }
             skipSilencesButton
             speedMenu
         }
         .padding(.horizontal, 4)
         .frame(height: 36)
         .glassEffect(.regular.interactive(), in: Capsule())
+    }
+
+    private func flagButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "flag")
+                .font(.system(size: 14))
+                .foregroundStyle(DS.Color.primaryText)
+        }
+        .buttonStyle(GlyphButtonStyle(width: 28, height: 28, form: .circle))
+        .disabled(playback.player == nil)
+        .help(flagHelp)
+        .accessibilityLabel("Add Flag")
+        .accessibilityIdentifier("transcript.player.flag")
+        .axLeaf("MediaBar.Button.Flag")
     }
 
     private var skipSilencesButton: some View {
@@ -246,6 +268,7 @@ struct PlaybackProgressView: View {
     let playback: TranscriptPlayback
     @Binding var scrubbingTo: Double?
     var chapters: [Chapter] = []
+    var flags: [EntryFlag] = []
     var style: ScrubberTrack.Style = .band
     var bandWidth: CGFloat?
     var preview: FramePreviewer?
@@ -255,6 +278,7 @@ struct PlaybackProgressView: View {
             progress: scrubbingTo ?? playback.currentTime,
             duration: playback.durationSeconds,
             chapters: chapters,
+            flags: flags,
             segments: playback.segments,
             style: style,
             bandWidth: bandWidth,
@@ -356,6 +380,7 @@ struct ScrubberTrack: View {
     let progress: Double
     let duration: Double
     var chapters: [Chapter] = []
+    var flags: [EntryFlag] = []
     var segments: [TranscriptSegment] = []
     var style: Style = .band
     /// The band the track sits in is this wide, so the bubble can stay inside it.
@@ -416,6 +441,14 @@ struct ScrubberTrack: View {
                 }
                 .frame(height: style.track)
                 .mask { ChapterGapMask(ratios: gapFractions(width: width, inset: inset)).equatable() }
+
+                if style == .band, !flags.isEmpty {
+                    FlagTicks(ratios: flagFractions(width: width, inset: inset), color: DS.Palette.warning)
+                        .equatable()
+                        .frame(width: width, height: style.hairlineHeight)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 if style == .band, !isDragging, duration > 0, let x = hoverSpot {
                     Capsule()
@@ -506,6 +539,16 @@ struct ScrubberTrack: View {
             .map { Double(Self.knobCentre(ratio: $0, width: width, inset: inset) / width) }
     }
 
+    private func flagFractions(width: CGFloat, inset: CGFloat) -> [Double] {
+        Self.flagFractions(flags.map(\.time), duration: duration, width: width, inset: inset)
+    }
+
+    /// Each flag's place along the track as a share of its width, on the knob's travel so a tick sits under the knob at its time.
+    static func flagFractions(_ times: [Double], duration: Double, width: CGFloat, inset: CGFloat) -> [Double] {
+        guard duration > 0, width > 0 else { return [] }
+        return times.map { Double(knobCentre(ratio: $0 / duration, width: width, inset: inset) / width) }
+    }
+
     /// Where the bubble's left edge may sit, in the track's own coordinates: inside the band when it is known, else over the track.
     private func bubbleRoom(width: CGFloat) -> ClosedRange<CGFloat> {
         guard let bandWidth, bandWidth.isFinite else { return 0...max(0, width) }
@@ -531,6 +574,21 @@ private struct ChapterGapMask: View, Equatable {
             for ratio in ratios {
                 let x = (size.width * ratio).rounded()
                 context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.black))
+            }
+        }
+    }
+}
+
+/// A short upright tick at each flag; equatable so the playhead's moves don't redraw it.
+struct FlagTicks: View, Equatable {
+    let ratios: [Double]
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            for ratio in ratios {
+                let x = (size.width * ratio).rounded()
+                context.fill(Path(roundedRect: CGRect(x: x - 1, y: 0, width: 2, height: size.height), cornerRadius: 1), with: .color(color))
             }
         }
     }

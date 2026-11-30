@@ -2163,6 +2163,13 @@ final class AppModel {
     private(set) var selectedEntryFavorites: Set<Int> = []
     private(set) var selectedEntryNotes: [String: String] = [:]
     private(set) var selectedEntrySpeakerAssignments: [String: UUID] = [:]
+    /// The open entry's flags, earliest first; set at once by an edit, then kept from the library once its write lands.
+    var selectedEntryFlags: [EntryFlag] = []
+    /// The chapter whose heading shows a name field: a new one, or one Rename… asked for.
+    var renamingChapterID: Chapter.ID?
+    @ObservationIgnored var flagWritesInFlight = 0
+    @ObservationIgnored var flagWritesEntryID: LibraryEntry.ID?
+    @ObservationIgnored var flagWrites: Task<Void, Never>?
 
     // MARK: - Transcript windows
 
@@ -2193,6 +2200,10 @@ final class AppModel {
         if selectedEntryNotes != notes { selectedEntryNotes = notes }
         let assignments = manifest?.speakerAssignments ?? [:]
         if selectedEntrySpeakerAssignments != assignments { selectedEntrySpeakerAssignments = assignments }
+        if flagWritesInFlight == 0 || flagWritesEntryID != selectedEntryID {
+            let flags = (manifest?.flags ?? []).sortedByTime()
+            if selectedEntryFlags != flags { selectedEntryFlags = flags }
+        }
         let hasFavorites = !favorites.isEmpty
         if selectedEntryHasFavorites != hasFavorites { selectedEntryHasFavorites = hasFavorites }
     }

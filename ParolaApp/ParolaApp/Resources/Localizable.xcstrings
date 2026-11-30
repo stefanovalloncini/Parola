@@ -32197,6 +32197,259 @@
           }
         }
       }
+    },
+    "Add Flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi bandiera"
+          }
+        }
+      }
+    },
+    "Delete Flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina bandiera"
+          }
+        }
+      }
+    },
+    "Rename Flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina bandiera"
+          }
+        }
+      }
+    },
+    "Rename Flag…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina bandiera…"
+          }
+        }
+      }
+    },
+    "Start Chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia capitolo"
+          }
+        }
+      }
+    },
+    "New Chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo capitolo"
+          }
+        }
+      }
+    },
+    "Rename Chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina capitolo"
+          }
+        }
+      }
+    },
+    "Rename Chapter…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina capitolo…"
+          }
+        }
+      }
+    },
+    "Delete Chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina capitolo"
+          }
+        }
+      }
+    },
+    "Move Chapter Start": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta inizio capitolo"
+          }
+        }
+      }
+    },
+    "Add Flag (M)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi bandiera (M)"
+          }
+        }
+      }
+    },
+    "Previous Flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiera precedente"
+          }
+        }
+      }
+    },
+    "Next Flag": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiera successiva"
+          }
+        }
+      }
+    },
+    "Start Chapter at Playhead": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia capitolo alla testina"
+          }
+        }
+      }
+    },
+    "Move Start to Playhead": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta l’inizio alla testina"
+          }
+        }
+      }
+    },
+    "Chapter Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del capitolo"
+          }
+        }
+      }
+    },
+    "Chapter: %@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capitolo: %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Add Flag Here": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi bandiera qui"
+          }
+        }
+      }
+    },
+    "Start Chapter Here": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia capitolo qui"
+          }
+        }
+      }
+    },
+    "Flags · %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiere · %lld"
+          }
+        }
+      }
+    },
+    "Flags & Chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiere e capitoli"
+          }
+        }
+      }
+    },
+    "Flag at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiera a %@"
+          }
+        }
+      }
+    },
+    "Flag at %@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandiera a %1$@: %2$@"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

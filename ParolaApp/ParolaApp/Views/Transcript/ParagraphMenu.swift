@@ -72,6 +72,9 @@ struct ParagraphMenu {
                 Task { await model.readAloud(ReadAloudRequest(kind: .transcript, fromSegment: segmentID)) }
             })
         }
+        if host.isEditable {
+            items += MarkMenuItems.items(at: segment, hasEntry: hasEntry, model: model, leafPrefix: "Chunk")
+        }
         return items
     }
 
@@ -122,6 +125,27 @@ struct ParagraphMenu {
                 id: "favorite", title: isFavorite ? Text("Unfavorite") : Text("Favorite"), symbol: isFavorite ? "star.slash" : "star",
                 isEnabled: { hasEntry }, leaf: "Chunk.MenuItem.Favorite"
             ) { model.toggleSegmentFavorite(segment.id) },
+        ]
+    }
+}
+
+/// Add Flag Here and Start Chapter Here, the same in a paragraph's menu and a card's.
+@MainActor
+enum MarkMenuItems {
+    static func items(at segment: TranscriptSegment?, hasEntry: Bool, model: AppModel, leafPrefix: String) -> [MenuActionItem] {
+        [
+            MenuActionItem(
+                id: "addFlag", title: Text("Add Flag Here"), symbol: "flag", isEnabled: { segment != nil && hasEntry },
+                leaf: "\(leafPrefix).MenuItem.AddFlag"
+            ) {
+                if let segment { model.addFlag(at: segment.start) }
+            },
+            MenuActionItem(
+                id: "startChapter", title: Text("Start Chapter Here"), symbol: "text.line.first.and.arrowtriangle.forward",
+                isEnabled: { segment != nil }, leaf: "\(leafPrefix).MenuItem.StartChapter"
+            ) {
+                if let segment { model.startChapter(at: segment) }
+            },
         ]
     }
 }

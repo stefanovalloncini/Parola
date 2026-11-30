@@ -57,6 +57,21 @@ enum TranscriptHost {
         }
     }
 
+    /// The chapter list headings and the scrubber read; the main window's is the edited one.
+    var chapters: [Chapter] {
+        switch self {
+        case .main(let model): model.smartChapters
+        case .viewer(let session): session.transcript?.chapterList ?? []
+        }
+    }
+
+    var flags: [EntryFlag] {
+        switch self {
+        case .main(let model): model.selectedEntryFlags
+        case .viewer(let session): session.flags
+        }
+    }
+
     func note(for segmentID: TranscriptSegment.ID) -> String? {
         switch self {
         case .main(let model): model.currentSegmentNote(for: segmentID)
