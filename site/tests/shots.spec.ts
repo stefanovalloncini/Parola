@@ -128,7 +128,7 @@ test.describe("light scheme", () => {
       await page.goto(path);
       return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
     };
-    for (const selector of ["[data-hero]", "#library"]) {
+    for (const selector of ["[data-hero]", "#library", "#summary", "#export"]) {
       const english = await lightOf("/", selector);
       const italian = await lightOf("/it/", selector);
       expect(
@@ -136,7 +136,6 @@ test.describe("light scheme", () => {
         selector,
       ).toEqual([]);
     }
-    expect(await lightOf("/it/", "#export")).toEqual(await lightOf("/", "#export"));
   });
 
   test("every capture carries a description", async ({ page }) => {
