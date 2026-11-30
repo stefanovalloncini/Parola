@@ -36,6 +36,8 @@ The first launch opens a short introduction where you pick the speech engine (Ap
 - System-wide dictation with per-app rules, snippets and voice commands
 - Word-level timestamps, speaker detection, translation, and search across your library
 - Export to SRT, VTT, TXT, DOCX, PDF, FCPXML, LRC and more; burn subtitles into video
+- Flags and chapters while you listen: press M to flag the moment, start a chapter from any line, jump between them
+- Full-screen video with the transcript as captions, translated when a translation is shown
 - Summaries, chapters and chat over a transcript through Apple Intelligence, Ollama, or a cloud provider with your own key
 - Read a transcript or a summary aloud with the voices built into macOS or on-device voices you download
 - Send finished transcripts to a webhook, an Obsidian vault or Notion ([webhook format](docs/webhooks.md))
@@ -78,6 +80,12 @@ A podcast or an interview recorded with one file per speaker comes out as one tr
 ```
 
 Without `--track-name`, each speaker is named after the file. The files have to start at the same moment.
+
+To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
+
+```sh
+.build/debug/parola library marks <id> --json
+```
 
 `parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics` and `mcp`.
 
