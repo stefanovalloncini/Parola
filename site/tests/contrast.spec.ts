@@ -28,7 +28,8 @@ interface Shot {
 }
 
 const probeStyles = `
-  .hide-text, .hide-text * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; transition: none !important; }
+  *, *::before, *::after { transition: none !important; }
+  .hide-text, .hide-text * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }
   .hit-all, .hit-all * { pointer-events: auto !important; }
 `;
 
