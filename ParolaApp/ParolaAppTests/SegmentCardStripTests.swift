@@ -61,6 +61,15 @@ struct SegmentCardStripTests {
         #expect(shown, "the strip read \(Self.stripLeaves(in: hosted.host, strip))")
     }
 
+    @Test("a card the pointer never reached holds its strip already, faded out, so a hover changes only its opacity")
+    func stripIsBuiltBeforeAnyHover() {
+        let model = EntryWindowTestSupport.makeModel("card-strip-built")
+        let hosted = HostedWindow(Self.card().environment(model), width: 600, height: 200)
+        defer { hosted.close() }
+        let faded = hosted.host.subviews.filter { $0.alphaValue == 0 && String(describing: type(of: $0)).contains("GraphicsView") }
+        #expect(faded.count == 4, "the card held \(hosted.host.subviews.map { "\(type(of: $0)) \($0.alphaValue)" })")
+    }
+
     private static func card() -> SegmentCard {
         SegmentCard(
             segment: TranscriptSegment(id: 0, start: 1, end: 3, text: "alpha beta gamma"), isCurrent: false, translation: nil,
