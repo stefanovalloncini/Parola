@@ -13,10 +13,11 @@ public struct EntryFlag: Codable, Hashable, Sendable, Identifiable {
         self.label = label
     }
 
-    /// The flags a take's recording markers stand for. Their ids come from the markers, so two reads of one manifest agree.
+    /// The flags a take's recording markers stand for, one per time. Their ids come from the markers, so two reads of one manifest agree.
     public static func fromTakeMarkers(_ markers: [TimeInterval]) -> [EntryFlag] {
-        markers.enumerated().map { index, time in
-            EntryFlag(id: stableID(index: index, time: time), time: time)
+        var seen = Set<TimeInterval>()
+        return markers.enumerated().compactMap { index, time in
+            seen.insert(time).inserted ? EntryFlag(id: stableID(index: index, time: time), time: time) : nil
         }
     }
 

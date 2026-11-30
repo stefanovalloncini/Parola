@@ -2168,7 +2168,8 @@ final class AppModel {
     /// The chapter whose heading shows a name field: a new one, or one Rename… asked for.
     var renamingChapterID: Chapter.ID?
     @ObservationIgnored var flagWritesInFlight = 0
-    @ObservationIgnored var flagWritesEntryID: LibraryEntry.ID?
+    /// The list an edit just showed, with the entry it belongs to, until its writes land and the library is read again.
+    @ObservationIgnored var pendingFlags: (entryID: LibraryEntry.ID, flags: [EntryFlag])?
     @ObservationIgnored var flagWrites: Task<Void, Never>?
 
     // MARK: - Transcript windows
@@ -2200,10 +2201,9 @@ final class AppModel {
         if selectedEntryNotes != notes { selectedEntryNotes = notes }
         let assignments = manifest?.speakerAssignments ?? [:]
         if selectedEntrySpeakerAssignments != assignments { selectedEntrySpeakerAssignments = assignments }
-        if flagWritesInFlight == 0 || flagWritesEntryID != selectedEntryID {
-            let flags = (manifest?.flags ?? []).sortedByTime()
-            if selectedEntryFlags != flags { selectedEntryFlags = flags }
-        }
+        let pending = pendingFlags.flatMap { $0.entryID == selectedEntryID ? $0.flags : nil }
+        let flags = pending ?? (manifest?.flags ?? []).sortedByTime()
+        if selectedEntryFlags != flags { selectedEntryFlags = flags }
         let hasFavorites = !favorites.isEmpty
         if selectedEntryHasFavorites != hasFavorites { selectedEntryHasFavorites = hasFavorites }
     }

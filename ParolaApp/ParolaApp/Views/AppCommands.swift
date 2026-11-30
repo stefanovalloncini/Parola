@@ -379,7 +379,7 @@ struct PlaybackCommands: View {
         Divider()
         Button("Add Flag") { model.addFlagAtPlayhead() }
             .keyboardShortcut("m", modifiers: [])
-            .disabled(playback.player == nil || model.keyViewerSession != nil || !model.canAddFlags)
+            .disabled(playback.player == nil || model.keyViewerSession != nil || !model.canAddFlags || PlaybackKeyMonitor.stageShowsTake(model))
             .axLeaf("Menu.Playback.AddFlag")
         Button("Previous Flag") { model.jumpToFlag(forward: false) }
             .keyboardShortcut(.leftArrow, modifiers: [.command, .option])

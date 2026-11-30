@@ -65,6 +65,7 @@ struct ChapterHeading: View {
                         draft = chapter.title
                         fieldFocused = true
                     }
+                    .onDisappear { commit() }
                     .axLeaf("Chapter.Field.Name")
             } else {
                 Text(chapter.title)

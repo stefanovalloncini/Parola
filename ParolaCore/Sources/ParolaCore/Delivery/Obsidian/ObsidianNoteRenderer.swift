@@ -230,14 +230,15 @@ public enum ObsidianNoteRenderer {
         let chapters = payload.chapters
         guard !text.isEmpty || !actionItems.isEmpty || !chapters.isEmpty else { return nil }
 
-        var blocks = ["## Summary"]
+        let hasSummary = !text.isEmpty || !actionItems.isEmpty
+        var blocks = hasSummary ? ["## Summary"] : []
         if !text.isEmpty { blocks.append(text) }
         if !actionItems.isEmpty {
             blocks.append("### Action items")
             blocks.append(actionItems.map { "- [ ] \($0)" }.joined(separator: "\n"))
         }
         if !chapters.isEmpty {
-            blocks.append("### Chapters")
+            blocks.append(hasSummary ? "### Chapters" : "## Chapters")
             blocks.append(
                 chapters
                     .map { "- \(Timecode.format($0.start)) — \(oneLine($0.title))" }

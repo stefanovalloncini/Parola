@@ -45,24 +45,24 @@ extension AppModel {
             model.replaceFlags(before, actionName: actionName)
         }
         selectedEntryFlags = after
+        pendingFlags = (entryID, after)
         segmentMarkWritesInFlight += 1
         flagWritesInFlight += 1
-        flagWritesEntryID = entryID
         let previous = flagWrites
         flagWrites = Task { [weak self] in
             await previous?.value
             guard let self else { return }
-            defer {
-                segmentMarkWritesInFlight -= 1
-                flagWritesInFlight -= 1
-                if flagWritesInFlight == 0 { flagWritesEntryID = nil }
-            }
             do {
                 try await library.setFlags(after, for: entryID)
             } catch {
                 nonFatalWarning = FailureText.message(for: error)
             }
-            if flagWritesInFlight == 1 { await refreshLibraryAndWait() }
+            segmentMarkWritesInFlight -= 1
+            flagWritesInFlight -= 1
+            guard flagWritesInFlight == 0 else { return }
+            // Read back what the disk holds: a failed write shows the list it kept, not the one it couldn't save.
+            pendingFlags = nil
+            await refreshLibraryAndWait()
         }
     }
 
@@ -87,20 +87,25 @@ extension AppModel {
     var canEditChapters: Bool { transcript != nil }
 
     /// Starts a chapter at `seconds` and puts its heading's name field up; a start already taken renames that chapter instead.
-    func startChapter(at seconds: Double, title: String) {
+    /// From anywhere but the line itself, the transcript scrolls to the heading first, so the field opens where it can be seen.
+    func startChapter(at seconds: Double, title: String, revealing: Bool = true) {
         guard canEditChapters, seconds.isFinite else { return }
         let start = max(0, seconds)
-        if let existing = smartChapters.first(where: { abs($0.start - start) < 0.5 }) {
-            renamingChapterID = existing.id
-            return
+        let chapter = smartChapters.first { abs($0.start - start) < 0.5 }
+            ?? Chapter(id: "user-\(UUID().uuidString)", title: title, start: start)
+        if !smartChapters.contains(chapter) {
+            replaceChapters(smartChapters + [chapter], actionName: String(localized: "Start Chapter"))
         }
-        let chapter = Chapter(id: "user-\(UUID().uuidString)", title: title, start: start)
-        replaceChapters(smartChapters + [chapter], actionName: String(localized: "Start Chapter"))
+        if revealing, let transcript,
+           let opening = ChapterPlacement.openings(chapters: [chapter], segments: transcript.segments).keys.first {
+            pendingRevealSegmentID = opening
+        }
         renamingChapterID = chapter.id
     }
 
+    /// From a line's own menu: its heading lands right above it, already on screen.
     func startChapter(at segment: TranscriptSegment) {
-        startChapter(at: segment.start, title: Self.chapterTitle(openingWith: segment.text))
+        startChapter(at: segment.start, title: Self.chapterTitle(openingWith: segment.text), revealing: false)
     }
 
     func startChapterAtPlayhead() {

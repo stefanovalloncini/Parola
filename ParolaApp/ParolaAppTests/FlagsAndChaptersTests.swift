@@ -66,6 +66,31 @@ struct FlagsAndChaptersTests {
         #expect(model.selectedEntryFlags.first?.label == "Owner")
     }
 
+    @Test("a flag pending on one entry never shows on another, and each entry keeps its own list on disk")
+    func pendingFlagsStayWithTheirEntry() async throws {
+        let (model, _) = try await openModel("flags-switch")
+        let first = try #require(model.selectedEntryID)
+        _ = try await EntryWindowTestSupport.store(model).add(
+            transcript: EntryWindowTestSupport.transcript(texts: ["other"], speakers: [nil]), audioSource: nil, takeMarkers: [0.5]
+        )
+        await EntryWindowTestSupport.syncLibrary(model)
+        let second = try #require(model.libraryEntries.first { $0.id != first }?.id)
+
+        model.addFlag(at: 2)
+        model.openInMainWindow(second) {}
+        _ = await waitUntil { model.selectedEntryID == second }
+        #expect(model.selectedEntryFlags.map(\.time) == [0.5])
+        model.openInMainWindow(first) {}
+        _ = await waitUntil { model.selectedEntryID == first }
+        #expect(model.selectedEntryFlags.map(\.time) == [2])
+
+        model.addFlag(at: 1)
+        _ = await waitUntil { model.flagWritesInFlight == 0 && model.pendingFlags == nil }
+        #expect(model.selectedEntryFlags.map(\.time) == [1, 2])
+        #expect(try await storedFlags(model) == [1, 2])
+        #expect(try await EntryWindowTestSupport.store(model).load(second).entry.flags.map(\.time) == [0.5])
+    }
+
     @Test("a transcript with no library entry offers no flags")
     func unsavedTranscriptHasNoFlags() {
         let model = EntryWindowTestSupport.makeModel("flags-unsaved")

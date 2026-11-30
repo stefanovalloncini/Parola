@@ -12,16 +12,14 @@ extension AppModel {
     /// The one way a summary starts: it lands on `entryID` whatever is on screen by then (nil: an unsaved transcript).
     @discardableResult
     func summarise(entry entryID: LibraryEntry.ID?, transcript: Transcript, options: SummaryOptions? = nil) -> Task<Summary, any Error>? {
-        startSummary(for: entryID, transcript: transcript, options: options ?? summaryOptions, summarise: makeSummariser(), forChat: false)
+        startSummary(for: entryID, transcript: transcript, options: options ?? summaryOptions, summarise: makeSummariser())
     }
 
-    /// A summary a chat starts keeps the chapters the entry already has.
     private func startSummary(
         for entryID: LibraryEntry.ID?,
         transcript: Transcript,
         options: SummaryOptions,
-        summarise: @escaping @Sendable (Transcript, SummaryOptions) async throws -> Summary,
-        forChat: Bool
+        summarise: @escaping @Sendable (Transcript, SummaryOptions) async throws -> Summary
     ) -> Task<Summary, any Error>? {
         guard features.isEnabled(.ai) else { return nil }
         let artifacts = derivedArtifactsGeneration
@@ -31,7 +29,7 @@ extension AppModel {
             for: entryID,
             work: { try await summarise(transcript, options) },
             land: { [weak self] summary, entryID in
-                await self?.landSummary(summary, for: entryID, askedAt: artifacts, keepingChapters: forChat)
+                await self?.landSummary(summary, for: entryID, askedAt: artifacts)
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
@@ -50,15 +48,11 @@ extension AppModel {
     }
 
     /// Disk first, then the pane if the entry is on screen by then, so an open racing the landing can't keep a copy without it.
-    private func landSummary(
-        _ summary: Summary,
-        for entryID: LibraryEntry.ID?,
-        askedAt artifacts: Int,
-        keepingChapters: Bool
-    ) async {
+    /// A chapter list the transcript already has is kept: a summary's chapters only fill an empty one, and Regenerate Chapters replaces it.
+    private func landSummary(_ summary: Summary, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
         if let entryID {
             do {
-                try await library.mutateTranscript(for: entryID) { $0.install(summary: summary, keepingChapters: keepingChapters) }
+                try await library.mutateTranscript(for: entryID) { $0.install(summary: summary, keepingChapters: true) }
                 queueSummaryExport(summary, of: entryID)
             } catch {
                 ParolaLog.error(.library, "summary could not be saved to the library", [.error: .error(error)])
@@ -66,9 +60,12 @@ extension AppModel {
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }
         let before = aiResultsSnapshot
-        transcript?.install(summary: summary, keepingChapters: keepingChapters)
+        transcript?.install(summary: summary, keepingChapters: true)
         adoptSavedChapters()
-        if let before, let replaced = before.summary, !replaced.text.isEmpty {
+        guard let before else { return }
+        let replacedSummary = before.summary.map { !$0.text.isEmpty } ?? false
+        let replacedChapters = !(before.chapters ?? []).isEmpty && before.chapters != transcript?.chapters
+        if replacedSummary || replacedChapters {
             registerAIResultsUndo(String(localized: "Regenerate Summary"), fields: [.summary, .chapters], before: before)
         }
     }
@@ -112,8 +109,7 @@ extension AppModel {
             for: entryID,
             transcript: transcript,
             options: summaryOptions,
-            summarise: makeSummariser(for: digestTask),
-            forChat: true
+            summarise: makeSummariser(for: digestTask)
         )
         guard let run else { throw CancellationError() }
         return try await run.value

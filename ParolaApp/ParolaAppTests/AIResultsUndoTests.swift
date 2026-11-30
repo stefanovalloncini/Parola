@@ -129,6 +129,23 @@ struct AIResultsUndoTests {
         #expect(restored)
     }
 
+    @Test("a summary keeps the chapters the user made, on screen and on disk, and only fills an empty list")
+    func summaryKeepsHandMadeChapters() async throws {
+        var seed = Self.seed()
+        seed.summary = nil
+        let mine = [Chapter(id: "user-1", title: "Mine", start: 1)]
+        seed.chapters = mine
+        let id = try await open(seed)
+        model.summariseOperation = { _, _ in Summary(text: "first recap", chapters: [Chapter(title: "AI", start: 0)]) }
+        model.summariseTranscript()
+        let landed = await waitUntil { !model.isSummarising && model.transcript?.summary?.text == "first recap" }
+        #expect(landed)
+        #expect(model.smartChapters == mine)
+        let disk = await stored(id)
+        #expect(disk?.chapters == mine)
+        #expect(disk?.summary?.chapters == mine)
+    }
+
     @Test("a first summary leaves nothing to undo")
     func firstSummaryRegistersNothing() async throws {
         var seed = Self.seed()
