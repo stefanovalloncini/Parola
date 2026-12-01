@@ -1,8 +1,7 @@
 import MediaPlayer
 import ParolaSpeech
 
-/// The one holder of the system's play, pause and skip commands and of Now Playing, shared by Read Aloud and every
-/// transcript player: the one playing, or the last to play, holds them; with nothing loaded, nothing is registered.
+/// The system's play and skip commands and Now Playing, shared by Read Aloud and every transcript player.
 @MainActor
 final class NowPlayingOwner {
     let system: any NowPlayingPublishing
@@ -29,6 +28,7 @@ final class NowPlayingOwner {
     }
 
     fileprivate func published(by lane: NowPlayingLane, isPlaying: Bool) {
+        lane.isPlaying = isPlaying
         if isPlaying {
             plays += 1
             lane.lastPlay = plays
@@ -41,7 +41,7 @@ final class NowPlayingOwner {
     fileprivate func withdrawn(by lane: NowPlayingLane) {
         guard holder === lane else { return }
         let next = lanes.compactMap(\.lane)
-            .filter { $0 !== lane && $0.shown != nil }
+            .filter { $0 !== lane && $0.shown != nil && $0.isPlaying }
             .max { $0.lastPlay < $1.lastPlay }
         holder = next
         if let next { next.shown?(system) } else { system.withdraw() }
@@ -54,6 +54,8 @@ final class NowPlayingLane: NowPlayingPublishing {
     var onCommand: ((NowPlayingCommand) -> MPRemoteCommandHandlerStatus)?
     fileprivate var shown: ((any NowPlayingPublishing) -> Void)?
     fileprivate var lastPlay = 0
+    /// A paused lane never takes over from one that lets go: a reader yielding to a take hands the keys back to the system.
+    fileprivate var isPlaying = false
     private weak var owner: NowPlayingOwner?
 
     fileprivate init(owner: NowPlayingOwner) {
@@ -73,6 +75,7 @@ final class NowPlayingLane: NowPlayingPublishing {
     func withdraw() {
         guard shown != nil else { return }
         shown = nil
+        isPlaying = false
         owner?.withdrawn(by: self)
     }
 }

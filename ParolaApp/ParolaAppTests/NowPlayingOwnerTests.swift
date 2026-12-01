@@ -9,7 +9,7 @@ import ParolaTestSupport
 @MainActor
 @Suite("Now Playing owner")
 struct NowPlayingOwnerTests {
-    @Test("the one that plays holds the keys, the other gets them back when it lets go, and nothing is published with nothing loaded")
+    @Test("the one that plays holds the keys, a paused one never takes them back, and nothing is published with nothing playing")
     func ownerSwitches() {
         let system = RecordingNowPlaying()
         let owner = NowPlayingOwner(system: system)
@@ -28,21 +28,68 @@ struct NowPlayingOwnerTests {
         #expect(system.clocks.isEmpty)
 
         transcript.publish(title: "Weekly", clock: clock, isPlaying: true)
-        reading.publish(title: "Reading", unitIndex: 1, unitCount: 2, isPlaying: false)
+        reading.publish(title: "Reading", unitIndex: 1, unitCount: 2, isPlaying: true)
         system.fire(.next)
-        #expect(heard == ["reading", "transcript"])
+        #expect(heard == ["reading", "reading"])
+
+        transcript.publish(title: "Weekly", clock: clock, isPlaying: true)
+        system.fire(.next)
+        #expect(heard == ["reading", "reading", "transcript"])
         #expect(system.clocks.last?.title == "Weekly")
-        #expect(system.publications.count == 1)
 
         transcript.withdraw()
         #expect(system.isPublished)
         #expect(system.publications.last?.unitIndex == 1)
         system.fire(.toggle)
-        #expect(heard == ["reading", "transcript", "reading"])
+        #expect(heard == ["reading", "reading", "transcript", "reading"])
 
         reading.withdraw()
         #expect(!system.isPublished)
         #expect(system.fire(.toggle) == .noActionableNowPlayingItem)
+    }
+
+    @Test("a reader that yields to a take leaves a paused transcript unpublished, so the keys go back to the system")
+    func yieldLeavesPausedTranscriptOut() {
+        let system = RecordingNowPlaying()
+        let owner = NowPlayingOwner(system: system)
+        let reading = owner.lane()
+        let transcript = owner.lane()
+        let clock = NowPlayingClock(elapsed: 3, duration: 60, rate: 0)
+        transcript.publish(title: "Weekly", clock: clock, isPlaying: true)
+        transcript.publish(title: "Weekly", clock: clock, isPlaying: false)
+        reading.publish(title: "Reading", unitIndex: 0, unitCount: 2, isPlaying: true)
+        let clocksBefore = system.clocks.count
+
+        reading.withdraw()
+        #expect(!system.isPublished)
+        #expect(system.clocks.count == clocksBefore)
+        #expect(system.fire(.play) == .noActionableNowPlayingItem)
+
+        transcript.publish(title: "Weekly", clock: clock, isPlaying: false)
+        #expect(system.isPublished)
+    }
+
+    @Test("a transcript only loaded never takes the keys, and the main window's and an entry window's hand over when one closes")
+    func twoTranscripts() {
+        let system = RecordingNowPlaying()
+        let owner = NowPlayingOwner(system: system)
+        let main = TranscriptPlayback()
+        let entry = TranscriptPlayback()
+        main.publishNowPlaying(to: owner.lane()) { "Main" }
+        entry.publishNowPlaying(to: owner.lane()) { "Entry" }
+        main.isPlaying = true
+        entry.seek(to: 4)
+        #expect(system.clocks.last?.title == "Main")
+
+        entry.isPlaying = true
+        #expect(system.clocks.last?.title == "Entry")
+        main.isPlaying = false
+        #expect(system.clocks.last?.title == "Entry")
+
+        entry.tearDown()
+        #expect(!system.isPublished)
+        main.isPlaying = true
+        #expect(system.clocks.last?.title == "Main")
     }
 
     @Test("a transcript claims the keys once it plays, skips 5 s on next and previous, and lets go when its player goes")
