@@ -135,6 +135,11 @@ public actor SpeakerVoiceStore {
         !notRecognized.contains(person)
     }
 
+    /// The people whose recognition is off.
+    public var peopleNotRecognized: Set<UUID> {
+        notRecognized
+    }
+
     /// Deletes every sample of every person; whose recognition is off stays as it is.
     public func forgetAll() {
         guard !voices.isEmpty else { return }
@@ -177,6 +182,11 @@ public actor SpeakerVoiceStore {
     }
 
     // MARK: - Entries
+
+    /// What voice recognition did to every entry it touched.
+    public var entryStates: [String: EntryVoiceState] {
+        entries
+    }
 
     /// What voice recognition did to one entry; empty for an entry it never touched.
     public func state(for entryID: String) -> EntryVoiceState {
@@ -221,6 +231,13 @@ public actor SpeakerVoiceStore {
         dropIfEmpty(entryID)
         saveState()
         return named
+    }
+
+    /// The undo of Not Them: the person may be offered for the entry again.
+    public func liftRejection(entryID: String, person: UUID) {
+        guard entries[entryID]?.rejected.remove(person) != nil else { return }
+        dropIfEmpty(entryID)
+        saveState()
     }
 
     /// Drops an entry's voice marks and keeps its rejections, for speakers detected or transcribed again.

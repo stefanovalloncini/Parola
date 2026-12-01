@@ -294,6 +294,24 @@ struct SpeakerVoiceStoreTests {
         #expect(await store.state(for: "e1") == EntryVoiceState(rejected: [carla]))
     }
 
+    @Test("lifting a rejection lets the person be offered again and survives a reload")
+    func liftRejection() async throws {
+        let dir = try makeDirectory()
+        let anna = UUID()
+        let carla = UUID()
+        let store = SpeakerVoiceStore(directory: dir)
+        await store.reject(entryID: "e1", person: anna)
+        await store.reject(entryID: "e1", person: carla)
+        await store.setRecognition(false, for: carla)
+
+        await store.liftRejection(entryID: "e1", person: anna)
+
+        let reloaded = SpeakerVoiceStore(directory: dir)
+        #expect(await reloaded.state(for: "e1").rejected == [carla])
+        #expect(await reloaded.entryStates.keys.sorted() == ["e1"])
+        #expect(await reloaded.peopleNotRecognized == [carla])
+    }
+
     @Test("merge points marks and rejections at the target and keeps one mark per person")
     func mergeRepointsEntries() async throws {
         let anna = UUID()
