@@ -30,6 +30,7 @@ private actor ScriptedTrack: LiveAudioSource {
     private(set) var prepared = false
     private(set) var started = false
     private var ends: (@Sendable () -> Void)?
+    private var writeFailed: (@Sendable (String) -> Void)?
 
     init(
         file: URL, startFailure: (any Error)? = nil, prepareFailure: (any Error)? = nil, holdsStart: Bool = false,
@@ -100,6 +101,15 @@ private actor ScriptedTrack: LiveAudioSource {
     /// Ends as ScreenCaptureKit's capture does after a display change, without being asked.
     func endByItself() {
         ends?()
+    }
+
+    func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        writeFailed = handler
+    }
+
+    /// Its file stops taking writes while the input goes on, as when its folder becomes unwritable.
+    func failWrites() {
+        writeFailed?(FixedFailureText.recordingNotWritten)
     }
 }
 
@@ -1167,6 +1177,37 @@ extension TranscriberMockSuites {
                 #expect(model.recording?.state == .recording)
                 #expect(model.micTrack?.stalled == true)
                 #expect(model.takeMicTrackState == .stopped)
+                await model.discardTake()
+            }
+        }
+
+        @Test("a microphone file that stops taking writes stops your side only: the Mac audio records on and your lane stays stopped")
+        func micWriteFailureStopsOnlyYourSide() async throws {
+            try await withMocksCleared([.audioSource, .transcriber]) {
+                await installMockTranscriber(segments: [(0, 1, "Welcome, everyone.")])
+                let model = makeModel()
+                model.micTrackStallTicks = 3
+                let files = try meetingFiles(model)
+                let mac = ScriptedTrack(file: files.mac)
+                let mic = ScriptedTrack(file: files.mic)
+                try await startMeeting(model, mac: mac, mic: mic)
+                let micUp = await waitForMicTrack(model)
+                #expect(micUp)
+                mic.levelMeter.record(0.2)
+
+                await mic.failWrites()
+                let noticed = await waitUntil { model.takeMicTrackState == .stopped }
+                #expect(noticed)
+                for _ in 0..<12 {
+                    mac.levelMeter.record(0.3)
+                    mic.levelMeter.record(0.2)
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                #expect(model.recording?.state == .recording)
+                #expect(!model.takeStoppedOnItsOwn)
+                #expect(model.takeMicTrackState == .stopped, "an input that still hears doesn't bring a dead file back")
+                #expect(model.micTrack?.stoppedEarly == true)
+                #expect(model.exportNotice?.message == AppModel.micTrackStoppedMessage())
                 await model.discardTake()
             }
         }

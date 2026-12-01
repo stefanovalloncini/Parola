@@ -15,6 +15,8 @@ struct MicTrack {
     var lastMicReading: ContinuousClock.Instant?
     var lastMacReading: ContinuousClock.Instant?
     var quietTicks = 0
+    /// Its file stopped taking writes: the input may still be heard, but nothing more of it is kept.
+    var lostFile = false
 }
 
 /// Where a meeting's microphone track stands, for the "You" meter.
@@ -126,7 +128,7 @@ extension AppModel {
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
         await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
         await capture.whenCaptureEnds(micTrackEndHandler(take: take.id))
-        await capture.whenWriteFails(takeWriteFailedHandler(take: take.id))
+        await capture.whenWriteFails(micTrackWriteFailedHandler(take: take.id))
         do {
             try await capture.start(within: MicDeadline.start)
         } catch {
@@ -195,7 +197,7 @@ extension AppModel {
                 writeRecordingCheckpoint()
             }
         }
-        if recording?.takeID == take.id, recording?.state == .recording {
+        if !track.lostFile, recording?.takeID == take.id, recording?.state == .recording {
             let micReading = meter.lastReadingAt
             let macReading = macMeter.lastReadingAt
             if micReading != track.lastMicReading {
@@ -213,7 +215,7 @@ extension AppModel {
             track.lastMacReading = macReading
         }
         micTrack = track
-        return peak
+        return track.lostFile ? nil : peak
     }
 
     /// The microphone track stopped before the take did: it keeps what it recorded and the You lane says so, and the Mac audio goes on. True when that ended the take, the Mac audio having stopped too.
@@ -243,6 +245,21 @@ extension AppModel {
         guard var track = micTrack, track.takeID == takeID, track.capture != nil, !track.stalled,
               recording?.takeID == takeID, recording?.isCapturing == true else { return }
         ParolaLog.notice(.audioRecording, "a meeting's microphone track gave up on its input")
+        _ = micTrackStalled(&track, take: takeID, heard: track.capture?.levelMeter.lastReadingAt != nil)
+    }
+
+    /// What the microphone track's capture calls once its file stops taking writes: your side stops there, and the Mac audio goes on.
+    func micTrackWriteFailedHandler(take takeID: Int) -> @Sendable (String) -> Void {
+        { [weak self] _ in
+            Task { @MainActor in self?.micTrackWriteFailed(take: takeID) }
+        }
+    }
+
+    func micTrackWriteFailed(take takeID: Int) {
+        guard var track = micTrack, track.takeID == takeID, track.capture != nil, !track.lostFile,
+              recording?.takeID == takeID, recording?.isCapturing == true else { return }
+        ParolaLog.error(.audioRecording, "a meeting's microphone track stopped taking writes")
+        track.lostFile = true
         _ = micTrackStalled(&track, take: takeID, heard: track.capture?.levelMeter.lastReadingAt != nil)
     }
 
