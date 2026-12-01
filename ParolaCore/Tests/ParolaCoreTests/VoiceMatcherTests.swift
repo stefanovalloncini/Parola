@@ -59,16 +59,27 @@ struct VoiceMatcherTests {
         #expect(matches.map(\.person) == [anna])
     }
 
-    @Test("the speaker that loses a person still gets its own next person when that one clears the bars")
-    func loserTakesNextPerson() {
+    @Test("a speaker close to two people gets nobody, even after the first is taken by a closer speaker")
+    func noNameByElimination() {
         let speaker1: [Float] = [0.92, 0.19, 0.3428, 0]
         let matches = VoiceMatcher.match(
             [candidate("Speaker 1", speaker1), candidate("Speaker 2", axis(0))],
             against: [anna: voice(axis(0)), bruno: voice([0.8, 0.6, 0, 0])]
         )
-        let named = Dictionary(uniqueKeysWithValues: matches.map { ($0.speaker, $0.person) })
-        #expect(named["Speaker 2"] == anna)
-        #expect(named["Speaker 1"] == bruno)
+        #expect(matches.map(\.speaker) == ["Speaker 2"])
+        #expect(matches.map(\.person) == [anna])
+    }
+
+    @Test("a speaker whose best person is already in the entry gets nobody, not the runner-up")
+    func presentBestBlocksRunnerUp() {
+        let carla = UUID()
+        let dana = UUID()
+        let matches = VoiceMatcher.match(
+            [candidate("Speaker 3", [0.93, 0.1267, 0.345, 0])],
+            against: [carla: voice(axis(0)), dana: voice([0.8, 0.6, 0, 0])],
+            present: [carla]
+        )
+        #expect(matches.isEmpty)
     }
 
     @Test("a best score within the margin of the second-best person is no match")
@@ -85,7 +96,8 @@ struct VoiceMatcherTests {
         #expect(matches.isEmpty)
     }
 
-    @Test("a person rejected for the entry or already in it is skipped", arguments: ["rejected", "present"])
+    @Test("a speaker whose best person is rejected for the entry or already in it gets nobody",
+          arguments: ["rejected", "present"])
     func skippedPerson(_ why: String) {
         let excluded: Set<UUID> = [anna]
         let matches = VoiceMatcher.match(
@@ -94,7 +106,7 @@ struct VoiceMatcherTests {
             present: why == "present" ? excluded : [],
             rejected: why == "rejected" ? excluded : []
         )
-        #expect(matches.map(\.person) == [bruno])
+        #expect(matches.isEmpty)
     }
 
     @Test("Unknown is never matched")

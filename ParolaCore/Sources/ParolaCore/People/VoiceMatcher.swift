@@ -38,6 +38,7 @@ public struct VoiceCandidate: Sendable, Hashable {
     }
 }
 
+/// A speaker named by voice: the person and how similar the speaker sounded to them.
 public struct VoiceMatch: Sendable, Hashable {
     public var speaker: String
     public var person: UUID
@@ -51,9 +52,11 @@ public struct VoiceMatch: Sendable, Hashable {
 }
 
 /// Decides which speakers of one transcript are people Parola already knows by voice. A person scores a speaker
-/// with the best similarity over that person's samples; a speaker is named only with enough speech, a score over
-/// the threshold and a margin over every other person still open, and never as `Unknown`, as a person already in
-/// the entry or as one the user rejected for it. Each person goes to at most one speaker, the closest first.
+/// with the best similarity over that person's samples, and each speaker is ranked against every person with a
+/// voice. A speaker is named only when its best person clears the threshold, leads the second-best by the margin,
+/// is not already in the entry, was not rejected for it, and is not the best person of another speaker who scores
+/// higher; otherwise it gets nobody, never its next choice. `Unknown` and speakers with too little speech are never
+/// named.
 public enum VoiceMatcher {
     public static let unknownSpeaker = "Unknown"
 
@@ -67,37 +70,27 @@ public enum VoiceMatcher {
         let eligible = candidates.filter {
             $0.speaker != unknownSpeaker && $0.seconds >= settings.minimumSpeechSeconds && !$0.embedding.isEmpty
         }
-        let people = voices.filter { !present.contains($0.key) && !rejected.contains($0.key) && !$0.value.isEmpty }
-        var scores: [String: [UUID: Float]] = [:]
-        for candidate in eligible {
-            for (person, samples) in people {
-                let best = samples.compactMap { similarity(candidate.embedding, $0.embedding) }.max()
-                if let best { scores[candidate.speaker, default: [:]][person] = best }
+        let best = eligible.compactMap { candidate -> (speaker: String, person: UUID, score: Float, second: Float?)? in
+            let ranked = voices.compactMap { person, samples -> (UUID, Float)? in
+                let scores = samples.compactMap { similarity(candidate.embedding, $0.embedding) }
+                return scores.max().map { (person, $0) }
             }
+            .sorted { $0.1 == $1.1 ? $0.0.uuidString < $1.0.uuidString : $0.1 > $1.1 }
+            guard let top = ranked.first else { return nil }
+            return (candidate.speaker, top.0, top.1, ranked.dropFirst().first?.1)
         }
-
-        var matches: [VoiceMatch] = []
-        var openSpeakers = Set(eligible.map(\.speaker))
-        var openPeople = Set(people.keys)
-        while true {
-            var pick: VoiceMatch?
-            for speaker in openSpeakers.sorted() {
-                let ranked = (scores[speaker] ?? [:])
-                    .filter { openPeople.contains($0.key) }
-                    .sorted { $0.value == $1.value ? $0.key.uuidString < $1.key.uuidString : $0.value > $1.value }
-                guard let best = ranked.first, best.value >= settings.threshold else { continue }
-                if ranked.count > 1, best.value - ranked[1].value < settings.margin { continue }
-                if best.value > (pick?.similarity ?? -.infinity) {
-                    pick = VoiceMatch(speaker: speaker, person: best.key, similarity: best.value)
-                }
-            }
-            guard let pick else { break }
-            matches.append(pick)
-            openSpeakers.remove(pick.speaker)
-            openPeople.remove(pick.person)
+        return best.compactMap { pick -> VoiceMatch? in
+            guard pick.score >= settings.threshold,
+                  pick.score - (pick.second ?? -1) >= settings.margin - marginTolerance,
+                  !present.contains(pick.person), !rejected.contains(pick.person) else { return nil }
+            let outscored = best.contains { $0.speaker != pick.speaker && $0.person == pick.person && $0.score >= pick.score }
+            return outscored ? nil : VoiceMatch(speaker: pick.speaker, person: pick.person, similarity: pick.score)
         }
-        return matches
+        .sorted { $0.speaker < $1.speaker }
     }
+
+    /// Float rounding keeps a gap of exactly the margin a hair under it.
+    static let marginTolerance: Float = 1e-5
 
     /// Cosine similarity, nil when the two can't be compared.
     static func similarity(_ a: [Float], _ b: [Float]) -> Float? {
@@ -111,6 +104,7 @@ public enum VoiceMatcher {
             normB += b[index] * b[index]
         }
         guard normA > 0, normB > 0 else { return nil }
-        return dot / (normA.squareRoot() * normB.squareRoot())
+        let value = dot / (normA.squareRoot() * normB.squareRoot())
+        return value.isFinite ? value : nil
     }
 }
