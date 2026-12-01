@@ -319,6 +319,7 @@ extension AppModel {
             queuePersonRename {
                 let targets = self.entries(withPerson: id)
                 guard let renamed = await self.peopleStore.rename(id, to: trimmed) else { return }
+                self.voicePeopleMerged(id, into: renamed.id)
                 await self.refreshPeople()
                 await self.rewriteEntries(targets, from: id, toName: renamed.name, keeping: renamed.id)
             }

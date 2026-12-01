@@ -548,6 +548,33 @@ struct SpeakerVoiceLibraryTests {
         #expect(model.peopleWithVoice == [anna.id])
     }
 
+    @Test("renaming a person to someone else's name moves their voice and their voice names to that person")
+    func renameOntoAnotherMerges() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("rename-fold")
+        let ann = try await VoiceTestSupport.person(model, "Ann", voice: 1)
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 2)
+        fake.hear("Speaker 1", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 2", as: VoiceTestSupport.voice(9))
+        fake.hear("Ann", as: VoiceTestSupport.voice(1))
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        model.transcript = VoiceTestSupport.transcript()
+        let entry = try await model.land(RunLanding(
+            kind: .file, transcript: VoiceTestSupport.transcript(), audioSource: try VoiceTestSupport.audioFile()
+        )).value
+        await model.awaitLandingSteps()
+        await model.awaitVoiceWork()
+        #expect(model.voiceNames(inEntry: entry.id)[ann.id] != nil)
+
+        await model.renamePerson(ann.id, to: "Anna")
+        await model.awaitVoiceWork()
+
+        let voices = await model.withVoiceStore { await $0.voices }
+        #expect(Set(voices.keys) == [anna.id])
+        #expect(voices[anna.id]?.count == 2)
+        #expect(model.voiceNames(inEntry: entry.id)[anna.id] != nil)
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty, "a voice name teaches nothing")
+    }
+
     @Test("purging an entry and the launch prune drop what belongs to entries that are gone")
     func purgeAndPrune() async throws {
         let (model, fake) = VoiceTestSupport.makeModel("purge")
