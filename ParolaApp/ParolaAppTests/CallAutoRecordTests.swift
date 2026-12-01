@@ -50,6 +50,9 @@ struct CallAutoRecordTests {
         #expect(model.meetingDetectedApp == nil)
         #expect(model.autoRecordedTake == nil)
         await model.discardTake()
+        let recorded = await waitUntil { model.activeTake?.callApp == "us.zoom.xos" && model.recording?.state == .recording }
+        #expect(recorded, "once the take is over, the call records as a fresh one does")
+        await model.discardTake()
         await waitUntil { !model.recordingActive }
     }
 

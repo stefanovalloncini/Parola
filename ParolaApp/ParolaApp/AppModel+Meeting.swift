@@ -43,6 +43,10 @@ extension AppModel {
     /// A call began in `appName`: recorded at once when auto-record is on, else offered, unless that would stomp work in flight.
     func meetingCallStarted(_ appName: String) {
         detectedMeetingAppName = appName
+        if takeIsRunning {
+            if meetingDetector.call(named: appName)?.bundleID != activeTake?.callApp { callHeldByTake = appName }
+            return
+        }
         if meetingAutoRecord {
             if canRecordCallAutomatically { startMeetingRecording(appName: appName, automatically: true) }
             return
@@ -50,6 +54,19 @@ extension AppModel {
         // A presented alert's title never updates, so keep the first prompt — accept
         // and decline must act on the app name the user is actually reading.
         if meetingPromptMayShow, meetingDetectedApp == nil { meetingDetectedApp = appName }
+    }
+
+    /// Once the take that held a call back is over, and its run with it, the call is offered as a fresh one is, if it is still on.
+    func offerCallHeldByTake() {
+        guard let held = callHeldByTake, !takeIsRunning else { return }
+        guard meetingDetector.call(named: held) != nil else {
+            callHeldByTake = nil
+            return
+        }
+        let mayOffer = meetingAutoRecord ? canRecordCallAutomatically : meetingPromptMayShow && meetingDetectedApp == nil
+        guard mayOffer else { return }
+        callHeldByTake = nil
+        meetingDetector.fire(appName: held)
     }
 
     /// A file transcription in progress doesn't stop it, since Record stops that run and queues it again; a take, a take's run or a prompt does.
@@ -80,6 +97,7 @@ extension AppModel {
     func meetingAppQuit(_ appName: String) {
         if detectedMeetingAppName == appName { detectedMeetingAppName = meetingDetector.calls.last?.name }
         if meetingDetectedApp == appName { meetingDetectedApp = nil }
+        if callHeldByTake == appName { callHeldByTake = nil }
     }
 
     func dismissMeetingPrompt() {

@@ -328,6 +328,7 @@ extension AppModel {
             if !foregroundIsHeld { await dropParkedFilesThatAreGone() }
             arrivalDrain = nil
             guard !foregroundIsHeld else { return }
+            offerCallHeldByTake()
             drainDeferredArrivals()
             if let pausedAt = watchedLanePausedAt, foregroundClaims != pausedAt { resumeWatchedLane() }
             pumpLivePasses()

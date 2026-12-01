@@ -176,7 +176,10 @@ final class AppModel {
     /// The chat composer has the keyboard, so ⌘⏎ sends there instead of stopping a take; the composer sets it, so the menu needs no focused value.
     var chatComposerHasFocus = false
     var phase: Phase = .idle {
-        didSet { forgetFailedSource() }
+        didSet {
+            forgetFailedSource()
+            if callHeldByTake != nil { foregroundLetGo() }
+        }
     }
     var transcript: Transcript? {
         didSet {
@@ -1996,6 +1999,8 @@ final class AppModel {
     @ObservationIgnored var pendingCallApp: String?
     /// The call the next take starts for without asking.
     @ObservationIgnored var pendingAutoRecordCall: String?
+    /// A call that started while a take recorded, offered once that take and its run are over.
+    @ObservationIgnored var callHeldByTake: String?
     /// What the call ending asks of the take that records it; see `AppModel+CallEnd.swift`.
     var callEndPrompt: CallEndPrompt? { didSet { callEndPromptChanged(from: oldValue) } }
     @ObservationIgnored var callEndCountdownTask: Task<Void, Never>?
@@ -2038,6 +2043,7 @@ final class AppModel {
             self?.meetingCallEnded(call, ending: ending)
         } onDisabled: { [weak self] in
             self?.meetingDetectedApp = nil
+            self?.callHeldByTake = nil
             self?.callEndPrompt = nil
         }
     }
