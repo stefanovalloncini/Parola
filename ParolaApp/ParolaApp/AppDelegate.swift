@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         playbackKeys.bind(model)
         model.activationPolicyApplier = { NSApp.setActivationPolicy($0) }
         model.settingsWindowOpener = { SettingsWindowOpener.open() }
+        if model.mode != .test { model.failedStartComesForward = { [weak model] in model?.bringMainWindowForward() } }
         installReopenFallback(on: model)
         model.applyAppVisibilityMode()
         if dictationSubscription == nil, Self.hearsDictationSignal(model.activeSideEffects) {

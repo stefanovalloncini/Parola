@@ -77,6 +77,7 @@ extension AppModel {
     /// A take a call started without asking says so once its capture is up or it failed to begin, and takes the notice back when it ends.
     func callTakeChanged(from old: RecordingSession?) {
         reviewCallEndPrompt()
+        comeForwardIfStartFailed(from: old)
         guard let auto = autoRecordedTake else { return }
         guard let session = recording, session.takeID == auto.takeID else {
             if old?.takeID == auto.takeID { meetingNotifier?.callRecordingEnded() }
@@ -91,6 +92,16 @@ extension AppModel {
             break
         }
         if !session.isCapturing { meetingNotifier?.callRecordingEnded() }
+    }
+
+    /// A meeting or system audio take that could not start while Parola was out of sight: the window comes forward once, with the failure on its Stage.
+    private func comeForwardIfStartFailed(from old: RecordingSession?) {
+        guard let session = recording, session.source == .systemAudio, case .failed = session.state,
+              session.failedWhile == .starting, old?.takeID != session.takeID || old?.failureMessage == nil,
+              failedStartCameForward != session.takeID, let comeForward = failedStartComesForward, !appIsActive() else { return }
+        failedStartCameForward = session.takeID
+        showStage()
+        comeForward()
     }
 
     /// A call that ended no longer offers its meeting in the Record menu or the menu bar, and its prompt goes, unsnoozed.

@@ -1966,6 +1966,9 @@ final class AppModel {
     }
     /// Tells about the prompt in a notification when the window can't show it; nil unless the launch watches for meetings for real.
     @ObservationIgnored var meetingNotifier: MeetingNotifier?
+    /// Brings the main window forward for a meeting or system audio take that could not start; nil in a test launch, which never takes the focus.
+    @ObservationIgnored var failedStartComesForward: (@MainActor () -> Void)?
+    @ObservationIgnored var failedStartCameForward: Int?
     @ObservationIgnored var finishedNotifier: FinishedNotifier?
     /// How each job of the batch run under way ended, true for done; the run's notification counts these and not what an earlier run left.
     @ObservationIgnored var batchRunOutcomes: [BatchJob.ID: Bool] = [:]
