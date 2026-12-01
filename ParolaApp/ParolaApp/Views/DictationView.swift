@@ -46,6 +46,7 @@ struct DictationView: View {
         case .idle:
             switch controller.beat {
             case .inserted?: return .inserted
+            case .insertedUncleaned(let note, _)?: return .insertedUncleaned(note)
             case .nothingHeard?: return .nothingHeard
             case .refused(let message)?: return .failed(message)
             case nil: return .ready
@@ -68,11 +69,12 @@ struct DictationView: View {
         }
     }
 
-    /// Offered on the clipboard face, on a take that ended without typing, and on a failure whose take kept its audio.
+    /// Offered on the clipboard face, on a take that ended without typing, on a failure whose take kept its audio, and on text that went in without its clean-up.
     private var showInHistory: (() -> Void)? {
-        guard model.dictationHistoryIsOn, let id = controller.lastRecordID else { return nil }
+        let uncleaned: UUID? = if case .insertedUncleaned(_, let record)? = controller.beat { record } else { nil }
+        guard model.dictationHistoryIsOn, let id = controller.lastRecordID ?? uncleaned else { return nil }
         switch phase {
-        case .copied: break
+        case .copied, .insertedUncleaned: break
         case .failed:
             let history = model.dictationHistory
             guard controller.heldText != nil || history.audioPending.contains(id) || history.record(id: id)?.audioFileName != nil else { return nil }

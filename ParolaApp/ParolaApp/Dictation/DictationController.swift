@@ -22,6 +22,7 @@ final class DictationController {
     private(set) var hudIsUp = false
     private(set) var lastOutcome: DictationOutcome?
     private(set) var lastRecordID: UUID?
+    private(set) var lastCleanupFailure: DictationCleanupFailure?
     /// The text of a take that ended without typing, kept until its HUD goes so Copy can still reach it.
     private(set) var heldText: String?
     /// The model the failed take couldn't load; the HUD offers to download it again.
@@ -552,9 +553,14 @@ final class DictationController {
         switch state {
         case .idle:
             stopWatchingEscape()
-            if previous != .idle, let next = DictationBeat(lastOutcome) { showBeat(next) } else { hideHUD() }
+            if previous != .idle, let next = DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID) {
+                showBeat(next)
+            } else {
+                hideHUD()
+            }
             lastOutcome = nil
             lastRecordID = nil
+            lastCleanupFailure = nil
             heldText = nil
         case .listening:
             brokenModel = nil
@@ -610,6 +616,7 @@ final class DictationController {
 
     func takeFinished(_ report: DictationTakeReport) {
         lastOutcome = report.outcome
+        lastCleanupFailure = report.cleanupFailure
         lastRecordID = appModel?.recordDictationTake(report)
         if report.outcome == .notInserted(reason: FixedFailureText.dictationHeldForLock) { heldText = report.finalText }
     }
@@ -621,6 +628,7 @@ final class DictationController {
         switch next {
         case .nothingHeard: speak(String(localized: "Nothing heard"), .low)
         case .refused(let message): speak(message, .high)
+        case .insertedUncleaned(let note, _): speak(String(localized: "Inserted") + ". " + note, .medium)
         case .inserted: break
         }
         beatTask?.cancel()
@@ -793,7 +801,7 @@ final class DictationController {
         let listeningCompact: Bool
         if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil || preparingModel }
         let failedMessageVisible: Bool
-        if case .failed = state { failedMessageVisible = true } else { failedMessageVisible = false }
+        if case .failed = state { failedMessageVisible = true } else if case .insertedUncleaned? = beat { failedMessageVisible = true } else { failedMessageVisible = false }
         let screen = NSScreen.main
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
@@ -889,13 +897,20 @@ private struct GatedTextInserter: TextInserter {
 /// What the HUD shows for a moment once a take has landed and nothing else is going on.
 enum DictationBeat: Equatable {
     case inserted
+    /// The text went in as spoken because its clean-up failed: the note says why, and the record it was kept as.
+    case insertedUncleaned(note: String, record: UUID?)
     case nothingHeard
     /// A press the key monitor turned away, with the reason.
     case refused(String)
 
-    init?(_ outcome: DictationOutcome?) {
+    init?(_ outcome: DictationOutcome?, cleanupFailure: DictationCleanupFailure? = nil, record: UUID? = nil) {
         switch outcome {
-        case .inserted?: self = .inserted
+        case .inserted?:
+            if let cleanupFailure {
+                self = .insertedUncleaned(note: cleanupFailure.note(), record: record)
+            } else {
+                self = .inserted
+            }
         case .empty?: self = .nothingHeard
         default: return nil
         }
@@ -904,6 +919,7 @@ enum DictationBeat: Equatable {
     var hold: Duration {
         switch self {
         case .inserted: .milliseconds(500)
+        case .insertedUncleaned: .seconds(4)
         case .nothingHeard: .milliseconds(1_200)
         case .refused: .seconds(6)
         }

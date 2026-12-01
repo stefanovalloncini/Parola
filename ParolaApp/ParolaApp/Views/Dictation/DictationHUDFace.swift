@@ -12,6 +12,8 @@ enum DictationHUDPhase: Equatable {
     /// News that needs no action, like a model that finished downloading.
     case notice(String)
     case inserted
+    /// Inserted as spoken because the clean-up failed; the note says why.
+    case insertedUncleaned(String)
     case nothingHeard
 
     /// What the capsule says, and VoiceOver once, while a press waits for its model to load.
@@ -55,7 +57,7 @@ struct DictationHUDFace: View {
 
     private var isOutcome: Bool {
         switch phase {
-        case .failed, .copied, .notice: true
+        case .failed, .copied, .notice, .insertedUncleaned: true
         default: false
         }
     }
@@ -66,6 +68,10 @@ struct DictationHUDFace: View {
         case .minimal: isOutcome || phase == .nothingHeard ? .nearField : .dot
         case .nearField, .notch: .nearField
         }
+    }
+
+    private var isUncleaned: Bool {
+        if case .insertedUncleaned = phase { true } else { false }
     }
 
     private var hasWords: Bool { !words.isEmpty && layout != .dot && !isOutcome }
@@ -199,6 +205,8 @@ struct DictationHUDFace: View {
                 Image(systemName: "checkmark.circle")
                     .font(.system(size: 13))
                     .foregroundStyle(.primary)
+            case .insertedUncleaned:
+                checkmark(size: 13)
             default:
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 15))
@@ -206,7 +214,7 @@ struct DictationHUDFace: View {
             }
             Text(verbatim: label)
                 .font(DS.Font.bodyStrong)
-                .foregroundStyle(.primary)
+                .foregroundStyle(isUncleaned ? AnyShapeStyle(DS.Color.warningText) : AnyShapeStyle(.primary))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -250,7 +258,7 @@ struct DictationHUDFace: View {
             DSSpinner(fraction: fraction, size: .small)
         case .inserted:
             checkmark(size: 13)
-        case .failed, .copied, .notice, .nothingHeard:
+        case .failed, .copied, .notice, .nothingHeard, .insertedUncleaned:
             EmptyView()
         }
     }
@@ -286,6 +294,7 @@ struct DictationHUDFace: View {
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
         case .preparing: DictationHUDPhase.preparingLine()
         case .failed(let message), .copied(let message), .notice(let message): message.isEmpty ? String(localized: "Failed") : message
+        case .insertedUncleaned(let note): note
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
         }
@@ -329,7 +338,7 @@ struct DictationHUDFace: View {
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
         case .preparing:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel dictation", id: "HUD.Button.CancelPreparing", action: onCancel) }
-        case .ready, .inserted, .nothingHeard:
+        case .ready, .inserted, .nothingHeard, .insertedUncleaned:
             EmptyView()
         }
     }

@@ -124,6 +124,12 @@ struct DictationHistoryRow: View {
                 .lineLimit(isExpanded ? nil : 1)
                 .fixedSize(horizontal: false, vertical: isExpanded)
                 .help(record.finalText)
+            if let note = record.cleanupFailure?.note() {
+                Text(verbatim: note)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.warningText)
+                    .lineLimit(1)
+            }
             if isExpanded, record.textDiffers {
                 Text("Original")
                     .font(DS.Font.caption)
@@ -217,6 +223,7 @@ struct DictationHistoryRow: View {
 
     private var accessibilityLabel: String {
         var parts = [appName, time, lineTwo.text]
+        if let note = record.cleanupFailure?.note() { parts.append(note) }
         if let chip = record.outcome.chipTitle { parts.append(chip) }
         return parts.joined(separator: ", ")
     }

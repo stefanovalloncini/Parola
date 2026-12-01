@@ -79,6 +79,19 @@ extension DictationHistoryRetention {
     }
 }
 
+extension DictationCleanupFailure {
+    /// One line for the HUD and the History row: why the text was left as spoken.
+    func note(bundle: Bundle = .main) -> String {
+        switch self {
+        case .timedOut: String(localized: "Not cleaned up: it took too long", bundle: bundle)
+        case .modelUnavailable: String(localized: "Not cleaned up: the on-device model isn't available right now", bundle: bundle)
+        case .serviceFailed(let service?): String(localized: "Not cleaned up: \(service) refused or didn't answer", bundle: bundle)
+        case .serviceFailed(nil): String(localized: "Not cleaned up: the AI service refused or didn't answer", bundle: bundle)
+        case .emptyReply: String(localized: "Not cleaned up: the reply was empty", bundle: bundle)
+        }
+    }
+}
+
 extension DictationOutcome {
     var chipTitle: String? {
         switch self {

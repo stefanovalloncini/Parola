@@ -1,6 +1,61 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Not cleaned up: it took too long": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pulito: ci ha messo troppo"
+          }
+        }
+      }
+    },
+    "Not cleaned up: the on-device model isn't available right now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pulito: il modello sul dispositivo ora non è disponibile"
+          }
+        }
+      }
+    },
+    "Not cleaned up: %@ refused or didn't answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pulito: %@ ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
+    "Not cleaned up: the AI service refused or didn't answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pulito: il servizio AI ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
+    "Not cleaned up: the reply was empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non pulito: la risposta era vuota"
+          }
+        }
+      }
+    },
     "This transcript is too long for Apple Intelligence.": {
       "extractionState": "manual",
       "localizations": {
