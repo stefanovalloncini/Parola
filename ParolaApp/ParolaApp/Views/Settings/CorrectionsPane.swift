@@ -14,7 +14,7 @@ struct CorrectionsPane: View {
         return SettingsForm {
             SettingsSection {
                 SettingRow("Use corrections",
-                           description: "When off, dictation goes in without your corrections or Find & Replace rules. Each rule keeps its own switch.") {
+                           description: "When off, dictated text goes in without your corrections. Each rule keeps its own switch.") {
                     Toggle("", isOn: $model.dictationCorrectionsEnabled).labelsHidden()
                         .axLeaf("Corrections.Toggle.Enabled")
                 }

@@ -25,7 +25,7 @@ struct DictationSwitchSettingTests {
         #expect(!model.spokenPunctuationIsOn(withCleanup: false))
     }
 
-    @Test("with corrections off, no correction or Find & Replace rule runs, and snippets still do")
+    @Test("with corrections off, no correction rule runs; Find & Replace and snippets still do")
     func correctionsOff() async {
         let model = makeSwitchModel("dictation-switch-corrections")
         model.correctionRules = [CorrectionRule(from: "teh", to: "the")]
@@ -37,7 +37,7 @@ struct DictationSwitchSettingTests {
         let off = await model.dictationPipelineConfiguration().postProcessor.process("teh cat sig")
 
         #expect(on == "the dog the end")
-        #expect(off == "teh cat the end")
+        #expect(off == "teh dog the end")
         #expect(model.correctionRules.first?.enabled == true)
     }
 

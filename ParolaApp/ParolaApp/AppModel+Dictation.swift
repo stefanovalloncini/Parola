@@ -492,14 +492,12 @@ extension AppModel {
         if dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
         }
-        if dictationCorrectionsEnabled {
-            if correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
-                before.append(CorrectionRuleSet(rules: correctionRules))
-            }
-            let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
-            if !findReplace.isEmpty {
-                before.append(findReplace)
-            }
+        if dictationCorrectionsEnabled, correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
+            before.append(CorrectionRuleSet(rules: correctionRules))
+        }
+        let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
+        if !findReplace.isEmpty {
+            before.append(findReplace)
         }
         let expander = snippets.contains(where: { $0.enabled }) ? makeSnippetExpander() : nil
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
