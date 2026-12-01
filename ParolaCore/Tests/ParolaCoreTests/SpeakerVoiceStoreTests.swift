@@ -51,19 +51,24 @@ struct SpeakerVoiceStoreTests {
         #expect(Data(base64Encoded: stored)?.count == VoiceSample.dimension * 4)
     }
 
-    @Test("forgetting one person drops only their samples")
-    func forgetOnePerson() async throws {
+    @Test("removing a person drops only their samples, marks and rejections")
+    func removePerson() async throws {
         let dir = try makeDirectory()
         let anna = UUID()
         let bruno = UUID()
         let store = SpeakerVoiceStore(directory: dir)
         await store.add(sample(1), for: anna)
         await store.add(sample(2, speaker: "Bruno"), for: bruno)
-        await store.forget(anna)
+        await store.markNamedByVoice(entryID: "e1", person: anna, similarity: 0.9, previousSpeaker: "Speaker 1")
+        await store.markNamedByVoice(entryID: "e1", person: bruno, similarity: 0.9, previousSpeaker: "Speaker 2")
+        await store.reject(entryID: "e2", person: anna)
+        await store.removePerson(anna)
 
         let reloaded = SpeakerVoiceStore(directory: dir)
         #expect(await reloaded.hasVoice(anna) == false)
         #expect(await reloaded.samples(for: bruno).count == 1)
+        #expect(await reloaded.state(for: "e1").named.keys.sorted() == [bruno])
+        #expect(await reloaded.state(for: "e2") == EntryVoiceState())
     }
 
     @Test("forget all empties the store")
@@ -91,26 +96,29 @@ struct SpeakerVoiceStoreTests {
         #expect(entries == ["f2", "f3", "f4", "m0", "m1"])
     }
 
-    @Test("a new sample from the same entry and name replaces the old one")
-    func sameEntryAndNameReplaces() async throws {
+    @Test("a new sample from the same entry replaces the old one, whatever the label is called now")
+    func sameEntryReplaces() async throws {
         let anna = UUID()
         let store = SpeakerVoiceStore(directory: try makeDirectory())
-        await store.add(sample(1), for: anna)
-        await store.add(sample(3), for: anna)
+        await store.add(sample(1, speaker: "Anna"), for: anna)
+        await store.add(sample(3, speaker: "Anna R."), for: anna)
         let samples = await store.samples(for: anna)
         #expect(samples.count == 1)
         #expect(samples.first?.embedding == embedding(3))
     }
 
-    @Test("removing an entry's name drops only the samples from that entry and name")
-    func removeByEntryAndName() async throws {
+    @Test("removing an entry's sample for a person keeps their other samples and other people's")
+    func removeByEntryAndPerson() async throws {
         let anna = UUID()
+        let bruno = UUID()
         let store = SpeakerVoiceStore(directory: try makeDirectory())
         await store.add(sample(1, entry: "e1"), for: anna)
         await store.add(sample(2, entry: "e2"), for: anna)
-        let removed = await store.removeSamples(entryID: "e1", speaker: "Anna")
-        #expect(removed == 1)
+        await store.add(sample(3, entry: "e1", speaker: "Bruno"), for: bruno)
+        let removed = await store.removeSample(entryID: "e1", person: anna)
+        #expect(removed)
         #expect(await store.samples(for: anna).map(\.entryID) == ["e2"])
+        #expect(await store.hasVoice(bruno))
     }
 
     @Test("merge moves a person's samples to the other person")
@@ -193,9 +201,7 @@ struct SpeakerVoiceStoreTests {
 
         let store = SpeakerVoiceStore(directory: dir)
         let added = await store.add(sample(1), for: UUID())
-        await store.markNamedByVoice(
-            entryID: "e1", speaker: "Anna", person: UUID(), similarity: 0.9, previousSpeaker: "Speaker 1"
-        )
+        await store.markNamedByVoice(entryID: "e1", person: UUID(), similarity: 0.9, previousSpeaker: "Speaker 1")
         #expect(added == false)
         #expect(await store.voicesFileProblem == .newerVersion(99))
         #expect(await store.stateFileProblem == .newerVersion(99))
@@ -211,45 +217,83 @@ struct SpeakerVoiceStoreTests {
         let carla = UUID()
         let store = SpeakerVoiceStore(directory: dir)
         await store.markNamedByVoice(
-            entryID: "e1", speaker: "Anna", person: anna, similarity: 0.91, previousSpeaker: "Speaker 1",
+            entryID: "e1", person: anna, similarity: 0.91, previousSpeaker: "Speaker 1",
             at: Date(timeIntervalSinceReferenceDate: 5)
         )
-        await store.markNamedByVoice(
-            entryID: "e1", speaker: "Bruno", person: bruno, similarity: 0.85, previousSpeaker: "Speaker 2"
-        )
-        await store.markNamedByVoice(
-            entryID: "e1", speaker: "Carla", person: carla, similarity: 0.83, previousSpeaker: "Speaker 3"
-        )
-        let confirmed = await store.confirm(entryID: "e1", speaker: "Bruno")
-        let rejected = await store.reject(entryID: "e1", speaker: "Carla")
-        #expect(confirmed?.person == bruno)
+        await store.markNamedByVoice(entryID: "e1", person: bruno, similarity: 0.85, previousSpeaker: "Speaker 2")
+        await store.markNamedByVoice(entryID: "e1", person: carla, similarity: 0.83, previousSpeaker: "Speaker 3")
+        await store.add(sample(1, entry: "e1", speaker: "Carla"), for: carla)
+        let confirmed = await store.confirm(entryID: "e1", person: bruno)
+        let rejected = await store.reject(entryID: "e1", person: carla)
+        let unknown = await store.confirm(entryID: "e9", person: anna)
+        #expect(confirmed?.previousSpeaker == "Speaker 2")
         #expect(rejected?.previousSpeaker == "Speaker 3")
+        #expect(unknown == nil)
 
-        let state = await SpeakerVoiceStore(directory: dir).state(for: "e1")
+        let reloaded = SpeakerVoiceStore(directory: dir)
+        let state = await reloaded.state(for: "e1")
         #expect(state.named == [
-            "Anna": NamedByVoice(
-                person: anna, similarity: 0.91, date: Date(timeIntervalSinceReferenceDate: 5), previousSpeaker: "Speaker 1"
-            ),
+            anna: NamedByVoice(similarity: 0.91, date: Date(timeIntervalSinceReferenceDate: 5), previousSpeaker: "Speaker 1"),
         ])
         #expect(state.rejected == [carla])
+        #expect(await reloaded.hasVoice(carla) == false)
     }
 
-    @Test("clearing an entry and pruning drop the state of entries no longer there")
-    func clearAndPrune() async throws {
+    @Test("unassign drops the mark and the entry's sample; clearing marks keeps the rejections")
+    func unassignAndClearNamed() async throws {
+        let anna = UUID()
+        let bruno = UUID()
+        let carla = UUID()
+        let store = SpeakerVoiceStore(directory: try makeDirectory())
+        await store.add(sample(1, entry: "e1"), for: anna)
+        await store.add(sample(2, entry: "e2"), for: anna)
+        await store.markNamedByVoice(entryID: "e1", person: anna, similarity: 0.9, previousSpeaker: "Speaker 1")
+        await store.markNamedByVoice(entryID: "e1", person: bruno, similarity: 0.9, previousSpeaker: "Speaker 2")
+        await store.reject(entryID: "e1", person: carla)
+
+        let unassigned = await store.unassign(entryID: "e1", person: anna)
+        await store.clearNamed(entryID: "e1")
+
+        #expect(unassigned?.previousSpeaker == "Speaker 1")
+        #expect(await store.samples(for: anna).map(\.entryID) == ["e2"])
+        #expect(await store.state(for: "e1") == EntryVoiceState(rejected: [carla]))
+    }
+
+    @Test("merge points marks and rejections at the target and keeps one mark per person")
+    func mergeRepointsEntries() async throws {
+        let anna = UUID()
+        let annaBis = UUID()
+        let store = SpeakerVoiceStore(directory: try makeDirectory())
+        await store.markNamedByVoice(entryID: "e1", person: annaBis, similarity: 0.95, previousSpeaker: "Speaker 2")
+        await store.markNamedByVoice(entryID: "e1", person: anna, similarity: 0.85, previousSpeaker: "Speaker 1")
+        await store.reject(entryID: "e2", person: annaBis)
+        await store.markNamedByVoice(entryID: "e3", person: annaBis, similarity: 0.9, previousSpeaker: "Speaker 1")
+        await store.reject(entryID: "e3", person: anna)
+
+        await store.merge(annaBis, into: anna)
+
+        #expect(await store.state(for: "e1").named.keys.sorted() == [anna])
+        #expect(await store.state(for: "e1").named[anna]?.previousSpeaker == "Speaker 2")
+        #expect(await store.state(for: "e2").rejected == [anna])
+        #expect(await store.state(for: "e3") == EntryVoiceState(rejected: [anna]))
+    }
+
+    @Test("purging an entry and pruning drop the state and samples of entries no longer there")
+    func purgeAndPrune() async throws {
         let dir = try makeDirectory()
         let anna = UUID()
         let store = SpeakerVoiceStore(directory: dir)
         for entry in ["e1", "e2", "e3"] {
-            await store.markNamedByVoice(
-                entryID: entry, speaker: "Anna", person: anna, similarity: 0.9, previousSpeaker: "Speaker 1"
-            )
+            await store.markNamedByVoice(entryID: entry, person: anna, similarity: 0.9, previousSpeaker: "Speaker 1")
+            await store.add(sample(1, entry: entry), for: anna)
         }
-        await store.clear(entryID: "e3")
+        await store.purge(entryID: "e3")
         await store.prune(keeping: ["e1"])
 
         let reloaded = SpeakerVoiceStore(directory: dir)
         #expect(await reloaded.state(for: "e1").named.count == 1)
         #expect(await reloaded.state(for: "e2") == EntryVoiceState())
         #expect(await reloaded.state(for: "e3") == EntryVoiceState())
+        #expect(await reloaded.samples(for: anna).map(\.entryID) == ["e1"])
     }
 }

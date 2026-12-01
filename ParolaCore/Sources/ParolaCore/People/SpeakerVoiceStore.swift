@@ -73,9 +73,9 @@ public actor SpeakerVoiceStore {
 
     // MARK: - Voices
 
-    /// Adds a sample to a person's voice. A sample from the same entry and speaker name takes the old one's place,
-    /// and past `samplesPerKind` of its kind the oldest of that kind goes. Refuses a sample of the wrong length or
-    /// model, with a number that isn't finite or with no sound, and any write to a voices file from a newer version.
+    /// Adds a sample to a person's voice. A sample from the same entry takes the old one's place, and past
+    /// `samplesPerKind` of its kind the oldest of that kind goes. Refuses a sample of the wrong length or model, with a
+    /// number that isn't finite or with no sound, and any write to a voices file from a newer version.
     @discardableResult
     public func add(_ sample: VoiceSample, for person: UUID) -> Bool {
         guard voicesWritable else { return false }
@@ -84,110 +84,135 @@ public actor SpeakerVoiceStore {
             return false
         }
         var samples = voices[person, default: []]
-        samples.removeAll { $0.entryID == sample.entryID && $0.speaker == sample.speaker }
+        samples.removeAll { $0.entryID == sample.entryID }
         samples.append(sample)
         voices[person] = capped(samples)
         saveVoices()
         return true
     }
 
-    /// Drops every sample taken from that entry under that speaker name, whoever it belongs to.
+    /// Drops the sample a person's voice took from one entry.
     @discardableResult
-    public func removeSamples(entryID: String, speaker: String) -> Int {
-        var removed = 0
-        for (person, samples) in voices {
-            let kept = samples.filter { !($0.entryID == entryID && $0.speaker == speaker) }
-            guard kept.count != samples.count else { continue }
-            removed += samples.count - kept.count
-            voices[person] = kept.isEmpty ? nil : kept
-        }
-        if removed > 0 { saveVoices() }
-        return removed
+    public func removeSample(entryID: String, person: UUID) -> Bool {
+        guard let samples = voices[person], samples.contains(where: { $0.entryID == entryID }) else { return false }
+        let kept = samples.filter { $0.entryID != entryID }
+        voices[person] = kept.isEmpty ? nil : kept
+        saveVoices()
+        return true
     }
 
+    /// A person's samples, oldest first.
     public func samples(for person: UUID) -> [VoiceSample] {
         voices[person] ?? []
     }
 
+    /// Whether a person has at least one sample to be matched against.
     public func hasVoice(_ person: UUID) -> Bool {
         !(voices[person] ?? []).isEmpty
     }
 
-    public func forget(_ person: UUID) {
-        guard voices.removeValue(forKey: person) != nil else { return }
-        saveVoices()
-    }
-
+    /// Deletes every sample of every person.
     public func forgetAll() {
         guard !voices.isEmpty else { return }
         voices = [:]
         saveVoices()
     }
 
-    /// Folds `source`'s voice into `target`'s, keeping the newest `samplesPerKind` of each kind, and points the entries that
-    /// named or rejected `source` at `target`.
+    /// Drops a person entirely, for a person deleted from the directory: their samples, the entries' marks naming
+    /// them and the rejections of them.
+    public func removePerson(_ person: UUID) {
+        if voices.removeValue(forKey: person) != nil { saveVoices() }
+        rewriteEntries { state in
+            state.named[person] = nil
+            state.rejected.remove(person)
+        }
+    }
+
+    /// Folds `source` into `target`: samples (one per entry, the newest `samplesPerKind` of each kind), marks and
+    /// rejections. An entry that ends up naming `target` twice keeps the closer mark, and a mark for a person the
+    /// entry rejected goes.
     public func merge(_ source: UUID, into target: UUID) {
         guard source != target else { return }
         if let moved = voices.removeValue(forKey: source) {
-            voices[target] = capped(voices[target, default: []] + moved)
+            let movedEntries = Set(moved.map(\.entryID))
+            let kept = voices[target, default: []].filter { !movedEntries.contains($0.entryID) }
+            voices[target] = capped(kept + moved)
             saveVoices()
         }
-        var changed = false
-        for (id, state) in entries {
-            var updated = state
-            for (speaker, named) in state.named where named.person == source {
-                updated.named[speaker]?.person = target
+        rewriteEntries { state in
+            if state.rejected.remove(source) != nil { state.rejected.insert(target) }
+            if let mark = state.named.removeValue(forKey: source),
+               mark.similarity > state.named[target]?.similarity ?? -.infinity {
+                state.named[target] = mark
             }
-            if updated.rejected.remove(source) != nil { updated.rejected.insert(target) }
-            if updated != state {
-                entries[id] = updated
-                changed = true
-            }
+            if state.rejected.contains(target) { state.named[target] = nil }
         }
-        if changed { saveState() }
     }
 
     // MARK: - Entries
 
+    /// What voice recognition did to one entry; empty for an entry it never touched.
     public func state(for entryID: String) -> EntryVoiceState {
         entries[entryID] ?? EntryVoiceState()
     }
 
+    /// Records that a person's name in an entry came from their voice, and the label it replaced.
     public func markNamedByVoice(
-        entryID: String, speaker: String, person: UUID, similarity: Float, previousSpeaker: String, at date: Date = Date()
+        entryID: String, person: UUID, similarity: Float, previousSpeaker: String, at date: Date = Date()
     ) {
-        entries[entryID, default: EntryVoiceState()].named[speaker] = NamedByVoice(
-            person: person, similarity: similarity, date: date, previousSpeaker: previousSpeaker
+        entries[entryID, default: EntryVoiceState()].named[person] = NamedByVoice(
+            similarity: similarity, date: date, previousSpeaker: previousSpeaker
         )
         saveState()
     }
 
     /// The user agrees with a voice name: the mark goes, and the name stays as if typed.
     @discardableResult
-    public func confirm(entryID: String, speaker: String) -> NamedByVoice? {
-        guard let named = entries[entryID]?.named.removeValue(forKey: speaker) else { return nil }
+    public func confirm(entryID: String, person: UUID) -> NamedByVoice? {
+        guard let named = entries[entryID]?.named.removeValue(forKey: person) else { return nil }
         dropIfEmpty(entryID)
         saveState()
         return named
     }
 
-    /// The user says the voice name is wrong: the mark goes and that person is not offered for this entry again.
-    /// Returns the mark, whose `previousSpeaker` is the label to put back.
+    /// Not Them: the mark and the entry's sample for that person go, and the person is not offered for this entry
+    /// again. Returns the mark, whose `previousSpeaker` is the label to put back, when there was one.
     @discardableResult
-    public func reject(entryID: String, speaker: String) -> NamedByVoice? {
-        guard let named = entries[entryID]?.named.removeValue(forKey: speaker) else { return nil }
-        entries[entryID]?.rejected.insert(named.person)
+    public func reject(entryID: String, person: UUID) -> NamedByVoice? {
+        removeSample(entryID: entryID, person: person)
+        let named = entries[entryID, default: EntryVoiceState()].named.removeValue(forKey: person)
+        entries[entryID]?.rejected.insert(person)
         saveState()
         return named
     }
 
-    public func clear(entryID: String) {
-        guard entries.removeValue(forKey: entryID) != nil else { return }
+    /// A person is no longer in an entry (Unassign): the mark and the entry's sample for them go, rejections stay.
+    @discardableResult
+    public func unassign(entryID: String, person: UUID) -> NamedByVoice? {
+        removeSample(entryID: entryID, person: person)
+        guard let named = entries[entryID]?.named.removeValue(forKey: person) else { return nil }
+        dropIfEmpty(entryID)
+        saveState()
+        return named
+    }
+
+    /// Drops an entry's voice marks and keeps its rejections, for speakers detected or transcribed again.
+    public func clearNamed(entryID: String) {
+        guard entries[entryID]?.named.isEmpty == false else { return }
+        entries[entryID]?.named = [:]
+        dropIfEmpty(entryID)
         saveState()
     }
 
-    /// Drops the state of every entry not in `entryIDs`, for entries purged while the store wasn't told.
+    /// Drops everything kept for a purged entry: its marks, its rejections and the samples taken from it.
+    public func purge(entryID: String) {
+        dropSamples { $0.entryID == entryID }
+        if entries.removeValue(forKey: entryID) != nil { saveState() }
+    }
+
+    /// Drops the state and samples of every entry not in `entryIDs`, for entries purged while the store wasn't told.
     public func prune(keeping entryIDs: Set<String>) {
+        dropSamples { !entryIDs.contains($0.entryID) }
         let before = entries.count
         entries = entries.filter { entryIDs.contains($0.key) }
         if entries.count != before { saveState() }
@@ -195,6 +220,29 @@ public actor SpeakerVoiceStore {
 
     private func dropIfEmpty(_ entryID: String) {
         if entries[entryID]?.isEmpty == true { entries[entryID] = nil }
+    }
+
+    private func dropSamples(where shouldDrop: (VoiceSample) -> Bool) {
+        var changed = false
+        for (person, samples) in voices {
+            let kept = samples.filter { !shouldDrop($0) }
+            guard kept.count != samples.count else { continue }
+            voices[person] = kept.isEmpty ? nil : kept
+            changed = true
+        }
+        if changed { saveVoices() }
+    }
+
+    private func rewriteEntries(_ change: (inout EntryVoiceState) -> Void) {
+        var changed = false
+        for (id, state) in entries {
+            var updated = state
+            change(&updated)
+            guard updated != state else { continue }
+            entries[id] = updated.isEmpty ? nil : updated
+            changed = true
+        }
+        if changed { saveState() }
     }
 
     // MARK: - Files

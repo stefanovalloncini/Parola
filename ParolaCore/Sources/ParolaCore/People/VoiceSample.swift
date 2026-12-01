@@ -11,6 +11,7 @@ public struct VoiceSample: Codable, Sendable, Hashable {
     public var embedding: [Float]
     public var seconds: Double
     public var entryID: String
+    /// The label the speaker had when the sample was taken, for reading only: samples are found by entry and person.
     public var speaker: String
     public var source: VoiceSource
     public var model: String
@@ -85,31 +86,47 @@ public enum VoiceSource: String, Codable, Sendable, Hashable {
     var isFarSide: Bool { self == .farSide }
 }
 
-/// A speaker an entry got its name from by voice, kept beside the transcript so Not Them can put the old label back.
+/// A person an entry named by voice, kept beside the transcript so Not Them can put the old label back.
 public struct NamedByVoice: Codable, Sendable, Hashable {
-    public var person: UUID
     public var similarity: Float
     public var date: Date
     public var previousSpeaker: String
 
-    public init(person: UUID, similarity: Float, date: Date, previousSpeaker: String) {
-        self.person = person
+    public init(similarity: Float, date: Date, previousSpeaker: String) {
         self.similarity = similarity
         self.date = date
         self.previousSpeaker = previousSpeaker
     }
 }
 
-/// What voice recognition knows about one entry: which speaker names it made, keyed by the name the speaker carries
-/// now, and which people the user said are not in it.
+/// What voice recognition knows about one entry: the people it named by voice, keyed by person (a person appears at
+/// most once in an entry, so renaming the person or the label changes nothing here), and the people the user said
+/// are not in it.
 public struct EntryVoiceState: Codable, Sendable, Hashable {
-    public var named: [String: NamedByVoice]
+    public var named: [UUID: NamedByVoice]
     public var rejected: Set<UUID>
 
-    public init(named: [String: NamedByVoice] = [:], rejected: Set<UUID> = []) {
+    public init(named: [UUID: NamedByVoice] = [:], rejected: Set<UUID> = []) {
         self.named = named
         self.rejected = rejected
     }
 
     var isEmpty: Bool { named.isEmpty && rejected.isEmpty }
+
+    private enum CodingKeys: String, CodingKey {
+        case named, rejected
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let stored = try c.decode([String: NamedByVoice].self, forKey: .named)
+        named = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        rejected = try c.decode(Set<UUID>.self, forKey: .rejected)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Dictionary(uniqueKeysWithValues: named.map { ($0.key.uuidString, $0.value) }), forKey: .named)
+        try c.encode(rejected, forKey: .rejected)
+    }
 }
