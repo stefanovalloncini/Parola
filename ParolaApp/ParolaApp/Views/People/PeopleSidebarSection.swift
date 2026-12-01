@@ -41,6 +41,7 @@ struct PeopleSidebarSection: View {
 /// A person's initials in the icon slot; on the row the list fills with the accent, it takes the light variant so its initials still read.
 private struct SidebarPersonMark: View {
     let person: Person
+    @Environment(AppModel.self) private var model
     @Environment(\.backgroundProminence) private var backgroundProminence
 
     var body: some View {
@@ -48,7 +49,8 @@ private struct SidebarPersonMark: View {
             name: person.name,
             colorIndex: person.colorIndex,
             side: DS.Library.avatarSidebar,
-            form: backgroundProminence == .increased ? .header : .list
+            form: backgroundProminence == .increased ? .header : .list,
+            photo: model.personPhotos[person.id]
         )
     }
 }

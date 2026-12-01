@@ -342,7 +342,7 @@ private struct LiveNameEditor: View {
             ForEach(Array(matches.enumerated()), id: \.element.id) { index, person in
                 Button { model.pickLiveNaming(person) } label: {
                     HStack(spacing: DS.Spacing.small) {
-                        PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16)
+                        PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16, photo: model.personPhotos[person.id])
                         Text(verbatim: person.name)
                             .font(DS.Font.body)
                             .lineLimit(1)

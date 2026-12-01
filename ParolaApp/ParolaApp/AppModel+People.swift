@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 import ParolaCore
 
 /// The label each entry carried for a person before a rename, so undoing it puts every entry back exactly.
@@ -14,6 +15,7 @@ final class DeletedPerson {
     let id: UUID
     var person: Person?
     var position = 0
+    var photo: Data?
     var labels: [LibraryEntry.ID: [String]] = [:]
     var voice: [VoiceSample] = []
     var voiceOff = false
@@ -336,6 +338,7 @@ extension AppModel {
                 guard let renamed = await self.peopleStore.rename(id, to: trimmed) else { return }
                 self.voicePeopleMerged(id, into: renamed.id)
                 await self.refreshPeople()
+                await self.refreshPersonPhotos()
                 await self.rewriteEntries(targets, from: id, toName: renamed.name, keeping: renamed.id)
             }
         } else {
@@ -424,6 +427,7 @@ extension AppModel {
         guard let merged = await peopleStore.merge(source, into: target) else { return }
         voicePeopleMerged(source, into: merged.id)
         await refreshPeople()
+        await refreshPersonPhotos()
         await rewriteEntries(targets, from: source, toName: merged.name, keeping: merged.id)
     }
 
@@ -449,9 +453,12 @@ extension AppModel {
         guard let position = stored.firstIndex(where: { $0.id == id }) else { return }
         let targets = entries(withPerson: id)
         let voice = await withVoiceStore { store in (await store.samples(for: id), !(await store.recognizes(id))) }
+        let photo = await peopleStore.photo(for: id)
         guard await peopleStore.delete(id) else { return }
         deleted.person = stored[position]
         deleted.position = position
+        deleted.photo = photo
+        personPhotos[id] = nil
         deleted.labels = Dictionary(uniqueKeysWithValues: targets.map { entry in
             (entry.id, entry.speakerAssignments.filter { $0.value == id }.map(\.key))
         })
@@ -468,8 +475,10 @@ extension AppModel {
 
     /// Recognition off goes back before the map does, so the map's reconcile learns nothing the person had refused.
     private func putBack(_ deleted: DeletedPerson) async {
-        guard let person = deleted.person, await peopleStore.restore(person, at: deleted.position) else { return }
+        guard let person = deleted.person,
+              await peopleStore.restore(person, at: deleted.position, photo: deleted.photo) else { return }
         await refreshPeople()
+        if let photo = deleted.photo { personPhotos[person.id] = NSImage(data: photo) }
         let (voice, voiceOff) = (deleted.voice, deleted.voiceOff)
         if voiceOff || !voice.isEmpty {
             await withVoiceStore { store in
@@ -483,6 +492,46 @@ extension AppModel {
                 for label in labels where map[label] == nil { map[label] = person.id }
             }
         }
+    }
+
+    // MARK: - Photos
+
+    func refreshPersonPhotos() async {
+        let stored = await peopleStore.photos()
+        personPhotos = stored.compactMapValues { NSImage(data: $0) }
+    }
+
+    func choosePersonPhoto(for id: UUID) async {
+        guard let name = person(id: id)?.name else { return }
+        let chosen = await filePicker.chooseInputFiles(
+            allowedTypes: [.image], allowsMultiple: false, message: String(localized: "Choose a photo for \(name)")
+        )
+        guard let url = chosen.first else { return }
+        await setPersonPhoto(from: url, for: id)
+    }
+
+    /// The first picture among files dropped on a person becomes their photo; false when none is a picture.
+    @discardableResult
+    func dropPersonPhoto(_ urls: [URL], for id: UUID) -> Bool {
+        guard let url = urls.first(where: Self.isPicture) else { return false }
+        Task { await setPersonPhoto(from: url, for: id) }
+        return true
+    }
+
+    nonisolated static func isPicture(_ url: URL) -> Bool {
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+        return type?.conforms(to: .image) == true
+    }
+
+    func setPersonPhoto(from url: URL, for id: UUID) async {
+        guard let data = try? await Self.offMainIO({ try Data(contentsOf: url) }),
+              let stored = await peopleStore.setPhoto(data, for: id) else { return }
+        personPhotos[id] = NSImage(data: stored)
+    }
+
+    func removePersonPhoto(for id: UUID) async {
+        await peopleStore.removePhoto(for: id)
+        personPhotos[id] = nil
     }
 
     // MARK: - Cascades

@@ -10,8 +10,9 @@ struct OverviewPeople: View {
     var body: some View {
         OverviewSection(title: Text("People"), menu: SectionMenu(label: "People Options", leaf: "Inspector.Menu.People")) {
             VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                let markSide = speakerRows.contains(where: hasPhoto) ? SpeakerMark.photoSide : SpeakerMark.dotSide
                 ForEach(speakerRows, id: \.label) { row in
-                    SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label])
+                    SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label], markSide: markSide)
                 }
             }
         } actions: {
@@ -23,6 +24,40 @@ struct OverviewPeople: View {
             speakerRows = model.speakerSegmentCounts
             firstLines = SpeakerFirstLine.lines(in: model.transcript?.segments ?? [])
         }
+    }
+
+    private func hasPhoto(_ row: (label: String, count: Int)) -> Bool {
+        model.person(forSpeaker: row.label).map { model.personPhotos[$0.id] != nil } ?? false
+    }
+}
+
+/// A speaker's colour dot, or their person's photo ringed in that colour; every row gives it the same width, so the names line up.
+struct SpeakerMark: View {
+    static let dotSide: CGFloat = 8
+    static let photoSide: CGFloat = 16
+
+    let color: Color
+    let photo: NSImage?
+    let side: CGFloat
+
+    var body: some View {
+        Group {
+            if let photo {
+                Image(nsImage: photo)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: Self.photoSide, height: Self.photoSide)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(color, lineWidth: 1.5))
+            } else {
+                Circle()
+                    .fill(color)
+                    .frame(width: Self.dotSide, height: Self.dotSide)
+            }
+        }
+        .frame(width: side)
+        .accessibilityHidden(true)
     }
 }
 
@@ -71,6 +106,7 @@ struct SpeakerPersonRow: View {
     let label: String
     let segmentCount: Int
     var firstLine: TranscriptSegment?
+    var markSide: CGFloat = SpeakerMark.dotSide
 
     @Environment(AppModel.self) private var model
     @State private var naming = false
@@ -91,7 +127,7 @@ struct SpeakerPersonRow: View {
             speakerLine
             if let voiceNamed {
                 VoiceNameMark(person: voiceNamed, leafPrefix: "Inspector.Button")
-                    .padding(.leading, 8 + DS.Spacing.small)
+                    .padding(.leading, markSide + DS.Spacing.small)
                     .padding(.bottom, DS.Spacing.tight)
             }
         }
@@ -161,10 +197,7 @@ struct SpeakerPersonRow: View {
     /// The count stays at the trailing edge on every row, so `accessory` goes between the name and it.
     private func identity<Accessory: View>(@ViewBuilder accessory: () -> Accessory) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            Circle()
-                .fill(model.speakerColor(for: label))
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+            SpeakerMark(color: model.speakerColor(for: label), photo: person.flatMap { model.personPhotos[$0.id] }, side: markSide)
             Text(verbatim: label)
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)

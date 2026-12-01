@@ -114,6 +114,7 @@ public actor PeopleStore {
         if absorbed.isMe { people[targetIndex].isMe = true }
         people.remove(at: sourceIndex)
         save()
+        movePhoto(from: source, to: target)
         return people.first { $0.id == target }
     }
 
@@ -123,19 +124,24 @@ public actor PeopleStore {
         let before = people.count
         people.removeAll { $0.id == id }
         let removed = people.count != before
-        if removed { save() }
+        if removed {
+            save()
+            removePhoto(for: id)
+        }
         return removed
     }
 
-    /// Puts a deleted person back as they were, at `position` in the directory, for the undo of a delete. Refuses while
-    /// someone holds their id or their name; their "me" mark comes back only while nobody else holds it.
+    /// Puts a deleted person back as they were, at `position` in the directory and with the photo they had, for the
+    /// undo of a delete. Refuses while someone holds their id or their name; their "me" mark comes back only while
+    /// nobody else holds it.
     @discardableResult
-    public func restore(_ person: Person, at position: Int) -> Bool {
+    public func restore(_ person: Person, at position: Int, photo: Data? = nil) -> Bool {
         guard !people.contains(where: { $0.id == person.id }), self.person(named: person.name) == nil else { return false }
         var restored = person
         if restored.isMe, people.contains(where: \.isMe) { restored.isMe = false }
         people.insert(restored, at: min(max(position, 0), people.count))
         save()
+        if let photo { writePhoto(photo, for: person.id) }
         return true
     }
 
@@ -157,11 +163,67 @@ public actor PeopleStore {
             people[existing].name = trimmed
             people.remove(at: idx)
             save()
+            movePhoto(from: id, to: people[existing > idx ? existing - 1 : existing].id)
             return people[existing > idx ? existing - 1 : existing]
         }
         people[idx].name = trimmed
         save()
         return people[idx]
+    }
+
+    // MARK: - Photos
+
+    /// The folder beside the people file that holds their photos, one PNG per person, named by id.
+    public var photosDirectory: URL {
+        storageURL.deletingLastPathComponent().appending(path: "People Photos", directoryHint: .isDirectory)
+    }
+
+    /// A person's photo as stored, or nil when they have none.
+    public func photo(for id: UUID) -> Data? {
+        try? Data(contentsOf: photoURL(id))
+    }
+
+    /// The photos of everyone in the directory who has one.
+    public func photos() -> [UUID: Data] {
+        var found: [UUID: Data] = [:]
+        for person in people {
+            if let data = photo(for: person.id) { found[person.id] = data }
+        }
+        return found
+    }
+
+    /// Gives a person the picture in `imageData` as their photo, cut and scaled by ``PersonPhoto/square(from:side:)``.
+    /// Returns what was stored; nil for a person the directory doesn't hold or data that isn't a picture.
+    @discardableResult
+    public func setPhoto(_ imageData: Data, for id: UUID) -> Data? {
+        guard people.contains(where: { $0.id == id }), let square = PersonPhoto.square(from: imageData),
+              writePhoto(square, for: id) else { return nil }
+        return square
+    }
+
+    /// Removes a person's photo, if they have one.
+    public func removePhoto(for id: UUID) {
+        try? FileManager.default.removeItem(at: photoURL(id))
+    }
+
+    private func photoURL(_ id: UUID) -> URL {
+        photosDirectory.appending(path: "\(id.uuidString).png")
+    }
+
+    @discardableResult
+    private func writePhoto(_ data: Data, for id: UUID) -> Bool {
+        try? FileManager.default.createDirectory(at: photosDirectory, withIntermediateDirectories: true)
+        return (try? data.write(to: photoURL(id), options: .atomic)) != nil
+    }
+
+    /// The kept person's own photo wins; the folded one's moves over only when they have none.
+    private func movePhoto(from source: UUID, to target: UUID) {
+        let files = FileManager.default
+        if !files.fileExists(atPath: photoURL(target).path), files.fileExists(atPath: photoURL(source).path) {
+            try? files.moveItem(at: photoURL(source), to: photoURL(target))
+        } else {
+            removePhoto(for: source)
+        }
     }
 
     /// The lowest colour nobody holds, so a deleted person's colour comes back into use.

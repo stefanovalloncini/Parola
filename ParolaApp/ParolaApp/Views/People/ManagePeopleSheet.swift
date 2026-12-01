@@ -41,6 +41,7 @@ struct PeopleDirectoryList: View {
     @State private var renameDraft: String = ""
     @State private var deleting: Person?
     @State private var merging: MergePair?
+    @State private var photoDropTarget: UUID?
 
     /// Who is folded into whom, while the confirmation is up.
     private struct MergePair: Identifiable {
@@ -139,7 +140,12 @@ struct PeopleDirectoryList: View {
 
     private func row(_ person: Person) -> some View {
         HStack(spacing: DS.Spacing.small) {
-            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 22)
+            PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 22, photo: model.personPhotos[person.id])
+                .overlay {
+                    if photoDropTarget == person.id {
+                        Circle().strokeBorder(DS.Color.accent, lineWidth: 2)
+                    }
+                }
             Text(verbatim: person.name)
                 .font(DS.Font.body)
                 .lineLimit(1)
@@ -162,6 +168,7 @@ struct PeopleDirectoryList: View {
                     renaming = person
                 }
                 .axLeaf("People.MenuItem.Rename.\(person.name)")
+                PersonPhotoMenuItems(person: person)
                 MergeIntoMenu(person: person, people: people) { target in
                     merging = MergePair(source: person, target: target)
                 }
@@ -182,6 +189,16 @@ struct PeopleDirectoryList: View {
             .help("More")
             .accessibilityLabel("More")
             .axLeaf("People.Menu.Row.\(person.name)")
+        }
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            model.dropPersonPhoto(urls, for: person.id)
+        } isTargeted: { targeted in
+            if targeted {
+                photoDropTarget = person.id
+            } else if photoDropTarget == person.id {
+                photoDropTarget = nil
+            }
         }
     }
 
@@ -270,6 +287,21 @@ struct PeopleDirectoryList: View {
 
     private var isDeleting: Binding<Bool> {
         Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    }
+}
+
+/// Choose Photo… and, once the person has one, Remove Photo.
+struct PersonPhotoMenuItems: View {
+    let person: Person
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Choose Photo…") { Task { await model.choosePersonPhoto(for: person.id) } }
+            .axLeaf("People.MenuItem.ChoosePhoto.\(person.name)")
+        if model.personPhotos[person.id] != nil {
+            Button("Remove Photo") { Task { await model.removePersonPhoto(for: person.id) } }
+                .axLeaf("People.MenuItem.RemovePhoto.\(person.name)")
+        }
     }
 }
 

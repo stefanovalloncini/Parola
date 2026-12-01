@@ -1223,6 +1223,8 @@ final class AppModel {
     /// The directory in the order every list shows it: most assigned, then most recently used.
     private(set) var peopleByUse: [Person] = []
     @ObservationIgnored private(set) var peopleByName: [Person] = []
+    /// Each person's photo, read from the store at launch and kept in step by the edits that change one.
+    var personPhotos: [UUID: NSImage] = [:]
     #if DEBUG
     @ObservationIgnored private(set) var peopleOrderBuilds = 0
     #endif
@@ -1729,7 +1731,10 @@ final class AppModel {
         Task { await liveCaptions?.setSource(liveCaptionsSource) }
 
         refreshModelList()
-        Task { await refreshPeople() }
+        Task {
+            await refreshPeople()
+            await refreshPersonPhotos()
+        }
         if themeKeySnapshot() != themeBefore {
             repaintTheme()
         }
@@ -3123,7 +3128,10 @@ final class AppModel {
         loadSnippets()
         loadCorrectionRules()
         refreshModelList()
-        Task { await refreshPeople() }
+        Task {
+            await refreshPeople()
+            await refreshPersonPhotos()
+        }
         Task { [library] in
             await library.warmSearchIndex()
             await library.catchUpExtraIndexer()

@@ -91,6 +91,7 @@ struct LibraryPageHeader: View {
     @State private var rowWidth: CGFloat = 0
     @State private var unfoldedRowWidth: CGFloat = 0
     @State private var intakeFoldedRowWidth: CGFloat = 0
+    @State private var photoDropTargeted = false
 
     private var hasSubtitle: Bool { !subtitle.isEmpty }
 
@@ -98,7 +99,16 @@ struct LibraryPageHeader: View {
         let _ = passes?.note()
         HStack(spacing: DS.Spacing.regular) {
             if let personPage {
-                PersonAvatar(name: personPage.name, colorIndex: personPage.colorIndex, side: DS.Library.avatarPage, form: .header)
+                PersonAvatar(
+                    name: personPage.name, colorIndex: personPage.colorIndex, side: DS.Library.avatarPage, form: .header,
+                    photo: model?.personPhotos[personPage.id]
+                )
+                .overlay {
+                    if photoDropTargeted { Circle().strokeBorder(DS.Color.accent, lineWidth: 2) }
+                }
+                .dropDestination(for: URL.self) { urls, _ in
+                    model?.dropPersonPhoto(urls, for: personPage.id) ?? false
+                } isTargeted: { photoDropTargeted = $0 }
             } else if let folderPage {
                 FolderTile(symbol: folderPage.symbolName, tint: folderPage.tint, side: DS.Library.avatarPage)
             }
