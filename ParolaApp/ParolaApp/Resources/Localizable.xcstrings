@@ -1,13 +1,57 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Not cleaned up: your AI service can't be used now, and the on-device model isn't available": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia: il servizio AI scelto non si può usare ora e il modello sul dispositivo non è disponibile"
+          }
+        }
+      }
+    },
+    "Not cleaned up: the on-device model couldn't finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia: il modello sul dispositivo non è riuscito a finire"
+          }
+        }
+      }
+    },
+    "Not cleaned up": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia"
+          }
+        }
+      }
+    },
+    "No cleanup style for this app now": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuno stile di pulizia per questa app al momento"
+          }
+        }
+      }
+    },
     "Not cleaned up: it took too long": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non pulito: ci ha messo troppo"
+            "value": "Senza pulizia: ci è voluto troppo tempo"
           }
         }
       }
@@ -18,7 +62,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non pulito: il modello sul dispositivo ora non è disponibile"
+            "value": "Senza pulizia: il modello sul dispositivo non è disponibile al momento"
           }
         }
       }
@@ -29,7 +73,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non pulito: %@ ha rifiutato o non ha risposto"
+            "value": "Senza pulizia: %@ ha rifiutato o non ha risposto"
           }
         }
       }
@@ -40,7 +84,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non pulito: il servizio AI ha rifiutato o non ha risposto"
+            "value": "Senza pulizia: il servizio AI ha rifiutato o non ha risposto"
           }
         }
       }
@@ -51,7 +95,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non pulito: la risposta era vuota"
+            "value": "Senza pulizia: la risposta è vuota"
           }
         }
       }

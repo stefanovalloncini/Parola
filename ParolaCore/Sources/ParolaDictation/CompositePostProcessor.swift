@@ -19,7 +19,11 @@ public struct CompositePostProcessor: TextPostProcessor {
         var out = ProcessedText(text: text)
         for processor in processors {
             let step = await processor.processReporting(out.text)
-            out = ProcessedText(text: step.text, cleanupFailure: step.cleanupFailure ?? out.cleanupFailure)
+            out = ProcessedText(
+                text: step.text,
+                cleanedUp: step.cleanedUp || out.cleanedUp,
+                cleanupFailure: step.cleanupFailure ?? out.cleanupFailure
+            )
         }
         return out
     }

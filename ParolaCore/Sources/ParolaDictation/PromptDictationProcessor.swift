@@ -125,7 +125,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
             return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : .timedOut)
         case .success(let cleaned)?:
             let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? ProcessedText(text: input, cleanupFailure: .emptyReply) : ProcessedText(text: trimmed)
+            return trimmed.isEmpty ? ProcessedText(text: input, cleanupFailure: .emptyReply) : ProcessedText(text: trimmed, cleanedUp: true)
         case .failure(let error)?:
             return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : Self.failure(for: error))
         }

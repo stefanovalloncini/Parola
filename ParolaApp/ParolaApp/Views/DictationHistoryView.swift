@@ -85,9 +85,13 @@ extension DictationCleanupFailure {
         switch self {
         case .timedOut: String(localized: "Not cleaned up: it took too long", bundle: bundle)
         case .modelUnavailable: String(localized: "Not cleaned up: the on-device model isn't available right now", bundle: bundle)
+        case .fallbackUnavailable:
+            String(localized: "Not cleaned up: your AI service can't be used now, and the on-device model isn't available", bundle: bundle)
+        case .modelStopped: String(localized: "Not cleaned up: the on-device model couldn't finish", bundle: bundle)
         case .serviceFailed(let service?): String(localized: "Not cleaned up: \(service) refused or didn't answer", bundle: bundle)
         case .serviceFailed(nil): String(localized: "Not cleaned up: the AI service refused or didn't answer", bundle: bundle)
         case .emptyReply: String(localized: "Not cleaned up: the reply was empty", bundle: bundle)
+        case .unknown: String(localized: "Not cleaned up", bundle: bundle)
         }
     }
 }

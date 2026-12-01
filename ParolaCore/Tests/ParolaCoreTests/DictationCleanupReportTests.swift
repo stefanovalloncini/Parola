@@ -66,7 +66,7 @@ struct DictationCleanupReportTests {
     @Test("a clean-up that works, a style without one and a lone trigger word report nothing")
     func nothingToReport() async {
         let cleaned = await processor { _, _ in "Hello there." }.processReporting("hello there")
-        #expect(cleaned == ProcessedText(text: "Hello there.", cleanupFailure: nil))
+        #expect(cleaned == ProcessedText(text: "Hello there.", cleanedUp: true, cleanupFailure: nil))
 
         let voice = await PromptDictationProcessor(defaultPrompt: nil, language: "en").processReporting("hello there")
         #expect(voice == ProcessedText(text: "hello there", cleanupFailure: nil))
@@ -77,6 +77,42 @@ struct DictationCleanupReportTests {
             defaultPrompt: nil, triggerPrompts: [assistant], language: "en", cleanupRunner: { _, _ in nil }
         )
         #expect(await trigger.processReporting("hey parola") == ProcessedText(text: "", cleanupFailure: nil))
+    }
+
+    @Test("a take cancelled mid clean-up reports nothing", .timeLimit(.minutes(1)))
+    func cancelReportsNothing() async {
+        let started = AsyncStream<Void>.makeStream()
+        let proc = processor { _, _ in
+            started.continuation.yield()
+            try await Task.sleep(for: .seconds(3_600))
+            return "LATE"
+        }
+        let running = Task { await proc.processReporting("hello there") }
+        for await _ in started.stream { break }
+        running.cancel()
+        let result = await running.value
+        #expect(result == ProcessedText(text: "Hello there", cleanupFailure: nil))
+    }
+
+    @Test("a reason this build doesn't know reads as unknown, and the record still loads")
+    func unknownReasonStillLoads() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let later = """
+        {"version":1,"id":"5F2D3C1A-6C1B-4A55-9F4B-1D7F1A0C9E21","date":1000,"duration":2,"audioFileName":"a.m4a",
+         "rawText":"hello there","finalText":"Hello there","outcome":{"inserted":{}},"cleanupFailure":{"tooLong":{"limit":9}}}
+        """
+        let decoded = try decoder.decode(DictationRecord.self, from: Data(later.utf8))
+        #expect(decoded.cleanupFailure == .unknown)
+        #expect(decoded.audioFileName == "a.m4a")
+        let odd = try decoder.decode(DictationCleanupFailure.self, from: Data(#""soon""#.utf8))
+        #expect(odd == .unknown)
+        let reasons: [DictationCleanupFailure] = [
+            .timedOut, .modelUnavailable, .fallbackUnavailable, .modelStopped, .serviceFailed(service: "Groq"),
+            .serviceFailed(service: nil), .emptyReply, .unknown,
+        ]
+        let again = try decoder.decode([DictationCleanupFailure].self, from: JSONEncoder().encode(reasons))
+        #expect(again == reasons)
     }
 
     @Test("the plain text path still returns the text as spoken when clean-up fails")

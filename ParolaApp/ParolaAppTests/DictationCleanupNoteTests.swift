@@ -81,8 +81,10 @@ struct DictationCleanupNoteTests {
     func notesNameTheService() throws {
         let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))
         #expect(DictationCleanupFailure.serviceFailed(service: "Groq").note() == "Not cleaned up: Groq refused or didn't answer")
-        #expect(DictationCleanupFailure.serviceFailed(service: "Groq").note(bundle: italian) == "Non pulito: Groq ha rifiutato o non ha risposto")
-        let reasons: [DictationCleanupFailure] = [.timedOut, .modelUnavailable, .serviceFailed(service: nil), .emptyReply]
+        #expect(DictationCleanupFailure.serviceFailed(service: "Groq").note(bundle: italian) == "Senza pulizia: Groq ha rifiutato o non ha risposto")
+        let reasons: [DictationCleanupFailure] = [
+            .timedOut, .modelUnavailable, .fallbackUnavailable, .modelStopped, .serviceFailed(service: nil), .emptyReply, .unknown,
+        ]
         let notes = Set(reasons.map { $0.note() })
         #expect(notes.count == reasons.count)
     }
