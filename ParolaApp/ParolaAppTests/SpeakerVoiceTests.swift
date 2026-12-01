@@ -288,6 +288,19 @@ struct SpeakerVoiceLearningTests {
         #expect(fake.calls.isEmpty)
     }
 
+    @Test("a one-channel Mac-audio take is heard as the far side")
+    func monoMacAudioIsFarSide() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-mono-mac")
+        fake.hear("Anna", as: VoiceTestSupport.voice(2))
+        let entry = try await VoiceTestSupport.seed(model, source: .systemAudio)
+        try await VoiceTestSupport.open(model, entry)
+
+        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.awaitVoiceWork()
+
+        #expect(fake.calls == [.init(speaker: "Anna", entryID: entry.id, channel: .mixed, source: .farSide)])
+    }
+
     @Test("renaming a person keeps the sample their entry gave and hears nothing again")
     func renameKeepsTheSample() async throws {
         let (model, fake) = VoiceTestSupport.makeModel("learn-rename")

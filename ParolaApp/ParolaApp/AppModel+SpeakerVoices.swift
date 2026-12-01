@@ -243,8 +243,11 @@ extension AppModel {
         var hearable: Bool { audio != nil && entry.manifest.conversationSpeakers == nil }
         var channel: VoiceChannel { twoChannel ? .left : .mixed }
         var source: VoiceSource {
-            if twoChannel { return .farSide }
-            return entry.manifest.source == .microphone ? .room : .file
+            switch entry.manifest.source {
+            case .systemAudio: .farSide
+            case .microphone: .room
+            case .file, .web: .file
+            }
         }
     }
 
