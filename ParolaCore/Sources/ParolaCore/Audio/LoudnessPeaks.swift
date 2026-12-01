@@ -126,27 +126,30 @@ public struct LoudnessPeaks: Sendable, Equatable {
 
     private static let measuringRate = 16_000.0
 
-    /// The loudest level in each of `count` equal slices of `duration` seconds; time past the levels is silence.
-    public static func barLevels(_ levels: [UInt8], duration: Double, count: Int) -> [UInt8] {
+    /// The mean of `values` over each of `count` equal slices of `duration` seconds, a value per 100 ms; a slice with
+    /// no values in it is 0.
+    public static func sliceMeans(_ values: [Double], duration: Double, count: Int) -> [Double] {
         guard count > 0 else { return [] }
-        guard duration > 0, !levels.isEmpty else { return Array(repeating: 0, count: count) }
+        guard duration.isFinite, duration > 0, !values.isEmpty else { return Array(repeating: 0, count: count) }
         let perBar = duration / Double(count) / secondsPerLevel
-        return levels.withUnsafeBufferPointer { all in
+        let limit = Double(values.count)
+        return values.withUnsafeBufferPointer { all in
             (0..<count).map { bar in
-                let first = Int((Double(bar) * perBar + 1e-9).rounded(.down))
-                let end = max(first + 1, Int((Double(bar + 1) * perBar - 1e-9).rounded(.up)))
-                let lower = min(first, all.count)
-                let upper = min(end, all.count)
-                guard upper > lower else { return 0 }
-                return all[lower..<upper].max() ?? 0
+                let first = Int(min((Double(bar) * perBar + 1e-9).rounded(.down), limit))
+                let end = Int(min((Double(bar + 1) * perBar - 1e-9).rounded(.up), limit))
+                let upper = min(max(end, first + 1), all.count)
+                guard upper > first else { return 0 }
+                return all[first..<upper].reduce(0, +) / Double(upper - first)
             }
         }
     }
 
-    /// Each bar's height from 0 (silence, a dot) to 1, on a decibel scale set by this file's own loud level.
+    /// Each bar's height from 0 (silence, a dot) to 1: the mean of the slice's heights on a decibel scale set by
+    /// this file's own loud level, so a bar shows how much of its slice is talk and how loud.
     public func barHeights(count: Int, duration: Double) -> [Double] {
         let scale = LoudnessScale(levels: levels)
-        return Self.barLevels(levels, duration: duration, count: count).map(scale.height)
+        let table = (0...255).map { scale.height(UInt8($0)) }
+        return Self.sliceMeans(levels.map { table[Int($0)] }, duration: duration, count: count)
     }
 }
 

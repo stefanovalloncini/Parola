@@ -87,17 +87,24 @@ struct LoudnessPeaksTests {
         await #expect(throws: (any Error).self) { try await LoudnessPeaks.measure(junk) }
     }
 
-    @Test("each bar is the loudest level in its slice of time")
-    func barsTakeTheLoudest() {
-        let levels: [UInt8] = [1, 9, 3, 4, 0, 0, 7, 2, 2, 8]
-        #expect(LoudnessPeaks.barLevels(levels, duration: 1, count: 5) == [9, 4, 0, 7, 8])
-        #expect(LoudnessPeaks.barLevels(levels, duration: 1, count: 2) == [9, 8])
-        #expect(LoudnessPeaks.barLevels(levels, duration: 1, count: 20) == [1, 1, 9, 9, 3, 3, 4, 4, 0, 0, 0, 0, 7, 7, 2, 2, 2, 2, 8, 8])
-        #expect(LoudnessPeaks.barLevels(levels, duration: 2, count: 4) == [9, 8, 0, 0], "time past the levels is silence")
-        #expect(LoudnessPeaks.barLevels(levels, duration: 0.5, count: 1) == [9], "levels past the duration are left out")
-        #expect(LoudnessPeaks.barLevels([], duration: 1, count: 3) == [0, 0, 0])
-        #expect(LoudnessPeaks.barLevels(levels, duration: 1, count: 0).isEmpty)
-        #expect(LoudnessPeaks.barLevels(levels, duration: 0, count: 3) == [0, 0, 0])
+    @Test("each bar is the mean of its slice: half silence draws half as tall, all silence a dot, one value itself")
+    func barsTakeTheMean() {
+        let talk = [Double](repeating: 0.8, count: 10)
+        let half = [Double](repeating: 0.8, count: 5) + [Double](repeating: 0, count: 5)
+        let bars = LoudnessPeaks.sliceMeans(talk + half + [Double](repeating: 0, count: 10), duration: 3, count: 3)
+        #expect(abs(bars[0] - 0.8) < 1e-9)
+        #expect(abs(bars[1] - 0.4) < 1e-9)
+        #expect(bars[2] == 0)
+        let values = [0.1, 0.9, 0.3, 0.4, 0, 0, 0.7, 0.2, 0.2, 0.8]
+        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 10) == values)
+        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 20).enumerated().allSatisfy { $0.element == values[$0.offset / 2] })
+        #expect(LoudnessPeaks.sliceMeans(values, duration: 2, count: 4).suffix(2) == [0, 0], "time past the values is silence")
+        #expect(LoudnessPeaks.sliceMeans([], duration: 1, count: 3) == [0, 0, 0])
+        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 0).isEmpty)
+        #expect(LoudnessPeaks.sliceMeans(values, duration: 0, count: 3) == [0, 0, 0])
+        #expect(LoudnessPeaks.sliceMeans(values, duration: .infinity, count: 3) == [0, 0, 0])
+        let absurd = LoudnessPeaks.sliceMeans(values, duration: 1e300, count: 3)
+        #expect(abs(absurd[0] - 0.36) < 1e-9 && absurd[1] == 0 && absurd[2] == 0, "an absurd length does not trap")
     }
 
     @Test("silence is a dot, one cough does not flatten loud speech, and quiet speech still has a shape")
