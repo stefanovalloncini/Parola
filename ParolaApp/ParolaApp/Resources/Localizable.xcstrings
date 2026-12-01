@@ -1,6 +1,94 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "No clean-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna pulizia"
+          }
+        }
+      }
+    },
+    "Clean-up: %@, with %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulizia: %1$@, con %2$@"
+          }
+        }
+      }
+    },
+    "Model: %@, on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello: %@, su questo Mac"
+          }
+        }
+      }
+    },
+    "Style in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stile in %@"
+          }
+        }
+      }
+    },
+    "Default Style": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stile predefinito"
+          }
+        }
+      }
+    },
+    "Spoken Punctuation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punteggiatura a voce"
+          }
+        }
+      }
+    },
+    "Use On-Screen Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il testo sullo schermo"
+          }
+        }
+      }
+    },
+    "Opens the dictation menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apre il menu della dettatura"
+          }
+        }
+      }
+    },
     "Use corrections": {
       "extractionState": "manual",
       "localizations": {

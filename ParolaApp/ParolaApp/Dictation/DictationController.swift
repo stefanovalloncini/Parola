@@ -93,6 +93,11 @@ final class DictationController {
         await DictationController.readTarget(workflows: workflows)
     }
     @ObservationIgnored private var pasteGate = PasteGate()
+    @ObservationIgnored var menuPresenter: any DictationMenuPresenting = PopUpDictationMenuPresenter()
+    @ObservationIgnored var menuApp: @MainActor () -> DictationMenuApp? = { DictationMenuApp.frontmost() }
+    @ObservationIgnored private(set) var openMenu: NSMenu?
+    /// Kept past the menu's close: a menu item's target is weak, and the pick can be sent as tracking ends.
+    @ObservationIgnored private var menuActions: DictationMenuActions?
     @ObservationIgnored private(set) var fallbackSession = TranscriptionSession()
     private(set) var currentAnchor: FieldAnchor?
 
@@ -190,6 +195,7 @@ final class DictationController {
             override = nil
         }
         let gate = pasteGate
+        let closeMenu: @Sendable () async -> Void = { [weak self] in await self?.closeMenu() }
         let finished: @Sendable () async -> Void = { [weak self] in
             await MainActor.run { self?.playSound(.finish) }
         }
@@ -203,8 +209,9 @@ final class DictationController {
                 if let bind = next.bind {
                     next.bind = { target in
                         var binding = bind(target)
-                        binding.inserter = GatedTextInserter(
-                            base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate
+                        binding.inserter = MenuClosingTextInserter(
+                            base: GatedTextInserter(base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate),
+                            closeMenu: closeMenu
                         )
                         return binding
                     }
@@ -220,7 +227,7 @@ final class DictationController {
         let coord = DictationCoordinator(
             hotkey: hotkey,
             recorder: recorder,
-            inserter: GatedTextInserter(base: baseInserter, gate: gate),
+            inserter: MenuClosingTextInserter(base: GatedTextInserter(base: baseInserter, gate: gate), closeMenu: closeMenu),
             postProcessor: pipeline.postProcessor,
             mode: configuration.mode,
             mediaSession: configuration.mediaSession,
@@ -699,19 +706,46 @@ final class DictationController {
         recentDictation = ""
     }
 
+    /// Opens the dictation menu where the pointer is. The HUD's panel never becomes key, so the app being dictated into keeps its focus and a take in flight goes on.
+    func showMenu(at screenPoint: NSPoint = NSEvent.mouseLocation) {
+        guard openMenu == nil, let model = appModel else { return }
+        let actions = DictationMenuActions(model: model, app: menuApp())
+        let menu = DictationMenu.menu(model.dictationMenuContent(for: actions.app), target: actions)
+        menuActions = actions
+        openMenu = menu
+        menuPresenter.present(menu, at: screenPoint) { [weak self] in
+            if self?.openMenu === menu { self?.openMenu = nil }
+        }
+    }
+
+    /// A tracking menu takes the keyboard, so it closes before a take's text goes in.
+    func closeMenu() async {
+        guard let menu = openMenu else { return }
+        menuPresenter.dismiss(menu)
+        var waits = 0
+        while openMenu === menu, waits < 20 {
+            try? await Task.sleep(for: .milliseconds(25))
+            waits += 1
+        }
+    }
+
+    var hudWindow: NSWindow? { hud }
+
     private func showHUD() {
         hudIsUp = true
         guard let model = appModel else { return }
         if hud == nil {
             hudPositioner = DictationHUDPositioner(defaults: model.defaults)
             let panel = FloatingPanel(kind: .hud, contentRect: NSRect(x: 0, y: 0, width: 200, height: 44))
+            panel.onSecondaryClick = { [weak self] in self?.showMenu(at: $0) }
             panel.host(
                 DictationView(
                     model: model,
                     controller: self,
                     onStop: { model.stopDictationFromIntent() },
                     onCancel: { self.cancelTranscription() },
-                    onDismiss: { self.dismissFailure() }
+                    onDismiss: { self.dismissFailure() },
+                    onShowMenu: { [weak self] in self?.showMenu() }
                 )
             )
             hud = panel
@@ -881,6 +915,16 @@ private struct SoundingTextInserter: TextInserter {
     func insert(_ text: String) async throws {
         try await base.insert(text)
         await inserted()
+    }
+}
+
+private struct MenuClosingTextInserter: TextInserter {
+    let base: any TextInserter
+    let closeMenu: @Sendable () async -> Void
+
+    func insert(_ text: String) async throws {
+        await closeMenu()
+        try await base.insert(text)
     }
 }
 

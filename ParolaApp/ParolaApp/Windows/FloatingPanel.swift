@@ -19,6 +19,20 @@ final class FloatingPanel: NSPanel {
 
     let kind: Kind
     private let presence = FloatingPresence()
+    /// A right-click or Control-click anywhere on the panel, with where it landed on screen. The panel stays non-key.
+    var onSecondaryClick: ((NSPoint) -> Void)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if let onSecondaryClick, Self.isSecondaryClick(event) {
+            onSecondaryClick(convertPoint(toScreen: event.locationInWindow))
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    static func isSecondaryClick(_ event: NSEvent) -> Bool {
+        event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+    }
 
     /// SwiftUI content never hands a background drag to AppKit, so the face's own drag gesture follows this.
     override var isMovableByWindowBackground: Bool {

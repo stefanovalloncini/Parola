@@ -43,6 +43,7 @@ struct DictationHUDFace: View {
     var onShowHistory: (() -> Void)?
     var onCopy: (() -> Void)?
     var onDownloadAgain: (() -> Void)?
+    var onShowMenu: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -141,18 +142,31 @@ struct DictationHUDFace: View {
                 .lineLimit(1)
                 .padding(.leading, DS.Spacing.small)
             if isOverlay, let modeName {
-                Text(verbatim: modeName)
-                    .font(DS.Font.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, DS.Spacing.small)
-                    .frame(height: 20)
-                    .background(Capsule().fill(DS.Palette.pillFill))
+                styleLabel(modeName)
                     .padding(.leading, DS.Spacing.small)
             }
             Spacer(minLength: DS.Spacing.small)
             if isOverlay, showsClock { clockText.padding(.trailing, 10) }
             control
+        }
+    }
+
+    @ViewBuilder
+    private func styleLabel(_ name: String) -> some View {
+        let pill = Text(verbatim: name)
+            .font(DS.Font.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, DS.Spacing.small)
+            .frame(height: 20)
+            .background(Capsule().fill(DS.Palette.pillFill))
+        if let onShowMenu {
+            Button(action: onShowMenu) { pill }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Opens the dictation menu"))
+                .axLeaf("HUD.Button.Style")
+        } else {
+            pill
         }
     }
 

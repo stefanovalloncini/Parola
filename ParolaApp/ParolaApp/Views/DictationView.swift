@@ -8,6 +8,7 @@ struct DictationView: View {
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onDismiss: (() -> Void)?
+    var onShowMenu: (() -> Void)?
 
     @State private var startedAt: Date = Date()
     @State private var cancelOffered = false
@@ -28,7 +29,8 @@ struct DictationView: View {
             onDismiss: onDismiss,
             onShowHistory: showInHistory,
             onCopy: copyHeld,
-            onDownloadAgain: downloadAgain
+            onDownloadAgain: downloadAgain,
+            onShowMenu: onShowMenu
         )
         .padding(DS.Spacing.tight)
         .floatingFace(anchor: growthEdge)
