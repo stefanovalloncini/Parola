@@ -68,7 +68,7 @@ extension LibraryStatistics {
             var wordsByApp: [String: Int] = [:]
 
             for entry in entries
-            where entry.deletedAt == nil && entry.category == .dictation && entry.createdAt >= start {
+            where entry.deletedAt == nil && entry.category == .dictation && entry.createdAt >= start && entry.createdAt <= now {
                 dictations += 1
                 let counted = max(0, entry.wordCount ?? 0)
                 words += counted

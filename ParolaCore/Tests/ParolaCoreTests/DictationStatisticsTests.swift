@@ -59,6 +59,14 @@ struct DictationStatisticsTests {
         #expect(year.words == 1_150)
     }
 
+    @Test("a dictation dated after now is left out, as the chart leaves it out")
+    func futureDictationIsLeftOut() {
+        let summary = compute([dictation("now", words: 100), dictation("tomorrow", app: "com.apple.mail", words: 500, daysAgo: -1)])
+        #expect(summary.dictations == 1)
+        #expect(summary.words == 100)
+        #expect(summary.apps.isEmpty)
+    }
+
     @Test("the thirty-day span starts on the same day the activity chart does")
     func spanMatchesTheChart() {
         let stats = LibraryStatistics.compute(entries: [dictation("a")], now: Self.reference, calendar: Self.calendar)
