@@ -143,6 +143,7 @@ public actor ReadAloudSession {
     private var holdRelease: Task<Void, Never>?
     private var wantsHold = false
     private var holdIsStale = false
+    private var holdsMoving = 0
     private var isEngineYielded = false
 
     private var playedBefore: Duration = .zero
@@ -399,9 +400,13 @@ public actor ReadAloudSession {
         let stale = abandonActiveJob(unlessNeededFrom: target, force: switching != nil)
         if let switching {
             adopt(switching)
+            // `current` is still the unit that ended, so a job handed out while the hold moves would render that one for the new renderer.
+            holdsMoving += 1
             await reconcileHold()
+            holdsMoving -= 1
             if epoch != repositionEpoch {
                 if let stale { await finishAbandoning(stale) }
+                kickRenderer()
                 return
             }
         }
@@ -657,7 +662,7 @@ public actor ReadAloudSession {
     }
 
     private func nextRenderJob() -> RenderJob? {
-        guard phase == .playing, !isSuperseded, slowHold == nil, failure == nil, pendingSwitch == nil else {
+        guard phase == .playing, !isSuperseded, slowHold == nil, failure == nil, pendingSwitch == nil, holdsMoving == 0 else {
             return nil
         }
         var aheadUnits = 0

@@ -963,6 +963,51 @@ struct ReadAloudSessionTests {
         await h.session.stop()
     }
 
+    @Test("a voice switch that lands while a unit ahead is still rendering never renders the unit that just ended for the new renderer")
+    func switchWhileRenderingAhead() async throws {
+        let clock = TestClock()
+        let h = harness(Array(repeating: sentence(4), count: 3), realTimeFactors: [1: 1], clock: clock)
+        let (inner, innerLog) = mockRenderer(clock: clock)
+        let other = HoldGateRenderer(inner)
+        await h.session.play()
+        try #require(await h.log.waitForStarts(1))
+        try #require(await clock.waitForSleeper())
+
+        await h.session.switchRenderer(other, voice: voice, fromUnit: 1)
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await other.holdAsked.wait("the switch to ask for the new engine"))
+        clock.advance(by: .milliseconds(250))
+        try #require(await h.renderLog.wait(for: .ended(unitID: 1)))
+        #expect(await h.session.cachedUnits.isEmpty)
+
+        other.letHoldThrough()
+        try #require(await innerLog.wait(for: .ended(unitID: 2)))
+        let rendered = await inner.rendered.map(\.unitID)
+        #expect(rendered == [1, 2])
+        await expectStarts(h, [0, 1])
+        await h.session.stop()
+    }
+
+    @Test("Next while a voice switch changes engines still renders the unit it moves to")
+    func skipWhileSwitchChangesEngines() async throws {
+        let clock = TestClock()
+        let h = harness(Array(repeating: sentence(4), count: 4), clock: clock)
+        let (inner, innerLog) = mockRenderer(clock: clock)
+        let other = HoldGateRenderer(inner)
+        await h.session.play()
+        await h.session.settle()
+        await h.session.switchRenderer(other, voice: voice, fromUnit: 1)
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await other.holdAsked.wait("the switch to ask for the new engine"))
+
+        await h.session.next()
+        other.letHoldThrough()
+        try #require(await innerLog.wait(for: .ended(unitID: 3)))
+        let rendered = await inner.rendered.map(\.unitID)
+        #expect(rendered == [1, 2, 3])
+        await h.session.stop()
+    }
+
     // MARK: - Blocking and failure
 
     @Test("while blocked no unit starts scheduling, and unblocking catches up")
@@ -1088,6 +1133,49 @@ extension FakeOutputSink {
             guard case .finishUnit(let unitID, _, _) = call else { return nil }
             return unitID
         }
+    }
+}
+
+/// A renderer whose engine hold waits for the test, so a voice switch can be caught while it changes engines.
+actor HoldGateRenderer: EngineHolding {
+    nonisolated let engine: SpeechEngineKind
+    nonisolated let capabilities: SpeechRendererCapabilities
+    nonisolated let holdAsked = TestSignal()
+    private nonisolated let holdGate = TestSignal()
+    private let inner: MockSpeechRenderer
+
+    init(_ inner: MockSpeechRenderer) {
+        self.inner = inner
+        engine = inner.engine
+        capabilities = inner.capabilities
+    }
+
+    nonisolated func letHoldThrough() {
+        holdGate.fire()
+    }
+
+    func render(
+        text: String, unitID: Int, voice: VoiceID, language: String
+    ) async throws -> AsyncThrowingStream<PCMChunk, any Error> {
+        try await inner.render(text: text, unitID: unitID, voice: voice, language: language)
+    }
+
+    func cancel() async {
+        await inner.cancel()
+    }
+
+    func prewarm(voice: VoiceID, language: String) async throws {
+        try await inner.prewarm(voice: voice, language: language)
+    }
+
+    func holdEngine() async throws {
+        holdAsked.fire()
+        await holdGate.wait("the test to let the engine hold through")
+        try await inner.holdEngine()
+    }
+
+    func releaseEngine() async {
+        await inner.releaseEngine()
     }
 }
 
