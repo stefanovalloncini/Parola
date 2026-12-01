@@ -129,7 +129,11 @@ struct PeopleDirectoryList: View {
             }
             .axLeaf("People.Button.DeleteConfirm")
         } message: { person in
-            Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay, and that can't be undone.")
+            if inForm {
+                Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay.")
+            } else {
+                Text("\(person.name) is forgotten and the transcripts stop pointing at them. The names already written into them stay. ⌘Z brings them back.")
+            }
         }
     }
 

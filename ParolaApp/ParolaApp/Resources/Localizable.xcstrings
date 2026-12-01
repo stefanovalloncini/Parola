@@ -1194,17 +1194,6 @@
         }
       }
     },
-    "%@ is forgotten and the transcripts stop pointing at them. The names already written into them stay, and that can't be undone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parola dimentica %@ e le trascrizioni smettono di puntarci. I nomi già scritti al loro interno restano, e questo non si può annullare."
-          }
-        }
-      }
-    },
     "%@ isn't installed on this Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -8739,6 +8728,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elimina persona"
+          }
+        }
+      }
+    },
+    "Delete Person": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina persona"
+          }
+        }
+      }
+    },
+    "%@ is forgotten and the transcripts stop pointing at them. The names already written into them stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola dimentica %@ e le trascrizioni smettono di puntarci. I nomi già scritti al loro interno restano."
+          }
+        }
+      }
+    },
+    "%@ is forgotten and the transcripts stop pointing at them. The names already written into them stay. ⌘Z brings them back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola dimentica %@ e le trascrizioni smettono di puntarci. I nomi già scritti al loro interno restano. ⌘Z annulla l'eliminazione."
           }
         }
       }

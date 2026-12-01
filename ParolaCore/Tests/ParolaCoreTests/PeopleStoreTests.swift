@@ -392,4 +392,44 @@ struct PeopleStoreTests {
         _ = await store.delete(steve.id)
         #expect(await store.me == nil)
     }
+
+    @Test("a deleted person comes back as they were, at their old place, unless their name or id is taken")
+    func restoreAfterDelete() async throws {
+        let url = makeTempURL()
+        let store = PeopleStore(storageURL: url)
+        _ = await store.recordUsage(name: "Ada")
+        let grace = await store.recordUsage(name: "Grace", at: Date(timeIntervalSince1970: 1_700_000_000))
+        _ = await store.recordUsage(name: "Grace")
+        _ = await store.recordUsage(name: "Linus")
+        await store.markAsMe(grace.id)
+        let before = try #require(await store.people.first { $0.id == grace.id })
+
+        _ = await store.delete(grace.id)
+        #expect(await store.restore(before, at: 1))
+
+        #expect(await store.people.map(\.name) == ["Ada", "Grace", "Linus"])
+        #expect(await store.people[1] == before)
+        #expect(PeopleStore.readPeople(at: url).map(\.name) == ["Ada", "Grace", "Linus"])
+        #expect(await store.restore(before, at: 0) == false)
+
+        _ = await store.delete(grace.id)
+        _ = await store.recordUsage(name: "grace")
+        #expect(await store.restore(before, at: 1) == false)
+        #expect(await store.people.map(\.name) == ["Ada", "Linus", "grace"])
+    }
+
+    @Test("a restored person's me mark comes back only while nobody else holds it")
+    func restoreKeepsOneMe() async throws {
+        let store = PeopleStore(storageURL: makeTempURL())
+        let ada = await store.recordUsage(name: "Ada")
+        let grace = await store.recordUsage(name: "Grace")
+        await store.markAsMe(ada.id)
+        let before = try #require(await store.people.first { $0.id == ada.id })
+
+        _ = await store.delete(ada.id)
+        await store.markAsMe(grace.id)
+        #expect(await store.restore(before, at: 0))
+
+        #expect(await store.people.filter(\.isMe).map(\.id) == [grace.id])
+    }
 }

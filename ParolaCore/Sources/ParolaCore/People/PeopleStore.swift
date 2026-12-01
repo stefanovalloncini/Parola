@@ -127,6 +127,18 @@ public actor PeopleStore {
         return removed
     }
 
+    /// Puts a deleted person back as they were, at `position` in the directory, for the undo of a delete. Refuses while
+    /// someone holds their id or their name; their "me" mark comes back only while nobody else holds it.
+    @discardableResult
+    public func restore(_ person: Person, at position: Int) -> Bool {
+        guard !people.contains(where: { $0.id == person.id }), self.person(named: person.name) == nil else { return false }
+        var restored = person
+        if restored.isMe, people.contains(where: \.isMe) { restored.isMe = false }
+        people.insert(restored, at: min(max(position, 0), people.count))
+        save()
+        return true
+    }
+
     /// Renames a person while preserving `lastUsedAt` and `usageCount`.
     @discardableResult
     public func rename(_ id: UUID, to newName: String) -> Person? {

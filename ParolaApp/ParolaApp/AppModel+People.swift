@@ -8,6 +8,21 @@ final class PersonRenameLedger {
     var labels: [LibraryEntry.ID: String] = [:]
 }
 
+/// What a delete took away, filled in as it runs, for its undo to put back: the person, their map keys, their voice.
+@MainActor
+final class DeletedPerson {
+    let id: UUID
+    var person: Person?
+    var position = 0
+    var labels: [LibraryEntry.ID: [String]] = [:]
+    var voice: [VoiceSample] = []
+    var voiceOff = false
+
+    init(id: UUID) {
+        self.id = id
+    }
+}
+
 /// Keys to set or drop in an entry's speaker map. Edits travel as a transform, never as a whole
 /// map read somewhere else, so two assignments in flight can't drop each other's key.
 struct SpeakerAssignmentEdit: Equatable, Sendable {
@@ -412,17 +427,60 @@ extension AppModel {
         await rewriteEntries(targets, from: source, toName: merged.name, keeping: merged.id)
     }
 
-    /// Forgets a person. The names they were assigned to stay in the transcripts; only the map
-    /// entries go.
+    /// Forgets a person as one undo step; the names already written into the transcripts stay, only the map keys go.
     func deletePerson(_ id: UUID) async {
+        guard person(id: id) != nil else { return }
+        stepPersonDeletion(DeletedPerson(id: id), restore: false)
+        await personRenameTask?.value
+    }
+
+    private func stepPersonDeletion(_ deleted: DeletedPerson, restore: Bool) {
+        registerUndoStep(actionName: String(localized: "Delete Person")) { model in
+            model.stepPersonDeletion(deleted, restore: !restore)
+        }
+        queuePersonRename { [self] in
+            if restore { await putBack(deleted) } else { await takeAway(deleted) }
+        }
+    }
+
+    private func takeAway(_ deleted: DeletedPerson) async {
+        let id = deleted.id
+        let stored = await peopleStore.people
+        guard let position = stored.firstIndex(where: { $0.id == id }) else { return }
         let targets = entries(withPerson: id)
+        let voice = await withVoiceStore { store in (await store.samples(for: id), !(await store.recognizes(id))) }
         guard await peopleStore.delete(id) else { return }
+        deleted.person = stored[position]
+        deleted.position = position
+        deleted.labels = Dictionary(uniqueKeysWithValues: targets.map { entry in
+            (entry.id, entry.speakerAssignments.filter { $0.value == id }.map(\.key))
+        })
+        (deleted.voice, deleted.voiceOff) = voice
         voicePersonDeleted(id)
         if personFilter == id { personFilter = nil }
         await refreshPeople()
         for entry in targets {
             await mutateAssignments(for: entry.id) { map in
                 map = map.filter { $0.value != id }
+            }
+        }
+    }
+
+    /// Recognition off goes back before the map does, so the map's reconcile learns nothing the person had refused.
+    private func putBack(_ deleted: DeletedPerson) async {
+        guard let person = deleted.person, await peopleStore.restore(person, at: deleted.position) else { return }
+        await refreshPeople()
+        let (voice, voiceOff) = (deleted.voice, deleted.voiceOff)
+        if voiceOff || !voice.isEmpty {
+            await withVoiceStore { store in
+                if voiceOff { await store.setRecognition(false, for: person.id) }
+                for sample in voice { await store.add(sample, for: person.id) }
+            }
+            await refreshVoiceMirrors()
+        }
+        for (entryID, labels) in deleted.labels {
+            await mutateAssignments(for: entryID) { map in
+                for label in labels where map[label] == nil { map[label] = person.id }
             }
         }
     }
