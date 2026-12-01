@@ -534,7 +534,10 @@ public actor TranscriptionSession {
     var queuedRunCount: Int { transcribeWaiters.count }
 
     /// Labels an existing transcript's speakers again from its audio. Only the speakers change: text, timings, words and ids stay.
-    public func relabelSpeakers(transcript: Transcript, audioURL: URL, numberOfSpeakers: Int?) async throws -> Transcript {
+    /// A meeting's `speakerSides` label your side again, as its first run did.
+    public func relabelSpeakers(
+        transcript: Transcript, audioURL: URL, numberOfSpeakers: Int?, speakerSides: SpeakerSides? = nil
+    ) async throws -> Transcript {
         let ownsIdle = activeRun == nil
         if ownsIdle { cancelIdleTimer() }
         defer { if ownsIdle, activeRun == nil { scheduleIdleUnload() } }
@@ -547,7 +550,7 @@ public actor TranscriptionSession {
         }
         let heard = try await heardAudio(of: audioURL)
         defer { if let made = heard.made { Self.discardConverted(made) } }
-        let labelled: Transcript
+        var labelled: Transcript
         do {
             labelled = try await diarize(transcript: bare, audioURL: heard.url, numberOfSpeakers: numberOfSpeakers)
         } catch {
@@ -557,6 +560,7 @@ public actor TranscriptionSession {
             defer { Self.discardConverted(copy) }
             labelled = try await diarize(transcript: bare, audioURL: copy, numberOfSpeakers: numberOfSpeakers)
         }
+        if let speakerSides { labelled = await Self.labellingSides(labelled, speakerSides) }
         return transcript.takingSpeakers(from: labelled)
     }
 

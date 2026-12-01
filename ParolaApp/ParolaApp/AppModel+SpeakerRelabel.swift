@@ -61,8 +61,14 @@ extension AppModel {
         relabelRunID &+= 1
         let runID = relabelRunID
         relabelState = .running
+        let meLabel = meetingMeLabel
+        let source = entry.manifest.source
         let relabeler: SpeakerRelabeler = speakerRelabelerOverride ?? { [session] transcript, audio, count in
-            try await session.relabelSpeakers(transcript: transcript, audioURL: audio, numberOfSpeakers: count)
+            let meeting = source == .systemAudio ? await Self.isStereoFile(audio) : false
+            return try await session.relabelSpeakers(
+                transcript: transcript, audioURL: audio, numberOfSpeakers: count,
+                speakerSides: meeting ? SpeakerSides(stereo: audio, meLabel: meLabel) : nil
+            )
         }
         relabelTask = Task { [weak self] in
             do {
@@ -89,9 +95,11 @@ extension AppModel {
         relabelState = .idle
         showingRelabelSheet = false
         guard selectedEntryID == entryID, let current = transcript else { return }
-        let clearing = SpeakerAssignmentEdit(clear: Array(speakerAssignments.keys))
+        let relabelled = current.takingSpeakers(from: labelled)
+        var clearing = SpeakerAssignmentEdit(clear: Array(speakerAssignments.keys))
+        if let me = meAssignment(in: relabelled) { clearing.assign = me.assign }
         applyTranscriptEdit(
-            current.takingSpeakers(from: labelled),
+            relabelled,
             actionName: String(localized: "Detect Speakers Again"),
             assignments: clearing.isEmpty ? nil : clearing
         )
