@@ -113,7 +113,7 @@ struct MenuAccessibilityParityTests {
         let order = [
             "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Edit Segment", "Add Note…", "Favorite", "Unfavorite", "Copy Segment",
             "Copy Link to This Segment", "Nudge Timing…", "Split Segment", "Merge with Next Segment", "Add Segment Below",
-            "Assign This Segment to", "Delete Segment",
+            "Assign This Segment to", "Ignore This Phrase…", "Delete Segment",
         ]
         let positions = card.actions.compactMap { order.firstIndex(of: $0) }
         #expect(positions.count == card.actions.count, "unknown actions in \(card.actions)")
