@@ -90,6 +90,8 @@ final class AppModel {
         var askedForMeeting = false
         /// The watched app whose call the take records, so the end of that call can ask to finish it.
         var callApp: String?
+        /// Started for a call or by Record Meeting; Mac audio filed as a meeting by default isn't, so only this take reads the calendar.
+        var startedAsMeeting = false
         /// Fixed when Record is pressed: the take records no live text and its Stop saves the audio without a transcript.
         var savesAudioOnly = false
     }
@@ -2000,6 +2002,8 @@ final class AppModel {
     @ObservationIgnored var pendingSourceAppBundleID: String?
     /// The watched app whose call the next take is for.
     @ObservationIgnored var pendingCallApp: String?
+    /// The next take was asked for as a meeting recording.
+    @ObservationIgnored var pendingMeetingRecording = false
     /// The call the next take starts for without asking.
     @ObservationIgnored var pendingAutoRecordCall: String?
     /// A call that started while a take recorded, offered once that take and its run are over.
@@ -4619,6 +4623,7 @@ final class AppModel {
             captureTargets: pendingCaptureBundleIDs ?? [],
             sourceAppBundleID: sourceAppBundleID(for: source),
             callApp: source == .systemAudio ? pendingCallApp : nil,
+            startedAsMeeting: source == .systemAudio && (pendingMeetingRecording || pendingCallApp != nil),
             autoStartedFor: source == .systemAudio ? pendingAutoRecordCall : nil,
             folderID: libraryFolders.resolved(folderID),
             savesAudioOnly: !wantsTranscript && recordingStopAction == .saveAudioOnly
@@ -4640,6 +4645,7 @@ final class AppModel {
         let captureTargets: Set<String>
         let sourceAppBundleID: String?
         let callApp: String?
+        let startedAsMeeting: Bool
         let autoStartedFor: String?
         let folderID: UUID?
         let savesAudioOnly: Bool
@@ -4659,6 +4665,7 @@ final class AppModel {
         pendingCaptureBundleIDs = nil
         pendingSourceAppBundleID = nil
         pendingCallApp = nil
+        pendingMeetingRecording = false
         pendingAutoRecordCall = nil
     }
 
@@ -4971,6 +4978,7 @@ final class AppModel {
             sourceAppBundleID: request.sourceAppBundleID,
             askedForMeeting: request.category == .meeting,
             callApp: request.callApp,
+            startedAsMeeting: request.startedAsMeeting,
             savesAudioOnly: request.savesAudioOnly
         )
         activeTake = take

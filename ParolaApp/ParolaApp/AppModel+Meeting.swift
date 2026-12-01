@@ -16,6 +16,7 @@ extension AppModel {
         guard let app = meetingDetectedApp else {
             meetingDetectedApp = nil
             pendingRecordingCategory = .meeting
+            pendingMeetingRecording = true
             startRecording(source: .systemAudio)
             return
         }
@@ -37,6 +38,7 @@ extension AppModel {
         pendingAutoRecordCall = automatically ? appName : nil
         meetingDetectedApp = nil
         pendingRecordingCategory = .meeting
+        pendingMeetingRecording = true
         startRecording(source: .systemAudio)
     }
 

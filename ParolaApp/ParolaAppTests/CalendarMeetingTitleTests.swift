@@ -147,6 +147,30 @@ struct CalendarMeetingTitleTests {
         await waitUntil { !noteModel.recordingActive }
     }
 
+    @Test("plain Mac audio, filed as a meeting by default, reads nothing; a call's own take reads the calendar")
+    func onlyMeetingRecordingsRead() async throws {
+        let calendar = FakeCalendar(events: [Self.underWay("Lunch")])
+        let plain = try meetingModel("plain", calendar: calendar)
+        plain.startRecording(source: .systemAudio)
+        await waitUntil { plain.recording?.state == .recording }
+        await settle()
+        #expect(plain.activeTake?.category == .meeting)
+        #expect(calendar.lookups == 0)
+        #expect(plain.recording?.titleSource == nil)
+        await plain.discardTake()
+        await waitUntil { !plain.recordingActive }
+
+        let called = FakeCalendar(events: [Self.underWay("Design review")])
+        let call = try meetingModel("call", calendar: called)
+        call.meetingAutoRecord = true
+        call.meetingDetector.isEnabled = true
+        call.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+        let named = await waitUntil(timeoutMs: 5_000) { call.recording?.title == "Design review" }
+        #expect(named)
+        await call.discardTake()
+        await waitUntil { !call.recordingActive }
+    }
+
     @Test("turning the switch on asks for access; a refusal turns it back off with a line saying where to allow it")
     func switchAsksForAccess() async {
         let refusing = FakeCalendar(access: .notDetermined, grants: false)

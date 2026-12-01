@@ -21,7 +21,7 @@ extension AppModel {
 
     /// One lookup as a meeting take starts; a title the user typed, before or after, wins.
     func nameMeetingFromCalendar(_ take: TakeContext, startedAt start: Date) {
-        guard meetingTitlesFromCalendar, take.source == .systemAudio, take.askedForMeeting || take.category == .meeting else { return }
+        guard meetingTitlesFromCalendar, take.startedAsMeeting else { return }
         let calendar = meetingCalendar
         guard calendar.access() == .granted else { return }
         Task { [weak self] in
