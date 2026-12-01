@@ -278,6 +278,7 @@ extension AppModel {
         landingSteps = Task { [weak self] in
             let entry = try? await saving.value
             guard let self else { return }
+            if let entry { announceLanding(entry, saved) }
             let landing = namesByVoice ? await self.namesByVoice(saved, entry: entry) : saved
             let sidecars = sidecarsAfterNames ? writeBatchSidecars(landing) : eager
             // Exports read nothing the AI writes, so they don't wait for the card.
@@ -461,12 +462,17 @@ extension AppModel {
         }
     }
 
-    private func finishLanding(_ entry: LibraryEntry, _ landing: RunLanding, navigation: Int) async {
+    /// The sound and the toast need no speaker names, so they don't wait for a voice pass.
+    private func announceLanding(_ entry: LibraryEntry, _ landing: RunLanding) {
         let policy = landing.policy
         if policy.sound, landing.batchJobID == nil { runFinished(finishedEntryRun(entry, transcript: landing.transcript)) }
         if policy.announces {
             arrivalNotice = ArrivalNotice(landed: entry, origin: ArrivalNotice.Origin(landing.kind))
         }
+    }
+
+    private func finishLanding(_ entry: LibraryEntry, _ landing: RunLanding, navigation: Int) async {
+        let policy = landing.policy
         let card = policy.card ? enqueueCardMetadata(for: entry.id, transcript: landing.transcript) : nil
         switch policy.summary {
         case .never:
