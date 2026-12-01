@@ -36,7 +36,7 @@ struct CallAutoRecordTests {
         await waitUntil { !model.recordingActive }
     }
 
-    @Test("with a take already running, a call that starts begins nothing and asks nothing")
+    @Test("with a take already running, a call waits without asking and records once the take is over")
     func runningTakeIsLeftAlone() async throws {
         let model = try makeModel("busy")
         try await startMeteredTake(model, source: .microphone)

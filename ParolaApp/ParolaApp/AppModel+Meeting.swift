@@ -44,7 +44,7 @@ extension AppModel {
     func meetingCallStarted(_ appName: String) {
         detectedMeetingAppName = appName
         if takeIsRunning {
-            if meetingDetector.call(named: appName)?.bundleID != activeTake?.callApp { callHeldByTake = appName }
+            if !takeRecords(meetingDetector.call(named: appName)) { callHeldByTake = appName }
             return
         }
         if meetingAutoRecord {
@@ -54,6 +54,14 @@ extension AppModel {
         // A presented alert's title never updates, so keep the first prompt — accept
         // and decline must act on the app name the user is actually reading.
         if meetingPromptMayShow, meetingDetectedApp == nil { meetingDetectedApp = appName }
+    }
+
+    /// The take under way already records `call`: the call it was started for, or, for Mac audio started with no call of its own, any app its capture takes in.
+    private func takeRecords(_ call: MeetingDetector.Call?) -> Bool {
+        guard let take = activeTake, take.source == .systemAudio else { return false }
+        if let own = take.callApp { return own == call?.bundleID }
+        guard let call else { return true }
+        return take.captureTargets.isEmpty || take.captureTargets.contains(call.bundleID)
     }
 
     /// Once the take that held a call back is over, and its run with it, the call is offered as a fresh one is, if it is still on.

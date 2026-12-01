@@ -57,6 +57,45 @@ extension TranscriberMockSuites {
             #expect(model.callHeldByTake == nil)
         }
 
+        @Test("a meeting recorded by hand before the call began records that call, so its end neither offers nor records it again")
+        func handStartedMeetingKeepsItsCall() async throws {
+            let model = makeRecordingModel("second-call-by-hand")
+            model.useStreaming = false
+            model.meetingRecordsMicrophone = false
+            model.meetingLiveTranscript = false
+            model.meetingAutoRecord = true
+            model.meetingDetector.isEnabled = true
+            try FileManager.default.createDirectory(at: model.inflightRecordingsURL, withIntermediateDirectories: true)
+            let file = try makeTakeWAV("second-call", seconds: 1, in: model.inflightRecordingsURL, prefix: "parola-system")
+            model.takeCaptureOverride = { _ in DeletingCapture(file: file) }
+            model.startMeetingRecording()
+            await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
+            let first = try #require(model.activeTake?.id)
+
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            #expect(model.callHeldByTake == nil)
+
+            await model.discardTake()
+            await waitUntil { !model.recordingActive }
+            await settle()
+            #expect(model.activeTake == nil || model.activeTake?.id == first)
+            #expect(model.meetingDetectedApp == nil)
+
+            model.meetingAutoRecord = false
+            model.meetingCaptureAppOnly = true
+            model.startMeetingRecording(appName: "Microsoft Teams")
+            await waitUntil { model.recording?.state == .recording && model.liveSource != nil }
+            model.meetingDetector.simulateStart(bundleID: Self.teams, host: nil)
+            #expect(model.callHeldByTake == nil, "the app the take records is its own call")
+            model.meetingDetector.simulateEnd(bundleID: "us.zoom.xos", playing: false)
+            model.meetingDetector.simulateStart(bundleID: "us.zoom.xos", host: nil)
+            #expect(model.callHeldByTake == "Zoom", "a call in another app is held")
+            await model.discardTake()
+            await waitUntil { !model.recordingActive }
+            let offered = await waitUntil { model.meetingDetectedApp == "Zoom" }
+            #expect(offered)
+        }
+
         @Test("with automatic recording, the call starts recording once the take's transcription is over")
         func autoRecordStartsAfterTheTake() async throws {
             try await withMocksCleared(.transcriber) {
