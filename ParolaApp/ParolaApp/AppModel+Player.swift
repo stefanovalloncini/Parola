@@ -14,6 +14,7 @@ extension AppModel {
         }
         playback.onRateChanged = { [weak self] rate in self?.playbackRate = rate }
         playback.publishNowPlaying(to: nowPlayingOwner.lane()) { [weak self] in self?.nowPlayingTitle ?? "" }
+        playback.refusesRemoteCommands = { [weak self] in self?.readAloud.nowPlayingRefused ?? false }
         find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         find.onQueryScanned = { [weak self] query in
             guard let self, lastFindQuery != query else { return }

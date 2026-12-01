@@ -44,6 +44,7 @@ final class EntryWindowSession {
         playback.skipsSilences = { [weak model] in model?.skipSilences ?? false }
         playback.onStartedPlaying = { [weak model] in model?.readAloud.mediaStartedPlaying() }
         playback.publishNowPlaying(to: model.nowPlayingOwner.lane()) { [weak self] in self?.title ?? "" }
+        playback.refusesRemoteCommands = { [weak model] in model?.readAloud.nowPlayingRefused ?? false }
         find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         load()
     }

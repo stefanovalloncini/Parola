@@ -124,6 +124,32 @@ struct NowPlayingOwnerTests {
         #expect(system.fire(.toggle) == .noActionableNowPlayingItem)
     }
 
+    @Test("while a take, a dictation or live captions run, the keys can pause a transcript but not play or skip it")
+    func refusedWhileBlocked() {
+        let system = RecordingNowPlaying()
+        let owner = NowPlayingOwner(system: system)
+        let playback = TranscriptPlayback()
+        var blocked = false
+        playback.publishNowPlaying(to: owner.lane()) { "Weekly" }
+        playback.refusesRemoteCommands = { blocked }
+        playback.durationSeconds = 60
+        playback.seek(to: 20)
+        playback.isPlaying = true
+        playback.isPlaying = false
+
+        blocked = true
+        #expect(system.fire(.play) == .commandFailed)
+        #expect(system.fire(.toggle) == .commandFailed)
+        #expect(system.fire(.next) == .commandFailed)
+        #expect(system.fire(.previous) == .commandFailed)
+        #expect(playback.currentTime == 20)
+        #expect(system.fire(.pause) == .success)
+
+        blocked = false
+        #expect(system.fire(.next) == .success)
+        #expect(playback.currentTime == 25)
+    }
+
     @Test("the reader and the transcripts share one owner over the system's Now Playing")
     func appSharesOneOwner() throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("nowplaying"))

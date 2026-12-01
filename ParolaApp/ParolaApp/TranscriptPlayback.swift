@@ -90,6 +90,8 @@ final class TranscriptPlayback {
     @ObservationIgnored var onSelectionChanged: (@MainActor () -> Void)?
     @ObservationIgnored var onRateChanged: (@MainActor (Double) -> Void)?
     @ObservationIgnored private var nowPlaying: (any NowPlayingPublishing)?
+    /// True while a take, a dictation or live captions run: the keys may pause the transcript but not start it.
+    @ObservationIgnored var refusesRemoteCommands: @MainActor () -> Bool = { false }
     @ObservationIgnored private var nowPlayingTitle: @MainActor () -> String = { "" }
     /// Set by the first play since the player came: a file only loaded leaves the keys to whoever has them.
     @ObservationIgnored private var holdsNowPlaying = false
@@ -403,6 +405,7 @@ final class TranscriptPlayback {
 
     private func handle(_ command: NowPlayingCommand) -> MPRemoteCommandHandlerStatus {
         guard holdsNowPlaying else { return .noActionableNowPlayingItem }
+        if command != .pause, refusesRemoteCommands() { return .commandFailed }
         switch command {
         case .play: if !isPlaying { togglePlayPause() }
         case .pause: pauseIfPlaying()
