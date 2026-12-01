@@ -43,6 +43,8 @@ enum VoiceLearning: Equatable, Sendable {
     case idle
     case running(done: Int, total: Int, learned: Int)
     case finished(learned: Int)
+    /// The voice model isn't on this Mac and could not be fetched.
+    case modelUnavailable
 }
 
 /// What the app keeps for this launch about a name it made by voice: the label it stands under, and the mark while
@@ -60,12 +62,6 @@ struct VoiceNameTrace {
 @MainActor
 @Observable
 final class SpeakerVoiceRecognition {
-    enum ModelFetch {
-        case idle
-        case running
-        case refused
-    }
-
     @ObservationIgnored let store: SpeakerVoiceStore
     @ObservationIgnored var sampling: any SpeakerVoiceSampling = ModelSpeakerVoiceSampling()
     /// How long a landing waits for its voice names before its exports, delivery and AI card go on without them.
@@ -75,13 +71,14 @@ final class SpeakerVoiceRecognition {
     fileprivate(set) var peopleNotRecognized: Set<UUID> = []
     fileprivate(set) var problem: SpeakerVoiceStore.FileProblem?
     fileprivate(set) var learning: VoiceLearning = .idle
+    fileprivate(set) var modelUnavailable = false
     @ObservationIgnored fileprivate var queue: Task<Void, Never>?
     @ObservationIgnored fileprivate var reconciles: [String: (serial: Int, task: Task<Int, Never>)] = [:]
     @ObservationIgnored fileprivate var reconcileTail: Task<Int, Never>?
     @ObservationIgnored fileprivate var namings: [String: (serial: Int, task: Task<[String: String], Never>)] = [:]
     @ObservationIgnored fileprivate var serial = 0
     @ObservationIgnored fileprivate var learnTask: Task<Void, Never>?
-    @ObservationIgnored fileprivate var modelFetch = ModelFetch.idle
+    @ObservationIgnored fileprivate var modelFetch: Task<Bool, Never>?
     @ObservationIgnored fileprivate var waitingForModel: Set<String> = []
     @ObservationIgnored fileprivate var traces: [String: [UUID: VoiceNameTrace]] = [:]
     @ObservationIgnored fileprivate var undoSteps = 0
@@ -125,6 +122,10 @@ extension AppModel {
     var voiceStoreProblem: SpeakerVoiceStore.FileProblem? { speakerVoices.problem }
 
     var voiceLearning: VoiceLearning { speakerVoices.learning }
+
+    /// The voice model could not be fetched: the download policy refused it or the disk had no room. Turning voice
+    /// recognition on again, or Learn Voices, tries again.
+    var voiceModelUnavailable: Bool { speakerVoices.modelUnavailable }
 
     nonisolated static func speakerVoicesDirectory(_ bootstrap: AppBootstrap) -> URL {
         if let library = bootstrap.library { return library }
@@ -192,9 +193,14 @@ extension AppModel {
         if speakerVoices.peopleNotRecognized != off { speakerVoices.peopleNotRecognized = off }
     }
 
-    /// The switch went off: what runs stops, and nothing new is sampled.
-    func stopVoiceRecognitionWork() {
+    /// The switch went off: what runs stops, and nothing new is sampled. On, a model fetch refused earlier may be tried
+    /// again.
+    func voiceRecognitionSwitched() {
         let voices = speakerVoices
+        guard !voiceRecognitionEnabled else {
+            if voices.modelUnavailable { voices.modelUnavailable = false }
+            return
+        }
         voices.learnTask?.cancel()
         for running in voices.reconciles.values { running.task.cancel() }
         for running in voices.namings.values { running.task.cancel() }
@@ -419,28 +425,43 @@ extension AppModel {
         return try? await library.load(entryID).document.transcript
     }
 
-    /// The speaker model is fetched once a session, through the download policy and the room check.
     private func fetchVoiceModel(thenReconcile entryID: LibraryEntry.ID) {
+        guard !speakerVoices.modelUnavailable else { return }
+        speakerVoices.waitingForModel.insert(entryID)
+        fetchVoiceModel()
+    }
+
+    /// One fetch of the speaker model at a time, through the download policy and the room check. The entries that
+    /// waited for it are reconciled after, one at a time; a refusal holds until it is asked for again.
+    @discardableResult
+    private func fetchVoiceModel() -> Task<Bool, Never>? {
         let voices = speakerVoices
-        voices.waitingForModel.insert(entryID)
-        guard voices.modelFetch == .idle else { return }
-        voices.modelFetch = .running
+        if let running = voices.modelFetch { return running }
+        guard !voices.modelUnavailable else { return nil }
         let sampling = voices.sampling
-        Task { [weak self] in
+        let fetch = Task { [weak self] () -> Bool in
+            var fetched = true
             do {
                 try await sampling.downloadModel()
-                guard let self else { return }
-                speakerVoices.modelFetch = .idle
-                let waiting = speakerVoices.waitingForModel
-                speakerVoices.waitingForModel = []
-                guard voiceRecognitionEnabled else { return }
-                for id in waiting.sorted() { requestVoiceReconcile(id) }
             } catch {
+                fetched = false
                 ParolaLog.notice(.models, "voice model not fetched", [.error: .error(error)])
-                self?.speakerVoices.modelFetch = .refused
-                self?.speakerVoices.waitingForModel = []
             }
+            guard let self else { return fetched }
+            let waiting = speakerVoices.waitingForModel
+            speakerVoices.waitingForModel = []
+            speakerVoices.modelFetch = nil
+            if speakerVoices.modelUnavailable == fetched { speakerVoices.modelUnavailable = !fetched }
+            if fetched, voiceRecognitionEnabled { for id in waiting.sorted() { requestVoiceReconcile(id) } }
+            return fetched
         }
+        voices.modelFetch = fetch
+        return fetch
+    }
+
+    private func voiceModelReady() async -> Bool {
+        if speakerVoices.sampling.modelInstalled() { return true }
+        return await fetchVoiceModel()?.value ?? false
     }
 
     // MARK: - Naming speakers by voice
@@ -814,9 +835,15 @@ extension AppModel {
             Self.hasStoredAudio($0) && !$0.speakerAssignments.isEmpty && $0.manifest.conversationSpeakers == nil
         }.map(\.id)
         voices.learning = .running(done: 0, total: ids.count, learned: 0)
+        if voices.modelUnavailable { voices.modelUnavailable = false }
         voices.learnTask = Task(priority: .utility) { [weak self] in
-            await self?.learnVoices(from: ids)
-            self?.speakerVoices.learnTask = nil
+            guard let self else { return }
+            if await voiceModelReady() {
+                await learnVoices(from: ids)
+            } else {
+                speakerVoices.learning = Task.isCancelled || !voiceRecognitionEnabled ? .idle : .modelUnavailable
+            }
+            speakerVoices.learnTask = nil
         }
     }
 

@@ -15,12 +15,17 @@ final class FakeVoiceSampling: SpeakerVoiceSampling {
         let source: VoiceSource
     }
 
+    struct Refused: Error {}
+
     private struct State {
         var voices: [String: [Float]] = [:]
         var calls: [Call] = []
         var batches = 0
         var holding = false
         var waiting: [CheckedContinuation<Void, Never>] = []
+        var installed = true
+        var refusesDownload = false
+        var downloads = 0
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -31,6 +36,14 @@ final class FakeVoiceSampling: SpeakerVoiceSampling {
 
     var calls: [Call] { state.withLock { $0.calls } }
     var batches: Int { state.withLock { $0.batches } }
+    var downloads: Int { state.withLock { $0.downloads } }
+
+    func removeModel(refusingDownload: Bool = false) {
+        state.withLock { state in
+            state.installed = false
+            state.refusesDownload = refusingDownload
+        }
+    }
 
     func hold() {
         state.withLock { $0.holding = true }
@@ -67,9 +80,16 @@ final class FakeVoiceSampling: SpeakerVoiceSampling {
         await body()
     }
 
-    func modelInstalled() -> Bool { true }
+    func modelInstalled() -> Bool { state.withLock { $0.installed } }
 
-    func downloadModel() async throws {}
+    func downloadModel() async throws {
+        let refused = state.withLock { state in
+            state.downloads += 1
+            if !state.refusesDownload { state.installed = true }
+            return state.refusesDownload
+        }
+        if refused { throw Refused() }
+    }
 }
 
 @MainActor
@@ -698,6 +718,44 @@ struct SpeakerVoiceLibraryTests {
         #expect(voices[anna.id]?.count == 2)
         #expect(model.voiceNames(inEntry: entry.id)[anna.id] != nil)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty, "a voice name teaches nothing")
+    }
+
+    @Test("Learn Voices fetches a missing voice model first, then learns")
+    func learnVoicesFetchesTheModel() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-fetch")
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        let anna = try await VoiceTestSupport.person(model, "Anna")
+        model.voiceRecognitionEnabled = false
+        for _ in 0..<2 {
+            let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
+            try await VoiceTestSupport.open(model, entry)
+            await model.assignSpeaker(label: "Anna", to: anna)
+        }
+        await model.awaitVoiceWork()
+        fake.removeModel()
+        model.voiceRecognitionEnabled = true
+
+        model.learnVoicesFromLibrary()
+        await model.awaitVoiceLearning()
+
+        #expect(model.voiceLearning == .finished(learned: 2))
+        #expect(fake.downloads == 1)
+    }
+
+    @Test("Learn Voices says when the voice model can't be fetched, and turning the switch on tries again")
+    func learnVoicesWithoutTheModel() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-refused")
+        fake.removeModel(refusingDownload: true)
+
+        model.learnVoicesFromLibrary()
+        await model.awaitVoiceLearning()
+
+        #expect(model.voiceLearning == .modelUnavailable)
+        #expect(model.voiceModelUnavailable)
+        #expect(fake.downloads == 1)
+        model.voiceRecognitionEnabled = false
+        model.voiceRecognitionEnabled = true
+        #expect(!model.voiceModelUnavailable)
     }
 
     @Test("purging an entry and the launch prune drop what belongs to entries that are gone")

@@ -1229,7 +1229,7 @@ final class AppModel {
     var voiceRecognitionEnabled: Bool = SettingKey.voiceRecognitionEnabled.defaultBool {
         didSet {
             defaults.set(voiceRecognitionEnabled, for: .voiceRecognitionEnabled)
-            if !voiceRecognitionEnabled { stopVoiceRecognitionWork() }
+            voiceRecognitionSwitched()
         }
     }
     @ObservationIgnored let speakerVoices: SpeakerVoiceRecognition
