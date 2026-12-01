@@ -51,6 +51,14 @@ struct DictationSwitchesTests {
         #expect(seen == ["Hello\nWorld", "Hello\nWorld", "Hello new line world"])
     }
 
+    @Test("the commands exist for English and Italian only, never for auto-detect")
+    func supportedLanguages() {
+        #expect(VoiceCommands.supports(language: "en"))
+        #expect(VoiceCommands.supports(language: "it-IT"))
+        #expect(!VoiceCommands.supports(language: "de"))
+        #expect(!VoiceCommands.supports(language: nil))
+    }
+
     @Test("an app set to Voice gets no clean-up even when the default style has one")
     func appOnVoice() async {
         let inputs = Inputs()

@@ -4,6 +4,7 @@ enum TextInsertionError: LocalizedError, Equatable {
     case accessibilityDenied
     case targetChanged
     case noTextField(inHistory: Bool)
+    case menuOpen
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +12,8 @@ enum TextInsertionError: LocalizedError, Equatable {
             return String(localized: "Couldn't insert — the text is on the clipboard, press ⌘V.")
         case .targetChanged:
             return String(localized: "Copied: you switched apps")
+        case .menuOpen:
+            return String(localized: "Copied: a menu was open")
         case .noTextField(let inHistory):
             return inHistory
                 ? String(localized: "No text field to type in. It's on the clipboard and in History.")
@@ -20,7 +23,7 @@ enum TextInsertionError: LocalizedError, Equatable {
 
     /// True for the messages of the cases that leave the text on the clipboard, which the HUD shows as news, not a failure.
     static func leavesTextOnClipboard(_ message: String) -> Bool {
-        [TextInsertionError.accessibilityDenied, .targetChanged, .noTextField(inHistory: true), .noTextField(inHistory: false)]
+        [TextInsertionError.accessibilityDenied, .targetChanged, .noTextField(inHistory: true), .noTextField(inHistory: false), .menuOpen]
             .contains { $0.errorDescription == message }
     }
 }

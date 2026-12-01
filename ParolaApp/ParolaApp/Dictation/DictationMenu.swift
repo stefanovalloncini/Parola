@@ -2,10 +2,17 @@ import AppKit
 import ParolaCore
 import ParolaDictation
 
-/// The app a dictation goes into, as the dictation menu names it.
+/// The app a dictation goes into, as the dictation menu names it, with the page it shows when that was read.
 struct DictationMenuApp: Equatable {
     let bundleID: String
     let name: String
+    var url: URL?
+
+    init(bundleID: String, name: String, url: URL? = nil) {
+        self.bundleID = bundleID
+        self.name = name
+        self.url = url
+    }
 
     /// The app in front, or nil while Parola is: a status item menu or a non-activating panel leaves it in front.
     @MainActor
@@ -14,6 +21,13 @@ struct DictationMenuApp: Equatable {
               id != Bundle.main.bundleIdentifier else { return nil }
         return DictationMenuApp(bundleID: id, name: app.localizedName ?? id)
     }
+}
+
+/// Which rule decides the style for a target: a site's rule, the app's row, or the default style.
+enum DictationStyleScope: Equatable {
+    case site(rule: Int, name: String)
+    case app
+    case defaultStyle
 }
 
 /// What the dictation menu shows, for the overlay and the menu bar alike.
@@ -28,19 +42,46 @@ struct DictationMenuContent: Equatable {
     var modelLine: String
     var cleanupLine: String
     var styleHeader: String
+    /// Said when the app has site rules but the page in front isn't known, so the style shown may not be the one that runs.
+    var siteNote: String?
     var styles: [Style]
     var prompts: [Style]
     var corrections: Bool
     var spokenPunctuation: Bool
+    var spokenPunctuationAvailable: Bool
     var screenText: Bool
 }
 
 extension AppModel {
-    /// The style a dictation into `app` runs: that app's own rule, else the default style.
+    private func isDictationStyle(_ id: String) -> Bool {
+        id == DictationModePreset.voiceID || dictationPrompt(id: id) != nil
+    }
+
+    /// The rule a take into `app` takes its style from, as `DictationWorkflowMap.resolve` picks it.
+    func dictationStyleScope(for app: DictationMenuApp?) -> DictationStyleScope {
+        guard let app else { return .defaultStyle }
+        if let url = app.url {
+            let rules = urlDictationRules(for: app.bundleID)
+            if let index = rules.firstIndex(where: { $0.matches(url: url) }),
+               let id = rules[index].promptID, isDictationStyle(id) {
+                return .site(rule: index, name: url.host ?? rules[index].urlPattern ?? "")
+            }
+        }
+        return .app
+    }
+
+    /// The style a dictation into `app` runs: the site's rule, else the app's, else the default style.
     func dictationStyleID(for app: DictationMenuApp?) -> String {
-        if let app {
-            let own = dictationOverridePromptID(for: app.bundleID)
-            if !own.isEmpty { return own }
+        switch dictationStyleScope(for: app) {
+        case .site(let rule, _):
+            if let app, let id = urlDictationRules(for: app.bundleID)[rule].promptID { return id }
+        case .app:
+            if let app {
+                let own = dictationOverridePromptID(for: app.bundleID)
+                if !own.isEmpty { return own }
+            }
+        case .defaultStyle:
+            break
         }
         guard dictationPrompt(id: dictationCleanupPromptID) != nil else { return DictationModePreset.voiceID }
         return dictationCleanupPromptID
@@ -53,12 +94,19 @@ extension AppModel {
         return dictationPrompt(id: id)?.displayName(bundle: bundle) ?? id
     }
 
+    /// The language the text step will use for `app`: a site's or app's rule, else the dictation language. Nil on auto-detect.
+    func dictationTextLanguage(for app: DictationMenuApp?) -> String? {
+        let resolved = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: app?.bundleID, url: app?.url)
+        return resolved.language ?? selectedLanguage
+    }
+
     /// Spoken punctuation as it runs for `app`'s style: the switch once flipped, else on only with a clean-up.
     func dictationSpokenPunctuationIsOn(for app: DictationMenuApp?) -> Bool {
         spokenPunctuationIsOn(withCleanup: dictationStyleID(for: app) != DictationModePreset.voiceID)
     }
 
     func dictationMenuContent(for app: DictationMenuApp?, bundle: Bundle = .main) -> DictationMenuContent {
+        let scope = dictationStyleScope(for: app)
         let styleID = dictationStyleID(for: app)
         let residency = modelResidency
         let model = ModelCatalog.dictationModel(
@@ -82,23 +130,43 @@ extension AppModel {
         if !(styles + prompts).contains(where: \.checked) {
             prompts.append(DictationMenuContent.Style(id: styleID, title: dictationStyleName(id: styleID, bundle: bundle), checked: true))
         }
+        let header: String
+        var siteNote: String?
+        switch scope {
+        case .site(_, let name):
+            header = String(localized: "Style on \(name)", bundle: bundle)
+        case .app:
+            let name = app?.name ?? ""
+            header = String(localized: "Style in \(name)", bundle: bundle)
+            if let app, app.url == nil, !urlDictationRules(for: app.bundleID).isEmpty {
+                siteNote = String(localized: "Sites with their own rule keep it", bundle: bundle)
+            }
+        case .defaultStyle:
+            header = String(localized: "Default Style", bundle: bundle)
+        }
+        let canPunctuate = VoiceCommands.supports(language: dictationTextLanguage(for: app))
         return DictationMenuContent(
             modelLine: String(localized: "Model: \(Self.modelLabel(model)), on this Mac", bundle: bundle),
             cleanupLine: cleanupLine,
-            styleHeader: app.map { String(localized: "Style in \($0.name)", bundle: bundle) } ?? String(localized: "Default Style", bundle: bundle),
+            styleHeader: header,
+            siteNote: siteNote,
             styles: styles,
             prompts: prompts,
             corrections: dictationCorrectionsEnabled,
-            spokenPunctuation: dictationSpokenPunctuationIsOn(for: app),
+            spokenPunctuation: canPunctuate && dictationSpokenPunctuationIsOn(for: app),
+            spokenPunctuationAvailable: canPunctuate,
             screenText: dictationContextScreen
         )
     }
 
-    /// The same per-app rule Settings ▸ Dictation edits; with no app, the default style. A take already recording keeps the style it started with.
+    /// Writes the rule the style came from: the site's, the app's row (as Settings ▸ Dictation edits it), or the default. A take already recording keeps the style it started with.
     func setDictationStyle(_ id: String, for app: DictationMenuApp?) {
-        if let app {
-            setDictationOverridePromptID(id, for: app.bundleID)
-        } else {
+        switch dictationStyleScope(for: app) {
+        case .site(let rule, _):
+            if let app { updateDictationURLRule(for: app.bundleID, at: rule) { $0.promptID = id } }
+        case .app:
+            if let app { setDictationOverridePromptID(id, for: app.bundleID) }
+        case .defaultStyle:
             dictationCleanupPromptID = id == DictationModePreset.voiceID ? "" : id
         }
     }
@@ -124,6 +192,7 @@ enum DictationMenu {
         menu.addItem(line(content.cleanupLine, id: "DictationMenu.Cleanup"))
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: content.styleHeader))
+        if let note = content.siteNote { menu.addItem(line(note, id: "DictationMenu.SiteNote")) }
         for style in content.styles { menu.addItem(styleItem(style, target: target)) }
         if !content.prompts.isEmpty {
             menu.addItem(.separator())
@@ -131,7 +200,9 @@ enum DictationMenu {
         }
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Corrections"), #selector(DictationMenuActions.toggleCorrections(_:)), target, id: "DictationMenu.Corrections", on: content.corrections))
-        menu.addItem(item(String(localized: "Spoken Punctuation"), #selector(DictationMenuActions.toggleSpokenPunctuation(_:)), target, id: "DictationMenu.SpokenPunctuation", on: content.spokenPunctuation))
+        let punctuation = item(String(localized: "Spoken Punctuation"), #selector(DictationMenuActions.toggleSpokenPunctuation(_:)), target, id: "DictationMenu.SpokenPunctuation", on: content.spokenPunctuation)
+        punctuation.isEnabled = content.spokenPunctuationAvailable
+        menu.addItem(punctuation)
         menu.addItem(item(String(localized: "Use On-Screen Text"), #selector(DictationMenuActions.toggleScreenText(_:)), target, id: "DictationMenu.ScreenText", on: content.screenText))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Dictation Settings…"), #selector(DictationMenuActions.openSettings(_:)), target, id: "DictationMenu.Settings"))
@@ -191,6 +262,13 @@ final class DictationMenuActions: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         model?.openSettings(route: .dictation)
     }
+}
+
+/// A menu outside the overlay that the controller closes before text goes in.
+@MainActor
+protocol DictationOpenMenuClosing: AnyObject {
+    var hasOpenMenu: Bool { get }
+    func cancelOpenMenu()
 }
 
 /// Shows the overlay's menu. `present` calls `closed` once the menu is gone; `dismiss` closes it early.

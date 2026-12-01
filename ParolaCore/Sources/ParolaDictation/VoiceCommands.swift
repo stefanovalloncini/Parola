@@ -23,6 +23,13 @@ public enum VoiceCommands {
         ("colon", ":", "en"),
     ]
 
+    /// Whether `language` has a command set: with nil (auto-detect) or any other language the commands are left as words.
+    public static func supports(language: String?) -> Bool {
+        guard let language else { return false }
+        let base = String(language.lowercased().prefix(2))
+        return phrases.contains { $0.language == base }
+    }
+
     /// Spoken-punctuation replacement, applied only for the command set matching `language`.
     /// A nil or unsupported language applies nothing: command words are ordinary words in
     /// every other language, and auto-detect gives no basis for picking a set.

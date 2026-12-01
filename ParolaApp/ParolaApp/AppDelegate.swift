@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         provider.model = model
         menuBar.bind(model)
+        model.dictationController.otherMenus = menuBar
         dockBadge.bind(model)
         recordingStatusItem.extra = menuBar
         recordingStatusItem.bind(model)

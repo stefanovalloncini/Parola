@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Style on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stile su %@"
+          }
+        }
+      }
+    },
+    "Sites with their own rule keep it": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I siti con una regola propria la mantengono"
+          }
+        }
+      }
+    },
+    "Copied: a menu was open": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiato: c'era un menu aperto"
+          }
+        }
+      }
+    },
+    "When off, dictated text goes in without your corrections. Each rule keeps its own switch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se è spento, il testo dettato viene inserito senza le tue correzioni. Ogni regola mantiene il proprio interruttore."
+          }
+        }
+      }
+    },
+    "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno di punteggiatura, in inglese e in italiano. Finché non la cambi, è attiva per gli stili che puliscono e spenta per Voce; Ripristina la riporta così."
+          }
+        }
+      }
+    },
+    "Set the dictation language to English or Italian to use it: with automatic detection the words stay as spoken.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imposta la lingua della dettatura su inglese o italiano per usarla: con il rilevamento automatico le parole restano come le hai dette."
+          }
+        }
+      }
+    },
     "No clean-up": {
       "extractionState": "manual",
       "localizations": {
@@ -40,7 +106,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stile in %@"
+            "value": "Stile per %@"
           }
         }
       }
@@ -62,7 +128,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Punteggiatura a voce"
+            "value": "Punteggiatura dettata"
           }
         }
       }
@@ -100,35 +166,13 @@
         }
       }
     },
-    "When off, dictation goes in without your corrections or Find & Replace rules. Each rule keeps its own switch.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se è spento, la dettatura entra senza le tue correzioni e senza le regole di Trova e sostituisci. Ogni regola tiene il suo interruttore."
-          }
-        }
-      }
-    },
     "Spoken punctuation": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Punteggiatura a voce"
-          }
-        }
-      }
-    },
-    "Turns “new line”, “comma” or “question mark” into the mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno, in inglese e in italiano. Finché non lo cambi, è attiva per gli stili che puliscono e spenta per Voce."
+            "value": "Punteggiatura dettata"
           }
         }
       }

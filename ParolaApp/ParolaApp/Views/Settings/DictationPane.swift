@@ -7,7 +7,7 @@ struct DictationPane: View {
     @State private var customApps: [(bundleID: String, name: String)] = []
 
     private var currentModeName: String? {
-        AppModel.dictationCleanupModeName(for: model.dictationCleanupPromptID)
+        model.dictationStyleName(id: model.dictationStyleID(for: nil))
     }
 
     var body: some View {
@@ -117,8 +117,9 @@ struct DictationPane: View {
                     .axLeaf("Dictation.Toggle.StripSelfCorrections")
             }
             SettingRow("Spoken punctuation",
-                       description: "Turns “new line”, “comma” or “question mark” into the mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice.") {
+                       descriptionVerbatim: spokenPunctuationDescription) {
                 Toggle("", isOn: spokenPunctuationBinding).labelsHidden()
+                    .disabled(!VoiceCommands.supports(language: model.selectedLanguage))
                     .axLeaf("Dictation.Toggle.SpokenPunctuation")
             }
             SettingRow("Paste delay",
@@ -195,9 +196,17 @@ struct DictationPane: View {
         return text
     }
 
+    private var spokenPunctuationDescription: String {
+        var text = String(localized: "Turns “new line”, “comma” or “question mark” into the punctuation mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice; Reset brings that back.")
+        if !VoiceCommands.supports(language: model.selectedLanguage) {
+            text += " " + String(localized: "Set the dictation language to English or Italian to use it: with automatic detection the words stay as spoken.")
+        }
+        return text
+    }
+
     private var spokenPunctuationBinding: Binding<Bool> {
         Binding(
-            get: { model.spokenPunctuationIsOn(withCleanup: model.dictationPrompt(id: model.dictationCleanupPromptID) != nil) },
+            get: { VoiceCommands.supports(language: model.selectedLanguage) && model.dictationSpokenPunctuationIsOn(for: nil) },
             set: { model.dictationSpokenPunctuation = $0 }
         )
     }

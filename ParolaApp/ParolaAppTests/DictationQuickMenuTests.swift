@@ -124,7 +124,7 @@ struct DictationMenuContentTests {
         model.dictationCleanupPromptID = presetPromptID("Email")
         let content = model.dictationMenuContent(for: mail, bundle: bundle)
         #expect(content.cleanupLine == "Pulizia: Email, con Apple Intelligence")
-        #expect(content.styleHeader == "Stile in Mail")
+        #expect(content.styleHeader == "Stile per Mail")
         #expect(content.styles.first?.title == "Voce")
         #expect(model.dictationMenuContent(for: nil, bundle: bundle).styleHeader == "Stile predefinito")
     }
@@ -213,6 +213,8 @@ struct DictationMenuPickTests {
 /// Holds the menu open until `close()`, as menu tracking would, and logs what happened.
 @MainActor
 private final class HeldMenuPresenter: DictationMenuPresenting {
+    enum Closing { case atOnce, after(Duration), never }
+    var closing = Closing.atOnce
     var presented: [NSMenu] = []
     private var closers: [@MainActor () -> Void] = []
     let log: OSAllocatedUnfairLock<[String]>
@@ -228,8 +230,19 @@ private final class HeldMenuPresenter: DictationMenuPresenting {
     }
 
     func dismiss(_ menu: NSMenu) {
-        log.withLock { $0.append("menu closed") }
-        close()
+        switch closing {
+        case .atOnce:
+            log.withLock { $0.append("menu closed") }
+            close()
+        case .after(let delay):
+            Task { @MainActor in
+                try? await Task.sleep(for: delay)
+                self.log.withLock { $0.append("menu closed") }
+                self.close()
+            }
+        case .never:
+            log.withLock { $0.append("menu stuck") }
+        }
     }
 
     func close() {

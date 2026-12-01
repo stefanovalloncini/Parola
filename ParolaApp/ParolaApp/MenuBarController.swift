@@ -785,6 +785,14 @@ final class MenuBarController: NSObject {
     }
 }
 
+extension MenuBarController: DictationOpenMenuClosing {
+    var hasOpenMenu: Bool { openMenu != nil }
+
+    func cancelOpenMenu() {
+        openMenu?.cancelTrackingWithoutAnimation()
+    }
+}
+
 extension MenuBarController: TakeMenuHost {
     var hasTake: Bool { takeFace != nil }
 

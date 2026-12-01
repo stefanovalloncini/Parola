@@ -95,7 +95,16 @@ final class DictationController {
     @ObservationIgnored private var pasteGate = PasteGate()
     @ObservationIgnored var menuPresenter: any DictationMenuPresenting = PopUpDictationMenuPresenter()
     @ObservationIgnored var menuApp: @MainActor () -> DictationMenuApp? = { DictationMenuApp.frontmost() }
+    /// The page in front of a browser, read only for an app with site rules.
+    @ObservationIgnored var menuURL: @Sendable (String) async -> URL? = { await BrowserURLResolver.shared.currentURLIfAllowed(for: $0) }
+    /// The status item's menu, which takes the keyboard while open as the overlay's does.
+    @ObservationIgnored weak var otherMenus: (any DictationOpenMenuClosing)?
+    @ObservationIgnored var menuCloseWait: Duration = .milliseconds(500)
+    @ObservationIgnored var menuClipboard: NSPasteboard.Name = .general
     @ObservationIgnored private(set) var openMenu: NSMenu?
+    @ObservationIgnored private var menuPending = false
+    /// The style in force for the app in front when the take started; the HUD's pill shows it.
+    private(set) var styleName: String?
     /// Kept past the menu's close: a menu item's target is weak, and the pick can be sent as tracking ends.
     @ObservationIgnored private var menuActions: DictationMenuActions?
     @ObservationIgnored private(set) var fallbackSession = TranscriptionSession()
@@ -195,7 +204,8 @@ final class DictationController {
             override = nil
         }
         let gate = pasteGate
-        let closeMenu: @Sendable () async -> Void = { [weak self] in await self?.closeMenu() }
+        let closeMenu: @Sendable () async -> Bool = { [weak self] in await self?.closeMenu() ?? true }
+        let clipboard = menuClipboard
         let finished: @Sendable () async -> Void = { [weak self] in
             await MainActor.run { self?.playSound(.finish) }
         }
@@ -211,7 +221,7 @@ final class DictationController {
                         var binding = bind(target)
                         binding.inserter = MenuClosingTextInserter(
                             base: GatedTextInserter(base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate),
-                            closeMenu: closeMenu
+                            closeMenu: closeMenu, pasteboardName: clipboard
                         )
                         return binding
                     }
@@ -227,7 +237,7 @@ final class DictationController {
         let coord = DictationCoordinator(
             hotkey: hotkey,
             recorder: recorder,
-            inserter: MenuClosingTextInserter(base: GatedTextInserter(base: baseInserter, gate: gate), closeMenu: closeMenu),
+            inserter: MenuClosingTextInserter(base: GatedTextInserter(base: baseInserter, gate: gate), closeMenu: closeMenu, pasteboardName: clipboard),
             postProcessor: pipeline.postProcessor,
             mode: configuration.mode,
             mediaSession: configuration.mediaSession,
@@ -572,7 +582,10 @@ final class DictationController {
         case .listening:
             brokenModel = nil
             heldText = nil
-            if previous != .listening { playSound(.start) }
+            if previous != .listening {
+                playSound(.start)
+                noteStyleInForce()
+            }
             watchEscape()
             showHUD()
             startLevelStream()
@@ -708,9 +721,31 @@ final class DictationController {
 
     /// Opens the dictation menu where the pointer is. The HUD's panel never becomes key, so the app being dictated into keeps its focus and a take in flight goes on.
     func showMenu(at screenPoint: NSPoint = NSEvent.mouseLocation) {
+        guard openMenu == nil, !menuPending, let model = appModel else { return }
+        guard let app = menuApp(), !model.urlDictationRules(for: app.bundleID).isEmpty else {
+            presentMenu(for: menuApp(), at: screenPoint)
+            return
+        }
+        menuPending = true
+        let readURL = menuURL
+        Task { [weak self] in
+            let url = await readURL(app.bundleID)
+            var known = app
+            known.url = url
+            // Popped up from a run loop callout, not a main-queue job, so main-actor work keeps running while the menu tracks.
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    self?.menuPending = false
+                    self?.presentMenu(for: known, at: screenPoint)
+                }
+            }
+        }
+    }
+
+    private func presentMenu(for app: DictationMenuApp?, at screenPoint: NSPoint) {
         guard openMenu == nil, let model = appModel else { return }
-        let actions = DictationMenuActions(model: model, app: menuApp())
-        let menu = DictationMenu.menu(model.dictationMenuContent(for: actions.app), target: actions)
+        let actions = DictationMenuActions(model: model, app: app)
+        let menu = DictationMenu.menu(model.dictationMenuContent(for: app), target: actions)
         menuActions = actions
         openMenu = menu
         menuPresenter.present(menu, at: screenPoint) { [weak self] in
@@ -718,18 +753,39 @@ final class DictationController {
         }
     }
 
-    /// A tracking menu takes the keyboard, so it closes before a take's text goes in.
-    func closeMenu() async {
-        guard let menu = openMenu else { return }
-        menuPresenter.dismiss(menu)
-        var waits = 0
-        while openMenu === menu, waits < 20 {
+    private var menusAreOpen: Bool { openMenu != nil || otherMenus?.hasOpenMenu == true }
+
+    /// A tracking menu takes the keyboard, so every open menu closes before a take's text goes in. False when one is still open after `menuCloseWait`.
+    func closeMenu() async -> Bool {
+        guard menusAreOpen else { return true }
+        if let openMenu { menuPresenter.dismiss(openMenu) }
+        if otherMenus?.hasOpenMenu == true { otherMenus?.cancelOpenMenu() }
+        let deadline = ContinuousClock.now + menuCloseWait
+        while menusAreOpen, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(25))
-            waits += 1
+        }
+        return !menusAreOpen
+    }
+
+    /// Read when a take starts listening, so a pick in the menu shows on the pill from the next take.
+    private func noteStyleInForce() {
+        guard let model = appModel else { return }
+        let app = menuApp()
+        styleName = model.dictationStyleName(id: model.dictationStyleID(for: app))
+        guard let app, !model.urlDictationRules(for: app.bundleID).isEmpty else { return }
+        let readURL = menuURL
+        Task { [weak self] in
+            let url = await readURL(app.bundleID)
+            guard let url, let self, case .listening = self.state, let model = self.appModel else { return }
+            var known = app
+            known.url = url
+            self.styleName = model.dictationStyleName(id: model.dictationStyleID(for: known))
         }
     }
 
+    #if DEBUG
     var hudWindow: NSWindow? { hud }
+    #endif
 
     private func showHUD() {
         hudIsUp = true
@@ -920,10 +976,20 @@ private struct SoundingTextInserter: TextInserter {
 
 private struct MenuClosingTextInserter: TextInserter {
     let base: any TextInserter
-    let closeMenu: @Sendable () async -> Void
+    let closeMenu: @Sendable () async -> Bool
+    let pasteboardName: NSPasteboard.Name
 
+    /// A menu that won't close would take the paste or the typed keys, so the text stays on the clipboard instead.
     func insert(_ text: String) async throws {
-        await closeMenu()
+        guard await closeMenu() else {
+            let name = pasteboardName
+            await MainActor.run {
+                let pasteboard = NSPasteboard(name: name)
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+            }
+            throw TextInsertionError.menuOpen
+        }
         try await base.insert(text)
     }
 }
