@@ -198,14 +198,15 @@ enum AudioTrackCopy {
 
     struct OutOfTime: Error {}
 
-    /// `base` takes the extension the copy needs.
-    typealias Maker = @Sendable (_ url: URL, _ tracks: [CMPersistentTrackID], _ base: URL) async throws -> Made
+    /// `base` takes the extension the copy needs; `passthrough` false asks for an encoded copy of a single track.
+    typealias Maker = @Sendable (_ url: URL, _ tracks: [CMPersistentTrackID], _ base: URL, _ passthrough: Bool) async throws -> Made
 
     static let mixRate = 16_000.0
 
     /// Bounded like a decode of the whole file, the slowest the copy can be.
     static func make(
-        of url: URL, tracks ids: [CMPersistentTrackID], to base: URL, clock: any Clock<Duration> = SuspendingClock()
+        of url: URL, tracks ids: [CMPersistentTrackID], to base: URL, passthrough: Bool = true,
+        clock: any Clock<Duration> = SuspendingClock()
     ) async throws -> Made {
         let seconds = await AsyncTimeout.run(FileReadDeadline.header, clock: clock) {
             try? await AVURLAsset(url: url).load(.duration).seconds
@@ -213,7 +214,7 @@ enum AudioTrackCopy {
         let deadline = FileReadDeadline.forDecoding(url, durationSeconds: seconds)
         let outcome = await AsyncTimeout.run(deadline, clock: clock) { () async -> Result<Made, any Error> in
             do {
-                return .success(try await copy(url, tracks: ids, to: base, deadline: deadline))
+                return .success(try await copy(url, tracks: ids, to: base, passthrough: passthrough, deadline: deadline))
             } catch {
                 return .failure(error)
             }
@@ -223,7 +224,9 @@ enum AudioTrackCopy {
         return try outcome.get()
     }
 
-    private static func copy(_ url: URL, tracks ids: [CMPersistentTrackID], to base: URL, deadline: Duration) async throws -> Made {
+    private static func copy(
+        _ url: URL, tracks ids: [CMPersistentTrackID], to base: URL, passthrough: Bool, deadline: Duration
+    ) async throws -> Made {
         let asset = AVURLAsset(url: url)
         let composition = AVMutableComposition()
         var copied: [AVAssetTrack] = []
@@ -245,7 +248,7 @@ enum AudioTrackCopy {
         }
         let output = base.appendingPathExtension("m4a")
         // The engines' decoder skips a leading empty edit, so only a track that starts at zero keeps its timing as it is.
-        if try await startsAtZero(first) {
+        if passthrough, try await startsAtZero(first) {
             do {
                 try await export(fixed, preset: AVAssetExportPresetPassthrough, as: .mp4, to: output)
                 return Made(url: output, mode: .passthrough)
@@ -265,8 +268,8 @@ enum AudioTrackCopy {
 
     private static func startsAtZero(_ track: AVAssetTrack) async throws -> Bool {
         let segments = try await track.load(.segments)
-        guard let first = segments.first else { return false }
-        return first.timeMapping.target.start == .zero && !segments.contains(where: \.isEmpty)
+        guard segments.count == 1, let only = segments.first else { return false }
+        return !only.isEmpty && only.timeMapping.target.start == .zero
     }
 
     private static func export(_ composition: AVComposition, preset: String, as type: AVFileType, to output: URL) async throws {

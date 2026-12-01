@@ -34,7 +34,7 @@ struct TrackScene {
     let engine = ListeningTranscriber()
     let session: TranscriptionSession
 
-    init() async throws {
+    init(keeps: Bool = true) async throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-tracks-test-\(UUID().uuidString)")
         kept = dir.appendingPathComponent("kept", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -43,7 +43,7 @@ struct TrackScene {
         let store = ModelStore(modelsDirectory: dir)
         try store.seedInstalledModel("openai_whisper-tiny")
         session = TranscriptionSession(modelStore: store, registry: registry, fileReadClock: ContinuousClock(), ffmpegPath: { nil })
-        await session.useTrackProbes(keptCopiesIn: kept)
+        if keeps { await session.useTrackProbes(keptCopiesIn: kept) }
     }
 
     func transcribe(_ file: URL) async throws -> Transcript {
@@ -115,7 +115,7 @@ struct TranscriptionSessionAudioTrackTests {
         let scene = try await TrackScene()
         defer { scene.end() }
         struct Refused: Error {}
-        await scene.session.useTrackProbes(copier: { _, _, _ in throw Refused() }, keptCopiesIn: scene.kept)
+        await scene.session.useTrackProbes(copier: { _, _, _, _ in throw Refused() }, keptCopiesIn: scene.kept)
         let file = try await MultiTrackFixtures.movie(
             "commentary.mov", in: scene.dir, tracks: [Track(tone: low, enabled: false), Track(tone: high)]
         )
@@ -292,6 +292,84 @@ struct TranscriptionSessionAudioTrackTests {
         #expect(await diarized.heard == engineHeard)
     }
 
+    @Test("a copy that won't open is made again encoded, and when that won't open either the file is read as it is")
+    func unreadableCopy() async throws {
+        let scene = try await TrackScene()
+        defer { scene.end() }
+        let file = try await MultiTrackFixtures.movie(
+            "commentary.mov", in: scene.dir, tracks: [Track(tone: low, enabled: false), Track(tone: high)]
+        )
+        let junk: AudioTrackCopy.Maker = { _, _, base, passthrough in
+            let url = base.appendingPathExtension("m4a")
+            try Data("not audio".utf8).write(to: url)
+            return AudioTrackCopy.Made(url: url, mode: passthrough ? .passthrough : .encoded)
+        }
+        await scene.session.useTrackProbes(copier: { url, tracks, base, passthrough in
+            passthrough
+                ? try await junk(url, tracks, base, passthrough)
+                : try await AudioTrackCopy.make(of: url, tracks: tracks, to: base, passthrough: false)
+        }, keptCopiesIn: scene.kept)
+
+        _ = try await scene.transcribe(file)
+        #expect(await scene.engine.heard == Heard(low: false, high: true))
+
+        await scene.session.useTrackProbes(copier: junk, keptCopiesIn: scene.kept)
+        _ = try await scene.transcribe(file)
+        #expect(await scene.engine.readURL == file)
+    }
+
+    @Test("a later run of the same file that reads the player's pick drops the copy an earlier fallback kept")
+    func staleKeptCopyDropped() async throws {
+        let scene = try await TrackScene()
+        defer { scene.end() }
+        let file = try await MultiTrackFixtures.movie(
+            "dubbed.mov", in: scene.dir, tracks: [Track(tone: nil), Track(tone: high, enabled: false)], alternates: true
+        )
+        _ = try await scene.transcribe(file)
+        try #require(PlaybackCopy.keptCopy(for: file, temporaryFolder: scene.kept) != nil)
+        await scene.session.useTrackProbes(silence: { _, _, _ in nil }, keptCopiesIn: scene.kept)
+
+        _ = try await scene.transcribe(file)
+
+        #expect(PlaybackCopy.keptCopy(for: file, temporaryFolder: scene.kept) == nil)
+    }
+
+    @Test("copies no entry took within a day are swept at the first run; newer ones and other files stay")
+    func oldKeptCopiesSwept() async throws {
+        let scene = try await TrackScene()
+        defer { scene.end() }
+        try FileManager.default.createDirectory(at: scene.kept, withIntermediateDirectories: true)
+        let old = scene.kept.appendingPathComponent("0123456789abcdef-100-200.m4a")
+        let fresh = scene.kept.appendingPathComponent("fedcba9876543210-100-200.m4a")
+        let other = scene.kept.appendingPathComponent("notes.m4a")
+        for file in [old, fresh, other] { try Data("x".utf8).write(to: file) }
+        let twoDaysAgo = Date().addingTimeInterval(-2 * 24 * 3600)
+        for file in [old, other] { try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: file.path) }
+        let file = try MultiTrackFixtures.ordinary("memo.m4a", in: scene.dir, tone: low)
+
+        _ = try await scene.transcribe(file)
+
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        #expect(FileManager.default.fileExists(atPath: fresh.path))
+        #expect(FileManager.default.fileExists(atPath: other.path))
+    }
+
+    @Test("a session that isn't asked to keep copies, as the CLI's, keeps none")
+    func keepsNothingUnasked() async throws {
+        let scene = try await TrackScene(keeps: false)
+        defer { scene.end() }
+        let file = try await MultiTrackFixtures.movie(
+            "dubbed.mov", in: scene.dir, tracks: [Track(tone: nil), Track(tone: high, enabled: false)], alternates: true
+        )
+
+        _ = try await scene.transcribe(file)
+
+        #expect(await scene.engine.heard == Heard(low: false, high: true))
+        #expect(PlaybackCopy.keptCopy(for: file) == nil)
+        let read = try #require(await scene.engine.readURL)
+        #expect(!FileManager.default.fileExists(atPath: read.deletingLastPathComponent().path))
+    }
+
     actor DiarizedHearing {
         private(set) var heard: MultiTrackFixtures.Heard?
         func note(_ heard: MultiTrackFixtures.Heard) { self.heard = heard }
@@ -432,5 +510,118 @@ struct PlayedTrackCopyTests {
             position += count
         }
         return nil
+    }
+}
+
+@Suite("Clean-up touches only what it made", .serialized)
+struct CopyCleanUpTests {
+    private func folder(_ name: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("\(name)\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    @Test("a copy's folder is deleted only when it is a scratch folder")
+    func scratchOnly() throws {
+        let scratch = try ConvertScratch.make()
+        let user = try folder("parola-user-")
+        defer { try? FileManager.default.removeItem(at: user) }
+        let mine = scratch.appendingPathComponent("copy.m4a")
+        let theirs = user.appendingPathComponent("talk.m4a")
+        try Data("a".utf8).write(to: mine)
+        try Data("b".utf8).write(to: theirs)
+
+        ConvertScratch.discard(holding: mine)
+        ConvertScratch.discard(holding: theirs)
+
+        #expect(!FileManager.default.fileExists(atPath: scratch.path))
+        #expect(FileManager.default.fileExists(atPath: theirs.path))
+    }
+
+    @Test("keeping a copy in a bundle replaces only the names copies are given; a look-alike stays")
+    func lookAlikeSurvives() throws {
+        let dir = try folder("parola-keep-test-")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bundle = dir.appendingPathComponent("Interview.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let media = bundle.appendingPathComponent("audio.mov")
+        try Data("media".utf8).write(to: media)
+        let lookAlike = bundle.appendingPathComponent("playback-final.m4a")
+        let older = bundle.appendingPathComponent("playback-1-2.m4a")
+        try Data("mine".utf8).write(to: lookAlike)
+        try Data("old".utf8).write(to: older)
+        let copy = try ConvertScratch.make().appendingPathComponent("copy.m4a")
+        try Data("copy".utf8).write(to: copy)
+
+        #expect(PlaybackCopy.keep(copy, for: media, temporaryFolder: dir))
+
+        #expect(FileManager.default.fileExists(atPath: lookAlike.path))
+        #expect(!FileManager.default.fileExists(atPath: older.path))
+        #expect(try Data(contentsOf: media) == Data("media".utf8))
+        #expect(PlaybackCopy.keptCopy(for: media, temporaryFolder: dir) != nil)
+    }
+
+    @Test("a bundle deleted during the run is not made again to hold its copy")
+    func goneBundleStaysGone() throws {
+        let dir = try folder("parola-keep-test-")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bundle = dir.appendingPathComponent("entry.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let media = bundle.appendingPathComponent("audio.mov")
+        try Data("media".utf8).write(to: media)
+        let copy = try ConvertScratch.make().appendingPathComponent("copy.m4a")
+        try Data("copy".utf8).write(to: copy)
+        let destination = try #require(PlaybackCopy.destination(for: media, temporaryFolder: dir))
+        try FileManager.default.removeItem(at: bundle)
+
+        #expect(!PlaybackCopy.keep(copy, for: media, temporaryFolder: dir))
+        #expect(!FileManager.default.fileExists(atPath: destination.deletingLastPathComponent().path))
+    }
+}
+
+@Suite("Loudness of what is heard", .serialized)
+struct HeardLoudnessTests {
+    private typealias Track = MultiTrackFixtures.Track
+
+    @Test("the bars measure the tracks a player plays, not a disabled one")
+    func disabledTrackLeftOut() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-heard-loudness-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try await MultiTrackFixtures.movie(
+            "commentary.mov", in: dir, tracks: [Track(tone: MultiTrackFixtures.low, enabled: false), Track(tone: nil)]
+        )
+
+        let peaks = try await LoudnessPeaks.measure(file)
+
+        let loudest = try #require(peaks.levels.max())
+        #expect(LoudnessPeaks.decibels(level: loudest) < -90)
+    }
+
+    @Test("after a fallback the bars measure the kept copy that plays")
+    func keptCopyMeasuredFirst() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-heard-loudness-\(UUID().uuidString)")
+        let bundle = dir.appendingPathComponent("entry.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let media = try await MultiTrackFixtures.movie(
+            "audio.mov", in: bundle, tracks: [Track(tone: nil), Track(tone: MultiTrackFixtures.high, enabled: false)], alternates: true
+        )
+        let copy = try #require(PlaybackCopy.destination(for: media, temporaryFolder: dir))
+        _ = try MultiTrackFixtures.ordinary(copy.lastPathComponent, in: bundle, tone: MultiTrackFixtures.high)
+        let measured = MeasuredFiles()
+
+        let result = await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media) { url in
+            await measured.note(url)
+            return try await LoudnessPeaks.measure(url)
+        }
+
+        #expect(result != nil)
+        #expect(await measured.files == [copy])
+    }
+
+    actor MeasuredFiles {
+        private(set) var files: [URL] = []
+        func note(_ url: URL) { files.append(url) }
     }
 }

@@ -122,16 +122,18 @@ public enum PlaybackCopy {
         }
     }
 
-    /// Moves a copy made elsewhere into place as `media`'s copy to play; its staging folder goes with it.
+    /// Moves a copy a run made into place as `media`'s copy to play; its scratch folder goes with it.
     @discardableResult
     static func keep(_ copy: URL, for media: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) -> Bool {
         let fileManager = FileManager.default
-        defer { try? fileManager.removeItem(at: copy.deletingLastPathComponent()) }
+        defer { ConvertScratch.discard(holding: copy) }
         guard let destination = destination(for: media, temporaryFolder: temporaryFolder) else { return false }
         let folder = destination.deletingLastPathComponent()
+        let isBundle = folder.pathExtension == "parola"
+        guard !isBundle || fileManager.fileExists(atPath: folder.path) else { return false }
         do {
             try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-            if folder.pathExtension == "parola" { removeCopies(in: folder) }
+            if isBundle { removeCopies(in: folder) }
             try? fileManager.removeItem(at: destination)
             try fileManager.moveItem(at: copy, to: destination)
             return true
@@ -141,14 +143,14 @@ public enum PlaybackCopy {
         }
     }
 
-    /// The copy already kept for `source`, if there is one.
+    /// The copy already kept for `source`, named for its path, size and date, if there is one.
     static func keptCopy(for source: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) -> URL? {
         guard let kept = destination(for: source, temporaryFolder: temporaryFolder),
               FileManager.default.fileExists(atPath: kept.path) else { return nil }
         return kept
     }
 
-    /// Hands a copy kept for a file outside the library to the entry that now holds that file.
+    /// Hands a copy kept for a file outside the library to the entry that now holds that file; moving it means it is adopted once.
     static func adopt(_ kept: URL, into media: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) {
         guard let target = destination(for: media, temporaryFolder: temporaryFolder), target != kept else { return }
         let folder = target.deletingLastPathComponent()
@@ -160,12 +162,37 @@ public enum PlaybackCopy {
         }
     }
 
+    /// Removes a kept copy of another track when `media` is a file the player plays as it is, so only ffmpeg's copies of
+    /// files macOS can't play survive.
+    static func dropStaleTrackCopy(for media: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) {
+        guard let kept = keptCopy(for: media, temporaryFolder: temporaryFolder), channelsNeedingCopy(media) == nil else { return }
+        try? FileManager.default.removeItem(at: kept)
+    }
+
+    static let keptCopyLifetime: TimeInterval = 24 * 3600
+
+    /// Copies for files outside the library that no entry took within a day.
+    static func sweep(_ folder: URL, olderThan lifetime: TimeInterval, now: Date) {
+        let fileManager = FileManager.default
+        let names = (try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.wholeMatch(of: temporaryName) != nil {
+            let file = folder.appendingPathComponent(name)
+            guard let modified = (try? fileManager.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date,
+                  now.timeIntervalSince(modified) > lifetime else { continue }
+            try? fileManager.removeItem(at: file)
+        }
+    }
+
+    /// Only the names `destination` writes: a look-alike of the user's own stays.
     private static func removeCopies(in bundle: URL) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: bundle.path)) ?? []
-        for name in names where name.hasPrefix(bundlePrefix) && name.hasSuffix(".m4a") {
+        for name in names where name.wholeMatch(of: bundleName) != nil {
             try? FileManager.default.removeItem(at: bundle.appendingPathComponent(name))
         }
     }
+
+    private static var bundleName: Regex<Substring> { /playback-[0-9]+--?[0-9]+\.m4a/ }
+    private static var temporaryName: Regex<Substring> { /[0-9a-f]{16}-[0-9]+--?[0-9]+\.m4a/ }
 
     /// What the player plays: the copy alone, or the media's own video over the copy's sound.
     @concurrent

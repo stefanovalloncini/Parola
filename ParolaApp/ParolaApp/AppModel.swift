@@ -2394,7 +2394,7 @@ final class AppModel {
 
     // MARK: - Engine
 
-    @ObservationIgnored let session = TranscriptionSession()
+    @ObservationIgnored let session = TranscriptionSession(keepsTracksToPlay: true)
     @ObservationIgnored var modelResidency = ModelResidencyCoordinator(streaming: LiveStreamingModelResidency())
     @ObservationIgnored private let store = ModelStore.shared
     @ObservationIgnored lazy var mediaSession = MediaSession(
