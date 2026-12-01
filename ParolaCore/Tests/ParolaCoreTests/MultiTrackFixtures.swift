@@ -6,32 +6,60 @@ enum MultiTrackFixtures {
     struct Track {
         var tone: Double?
         var enabled = true
+        /// Where the track's sound starts on the file's timeline, after an empty stretch.
+        var start = 0.0
     }
 
     static let rate = 16_000.0
     static let seconds = 3.0
 
-    static func movie(_ name: String, in folder: URL, tracks: [Track], alternates: Bool = false) async throws -> URL {
+    static func movie(
+        _ name: String, in folder: URL, tracks: [Track], alternates: Bool = false, aac: Bool = false, video: Bool = false
+    ) async throws -> URL {
         let url = folder.appendingPathComponent(name)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let aacSettings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1]
         let inputs = tracks.map { track in
-            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: format)
+            let input = aac
+                ? AVAssetWriterInput(mediaType: .audio, outputSettings: aacSettings)
+                : AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: format)
             input.marksOutputTrackAsEnabled = track.enabled
+            input.expectsMediaDataInRealTime = video
             writer.add(input)
             return input
         }
+        let pictures = video ? AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64,
+        ]) : nil
+        if let pictures {
+            pictures.expectsMediaDataInRealTime = true
+            writer.add(pictures)
+        }
+        let adaptor = pictures.map { AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: $0, sourcePixelBufferAttributes: nil) }
         if alternates {
             writer.add(AVAssetWriterInputGroup(inputs: inputs, defaultInput: inputs.first { $0.marksOutputTrackAsEnabled }))
         }
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
         for (input, track) in zip(inputs, tracks) {
-            input.append(try samples(tone: track.tone))
+            input.append(try samples(tone: track.tone, at: track.start))
             input.markAsFinished()
         }
+        if let adaptor { try await appendFrames(to: adaptor) }
         await writer.finishWriting()
         if let error = writer.error { throw error }
         return url
+    }
+
+    private static func appendFrames(to adaptor: AVAssetWriterInputPixelBufferAdaptor) async throws {
+        let input = adaptor.assetWriterInput
+        for frame in 0...Int(seconds) {
+            var pixels: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &pixels)
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            adaptor.append(try unwrap(pixels), withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 1))
+        }
+        input.markAsFinished()
     }
 
     static func videoWithoutSound(_ name: String, in folder: URL) async throws -> URL {
@@ -40,17 +68,11 @@ enum MultiTrackFixtures {
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64,
         ])
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
-        for frame in 0..<3 {
-            var pixels: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &pixels)
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
-            adaptor.append(try unwrap(pixels), withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 1))
-        }
-        input.markAsFinished()
+        try await appendFrames(to: adaptor)
         await writer.finishWriting()
         if let error = writer.error { throw error }
         return url
@@ -79,6 +101,15 @@ enum MultiTrackFixtures {
 
     static let low = 220.0
     static let high = 440.0
+
+    /// Seconds into the file's decode, as the engines read it, where the sound begins; nil for silence.
+    static func onset(in url: URL) throws -> Double? {
+        let file = try AVAudioFile(forReading: url)
+        let buffer = try unwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+        try file.read(into: buffer)
+        let samples = UnsafeBufferPointer(start: try unwrap(buffer.floatChannelData)[0], count: Int(buffer.frameLength))
+        return samples.firstIndex { abs($0) > 0.05 }.map { Double($0) / file.processingFormat.sampleRate }
+    }
 
     static func heard(in url: URL) throws -> Heard {
         let file = try AVAudioFile(forReading: url)
@@ -117,7 +148,7 @@ enum MultiTrackFixtures {
         mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0
     )
 
-    private static func samples(tone: Double?) throws -> CMSampleBuffer {
+    private static func samples(tone: Double?, at start: Double) throws -> CMSampleBuffer {
         let frames = Int(rate * seconds)
         var values = [Int16](repeating: 0, count: frames)
         if let tone {
@@ -136,7 +167,7 @@ enum MultiTrackFixtures {
         var buffer: CMSampleBuffer?
         CMAudioSampleBufferCreateReadyWithPacketDescriptions(
             allocator: nil, dataBuffer: filled, formatDescription: try unwrap(format), sampleCount: frames,
-            presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &buffer
+            presentationTimeStamp: CMTime(seconds: start, preferredTimescale: CMTimeScale(rate)), packetDescriptions: nil, sampleBufferOut: &buffer
         )
         return try unwrap(buffer)
     }

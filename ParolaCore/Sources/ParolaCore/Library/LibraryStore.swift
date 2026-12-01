@@ -841,6 +841,9 @@ public actor LibraryStore {
         let target = bundleURL.appendingPathExtension("parola")
         let stampBefore = Self.folderStamp(of: libraryURL)
         let digest = await resolvedDigest(sourceDigest, for: audioSource)
+        #if os(macOS)
+        let keptCopy = audioSource.flatMap { PlaybackCopy.keptCopy(for: $0) }
+        #endif
         var cancelled = false
         do {
             // Off the actor: writing the bundle copies the source media, which can take seconds for long
@@ -886,6 +889,11 @@ public actor LibraryStore {
             invalidateListCaches()
             throw error
         }
+        #if os(macOS)
+        if let keptCopy, let media = ParolaDocument.audioURL(in: target, manifest: entry.manifest) {
+            await offActorIO { PlaybackCopy.adopt(keptCopy, into: media) }
+        }
+        #endif
         patchCaches(with: entry, aheadOfTies: true)
         adoptFolderStamp(ifUnchangedFrom: stampBefore)
         // The caller is about to open what it just saved; it shouldn't have to decode it back.

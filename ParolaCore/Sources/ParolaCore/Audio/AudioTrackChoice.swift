@@ -1,76 +1,101 @@
 import AVFoundation
 import Foundation
 
-/// Which of a file's audio tracks a transcription reads. The engines decode a file's first audio track, which is not
-/// always the one a player plays.
+/// Which of a file's audio tracks a transcription reads: the engines decode the first, which a player may not play.
 enum AudioTrackChoice: Sendable, Equatable {
-    /// One audio track, a file AVFoundation can't lay out, or a first track that is what a player plays.
+    /// One audio track, a muxed stream, a file AVFoundation can't lay out, or a first track that is what a player plays.
     case asIs
     /// Other tracks, such as video, and no audio among them.
     case noAudioTrack
     /// `heardByPlayer` is false when the player's own pick is silent from start to end and these tracks replace it.
     case tracks([CMPersistentTrackID], heardByPlayer: Bool)
 
-    struct Layout: Sendable, Equatable {
-        struct AudioTrack: Sendable, Equatable {
-            var id: CMPersistentTrackID
-            var isEnabled: Bool
-        }
-
-        var audio: [AudioTrack]
-        var alternateGroups: [[CMPersistentTrackID]] = []
-        var hasOtherTracks = false
-        var seconds = 0.0
+    struct Track: Sendable, Equatable {
+        var id: CMPersistentTrackID
+        var mediaType: AVMediaType
+        var isEnabled = true
+        var isEmpty = false
     }
 
-    /// Enabled tracks, one per alternate group, else the first; and what a silent pick gives way to: other enabled tracks or its alternates.
-    static func playerPick(in layout: Layout) -> (pick: [CMPersistentTrackID], fallbacks: [CMPersistentTrackID]) {
+    /// What the track list settles before any probe.
+    enum Plan: Sendable, Equatable {
+        case settled(AudioTrackChoice)
+        case pick([CMPersistentTrackID], fallbacks: [CMPersistentTrackID], first: CMPersistentTrackID)
+    }
+
+    /// Whether tracks are silent all through; nil when they could not be read in time.
+    typealias SilenceProbe = @Sendable (_ url: URL, _ tracks: [CMPersistentTrackID], _ seconds: Double) async -> Bool?
+
+    /// The player's pick, and what a silent pick gives way to: other enabled tracks or its alternates.
+    static func plan(_ tracks: [Track], alternateGroups: [[CMPersistentTrackID]] = []) -> Plan {
+        // AVFoundation shows an MPEG program stream's sound only inside a muxed track.
+        if tracks.contains(where: { $0.mediaType == .muxed }) { return .settled(.asIs) }
+        let audio = tracks.filter { $0.mediaType == .audio }
+        guard let first = audio.first else { return .settled(tracks.isEmpty ? .asIs : .noAudioTrack) }
+        let playable = audio.filter { !$0.isEmpty }
+        guard audio.count > 1, !playable.isEmpty else { return .settled(.asIs) }
+        let pick = playerPick(playable, alternateGroups: alternateGroups)
+        let pickedGroups = alternateGroups.filter { $0.contains(where: pick.contains) }
+        let fallbacks = playable.filter { track in
+            !pick.contains(track.id) && (track.isEnabled || pickedGroups.contains { $0.contains(track.id) })
+        }.map(\.id)
+        if fallbacks.isEmpty, pick == [first.id] { return .settled(.asIs) }
+        return .pick(pick, fallbacks: fallbacks, first: first.id)
+    }
+
+    /// The audio tracks a player plays together: enabled ones, one per alternate group, else the first.
+    static func playerPick(_ audio: [Track], alternateGroups: [[CMPersistentTrackID]]) -> [CMPersistentTrackID] {
         var pick: [CMPersistentTrackID] = []
-        for track in layout.audio where track.isEnabled {
-            let group = layout.alternateGroups.first { $0.contains(track.id) } ?? []
+        for track in audio where track.isEnabled {
+            let group = alternateGroups.first { $0.contains(track.id) } ?? []
             if group.contains(where: pick.contains) { continue }
             pick.append(track.id)
         }
-        if pick.isEmpty, let first = layout.audio.first { pick = [first.id] }
-        let pickedGroups = layout.alternateGroups.filter { $0.contains(where: pick.contains) }
-        let fallbacks = layout.audio.filter { track in
-            !pick.contains(track.id) && (track.isEnabled || pickedGroups.contains { $0.contains(track.id) })
-        }.map(\.id)
-        return (pick, fallbacks)
+        if pick.isEmpty, let first = audio.first { pick = [first.id] }
+        return pick
     }
 
     static func choose(
         for url: URL,
         deadline: Duration = FileReadDeadline.header,
-        clock: any Clock<Duration> = SuspendingClock()
+        clock: any Clock<Duration> = SuspendingClock(),
+        isSilent: SilenceProbe? = nil
     ) async -> AudioTrackChoice {
         let asset = AVURLAsset(url: url)
         let loaded = await AsyncTimeout.run(deadline, clock: clock) { await layout(of: asset) }
         guard let layout = loaded ?? nil else { return .asIs }
-        guard let first = layout.audio.first else { return layout.hasOtherTracks ? .noAudioTrack : .asIs }
-        guard layout.audio.count > 1 else { return .asIs }
-        let (pick, fallbacks) = playerPick(in: layout)
-        if !fallbacks.isEmpty, await AudioTrackSound.isSilent(url, tracks: pick, seconds: layout.seconds, deadline: deadline, clock: clock) == true {
-            for fallback in fallbacks
-            where await AudioTrackSound.isSilent(url, tracks: [fallback], seconds: layout.seconds, deadline: deadline, clock: clock) == false {
+        let pick: [CMPersistentTrackID], fallbacks: [CMPersistentTrackID], first: CMPersistentTrackID
+        switch plan(layout.tracks, alternateGroups: layout.alternateGroups) {
+        case .settled(let choice): return choice
+        case .pick(let picked, let others, let firstTrack): (pick, fallbacks, first) = (picked, others, firstTrack)
+        }
+        let isSilent = isSilent ?? { url, tracks, seconds in
+            await AudioTrackSound.isSilent(url, tracks: tracks, seconds: seconds, deadline: deadline, clock: clock)
+        }
+        if !fallbacks.isEmpty, await isSilent(url, pick, layout.seconds) == true {
+            for fallback in fallbacks where await isSilent(url, [fallback], layout.seconds) == false {
                 return .tracks([fallback], heardByPlayer: false)
             }
         }
-        return pick == [first.id] ? .asIs : .tracks(pick, heardByPlayer: true)
+        return pick == [first] ? .asIs : .tracks(pick, heardByPlayer: true)
+    }
+
+    private struct Layout: Sendable {
+        var tracks: [Track]
+        var alternateGroups: [[CMPersistentTrackID]] = []
+        var seconds = 0.0
     }
 
     private static func layout(of asset: AVURLAsset) async -> Layout? {
         do {
-            let tracks = try await asset.load(.tracks)
-            var layout = Layout(audio: [])
-            for track in tracks {
-                guard track.mediaType == .audio else {
-                    layout.hasOtherTracks = true
-                    continue
-                }
-                layout.audio.append(Layout.AudioTrack(id: track.trackID, isEnabled: try await track.load(.isEnabled)))
+            let all = try await asset.load(.tracks)
+            var layout = Layout(tracks: all.map { Track(id: $0.trackID, mediaType: $0.mediaType) })
+            guard layout.tracks.filter({ $0.mediaType == .audio }).count > 1 else { return layout }
+            for (index, track) in all.enumerated() where track.mediaType == .audio {
+                let (enabled, range) = try await track.load(.isEnabled, .timeRange)
+                layout.tracks[index].isEnabled = enabled
+                layout.tracks[index].isEmpty = range.duration.seconds.isNaN || range.duration.seconds <= 0
             }
-            guard layout.audio.count > 1 else { return layout }
             layout.alternateGroups = try await asset.load(.trackGroups).map { $0.trackIDs.map(\.int32Value) }
             layout.seconds = try await asset.load(.duration).seconds
             return layout
@@ -80,8 +105,7 @@ enum AudioTrackChoice: Sendable, Equatable {
     }
 }
 
-/// Whether tracks are silent, from two-second reads spread across the file, against the same floor the recording meter
-/// takes for sound.
+/// Whether tracks are silent, from two-second reads spread over the file, against the recording meter's floor for sound.
 enum AudioTrackSound {
     static let windowSeconds = 2.0
 
@@ -157,43 +181,137 @@ enum AudioTrackSound {
     }
 }
 
-/// An AAC copy of some of a file's audio tracks, mixed as a player mixes them.
+/// The engines' copy of some audio tracks: one as it is when its timing allows, else encoded; several mixed at the engines' rate.
 enum AudioTrackCopy {
+    enum Mode: String, Sendable, Equatable, LogSafe {
+        case passthrough
+        case encoded
+        case mixed
+
+        var logToken: String { rawValue }
+    }
+
+    struct Made: Sendable, Equatable {
+        let url: URL
+        let mode: Mode
+    }
+
     struct OutOfTime: Error {}
 
-    /// Bounded like a decode of the whole file, since the export is one.
+    /// `base` takes the extension the copy needs.
+    typealias Maker = @Sendable (_ url: URL, _ tracks: [CMPersistentTrackID], _ base: URL) async throws -> Made
+
+    static let mixRate = 16_000.0
+
+    /// Bounded like a decode of the whole file, the slowest the copy can be.
     static func make(
-        of url: URL, tracks ids: [CMPersistentTrackID], to output: URL, clock: any Clock<Duration> = SuspendingClock()
-    ) async throws {
+        of url: URL, tracks ids: [CMPersistentTrackID], to base: URL, clock: any Clock<Duration> = SuspendingClock()
+    ) async throws -> Made {
         let seconds = await AsyncTimeout.run(FileReadDeadline.header, clock: clock) {
             try? await AVURLAsset(url: url).load(.duration).seconds
         } ?? nil
-        let outcome = await AsyncTimeout.run(FileReadDeadline.forDecoding(url, durationSeconds: seconds), clock: clock) { () async -> (any Error)? in
+        let deadline = FileReadDeadline.forDecoding(url, durationSeconds: seconds)
+        let outcome = await AsyncTimeout.run(deadline, clock: clock) { () async -> Result<Made, any Error> in
             do {
-                try await export(url, tracks: ids, to: output)
-                return nil
+                return .success(try await copy(url, tracks: ids, to: base, deadline: deadline))
             } catch {
-                return error
+                return .failure(error)
             }
         }
         try Task.checkCancellation()
         guard let outcome else { throw OutOfTime() }
-        if let outcome { throw outcome }
+        return try outcome.get()
     }
 
-    private static func export(_ url: URL, tracks ids: [CMPersistentTrackID], to output: URL) async throws {
+    private static func copy(_ url: URL, tracks ids: [CMPersistentTrackID], to base: URL, deadline: Duration) async throws -> Made {
         let asset = AVURLAsset(url: url)
         let composition = AVMutableComposition()
+        var copied: [AVAssetTrack] = []
         for track in try await asset.loadTracks(withMediaType: .audio) where ids.contains(track.trackID) {
             let range = try await track.load(.timeRange)
+            guard range.duration.seconds > 0 else { continue }
             guard let added = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
                 throw LoudnessPeaks.MeasureError.unreadable
             }
             try added.insertTimeRange(range, of: track, at: range.start)
+            copied.append(track)
         }
-        guard !composition.tracks.isEmpty,
-              let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A)
+        guard let first = copied.first, let fixed = composition.copy() as? AVComposition else { throw LoudnessPeaks.MeasureError.unreadable }
+        guard copied.count == 1 else {
+            let output = base.appendingPathExtension("wav")
+            let frozen = Frozen(composition: fixed)
+            try await LoudnessPeaks.bounded(deadline: deadline) { stop in try mixDown(frozen.composition, to: output, stop: stop) }
+            return Made(url: output, mode: .mixed)
+        }
+        let output = base.appendingPathExtension("m4a")
+        // The engines' decoder skips a leading empty edit, so only a track that starts at zero keeps its timing as it is.
+        if try await startsAtZero(first) {
+            do {
+                try await export(fixed, preset: AVAssetExportPresetPassthrough, as: .mp4, to: output)
+                return Made(url: output, mode: .passthrough)
+            } catch {
+                try Task.checkCancellation()
+                try? FileManager.default.removeItem(at: output)
+            }
+        }
+        try await export(fixed, preset: AVAssetExportPresetAppleM4A, as: .m4a, to: output)
+        return Made(url: output, mode: .encoded)
+    }
+
+    // An immutable copy of the composition, read by the one mix-down that made it and nothing else.
+    private struct Frozen: @unchecked Sendable {
+        let composition: AVComposition
+    }
+
+    private static func startsAtZero(_ track: AVAssetTrack) async throws -> Bool {
+        let segments = try await track.load(.segments)
+        guard let first = segments.first else { return false }
+        return first.timeMapping.target.start == .zero && !segments.contains(where: \.isEmpty)
+    }
+
+    private static func export(_ composition: AVComposition, preset: String, as type: AVFileType, to output: URL) async throws {
+        guard let session = AVAssetExportSession(asset: composition, presetName: preset) else {
+            throw LoudnessPeaks.MeasureError.unreadable
+        }
+        try await session.export(to: output, as: type)
+    }
+
+    /// Decodes and mixes without encoding again: a mix can't pass through, and the engines read 16 kHz mono anyway.
+    private static func mixDown(_ composition: AVComposition, to output: URL, stop: LoudnessPeaks.StopFlag) throws {
+        let reader = try AVAssetReader(asset: composition)
+        let mix = AVAssetReaderAudioMixOutput(audioTracks: composition.tracks.filter { $0.mediaType == .audio }, audioSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVNumberOfChannelsKey: 1,
+            AVSampleRateKey: mixRate,
+        ])
+        mix.alwaysCopiesSampleData = false
+        guard reader.canAdd(mix),
+              let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: mixRate, channels: 1, interleaved: true)
         else { throw LoudnessPeaks.MeasureError.unreadable }
-        try await session.export(to: output, as: .m4a)
+        reader.add(mix)
+        guard reader.startReading() else { throw reader.error ?? LoudnessPeaks.MeasureError.unreadable }
+        let file = try AVAudioFile(forWriting: output, settings: format.settings, commonFormat: .pcmFormatInt16, interleaved: true)
+        while let sample = mix.copyNextSampleBuffer() {
+            if stop.isStopped {
+                reader.cancelReading()
+                throw CancellationError()
+            }
+            guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
+            let bytes = CMBlockBufferGetDataLength(block)
+            let frames = AVAudioFrameCount(bytes / MemoryLayout<Int16>.size)
+            guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
+                  let channel = buffer.int16ChannelData?[0]
+            else { continue }
+            guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: channel) == kCMBlockBufferNoErr else {
+                throw LoudnessPeaks.MeasureError.unreadable
+            }
+            buffer.frameLength = frames
+            try file.write(from: buffer)
+        }
+        guard reader.status == .completed else { throw reader.error ?? LoudnessPeaks.MeasureError.unreadable }
     }
 }

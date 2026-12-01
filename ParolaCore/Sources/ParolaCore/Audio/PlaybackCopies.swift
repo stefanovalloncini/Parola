@@ -14,9 +14,11 @@ public actor PlaybackCopies {
     private let clock: any Clock<Duration>
     private var making: [URL: Task<URL?, Never>] = [:]
 
+    public static let defaultTemporaryFolder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-playback", isDirectory: true)
+
     public init(
         ffmpegPath: @escaping @Sendable () -> String? = MediaConversion.ffmpegPath,
-        temporaryFolder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("parola-playback", isDirectory: true),
+        temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder,
         clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.ffmpegPath = ffmpegPath
@@ -24,15 +26,16 @@ public actor PlaybackCopies {
         self.clock = clock
     }
 
-    /// The copy to play for `media`, made now when it needs one; nil when the file plays as it is or no copy can be had.
+    /// The copy to play for `media`: one already kept, such as the track a transcription fell back to, or one made now
+    /// when the file needs it; nil when the file plays as it is or no copy can be had.
     public func audio(for media: URL) async -> URL? {
-        guard let source = await PlaybackCopy.source(for: media),
-              let destination = PlaybackCopy.destination(for: media, temporaryFolder: temporaryFolder)
-        else { return nil }
+        guard let destination = PlaybackCopy.destination(for: media, temporaryFolder: temporaryFolder) else { return nil }
         if FileManager.default.fileExists(atPath: destination.path) { return destination }
+        let probe = await BoundedFileRead.run(deadline: FileReadDeadline.header) { PlaybackCopy.channelsNeedingCopy(media) }
+        guard case .done(let channels?) = probe else { return nil }
         if let running = making[destination] { return await running.value }
         let task = Task { [ffmpegPath, clock] in
-            await PlaybackCopy.make(from: media, to: destination, source: source, ffmpeg: ffmpegPath, clock: clock)
+            await PlaybackCopy.make(from: media, to: destination, channels: channels, ffmpeg: ffmpegPath(), clock: clock)
         }
         making[destination] = task
         let made = await task.value
@@ -45,20 +48,6 @@ public enum PlaybackCopy {
     /// Apple's AAC decoder refuses a packet over 1 KB per channel with -50; ffmpeg decodes them, and Teams writes them.
     static let decodablePacketBytesPerChannel = 1024
     static let bitratePerChannel = 64_000
-
-    enum Source: Sendable, Equatable {
-        case ffmpeg(channels: Int)
-        /// The track transcribed in place of a player's pick that is silent all through.
-        case tracks([CMPersistentTrackID])
-    }
-
-    static func source(for media: URL) async -> Source? {
-        let probe = await BoundedFileRead.run(deadline: FileReadDeadline.header) { channelsNeedingCopy(media) }
-        guard case .done(let channels) = probe else { return nil }
-        if let channels { return .ffmpeg(channels: channels) }
-        guard case .tracks(let tracks, heardByPlayer: false) = await AudioTrackChoice.choose(for: media) else { return nil }
-        return .tracks(tracks)
-    }
 
     /// The channels to encode for a file the player can't play to the end as it is; nil for any other file.
     static func channelsNeedingCopy(_ url: URL) -> Int? {
@@ -103,34 +92,23 @@ public enum PlaybackCopy {
 
     static let bundlePrefix = "playback-"
 
-    static func make(
-        from media: URL, to destination: URL, source: Source, ffmpeg: @Sendable () -> String?, clock: any Clock<Duration>
-    ) async -> URL? {
+    static func make(from media: URL, to destination: URL, channels: Int, ffmpeg: String?, clock: any Clock<Duration>) async -> URL? {
+        guard let ffmpeg, await FFmpegTool.starts(at: ffmpeg, clock: clock) else {
+            ParolaLog.notice(.models, "a file macOS can't play to the end has no copy to play without ffmpeg")
+            return nil
+        }
         let fileManager = FileManager.default
         let staging = fileManager.temporaryDirectory.appendingPathComponent("parola-playback-\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: staging) }
         let staged = staging.appendingPathComponent("copy.m4a")
         do {
             try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
-            switch source {
-            case .ffmpeg(let channels):
-                guard let ffmpeg = ffmpeg(), await FFmpegTool.starts(at: ffmpeg, clock: clock) else {
-                    ParolaLog.notice(.models, "a file macOS can't play to the end has no copy to play without ffmpeg")
-                    return nil
-                }
-                let ending = try await FFmpegTool.convertForPlayback(
-                    media, to: staged, using: ffmpeg, bitrate: bitratePerChannel * min(channels, 2),
-                    budget: MediaConversion.budget(for: media), clock: clock
-                )
-                guard ending == .exited(0) else {
-                    ParolaLog.error(.models, "ffmpeg could not make a copy to play")
-                    return nil
-                }
-            case .tracks(let tracks):
-                try await AudioTrackCopy.make(of: media, tracks: tracks, to: staged)
-            }
-            guard fileManager.fileExists(atPath: staged.path), channelsIfUndecodable(staged) == nil else {
-                ParolaLog.error(.models, "no copy to play was made")
+            let ending = try await FFmpegTool.convertForPlayback(
+                media, to: staged, using: ffmpeg, bitrate: bitratePerChannel * min(channels, 2),
+                budget: MediaConversion.budget(for: media), clock: clock
+            )
+            guard ending == .exited(0), fileManager.fileExists(atPath: staged.path), channelsIfUndecodable(staged) == nil else {
+                ParolaLog.error(.models, "ffmpeg could not make a copy to play")
                 return nil
             }
             let folder = destination.deletingLastPathComponent()
@@ -141,6 +119,44 @@ public enum PlaybackCopy {
         } catch {
             ParolaLog.error(.models, "a copy to play was not kept", [.error: .error(error)])
             return nil
+        }
+    }
+
+    /// Moves a copy made elsewhere into place as `media`'s copy to play; its staging folder goes with it.
+    @discardableResult
+    static func keep(_ copy: URL, for media: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) -> Bool {
+        let fileManager = FileManager.default
+        defer { try? fileManager.removeItem(at: copy.deletingLastPathComponent()) }
+        guard let destination = destination(for: media, temporaryFolder: temporaryFolder) else { return false }
+        let folder = destination.deletingLastPathComponent()
+        do {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            if folder.pathExtension == "parola" { removeCopies(in: folder) }
+            try? fileManager.removeItem(at: destination)
+            try fileManager.moveItem(at: copy, to: destination)
+            return true
+        } catch {
+            ParolaLog.error(.models, "a copy to play was not kept", [.error: .error(error)])
+            return false
+        }
+    }
+
+    /// The copy already kept for `source`, if there is one.
+    static func keptCopy(for source: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) -> URL? {
+        guard let kept = destination(for: source, temporaryFolder: temporaryFolder),
+              FileManager.default.fileExists(atPath: kept.path) else { return nil }
+        return kept
+    }
+
+    /// Hands a copy kept for a file outside the library to the entry that now holds that file.
+    static func adopt(_ kept: URL, into media: URL, temporaryFolder: URL = PlaybackCopies.defaultTemporaryFolder) {
+        guard let target = destination(for: media, temporaryFolder: temporaryFolder), target != kept else { return }
+        let folder = target.deletingLastPathComponent()
+        do {
+            if folder.pathExtension == "parola" { removeCopies(in: folder) }
+            try FileManager.default.moveItem(at: kept, to: target)
+        } catch {
+            ParolaLog.error(.models, "a copy to play stayed outside the entry", [.error: .error(error)])
         }
     }
 

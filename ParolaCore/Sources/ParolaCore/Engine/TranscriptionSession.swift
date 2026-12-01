@@ -35,6 +35,9 @@ public actor TranscriptionSession {
     private var modelsWithEarlierCopiesHandled: Set<String> = []
     private var earlierCopiesCleanup: Task<Void, Never>?
     private var readabilityProbe: ReadabilityProbe = { FileAudioSource(url: $0).synchronousDuration() }
+    private var trackSilence: AudioTrackChoice.SilenceProbe?
+    private var trackCopier: AudioTrackCopy.Maker?
+    private var keptCopiesFolder: URL?
 
     /// How long the readability probe waits before the file counts as out of reach.
     let fileReadDeadline: Duration
@@ -224,9 +227,17 @@ public actor TranscriptionSession {
             )
             throw ParolaError.fileReadTimedOut(name: opened.lastPathComponent)
         }
-        let tracksCopy = converted == nil ? try await playedTracksCopy(of: prepared) : nil
-        defer { if let tracksCopy, tracksCopy != handedOver { Self.discardConverted(tracksCopy) } }
-        let audioURL = tracksCopy ?? opened
+        let tracksCopy = converted == nil
+            ? try await withTaskCancellationHandler {
+                try await playedTracksCopy(of: prepared)
+            } onCancel: {
+                Task { await self.abandonIfCancelledRunStalls(runID) }
+            }
+            : nil
+        defer { if let tracksCopy, tracksCopy.url != handedOver { Self.discardConverted(tracksCopy.url) } }
+        let audioURL = tracksCopy?.url ?? opened
+        let readDuration = tracksCopy == nil ? probedDuration : await copyDuration(audioURL) ?? probedDuration
+        let fileName = tracksCopy == nil ? audioURL.lastPathComponent : prepared.lastPathComponent
         // Abort engine work when the caller cancels: a hung engine (e.g. a stalled finalize)
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
         var transcript: Transcript
@@ -253,17 +264,17 @@ public actor TranscriptionSession {
             if isCancellation(error) { throw error }
             // Every engine hits this differently (a raw AVAudioFile throw, a wrapped CoreAudio
             // OSStatus, …); the file itself not decoding is the one thing they have in common.
-            guard let probedDuration else {
+            guard let readDuration else {
                 ParolaLog.error(
                     .models, "transcribe failed on an unreadable file",
                     [.model: .safe(ModelToken(modelName)), .error: .error(error)]
                 )
                 throw ParolaError.unreadableFile(
-                    name: audioURL.lastPathComponent,
+                    name: fileName,
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
-            guard let copy = try await decodedCopy(of: audioURL, after: error, duration: probedDuration) else { throw error }
+            guard let copy = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else { throw error }
             do {
                 transcript = try await runEngine(on: copy)
             } catch {
@@ -281,12 +292,12 @@ public actor TranscriptionSession {
         // FluidAudio decodes, so fall back to the AVURLAsset probe (on the same deadline as the
         // readability gate — AVFoundation's own asset queue can wedge exactly like AVAudioFile),
         // then the transcript itself.
-        let estimatedDuration: Double? = probedDuration == nil
+        let estimatedDuration: Double? = readDuration == nil
             ? await AsyncTimeout.run(fileReadDeadline, clock: fileReadClock) {
                 await FileAudioSource(url: audioURL).estimatedDuration()
             } ?? nil
             : nil
-        transcript.durationSeconds = probedDuration
+        transcript.durationSeconds = readDuration
             ?? estimatedDuration
             ?? transcript.segments.map(\.end).max()
         transcript = try await TranscriptFinisher.finish(
@@ -319,6 +330,9 @@ public actor TranscriptionSession {
         if let keepsReadCopy, readURL != prepared {
             handedOver = readURL
             keepsReadCopy(readURL)
+        } else if let tracksCopy, !tracksCopy.heardByPlayer, readURL == tracksCopy.url {
+            handedOver = readURL
+            keepAsPlaybackCopy(readURL, for: prepared)
         }
         ParolaLog.info(
             .models, "transcribe finished",
@@ -342,29 +356,65 @@ public actor TranscriptionSession {
         #endif
     }
 
+    struct TracksCopy: Sendable, Equatable {
+        let url: URL
+        let heardByPlayer: Bool
+    }
+
     /// The engines decode a file's first audio track; a copy of the tracks a player plays when those differ.
-    private func playedTracksCopy(of url: URL) async throws -> URL? {
-        switch await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock) {
+    private func playedTracksCopy(of url: URL) async throws -> TracksCopy? {
+        let choice = await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock, isSilent: trackSilence)
+        try Task.checkCancellation()
+        switch choice {
         case .asIs:
             return nil
         case .noAudioTrack:
             ParolaLog.notice(.models, "the file has no audio track")
             throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.fileHasNoAudioTrack)
-        case .tracks(let tracks, _):
+        case .tracks(let tracks, let heardByPlayer):
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
-            let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".m4a")
+            let base = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent)
+            let clock = fileReadClock
+            let copier = trackCopier ?? { url, tracks, base in try await AudioTrackCopy.make(of: url, tracks: tracks, to: base, clock: clock) }
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try await AudioTrackCopy.make(of: url, tracks: tracks, to: output, clock: fileReadClock)
-                return output
+                let made = try await copier(url, tracks, base)
+                ParolaLog.info(.models, "read the tracks a player plays from a copy", [.count: .int(tracks.count), .mode: .safe(made.mode)])
+                return TracksCopy(url: made.url, heardByPlayer: heardByPlayer)
             } catch {
-                Self.discardConverted(output)
+                Self.discardConverted(base)
                 try Task.checkCancellation()
                 ParolaLog.notice(.models, "the tracks a player plays could not be copied; the file is read as it is", [.error: .error(error)])
                 return nil
             }
         }
+    }
+
+    /// The copy's own length: the track that was read, not the file's first.
+    private func copyDuration(_ copy: URL) async -> Double? {
+        let read = await BoundedFileRead.run(deadline: fileReadDeadline, clock: fileReadClock) { [readabilityProbe] in readabilityProbe(copy) }
+        guard case .done(let seconds) = read else { return nil }
+        return seconds
+    }
+
+    /// The track a run fell back to is what the entry plays from then on, so opening it never decides again.
+    private func keepAsPlaybackCopy(_ copy: URL, for media: URL) {
+        #if os(macOS)
+        if let keptCopiesFolder {
+            PlaybackCopy.keep(copy, for: media, temporaryFolder: keptCopiesFolder)
+        } else {
+            PlaybackCopy.keep(copy, for: media)
+        }
+        #else
+        Self.discardConverted(copy)
+        #endif
+    }
+
+    func useTrackProbes(silence: AudioTrackChoice.SilenceProbe? = nil, copier: AudioTrackCopy.Maker? = nil, keptCopiesIn folder: URL? = nil) {
+        trackSilence = silence
+        trackCopier = copier
+        keptCopiesFolder = folder
     }
 
     private static func discardConverted(_ url: URL) {
@@ -440,17 +490,30 @@ public actor TranscriptionSession {
             bare.words = nil
             return bare
         }
+        let heard = try await heardAudio(of: audioURL)
+        defer { if let made = heard.made { Self.discardConverted(made) } }
         let labelled: Transcript
         do {
-            labelled = try await diarize(transcript: bare, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers)
+            labelled = try await diarize(transcript: bare, audioURL: heard.url, numberOfSpeakers: numberOfSpeakers)
         } catch {
             guard !isCancellation(error), let duration = transcript.durationSeconds,
-                  let copy = try await decodedCopy(of: audioURL, after: error, duration: duration)
+                  let copy = try await decodedCopy(of: heard.url, after: error, duration: duration)
             else { throw error }
             defer { Self.discardConverted(copy) }
             labelled = try await diarize(transcript: bare, audioURL: copy, numberOfSpeakers: numberOfSpeakers)
         }
         return transcript.takingSpeakers(from: labelled)
+    }
+
+    /// What a run reads of a file: the copy it kept when it fell back to another track, else the tracks a player plays.
+    private func heardAudio(of url: URL) async throws -> (url: URL, made: URL?) {
+        #if os(macOS)
+        if let kept = PlaybackCopy.keptCopy(for: url, temporaryFolder: keptCopiesFolder ?? PlaybackCopies.defaultTemporaryFolder) {
+            return (kept, nil)
+        }
+        #endif
+        guard let copy = try await playedTracksCopy(of: url) else { return (url, nil) }
+        return (copy.url, copy.url)
     }
 
     private func diarize(
