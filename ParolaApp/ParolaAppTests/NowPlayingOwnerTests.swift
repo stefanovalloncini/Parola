@@ -178,4 +178,59 @@ struct NowPlayingOwnerTests {
         model.playback.tearDown()
         #expect(!system.isPublished)
     }
+
+    @Test("in the app, a reading that yields to a take leaves the transcript paused before it out of Now Playing")
+    func appReadingYieldsToTake() async throws {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("nowplaying-yield"))
+        let system = try #require(model.nowPlayingOwner.system as? RecordingNowPlaying)
+        model.transcript = Transcript(
+            segments: (0..<4).map { TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: "Segment number \($0) says something.") },
+            language: "en",
+            modelName: "stub"
+        )
+        model.phase = .ready
+        model.playback.isPlaying = true
+        model.playback.isPlaying = false
+        await model.readAloud(ReadAloudRequest(kind: .transcript))
+        await waitUntil { model.readAloud.state == .reading }
+        #expect(system.publications.last?.isPlaying == true)
+
+        model.installTestTake(source: .microphone, liveSource: StubSource())
+        await waitUntil { model.readAloud.state == .paused(.take) }
+        #expect(!system.isPublished)
+        #expect(system.fire(.play) == .noActionableNowPlayingItem)
+        #expect(!model.playback.isPlaying)
+
+        model.endTestTake()
+        await model.stopReading()
+    }
+
+    @Test("in the app, a take or a dictation keeps the keys from playing or skipping a paused transcript in either window")
+    func appPlayersRefuseWhileBlocked() throws {
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("nowplaying-refuse"))
+        let system = try #require(model.nowPlayingOwner.system as? RecordingNowPlaying)
+        model.playback.isPlaying = true
+        model.playback.isPlaying = false
+        model.installTestTake(source: .microphone, liveSource: StubSource())
+        #expect(system.fire(.play) == .commandFailed)
+        #expect(system.fire(.next) == .commandFailed)
+        #expect(system.fire(.pause) == .success)
+        model.endTestTake()
+
+        let entry = model.entryWindows.session(for: "missing", model: model)
+        entry.playback.isPlaying = true
+        entry.playback.isPlaying = false
+        model.dictationState = .listening
+        #expect(system.clocks.last?.title == entry.title)
+        #expect(system.fire(.toggle) == .commandFailed)
+        #expect(system.fire(.previous) == .commandFailed)
+        model.dictationState = .idle
+        _ = model.entryWindows.release(entry)
+    }
+
+    private struct StubSource: AudioSource {
+        func prepare() async throws -> URL { URL(fileURLWithPath: "/tmp/stub-\(UUID()).wav") }
+        func cancel() async {}
+        func estimatedDuration() async -> Double? { nil }
+    }
 }
