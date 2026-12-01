@@ -248,6 +248,7 @@ final class AppModel {
     @ObservationIgnored let playback = TranscriptPlayback()
     @ObservationIgnored let find: TranscriptFinder
     @ObservationIgnored let keptTranscriptRows = KeptTranscriptRows()
+    @ObservationIgnored let loudness = EntryLoudness()
 
     var liveSegments: [TranscriptSegment] = []
     @ObservationIgnored var liveLineTidier = LiveLineTidier(language: nil)
