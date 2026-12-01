@@ -11,6 +11,15 @@ public enum Timecode {
         return String(format: "%02d:%02d", m, s)
     }
 
+    /// ``format(_:)`` with the milliseconds after a point when `milliseconds` is true: `01:05.432`.
+    public static func format(_ seconds: Double, milliseconds: Bool) -> String {
+        guard milliseconds else { return format(seconds) }
+        let clamped = max(0, seconds)
+        let whole = clamped.rounded(.towardZero)
+        let millis = min(999, Int(((clamped - whole) * 1000).rounded(.towardZero)))
+        return format(whole) + String(format: ".%03d", millis)
+    }
+
     /// Parses MM:SS or HH:MM:SS into seconds. Returns nil for malformed input.
     public static func parse(_ string: String) -> Double? {
         let parts = string.split(separator: ":")

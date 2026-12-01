@@ -74,7 +74,7 @@ struct ChapterHeading: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .onTapGesture(count: 2) { if host.isEditable { model.renamingChapterID = chapter.id } }
             }
-            timeButton
+            if let time = model.transcriptTimestamps.text(chapter.start) { timeButton(time) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, inset)
@@ -96,9 +96,9 @@ struct ChapterHeading: View {
         ChapterMenu(chapter: chapter, host: host, model: model) { model.renamingChapterID = chapter.id }
     }
 
-    private var timeButton: some View {
+    private func timeButton(_ time: String) -> some View {
         Button { host.playback.seekAndPlay(seconds: chapter.start) } label: {
-            Text(Timecode.format(chapter.start))
+            Text(verbatim: time)
                 .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.monospacedTimestamps))
                 .foregroundStyle(hoveringTime ? DS.Color.primaryText : DS.Color.secondaryText)
                 .underline(hoveringTime)

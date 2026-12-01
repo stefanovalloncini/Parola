@@ -1505,6 +1505,15 @@ final class AppModel {
     var appTheme: String = SettingKey.appTheme.defaultString { didSet { defaults.set(appTheme, for: .appTheme) } }  // "system" | "light" | "dark"
     var monospacedTimestamps: Bool = SettingKey.monospacedTimestamps.defaultBool { didSet { defaults.set(monospacedTimestamps, for: .monospacedTimestamps) } }
     var serifTranscript: Bool = SettingKey.serifTranscript.defaultBool { didSet { defaults.set(serifTranscript, for: .serifTranscript) } }
+    var showTranscriptTimestamps: Bool = SettingKey.showTranscriptTimestamps.defaultBool {
+        didSet { defaults.set(showTranscriptTimestamps, for: .showTranscriptTimestamps) }
+    }
+    var showTimestampMilliseconds: Bool = SettingKey.showTimestampMilliseconds.defaultBool {
+        didSet { defaults.set(showTimestampMilliseconds, for: .showTimestampMilliseconds) }
+    }
+    var transcriptTimestamps: TranscriptTimestamps {
+        TranscriptTimestamps(shown: showTranscriptTimestamps, milliseconds: showTimestampMilliseconds)
+    }
 
     var transcriptDisplayModeRaw: String = SettingKey.transcriptDisplayMode.defaultString {
         didSet {
@@ -1655,6 +1664,8 @@ final class AppModel {
         self.appTheme = defaults.string(.appTheme)
         self.monospacedTimestamps = defaults.bool(.monospacedTimestamps)
         self.serifTranscript = defaults.bool(.serifTranscript)
+        self.showTranscriptTimestamps = defaults.bool(.showTranscriptTimestamps)
+        self.showTimestampMilliseconds = defaults.bool(.showTimestampMilliseconds)
         self.appAccentRaw = Self.migratedAccentRaw(from: defaults)
         self.themeIsCustom = defaults.bool(.themeIsCustom)
         self.themeCustomPaletteJSON = defaults.string(.themeCustomPaletteJSON)

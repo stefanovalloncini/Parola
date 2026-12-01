@@ -51,4 +51,13 @@ struct TimecodeTests {
     func parseLargeInRange() {
         #expect(Timecode.parse("1000:00:00") == 3_600_000)
     }
+
+    @Test("milliseconds follow the seconds, under and over an hour")
+    func milliseconds() {
+        #expect(Timecode.format(65.4321, milliseconds: true) == "01:05.432")
+        #expect(Timecode.format(0, milliseconds: true) == "00:00.000")
+        #expect(Timecode.format(3665.0999, milliseconds: true) == "1:01:05.099")
+        #expect(Timecode.format(59.9996, milliseconds: true) == "00:59.999")
+        #expect(Timecode.format(65.4321, milliseconds: false) == "01:05")
+    }
 }

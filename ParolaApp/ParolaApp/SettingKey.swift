@@ -23,6 +23,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case appTheme
     case monospacedTimestamps
     case serifTranscript
+    case showTranscriptTimestamps
+    case showTimestampMilliseconds
     case appAccentColor
     case themeIsCustom
     case themeCustomPaletteJSON
@@ -253,6 +255,8 @@ extension SettingKey {
         case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
         case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }
         case .serifTranscript: .bool(false, .pane(.customization)) { $0.serifTranscript = try $1.settingBool() }
+        case .showTranscriptTimestamps: .bool(true, .pane(.customization))
+        case .showTimestampMilliseconds: .bool(false, .pane(.customization))
         case .appAccentColor: .string(ThemePreset.defaultPreset.rawValue, .pane(.customization)) { model, value in
             let preset = try value.settingChoice(ThemePreset.self)
             model.repaintThemeIfPaletteMoved { model.appAccentRaw = preset.rawValue }

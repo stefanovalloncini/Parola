@@ -33000,6 +33000,72 @@
           }
         }
       }
+    },
+    "Show Timestamps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra timestamp"
+          }
+        }
+      }
+    },
+    "Show Milliseconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra millisecondi"
+          }
+        }
+      }
+    },
+    "Show timestamps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra timestamp"
+          }
+        }
+      }
+    },
+    "Show milliseconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra millisecondi"
+          }
+        }
+      }
+    },
+    "Show when each paragraph and segment starts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra quando inizia ogni paragrafo e ogni segmento."
+          }
+        }
+      }
+    },
+    "Add milliseconds to the transcript's timestamps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge i millisecondi ai timestamp della trascrizione."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

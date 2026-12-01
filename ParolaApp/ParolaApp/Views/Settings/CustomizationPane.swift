@@ -52,6 +52,17 @@ struct CustomizationPane: View {
                     Toggle("", isOn: $model.monospacedTimestamps).labelsHidden()
                         .axLeaf("Customization.Toggle.MonospacedTimestamps")
                 }
+                SettingRow("Show timestamps",
+                           description: "Show when each paragraph and segment starts.") {
+                    Toggle("", isOn: $model.showTranscriptTimestamps).labelsHidden()
+                        .axLeaf("Customization.Toggle.ShowTimestamps")
+                }
+                SettingRow("Show milliseconds",
+                           description: "Add milliseconds to the transcript's timestamps.") {
+                    Toggle("", isOn: $model.showTimestampMilliseconds).labelsHidden()
+                        .disabled(!model.showTranscriptTimestamps)
+                        .axLeaf("Customization.Toggle.ShowMilliseconds")
+                }
                 SettingRow("Serif font for transcripts",
                            description: "Shows transcripts in New York, a serif typeface.") {
                     Toggle("", isOn: $model.serifTranscript).labelsHidden()

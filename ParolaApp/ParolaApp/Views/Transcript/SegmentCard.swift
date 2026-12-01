@@ -32,6 +32,7 @@ struct SegmentCard: View {
     let isLast: Bool
     let entryID: LibraryEntry.ID?
     let monospacedTimestamps: Bool
+    var timestamps = TranscriptTimestamps()
     let karaoke: Bool
     let themeRevision: Int
     let isEditable: Bool
@@ -246,7 +247,7 @@ struct SegmentCard: View {
             if let speaker = labelledSpeaker {
                 speakerChip(raw: speaker.raw, label: speaker.label)
             }
-            timestampButton
+            if let time = timestamps.text(segment.start) { timestampButton(time) }
             Spacer(minLength: DS.Spacing.small)
             trailingSlot
         }
@@ -350,11 +351,11 @@ struct SegmentCard: View {
         .accessibilityLabel(help)
     }
 
-    private var timestampButton: some View {
+    private func timestampButton(_ time: String) -> some View {
         Button {
             playback.play(from: segment)
         } label: {
-            Text(Timecode.format(segment.start))
+            Text(verbatim: time)
                 .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: monospacedTimestamps))
                 .foregroundStyle(isCurrent ? DS.Color.highlightInk : DS.Color.secondaryText)
         }
@@ -800,6 +801,7 @@ extension SegmentCard: Equatable {
             && lhs.isLast == rhs.isLast
             && lhs.entryID == rhs.entryID
             && lhs.monospacedTimestamps == rhs.monospacedTimestamps
+            && lhs.timestamps == rhs.timestamps
             && lhs.karaoke == rhs.karaoke
             && lhs.themeRevision == rhs.themeRevision
             && lhs.isEditable == rhs.isEditable

@@ -237,6 +237,11 @@ struct TranscriptFormatItems: View {
             }
             .pickerStyle(.inline)
             .axLeaf("Toolbar.Transcript.Picker.TextSize")
+            Toggle(isOn: $model.showTranscriptTimestamps) { Label("Show Timestamps", systemImage: "clock") }
+                .axLeaf("Toolbar.Transcript.MenuItem.ShowTimestamps")
+            Toggle(isOn: $model.showTimestampMilliseconds) { Label("Show Milliseconds", systemImage: "timer") }
+                .disabled(!model.showTranscriptTimestamps)
+                .axLeaf("Toolbar.Transcript.MenuItem.ShowMilliseconds")
             Toggle(isOn: $model.favoritesOnly) { Label("Show Favorites Only", systemImage: "star") }
                 .disabled(!model.favoritesOnly && !model.selectedEntryHasFavorites)
                 .axLeaf("Toolbar.Transcript.MenuItem.FavoritesOnly")

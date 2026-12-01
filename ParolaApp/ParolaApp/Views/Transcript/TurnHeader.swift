@@ -16,16 +16,16 @@ struct TurnHeader: View {
     @State private var hoveringName = false
     @State private var hoveringTime = false
 
-    private var timeText: String { Timecode.format(heading.start) }
+    private var timeText: String? { model.transcriptTimestamps.text(heading.start) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if let label = heading.label { name(label) }
-            timeButton
+            if let timeText { timeButton(timeText) }
         }
         .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(heading.label.map { "\($0), \(timeText)" } ?? timeText)
+        .accessibilityLabel([heading.label, timeText].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isHeader)
         .menuAccessibility([menuItems])
         .axLeaf("Chunk.TurnHeader")
@@ -67,9 +67,9 @@ struct TurnHeader: View {
         }
     }
 
-    private var timeButton: some View {
+    private func timeButton(_ time: String) -> some View {
         Button(action: playFromHere) {
-            Text(timeText)
+            Text(verbatim: time)
                 .font(DS.Font.transcriptTimestamp(step: textStep, monospaced: model.monospacedTimestamps))
                 .foregroundStyle(hoveringTime ? DS.Color.primaryText : DS.Color.secondaryText)
                 .underline(hoveringTime)

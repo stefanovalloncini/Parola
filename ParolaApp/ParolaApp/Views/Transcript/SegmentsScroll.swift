@@ -450,6 +450,7 @@ struct SegmentCardSlot: View {
             isLast: isLast,
             entryID: host.entryID,
             monospacedTimestamps: model.monospacedTimestamps,
+            timestamps: model.transcriptTimestamps,
             karaoke: model.karaokeHighlight,
             themeRevision: model.themeRevision,
             isEditable: host.isEditable,
