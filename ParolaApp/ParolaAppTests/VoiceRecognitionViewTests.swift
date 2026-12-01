@@ -176,3 +176,106 @@ struct VoiceNameViewTests {
         #expect(words.contains("Anna, Named by voice"))
     }
 }
+
+@MainActor
+@Suite("Voice Recognition settings", .serialized)
+struct VoiceRecognitionSettingsTests {
+
+    private func pane(_ model: AppModel) -> HostedWindow {
+        HostedWindow(PeoplePane().environment(model), width: 760, height: 1600)
+    }
+
+    private static let switchLine =
+        "When you name a speaker, Parola learns their voice and names them in later transcripts. Voices stay on this Mac."
+
+    @Test("off, the section keeps the switch and its line, and Forget All Voices… only while voices are stored")
+    func offKeepsTheSwitch() async throws {
+        let model = PeopleTestSupport.makeModel("vrd-settings-off")
+        #expect(!model.voiceRecognitionEnabled)
+        let empty = pane(model)
+        let emptyElements = VoiceViewSupport.elements(in: empty)
+        let toggle = try #require(VoiceViewSupport.leaf("People.Toggle.VoiceRecognition", in: emptyElements))
+        #expect(toggle.name == "Recognize people by voice")
+        #expect(HostedAccessibility.words(in: empty.host).contains(Self.switchLine))
+        #expect(VoiceViewSupport.leaf("People.Button.LearnVoices", in: emptyElements) == nil)
+        #expect(VoiceViewSupport.leaf("People.Button.ForgetAllVoices", in: emptyElements) == nil)
+        empty.close()
+
+        _ = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        let stored = pane(model)
+        defer { stored.close() }
+        let storedElements = VoiceViewSupport.elements(in: stored)
+        #expect(VoiceViewSupport.leaf("People.Button.ForgetAllVoices", in: storedElements) != nil)
+        #expect(VoiceViewSupport.leaf("People.Button.LearnVoices", in: storedElements) == nil)
+    }
+
+    @Test("on, Learn Voices shows its progress, stops on Stop, and ends saying how many voices it learned")
+    func learnVoices() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("vrd-settings-learn")
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        let anna = try await VoiceTestSupport.person(model, "Anna")
+        model.voiceRecognitionEnabled = false
+        for _ in 0..<2 {
+            let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
+            try await VoiceTestSupport.open(model, entry)
+            await model.assignSpeaker(label: "Anna", to: anna)
+        }
+        await model.awaitVoiceWork()
+        model.voiceRecognitionEnabled = true
+        fake.hold()
+        let hosted = pane(model)
+        defer { hosted.close() }
+        let idle = VoiceViewSupport.elements(in: hosted)
+        #expect(VoiceViewSupport.leaf("People.Button.LearnVoices", in: idle)?.name == "Learn Voices from My Transcripts")
+
+        #expect(HostedAccessibility.press(endingWith: "People.Button.LearnVoices", in: hosted.host))
+        let started = await waitUntil { fake.calls.count == 1 }
+        #expect(started)
+        let running = VoiceViewSupport.elements(in: hosted)
+        #expect(HostedAccessibility.words(in: hosted.host).contains("Transcript 1 of 2"))
+        #expect(VoiceViewSupport.leaf("People.Button.LearnVoices", in: running) == nil)
+        #expect(HostedAccessibility.press(endingWith: "People.Button.StopLearningVoices", in: hosted.host))
+        fake.release()
+        await model.awaitVoiceLearning()
+        #expect(model.voiceLearning == .idle)
+
+        _ = VoiceViewSupport.elements(in: hosted)
+        #expect(HostedAccessibility.press(endingWith: "People.Button.LearnVoices", in: hosted.host))
+        await model.awaitVoiceLearning()
+        #expect(model.voiceLearning == .finished(learned: 2))
+        _ = VoiceViewSupport.elements(in: hosted)
+        #expect(HostedAccessibility.words(in: hosted.host).contains("Parola learned the voices of 2 speakers."))
+    }
+
+    @Test("a voice model that can't be downloaded is said in one line, and Learn Voices stays to try again")
+    func modelUnavailable() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("vrd-settings-model")
+        fake.removeModel(refusingDownload: true)
+        model.learnVoicesFromLibrary()
+        await model.awaitVoiceLearning()
+        #expect(model.voiceLearning == .modelUnavailable)
+
+        let hosted = pane(model)
+        defer { hosted.close() }
+        let elements = VoiceViewSupport.elements(in: hosted)
+        let line = String(localized: "Parola couldn't download the voice model. Check your connection and the free space for models, then try again.")
+        #expect(HostedAccessibility.words(in: hosted.host).contains(line))
+        #expect(VoiceViewSupport.leaf("People.Button.LearnVoices", in: elements) != nil)
+    }
+
+    @Test("a voices file that can't be read is said in one line")
+    func storeProblem() async throws {
+        let library = makeTempLibraryURL("vrd-settings-problem")
+        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: library.appending(path: SpeakerVoiceStore.voicesFileName))
+        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
+        let reported = await waitUntil { model.voiceStoreProblem != nil }
+        #expect(reported)
+
+        let hosted = pane(model)
+        defer { hosted.close() }
+        _ = VoiceViewSupport.elements(in: hosted)
+        let line = String(localized: "Parola couldn't read the voices file, so the voices in it aren't used.")
+        #expect(HostedAccessibility.words(in: hosted.host).contains(line))
+    }
+}

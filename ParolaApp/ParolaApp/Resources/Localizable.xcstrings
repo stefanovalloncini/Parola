@@ -23375,6 +23375,264 @@
         }
       }
     },
+    "Voice Recognition": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconoscimento vocale"
+          }
+        }
+      }
+    },
+    "Recognize people by voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconosci le persone dalla voce"
+          }
+        }
+      }
+    },
+    "When you name a speaker, Parola learns their voice and names them in later transcripts. Voices stay on this Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando dai un nome a uno speaker, Parola ne impara la voce e lo riconosce da sola nelle trascrizioni successive. Le voci restano su questo Mac."
+          }
+        }
+      }
+    },
+    "Earlier transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizioni precedenti"
+          }
+        }
+      }
+    },
+    "Learns the voices of speakers you have already named.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impara le voci degli speaker a cui hai già dato un nome."
+          }
+        }
+      }
+    },
+    "Learn Voices from My Transcripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impara le voci dalle mie trascrizioni"
+          }
+        }
+      }
+    },
+    "Transcript %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrizione %1$lld di %2$lld"
+          }
+        }
+      }
+    },
+    "No new voices learned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna voce nuova imparata."
+          }
+        }
+      }
+    },
+    "Parola can't download the voice model: your organization has turned off model downloads.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non può scaricare il modello delle voci: la tua organizzazione ha disattivato il download dei modelli."
+          }
+        }
+      }
+    },
+    "Parola couldn't download the voice model. Check your connection and the free space for models, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare il modello delle voci. Controlla la connessione e lo spazio libero per i modelli, poi riprova."
+          }
+        }
+      }
+    },
+    "Learned voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci imparate"
+          }
+        }
+      }
+    },
+    "Forget All Voices…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimentica tutte le voci…"
+          }
+        }
+      }
+    },
+    "Forget all voices?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimenticare tutte le voci?"
+          }
+        }
+      }
+    },
+    "Parola deletes every voice it has learned. Names and transcripts stay as they are.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola elimina tutte le voci che ha imparato. I nomi e le trascrizioni restano come sono."
+          }
+        }
+      }
+    },
+    "Forget All Voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimentica tutte le voci"
+          }
+        }
+      }
+    },
+    "Parola couldn't read the voices file, so the voices in it aren't used.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a leggere il file delle voci, quindi non usa le voci che contiene."
+          }
+        }
+      }
+    },
+    "Parola learned the voices of %lld speakers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Parola learned the voice of %lld speaker."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Parola learned the voices of %lld speakers."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Parola ha imparato la voce di %lld speaker."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Parola ha imparato le voci di %lld speaker."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld people"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld persona"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld persone"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Named by voice": {
       "extractionState": "manual",
       "localizations": {

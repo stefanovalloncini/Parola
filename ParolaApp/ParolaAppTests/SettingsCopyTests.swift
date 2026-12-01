@@ -47,7 +47,7 @@ struct SettingsCopyTests {
         let peopleSwitches = elements(PeoplePane(), model: model)
             .filter { $0.role == NSAccessibility.Role.checkBox.rawValue }
             .compactMap(\.name)
-        #expect(peopleSwitches == ["Show most used people in the sidebar"])
+        #expect(peopleSwitches == ["Show most used people in the sidebar", "Recognize people by voice"])
 
         #expect(SettingsPaneScope.transcriptionDefaults.defaultsKeys.contains("diarize"))
         #expect(SettingsPaneScope.transcriptionDefaults.defaultsKeys.contains("wordTimestamps"))
