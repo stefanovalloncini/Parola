@@ -106,7 +106,10 @@ struct TranscriptMenuTests {
     func transcriptMenuIsGrouped() throws {
         let menu = try transcriptMenu()
         let groups = [
-            [#"Button("Back")"#, #"Button("Jump to Next Speaker")"#, #"Button("Jump to Time…")"#, #"Button("Show Chapters")"#],
+            [
+                #"Button("Back")"#, #"Button("Jump to Next Speaker")"#, #"Button("Jump to Next Unnamed Speaker")"#,
+                #"Button("Jump to Time…")"#, #"Button("Show Chapters")"#,
+            ],
             [#"Button("Rename…")"#, "TranscribeAgainMenu(model: model)", "TranslateMenu(model: model)"],
             [
                 #"Button("Edit Segment") { model.editFocusedSegment() }"#,

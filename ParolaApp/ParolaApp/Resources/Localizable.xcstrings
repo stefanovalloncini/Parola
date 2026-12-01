@@ -11934,6 +11934,28 @@
         }
       }
     },
+    "Jump to Next Unnamed Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai al prossimo speaker senza nome"
+          }
+        }
+      }
+    },
+    "Every speaker has a name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni speaker ha un nome."
+          }
+        }
+      }
+    },
     "Jump to Time…": {
       "extractionState": "manual",
       "localizations": {

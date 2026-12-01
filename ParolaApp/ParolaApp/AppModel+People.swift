@@ -514,6 +514,28 @@ extension AppModel {
         return fields
     }
 
+    // MARK: - Unnamed speakers
+
+    /// Selects the first line of the next speaker with no person and a detected label, wrapping; says so when none is left.
+    func jumpToNextUnnamedSpeaker() {
+        guard let transcript else { return }
+        let named = Set(speakerAssignments.filter { person(id: $0.value) != nil }.keys)
+        guard let line = UnnamedSpeakers.nextFirstLine(after: currentSegmentID, in: transcript.segments, named: named) else {
+            noteEverySpeakerNamed()
+            return
+        }
+        playback.jump(toSeconds: line.start)
+        currentSegmentID = line.id
+        pendingRevealSegmentID = line.id
+    }
+
+    private func noteEverySpeakerNamed() {
+        guard exportNotice.map({ $0.actions.isEmpty && $0.tone != .failure }) ?? true else { return }
+        exportNotice = ExportNotice(
+            message: String(localized: "Every speaker has a name."), failures: [], folder: nil, tone: .info
+        )
+    }
+
     // MARK: - The Person filter
 
     /// A sidebar or bridge destination: shows everything the person has, and re-navigates unless that's already on screen.
@@ -527,5 +549,24 @@ extension AppModel {
         leaveFailedPhase()
         browseAll()
         personFilter = id
+    }
+}
+
+/// Where Jump to Next Unnamed Speaker lands: the next first line of a speaker with no person and a detected label.
+enum UnnamedSpeakers {
+    static func nextFirstLine(
+        after current: TranscriptSegment.ID?,
+        in segments: [TranscriptSegment],
+        named: Set<String>
+    ) -> TranscriptSegment? {
+        var seen: Set<String> = []
+        var firstLines: [(index: Int, line: TranscriptSegment)] = []
+        for (index, segment) in segments.enumerated() {
+            guard let speaker = segment.speaker, seen.insert(speaker).inserted,
+                  !named.contains(speaker), AppModel.isDetectedSpeakerLabel(speaker) else { continue }
+            firstLines.append((index, segment))
+        }
+        let position = current.flatMap { id in segments.firstIndex { $0.id == id } } ?? -1
+        return (firstLines.first { $0.index > position } ?? firstLines.first)?.line
     }
 }

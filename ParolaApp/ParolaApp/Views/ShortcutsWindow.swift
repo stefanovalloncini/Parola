@@ -70,6 +70,7 @@ struct ShortcutCatalog {
                 Entry(label: text("Next Segment"),               keys: "⌘ ⌥ ↓"),
                 Entry(label: text("Previous Segment"),           keys: "⌘ ⌥ ↑"),
                 Entry(label: text("Jump to Next Speaker"),       keys: "⌘ ⇧ J"),
+                Entry(label: text("Jump to Next Unnamed Speaker"), keys: "⌘ ⌥ J"),
                 Entry(label: text("Jump to Time…"),              keys: "⌘ J"),
                 Entry(label: text("Show Chapters"),              keys: "⌘ ⇧ O"),
                 Entry(label: text("Favorite Segment"),           keys: "⌘ D"),

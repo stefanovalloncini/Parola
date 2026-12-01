@@ -555,6 +555,10 @@ struct TranscriptCommands: View {
         Button("Jump to Next Speaker") { model.jumpToNextSpeaker() }
             .keyboardShortcut("j", modifiers: [.command, .shift])
             .disabled(!model.mainTranscriptCommandsEnabled)
+        Button("Jump to Next Unnamed Speaker") { model.jumpToNextUnnamedSpeaker() }
+            .keyboardShortcut("j", modifiers: [.command, .option])
+            .disabled(!model.mainTranscriptCommandsEnabled || model.transcriptSpeakers.isEmpty)
+            .axLeaf("Menu.Transcript.JumpToNextUnnamedSpeaker")
         Button("Jump to Time…") { model.jumpToTimeRequests &+= 1 }
             .keyboardShortcut("j", modifiers: [.command])
             .disabled(!model.mainTranscriptCommandsEnabled)
