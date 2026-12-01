@@ -48,8 +48,8 @@ extension ModelStore {
         )
     }
 
-    /// What the live labeler's segmenter and voice model take on disk, rounded up.
-    static let speakerLabelerBytes: Int64 = 50_000_000
+    /// What the live labeler's segmenter and voice model take on disk: 14 MB measured, with headroom.
+    static let speakerLabelerBytes: Int64 = 30_000_000
 
     /// The policy and room checks every model download passes, before the live labeler's models are fetched.
     func checkSpeakerLabelerDownload() throws {

@@ -25,10 +25,10 @@ struct VoiceModelDownloadTests {
     }
 
     @Test("the download is refused when model downloads are turned off, before anything is fetched")
-    func refusedByPolicy() async throws {
+    func refusedByPolicy() throws {
         let store = try makeStore(downloadsDisabled: true)
-        await #expect(throws: ParolaError.self) {
-            try await SpeakerVoiceSampler.downloadModel(store: store)
+        #expect(throws: ParolaError.self) {
+            try store.checkSpeakerLabelerDownload()
         }
         #expect(SpeakerVoiceSampler.modelInstalled(store: store) == false)
     }
