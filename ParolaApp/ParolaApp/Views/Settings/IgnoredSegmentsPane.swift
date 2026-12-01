@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import ParolaCore
 
@@ -27,9 +26,7 @@ struct IgnoredSegmentsPane: View {
                     .disabled(!hasMissingSuggestions)
                     .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
                     .axLeaf("IgnoredSegments.Button.AddSuggested")
-                    Button("Paste a List…") {
-                        pastedList = PastedList(text: PastedList.prefill(NSPasteboard.general.string(forType: .string) ?? ""))
-                    }
+                    Button("Paste a List…") { pastedList = .fromClipboard() }
                     .help("Add several phrases at once, one per line.")
                     .axLeaf("IgnoredSegments.Button.PasteList")
                     if let addedNotice, addedNotice.total == model.ignoredSegmentRules.count {
@@ -70,7 +67,10 @@ struct IgnoredSegmentsPane: View {
             ResetPaneButton(scope: .ignoredSegments)
         }
         .sheet(item: $pastedList) { list in
-            PasteListSheet(text: list.text) { text in
+            PasteListSheet(
+                text: list.text, instructions: "One phrase per line. Blank lines and phrases already in the list are skipped.",
+                addTitle: "Add Phrases", leaf: "Phrases"
+            ) { text in
                 pastedList = nil
                 let added = model.addIgnoredPhrases(fromList: text)
                 addedNotice = AddedNotice(count: added, total: model.ignoredSegmentRules.count)
@@ -149,69 +149,5 @@ private struct IgnoredRuleRow: View {
                 .selectsRuleRowOnFocus()
                 .axLeaf("IgnoredSegments.TextField.Pattern")
         }
-    }
-}
-
-struct PastedList: Identifiable {
-    static let lineLimit = 500
-    static let characterLimit = 32_000
-
-    let id = UUID()
-    let text: String
-
-    static func prefill(_ clipboard: String) -> String {
-        var kept: [Substring] = []
-        var length = 0
-        for line in clipboard.split(maxSplits: lineLimit, omittingEmptySubsequences: false, whereSeparator: \.isNewline).prefix(lineLimit) {
-            length += line.count + (kept.isEmpty ? 0 : 1)
-            guard length <= characterLimit else { break }
-            kept.append(line)
-        }
-        return kept.joined(separator: "\n")
-    }
-}
-
-/// Paste a List…: the clipboard's text to check over first, one phrase per line.
-private struct PasteListSheet: View {
-    let add: (String) -> Void
-    let cancel: () -> Void
-    @State private var text: String
-
-    init(text: String, add: @escaping (String) -> Void, cancel: @escaping () -> Void) {
-        _text = State(initialValue: text)
-        self.add = add
-        self.cancel = cancel
-    }
-
-    var body: some View {
-        SheetFrame(title: "Paste a List", onClose: cancel) {
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                Text("One phrase per line. Blank lines and phrases already in the list are skipped.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextEditor(text: $text)
-                    .font(DS.Font.body)
-                    .frame(height: 180)
-                    .axLeaf("TextEditor.Phrases")
-            }
-            .padding(DS.Spacing.regular)
-        } footer: {
-            HStack(spacing: DS.Spacing.small) {
-                Spacer(minLength: DS.Spacing.small)
-                Button("Cancel", action: cancel)
-                    .sheetSecondaryAction()
-                    .keyboardShortcut(.cancelAction)
-                    .axLeaf("Button.Cancel")
-                Button("Add Phrases") { add(text) }
-                    .sheetPrimaryAction()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .axLeaf("Button.AddPhrases")
-            }
-        }
-        .sheetSize(width: 420, minHeight: 0)
-        .footerHasCancel()
-        .axBranch("PasteList")
     }
 }

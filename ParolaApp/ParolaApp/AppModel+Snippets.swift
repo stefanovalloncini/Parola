@@ -52,6 +52,14 @@ extension AppModel {
         writeJSON(correctionRules, for: .correctionRules)
     }
 
+    /// The new pairs of a pasted list go in at the end as one undo step; returns how many.
+    @discardableResult
+    func addCorrections(fromList text: String, undoManager: UndoManager?) -> Int {
+        let added = CorrectionList(text, existing: correctionRules).pairs.map { CorrectionRule(from: $0.from, to: $0.to) }
+        addRules(added, to: \.correctionRules, undoManager: undoManager, actionName: String(localized: "Add Corrections"))
+        return added.count
+    }
+
     func makeSnippetExpander() -> SnippetExpander {
         SnippetExpander(
             snippets: snippets,

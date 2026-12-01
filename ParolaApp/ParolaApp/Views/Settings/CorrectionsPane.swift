@@ -7,6 +7,8 @@ struct CorrectionsPane: View {
     @Environment(\.undoManager) private var undoManager
     @State private var query = RuleListQuery()
     @State private var selection: CorrectionRule.ID?
+    @State private var pastedList: PastedList?
+    @State private var addedNotice: (count: Int, total: Int)?
 
     var body: some View {
         let visible = visibleRules
@@ -17,6 +19,18 @@ struct CorrectionsPane: View {
                            description: "When off, dictated text goes in without your corrections. Each rule keeps its own switch.") {
                     Toggle("", isOn: $model.dictationCorrectionsEnabled).labelsHidden()
                         .axLeaf("Corrections.Toggle.Enabled")
+                }
+            }
+            Section {
+                HStack {
+                    Button("Paste a List…") { pastedList = .fromClipboard() }
+                        .help("Add several corrections at once, one per line.")
+                        .axLeaf("Corrections.Button.PasteList")
+                    if let addedNotice, addedNotice.total == model.correctionRules.count {
+                        Text("Corrections added: \(addedNotice.count)")
+                            .foregroundStyle(.secondary)
+                            .axLeaf("Corrections.Text.AddedCount")
+                    }
                 }
             }
             Section {
@@ -48,6 +62,31 @@ struct CorrectionsPane: View {
             SettingHelper(text: "Word-bounded replacements applied after every dictation. Use this for mis-transcribed jargon like “q three” → “Q3”.")
             ResetPaneButton(scope: .corrections)
         }
+        .sheet(item: $pastedList) { list in
+            PasteListSheet(
+                text: list.text,
+                instructions: "One correction per line, as heard → written. A tab, a comma, = or -> between the two also works.",
+                addTitle: "Add Corrections", leaf: "Corrections",
+                summary: { Self.pasteSummary(CorrectionList($0, existing: model.correctionRules)) },
+                canAdd: { !CorrectionList($0, existing: model.correctionRules).pairs.isEmpty }
+            ) { text in
+                pastedList = nil
+                let added = model.addCorrections(fromList: text, undoManager: undoManager)
+                addedNotice = (added, model.correctionRules.count)
+            } cancel: {
+                pastedList = nil
+            }
+        }
+    }
+
+    static func pasteSummary(_ list: CorrectionList, bundle: Bundle = .main) -> [String] {
+        let adding = String(localized: "\(list.pairs.count) corrections to add", bundle: bundle)
+        guard list.skipped > 0 else { return [adding] }
+        var reasons: [String] = []
+        if list.emptySide > 0 { reasons.append(String(localized: "\(list.emptySide) with an empty side", bundle: bundle)) }
+        if list.alreadyThere > 0 { reasons.append(String(localized: "\(list.alreadyThere) already in the list", bundle: bundle)) }
+        let skipped = String(localized: "\(list.skipped) lines skipped", bundle: bundle)
+        return [adding, skipped + ": " + reasons.joined(separator: ", ")]
     }
 
     private func add() {

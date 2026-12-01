@@ -33,6 +33,36 @@ extension AppModel {
         }
     }
 
+    func addRules<Rule: Identifiable & Sendable>(
+        _ added: [Rule],
+        to list: ReferenceWritableKeyPath<AppModel, [Rule]>,
+        undoManager: UndoManager?,
+        actionName: String
+    ) {
+        guard !added.isEmpty else { return }
+        self[keyPath: list].append(contentsOf: added)
+        // As in removeRule: the key path is only used on the main actor.
+        nonisolated(unsafe) let list = list
+        registerRuleUndo(undoManager, actionName: actionName) { model in
+            model.removeRules(added, from: list, undoManager: undoManager, actionName: actionName)
+        }
+    }
+
+    private func removeRules<Rule: Identifiable & Sendable>(
+        _ removed: [Rule],
+        from list: ReferenceWritableKeyPath<AppModel, [Rule]>,
+        undoManager: UndoManager?,
+        actionName: String
+    ) {
+        let ids = Set(removed.map(\.id))
+        self[keyPath: list].removeAll { ids.contains($0.id) }
+        // As in removeRule: the key path is only used on the main actor.
+        nonisolated(unsafe) let list = list
+        registerRuleUndo(undoManager, actionName: actionName) { model in
+            model.addRules(removed, to: list, undoManager: undoManager, actionName: actionName)
+        }
+    }
+
     private func registerRuleUndo(_ undoManager: UndoManager?, actionName: String, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void) {
         guard let undoManager else { return }
         let opensGroup = !undoManager.groupsByEvent && !undoManager.isUndoing && !undoManager.isRedoing
