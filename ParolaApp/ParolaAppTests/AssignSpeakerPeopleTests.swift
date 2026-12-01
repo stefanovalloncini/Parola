@@ -538,4 +538,51 @@ struct AssignSpeakerPeopleTests {
         #expect(more == more.sorted())
         #expect(Set(choices.top.map(\.name) + more) == Set(names))
     }
+
+    private func passNamingStefano() -> Transcript {
+        Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 1, text: "Welcome", speaker: "Guest"),
+                TranscriptSegment(id: 1, start: 1, end: 2, text: "Thanks", speaker: "Stefano"),
+            ],
+            language: "en", modelName: "stub"
+        )
+    }
+
+    @Test("a full pass that replaces the live transcript gives your side to the person marked as you")
+    func livePassAssignsMe() async throws {
+        let model = PeopleTestSupport.makeModel("livepassme")
+        await model.addPerson(named: "Stefano")
+        let me = try #require(model.person(named: "Stefano"))
+        await model.setMePerson(me.id)
+        let entry = try await PeopleTestSupport.seed(model)
+        let snapshot = try await model.library.edits(of: entry.id)
+
+        _ = try await model.land(.livePass(of: entry.id, transcript: passNamingStefano(), expecting: snapshot)).value
+        await model.awaitLandingSteps()
+
+        #expect(try await model.library.load(entry.id).entry.speakerAssignments == ["Stefano": me.id])
+    }
+
+    @Test("a full pass dropped because the entry was edited leaves its speaker map as the edit left it")
+    func refusedLivePassAssignsNobody() async throws {
+        let model = PeopleTestSupport.makeModel("livepassrefusedme")
+        await model.addPerson(named: "Stefano")
+        await model.addPerson(named: "Ada")
+        let me = try #require(model.person(named: "Stefano"))
+        let ada = try #require(model.person(named: "Ada"))
+        await model.setMePerson(me.id)
+        let entry = try await PeopleTestSupport.seed(model)
+        let snapshot = try await model.library.edits(of: entry.id)
+        try await model.library.mutateSpeakerAssignments(for: entry.id) { $0["SPEAKER_00"] = ada.id }
+
+        await #expect(throws: LivePassEditedEntry.self) {
+            _ = try await model.land(.livePass(of: entry.id, transcript: passNamingStefano(), expecting: snapshot)).value
+        }
+        await model.awaitLandingSteps()
+
+        let stored = try await model.library.load(entry.id)
+        #expect(stored.entry.speakerAssignments == ["SPEAKER_00": ada.id])
+        #expect(stored.document.transcript.segments.map(\.speaker) == ["SPEAKER_00", "SPEAKER_01", "SPEAKER_00"])
+    }
 }
