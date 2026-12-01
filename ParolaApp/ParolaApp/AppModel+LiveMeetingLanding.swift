@@ -246,7 +246,6 @@ extension AppModel {
         let saving = land(.livePass(of: pass.entryID, transcript: result, expecting: pass.snapshot))
         do {
             let landed = try await saving.value
-            assignMePerson(in: landed.id, transcript: result)
             livePassStates[pass.entryID] = nil
             if selectedEntryID == landed.id {
                 exportNotice = ExportNotice(

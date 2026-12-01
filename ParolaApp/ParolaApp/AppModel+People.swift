@@ -58,10 +58,14 @@ extension AppModel {
 
     /// A transcript whose "Me" took your name stands for you in its entry, as a speaker you assigned would.
     func assignMePerson(in entryID: LibraryEntry.ID, transcript: Transcript) {
-        guard let me = mePerson, transcript.segments.contains(where: { $0.speaker == me.name }) else { return }
-        let edit = SpeakerAssignmentEdit(assign: [me.name: me.id])
+        guard let edit = meAssignment(in: transcript) else { return }
         patchLibraryEntry(id: entryID) { edit.apply(to: &$0.speakerAssignments) }
         scheduleAssignmentWrite(for: entryID) { edit.apply(to: &$0) }
+    }
+
+    func meAssignment(in transcript: Transcript) -> SpeakerAssignmentEdit? {
+        guard let me = mePerson, transcript.segments.contains(where: { $0.speaker == me.name }) else { return nil }
+        return SpeakerAssignmentEdit(assign: [me.name: me.id])
     }
 
     /// The person under a name, matched the way the store matches it.

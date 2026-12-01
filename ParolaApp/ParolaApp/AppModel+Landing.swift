@@ -351,7 +351,11 @@ extension AppModel {
                 for segmentID in landing.clearingNotes.keys.compactMap(Int.init) {
                     try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
                 }
-                try await library.mutateSpeakerAssignments(for: entryID) { $0 = [:] }
+                let me = self?.meAssignment(in: transcript)
+                try await library.mutateSpeakerAssignments(for: entryID) { map in
+                    map = [:]
+                    me?.apply(to: &map)
+                }
                 var entry = try await library.setCardMetadata(aiTitle: nil, shortSummary: nil, for: entryID)
                 // A take saved untranscribed loses its note now that it has words; a title the user typed is theirs.
                 if entry.manifest.titleSource == nil, let stored = entry.manifest.title,

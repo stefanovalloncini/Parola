@@ -97,6 +97,32 @@ struct BulkLibraryActionsTests {
         try file.write(from: buffer)
     }
 
+    @Test("a bulk re-run of a meeting gives your side to the person marked as you")
+    func bulkRerunAssignsMe() async throws {
+        let model = makeModel("bulkrerunme")
+        await model.addPerson(named: "Stefano")
+        let me = try #require(model.person(named: "Stefano"))
+        await model.setMePerson(me.id)
+        let entry = try await seed(model, audio: nil)
+        await model.refreshLibraryAndWait()
+        let job = BatchJob(url: FileManager.default.temporaryDirectory.appendingPathComponent("bulkrerunme.wav"))
+        let rerun = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 1, text: "Welcome", speaker: "Guest"),
+                TranscriptSegment(id: 1, start: 1, end: 2, text: "Thanks", speaker: "Stefano"),
+            ],
+            language: "en", modelName: "stub"
+        )
+
+        await model.landBatchRerun(job, BatchRerun(entryID: entry.id, title: "Call", source: .systemAudio), transcript: rerun)
+        await model.awaitLandingSteps()
+        await model.awaitSpeakerAssignmentWrites()
+
+        #expect(try await model.library.load(entry.id).entry.speakerAssignments == ["Stefano": me.id])
+        let listed = await waitUntil { model.libraryEntry(id: entry.id)?.speakerAssignments["Stefano"] == me.id }
+        #expect(listed)
+    }
+
     @Test("a re-run of a meeting's stereo take labels your side; other takes run as the wave does")
     func rerunOfMeetingTakeKeepsMeLabelling() async throws {
         let model = makeModel("bulkmeeting")
