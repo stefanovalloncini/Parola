@@ -91,6 +91,7 @@ struct MediaBar: View {
     var flagHelp: LocalizedStringKey = "Add Flag (M)"
     var hasTranslation = false
     var quietsPlay = false
+    var find: TranscriptFinder?
 
     @Environment(AppModel.self) private var model
     @State private var scrubbingTo: Double?
@@ -119,7 +120,8 @@ struct MediaBar: View {
                     chapters: chapters,
                     flags: flags,
                     bandWidth: columnWidth,
-                    preview: model.hasVideo ? preview : nil
+                    preview: model.hasVideo ? preview : nil,
+                    find: find
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
@@ -283,6 +285,7 @@ struct PlaybackProgressView: View {
     var style: ScrubberTrack.Style = .band
     var bandWidth: CGFloat?
     var preview: FramePreviewer?
+    var find: TranscriptFinder?
 
     var body: some View {
         ScrubberTrack(
@@ -305,6 +308,11 @@ struct PlaybackProgressView: View {
             }
         )
         .accessibilityIdentifier("transcript.player.scrub")
+        .overlay(alignment: .topLeading) {
+            if style == .band, let find {
+                FindScrubberStrip(find: find, duration: playback.durationSeconds, inset: style.travelInset)
+            }
+        }
     }
 
     static func timeLabel(current: Double, total: Double) -> String {
@@ -602,6 +610,81 @@ struct FlagTicks: View, Equatable {
                 context.fill(Path(roundedRect: CGRect(x: x - 1, y: 0, width: 2, height: size.height), cornerRadius: 1), with: .color(color))
             }
         }
+    }
+}
+
+/// While Find has matches, a tick for each under the track, clear of its hit area; a click on a tick goes to that match.
+struct FindScrubberStrip: View {
+    let find: TranscriptFinder
+    let duration: Double
+    let inset: CGFloat
+
+    static let top: CGFloat = 18
+    static let height: CGFloat = 12
+
+    var body: some View {
+        let ratios = find.isOpen ? FindScrubberTicks.ratios(times: find.matchTimes, duration: duration) : []
+        if ratios.contains(where: { $0 != nil }) {
+            let current = find.currentMatchIndex
+            GeometryReader { geo in
+                FindScrubberTicks(ratios: ratios, current: current, inset: inset)
+                    .equatable()
+                    .contentShape(BelowScrubber(trackBottom: ScrubberTrack.Style.band.hitHeight - Self.top))
+                    .onTapGesture { point in
+                        if let index = FindScrubberTicks.index(atX: point.x, ratios: ratios, width: geo.size.width, inset: inset) {
+                            find.select(matchAt: index)
+                        }
+                    }
+            }
+            .frame(height: Self.height)
+            .offset(y: Self.top)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private struct BelowScrubber: Shape {
+        let trackBottom: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            Path(CGRect(x: rect.minX, y: rect.minY + trackBottom, width: rect.width, height: max(0, rect.height - trackBottom)))
+        }
+    }
+}
+
+/// One tick per match on the knob's travel, the current one taller and drawn last; equatable so the playhead's moves don't redraw it.
+struct FindScrubberTicks: View, Equatable {
+    let ratios: [Double?]
+    let current: Int
+    let inset: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            var drawn = Set<Int>()
+            for (index, ratio) in ratios.enumerated() where index != current {
+                guard let ratio else { continue }
+                let x = ScrubberTrack.knobCentre(ratio: ratio, width: size.width, inset: inset).rounded()
+                guard drawn.insert(Int(x)).inserted else { continue }
+                context.fill(Path(roundedRect: CGRect(x: x - 1, y: 0, width: 2, height: 4), cornerRadius: 1), with: .color(FindMarkTrack.tick))
+            }
+            if ratios.indices.contains(current), let ratio = ratios[current] {
+                let x = ScrubberTrack.knobCentre(ratio: ratio, width: size.width, inset: inset).rounded()
+                context.fill(Path(roundedRect: CGRect(x: x - 1.5, y: 0, width: 3, height: 7), cornerRadius: 1.5), with: .color(DS.Color.findCurrent))
+            }
+        }
+    }
+
+    /// Each time as a share of the duration, clamped to the track; nothing when the duration is unknown.
+    static func ratios(times: [Double?], duration: Double) -> [Double?] {
+        guard duration > 0 else { return [] }
+        return times.map { $0.map { min(max($0 / duration, 0), 1) } }
+    }
+
+    static func index(atX x: CGFloat, ratios: [Double?], width: CGFloat, inset: CGFloat) -> Int? {
+        FindTickHit.nearest(
+            to: x,
+            positions: ratios.map { $0.map { ScrubberTrack.knobCentre(ratio: $0, width: width, inset: inset) } },
+            slop: FindMarkTrack.hitSlop
+        )
     }
 }
 

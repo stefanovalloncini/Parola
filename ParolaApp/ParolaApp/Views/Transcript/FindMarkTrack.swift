@@ -17,8 +17,8 @@ struct FindMarkTrack: View {
     private static let width: CGFloat = 12
     private static let trackInset: CGFloat = 8
     private static let endInset: CGFloat = 6
-    private static let hitSlop: CGFloat = 6
-    private static let tick = Color(red: 0.85, green: 0.64, blue: 0)
+    static let hitSlop: CGFloat = 6
+    static let tick = Color(red: 0.85, green: 0.64, blue: 0)
 
     var body: some View {
         let fractions = find.isOpen ? find.markFractions : []
@@ -54,19 +54,22 @@ struct FindMarkTrack: View {
         }
     }
 
-    /// The tick nearest `y` within a few points, or nil. `fractions` run in match order, so they're sorted.
+    /// The tick nearest `y` within a few points, or nil.
     static func markIndex(at y: CGFloat, fractions: [Double], height: CGFloat) -> Int? {
-        guard !fractions.isEmpty else { return nil }
         let span = max(height - 2 * endInset, 1)
-        let position = Double((y - endInset) / span)
-        var low = 0
-        var high = fractions.count
-        while low < high {
-            let mid = (low + high) / 2
-            if fractions[mid] < position { low = mid + 1 } else { high = mid }
+        return FindTickHit.nearest(to: y, positions: fractions.map { endInset + CGFloat($0) * span }, slop: hitSlop)
+    }
+}
+
+/// The one rule for a click on a track of Find ticks: the nearest tick within `slop` points, the earlier of two at one spot.
+enum FindTickHit {
+    static func nearest(to point: CGFloat, positions: [CGFloat?], slop: CGFloat) -> Int? {
+        var best: (index: Int, distance: CGFloat)?
+        for (index, position) in positions.enumerated() {
+            guard let position else { continue }
+            let distance = abs(position - point)
+            if distance <= slop, distance < (best?.distance ?? .infinity) { best = (index, distance) }
         }
-        let candidates = [low - 1, low].filter { fractions.indices.contains($0) }
-        guard let best = candidates.min(by: { abs(fractions[$0] - position) < abs(fractions[$1] - position) }) else { return nil }
-        return abs(CGFloat(fractions[best] - position)) * span <= hitSlop ? best : nil
+        return best?.index
     }
 }

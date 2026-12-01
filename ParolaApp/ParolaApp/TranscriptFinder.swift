@@ -69,6 +69,8 @@ final class TranscriptFinder {
     private(set) var hasMatches = false
     /// Each match's place in the transcript as a fraction of its text, in match order, for the scrollbar marks.
     private(set) var markFractions: [Double] = []
+    /// Each match's time in the recording, in match order, for the scrubber's ticks; nil where its segment has no usable time.
+    private(set) var matchTimes: [Double?] = []
     private(set) var isHighlighting = false
     private(set) var focusRequests = 0
     private(set) var replacementCount = 0
@@ -268,6 +270,40 @@ final class TranscriptFinder {
             Double((built[match.segmentID]?.characterOffset ?? 0) + match.range.lowerBound) / Double(totalCharacters)
         }
         if markFractions != fractions { markFractions = fractions }
+        let segments = transcript?.segments ?? []
+        let times = matches.map { match in
+            built[match.segmentID].flatMap { Self.matchTime(offset: match.range.lowerBound, in: segments[$0.position]) }
+        }
+        if matchTimes != times { matchTimes = times }
+    }
+
+    /// Where a match at `offset` (UTF-16, in the segment's text) is heard: its word's start when the segment has word
+    /// timings, else its share of the segment's span. Words split unlike the text map across in proportion.
+    nonisolated static func matchTime(offset: Int, in segment: TranscriptSegment) -> Double? {
+        guard segment.end > segment.start else { return nil }
+        if let words = segment.words, !words.isEmpty {
+            let (token, tokens) = tokenIndex(at: offset, in: segment.text)
+            if tokens > 0 {
+                let index = tokens == words.count ? token : token * words.count / tokens
+                return words[min(max(index, 0), words.count - 1)].start
+            }
+        }
+        let length = segment.text.utf16.count
+        guard length > 0 else { return segment.start }
+        return segment.start + Double(min(max(offset, 0), length)) / Double(length) * (segment.end - segment.start)
+    }
+
+    private nonisolated static func tokenIndex(at offset: Int, in text: String) -> (index: Int, count: Int) {
+        var count = 0
+        var index = -1
+        var inToken = false
+        for (position, unit) in text.utf16.enumerated() {
+            let isSpace = Unicode.Scalar(unit).map { CharacterSet.whitespacesAndNewlines.contains($0) } ?? false
+            if !isSpace, !inToken { count += 1 }
+            inToken = !isSpace
+            if position == offset { index = inToken ? count - 1 : count }
+        }
+        return (index < 0 ? max(count - 1, 0) : min(index, max(count - 1, 0)), count)
     }
 
     private func refreshHighlighting() {
