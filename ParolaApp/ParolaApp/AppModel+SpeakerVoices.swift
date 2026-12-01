@@ -876,22 +876,30 @@ extension AppModel {
     }
 
     /// Once a launch, after its purge: drops what belongs to entries that are gone. Every bundle on disk counts, the
-    /// recently deleted and the unreadable ones too, and nothing is dropped when the library can't be listed.
+    /// recently deleted and the unreadable ones too, and nothing is dropped when the library can't be listed. Only
+    /// entries the store knew before the listing can go, so one that lands meanwhile keeps what it gets.
     @discardableResult
     func pruneVoicesAtLaunch() -> Task<Void, Never> {
         Task { [weak self] in
             guard let self else { return }
             await launchPurgeTask?.value
+            let known = await withVoiceStore { store in
+                Set(await store.entryStates.keys).union(await store.voices.values.joined().map(\.entryID))
+            }
+            guard !known.isEmpty else { return }
             let libraryURL = library.libraryURL
             guard let onDisk = try? await Self.offMainIO(qos: .utility, { try Self.bundleIDs(in: libraryURL) }) else { return }
             let listed = await library.list() + library.listDeleted()
-            let keeping = onDisk.union(listed.map(\.id))
-            await awaitVoiceStore()
-            for entryID in speakerVoices.entryStates.keys where !keeping.contains(entryID) {
+            let gone = known.subtracting(onDisk).subtracting(listed.map(\.id))
+            guard !gone.isEmpty else { return }
+            for entryID in gone {
                 speakerVoices.entryStates[entryID] = nil
                 speakerVoices.traces[entryID] = nil
             }
-            await withVoiceStore { await $0.prune(keeping: keeping) }
+            await withVoiceStore { store in
+                let held = Set(await store.entryStates.keys).union(await store.voices.values.joined().map(\.entryID))
+                await store.prune(keeping: held.subtracting(gone))
+            }
             await refreshVoiceMirrors()
         }
     }
