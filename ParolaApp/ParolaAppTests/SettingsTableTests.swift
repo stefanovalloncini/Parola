@@ -171,6 +171,7 @@ struct SettingsTableTests {
         "useStreaming", "wordTimestamps", "karaokeHighlight", "initialPrompt",
         "diarize", "removeHesitations", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
+        "showTranscriptTimestamps", "showTimestampMilliseconds", "videoCaptionSize", "videoCaptionSpeakerNames",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationModel", "dictationKeyCode",
         "dictationIndicatorStyleRaw",

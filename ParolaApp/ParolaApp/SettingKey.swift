@@ -257,10 +257,12 @@ extension SettingKey {
         case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
         case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }
         case .serifTranscript: .bool(false, .pane(.customization)) { $0.serifTranscript = try $1.settingBool() }
-        case .showTranscriptTimestamps: .bool(true, .pane(.customization))
-        case .showTimestampMilliseconds: .bool(false, .pane(.customization))
-        case .videoCaptionSize: .string(VideoCaptionSize.medium.rawValue, .pane(.customization))
-        case .videoCaptionSpeakerNames: .bool(false, .pane(.customization))
+        case .showTranscriptTimestamps: .bool(true, .pane(.customization)) { $0.showTranscriptTimestamps = try $1.settingBool() }
+        case .showTimestampMilliseconds: .bool(false, .pane(.customization)) { $0.showTimestampMilliseconds = try $1.settingBool() }
+        case .videoCaptionSize: .string(VideoCaptionSize.medium.rawValue, .pane(.customization)) {
+            $0.defaults.set(try $1.settingChoice(VideoCaptionSize.self).rawValue, for: .videoCaptionSize)
+        }
+        case .videoCaptionSpeakerNames: .bool(false, .pane(.customization)) { $0.defaults.set(try $1.settingBool(), for: .videoCaptionSpeakerNames) }
         case .appAccentColor: .string(ThemePreset.defaultPreset.rawValue, .pane(.customization)) { model, value in
             let preset = try value.settingChoice(ThemePreset.self)
             model.repaintThemeIfPaletteMoved { model.appAccentRaw = preset.rawValue }

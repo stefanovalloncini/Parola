@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import ParolaCore
 @testable import Parola
+import ParolaTestSupport
 
 @MainActor
 @Suite("Video caption options")
@@ -59,5 +60,19 @@ struct VideoCaptionOptionsTests {
         #expect(SettingKey.videoCaptionSpeakerNames.defaultBool == false)
         #expect(SettingsPaneScope.customization.defaultsKeys.contains("videoCaptionSize"))
         #expect(SettingsPaneScope.customization.defaultsKeys.contains("videoCaptionSpeakerNames"))
+    }
+
+    @Test("the bridge writes size and speaker names where the caption controls read them, and refuses a size it does not know")
+    func bridgeWrites() throws {
+        let defaults = temporaryDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("caption-bridge"))
+        let size = try #require(SettingKey.videoCaptionSize.descriptor.bridge)
+        let names = try #require(SettingKey.videoCaptionSpeakerNames.descriptor.bridge)
+        try size(model, .string("large"))
+        try names(model, .bool(true))
+        #expect(defaults.string(forKey: VideoCaptionsSetting.sizeKey) == "large")
+        #expect(defaults.bool(forKey: VideoCaptionsSetting.speakerNamesKey))
+        #expect(throws: AutomationError.self) { try size(model, .string("huge")) }
+        #expect(defaults.string(forKey: VideoCaptionsSetting.sizeKey) == "large")
     }
 }
