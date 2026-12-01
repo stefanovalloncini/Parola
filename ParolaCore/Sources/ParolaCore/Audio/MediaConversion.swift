@@ -42,9 +42,7 @@ public enum MediaConversion {
             ParolaLog.notice(.models, "a file macOS can't decode needs ffmpeg, and none runs")
             throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: missing)
         }
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let folder = try ConvertScratch.make()
         let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + "." + pathExtension)
         let ending: FFmpegTool.Ending
         do {
@@ -62,7 +60,7 @@ public enum MediaConversion {
     }
 
     static func discard(_ converted: URL) {
-        try? FileManager.default.removeItem(at: converted.deletingLastPathComponent())
+        ConvertScratch.discard(holding: converted)
     }
 
     /// ffmpeg pulls the audio out far faster than real time, so the size bounds it: two minutes, or a second per 2 MB.

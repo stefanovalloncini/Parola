@@ -229,7 +229,7 @@ public enum ConversationTranscription {
     }
 
     private static func discard(_ copies: [URL?]) {
-        for copy in copies.compactMap({ $0 }) { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+        for copy in copies.compactMap({ $0 }) { ConvertScratch.discard(holding: copy) }
     }
 
     /// The mixdown's folder for the length of a run: made by it or not, and held so no sweep takes it meanwhile.
