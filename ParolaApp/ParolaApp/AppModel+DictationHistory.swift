@@ -254,13 +254,11 @@ extension AppModel {
             )
             modelResidency.retryPendingUnloads()
             let raw = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let url = record.host.flatMap { URL(string: "https://\($0)") }
-            let target = DictationTarget(processID: 0, bundleID: record.bundleID, appName: record.appName, url: url)
-            let processor = Self.dictationProcessor(for: target, pieces: dictationProcessorPieces(withContext: false))
-            let final = await processor.process(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+            let processed = await historyProcessor(for: record).processReporting(raw)
             dictationHistory.change(id) {
                 $0.rawText = raw
-                $0.finalText = final
+                $0.finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                $0.cleanupFailure = processed.cleanupFailure
                 $0.model = transcript.modelName.isEmpty ? choice.model : transcript.modelName
             }
             registerTranscribeAgainUndo(before)
@@ -279,9 +277,51 @@ extension AppModel {
             model.dictationHistory.change(previous.id) {
                 $0.rawText = previous.rawText
                 $0.finalText = previous.finalText
+                $0.cleanupFailure = previous.cleanupFailure
                 $0.model = previous.model
             }
             model.registerTranscribeAgainUndo(current)
+        }
+    }
+
+    /// The take's own app and site, with no context read now: the frontmost app has moved on since.
+    private func historyProcessor(for record: DictationRecord) -> any TextPostProcessor {
+        let url = record.host.flatMap { URL(string: "https://\($0)") }
+        let target = DictationTarget(processID: 0, bundleID: record.bundleID, appName: record.appName, url: url)
+        return Self.dictationProcessor(for: target, pieces: dictationProcessorPieces(withContext: false))
+    }
+
+    /// Runs the clean-up again on the text as spoken. The result is copied, never inserted; a failure only updates the note.
+    @discardableResult
+    func cleanUpDictationAgain(_ id: UUID) async -> Bool {
+        guard let record = dictationHistory.record(id: id), record.cleanupFailure != nil, !record.rawText.isEmpty,
+              !dictationHistory.transcribing.contains(id) else { return false }
+        dictationHistory.setTranscribing(id, true)
+        defer { dictationHistory.setTranscribing(id, false) }
+        let processed = await historyProcessor(for: record).processReporting(record.rawText)
+        if let failure = processed.cleanupFailure {
+            dictationHistory.change(id) { $0.cleanupFailure = failure }
+            announce(failure.note(), priority: .medium)
+            return false
+        }
+        let cleaned = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        dictationHistory.change(id) {
+            $0.finalText = cleaned
+            $0.cleanupFailure = nil
+        }
+        registerCleanUpAgainUndo(record)
+        if !cleaned.isEmpty { copyDictationText(cleaned) }
+        return true
+    }
+
+    private func registerCleanUpAgainUndo(_ previous: DictationRecord) {
+        registerUndoStep(actionName: String(localized: "Clean Up Again")) { model in
+            guard let current = model.dictationHistory.record(id: previous.id) else { return }
+            model.dictationHistory.change(previous.id) {
+                $0.finalText = previous.finalText
+                $0.cleanupFailure = previous.cleanupFailure
+            }
+            model.registerCleanUpAgainUndo(current)
         }
     }
 }

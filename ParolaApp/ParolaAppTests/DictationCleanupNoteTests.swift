@@ -86,4 +86,82 @@ struct DictationCleanupNoteTests {
         let notes = Set(reasons.map { $0.note() })
         #expect(notes.count == reasons.count)
     }
+
+    @Test("a History row shows the note and offers Clean Up Again; a cleaned row offers neither")
+    func rowOffersCleanUpAgain() {
+        var ran = false
+        let actions = DictationHistoryRowActions(
+            copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, cleanUpAgain: { ran = true },
+            saveToLibrary: {}, showInLibrary: {}, delete: {}
+        )
+        let note = DictationCleanupFailure.serviceFailed(service: "OpenAI").note()
+        let row = DictationHistoryRow(
+            record: uncleanedRecord(.serviceFailed(service: "OpenAI")), isSelected: false, isExpanded: false, hasAudio: false,
+            isTranscribing: false, canInsert: false, now: Date(), actions: actions
+        )
+        let hosted = HostedWindow(row, width: 700, height: 120)
+        let element = HostedAccessibility.elements(in: hosted.host).first { $0.actions.contains("Delete") }
+        #expect(element?.label?.contains(note) == true)
+        #expect(element?.actions.contains("Clean Up Again") == true)
+        if let element { HostedAccessibility.perform("Clean Up Again", on: element) }
+        hosted.close()
+        #expect(ran)
+
+        var cleanedRecord = uncleanedRecord()
+        cleanedRecord.cleanupFailure = nil
+        let cleanedRow = DictationHistoryRow(
+            record: cleanedRecord, isSelected: false, isExpanded: false, hasAudio: false, isTranscribing: false,
+            canInsert: false, now: Date(), actions: actions
+        )
+        let cleanedHosted = HostedWindow(cleanedRow, width: 700, height: 120)
+        let cleanedElement = HostedAccessibility.elements(in: cleanedHosted.host).first { $0.actions.contains("Delete") }
+        cleanedHosted.close()
+        #expect(cleanedElement?.actions.contains("Clean Up Again") == false)
+        #expect(cleanedElement?.label?.contains(note) == false)
+    }
+
+    @Test("Clean Up Again puts the cleaned text in the row, clears the note and copies it, and inserts nothing")
+    func cleanUpAgainSucceeds() async throws {
+        try await withMocks([.foundation: MockLanguageModelResponse(text: "Hello there, cleaned again.")]) {
+            let model = makeModel()
+            let record = uncleanedRecord()
+            await model.dictationHistory.settle()
+            model.dictationHistory.seed([record])
+            await model.dictationHistory.settle()
+
+            let done = await model.cleanUpDictationAgain(record.id)
+
+            #expect(done)
+            let after = model.dictationHistory.record(id: record.id)
+            #expect(after?.finalText == "Hello there, cleaned again.")
+            #expect(after?.rawText == "hello there")
+            #expect(after?.cleanupFailure == nil)
+            #expect(pastedText == "Hello there, cleaned again.")
+            #expect(!CapturedInsertionStore.shared.all().contains("Hello there, cleaned again."))
+        }
+    }
+
+    @Test("Clean Up Again that fails again keeps the text and updates the note with the new reason")
+    func cleanUpAgainFailsAgain() async throws {
+        let refused = MockLanguageModelResponse(failure: MockLanguageModelFailure(code: .modelError, message: "secret detail"))
+        try await withMocks([.openAI: refused]) {
+            let model = makeModel()
+            let service = AIServiceConfig(kind: .openAI, name: "Work OpenAI", endpoint: nil, model: "gpt-4o-mini")
+            model.acknowledgeRemoteAI()
+            model.setAIServices(model.aiServices + [service])
+            model.setLanguageModel(service.choice, for: .dictationCleanup)
+            let record = uncleanedRecord(.timedOut)
+            await model.dictationHistory.settle()
+            model.dictationHistory.seed([record])
+            await model.dictationHistory.settle()
+
+            let done = await model.cleanUpDictationAgain(record.id)
+
+            #expect(!done)
+            let after = model.dictationHistory.record(id: record.id)
+            #expect(after?.finalText == "Hello there")
+            #expect(after?.cleanupFailure == .serviceFailed(service: "Work OpenAI"))
+            #expect(!CapturedInsertionStore.shared.all().contains("Hello there"))
+        }
+    }
 }

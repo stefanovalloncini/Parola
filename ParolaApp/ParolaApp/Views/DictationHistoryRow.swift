@@ -8,6 +8,7 @@ struct DictationHistoryRowActions {
     var copyOriginal: () -> Void
     var insertAgain: () -> Void
     var transcribeAgain: () -> Void
+    var cleanUpAgain: () -> Void = {}
     var saveToLibrary: () -> Void
     var showInLibrary: () -> Void
     var delete: () -> Void
@@ -209,6 +210,9 @@ struct DictationHistoryRow: View {
         }
         if record.textDiffers {
             items.append(MenuActionItem(id: "copyOriginal", title: Text("Copy Original"), perform: actions.copyOriginal))
+        }
+        if record.cleanupFailure != nil, !record.rawText.isEmpty {
+            items.append(MenuActionItem(id: "cleanUpAgain", title: Text("Clean Up Again"), perform: actions.cleanUpAgain))
         }
         if hasAudio {
             items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), perform: actions.transcribeAgain))

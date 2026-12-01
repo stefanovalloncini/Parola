@@ -378,6 +378,7 @@ struct DictationHistoryPage: View {
                 copyOriginal: { model.copyDictations([record.id], original: true) },
                 insertAgain: { Task { await model.insertDictationAgain(record.id) } },
                 transcribeAgain: { Task { await model.transcribeDictationAgain(record.id) } },
+                cleanUpAgain: { Task { await model.cleanUpDictationAgain(record.id) } },
                 saveToLibrary: { Task { await model.saveDictationToLibrary(record.id) } },
                 showInLibrary: { model.showDictationInLibrary(record) },
                 delete: { model.deleteDictations(selection.contains(record.id) ? selection : [record.id]) }

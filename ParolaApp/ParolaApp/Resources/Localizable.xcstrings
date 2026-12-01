@@ -56,6 +56,17 @@
         }
       }
     },
+    "Clean Up Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulisci di nuovo"
+          }
+        }
+      }
+    },
     "This transcript is too long for Apple Intelligence.": {
       "extractionState": "manual",
       "localizations": {
