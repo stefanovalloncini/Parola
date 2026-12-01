@@ -15,6 +15,7 @@ struct MeetingCalendarEvent: Equatable, Sendable {
     var end: Date
     var isAllDay = false
     var declined = false
+    var isCancelled = false
 }
 
 /// The calendar a meeting take reads its title from: one lookup when the take starts, never in the background.
@@ -31,7 +32,7 @@ enum MeetingCalendarTitle {
     /// The one event that started up to 10 minutes before `start` or starts within 5, else the one of them that started last; nil on a tie.
     nonisolated static func title(for events: [MeetingCalendarEvent], at start: Date) -> String? {
         let candidates = events.compactMap { event -> (title: String, start: Date)? in
-            guard !event.isAllDay, !event.declined, event.end > start,
+            guard !event.isAllDay, !event.declined, !event.isCancelled, event.end > start,
                   event.start >= start.addingTimeInterval(-startedWithin), event.start <= start.addingTimeInterval(startsWithin),
                   let title = event.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
             return (title, event.start)
@@ -78,7 +79,8 @@ struct EventKitMeetingCalendar: MeetingCalendar {
                     start: event.startDate,
                     end: event.endDate,
                     isAllDay: event.isAllDay,
-                    declined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined
+                    declined: event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined,
+                    isCancelled: event.status == .canceled
                 )
             }
         }.value

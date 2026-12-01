@@ -48,19 +48,22 @@ struct CalendarMeetingTitleTests {
     private static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     private static func event(
-        _ title: String?, startsIn minutes: Double, lasting length: Double = 30, allDay: Bool = false, declined: Bool = false
+        _ title: String?, startsIn minutes: Double, lasting length: Double = 30, allDay: Bool = false, declined: Bool = false,
+        cancelled: Bool = false
     ) -> MeetingCalendarEvent {
         let begins = start.addingTimeInterval(minutes * 60)
         return MeetingCalendarEvent(
-            title: title, start: begins, end: begins.addingTimeInterval(length * 60), isAllDay: allDay, declined: declined
+            title: title, start: begins, end: begins.addingTimeInterval(length * 60), isAllDay: allDay, declined: declined,
+            isCancelled: cancelled
         )
     }
 
-    @Test("the one event under way names the meeting; all-day, declined, untitled and far-off events don't count")
+    @Test("the one event under way names the meeting; all-day, declined, cancelled, untitled and far-off events don't count")
     func oneEventNamesIt() {
         let noise = [
             Self.event("Holiday", startsIn: -60, lasting: 24 * 60, allDay: true),
             Self.event("Skipped", startsIn: -2, declined: true),
+            Self.event("Called off", startsIn: -1, cancelled: true),
             Self.event("  ", startsIn: 0),
             Self.event(nil, startsIn: 1),
             Self.event("Earlier", startsIn: -30),
