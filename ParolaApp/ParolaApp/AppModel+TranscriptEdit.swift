@@ -63,11 +63,12 @@ extension AppModel {
         let opensGroup = !undoManager.groupsByEvent && !undoManager.isUndoing && !undoManager.isRedoing
             && undoManager.groupingLevel == 0
         if opensGroup { undoManager.beginUndoGrouping() }
+        let step = numberUndoStep()
         undoManager.registerUndo(withTarget: target ?? self) { [weak self] _ in
             // Undo always fires on the thread that calls undo()/redo(), which is the main thread here.
             MainActor.assumeIsolated {
                 guard let self else { return }
-                revert(self)
+                self.revertUndoStep(step) { revert(self) }
             }
         }
         undoManager.setActionName(actionName)

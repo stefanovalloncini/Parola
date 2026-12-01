@@ -415,6 +415,67 @@ struct SpeakerVoiceNamingTests {
         #expect(Set(model.voiceNames(inEntry: entry.id).keys) == [anna.id])
         #expect(await model.withVoiceStore { await $0.state(for: entry.id).rejected } == [bruno.id])
     }
+
+    @Test("undoing an edit made before a voice name takes the name, its map key and its mark away")
+    func undoPastAVoiceName() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("name-undo-past")
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        fake.hear("Speaker 1", as: VoiceTestSupport.voice(1))
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        let entry = try await VoiceTestSupport.seed(model)
+        try await VoiceTestSupport.open(model, entry)
+        model.editSegment(id: 1, newText: "fixed")
+        model.nameSpeakersByVoice(afterDetectingIn: entry.id)
+        await model.awaitVoiceWork()
+        #expect(model.speakerAssignments == ["Anna": anna.id])
+
+        undo.undo()
+        await model.awaitVoiceWork()
+
+        #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
+        #expect(model.speakerAssignments.isEmpty)
+        #expect(model.voiceNames(inEntry: entry.id).isEmpty)
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty)
+    }
+
+    @Test("undoing Detect Speakers Again after a voice name gives back the user's own name, unmarked")
+    func undoDetectAgainKeepsTheHandName() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("name-undo-detect")
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 1", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 2", as: VoiceTestSupport.voice(9))
+        let entry = try await VoiceTestSupport.seed(
+            model, transcript: VoiceTestSupport.transcript(["Speaker 1", "Speaker 2", "Speaker 1", "Speaker 2"])
+        )
+        try await VoiceTestSupport.open(model, entry)
+        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.awaitVoiceWork()
+        let anna = try #require(model.person(named: "Anna"))
+        model.speakerRelabelerOverride = { transcript, _, _ in
+            var labelled = transcript
+            for index in labelled.segments.indices { labelled.segments[index].speaker = index < 2 ? "Speaker 1" : "Speaker 2" }
+            return labelled
+        }
+        model.detectSpeakersAgain(count: 2)
+        await model.relabelTask?.value
+        await model.awaitVoiceWork()
+        #expect(model.transcript?.segments.map(\.speaker) == ["Anna", "Anna", "Speaker 2", "Speaker 2"])
+        #expect(model.voiceNames(inEntry: entry.id)[anna.id] != nil)
+
+        undo.undo()
+        await model.awaitVoiceWork()
+
+        #expect(model.transcript?.segments.map(\.speaker) == ["Speaker 1", "Anna", "Speaker 1", "Anna"])
+        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.voiceNames(inEntry: entry.id).isEmpty)
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
+    }
 }
 
 @MainActor
