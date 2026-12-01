@@ -8,8 +8,8 @@ public enum VoiceChannel: Sendable, Hashable {
     case right
 }
 
-/// Takes one voice sample of a speaker from an entry's stored audio: that speaker's own speech joined into stretches
-/// (three of 10 s with the standard settings), decoded one range at a time under a deadline, each stretch heard
+/// Takes one voice sample of a speaker from an entry's stored audio: that speaker's own speech cut into up to three
+/// equal stretches of at most 10 s with the standard settings, decoded one range at a time under a deadline, each stretch heard
 /// through the speaker model once, the results averaged into one voice.
 /// Gives nil when the speaker has too little speech, when the audio can't be read or the model fails, or when the
 /// task is cancelled.
@@ -166,53 +166,71 @@ public struct SpeakerVoiceSampler: Sendable {
 // MARK: - Stretches
 
 extension SpeakerVoiceSampler {
-    /// The speaker's own speech, where nobody else talks, joined into at most `stretchCount` stretches of
-    /// `stretchSeconds`: longest pieces first, a piece too long for the room left carried on into the next stretch.
-    /// Each stretch lists its ranges in time order; the last may be shorter.
+    /// The speaker's own speech, where nobody else talks, cut the way the thresholds were measured: up to
+    /// `stretchCount × stretchSeconds` of it from the longest pieces, in k = min(stretchCount, ⌈total / stretchSeconds⌉)
+    /// stretches of total / k each. A piece too long for the room left carries on into the next stretch; each stretch
+    /// lists its ranges in time order.
     static func stretches(for speaker: String, in transcript: Transcript, settings: VoiceMatching) -> [[Range<Double>]] {
         let size = min(settings.stretchSeconds, longestStretch)
         guard size > 0, settings.stretchCount > 0 else { return [] }
+        var own: [Range<Double>] = []
         var others: [Range<Double>] = []
         for segment in transcript.segments {
-            if let other = segment.speaker, other != speaker, segment.end > segment.start {
+            if segment.speaker == speaker {
+                own += spokenRuns(of: segment, speaker: speaker)
+            } else if segment.end > segment.start {
                 others.append(segment.start..<segment.end)
             }
             for word in segment.words ?? [] where word.speaker != nil && word.speaker != speaker && word.end > word.start {
                 others.append(word.start..<word.end)
             }
         }
-        var pieces = transcript.segments.filter { $0.speaker == speaker }
-            .flatMap { spokenRuns(of: $0, speaker: speaker) }
+        var pieces = union(own)
             .flatMap { subtract(others, from: $0) }
             .filter { length($0) >= shortestPiece }
             .sorted { length($0) == length($1) ? $0.lowerBound < $1.lowerBound : length($0) > length($1) }
+        let total = min(pieces.reduce(0) { $0 + length($1) }, size * Double(settings.stretchCount))
+        guard total > 0 else { return [] }
+        let count = min(settings.stretchCount, Int((total / size - 1e-9).rounded(.up)))
+        let target = total / Double(count)
         var stretches: [[Range<Double>]] = []
         var current: [Range<Double>] = []
         var filled = 0.0
         var index = 0
-        while index < pieces.count, stretches.count < settings.stretchCount {
+        while index < pieces.count, stretches.count < count {
             let piece = pieces[index]
-            let room = size - filled
+            let room = target - filled
             if length(piece) > room + 1e-9 {
                 current.append(piece.lowerBound..<piece.lowerBound + room)
                 pieces[index] = piece.lowerBound + room..<piece.upperBound
-                if length(pieces[index]) < shortestPiece { index += 1 }
-                filled = size
+                filled = target
             } else {
                 current.append(piece)
                 filled += length(piece)
                 index += 1
             }
-            if filled >= size - 1e-9 {
+            if filled >= target - 1e-9 {
                 stretches.append(current.sorted { $0.lowerBound < $1.lowerBound })
                 current = []
                 filled = 0
             }
         }
-        if !current.isEmpty, stretches.count < settings.stretchCount {
+        if !current.isEmpty, stretches.count < count {
             stretches.append(current.sorted { $0.lowerBound < $1.lowerBound })
         }
         return stretches
+    }
+
+    private static func union(_ ranges: [Range<Double>]) -> [Range<Double>] {
+        var merged: [Range<Double>] = []
+        for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = merged.last, range.lowerBound <= last.upperBound {
+                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+            } else {
+                merged.append(range)
+            }
+        }
+        return merged
     }
 
     private static func spokenRuns(of segment: TranscriptSegment, speaker: String) -> [Range<Double>] {

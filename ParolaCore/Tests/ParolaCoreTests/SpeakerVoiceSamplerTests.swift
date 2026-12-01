@@ -120,10 +120,12 @@ struct SpeakerVoiceSamplerTests {
         #expect(allRight)
     }
 
-    @Test("25 s of speech in short turns is heard as stretches of 10, 10 and 5 s")
-    func shortTurnsJoinIntoStretches() async throws {
-        let recorder = Recorder()
-        let sampler = SpeakerVoiceSampler(
+    static let stretchCases: [(Int, [Double])] = [
+        (21, [7, 7, 7]), (9, [9]), (40, [10, 10, 10]), (25, [25.0 / 3, 25.0 / 3, 25.0 / 3]),
+    ]
+
+    private func countingSampler(_ recorder: Recorder) -> SpeakerVoiceSampler {
+        SpeakerVoiceSampler(
             embed: Self.fakeEmbed(recorder),
             open: { _, _ in
                 { range, _ in
@@ -132,23 +134,54 @@ struct SpeakerVoiceSamplerTests {
                 }
             }
         )
+    }
+
+    @Test("speech in one-second turns is cut into k = min(3, total / 10 s rounded up) equal stretches, 30 s at most",
+          arguments: stretchCases)
+    func stretchesFollowTheCalibration(_ turns: Int, _ expected: [Double]) async throws {
+        let recorder = Recorder()
         var segments: [TranscriptSegment] = []
-        for turn in 0..<25 {
+        for turn in 0..<turns {
             let start = Double(turn * 2)
             segments.append(TranscriptSegment(id: segments.count, start: start, end: start + 1, text: "a", speaker: "Anna"))
             segments.append(TranscriptSegment(id: segments.count, start: start + 1, end: start + 2, text: "b", speaker: "Bruno"))
         }
 
-        let sample = await sampler.sample(
+        let sample = await countingSampler(recorder).sample(
             speaker: "Anna", in: Transcript(segments: segments, language: "en", modelName: "test"),
             audioURL: URL(filePath: "/nonexistent.wav"), channel: .mixed, entryID: "e1", source: .file
         )
 
-        let lengths = recorder.windows.map(\.count)
+        let lengths = recorder.windows.map { Double($0.count) / 16_000 }
+        let close = lengths.count == expected.count && zip(lengths, expected).allSatisfy { abs($0 - $1) < 0.01 }
         let overlapsBruno = recorder.ranges.filter { Int($0.lowerBound) % 2 == 1 || $0.upperBound - $0.lowerBound > 1.0001 }
-        #expect(lengths == [160_000, 160_000, 80_000])
+        #expect(close, "\(lengths)")
         #expect(overlapsBruno.isEmpty)
-        #expect(sample?.seconds == 25)
+        #expect(abs((sample?.seconds ?? 0) - expected.reduce(0, +)) < 0.01)
+    }
+
+    @Test("a speaker's own overlapping segments count once and an unlabelled segment over them is left out")
+    func ownOverlapsCountOnce() async throws {
+        let recorder = Recorder()
+        let transcript = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 5, text: "a", speaker: "Anna"),
+                TranscriptSegment(id: 1, start: 1, end: 5, text: "a", speaker: "Anna"),
+                TranscriptSegment(id: 2, start: 3, end: 4, text: "?"),
+                TranscriptSegment(id: 3, start: 10, end: 16, text: "a", speaker: "Anna"),
+            ],
+            language: "en", modelName: "test"
+        )
+
+        let sample = await countingSampler(recorder).sample(
+            speaker: "Anna", in: transcript, audioURL: URL(filePath: "/nonexistent.wav"), channel: .mixed,
+            entryID: "e1", source: .file
+        )
+
+        let overUnlabelled = recorder.ranges.filter { $0.overlaps(3.0..<4.0) }
+        #expect(recorder.windows.count == 1)
+        #expect(overUnlabelled.isEmpty)
+        #expect(abs((sample?.seconds ?? 0) - 10) < 0.01)
     }
 
     @Test("a speaker with less than the minimum speech gives nothing and never reaches the model")
