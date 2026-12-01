@@ -33062,7 +33062,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiunge i millisecondi ai timestamp della trascrizione."
+            "value" : "Aggiungi i millisecondi ai timestamp della trascrizione."
           }
         }
       }
@@ -33144,7 +33144,7 @@
         }
       }
     },
-    "Ignore This Phrase?" : {
+    "Ignore this phrase?" : {
       "extractionState" : "manual",
       "localizations" : {
         "it" : {

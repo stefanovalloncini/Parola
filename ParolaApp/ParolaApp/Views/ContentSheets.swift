@@ -74,7 +74,7 @@ struct ContentSheetsModifier: ViewModifier {
             } message: { ask in
                 Text(verbatim: Self.retranscribeMessage(for: ask))
             }
-            .alert("Ignore This Phrase?", isPresented: Binding(get: { model.ignoredPhraseDraft != nil }, set: { _ in })) {
+            .alert("Ignore this phrase?", isPresented: Binding(get: { model.ignoredPhraseDraft != nil }, set: { _ in })) {
                 TextField("Phrase", text: Binding(
                     get: { model.ignoredPhraseDraft?.text ?? "" },
                     set: { model.ignoredPhraseDraft?.text = $0 }
