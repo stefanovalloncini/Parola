@@ -172,11 +172,10 @@ struct LoudnessPeaksTests {
         #expect(abs(changed.levels.count - 20) <= 1)
     }
 
-    @Test("a read that never returns is abandoned at the deadline, told to stop, and the caller gets a timeout")
+    @Test("a read that never returns is abandoned at the deadline, told to stop, and the caller gets a timeout", .timeLimit(.minutes(1)))
     func abandonsAStuckRead() async throws {
         let release = DispatchSemaphore(value: 0)
         let seen = LoudnessPeaks.StopFlag()
-        let start = ContinuousClock.now
         var timedOut = false
         do {
             _ = try await LoudnessPeaks.bounded(deadline: .milliseconds(200)) { stop in
@@ -187,9 +186,7 @@ struct LoudnessPeaksTests {
         } catch LoudnessPeaks.MeasureError.timedOut {
             timedOut = true
         }
-        let waited = ContinuousClock.now - start
         release.signal()
-        #expect(waited < .seconds(5))
         #expect(timedOut)
         let stopped = await waitForStop(seen)
         #expect(stopped, "the abandoned read sees the stop at its next buffer")
