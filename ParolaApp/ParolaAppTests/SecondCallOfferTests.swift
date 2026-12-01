@@ -96,6 +96,19 @@ extension TranscriberMockSuites {
             #expect(offered)
         }
 
+        @Test("a held call is not offered while Parola quits")
+        func noOfferDuringAQuit() async throws {
+            let model = try await recordingZoom("quit")
+            model.meetingDetector.simulateStart(bundleID: Self.teams, host: nil)
+            #expect(model.callHeldByTake == "Microsoft Teams")
+
+            model.quitPending = true
+            await model.discardTake()
+            await waitUntil { !model.recordingActive }
+            await settle()
+            #expect(model.meetingDetectedApp == nil)
+        }
+
         @Test("with automatic recording, the call starts recording once the take's transcription is over")
         func autoRecordStartsAfterTheTake() async throws {
             try await withMocksCleared(.transcriber) {

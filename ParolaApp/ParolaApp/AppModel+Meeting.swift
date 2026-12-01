@@ -68,7 +68,7 @@ extension AppModel {
 
     /// Once the take that held a call back is over, and its run with it, the call is offered as a fresh one is, if it is still on.
     func offerCallHeldByTake() {
-        guard let held = callHeldByTake, !takeIsRunning else { return }
+        guard let held = callHeldByTake, !takeIsRunning, !quitPending else { return }
         guard meetingDetector.call(named: held) != nil else {
             callHeldByTake = nil
             return
