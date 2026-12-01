@@ -2235,6 +2235,7 @@ final class AppModel {
     var savedTranscriptEntryID: LibraryEntry.ID?
     /// The menus read this rather than the whole library, so a library write doesn't rebuild them.
     private(set) var selectedEntryHasFavorites = false
+    private(set) var selectedEntrySourceLink: URL?
     /// The open entry's favorites, notes and speaker map, copied out of the library so a card reads them without tying itself to every library write.
     private(set) var selectedEntryFavorites: Set<Int> = []
     private(set) var selectedEntryNotes: [String: String] = [:]
@@ -2307,6 +2308,8 @@ final class AppModel {
         if selectedEntryFlags != flags { selectedEntryFlags = flags }
         let hasFavorites = !favorites.isEmpty
         if selectedEntryHasFavorites != hasFavorites { selectedEntryHasFavorites = hasFavorites }
+        let link = manifest?.sourceLink.flatMap(URL.init(string:))
+        if selectedEntrySourceLink != link { selectedEntrySourceLink = link }
     }
 
     func libraryEntry(id: LibraryEntry.ID) -> LibraryEntry? {

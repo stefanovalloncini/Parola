@@ -86,6 +86,22 @@ struct AppMenusTests {
         #expect(!model.batchQueuePaused)
     }
 
+    @Test("the Transcript menu offers Copy Source Link only for an entry made from a link")
+    func transcriptMenuCopiesTheSourceLink() {
+        let model = makeModel("transcript-source-link")
+        func entry(_ id: String, link: String?) -> LibraryEntry {
+            var manifest = ParolaDocument.Manifest(originalAudioName: "\(id).m4a", modelName: "stub", language: "en")
+            manifest.sourceLink = link
+            return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/AppMenusTests/\(id).parola"), manifest: manifest)
+        }
+        model.libraryEntries = [entry("linked", link: "https://example.com/talk"), entry("plain", link: nil)]
+
+        model.selectedEntryID = "linked"
+        #expect(titles(TranscriptCommands(model: model)).contains("Copy Source Link"))
+        model.selectedEntryID = "plain"
+        #expect(!titles(TranscriptCommands(model: model)).contains("Copy Source Link"))
+    }
+
     @Test("Check for Updates… sits under About Parola, off in a build with no update feed")
     func checkForUpdatesInTheAppMenu() throws {
         let appInfo = items(AppInfoCommands(showAbout: {}))

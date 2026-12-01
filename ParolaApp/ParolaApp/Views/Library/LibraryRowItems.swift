@@ -4,7 +4,7 @@ import ParolaCore
 
 /// One item of a library row's menu. The right-click menu, the row's … and VoiceOver's Actions all list these, in this order.
 enum LibraryRowItem: Hashable {
-    case open, openInNewWindow, reveal
+    case open, openInNewWindow, reveal, copySourceLink
     case rename, pin, labels, moveToFolder, category
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
@@ -19,7 +19,9 @@ enum LibraryRowItem: Hashable {
         if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty { organise.append(.category) }
         var send: [LibraryRowItem] = one ? [.export, .exportAudio, .share] : [.exportFormats, .share]
         if model.destinationsEnabled { send.append(.sendTo) }
-        return [one ? [.open, .openInNewWindow, .reveal] : [.reveal], organise, send, redoItems(model: model), [.delete]]
+        let linked = one && AppModel.sourceLink(of: entries[0]) != nil
+        let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
+        return [open, organise, send, redoItems(model: model), [.delete]]
             .filter { !$0.isEmpty }
     }
 
@@ -47,6 +49,7 @@ enum LibraryRowItem: Hashable {
         case .open: String(localized: "Open")
         case .openInNewWindow: String(localized: "Open in New Window")
         case .reveal: String(localized: "Reveal in Finder")
+        case .copySourceLink: String(localized: "Copy Source Link")
         case .rename: String(localized: "Rename…")
         case .pin: LibraryRowsTarget.pins(entries) ? String(localized: "Pin") : String(localized: "Unpin")
         case .labels: String(localized: "Labels")
@@ -70,6 +73,7 @@ enum LibraryRowItem: Hashable {
         case .open: "arrow.up.forward.square"
         case .openInNewWindow: "macwindow.badge.plus"
         case .reveal: "finder"
+        case .copySourceLink: "link"
         case .rename: "pencil"
         case .pin: LibraryRowsTarget.pins(entries) ? "pin" : "pin.slash"
         case .labels: "tag"
@@ -110,6 +114,7 @@ struct LibraryRowActions {
         case .open: if let id = ids.first { model.openEntryFromLibrary(id, inNewWindow: false) }
         case .openInNewWindow: if let id = ids.first { model.openEntryWindow(id) }
         case .reveal: NSWorkspace.shared.activateFileViewerSelecting(entries.map(\.bundleURL))
+        case .copySourceLink: if let id = ids.first { model.copySourceLink(of: id) }
         case .rename: if let entry = entries.first { rename(entry) }
         case .pin: model.setPinned(LibraryRowsTarget.pins(entries), for: ids)
         case .export: if let id = ids.first { model.exportEntryFromLibrary(id) }

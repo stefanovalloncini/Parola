@@ -33929,6 +33929,17 @@
           }
         }
       }
+    },
+    "Copy Source Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia link della fonte"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

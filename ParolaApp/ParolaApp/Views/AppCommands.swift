@@ -619,6 +619,13 @@ struct TranscriptCommands: View {
             .disabled(!model.mainTranscriptCommandsEnabled)
         Button("Copy Favorites") { model.copyTranscriptToPasteboard(withTimestamps: true, favoritesOnly: true, pasteboard: .general) }
             .disabled(!model.selectedEntryHasFavorites || model.keyWindowIsViewer)
+        if model.selectedEntrySourceLink != nil {
+            Button("Copy Source Link") {
+                if let id = model.selectedEntryID { model.copySourceLink(of: id) }
+            }
+            .disabled(model.keyWindowIsViewer)
+            .axLeaf("Menu.Transcript.CopySourceLink")
+        }
         Divider()
         Button("Export…") { model.openExportSheet() }
             .keyboardShortcut("e", modifiers: [.command, .shift])

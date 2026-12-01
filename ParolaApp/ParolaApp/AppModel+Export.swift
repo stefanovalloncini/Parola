@@ -336,6 +336,18 @@ extension AppModel {
         pasteboard.setString(text, forType: .string)
     }
 
+    /// The web address a link transcription came from; nil for an entry made from a file or a recording.
+    nonisolated static func sourceLink(of entry: LibraryEntry) -> URL? {
+        entry.sourceLink.flatMap(URL.init(string:))
+    }
+
+    func copySourceLink(of entryID: LibraryEntry.ID, to pasteboard: NSPasteboard = .general) {
+        guard let link = libraryEntry(id: entryID).flatMap(Self.sourceLink) else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(link.absoluteString, forType: .string)
+        pasteboard.setString(link.absoluteString, forType: .URL)
+    }
+
     func copyTranscript(to pasteboard: NSPasteboard = .general) async {
         guard let transcript else { return }
         await copyTranscriptAsPlainText(transcript, to: pasteboard)

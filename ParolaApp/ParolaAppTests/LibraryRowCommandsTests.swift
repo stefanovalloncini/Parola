@@ -14,20 +14,22 @@ struct LibraryRowCommandsTests {
         AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(label))
     }
 
-    private func add(_ text: String, to model: AppModel) async throws -> LibraryEntry {
+    private func add(_ text: String, to model: AppModel, from link: URL? = nil) async throws -> LibraryEntry {
         try await model.library.add(
             transcript: Transcript(
                 segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: text)],
                 language: "en",
-                modelName: "stub"
+                modelName: "stub",
+                sourceURL: link
             ),
             audioSource: nil
         )
     }
 
-    private func entry(_ id: String, pinned: Bool = false) -> LibraryEntry {
+    private func entry(_ id: String, pinned: Bool = false, link: String? = nil) -> LibraryEntry {
         var manifest = ParolaDocument.Manifest(originalAudioName: "\(id).m4a", modelName: "stub", language: "en")
         manifest.pinned = pinned
+        manifest.sourceLink = link
         return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/LibraryRowCommandsTests/\(id).parola"), manifest: manifest)
     }
 
@@ -157,7 +159,7 @@ struct LibraryRowCommandsTests {
     @Test("VoiceOver's actions on a row are its menu's items, in the same order and words", .timeLimit(.minutes(1)))
     func rowActionsMatchTheMenu() async throws {
         let model = makeModel("rowcommands-parity")
-        let entry = try await add("parity", to: model)
+        let entry = try await add("parity", to: model, from: URL(string: "https://example.com/talks/parity"))
         await model.refreshLibraryAndWait()
         let shown = try #require(model.libraryEntry(id: entry.id))
 
@@ -175,7 +177,32 @@ struct LibraryRowCommandsTests {
         let row = try #require(HostedAccessibility.elements(in: hosted.host).first { $0.identifier == "parity.row" })
 
         #expect(menuTitles.count >= 10, "the menu built \(menuTitles)")
+        #expect(menuTitles.prefix(4) == ["Open", "Open in New Window", "Reveal in Finder", "Copy Source Link"], "\(menuTitles)")
         #expect(row.actions == menuTitles)
+    }
+
+    @Test("an entry made from a link offers Copy Source Link beside Reveal in Finder, and it copies the address")
+    func copySourceLinkSitsWithReveal() {
+        let model = AppModel(
+            skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("rowcommands-source-link"),
+            features: [.batch, .ai, .meetings]
+        )
+        let linked = entry("a", link: "https://www.example.com/talks/42")
+        #expect(LibraryRowItem.groups(for: [linked], model: model).first == [.open, .openInNewWindow, .reveal, .copySourceLink])
+        #expect(LibraryRowItem.groups(for: [entry("b")], model: model).first == [.open, .openInNewWindow, .reveal])
+        #expect(LibraryRowItem.groups(for: [linked, entry("c", link: "https://example.com/c")], model: model).first == [.reveal])
+        #expect(LibraryRowItem.copySourceLink.title(for: [linked]) == "Copy Source Link")
+
+        model.libraryEntries = [linked, entry("b")]
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        model.copySourceLink(of: "a", to: board)
+        #expect(board.string(forType: .string) == "https://www.example.com/talks/42")
+        #expect(board.string(forType: .URL) == "https://www.example.com/talks/42")
+
+        board.clearContents()
+        model.copySourceLink(of: "b", to: board)
+        #expect(board.string(forType: .string) == nil)
     }
 
     @Test("the row menu's submenus keep their words, and a source guard finds no LocalizedStringKey title in its menu types", .timeLimit(.minutes(1)))
