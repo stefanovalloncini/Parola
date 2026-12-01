@@ -63,8 +63,9 @@ extension IncrementalSpeakerLabeler {
         }
     }
 
-    /// Downloads the FluidAudio diarizer models into the model store. Idempotent.
+    /// Downloads the FluidAudio diarizer models into the model store, after the download policy and room checks. Idempotent.
     public static func downloadModels(store: ModelStore = .shared) async throws {
+        try store.checkSpeakerLabelerDownload()
         _ = try await DiarizerModels.download(to: modelsDirectory(store: store))
     }
 

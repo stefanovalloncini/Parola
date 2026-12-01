@@ -58,6 +58,16 @@ public struct SpeakerVoiceSampler: Sendable {
         self.ffmpegPath = ffmpegPath
     }
 
+    /// Whether the speaker model is on disk. Never downloads.
+    public static func modelInstalled(store: ModelStore = .shared) -> Bool {
+        IncrementalSpeakerLabeler.modelsInstalled(store: store)
+    }
+
+    /// Fetches the speaker model when it isn't on disk, refused by the download policy or a disk without room.
+    public static func downloadModel(store: ModelStore = .shared) async throws {
+        try await IncrementalSpeakerLabeler.downloadModels(store: store)
+    }
+
     /// Keeps the speaker model loaded until `endBatch`, for a run over many entries.
     public func beginBatch() async { await begin() }
 
