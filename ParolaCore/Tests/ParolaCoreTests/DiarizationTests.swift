@@ -145,4 +145,20 @@ struct DiarizationTests {
             #expect(segWords.map(\.id) == expected)
         }
     }
+
+    @Test("a labelled transcript names the speaker model, and a relabel carries the name over")
+    func labellingRecordsTheSpeakerModel() throws {
+        let seg = TranscriptSegment(id: 0, start: 0, end: 5, text: "hi there")
+        let transcript = Transcript(segments: [seg], language: "en", modelName: "tiny")
+        #expect(transcript.speakerModelName == nil)
+
+        let merged = DiarizationService.merge(transcript: transcript, diarization: diarization([speakerSegment(0, 0, 5)]))
+        #expect(merged.speakerModelName == ModelStore.speakerKitModelName)
+        #expect(transcript.takingSpeakers(from: merged).speakerModelName == ModelStore.speakerKitModelName)
+
+        let decoded = try JSONDecoder().decode(Transcript.self, from: JSONEncoder().encode(merged))
+        #expect(decoded.speakerModelName == ModelStore.speakerKitModelName)
+        let older = try JSONDecoder().decode(Transcript.self, from: JSONEncoder().encode(transcript))
+        #expect(older.speakerModelName == nil)
+    }
 }

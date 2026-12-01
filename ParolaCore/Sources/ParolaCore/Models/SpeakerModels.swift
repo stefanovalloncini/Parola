@@ -5,6 +5,9 @@ extension ModelStore {
     /// SpeakerKit's Hub download base is the models folder, so its repo lands where every other model does.
     public static let speakerKitRepo = "argmaxinc/speakerkit-coreml"
 
+    /// What a transcript records as its speaker model once SpeakerKit labels it: the version of the segmenter and embedder it runs.
+    public static let speakerKitModelName = "pyannote-v3"
+
     /// What SpeakerKit's segmenter, embedder and clusterer take on disk.
     static let speakerKitBytes: Int64 = 12_000_000
 

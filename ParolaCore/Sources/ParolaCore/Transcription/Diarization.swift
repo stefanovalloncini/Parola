@@ -163,6 +163,7 @@ actor DiarizationService {
             rebuilt.append(contentsOf: assigned)
         }
         out.segments = rebuilt
+        out.speakerModelName = ModelStore.speakerKitModelName
         return out
     }
 

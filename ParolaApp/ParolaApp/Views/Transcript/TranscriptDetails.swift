@@ -104,6 +104,9 @@ struct TranscriptDetails: View {
             if let modelName = model.transcript?.modelName {
                 modelRow(current: modelName, variants: variants)
             }
+            if speakerCount > 0, let speakerModel = model.transcript?.speakerModelName {
+                InfoRow(icon: "person.wave.2", label: "Speaker model", value: AppModel.speakerModelLabel(speakerModel))
+            }
             InfoRow(icon: "character", label: "Characters", value: AppFormat.integer(facts.text.charCount), numeric: true)
             InfoRow(icon: "text.word.spacing", label: "Words", value: AppFormat.integer(facts.text.wordCount), numeric: true)
             InfoRow(icon: "text.alignleft", label: "Sentences", value: AppFormat.integer(facts.text.sentenceCount), numeric: true)

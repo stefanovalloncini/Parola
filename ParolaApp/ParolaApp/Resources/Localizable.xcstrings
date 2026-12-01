@@ -1970,6 +1970,17 @@
         }
       }
     },
+    "Speaker model": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modello degli speaker"
+          }
+        }
+      }
+    },
     "Speaking time": {
       "extractionState": "manual",
       "localizations": {

@@ -1080,6 +1080,10 @@ final class AppModel {
         ModelCatalog.variant(id: id)?.displayName ?? id
     }
 
+    nonisolated static func speakerModelLabel(_ id: String) -> String {
+        id == ModelStore.speakerKitModelName ? "Pyannote 3" : id
+    }
+
     // False only for Parakeet, which emits nothing until the end — so its empty window isn't "preparing".
     nonisolated static func engineStreamsPartials(_ id: String) -> Bool {
         ModelCatalog.variant(id: id)?.engineID != .parakeet

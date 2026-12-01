@@ -93,6 +93,10 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// Why a run that asked for speakers came back without them; nil when it labelled them or never asked.
     public var speakersSkipped: SpeakersSkipped?
 
+    /// The model that labelled the speakers, as ``ModelStore/speakerKitModelName`` names it; nil when none did or the
+    /// transcript was saved before it was recorded.
+    public var speakerModelName: String?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -107,7 +111,8 @@ public struct Transcript: Codable, Hashable, Sendable {
         languageDetection: LanguageDetection? = nil,
         translation: TranscriptTranslation? = nil,
         actionItems: [ActionItem]? = nil,
-        speakersSkipped: SpeakersSkipped? = nil
+        speakersSkipped: SpeakersSkipped? = nil,
+        speakerModelName: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.segments = segments
@@ -123,6 +128,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         self.translation = translation
         self.actionItems = actionItems
         self.speakersSkipped = speakersSkipped
+        self.speakerModelName = speakerModelName
     }
 
     public init(from decoder: any Decoder) throws {
@@ -142,6 +148,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         actionItems = try c.decodeIfPresent([ActionItem].self, forKey: .actionItems)
         // A reason a later release adds reads as none, rather than failing the whole transcript.
         speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)
+        speakerModelName = try c.decodeIfPresent(String.self, forKey: .speakerModelName)
     }
 
     public var text: String {
