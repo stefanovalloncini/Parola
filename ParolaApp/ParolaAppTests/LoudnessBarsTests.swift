@@ -113,7 +113,7 @@ struct LoudnessBarsTests {
         #expect(afterChange == 2, "a changed file gets a new try")
     }
 
-    @Test("the entry's bars arrive once and a playhead move redraws neither layer")
+    @Test("the entry's bars arrive once, and ticks that move the playhead redraw neither layer")
     func barsStayPutOnTicks() async throws {
         let (folder, media) = try Self.entryMedia("ticks")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -121,7 +121,7 @@ struct LoudnessBarsTests {
         let playback = TranscriptPlayback()
         playback.install(url: media)
         defer { playback.tearDown() }
-        playback.durationSeconds = 5
+        playback.durationSeconds = 60
         BodyProbe.reset(for: model)
         let hosted = HostedWindow(
             VStack(spacing: 0) { MediaBar(playback: playback); Spacer() }.environment(model),
@@ -131,19 +131,23 @@ struct LoudnessBarsTests {
         let arrived = await waitUntil { BodyProbe.counts(for: model)["LoudnessBars", default: 0] >= 1 }
         #expect(arrived)
         #expect(FileManager.default.fileExists(atPath: media.deletingLastPathComponent().appendingPathComponent(LoudnessSidecar.fileName).path))
-        for _ in 0..<4 { ToolbarSweepTests.pump(0.05) }
 
         playback.isPlaying = true
-        playback.currentTime = 0.2
+        playback.currentTime = 1
         for _ in 0..<4 { ToolbarSweepTests.pump(0.05) }
         BodyProbe.reset(for: model)
-        for step in 2...11 {
-            playback.currentTime = Double(step) * 0.2
+        for step in 1...10 {
+            playback.currentTime = 1 + Double(step) * 0.2
             ToolbarSweepTests.pump(0.05)
         }
         playback.isPlaying = false
         let counts = BodyProbe.counts(for: model)
+        #expect(counts["ScrubberTrack", default: 0] >= 10, "every tick reached the scrubber: \(counts)")
         #expect(counts["LoudnessBars", default: 0] == 0, "\(counts)")
+
+        playback.durationSeconds = 61
+        for _ in 0..<4 { ToolbarSweepTests.pump(0.05) }
+        #expect(BodyProbe.counts(for: model)["LoudnessBars", default: 0] >= 1, "the bars are still there and redraw for a new length")
     }
 
     @Test("the bar layers compare equal across playhead moves")

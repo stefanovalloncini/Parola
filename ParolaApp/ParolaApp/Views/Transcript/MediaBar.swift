@@ -457,6 +457,7 @@ struct ScrubberTrack: View {
     let onScrub: (Double) -> Void
     let onCommit: (Double) -> Void
 
+    @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging: Bool = false
@@ -495,6 +496,7 @@ struct ScrubberTrack: View {
     }
 
     var body: some View {
+        let _ = BodyProbe.hit("ScrubberTrack", model)
         GeometryReader { geo in
             let width = geo.size.width
             let inset = style.travelInset
