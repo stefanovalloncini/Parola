@@ -71,13 +71,48 @@ struct SpeakerVoiceStoreTests {
         #expect(await reloaded.state(for: "e2") == EntryVoiceState())
     }
 
-    @Test("forget all empties the store")
+    @Test("forget all empties the store and leaves each person's recognition as it was")
     func forgetAll() async throws {
         let dir = try makeDirectory()
+        let anna = UUID()
         let store = SpeakerVoiceStore(directory: dir)
         await store.add(sample(1), for: UUID())
+        await store.setRecognition(false, for: anna)
         await store.forgetAll()
-        #expect(await SpeakerVoiceStore(directory: dir).voices.isEmpty)
+        let reloaded = SpeakerVoiceStore(directory: dir)
+        #expect(await reloaded.voices.isEmpty)
+        #expect(await reloaded.recognizes(anna) == false)
+    }
+
+    @Test("turning a person's recognition off deletes their voice and keeps it from coming back until turned on")
+    func recognitionOffSticks() async throws {
+        let dir = try makeDirectory()
+        let anna = UUID()
+        let bruno = UUID()
+        let store = SpeakerVoiceStore(directory: dir)
+        await store.add(sample(1), for: anna)
+        await store.add(sample(2, speaker: "Bruno"), for: bruno)
+        await store.setRecognition(false, for: anna)
+
+        let reloaded = SpeakerVoiceStore(directory: dir)
+        let addedWhileOff = await reloaded.add(sample(3, entry: "e2"), for: anna)
+        #expect(addedWhileOff == false)
+        #expect(await reloaded.hasVoice(anna) == false)
+        #expect(await reloaded.recognizes(anna) == false)
+        #expect(await reloaded.hasVoice(bruno))
+
+        await reloaded.setRecognition(true, for: anna)
+        #expect(await reloaded.add(sample(3, entry: "e2"), for: anna))
+        #expect(await reloaded.recognizes(anna))
+    }
+
+    @Test("removing a person clears their recognition switch")
+    func removePersonClearsSwitch() async throws {
+        let anna = UUID()
+        let store = SpeakerVoiceStore(directory: try makeDirectory())
+        await store.setRecognition(false, for: anna)
+        await store.removePerson(anna)
+        #expect(await store.recognizes(anna))
     }
 
     @Test("a person keeps three samples of each kind and the oldest of a kind goes first")

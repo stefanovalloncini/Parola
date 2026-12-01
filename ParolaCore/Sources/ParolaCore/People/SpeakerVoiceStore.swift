@@ -24,6 +24,7 @@ public actor SpeakerVoiceStore {
 
         var version = VoicesFile.currentVersion
         var people: [String: [VoiceSample]]
+        var notRecognized: [String] = []
     }
 
     struct StateFile: Codable {
@@ -35,6 +36,7 @@ public actor SpeakerVoiceStore {
 
     private struct StoredVoices: Decodable {
         var people: [String: [Lossy<VoiceSample>]]
+        var notRecognized: [String]?
     }
 
     private struct StoredState: Decodable {
@@ -57,6 +59,7 @@ public actor SpeakerVoiceStore {
     private let voicesURL: URL
     private let stateURL: URL
     public private(set) var voices: [UUID: [VoiceSample]]
+    private var notRecognized: Set<UUID>
     private var entries: [String: EntryVoiceState]
 
     public init(directory: URL = SpeakerVoiceStore.defaultDirectory, settings: VoiceMatching = .standard) {
@@ -65,6 +68,7 @@ public actor SpeakerVoiceStore {
         stateURL = directory.appending(path: Self.stateFileName)
         let storedVoices = Self.load(StoredVoices.self, at: voicesURL, version: VoicesFile.currentVersion)
         voices = storedVoices.file.map(Self.usableVoices) ?? [:]
+        notRecognized = Set((storedVoices.file?.notRecognized ?? []).compactMap(UUID.init(uuidString:)))
         voicesFileProblem = storedVoices.problem
         let storedState = Self.load(StoredState.self, at: stateURL, version: StateFile.currentVersion)
         entries = storedState.file.map { $0.entries.compactMapValues(\.value) } ?? [:]
@@ -75,10 +79,11 @@ public actor SpeakerVoiceStore {
 
     /// Adds a sample to a person's voice. A sample from the same entry takes the old one's place, and past
     /// `samplesPerKind` of its kind the oldest of that kind goes. Refuses a sample of the wrong length or model, with a
-    /// number that isn't finite or with no sound, and any write to a voices file from a newer version.
+    /// number that isn't finite or with no sound, a sample for a person whose recognition is off, and any write to a
+    /// voices file from a newer version.
     @discardableResult
     public func add(_ sample: VoiceSample, for person: UUID) -> Bool {
-        guard voicesWritable else { return false }
+        guard voicesWritable, !notRecognized.contains(person) else { return false }
         guard Self.isUsable(sample) else {
             ParolaLog.notice(.models, "voice sample refused", [.count: .int(sample.embedding.count)])
             return false
@@ -111,7 +116,25 @@ public actor SpeakerVoiceStore {
         !(voices[person] ?? []).isEmpty
     }
 
-    /// Deletes every sample of every person.
+    /// Forget This Voice and its undo: off deletes the person's samples and keeps them from being learned again until
+    /// it is turned back on.
+    public func setRecognition(_ isOn: Bool, for person: UUID) {
+        guard voicesWritable else { return }
+        if isOn {
+            guard notRecognized.remove(person) != nil else { return }
+        } else {
+            let hadSamples = voices.removeValue(forKey: person) != nil
+            guard notRecognized.insert(person).inserted || hadSamples else { return }
+        }
+        saveVoices()
+    }
+
+    /// Whether a person's voice may be learned and matched.
+    public func recognizes(_ person: UUID) -> Bool {
+        !notRecognized.contains(person)
+    }
+
+    /// Deletes every sample of every person; whose recognition is off stays as it is.
     public func forgetAll() {
         guard !voices.isEmpty else { return }
         voices = [:]
@@ -121,7 +144,8 @@ public actor SpeakerVoiceStore {
     /// Drops a person entirely, for a person deleted from the directory: their samples, the entries' marks naming
     /// them and the rejections of them.
     public func removePerson(_ person: UUID) {
-        if voices.removeValue(forKey: person) != nil { saveVoices() }
+        let hadSamples = voices.removeValue(forKey: person) != nil
+        if notRecognized.remove(person) != nil || hadSamples { saveVoices() }
         rewriteEntries { state in
             state.named[person] = nil
             state.rejected.remove(person)
@@ -130,15 +154,17 @@ public actor SpeakerVoiceStore {
 
     /// Folds `source` into `target`: samples (one per entry, the newest `samplesPerKind` of each kind), marks and
     /// rejections. An entry that ends up naming `target` twice keeps the closer mark, and a mark for a person the
-    /// entry rejected goes.
+    /// entry rejected goes. When `target`'s recognition is off the moved samples are dropped.
     public func merge(_ source: UUID, into target: UUID) {
         guard source != target else { return }
-        if let moved = voices.removeValue(forKey: source) {
+        let wasOff = notRecognized.remove(source) != nil
+        let moved = voices.removeValue(forKey: source)
+        if let moved, !notRecognized.contains(target) {
             let movedEntries = Set(moved.map(\.entryID))
             let kept = voices[target, default: []].filter { !movedEntries.contains($0.entryID) }
             voices[target] = capped(kept + moved)
-            saveVoices()
         }
+        if wasOff || moved != nil { saveVoices() }
         rewriteEntries { state in
             if state.rejected.remove(source) != nil { state.rejected.insert(target) }
             if let mark = state.named.removeValue(forKey: source),
@@ -303,7 +329,8 @@ public actor SpeakerVoiceStore {
     private func saveVoices() {
         guard voicesWritable else { return }
         let people = Dictionary(uniqueKeysWithValues: voices.map { ($0.key.uuidString, $0.value) })
-        Self.write(VoicesFile(people: people), to: voicesURL)
+        let off = notRecognized.map(\.uuidString).sorted()
+        Self.write(VoicesFile(people: people, notRecognized: off), to: voicesURL)
     }
 
     private func saveState() {
