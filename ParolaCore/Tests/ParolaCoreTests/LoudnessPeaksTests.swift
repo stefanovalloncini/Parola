@@ -87,23 +87,25 @@ struct LoudnessPeaksTests {
         await #expect(throws: (any Error).self) { try await LoudnessPeaks.measure(junk) }
     }
 
-    @Test("each bar is the mean of its slice: half silence draws half as tall, all silence a dot, one value itself")
+    @Test("each bar is the mean of its slice, a third of its tallest value at least: half silence draws half as tall, all silence a dot")
     func barsTakeTheMean() {
         let talk = [Double](repeating: 0.8, count: 10)
         let half = [Double](repeating: 0.8, count: 5) + [Double](repeating: 0, count: 5)
-        let bars = LoudnessPeaks.sliceMeans(talk + half + [Double](repeating: 0, count: 10), duration: 3, count: 3)
+        let bars = LoudnessPeaks.sliceHeights(talk + half + [Double](repeating: 0, count: 10), duration: 3, count: 3)
         #expect(abs(bars[0] - 0.8) < 1e-9)
         #expect(abs(bars[1] - 0.4) < 1e-9)
         #expect(bars[2] == 0)
+        let remark = LoudnessPeaks.sliceHeights([0.9] + [Double](repeating: 0, count: 99), duration: 10, count: 1)
+        #expect(abs(remark[0] - 0.3) < 1e-9, "a short remark in a long silence stays a third as tall as it is loud")
         let values = [0.1, 0.9, 0.3, 0.4, 0, 0, 0.7, 0.2, 0.2, 0.8]
-        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 10) == values)
-        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 20).enumerated().allSatisfy { $0.element == values[$0.offset / 2] })
-        #expect(LoudnessPeaks.sliceMeans(values, duration: 2, count: 4).suffix(2) == [0, 0], "time past the values is silence")
-        #expect(LoudnessPeaks.sliceMeans([], duration: 1, count: 3) == [0, 0, 0])
-        #expect(LoudnessPeaks.sliceMeans(values, duration: 1, count: 0).isEmpty)
-        #expect(LoudnessPeaks.sliceMeans(values, duration: 0, count: 3) == [0, 0, 0])
-        #expect(LoudnessPeaks.sliceMeans(values, duration: .infinity, count: 3) == [0, 0, 0])
-        let absurd = LoudnessPeaks.sliceMeans(values, duration: 1e300, count: 3)
+        #expect(LoudnessPeaks.sliceHeights(values, duration: 1, count: 10) == values)
+        #expect(LoudnessPeaks.sliceHeights(values, duration: 1, count: 20).enumerated().allSatisfy { $0.element == values[$0.offset / 2] })
+        #expect(LoudnessPeaks.sliceHeights(values, duration: 2, count: 4).suffix(2) == [0, 0], "time past the values is silence")
+        #expect(LoudnessPeaks.sliceHeights([], duration: 1, count: 3) == [0, 0, 0])
+        #expect(LoudnessPeaks.sliceHeights(values, duration: 1, count: 0).isEmpty)
+        #expect(LoudnessPeaks.sliceHeights(values, duration: 0, count: 3) == [0, 0, 0])
+        #expect(LoudnessPeaks.sliceHeights(values, duration: .infinity, count: 3) == [0, 0, 0])
+        let absurd = LoudnessPeaks.sliceHeights(values, duration: 1e300, count: 3)
         #expect(abs(absurd[0] - 0.36) < 1e-9 && absurd[1] == 0 && absurd[2] == 0, "an absurd length does not trap")
     }
 

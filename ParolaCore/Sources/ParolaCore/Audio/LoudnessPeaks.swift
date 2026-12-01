@@ -126,9 +126,9 @@ public struct LoudnessPeaks: Sendable, Equatable {
 
     private static let measuringRate = 16_000.0
 
-    /// The mean of `values` over each of `count` equal slices of `duration` seconds, a value per 100 ms; a slice with
-    /// no values in it is 0.
-    public static func sliceMeans(_ values: [Double], duration: Double, count: Int) -> [Double] {
+    /// A height for each of `count` equal slices of `duration` seconds, a value per 100 ms: the slice's mean, but never
+    /// under a third of its tallest value, so a short remark in a long silence still shows. An empty slice is 0.
+    public static func sliceHeights(_ values: [Double], duration: Double, count: Int) -> [Double] {
         guard count > 0 else { return [] }
         guard duration.isFinite, duration > 0, !values.isEmpty else { return Array(repeating: 0, count: count) }
         let perBar = duration / Double(count) / secondsPerLevel
@@ -139,17 +139,18 @@ public struct LoudnessPeaks: Sendable, Equatable {
                 let end = Int(min((Double(bar + 1) * perBar - 1e-9).rounded(.up), limit))
                 let upper = min(max(end, first + 1), all.count)
                 guard upper > first else { return 0 }
-                return all[first..<upper].reduce(0, +) / Double(upper - first)
+                let slice = all[first..<upper]
+                return max(slice.reduce(0, +) / Double(upper - first), (slice.max() ?? 0) / 3)
             }
         }
     }
 
-    /// Each bar's height from 0 (silence, a dot) to 1: the mean of the slice's heights on a decibel scale set by
-    /// this file's own loud level, so a bar shows how much of its slice is talk and how loud.
+    /// Each bar's height from 0 (silence, a dot) to 1, from the slice's heights on a decibel scale set by this
+    /// file's own loud level, so a bar shows how much of its slice is talk and how loud.
     public func barHeights(count: Int, duration: Double) -> [Double] {
         let scale = LoudnessScale(levels: levels)
         let table = (0...255).map { scale.height(UInt8($0)) }
-        return Self.sliceMeans(levels.map { table[Int($0)] }, duration: duration, count: count)
+        return Self.sliceHeights(levels.map { table[Int($0)] }, duration: duration, count: count)
     }
 }
 
