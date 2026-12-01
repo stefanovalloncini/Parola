@@ -17,7 +17,7 @@ struct DictationView: View {
 
     var body: some View {
         DictationHUDFace(
-            style: model.dictationIndicatorStyle,
+            style: model.dictationIndicatorStyle.drawn,
             phase: phase,
             words: controller.recentDictation,
             modeName: controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
@@ -96,8 +96,8 @@ struct DictationView: View {
 
     /// The edge each style grows from, so the face scales in from it.
     private var growthEdge: UnitPoint {
-        switch model.dictationIndicatorStyle {
-        case .nearField, .notch: .top
+        switch model.dictationIndicatorStyle.drawn {
+        case .nearField, .notch, .hidden: .top
         case .overlay: .bottom
         case .minimal: .bottomTrailing
         }

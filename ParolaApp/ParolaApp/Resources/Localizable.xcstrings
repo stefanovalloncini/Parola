@@ -33495,6 +33495,28 @@
           }
         }
       }
+    },
+    "Hidden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascosto"
+          }
+        }
+      }
+    },
+    "Nothing shows while you dictate. Errors still appear." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mentre detti non compare nulla. Gli errori compaiono comunque."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -25,22 +25,28 @@ struct DictationHUDPreview: View {
         .frame(width: width, height: height)
     }
 
+    private var field: some View {
+        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+            .strokeBorder(DS.Palette.divider, lineWidth: 1)
+            .frame(width: 200, height: 24)
+            .overlay(alignment: .leading) {
+                Text("Type here…")
+                    .font(DS.Font.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, DS.Spacing.small)
+            }
+    }
+
     @ViewBuilder
     private var backdrop: some View {
         switch style {
         case .nearField:
             VStack(alignment: .leading, spacing: DS.Spacing.snug) {
-                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                    .strokeBorder(DS.Palette.divider, lineWidth: 1)
-                    .frame(width: 200, height: 24)
-                    .overlay(alignment: .leading) {
-                        Text("Type here…")
-                            .font(DS.Font.caption)
-                            .foregroundStyle(.tertiary)
-                            .padding(.leading, DS.Spacing.small)
-                    }
+                field
                 face(width: 192, height: DS.Floating.capsuleHeight)
             }
+        case .hidden:
+            field
         case .overlay:
             VStack(spacing: 0) {
                 Spacer(minLength: 0)

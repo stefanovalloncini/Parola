@@ -67,7 +67,7 @@ struct DictationHUDFace: View {
         switch style {
         case .overlay: .overlay
         case .minimal: isOutcome || phase == .nothingHeard ? .nearField : .dot
-        case .nearField, .notch: .nearField
+        case .nearField, .notch, .hidden: .nearField
         }
     }
 

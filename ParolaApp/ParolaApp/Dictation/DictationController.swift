@@ -63,6 +63,10 @@ final class DictationController {
     var indicatorStyle: DictationIndicatorStyle = .nearField {
         didSet {
             guard oldValue != indicatorStyle, let panel = hud else { return }
+            guard indicatorStyle != .hidden || showsWhileHidden else {
+                concealHUD()
+                return
+            }
             anchorEpoch += 1
             Task { [weak self] in
                 guard let self else { return }
@@ -787,7 +791,21 @@ final class DictationController {
     var hudWindow: NSWindow? { hud }
     #endif
 
+    /// What Hidden still shows: a failure, a take that heard nothing or went in without its clean-up, a refused press, a model download.
+    private var showsWhileHidden: Bool {
+        if modelDownloadProgress != nil { return true }
+        if case .failed = state { return true }
+        switch beat {
+        case .refused?, .nothingHeard?, .insertedUncleaned?: return true
+        case .inserted?, nil: return false
+        }
+    }
+
     private func showHUD() {
+        guard indicatorStyle != .hidden || showsWhileHidden else {
+            concealHUD()
+            return
+        }
         hudIsUp = true
         guard let model = appModel else { return }
         if hud == nil {
@@ -807,7 +825,7 @@ final class DictationController {
             hud = panel
         }
         guard let panel = hud else { return }
-        let awaitsFirstAnchor = indicatorStyle == .nearField && currentAnchor == nil && !panel.isVisible
+        let awaitsFirstAnchor = indicatorStyle.drawn == .nearField && currentAnchor == nil && !panel.isVisible
         placeHUD(animate: panel.isVisible)
         if !awaitsFirstAnchor { panel.show() }
         startRepositionLoop()
@@ -830,7 +848,7 @@ final class DictationController {
 
     @discardableResult
     func refreshAnchor() async -> Bool {
-        guard indicatorStyle == .nearField else { return setAnchor(nil) }
+        guard indicatorStyle.drawn == .nearField else { return setAnchor(nil) }
         if let running = anchorProbeTask {
             anchorReprobe = true
             return await running.value
@@ -847,7 +865,7 @@ final class DictationController {
                 let anchor = await withCheckedContinuation { continuation in
                     queue.async { continuation.resume(returning: provider.currentAnchor(on: geometry)) }
                 }
-                if epoch == self.anchorEpoch, self.indicatorStyle == .nearField {
+                if epoch == self.anchorEpoch, self.indicatorStyle.drawn == .nearField {
                     changed = self.setAnchor(anchor) || changed
                 }
             } while self?.anchorReprobe == true
@@ -866,7 +884,7 @@ final class DictationController {
 
     private func startRepositionLoop() {
         repositionTask?.cancel()
-        guard indicatorStyle == .nearField else {
+        guard indicatorStyle.drawn == .nearField else {
             repositionTask = nil
             return
         }
@@ -895,7 +913,7 @@ final class DictationController {
         let screen = NSScreen.main
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
-            style: indicatorStyle,
+            style: indicatorStyle.drawn,
             hasPartial: !partialText.isEmpty,
             failedMessageVisible: failedMessageVisible,
             listeningCompact: listeningCompact,
@@ -916,6 +934,16 @@ final class DictationController {
 
     private func revealHUD() {
         hud?.show()
+    }
+
+    /// Takes the panel down and leaves the take's state alone, so a beat still ends on its own time.
+    private func concealHUD() {
+        hudIsUp = false
+        hudRevealTask?.cancel()
+        hudRevealTask = nil
+        repositionTask?.cancel()
+        repositionTask = nil
+        hud?.hide()
     }
 
     private func hideHUD() {

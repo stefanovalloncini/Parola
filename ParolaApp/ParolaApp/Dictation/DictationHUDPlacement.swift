@@ -42,7 +42,7 @@ enum DictationHUDPlacement {
         let visible = context.screenVisibleFrame
         let origin: NSPoint
         switch context.style {
-        case .nearField:
+        case .nearField, .hidden:
             guard let anchor = context.anchor else {
                 origin = overlayOrigin(for: size, in: visible)
                 break
@@ -77,20 +77,20 @@ enum DictationHUDPlacement {
         switch style {
         case .notch: NSPoint(x: frame.midX, y: frame.maxY)
         case .minimal: NSPoint(x: frame.maxX, y: frame.minY)
-        case .nearField, .overlay: NSPoint(x: frame.midX, y: frame.minY)
+        case .nearField, .overlay, .hidden: NSPoint(x: frame.midX, y: frame.minY)
         }
     }
 
     /// Where the user dragged the HUD, at the size its state needs and kept on that screen; the style's place when there is no spot, or its screen is gone.
     static func frame(_ context: Context, spot: NSPoint?, screens: [NSRect]) -> NSRect {
         let placed = frame(context)
-        guard context.style != .nearField, let spot,
+        guard context.style.drawn != .nearField, let spot,
               let screen = screens.first(where: { $0.insetBy(dx: -1, dy: -1).contains(spot) }) else { return placed }
         let size = placed.size
         var origin = switch context.style {
         case .notch: NSPoint(x: spot.x - size.width / 2, y: spot.y - size.height)
         case .minimal: NSPoint(x: spot.x - size.width, y: spot.y)
-        case .nearField, .overlay: NSPoint(x: spot.x - size.width / 2, y: spot.y)
+        case .nearField, .overlay, .hidden: NSPoint(x: spot.x - size.width / 2, y: spot.y)
         }
         origin.x = min(max(origin.x, screen.minX), screen.maxX - size.width)
         origin.y = min(max(origin.y, screen.minY), screen.maxY - size.height)
@@ -113,7 +113,7 @@ enum DictationHUDPlacement {
 
     private static func size(for context: Context) -> NSSize {
         switch context.style {
-        case .nearField, .notch:
+        case .nearField, .notch, .hidden:
             let expanded = context.hasPartial || context.failedMessageVisible
             if expanded { return NSSize(width: 360, height: 96) }
             return NSSize(width: context.downloading ? 308 : 200, height: 44)
