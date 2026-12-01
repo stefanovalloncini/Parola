@@ -23,6 +23,7 @@ struct LivePass: Sendable {
     var title: String
     var takeID: Int?
     var audioDuration: TimeInterval?
+    var naming = LiveSpeakerNaming()
 }
 
 private struct LivePassNeedsAudio: Error {}
@@ -38,7 +39,8 @@ extension AppModel {
         let finished = await StreamingTranscriptionSession.finishedTake(
             segments: segments, options: options, modelName: live.model, audioURL: url, engine: live.engine
         )
-        let processed = await postProcessDetached(finished)
+        let naming = await settleLiveSpeakerNames(of: live)
+        let processed = await postProcessDetached(finished).renamingSpeakers(naming.renames)
         releaseLiveMeeting(live)
         discardMeetingScratch([engineInput])
         let named = annotations.typedTitle ?? title
@@ -57,12 +59,13 @@ extension AppModel {
             processed, audio: url, title: title, source: source, category: category,
             landingAs: inPlace ? .liveTake : .backgroundLiveTake, recovery: recovery, take: take, annotations: annotations
         ) { [weak self] entry in
+            self?.assignSpeakers(naming.assignment, in: entry.id)
             self?.scheduleLivePass(
                 for: entry,
                 pass: LivePass(
                     entryID: entry.id, options: options, snapshot: EntryEdits(), live: processed, source: source,
                     category: category, title: LibraryEntryDisplay.title(for: entry), takeID: take,
-                    audioDuration: processed.durationSeconds
+                    audioDuration: processed.durationSeconds, naming: naming
                 )
             )
         }
@@ -77,6 +80,7 @@ extension AppModel {
         Task { @MainActor [weak self] in
             guard let self else { return }
             var pass = pass
+            await awaitSpeakerAssignmentWrites()
             let unfolded = micTrackRecords[entry.id] != nil
             guard !unfolded, let edits = try? await library.edits(of: entry.id) else {
                 finishLiveLanding(of: pass, entry: entry, using: pass.live)
@@ -243,7 +247,10 @@ extension AppModel {
             keepLiveTranscript(of: pass, entry: entry)
             return
         }
-        let saving = land(.livePass(of: pass.entryID, transcript: result, expecting: pass.snapshot))
+        let carried = carryLiveSpeakerNames(onto: result, from: pass)
+        var landing = RunLanding.livePass(of: pass.entryID, transcript: carried.transcript, expecting: pass.snapshot)
+        landing.assigning = carried.assignment
+        let saving = land(landing)
         do {
             let landed = try await saving.value
             livePassStates[pass.entryID] = nil

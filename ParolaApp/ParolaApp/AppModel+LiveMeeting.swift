@@ -15,6 +15,8 @@ final class LiveMeetingTake {
     var labels: Task<Void, Never>?
     var labelQueue: AsyncStream<TranscriptSegment>.Continuation?
     var segments: [TranscriptSegment] = []
+    /// The names given during the take, keyed by the label the take gave the speaker.
+    var names: [String: LiveSpeakerName] = [:]
     var partial = ""
     var failed = false
     var isStopping = false
@@ -30,6 +32,19 @@ final class LiveMeetingTake {
     var engine: EngineID { ModelCatalog.variant(id: model)?.engineID ?? .whisperKit }
 
     var droppedAudio: Bool { feed.droppedAudio || session?.backlog.droppedAudio == true }
+
+    var shownSegments: [TranscriptSegment] {
+        guard !names.isEmpty else { return segments }
+        return segments.map { segment in
+            guard let label = segment.speaker, let given = names[label] else { return segment }
+            return AppModel.relabelled(segment, as: given.name)
+        }
+    }
+}
+
+struct LiveSpeakerName: Equatable, Sendable {
+    var name: String
+    var personID: UUID?
 }
 
 extension AppModel {
@@ -146,9 +161,10 @@ extension AppModel {
         mirrorLiveMeeting(live)
     }
 
-    private func mirrorLiveMeeting(_ live: LiveMeetingTake) {
+    func mirrorLiveMeeting(_ live: LiveMeetingTake) {
         guard liveMeeting === live else { return }
-        if liveSegments != live.segments { liveSegments = live.segments }
+        let shown = live.shownSegments
+        if liveSegments != shown { liveSegments = shown }
         if livePartialText != live.partial { livePartialText = live.partial }
     }
 

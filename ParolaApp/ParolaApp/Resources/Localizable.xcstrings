@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Name This Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai un nome a questa persona"
+          }
+        }
+      }
+    },
     "Style on %@": {
       "extractionState": "manual",
       "localizations": {

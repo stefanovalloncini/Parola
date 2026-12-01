@@ -61,6 +61,8 @@ struct RunLanding {
     var watchedOptions: WatchedFolderOptions?
     /// What a `.livePass` replaces only while the entry still holds it.
     var expecting: EntryEdits?
+    /// The people a replaced transcript's speakers stand for, beside your own side.
+    var assigning: SpeakerAssignmentEdit?
     /// The file the batch's sidecars are named and placed after, when that isn't the audio itself.
     var sidecarsBeside: URL?
     /// A conversation's speakers, kept in the entry's manifest.
@@ -352,9 +354,11 @@ extension AppModel {
                     try await library.setSegmentNote(nil, segmentID: segmentID, for: entryID)
                 }
                 let me = self?.meAssignment(in: transcript)
+                let assigning = landing.assigning
                 try await library.mutateSpeakerAssignments(for: entryID) { map in
                     map = [:]
                     me?.apply(to: &map)
+                    assigning?.apply(to: &map)
                 }
                 var entry = try await library.setCardMetadata(aiTitle: nil, shortSummary: nil, for: entryID)
                 // A take saved untranscribed loses its note now that it has words; a title the user typed is theirs.

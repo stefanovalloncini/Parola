@@ -59,6 +59,12 @@ extension AppModel {
     /// A transcript whose "Me" took your name stands for you in its entry, as a speaker you assigned would.
     func assignMePerson(in entryID: LibraryEntry.ID, transcript: Transcript) {
         guard let edit = meAssignment(in: transcript) else { return }
+        assignSpeakers(edit, in: entryID)
+    }
+
+    /// An edit to an entry that need not be open, as a landing makes it.
+    func assignSpeakers(_ edit: SpeakerAssignmentEdit, in entryID: LibraryEntry.ID) {
+        guard !edit.isEmpty else { return }
         patchLibraryEntry(id: entryID) { edit.apply(to: &$0.speakerAssignments) }
         scheduleAssignmentWrite(for: entryID) { edit.apply(to: &$0) }
     }

@@ -223,19 +223,30 @@ private struct LiveTranscriptHeader: View {
     }
 }
 
-/// One turn: the speaker's name in their colour with the time it started, then the words.
-private struct LiveTurnRow: View, Equatable {
+/// One turn: the speaker's name in their colour with the time it started, then the words. Clicking the name names the speaker.
+struct LiveTurnRow: View, Equatable {
     let paragraph: LiveParagraph
     let color: Color
     let serif: Bool
+    @State private var naming = false
+
+    nonisolated static func == (lhs: LiveTurnRow, rhs: LiveTurnRow) -> Bool {
+        lhs.paragraph == rhs.paragraph && lhs.color == rhs.color && lhs.serif == rhs.serif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let speaker = paragraph.speaker {
                 HStack {
-                    Text(verbatim: speaker)
-                        .font(DS.Font.bodyStrong)
-                        .foregroundStyle(color)
+                    Button { naming = true } label: {
+                        Text(verbatim: speaker)
+                            .font(DS.Font.bodyStrong)
+                            .foregroundStyle(color)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Name This Speaker")
+                    .popover(isPresented: $naming, arrowEdge: .bottom) { AssignSpeakerPopover(liveLabel: speaker) }
+                    .axLeaf("Button.NameSpeaker")
                     Spacer()
                     Text(verbatim: StageClock.text(seconds: Int(paragraph.start)))
                         .font(DS.Font.secondaryDigits)
@@ -250,6 +261,7 @@ private struct LiveTurnRow: View, Equatable {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: [paragraph.speaker, paragraph.text].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityAction(named: "Name This Speaker") { if paragraph.speaker != nil { naming = true } }
         .contextMenu {
             Button("Copy Line") {
                 NSPasteboard.general.clearContents()

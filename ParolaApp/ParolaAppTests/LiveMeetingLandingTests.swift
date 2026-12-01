@@ -9,17 +9,27 @@ private actor ScriptedLiveSession: StreamingTranscriber {
     private let stream: AsyncStream<StreamingEvent>
     private let events: AsyncStream<StreamingEvent>.Continuation
     private let parksOnStop: Bool
+    private let holdsStart: Bool
+    private let loaded: AsyncStream<Void>
+    private let loader: AsyncStream<Void>.Continuation
 
-    init(parksOnStop: Bool = false) {
+    init(parksOnStop: Bool = false, holdsStart: Bool = false) {
         (stream, events) = AsyncStream.makeStream()
+        (loaded, loader) = AsyncStream.makeStream()
         self.parksOnStop = parksOnStop
+        self.holdsStart = holdsStart
     }
 
     nonisolated func push(_ event: StreamingEvent) { events.yield(event) }
 
+    nonisolated func finishLoading() { loader.finish() }
+
     func start(
         options: TranscriptionOptions, speakerLabeler: (any StreamingSpeakerLabeler)?, downloadProgress: (@Sendable (Double) -> Void)?
-    ) async throws -> AsyncStream<StreamingEvent> { stream }
+    ) async throws -> AsyncStream<StreamingEvent> {
+        if holdsStart { for await _ in loaded {} }
+        return stream
+    }
 
     func stop() async {
         if parksOnStop { try? await Task.sleep(for: .seconds(3600)) }
@@ -49,8 +59,39 @@ extension TranscriberMockSuites {
             return model
         }
 
-        private func line(_ id: Int, _ text: String) -> StreamingEvent {
-            .confirmed(TranscriptSegment(id: id, start: Double(id), end: Double(id) + 0.9, text: " " + text))
+        private func line(_ id: Int, _ text: String, speaker: String? = nil) -> StreamingEvent {
+            .confirmed(TranscriptSegment(id: id, start: Double(id), end: Double(id) + 0.9, text: " " + text, speaker: speaker))
+        }
+
+        private func startLiveTake(_ model: AppModel, session: ScriptedLiveSession) async throws {
+            await model.awaitModelListRefresh()
+            model.selectedModel = "openai_whisper-tiny"
+            model.liveTranscriberOverride = { _ in session }
+            try await startMeteredTake(model, source: .systemAudio, seconds: 2)
+            await waitUntil { model.liveMeeting?.session != nil && model.recording?.hasLiveText == true }
+        }
+
+        /// A take whose second speaker was named Anna during the meeting: lines 0 and 1 are hers, line 2 is Speaker 3's.
+        private func stopNamedTake(_ model: AppModel) async throws {
+            let session = ScriptedLiveSession()
+            try await startLiveTake(model, session: session)
+            session.push(line(0, "first from anna", speaker: "Speaker 2"))
+            session.push(line(1, "second from anna", speaker: "Speaker 2"))
+            session.push(line(2, "from someone else", speaker: "Speaker 3"))
+            await waitUntil { model.liveSegments.count == 3 }
+            model.nameLiveSpeaker("Speaker 2", to: "Anna")
+            model.stopRecordingAndTranscribe()
+        }
+
+        private func installFullPass(_ turns: [(start: Double, end: Double, text: String, speaker: String)], gate: MockTranscriberGate? = nil) async {
+            await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                segments: turns.map { TranscriptSegmentSeed(start: $0.start, end: $0.end, text: $0.text, speaker: $0.speaker) },
+                gate: gate
+            ))
+        }
+
+        private func storedSpeakers(_ model: AppModel, _ id: LibraryEntry.ID) async throws -> [String?] {
+            try await model.library.load(id).document.transcript.segments.map(\.speaker)
         }
 
         /// A Mac take with a scripted live session and two lines in, stopped; the model stays on its Stage.
@@ -91,6 +132,90 @@ extension TranscriberMockSuites {
                 #expect(stored.document.audioURL != nil)
                 let cleared = await waitUntil { model.livePassStates[entry.id] == nil }
                 #expect(cleared)
+            }
+        }
+
+        @Test("naming a live speaker renames the lines already shown and the next one that arrives")
+        func namingRenamesPastAndComingLines() async throws {
+            try await withMocksCleared(.transcriber) {
+                let model = makeModel()
+                let session = ScriptedLiveSession()
+                try await startLiveTake(model, session: session)
+                session.push(line(0, "hello there", speaker: "Speaker 2"))
+                session.push(line(1, "hi back", speaker: "Speaker 3"))
+                await waitUntil { model.liveSegments.count == 2 }
+
+                model.nameLiveSpeaker("Speaker 2", to: "Anna")
+                #expect(model.liveSegments.map(\.speaker) == ["Anna", "Speaker 3"])
+
+                session.push(line(2, "and me again", speaker: "Speaker 2"))
+                let shown = await waitUntil { model.liveSegments.count == 3 }
+                #expect(shown)
+                #expect(model.liveSegments.map(\.speaker) == ["Anna", "Speaker 3", "Anna"])
+                #expect(model.liveTranscriptPlainText().hasPrefix("Anna: hello there"))
+                model.cancelLiveMeeting(includingStopping: true)
+            }
+        }
+
+        @Test("a name given during the take lands in the entry, linked to a new person")
+        func landingWritesTheNameAndPerson() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 3, "full pass words")], gate: gate)
+                let model = makeModel()
+                try await stopNamedTake(model)
+
+                let entry = try #require(await landedEntry(model))
+                let speakers = try await storedSpeakers(model, entry.id)
+                #expect(Set(speakers) == ["Anna", "Speaker 3"])
+                let named = model.people.first { $0.name == "Anna" }
+                let anna = try #require(named)
+                let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
+                #expect(linked)
+                await gate.open()
+            }
+        }
+
+        @Test("the full pass takes the live name onto the speaker who spoke at the same times, and still replaces the text")
+        func fullPassCarriesTheName() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 1.9, "full one", "Speaker 1"), (2, 2.9, "full two", "Speaker 2")], gate: gate)
+                let model = makeModel()
+                try await stopNamedTake(model)
+
+                let entry = try #require(await landedEntry(model))
+                let running = await waitUntil { model.livePassStates[entry.id] != nil }
+                #expect(running)
+                await gate.open()
+
+                let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full one", "full two"] }
+                #expect(replaced)
+                #expect(try await storedSpeakers(model, entry.id) == ["Anna", "Speaker 2"])
+                let named = model.people.first { $0.name == "Anna" }
+                let anna = try #require(named)
+                let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
+                #expect(linked)
+            }
+        }
+
+        @Test("a name with no clear speaker in the full pass leaves the pass's labels")
+        func unclearNameLeavesThePassLabels() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 0.95, "full one", "Speaker 1"), (0.95, 2.9, "full two", "Speaker 2")], gate: gate)
+                let model = makeModel()
+                try await stopNamedTake(model)
+
+                let entry = try #require(await landedEntry(model))
+                let running = await waitUntil { model.livePassStates[entry.id] != nil }
+                #expect(running)
+                await gate.open()
+
+                let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full one", "full two"] }
+                #expect(replaced)
+                #expect(try await storedSpeakers(model, entry.id) == ["Speaker 1", "Speaker 2"])
+                #expect(try await model.library.load(entry.id).entry.speakerAssignments.isEmpty)
             }
         }
 

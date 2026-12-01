@@ -12,6 +12,8 @@ struct LiveParagraph: Identifiable, Equatable {
 struct LiveNameRun: Equatable {
     var range: NSRange
     var color: Color
+    /// Opens the naming popover when the name is clicked.
+    var link: URL?
 }
 
 enum LiveTurns {
@@ -26,12 +28,30 @@ enum LiveTurns {
         for paragraph in LiveParagraphs.make(from: Array(segments.suffix(recent))) {
             if !text.isEmpty { text += "\n" }
             if let speaker = paragraph.speaker {
-                names.append(LiveNameRun(range: NSRange(location: text.utf16.count, length: speaker.utf16.count), color: colorOf(speaker)))
+                names.append(LiveNameRun(
+                    range: NSRange(location: text.utf16.count, length: speaker.utf16.count), color: colorOf(speaker),
+                    link: nameLink(for: speaker)
+                ))
                 text += speaker + separator
             }
             text += paragraph.text
         }
         return (text, names)
+    }
+
+    private static let nameScheme = "parola-live-speaker"
+
+    static func nameLink(for speaker: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = nameScheme
+        components.host = "name"
+        components.queryItems = [URLQueryItem(name: "speaker", value: speaker)]
+        return components.url
+    }
+
+    static func speaker(fromLink url: URL) -> String? {
+        guard url.scheme == nameScheme else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "speaker" }?.value
     }
 
     /// Each label's colour, over the labels in the order they first appear; your label wears your person's colour so nothing recolours at the landing.
@@ -75,6 +95,7 @@ struct StageLiveText: View {
     /// Off while the Stage is out of sight, so the caret stops blinking.
     let isOnScreen: Bool
     @Environment(AppModel.self) private var model
+    @State private var naming: String?
 
     static let visibleLines = 4
     static let width: CGFloat = 720
@@ -97,6 +118,14 @@ struct StageLiveText: View {
             isLive: model.takeIsRunning,
             caretBlinks: Self.caretBlinks(isOnScreen: isOnScreen, take: model.recording)
         )
+        .environment(\.openURL, OpenURLAction { url in
+            guard let speaker = LiveTurns.speaker(fromLink: url) else { return .systemAction }
+            if model.liveMeeting != nil { naming = speaker }
+            return .handled
+        })
+        .popover(isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), arrowEdge: .top) {
+            if let naming { AssignSpeakerPopover(liveLabel: naming) }
+        }
     }
 
     /// Only while words can come in and someone can see them: paused, the caret holds still and the text doesn't redraw.
@@ -294,6 +323,7 @@ struct LiveTail: View {
             text.append(Self.body(ns.substring(with: NSRange(location: cursor, length: run.range.location - cursor))))
             var name = AttributedString(ns.substring(with: run.range))
             name.foregroundColor = run.color
+            name.link = run.link
             if let nameFont { name.font = nameFont }
             text.append(name)
             cursor = NSMaxRange(run.range)

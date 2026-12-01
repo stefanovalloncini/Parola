@@ -6,50 +6,79 @@ import ParolaCore
 struct AssignSpeakerPopover: View {
     let label: String
     let onRenameLabel: () -> Void
+    private var namesLiveTake = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var newName: String = ""
     @FocusState private var nameFocused: Bool
 
-    private var assigned: Person? { model.person(forSpeaker: label) }
+    init(label: String, onRenameLabel: @escaping () -> Void) {
+        self.label = label
+        self.onRenameLabel = onRenameLabel
+    }
 
-    private var people: [Person] { model.peopleByUse }
+    /// Names a speaker of the take recording now; the people offered narrow as a name is typed.
+    init(liveLabel: String) {
+        label = liveLabel
+        onRenameLabel = {}
+        namesLiveTake = true
+    }
+
+    private var assigned: Person? { namesLiveTake ? model.livePerson(showing: label) : model.person(forSpeaker: label) }
+
+    private var people: [Person] {
+        let typed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard namesLiveTake, !typed.isEmpty else { return model.peopleByUse }
+        return model.peopleByUse.filter { $0.name.localizedCaseInsensitiveContains(typed) }
+    }
+
+    /// A typed name nobody in the directory matches: only the field is left, to make them.
+    private var typedPastEveryone: Bool { namesLiveTake && people.isEmpty && !model.people.isEmpty }
+
+    private var labelColor: Color {
+        namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.speakerColor(for: label)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            if people.isEmpty {
-                Text("No people yet — type a name below.")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .padding(.horizontal, DS.Spacing.regular)
-                    .padding(.vertical, DS.Spacing.small)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(people) { person in
-                            personRow(person)
+            if !typedPastEveryone {
+                if people.isEmpty {
+                    Text("No people yet — type a name below.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .padding(.horizontal, DS.Spacing.regular)
+                        .padding(.vertical, DS.Spacing.small)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(people) { person in
+                                personRow(person)
+                            }
                         }
+                        .padding(.vertical, DS.Spacing.tight)
                     }
-                    .padding(.vertical, DS.Spacing.tight)
+                    .frame(maxHeight: 220)
                 }
-                .frame(maxHeight: 220)
+                Divider()
             }
-            Divider()
             addField
-            Divider()
-            footer
+            if !namesLiveTake {
+                Divider()
+                footer
+            }
         }
         .frame(width: 280)
         .closesOnEscape()
+        .onAppear { if namesLiveTake { nameFocused = true } }
     }
 
     private var header: some View {
         HStack(spacing: DS.Spacing.small) {
             Circle()
-                .fill(model.speakerColor(for: label))
+                .fill(labelColor)
                 .frame(width: 8, height: 8)
             Text(verbatim: label)
                 .font(DS.Font.bodyStrong)
@@ -63,7 +92,11 @@ struct AssignSpeakerPopover: View {
     private func personRow(_ person: Person) -> some View {
         let isAssigned = person.id == assigned?.id
         return AssignRow(isSelected: isAssigned) {
-            Task { await model.assignSpeaker(label: label, to: person) }
+            if namesLiveTake {
+                model.nameLiveSpeaker(label, to: person)
+            } else {
+                Task { await model.assignSpeaker(label: label, to: person) }
+            }
             dismiss()
         } content: {
             PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16)
@@ -121,7 +154,11 @@ struct AssignSpeakerPopover: View {
     private func commit() {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        Task { await model.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
+        if namesLiveTake {
+            model.nameLiveSpeaker(label, to: trimmed)
+        } else {
+            Task { await model.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
+        }
         newName = ""
         dismiss()
     }
