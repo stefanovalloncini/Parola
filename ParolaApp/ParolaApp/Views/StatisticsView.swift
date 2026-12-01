@@ -110,7 +110,6 @@ struct StatisticsView: View {
                         StatisticsSection("Dictation") {
                             StatisticsDictationBand(summary: dictation[activityRange.span] ?? .none, range: activityRange)
                         }
-                        .transaction { $0.animation = nil }
                         .axBranch("Dictation")
                     }
                     kinds(stats)
