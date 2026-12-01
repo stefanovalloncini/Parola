@@ -184,6 +184,38 @@ struct SpeakerVoiceSamplerTests {
         #expect(abs((sample?.seconds ?? 0) - 10) < 0.01)
     }
 
+    @Test("with the model not on disk the sampler gives nothing and never reaches the model")
+    func noModelNoSample() async throws {
+        let recorder = Recorder()
+        let sampler = SpeakerVoiceSampler(
+            embed: Self.fakeEmbed(recorder),
+            open: { _, _ in { _, _ in [Float](repeating: 0.2, count: 160_000) } },
+            modelReady: { false }
+        )
+        let sample = await sampler.sample(
+            speaker: "Anna", in: conversation(), audioURL: URL(filePath: "/nonexistent.wav"), channel: .mixed,
+            entryID: "e1", source: .file
+        )
+        #expect(sample == nil)
+        #expect(recorder.windows.isEmpty)
+    }
+
+    @Test("a batch keeps the model loaded and lets it go even when the batch throws")
+    func batchEndsOnThrow() async throws {
+        let takes = OSAllocatedUnfairLock(initialState: [String]())
+        let sampler = SpeakerVoiceSampler(
+            embed: { _ in [] },
+            begin: { takes.withLock { $0.append("begin") } },
+            end: { takes.withLock { $0.append("end") } }
+        )
+        struct Stop: Error {}
+        await #expect(throws: Stop.self) {
+            try await sampler.withBatch { throw Stop() }
+        }
+        let seen = takes.withLock { $0 }
+        #expect(seen == ["begin", "end"])
+    }
+
     @Test("a speaker with less than the minimum speech gives nothing and never reaches the model")
     func underMinimumSpeech() async throws {
         let recorder = Recorder()

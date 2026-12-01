@@ -2,7 +2,8 @@ import Foundation
 
 /// The voices Parola knows, by person, and what voice recognition did to each entry, in two files in the folder that
 /// holds `People.json`. A bad sample on disk is dropped alone; a file that can't be read at all is moved aside with a
-/// `.damaged` suffix; a file from a newer version is left as it is and this store writes nothing to it.
+/// `.damaged` suffix; a file from a newer version is left as it is and this store writes nothing to it. Only the app
+/// process makes one: each store writes its whole snapshot, so two processes writing would lose each other's changes.
 public actor SpeakerVoiceStore {
     public static let voicesFileName = "Voices.json"
     public static let stateFileName = "VoiceState.json"

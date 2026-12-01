@@ -29,14 +29,17 @@ public struct SpeakerVoiceSampler: Sendable {
     let open: Open
     let clock: any Clock<Duration>
     let ffmpegPath: @Sendable () -> String?
+    let modelReady: @Sendable () -> Bool
 
-    /// A sampler that hears voices through the speaker model Parola keeps loaded for live takes.
+    /// A sampler that hears voices through the speaker model Parola keeps loaded for live takes. It never downloads
+    /// the model: with the model not on disk every sample is nil, without trying to load it.
     public init(settings: VoiceMatching = .standard) {
         self.init(
             settings: settings,
             embed: { samples in try await SpeakerLabelerModels.shared.embed(samples[...]) },
             begin: { await SpeakerLabelerModels.shared.beginTake() },
-            end: { await SpeakerLabelerModels.shared.endTake() }
+            end: { await SpeakerLabelerModels.shared.endTake() },
+            modelReady: { SpeakerVoiceSampler.modelInstalled() }
         )
     }
 
@@ -47,7 +50,8 @@ public struct SpeakerVoiceSampler: Sendable {
         end: @escaping @Sendable () async -> Void = {},
         open: @escaping Open = SpeakerVoiceSampler.openFile,
         clock: any Clock<Duration> = SuspendingClock(),
-        ffmpegPath: @escaping @Sendable () -> String? = SpeakerVoiceSampler.defaultFFmpegPath
+        ffmpegPath: @escaping @Sendable () -> String? = SpeakerVoiceSampler.defaultFFmpegPath,
+        modelReady: @escaping @Sendable () -> Bool = { true }
     ) {
         self.settings = settings
         self.embed = embed
@@ -56,6 +60,7 @@ public struct SpeakerVoiceSampler: Sendable {
         self.open = open
         self.clock = clock
         self.ffmpegPath = ffmpegPath
+        self.modelReady = modelReady
     }
 
     /// Whether the speaker model is on disk. Never downloads.
@@ -68,11 +73,23 @@ public struct SpeakerVoiceSampler: Sendable {
         try await IncrementalSpeakerLabeler.downloadModels(store: store)
     }
 
-    /// Keeps the speaker model loaded until `endBatch`, for a run over many entries.
-    public func beginBatch() async { await begin() }
+    /// Keeps the speaker model loaded for the whole of `body`, a run over many entries, and lets it go however
+    /// `body` ends, cancelled or thrown out of included.
+    public func withBatch<T>(
+        isolation: isolated (any Actor)? = #isolation, _ body: () async throws -> T
+    ) async rethrows -> T {
+        await begin()
+        do {
+            let value = try await body()
+            await end()
+            return value
+        } catch {
+            await end()
+            throw error
+        }
+    }
 
-    public func endBatch() async { await end() }
-
+    /// One voice sample of `speaker` from the entry's stored audio, read from `channel`, or nil.
     public func sample(
         speaker: String,
         in transcript: Transcript,
@@ -84,7 +101,7 @@ public struct SpeakerVoiceSampler: Sendable {
     ) async -> VoiceSample? {
         let stretches = Self.stretches(for: speaker, in: transcript, settings: settings)
         guard stretches.joined().reduce(0, { $0 + Self.length($1) }) >= settings.minimumSpeechSeconds else { return nil }
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled, modelReady() else { return nil }
         do {
             guard let readable = try await openableURL(audioURL) else { return nil }
             defer { if readable != audioURL { Self.discard(readable) } }
