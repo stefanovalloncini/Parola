@@ -46,6 +46,8 @@ final class TranscriptPlayback {
     private(set) var following = true
     private(set) var rate: Double = 1
     var durationSeconds: Double = 0
+    /// The line Play First Line is playing: the player stops at its end, and any other move of the transport lets it play on.
+    private(set) var playingLine: TranscriptSegment.ID?
 
     @ObservationIgnored var segments: [TranscriptSegment] = [] {
         didSet {
@@ -64,6 +66,8 @@ final class TranscriptPlayback {
     @ObservationIgnored private var layoutAnchor: (entryID: LibraryEntry.ID?, segmentID: TranscriptSegment.ID)?
     @ObservationIgnored private var scrubState: Scrub?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
+    @ObservationIgnored private var lineEnd: Double?
+    @ObservationIgnored private var lineEndObserver: Any?
     /// The copy the player plays in place of the file's own audio, which Apple's decoder gives up on partway.
     @ObservationIgnored private(set) var playingCopy: URL?
     @ObservationIgnored var playableCopy: @Sendable (URL) async -> URL? = { await PlaybackCopies.shared.audio(for: $0) }
@@ -142,6 +146,7 @@ final class TranscriptPlayback {
     }
 
     func tearDown() {
+        forgetLine()
         releaseNowPlaying()
         copyTask?.cancel()
         copyTask = nil
@@ -180,8 +185,9 @@ final class TranscriptPlayback {
         for moved in clockWatchers.values { moved() }
     }
 
-    private func tick(to seconds: Double) {
+    func tick(to seconds: Double) {
         guard seconds.isFinite, scrubState == nil else { return }
+        if let lineEnd, seconds >= lineEnd { stopLine() }
         currentTime = seconds
         updateCurrentSegment(time: seconds)
         maybeSkipSilence(currentTime: seconds)
@@ -191,6 +197,7 @@ final class TranscriptPlayback {
 
     func togglePlayPause() {
         guard let player else { return }
+        forgetLine()
         if player.timeControlStatus == .playing {
             player.pause()
             return
@@ -213,6 +220,7 @@ final class TranscriptPlayback {
     /// Every seek lands here and ends a reveal first; `precise: false` leaves the landing spot to AVPlayer's own tolerance.
     func seek(to seconds: Double, precise: Bool = true) {
         guard seconds.isFinite else { return }
+        forgetLine()
         let target = clamped(seconds)
         pendingRevealSegmentID = nil
         currentTime = target
@@ -230,6 +238,7 @@ final class TranscriptPlayback {
     /// A drag on the scrubber: loose seeks, one at a time, and no sound until `finishScrub`.
     func scrub(to seconds: Double) {
         guard let player, seconds.isFinite else { return }
+        forgetLine()
         if scrubState == nil {
             scrubState = Scrub(resumes: player.timeControlStatus != .paused)
             player.pause()
@@ -349,6 +358,32 @@ final class TranscriptPlayback {
         resumeFollowing()
         seek(to: segment.start)
         play()
+    }
+
+    /// Plays one line and stops at its end: a speaker's first line, heard from the People list.
+    func playLine(_ segment: TranscriptSegment) {
+        guard let player else { return }
+        jump(to: segment)
+        playingLine = segment.id
+        lineEnd = segment.end
+        let end = NSValue(time: CMTime(seconds: segment.end, preferredTimescale: 600))
+        lineEndObserver = player.addBoundaryTimeObserver(forTimes: [end], queue: .main) { [weak self] in
+            MainActor.assumeIsolated { self?.stopLine() }
+        }
+    }
+
+    /// Pauses a line Play First Line started; anything else playing is left alone.
+    func stopLine() {
+        guard playingLine != nil else { return }
+        player?.pause()
+        forgetLine()
+    }
+
+    private func forgetLine() {
+        if let lineEndObserver, let player { player.removeTimeObserver(lineEndObserver) }
+        lineEndObserver = nil
+        lineEnd = nil
+        if playingLine != nil { playingLine = nil }
     }
 
     // MARK: - Speed

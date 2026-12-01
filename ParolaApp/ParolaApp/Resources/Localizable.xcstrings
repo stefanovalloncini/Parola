@@ -16239,6 +16239,17 @@
         }
       }
     },
+    "Play the first line of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci la prima battuta di %@"
+          }
+        }
+      }
+    },
     "Play / Pause": {
       "extractionState": "manual",
       "localizations": {

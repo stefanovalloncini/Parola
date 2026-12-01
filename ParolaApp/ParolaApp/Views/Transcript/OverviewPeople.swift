@@ -5,12 +5,13 @@ import ParolaCore
 struct OverviewPeople: View {
     @Environment(AppModel.self) private var model
     @State private var speakerRows: [(label: String, count: Int)] = []
+    @State private var firstLines: [String: TranscriptSegment] = [:]
 
     var body: some View {
         OverviewSection(title: Text("People"), menu: SectionMenu(label: "People Options", leaf: "Inspector.Menu.People")) {
             VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 ForEach(speakerRows, id: \.label) { row in
-                    SpeakerPersonRow(label: row.label, segmentCount: row.count)
+                    SpeakerPersonRow(label: row.label, segmentCount: row.count, firstLine: firstLines[row.label])
                 }
             }
         } actions: {
@@ -18,7 +19,26 @@ struct OverviewPeople: View {
         }
         // Counting walks every segment; the body re-runs on the favourites toggle and on translation
         // progress, neither of which can change the count.
-        .task(id: model.transcriptVersion) { speakerRows = model.speakerSegmentCounts }
+        .task(id: model.transcriptVersion) {
+            speakerRows = model.speakerSegmentCounts
+            firstLines = SpeakerFirstLine.lines(in: model.transcript?.segments ?? [])
+        }
+    }
+}
+
+/// The line each speaker's play button plays: their first of about two seconds, or their first when none is that long.
+enum SpeakerFirstLine {
+    static let minimumSeconds = 1.95
+
+    static func lines(in segments: [TranscriptSegment]) -> [String: TranscriptSegment] {
+        var first: [String: TranscriptSegment] = [:]
+        var long: [String: TranscriptSegment] = [:]
+        for segment in segments {
+            guard let speaker = segment.speaker, !speaker.isEmpty else { continue }
+            if first[speaker] == nil { first[speaker] = segment }
+            if long[speaker] == nil, segment.end - segment.start >= minimumSeconds { long[speaker] = segment }
+        }
+        return first.merging(long) { _, long in long }
     }
 }
 
@@ -50,6 +70,7 @@ enum SpeakerRowState: Equatable {
 struct SpeakerPersonRow: View {
     let label: String
     let segmentCount: Int
+    var firstLine: TranscriptSegment?
 
     @Environment(AppModel.self) private var model
     @State private var naming = false
@@ -84,7 +105,16 @@ struct SpeakerPersonRow: View {
         }
     }
 
-    @ViewBuilder private var speakerLine: some View {
+    private var speakerLine: some View {
+        HStack(spacing: DS.Spacing.small) {
+            speakerMenu
+            if let firstLine, model.player != nil {
+                FirstLineButton(label: label, line: firstLine)
+            }
+        }
+    }
+
+    @ViewBuilder private var speakerMenu: some View {
         if state == .unassigned {
             identity {
                 Menu { choices } label: {
@@ -194,5 +224,30 @@ struct SpeakerPersonRow: View {
         Divider()
         Button("Manage People…") { model.showingPeopleSheet = true }
             .axLeaf("Inspector.MenuItem.ManagePeople")
+    }
+}
+
+/// Plays a speaker's first line on the entry's own player, or stops it while it plays.
+private struct FirstLineButton: View {
+    let label: String
+    let line: TranscriptSegment
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let playback = model.playback
+        let playing = playback.playingLine == line.id && playback.isPlaying
+        Button {
+            if playing { playback.stopLine() } else { playback.playLine(line) }
+        } label: {
+            Image(systemName: playing ? "stop.fill" : "play.fill")
+                .font(DS.Font.caption)
+                .foregroundStyle(DS.Color.secondaryText)
+                .frame(width: 16, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(playing ? Text("Stop") : Text("Play the first line of \(label)"))
+        .accessibilityLabel(playing ? Text("Stop") : Text("Play the first line of \(label)"))
+        .axLeaf("Inspector.Button.PlayFirstLine")
     }
 }
