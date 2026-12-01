@@ -36,10 +36,12 @@ struct NowPlayingOwnerTests {
         system.fire(.next)
         #expect(heard == ["reading", "reading", "transcript"])
         #expect(system.clocks.last?.title == "Weekly")
+        #expect(system.lastWasClock)
 
         transcript.withdraw()
         #expect(system.isPublished)
         #expect(system.publications.last?.unitIndex == 1)
+        #expect(!system.lastWasClock)
         system.fire(.toggle)
         #expect(heard == ["reading", "reading", "transcript", "reading"])
 

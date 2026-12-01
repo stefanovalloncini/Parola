@@ -409,7 +409,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "nowPlaying",
                 area: .test,
-                summary: "Test mode: what the reading shows on Now Playing, and a play/pause key, AirPods or Control Center command sent to it. Replies {published, title, unitIndex, unitCount, isPlaying, withdrawCount, handled}; handled is the command's answer: success, commandFailed or noItem (nothing published, so the key goes to another app).",
+                summary: "Test mode: what Now Playing shows (the reading's or a transcript player's, whichever holds the keys), and a play/pause key, AirPods or Control Center command sent to it. Replies {published, source, title, isPlaying, unitIndex, unitCount, elapsed, duration, withdrawCount, handled}; source is reading or transcript, unitIndex and unitCount come with a reading, elapsed and duration with a transcript; handled is the command's answer: success, commandFailed or noItem (nothing published, so the key goes to another app).",
                 kind: .mutating,
                 args: [
                     .init(name: "command", kind: .string(enum: ["play", "pause", "toggle", "next", "previous"]), required: false, summary: "A command to send"),
@@ -430,7 +430,14 @@ extension ParolaAutomationServer {
                     }
                     fields["published"] = .bool(fake.isPublished)
                     fields["withdrawCount"] = .int(fake.withdrawCount)
-                    if fake.isPublished, let last = fake.publications.last {
+                    if fake.isPublished, fake.lastWasClock, let last = fake.clocks.last {
+                        fields["source"] = .string("transcript")
+                        fields["title"] = .string(last.title)
+                        fields["elapsed"] = .double(last.clock.elapsed)
+                        fields["duration"] = .double(last.clock.duration)
+                        fields["isPlaying"] = .bool(last.isPlaying)
+                    } else if fake.isPublished, let last = fake.publications.last {
+                        fields["source"] = .string("reading")
                         fields["title"] = .string(last.title)
                         fields["unitIndex"] = .int(last.unitIndex)
                         fields["unitCount"] = .int(last.unitCount)

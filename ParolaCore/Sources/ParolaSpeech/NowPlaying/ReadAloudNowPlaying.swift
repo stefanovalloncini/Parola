@@ -150,6 +150,8 @@ public final class RecordingNowPlaying: NowPlayingPublishing {
     public var onCommand: ((NowPlayingCommand) -> MPRemoteCommandHandlerStatus)?
     public private(set) var publications: [Publication] = []
     public private(set) var clocks: [ClockPublication] = []
+    /// Whether the latest publication was a player's clock rather than a reading's queue position.
+    public private(set) var lastWasClock = false
     public private(set) var withdrawCount = 0
     public private(set) var isPublished = false
 
@@ -157,11 +159,13 @@ public final class RecordingNowPlaying: NowPlayingPublishing {
 
     public func publish(title: String, unitIndex: Int, unitCount: Int, isPlaying: Bool) {
         publications.append(Publication(title: title, unitIndex: unitIndex, unitCount: unitCount, isPlaying: isPlaying))
+        lastWasClock = false
         isPublished = true
     }
 
     public func publish(title: String, clock: NowPlayingClock, isPlaying: Bool) {
         clocks.append(ClockPublication(title: title, clock: clock, isPlaying: isPlaying))
+        lastWasClock = true
         isPublished = true
     }
 
