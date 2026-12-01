@@ -2,7 +2,6 @@ import Foundation
 import Testing
 import ParolaCore
 @testable import Parola
-import ParolaTestSupport
 
 @MainActor
 @Suite("Video caption options")
@@ -45,17 +44,19 @@ struct VideoCaptionOptionsTests {
         #expect(VideoCaptionSize.allCases == [.small, .medium, .large])
     }
 
-    @Test("size and speaker names default to Medium and off, are remembered, and live in Customization")
+    @Test("names go on captions only with two speakers or more")
+    func namesNeedTwoSpeakers() {
+        #expect(CaptionCues.hasSeveralSpeakers(segments))
+        let one = [segments[0], segments[1], TranscriptSegment(id: 3, start: 6, end: 7, text: "Unlabelled")]
+        #expect(!CaptionCues.hasSeveralSpeakers(one))
+    }
+
+    @Test("size and speaker names are kept under their settings keys, with Medium and off as the defaults, in Customization")
     func remembered() {
-        let defaults = temporaryDefaults()
-        #expect(VideoCaptionsSetting.size(in: defaults) == .medium)
-        #expect(VideoCaptionsSetting.speakerNames(in: defaults) == false)
-        defaults.set("large", forKey: SettingKey.videoCaptionSize.rawValue)
-        defaults.set(true, forKey: SettingKey.videoCaptionSpeakerNames.rawValue)
-        #expect(VideoCaptionsSetting.size(in: defaults) == .large)
-        #expect(VideoCaptionsSetting.speakerNames(in: defaults))
-        defaults.set("huge", forKey: SettingKey.videoCaptionSize.rawValue)
-        #expect(VideoCaptionsSetting.size(in: defaults) == .medium)
+        #expect(VideoCaptionsSetting.sizeKey == "videoCaptionSize")
+        #expect(VideoCaptionsSetting.speakerNamesKey == "videoCaptionSpeakerNames")
+        #expect(SettingKey.videoCaptionSize.defaultString == VideoCaptionSize.medium.rawValue)
+        #expect(SettingKey.videoCaptionSpeakerNames.defaultBool == false)
         #expect(SettingsPaneScope.customization.defaultsKeys.contains("videoCaptionSize"))
         #expect(SettingsPaneScope.customization.defaultsKeys.contains("videoCaptionSpeakerNames"))
     }

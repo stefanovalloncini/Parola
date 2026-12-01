@@ -27,6 +27,17 @@ enum CaptionCues {
         return pieces.last { $0.start <= time } ?? pieces.first
     }
 
+    /// Names go on captions only where Paragraphs shows them too: with two speakers or more.
+    static func hasSeveralSpeakers(_ segments: [TranscriptSegment]) -> Bool {
+        var seen = Set<String>()
+        for segment in segments {
+            guard let name = TranscriptParagraphRule.speakerLabel(for: segment.speaker) else { continue }
+            seen.insert(name)
+            if seen.count > 1 { return true }
+        }
+        return false
+    }
+
     /// The speaker's name when it differs from the line before's.
     static func newSpeaker(at index: Int, in segments: [TranscriptSegment]) -> String? {
         guard let name = TranscriptParagraphRule.speakerLabel(for: segments[index].speaker) else { return nil }
@@ -165,9 +176,11 @@ final class CaptionFeed {
     @ObservationIgnored private weak var playback: TranscriptPlayback?
     @ObservationIgnored private var translation: @MainActor () -> [Int: String]? = { nil }
     @ObservationIgnored var speakerNames = false
+    @ObservationIgnored private var voices: (segmentCount: Int, several: Bool)?
 
     func attach(_ playback: TranscriptPlayback, translation: @escaping @MainActor () -> [Int: String]?) {
         detach()
+        voices = nil
         self.playback = playback
         self.translation = translation
         playback.watchClock(self) { [weak self] in self?.refresh() }
@@ -179,11 +192,18 @@ final class CaptionFeed {
         playback = nil
     }
 
+    private func hasSeveralSpeakers(_ segments: [TranscriptSegment]) -> Bool {
+        if let voices, voices.segmentCount == segments.count { return voices.several }
+        let several = CaptionCues.hasSeveralSpeakers(segments)
+        voices = (segments.count, several)
+        return several
+    }
+
     func refresh() {
         guard let playback else { return }
         let next = CaptionCues.cue(
             at: playback.watchedTime, in: playback.segments, hint: playback.currentSegmentIndex, translation: translation(),
-            speakerNames: speakerNames
+            speakerNames: speakerNames && hasSeveralSpeakers(playback.segments)
         )
         if next != cue { cue = next }
     }
@@ -208,14 +228,6 @@ enum VideoCaptionsSetting {
 
     static func fontSize(forVideoWidth width: CGFloat, size: VideoCaptionSize = .medium) -> CGFloat {
         (min(44, max(11, (width * 0.03).rounded())) * size.scale).rounded()
-    }
-
-    static func size(in defaults: UserDefaults) -> VideoCaptionSize {
-        defaults.string(forKey: sizeKey).flatMap(VideoCaptionSize.init(rawValue:)) ?? .medium
-    }
-
-    static func speakerNames(in defaults: UserDefaults) -> Bool {
-        defaults.bool(forKey: speakerNamesKey)
     }
 }
 
