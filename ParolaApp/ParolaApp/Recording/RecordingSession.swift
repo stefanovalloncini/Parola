@@ -6,6 +6,8 @@ struct RecordingSession: Equatable, Sendable {
     enum LiveTextNote: Equatable, Sendable {
         case unavailable(String)
         case stopped
+        /// The take records while the live model is still loading; its words follow.
+        case loading
     }
 
     /// A model still downloading under a take that is already recording.

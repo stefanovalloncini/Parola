@@ -86,7 +86,10 @@ extension AppModel {
     func startLiveText(take: TakeContext) {
         guard let live = liveMeeting, live.takeID == take.id else { return }
         beginLiveText()
-        updateSession(of: take.id) { $0.hasLiveText = true }
+        updateSession(of: take.id) {
+            $0.hasLiveText = true
+            $0.liveTextNote = .loading
+        }
         let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage)
         let source: CaptionSource = take.captureTargets.sorted().first.map { .app(bundleID: $0) } ?? .systemAudio
         let labeler = liveSpeakerLabeler()
@@ -102,6 +105,7 @@ extension AppModel {
                     await session.cancel()
                     return
                 }
+                updateSession(of: take.id) { if $0.liveTextNote == .loading { $0.liveTextNote = nil } }
                 startLabeling(live)
                 live.consumer = Task { @MainActor [weak self] in
                     for await event in events { self?.handleLiveMeetingEvent(event, live) }
@@ -197,6 +201,7 @@ extension AppModel {
     func beginLiveMeetingStop(of takeID: Int?) -> LiveMeetingTake? {
         guard let live = liveMeeting, live.takeID == takeID, !live.isStopping else { return nil }
         live.isStopping = true
+        updateSession(of: takeID) { if $0.liveTextNote == .loading { $0.liveTextNote = nil } }
         live.stopTask = Task { @MainActor in
             await live.starter?.value
             await live.session?.stop()

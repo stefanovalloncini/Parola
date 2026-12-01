@@ -12,6 +12,7 @@ struct LiveTranscriptPanelView: View {
     @Environment(\.serifTranscript) private var serif
 
     private static let followSlack: CGFloat = 24
+    static let loadingLine: LocalizedStringKey = "Recording. Live text starts once the model has loaded."
     private static let endID = "end"
 
     var body: some View {
@@ -73,9 +74,11 @@ struct LiveTranscriptPanelView: View {
             Image(systemName: "waveform")
                 .font(.system(size: 28))
                 .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
-            Text("Waiting for speech…")
+            Text(model.recording?.liveTextNote == .loading ? Self.loadingLine : "Waiting for speech…")
                 .font(DS.Font.body)
+                .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, DS.Spacing.large)
         .foregroundStyle(DS.Color.secondaryText)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Recording. Live text starts once the model has loaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione in corso. Il testo dal vivo parte appena il modello è caricato."
+          }
+        }
+      }
+    },
     "Name This Speaker": {
       "extractionState": "manual",
       "localizations": {

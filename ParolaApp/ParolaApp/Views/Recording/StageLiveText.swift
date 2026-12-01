@@ -112,8 +112,7 @@ struct StageLiveText: View {
             settled: styled.text,
             names: styled.names,
             partial: model.livePartialText,
-            quietLine: model.recording?.hasLiveText == true
-                ? "Words appear here as people speak" : "Your transcript appears here as you speak",
+            quietLine: Self.quietLine(for: model.recording),
             // The model's take, not the page's: a Stage on its way out keeps the take it was given, which is never over.
             isLive: model.takeIsRunning,
             caretBlinks: Self.caretBlinks(isOnScreen: isOnScreen, take: model.recording)
@@ -126,6 +125,11 @@ struct StageLiveText: View {
         .popover(isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), arrowEdge: .top) {
             if let naming { AssignSpeakerPopover(liveLabel: naming) }
         }
+    }
+
+    static func quietLine(for take: RecordingSession?) -> LocalizedStringKey {
+        if take?.liveTextNote == .loading { return LiveTranscriptPanelView.loadingLine }
+        return take?.hasLiveText == true ? "Words appear here as people speak" : "Your transcript appears here as you speak"
     }
 
     /// Only while words can come in and someone can see them: paused, the caret holds still and the text doesn't redraw.

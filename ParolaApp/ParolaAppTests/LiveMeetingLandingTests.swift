@@ -219,6 +219,29 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("while the live model loads the take says it is recording, and the note goes once text comes")
+        func loadingNoteShowsUntilTheModelIsReady() async throws {
+            try await withMocksCleared(.transcriber) {
+                let model = makeModel()
+                let session = ScriptedLiveSession(holdsStart: true)
+                await model.awaitModelListRefresh()
+                model.selectedModel = "openai_whisper-tiny"
+                model.liveTranscriberOverride = { _ in session }
+                try await startMeteredTake(model, source: .systemAudio, seconds: 2)
+
+                let waiting = await waitUntil { model.recording?.liveTextNote == .loading }
+                #expect(waiting)
+                #expect(model.recording?.hasLiveText == true)
+                session.finishLoading()
+                session.push(line(0, "first words"))
+
+                let arrived = await waitUntil { model.liveSegments.count == 1 }
+                #expect(arrived)
+                #expect(model.recording?.liveTextNote == nil)
+                model.cancelLiveMeeting(includingStopping: true)
+            }
+        }
+
         @Test("a failed full pass keeps the live transcript")
         func failedPassKeepsTheLiveTranscript() async throws {
             try await withMocksCleared(.transcriber) {
