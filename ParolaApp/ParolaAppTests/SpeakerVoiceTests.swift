@@ -525,6 +525,32 @@ struct SpeakerVoiceNamingTests {
         #expect(await model.withVoiceStore { await $0.state(for: entry.id).rejected } == [bruno.id])
     }
 
+    @Test("a full pass that carries a live name never gives that person to another speaker")
+    func carriedLiveNamesStay() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("name-carry")
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        let bruno = try await VoiceTestSupport.person(model, "Bruno", voice: 2)
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 2", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 3", as: VoiceTestSupport.voice(2))
+        let entry = try await VoiceTestSupport.seed(model)
+        try await VoiceTestSupport.open(model, entry)
+
+        var pass = RunLanding(
+            kind: .livePass, transcript: VoiceTestSupport.transcript(["Anna", "Speaker 2", "Speaker 3"]),
+            rerunEntryID: entry.id
+        )
+        pass.assigning = SpeakerAssignmentEdit(assign: ["Anna": anna.id])
+        _ = try await model.land(pass).value
+        await model.awaitLandingSteps()
+        await model.awaitVoiceWork()
+
+        let stored = try await model.library.load(entry.id)
+        #expect(stored.document.transcript.segments.map(\.speaker) == ["Anna", "Speaker 2", "Bruno"])
+        #expect(stored.entry.speakerAssignments == ["Anna": anna.id, "Bruno": bruno.id])
+        #expect(Set(model.voiceNames(inEntry: entry.id).keys) == [bruno.id])
+    }
+
     @Test("a voice name is in the voices file before the transcript or the map carries it")
     func markIsWrittenFirst() async throws {
         let (model, fake) = VoiceTestSupport.makeModel("name-atomic")
