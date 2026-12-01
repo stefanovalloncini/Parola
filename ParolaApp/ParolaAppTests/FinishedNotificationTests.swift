@@ -176,4 +176,80 @@ struct FinishedNotificationTests {
         #expect(FinishedNotifier.entryBody(seconds: 2_280, speakers: 1) == LibraryRowFormat.duration(2_280))
         #expect(FinishedNotifier.entryBody(seconds: 0, speakers: 0) == "Transcription finished.")
     }
+
+    private static func inbox(_ name: String) -> URL {
+        URL(fileURLWithPath: "/tmp/FinishedNotificationTests/Inbox/\(name).wav")
+    }
+
+    @Test("files waiting in a folder that holds them say how many and where, with Transcribe, and name their files")
+    func waitingFilesRequest() {
+        let one = FinishedNotifier.request(for: .filesWaiting(folder: "Inbox", files: [Self.inbox("a")])).content
+        #expect(one.title == "1 new file in Inbox")
+        #expect(one.body == "Waiting in the queue.")
+        #expect(one.categoryIdentifier == FinishedNotifier.waitingCategoryID)
+        #expect(one.threadIdentifier == FinishedNotifier.threadID)
+        #expect(one.userInfo[FinishedNotifier.targetKey] as? String == FinishedRun.Target.queue.rawValue)
+        #expect(one.userInfo[FinishedNotifier.filesKey] as? [String] == [Self.inbox("a").path])
+        let three = FinishedNotifier.request(for: .filesWaiting(folder: "Inbox", files: ["a", "b", "c"].map(Self.inbox))).content
+        #expect(three.title == "3 new files in Inbox")
+        let actions = FinishedNotifier.waitingCategory().actions
+        #expect(actions.map(\.title) == ["Transcribe"])
+        #expect(actions.map(\.identifier) == [FinishedNotifier.transcribeActionID])
+        #expect(actions.first?.options.contains(.foreground) == false, "Transcribe queues the files without bringing Parola forward")
+    }
+
+    @Test("Transcribe lets the notification's files go and leaves the folder's later ones held; a click opens the Queue")
+    func transcribeReleasesTheNamedFiles() {
+        let rig = rig("finished-waiting-transcribe")
+        let running = BatchJob(url: URL(fileURLWithPath: "/tmp/FinishedNotificationTests/running.wav"), status: .transcribing)
+        let first = BatchJob(url: Self.inbox("a"))
+        let second = BatchJob(url: Self.inbox("b"))
+        let later = BatchJob(url: Self.inbox("later"))
+        rig.model.batchJobs = [running, first, second, later]
+        rig.model.heldBatchJobIDs = [first.id, second.id, later.id]
+        let queue = FinishedRun.Target.queue.rawValue
+
+        rig.notifier.respond(to: FinishedNotifier.transcribeActionID, target: queue, files: [first.url.path, second.url.path])
+
+        #expect(rig.model.heldBatchJobIDs == [later.id])
+        #expect(rig.model.batchJobIsNextToRun(first.id))
+        #expect(rig.model.route != .queue, "Transcribe leaves the window where it was")
+
+        rig.notifier.respond(to: UNNotificationDefaultActionIdentifier, target: queue)
+        #expect(rig.model.route == .queue)
+    }
+
+    @Test("held files that arrive together make one notification per folder, and none while Parola is in front or posts nothing")
+    func waitingFilesAreGrouped() async {
+        let rig = rig("finished-waiting-group")
+        rig.model.waitingFilesWindow = .seconds(3_600)
+        let folder = Self.inbox("a").deletingLastPathComponent()
+        for name in ["a", "b", "c"] { rig.model.noteFileWaiting(Self.inbox(name), in: folder) }
+        rig.model.postWaitingFiles()
+        await rig.notifier.settled()
+        #expect(rig.gateway.posted.map(\.content.title) == ["3 new files in Inbox"])
+
+        rig.model.appIsActive = { true }
+        rig.model.noteFileWaiting(Self.inbox("d"), in: folder)
+        rig.model.postWaitingFiles()
+        await rig.notifier.settled()
+        #expect(rig.gateway.posted.count == 1)
+
+        let unposted = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("finished-waiting-none"))
+        unposted.appIsActive = { false }
+        unposted.noteFileWaiting(Self.inbox("e"), in: folder)
+        #expect(unposted.waitingFileGroups.isEmpty, "a launch that posts no notifications collects nothing")
+    }
+
+    @Test("the notification goes on its own once the short wait for more files is over")
+    func waitingFilesPostAfterTheWait() async {
+        let rig = rig("finished-waiting-window")
+        rig.model.waitingFilesWindow = .milliseconds(20)
+        rig.model.noteFileWaiting(Self.inbox("a"), in: Self.inbox("a").deletingLastPathComponent())
+
+        let posted = await waitUntil { !rig.gateway.posted.isEmpty }
+
+        #expect(posted)
+        #expect(rig.gateway.posted.map(\.content.title) == ["1 new file in Inbox"])
+    }
 }

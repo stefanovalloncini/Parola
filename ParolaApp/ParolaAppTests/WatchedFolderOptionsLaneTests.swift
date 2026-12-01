@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import Parola
 import ParolaCore
 import ParolaTestSupport
@@ -161,6 +162,59 @@ extension TranscriberMockSuites {
                     model.resumePendingBatchJobs()
                     await waitUntil(timeoutMs: 20_000) { model.batchJobs.allSatisfy { $0.status == .done } }
                     #expect(model.heldBatchJobIDs.isEmpty)
+                }
+            }
+        }
+
+        @Test("files a holding folder collects while Parola is in the background make one notification with their count")
+        func heldArrivalsNotifyOnce() async throws {
+            try await withMocksCleared(.transcriber) {
+                await install()
+                var options = WatchedFolderOptions()
+                options.autoTranscribes = false
+                try await withRig("held-notify", options: options, files: ["One", "Two"]) { rig in
+                    let model = rig.model
+                    let gateway = WaitingFilesGateway()
+                    let notifier = FinishedNotifier(center: gateway, bringForward: { _ in })
+                    notifier.bind(model)
+                    model.appIsActive = { false }
+                    model.waitingFilesWindow = .seconds(3_600)
+
+                    model.handleWatchedArrival(try #require(rig.files["One"]))
+                    model.handleWatchedArrival(try #require(rig.files["Two"]))
+                    model.handleWatchedArrival(try #require(rig.files["Two"]))
+                    model.postWaitingFiles()
+                    await notifier.settled()
+
+                    let content = try #require(gateway.posted.first?.content)
+                    #expect(gateway.posted.count == 1)
+                    #expect(content.title == "2 new files in Inbox")
+                    let arrived = ["One", "Two"].compactMap { rig.files[$0]?.path }
+                    #expect(content.userInfo[FinishedNotifier.filesKey] as? [String] == arrived)
+                }
+            }
+        }
+
+        @Test("a folder that transcribes its files posts no new-file notification")
+        func transcribingFolderPostsNoWaitingNotification() async throws {
+            try await withMocksCleared(.transcriber) {
+                await install()
+                try await withRig("auto-notify", options: WatchedFolderOptions()) { rig in
+                    let model = rig.model
+                    let gateway = WaitingFilesGateway()
+                    let notifier = FinishedNotifier(center: gateway, bringForward: { _ in })
+                    notifier.bind(model)
+                    model.appIsActive = { false }
+                    model.waitingFilesWindow = .seconds(3_600)
+
+                    model.handleWatchedArrival(try #require(rig.files["Standup"]))
+                    await landed(model)
+                    model.postWaitingFiles()
+                    await notifier.settled()
+
+                    #expect(await model.library.list().count == 1)
+                    let categories = gateway.posted.map(\.content.categoryIdentifier)
+                    #expect(!categories.contains(FinishedNotifier.waitingCategoryID))
                 }
             }
         }
@@ -500,4 +554,15 @@ extension TranscriberMockSuites {
             }
         }
     }
+}
+
+@MainActor
+private final class WaitingFilesGateway: NotificationCenterGateway {
+    var posted: [UNNotificationRequest] = []
+
+    func register(_ categories: [UNNotificationCategory], delegate: any UNUserNotificationCenterDelegate) {}
+    func authorizationStatus() async -> UNAuthorizationStatus { .authorized }
+    func requestAuthorization() async -> Bool { true }
+    func post(_ request: UNNotificationRequest) { posted.append(request) }
+    func withdraw(_ identifier: String) {}
 }

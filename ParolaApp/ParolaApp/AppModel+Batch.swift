@@ -466,6 +466,15 @@ extension AppModel {
         pumpWatchedLane()
     }
 
+    /// Transcribe on a watched folder's notification: the files it names stop waiting for Resume, and the others stay held.
+    func transcribeWaitingFiles(_ urls: [URL]) {
+        let named = Set(urls.map(\.standardizedFileURL.path))
+        let released = batchJobs.filter { $0.status == .pending && named.contains($0.url.standardizedFileURL.path) }.map(\.id)
+        guard !released.isEmpty else { return }
+        heldBatchJobIDs.subtract(released)
+        if batchTask == nil, !batchIsRunning { resumeWaitingBatchJobs() }
+    }
+
     var canResumeBatch: Bool {
         batchTask == nil && !batchIsRunning && !batchBuckets.rows(.pending).isEmpty
     }

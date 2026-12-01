@@ -1368,6 +1368,11 @@ final class AppModel {
     @ObservationIgnored var offerWatchedFileAgain: (@MainActor (URL) -> Void)?
     /// Batch jobs a watched folder added without starting them, and jobs restored after a quit: only Resume runs them.
     @ObservationIgnored var heldBatchJobIDs: Set<BatchJob.ID> = []
+    /// Held files that arrived out of sight, by watched folder, until their one notification goes.
+    @ObservationIgnored var waitingFileGroups: [URL: [URL]] = [:]
+    @ObservationIgnored var waitingFilesPost: Task<Void, Never>?
+    /// How long the first held arrival's notification waits for the files that come in after it.
+    @ObservationIgnored var waitingFilesWindow: Duration = .seconds(3)
     @ObservationIgnored var watchedLaneTask: Task<Void, Never>?
     @ObservationIgnored var backgroundArrivalID: WatchedArrival.ID?
     @ObservationIgnored var laneOwesRing = false

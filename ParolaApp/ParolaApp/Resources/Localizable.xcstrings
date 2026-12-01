@@ -33896,6 +33896,39 @@
           }
         }
       }
+    },
+    "1 new file in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 nuovo file in %@"
+          }
+        }
+      }
+    },
+    "%lld new files in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nuovi file in %@"
+          }
+        }
+      }
+    },
+    "Waiting in the queue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa nella coda."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

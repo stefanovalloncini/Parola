@@ -239,7 +239,7 @@ extension AppModel {
     func handleWatchedArrival(_ url: URL) {
         let store = watchedFoldersIfWatching
         let folder = store?.folder(containing: url)
-        if let store, let folder, !store.options(for: folder.id).autoTranscribes, holdWatchedFileInBatch(url) { return }
+        if let store, let folder, !store.options(for: folder.id).autoTranscribes, holdWatchedFileInBatch(url, from: folder.root) { return }
         enqueueWatchedArrival(WatchedArrival(url: url, folderID: folder?.id, folderPath: folder?.root.path))
     }
 
@@ -266,13 +266,14 @@ extension AppModel {
     }
 
     /// A folder that doesn't transcribe by itself hands its new files to Batch as pending jobs; false when Batch is off.
-    private func holdWatchedFileInBatch(_ url: URL) -> Bool {
+    private func holdWatchedFileInBatch(_ url: URL, from folder: URL) -> Bool {
         guard features.isEnabled(.batch) else { return false }
         if batchJobs.contains(where: { $0.url == url && $0.status == .pending }) { return true }
         let job = BatchJob(url: url)
         heldBatchJobIDs.insert(job.id)
         batchJobs.append(job)
         if selectedBatchJobID == nil { selectedBatchJobID = job.id }
+        noteFileWaiting(url, in: folder)
         switch arrivalNotice?.state {
         case nil, .saved, .exported:
             arrivalNotice = ArrivalNotice(queued: url)
@@ -282,6 +283,30 @@ extension AppModel {
             break
         }
         return true
+    }
+
+    /// Out of sight, a held file waits a moment for the files that come with it, so one notification counts them all.
+    func noteFileWaiting(_ url: URL, in folder: URL) {
+        guard finishedNotifier != nil, !appIsActive() else { return }
+        waitingFileGroups[folder, default: []].append(url)
+        guard waitingFilesPost == nil else { return }
+        let window = waitingFilesWindow
+        let clock = clock
+        waitingFilesPost = Task { [weak self] in
+            try? await Task.sleep(for: window, clock: clock)
+            guard !Task.isCancelled else { return }
+            self?.postWaitingFiles()
+        }
+    }
+
+    func postWaitingFiles() {
+        waitingFilesPost?.cancel()
+        waitingFilesPost = nil
+        let groups = waitingFileGroups.sorted { $0.key.path < $1.key.path }
+        waitingFileGroups = [:]
+        for (folder, files) in groups {
+            finishedNotifier?.post(.filesWaiting(folder: folder.lastPathComponent, files: files))
+        }
     }
 
     func openBatchFromNotice() {
