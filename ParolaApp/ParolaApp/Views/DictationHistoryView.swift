@@ -205,6 +205,7 @@ struct DictationHistoryPage: View {
                 Text("The \(keptCount) dictations on this Mac and their recordings are deleted. This can't be undone.")
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = Date() }
+            .onDisappear { model.stopDictationAudio() }
             .axBranch("DictationHistory")
     }
 
@@ -376,6 +377,7 @@ struct DictationHistoryPage: View {
             hasAudio: history.hasAudio(record),
             isTranscribing: history.transcribing.contains(record.id),
             notice: history.notices[record.id],
+            isPlayingAudio: model.dictationAudio.playingID == record.id,
             canInsert: model.canInsertAgain(record),
             now: now,
             actions: DictationHistoryRowActions(
@@ -386,6 +388,8 @@ struct DictationHistoryPage: View {
                 cleanUpAgain: { Task { await model.cleanUpDictationAgain(record.id) } },
                 saveToLibrary: { Task { await model.saveDictationToLibrary(record.id) } },
                 showInLibrary: { model.showDictationInLibrary(record) },
+                playAudio: { Task { await model.toggleDictationAudio(record.id) } },
+                exportAudio: { Task { await model.exportDictationAudio(record.id) } },
                 delete: { model.deleteDictations(selection.contains(record.id) ? selection : [record.id]) }
             )
         )
@@ -397,6 +401,7 @@ struct DictationHistoryPage: View {
         guard model.dictationHistoryIsOn else {
             groups = []
             keptCount = 0
+            model.stopDictationAudio()
             return
         }
         let kept = history.visibleRecords(now: now)
@@ -408,6 +413,7 @@ struct DictationHistoryPage: View {
         groups = await Task.detached(priority: .userInitiated) {
             DictationHistoryRows.groups(of: kept, matching: query, now: day, calendar: calendar, locale: locale)
         }.value
+        model.stopDictationAudioIfGone(shown: Set(groups.flatMap(\.records).map(\.id)))
     }
 }
 

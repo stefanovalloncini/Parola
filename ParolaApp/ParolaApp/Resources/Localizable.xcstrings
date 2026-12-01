@@ -33314,6 +33314,39 @@
           }
         }
       }
+    },
+    "Play Audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduci audio"
+          }
+        }
+      }
+    },
+    "Stop Audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ferma audio"
+          }
+        }
+      }
+    },
+    "Couldn't play the dictation's audio." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile riprodurre l'audio della dettatura."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

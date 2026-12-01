@@ -736,6 +736,7 @@ final class AppModel {
         }
     }
     @ObservationIgnored let dictationHistory: DictationHistoryModel
+    @ObservationIgnored let dictationAudio: DictationAudioPlayer
     @ObservationIgnored var dictationHistoryDayTask: Task<Void, Never>?
     var dictationsPage: DictationsPage = .history
     var dictationHistorySelection: Set<UUID> = []
@@ -1908,7 +1909,9 @@ final class AppModel {
     /// What Reset and ask again raises once the answer is cleared; nil asks macOS itself.
     @ObservationIgnored var privacyAsk: (@MainActor (PrivacyService) async -> Void)?
 
-    var dictationState: DictationCoordinator.State = .idle
+    var dictationState: DictationCoordinator.State = .idle {
+        didSet { if case .listening = dictationState { dictationAudio.stop() } }
+    }
     /// The meter the take in progress writes; set once per take, never per buffer.
     private(set) var recordingLevelMeter: LevelMeter?
     /// The levels the take has drawn, kept here rather than in the pane so a rebuilt pane keeps its waveform.
@@ -3050,6 +3053,7 @@ final class AppModel {
             mirrorsToSpotlight: Self.mirrorsToSpotlight(bootstrap)
         )
         self.dictationHistory = DictationHistoryModel(store: Self.dictationHistoryStore(for: bootstrap))
+        self.dictationAudio = DictationAudioPlayer(makeClip: DictationAudioPlayer.clipMaker(for: bootstrap))
         self.capturePermissions = SystemCapturePermissions.forLaunch(sideEffects: bootstrap.sideEffects)
         self.privacyReset = PrivacyReset.forLaunch(sideEffects: bootstrap.sideEffects)
         // Takes must outlive a failed transcription, a crash, and the OS temp purge.
@@ -4752,6 +4756,7 @@ final class AppModel {
     }
 
     private func beginSession(_ session: RecordingSession) {
+        dictationAudio.stop()
         takeLevels = TakeLevelHistory()
         takeMicLevels = nil
         if takeMicTrackState != nil { takeMicTrackState = nil }

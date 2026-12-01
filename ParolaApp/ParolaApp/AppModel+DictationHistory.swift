@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import ParolaCore
 import ParolaDictation
+import UniformTypeIdentifiers
 
 enum DictationsPage: Equatable, Sendable {
     case history, saved
@@ -59,6 +60,7 @@ extension AppModel {
 
     func applyDictationHistoryAudioChange() {
         if !dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
+        stopDictationAudioIfGone()
     }
 
     /// Run once after settings are read in bulk, at launch and after an import or a reset. The deleting and sweeping belong to launches that own the history.
@@ -120,6 +122,7 @@ extension AppModel {
     func deleteDictations(_ ids: Set<UUID>) {
         let gone = dictationHistory.delete(ids)
         guard !gone.isEmpty else { return }
+        stopDictationAudioIfGone()
         registerDeleteUndo(gone)
     }
 
@@ -141,6 +144,74 @@ extension AppModel {
 
     func clearDictationHistory() {
         dictationHistory.clear()
+        stopDictationAudioIfGone()
+    }
+
+    // MARK: - Audio
+
+    /// Plays the row's audio, or stops it when it is the one playing. Nothing starts while a take, a dictation or captions use the microphone.
+    func toggleDictationAudio(_ id: UUID) async {
+        if dictationAudio.playingID == id {
+            dictationAudio.stop()
+            return
+        }
+        guard readingBlockedReason == nil, let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
+              let url = await dictationHistory.audioURL(for: record),
+              readingBlockedReason == nil, dictationHistory.record(id: id) != nil else { return }
+        for player in ownPlayers() where player.isPlaying() { player.pause() }
+        readAloud.mediaStartedPlaying()
+        if !dictationAudio.play(id, url: url) {
+            nonFatalWarning = String(localized: "Couldn't play the dictation's audio.")
+        }
+    }
+
+    func stopDictationAudio() {
+        dictationAudio.stop()
+    }
+
+    /// Playing stops once its row is gone: deleted, swept, without its audio, or left out of `shown`.
+    func stopDictationAudioIfGone(shown: Set<UUID>? = nil) {
+        guard let id = dictationAudio.playingID else { return }
+        if shown?.contains(id) != false, let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record) { return }
+        dictationAudio.stop()
+    }
+
+    func exportDictationAudio(_ id: UUID) async {
+        guard let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
+              let source = await dictationHistory.audioURL(for: record) else { return }
+        let types = UTType(filenameExtension: source.pathExtension).map { [$0] } ?? []
+        guard let destination = await filePicker.chooseSaveDestination(
+            suggestedName: Self.dictationAudioName(for: record, fileExtension: source.pathExtension), allowedTypes: types
+        ) else { return }
+        do {
+            try await Self.offMainIO {
+                let fileManager = FileManager.default
+                guard source.resolvingSymlinksInPath().path != destination.resolvingSymlinksInPath().path else { return }
+                if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }
+                try fileManager.copyItem(at: source, to: destination)
+                OutputMarker.mark(destination)
+            }
+        } catch {
+            ParolaLog.error(.export, "dictation audio export failed", [.error: .error(error)])
+            exportNotice = .failed(error)
+        }
+    }
+
+    /// The date and time the take ended, then its first words: `2026-12-01 14.05 Send the report to Marco.m4a`.
+    nonisolated static func dictationAudioName(
+        for record: DictationRecord, fileExtension: String = "m4a", timeZone: TimeZone = .current, bundle: Bundle = .main
+    ) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: record.date)
+        func two(_ value: Int?) -> String { String(format: "%02ld", value ?? 0) }
+        let stamp = "\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day)) \(two(parts.hour)).\(two(parts.minute))"
+        let text = record.finalText.isEmpty ? record.rawText : record.finalText
+        let words = text.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
+        let head = String(String(words.map { "/:".contains($0) ? "-" : $0 }).prefix(60))
+            .trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespaces))
+        let base = "\(stamp) \(head.isEmpty ? String(localized: "Dictation", bundle: bundle) : head)"
+        return fileExtension.isEmpty ? base : "\(base).\(fileExtension)"
     }
 
     func openDictationHistory(selecting id: UUID? = nil) {

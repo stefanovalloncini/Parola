@@ -11,6 +11,8 @@ struct DictationHistoryRowActions {
     var cleanUpAgain: () -> Void
     var saveToLibrary: () -> Void
     var showInLibrary: () -> Void
+    var playAudio: () -> Void
+    var exportAudio: () -> Void
     var delete: () -> Void
 }
 
@@ -22,6 +24,7 @@ struct DictationHistoryRow: View {
     let hasAudio: Bool
     let isTranscribing: Bool
     var notice: String?
+    var isPlayingAudio = false
     let canInsert: Bool
     let now: Date
     let actions: DictationHistoryRowActions
@@ -158,16 +161,38 @@ struct DictationHistoryRow: View {
                     .controlSize(.small)
             } else {
                 HStack(spacing: Self.actionSpacing) {
-                    copyButton
-                    insertButton
-                    RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
-                        .frame(width: RowActionSlot.width, height: RowActionSlot.height)
+                    if hasAudio {
+                        playButton
+                            .opacity(revealed || isPlayingAudio ? 1 : 0)
+                            .allowsHitTesting(revealed || isPlayingAudio)
+                    }
+                    Group {
+                        copyButton
+                        insertButton
+                        RowMenuButton(isSelected: isSelected) { MenuActionGroups(groups: menuGroups(includingCopy: false)) }
+                            .frame(width: RowActionSlot.width, height: RowActionSlot.height)
+                    }
+                    .opacity(revealed ? 1 : 0)
+                    .allowsHitTesting(revealed)
                 }
-                .opacity(revealed ? 1 : 0)
-                .allowsHitTesting(revealed)
             }
         }
-        .frame(width: RowActionSlot.width * 3 + Self.actionSpacing * 2, height: RowActionSlot.height, alignment: .trailing)
+        .frame(width: RowActionSlot.width * 4 + Self.actionSpacing * 3, height: RowActionSlot.height, alignment: .trailing)
+    }
+
+    private var playTitle: String {
+        isPlayingAudio ? String(localized: "Stop Audio") : String(localized: "Play Audio")
+    }
+
+    private var playButton: some View {
+        Button(action: actions.playAudio) {
+            RowActionGlyph(systemImage: isPlayingAudio ? "stop.fill" : "play.fill", onAccent: onAccent)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+        }
+        .buttonStyle(.plain)
+        .help(playTitle)
+        .accessibilityLabel(playTitle)
+        .axLeaf("Row.Button.PlayDictationAudio")
     }
 
     private var copyButton: some View {
@@ -207,13 +232,16 @@ struct DictationHistoryRow: View {
             : String(localized: "Open \(name) to insert the text again.")
     }
 
-    /// The right-click menu and VoiceOver's actions; the hover … leaves out Copy and Insert Again, which sit beside it.
+    /// The right-click menu and VoiceOver's actions; the hover … leaves out Copy, Insert Again and Play, which sit beside it.
     private func menuGroups(includingCopy: Bool) -> [[MenuActionItem]] {
         var items: [MenuActionItem] = []
         if includingCopy {
             let canInsert = canInsert
             items.append(MenuActionItem(id: "copy", title: Text("Copy"), perform: actions.copy))
             items.append(MenuActionItem(id: "insert", title: Text("Insert Again"), isEnabled: { canInsert }, perform: actions.insertAgain))
+            if hasAudio {
+                items.append(MenuActionItem(id: "playAudio", title: Text(verbatim: playTitle), perform: actions.playAudio))
+            }
         }
         if record.textDiffers {
             items.append(MenuActionItem(id: "copyOriginal", title: Text("Copy Original"), perform: actions.copyOriginal))
@@ -225,6 +253,7 @@ struct DictationHistoryRow: View {
         if hasAudio {
             let idle = !isTranscribing
             items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), isEnabled: { idle }, perform: actions.transcribeAgain))
+            items.append(MenuActionItem(id: "exportAudio", title: Text("Export Audio…"), perform: actions.exportAudio))
         }
         if record.libraryEntryID != nil {
             items.append(MenuActionItem(id: "showInLibrary", title: Text("Show in Library"), perform: actions.showInLibrary))

@@ -73,7 +73,8 @@ struct MenuAccessibilityParityTests {
             date: Date(), duration: 3, appName: "Notes", rawText: "hello there", finalText: "Hello there.", outcome: .inserted
         )
         let noop = DictationHistoryRowActions(
-            copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, cleanUpAgain: {}, saveToLibrary: {}, showInLibrary: {}, delete: {}
+            copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, cleanUpAgain: {}, saveToLibrary: {}, showInLibrary: {},
+            playAudio: {}, exportAudio: {}, delete: {}
         )
         let row = DictationHistoryRow(
             record: record, isSelected: false, isExpanded: false, hasAudio: true, isTranscribing: false, canInsert: false,
@@ -82,7 +83,7 @@ struct MenuAccessibilityParityTests {
         let hosted = HostedWindow(row, width: 700, height: 120)
         defer { hosted.close() }
         let element = HostedAccessibility.elements(in: hosted.host).first { $0.actions.contains("Delete") }
-        #expect(element?.actions == ["Copy", "Copy Original", "Transcribe Again", "Save to Library", "Delete"])
+        #expect(element?.actions == ["Copy", "Play Audio", "Copy Original", "Transcribe Again", "Export Audio…", "Save to Library", "Delete"])
     }
 
     @Test("a segment card's actions follow its menu: play and read, edit, copy, reshape, assign, delete", .timeLimit(.minutes(1)))

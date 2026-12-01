@@ -94,7 +94,7 @@ struct DictationCleanupNoteTests {
         var ran = false
         let actions = DictationHistoryRowActions(
             copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, cleanUpAgain: { ran = true },
-            saveToLibrary: {}, showInLibrary: {}, delete: {}
+            saveToLibrary: {}, showInLibrary: {}, playAudio: {}, exportAudio: {}, delete: {}
         )
         let note = DictationCleanupFailure.serviceFailed(service: "OpenAI").note()
         let row = DictationHistoryRow(

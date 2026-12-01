@@ -60,7 +60,7 @@ extension AppModel {
         readAloud.bind(
             blocked: { [weak self] in self?.readingBlockedReason },
             introductionShown: { [weak self] in self?.introduction.isPresented ?? false },
-            players: { [weak self] in self?.ownPlayers() ?? [] }
+            players: { [weak self] in self.map { $0.ownPlayers() + [$0.dictationAudio.handle] } ?? [] }
         )
         readAloud.bindSpeedFactor { [weak self] pack in self?.voiceDownloads.speeds[pack] }
         readAloud.setSpeed(readAloudRate)
