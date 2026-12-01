@@ -271,39 +271,59 @@ final class TranscriptFinder {
         }
         if markFractions != fractions { markFractions = fractions }
         let segments = transcript?.segments ?? []
-        let times = matches.map { match in
-            built[match.segmentID].flatMap { Self.matchTime(offset: match.range.lowerBound, in: segments[$0.position]) }
+        var times = [Double?](repeating: nil, count: matches.count)
+        var indicesBySegment: [TranscriptSegment.ID: [Int]] = [:]
+        for (index, match) in matches.enumerated() { indicesBySegment[match.segmentID, default: []].append(index) }
+        for (id, indices) in indicesBySegment {
+            guard let spot = built[id] else { continue }
+            let found = Self.matchTimes(offsets: indices.map { matches[$0].range.lowerBound }, in: segments[spot.position])
+            for (index, time) in zip(indices, found) { times[index] = time }
         }
         if matchTimes != times { matchTimes = times }
     }
 
-    /// Where a match at `offset` (UTF-16, in the segment's text) is heard: its word's start when the segment has word
-    /// timings, else its share of the segment's span. Words split unlike the text map across in proportion.
-    nonisolated static func matchTime(offset: Int, in segment: TranscriptSegment) -> Double? {
-        guard segment.end > segment.start else { return nil }
-        if let words = segment.words, !words.isEmpty {
-            let (token, tokens) = tokenIndex(at: offset, in: segment.text)
-            if tokens > 0 {
-                let index = tokens == words.count ? token : token * words.count / tokens
-                return words[min(max(index, 0), words.count - 1)].start
-            }
-        }
+    /// Where matches at `offsets` (UTF-16, in the segment's text) are heard: each one's word start when the text splits
+    /// into as many words as the timings hold, else its share of the words or, without timings, of the segment's span.
+    nonisolated static func matchTimes(offsets: [Int], in segment: TranscriptSegment) -> [Double?] {
+        guard segment.end > segment.start else { return offsets.map { _ in nil } }
         let length = segment.text.utf16.count
-        guard length > 0 else { return segment.start }
-        return segment.start + Double(min(max(offset, 0), length)) / Double(length) * (segment.end - segment.start)
+        func share(_ offset: Int) -> Double {
+            length > 0 ? Double(min(max(offset, 0), length)) / Double(length) : 0
+        }
+        guard let words = segment.words, !words.isEmpty else {
+            return offsets.map { segment.start + share($0) * (segment.end - segment.start) }
+        }
+        let starts = tokenStarts(in: segment.text)
+        guard starts.count == words.count else {
+            return offsets.map { words[min(Int(share($0) * Double(words.count)), words.count - 1)].start }
+        }
+        return offsets.map { offset in
+            var low = 0
+            var high = starts.count
+            while low < high {
+                let mid = (low + high) / 2
+                if starts[mid] <= offset { low = mid + 1 } else { high = mid }
+            }
+            return words[max(low - 1, 0)].start
+        }
     }
 
-    private nonisolated static func tokenIndex(at offset: Int, in text: String) -> (index: Int, count: Int) {
-        var count = 0
-        var index = -1
+    private nonisolated static func tokenStarts(in text: String) -> [Int] {
+        var starts: [Int] = []
         var inToken = false
         for (position, unit) in text.utf16.enumerated() {
-            let isSpace = Unicode.Scalar(unit).map { CharacterSet.whitespacesAndNewlines.contains($0) } ?? false
-            if !isSpace, !inToken { count += 1 }
-            inToken = !isSpace
-            if position == offset { index = inToken ? count - 1 : count }
+            let space = isSpace(unit)
+            if !space, !inToken { starts.append(position) }
+            inToken = !space
         }
-        return (index < 0 ? max(count - 1, 0) : min(index, max(count - 1, 0)), count)
+        return starts
+    }
+
+    private nonisolated static func isSpace(_ unit: UInt16) -> Bool {
+        switch unit {
+        case 0x09...0x0D, 0x20, 0x85, 0xA0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000: true
+        default: false
+        }
     }
 
     private func refreshHighlighting() {
