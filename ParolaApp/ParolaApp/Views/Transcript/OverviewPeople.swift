@@ -59,39 +59,19 @@ struct SpeakerPersonRow: View {
     private var person: Person? { model.person(forSpeaker: label) }
     private var state: SpeakerRowState { SpeakerRowState.of(person: person, label: label) }
 
+    /// The person whose name Parola gave this speaker by voice, while the user hasn't answered.
+    private var voiceNamed: UUID? {
+        guard let person, model.openEntryVoiceNames[person.id] != nil else { return nil }
+        return person.id
+    }
+
     var body: some View {
-        Group {
-            if state == .unassigned {
-                identity {
-                    Menu { choices } label: {
-                        Text("Assign…")
-                            .font(DS.Font.secondary)
-                            .foregroundStyle(DS.Color.accentInk)
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .layoutPriority(1)
-                    .accessibilityLabel(Text("Assign \(label)…"))
-                    .axLeaf("Inspector.Menu.Assign")
-                }
-            } else {
-                Menu { choices } label: {
-                    identity { EmptyView() }
-                        .contentShape(Rectangle())
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .background(
-                    RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                        .fill(hovering ? DS.Palette.surfaceHover : .clear)
-                        .padding(.horizontal, -DS.Spacing.tight)
-                )
-                .onHover { hovering = $0 }
-                .accessibilityLabel(Text(verbatim: spokenName))
-                .axLeaf("Inspector.Menu.Person")
+        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+            speakerLine
+            if let voiceNamed {
+                VoiceNameMark(person: voiceNamed, leafPrefix: "Inspector.Button")
+                    .padding(.leading, 8 + DS.Spacing.small)
+                    .padding(.bottom, DS.Spacing.tight)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,10 +84,46 @@ struct SpeakerPersonRow: View {
         }
     }
 
+    @ViewBuilder private var speakerLine: some View {
+        if state == .unassigned {
+            identity {
+                Menu { choices } label: {
+                    Text("Assign…")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.accentInk)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .layoutPriority(1)
+                .accessibilityLabel(Text("Assign \(label)…"))
+                .axLeaf("Inspector.Menu.Assign")
+            }
+        } else {
+            Menu { choices } label: {
+                identity { EmptyView() }
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                    .fill(hovering ? DS.Palette.surfaceHover : .clear)
+                    .padding(.horizontal, -DS.Spacing.tight)
+            )
+            .onHover { hovering = $0 }
+            .accessibilityLabel(Text(verbatim: spokenName))
+            .axLeaf("Inspector.Menu.Person")
+        }
+    }
+
     /// The label, the person when the label doesn't already say it, and the count in words.
     private var spokenName: String {
         var parts = [label]
         if case .person(let name) = state { parts.append(name) }
+        if voiceNamed != nil { parts.append(VoiceNameAnswers.spokenMark) }
         parts.append(SegmentCount.label(segmentCount))
         return parts.joined(separator: ", ")
     }
@@ -143,6 +159,13 @@ struct SpeakerPersonRow: View {
 
     @ViewBuilder
     private var choices: some View {
+        if let voiceNamed {
+            ForEach(VoiceNameAnswers.items(person: voiceNamed, model: model, leafPrefix: "Inspector.MenuItem")) { item in
+                Button(action: item.perform) { item.title }
+                    .axLeaf(item.leaf)
+            }
+            Divider()
+        }
         let choices = model.personMenuChoices(limit: 10)
         ForEach(choices.top) { candidate in
             Toggle(isOn: Binding(

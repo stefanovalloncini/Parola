@@ -24,19 +24,29 @@ struct TurnHeader: View {
     }
 
     var body: some View {
+        let voiceItems = voiceItems
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if let label = heading.label { name(label) }
             if let timeText { timeButton(timeText) }
         }
-        .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
+        .contextMenu { MenuActionGroups(groups: [voiceItems, menuItems]).menuIcons() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([heading.label, timeText].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(
+            [heading.label, voiceItems.isEmpty ? nil : VoiceNameAnswers.spokenMark, timeText].compactMap { $0 }.joined(separator: ", ")
+        )
         .accessibilityAddTraits(.isHeader)
-        .menuAccessibility([menuItems])
+        .menuAccessibility([voiceItems, menuItems])
         .axLeaf("Chunk.TurnHeader")
     }
 
     private var canAssign: Bool { host.isEditable && speaker != nil && heading.label != nil }
+
+    /// Confirm and Not Them, while the speaker's name is one Parola gave by voice.
+    private var voiceItems: [MenuActionItem] {
+        guard canAssign, let speaker, let person = model.person(forSpeaker: speaker),
+              model.openEntryVoiceNames[person.id] != nil else { return [] }
+        return VoiceNameAnswers.items(person: person.id, model: model, leafPrefix: "Chunk.MenuItem")
+    }
 
     @ViewBuilder
     private func name(_ label: String) -> some View {

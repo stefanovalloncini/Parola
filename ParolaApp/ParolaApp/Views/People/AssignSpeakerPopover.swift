@@ -77,15 +77,28 @@ struct AssignSpeakerPopover: View {
         .onAppear { if namesLiveTake { nameFocused = true } }
     }
 
+    /// The person whose name Parola gave this speaker by voice, while the user hasn't answered.
+    private var voiceNamed: UUID? {
+        guard !namesLiveTake, let assigned, model.openEntryVoiceNames[assigned.id] != nil else { return nil }
+        return assigned.id
+    }
+
     private var header: some View {
-        HStack(spacing: DS.Spacing.small) {
-            Circle()
-                .fill(labelColor)
-                .frame(width: 8, height: 8)
-            Text(verbatim: label)
-                .font(DS.Font.bodyStrong)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.small) {
+                Circle()
+                    .fill(labelColor)
+                    .frame(width: 8, height: 8)
+                Text(verbatim: label)
+                    .font(DS.Font.bodyStrong)
+                    .lineLimit(1)
+                    .accessibilityLabel(Text(verbatim: voiceNamed == nil ? label : "\(label), \(VoiceNameAnswers.spokenMark)"))
+                Spacer(minLength: 0)
+            }
+            if let voiceNamed {
+                VoiceNameMark(person: voiceNamed, leafPrefix: "Assign.Button") { dismiss() }
+                    .padding(.leading, 8 + DS.Spacing.small)
+            }
         }
         .padding(.horizontal, DS.Spacing.regular)
         .padding(.vertical, DS.Spacing.small)

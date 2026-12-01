@@ -23375,6 +23375,28 @@
         }
       }
     },
+    "Named by voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconosciuto dalla voce"
+          }
+        }
+      }
+    },
+    "Confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conferma"
+          }
+        }
+      }
+    },
     "Unassign Speaker": {
       "extractionState": "manual",
       "localizations": {
