@@ -63,6 +63,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "Transcription failed: \(reason)"
         case .modelLoadFailed(let name, let underlying):
             return "Couldn't load the model \(name) (\(underlying)). Its files may be damaged; delete it and download it again."
+        case .unreadableFile(_, FixedFailureText.fileHasNoAudioTrack):
+            return FixedFailureText.fileHasNoAudioTrack
         case .unreadableFile(let name, let reason):
             return "Parola couldn't read \(name)." + (reason.map { " \($0)" } ?? "")
         case .fileReadTimedOut(let name):

@@ -4,8 +4,10 @@ import Foundation
 /// Which of a file's audio tracks a transcription reads. The engines decode a file's first audio track, which is not
 /// always the one a player plays.
 enum AudioTrackChoice: Sendable, Equatable {
-    /// No audio track or one, a file AVFoundation can't lay out, or a first track that is what a player plays.
+    /// One audio track, a file AVFoundation can't lay out, or a first track that is what a player plays.
     case asIs
+    /// Other tracks, such as video, and no audio among them.
+    case noAudioTrack
     /// `heardByPlayer` is false when the player's own pick is silent from start to end and these tracks replace it.
     case tracks([CMPersistentTrackID], heardByPlayer: Bool)
 
@@ -17,6 +19,7 @@ enum AudioTrackChoice: Sendable, Equatable {
 
         var audio: [AudioTrack]
         var alternateGroups: [[CMPersistentTrackID]] = []
+        var hasOtherTracks = false
         var seconds = 0.0
     }
 
@@ -44,7 +47,8 @@ enum AudioTrackChoice: Sendable, Equatable {
         let asset = AVURLAsset(url: url)
         let loaded = await AsyncTimeout.run(deadline, clock: clock) { await layout(of: asset) }
         guard let layout = loaded ?? nil else { return .asIs }
-        guard let first = layout.audio.first, layout.audio.count > 1 else { return .asIs }
+        guard let first = layout.audio.first else { return layout.hasOtherTracks ? .noAudioTrack : .asIs }
+        guard layout.audio.count > 1 else { return .asIs }
         let (pick, fallbacks) = playerPick(in: layout)
         if !fallbacks.isEmpty, await AudioTrackSound.isSilent(url, tracks: pick, seconds: layout.seconds, deadline: deadline, clock: clock) == true {
             for fallback in fallbacks
@@ -59,7 +63,11 @@ enum AudioTrackChoice: Sendable, Equatable {
         do {
             let tracks = try await asset.load(.tracks)
             var layout = Layout(audio: [])
-            for track in tracks where track.mediaType == .audio {
+            for track in tracks {
+                guard track.mediaType == .audio else {
+                    layout.hasOtherTracks = true
+                    continue
+                }
                 layout.audio.append(Layout.AudioTrack(id: track.trackID, isEnabled: try await track.load(.isEnabled)))
             }
             guard layout.audio.count > 1 else { return layout }

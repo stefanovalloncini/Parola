@@ -7,6 +7,7 @@ public enum FixedFailureText {
     public static let fileIsEmpty = "The file is empty."
     public static let fileIsCopyProtected = "The file is copy-protected."
     public static let fileTypeNotReadable = "macOS can't read this kind of file."
+    public static let fileHasNoAudioTrack = "This file has no audio track."
     public static let fileNeedsFFmpeg = "Parola needs ffmpeg to read this kind of file. Install it with Homebrew (brew install ffmpeg), or convert the file to .mp4."
     public static let fileConversionFailed = "ffmpeg couldn't convert it. Convert the file to .mp4 and try again."
     public static let audioPartlyUndecodable = "macOS can't decode part of its audio. Install ffmpeg with Homebrew (brew install ffmpeg) and try again."

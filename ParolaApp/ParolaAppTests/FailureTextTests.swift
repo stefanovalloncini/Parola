@@ -270,6 +270,8 @@ struct FailureTextTests {
             == "Parola non è riuscita a trovare clip.mp4.")
         #expect(FailureText.message(for: ParolaError.audioLoadFailed(url, underlying: FixedFailureText.fileIsEmpty), bundle: it)
             == "Parola non è riuscita a caricare l'audio di clip.mp4. Il file è vuoto.")
+        #expect(FailureText.message(for: ParolaError.unreadableFile(name: "clip.mov", reason: FixedFailureText.fileHasNoAudioTrack), bundle: it)
+            == "Questo file non ha una traccia audio.")
     }
 
     @Test("a delete failure drops Core's own lead-in, and a failed download isn't framed twice")

@@ -143,6 +143,27 @@ struct TranscriptionSessionAudioTrackTests {
         #expect(run.read == file)
         #expect(run.heard == MultiTrackFixtures.Heard(low: true, high: false))
     }
+
+    @Test("a video with no audio track fails with its own message and the engine never runs")
+    func videoWithoutSound() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try await MultiTrackFixtures.videoWithoutSound("silent-film.mov", in: dir)
+        let engine = ListeningTranscriber()
+        let session = try await session(in: dir, engine: engine)
+
+        let error = await #expect(throws: ParolaError.self) {
+            try await session.transcribe(source: FileAudioSource(url: file), options: TranscriptionOptions(model: "openai_whisper-tiny"))
+        }
+        guard case .unreadableFile(let name, let reason)? = error else {
+            Issue.record("expected unreadableFile, got \(String(describing: error))")
+            return
+        }
+        #expect(name == "silent-film.mov")
+        #expect(reason == FixedFailureText.fileHasNoAudioTrack)
+        #expect(error?.errorDescription == "This file has no audio track.")
+        #expect(await engine.readURL == nil)
+    }
 }
 
 @Suite("Playing the audio track that was transcribed", .serialized)

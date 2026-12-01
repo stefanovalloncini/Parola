@@ -21863,6 +21863,17 @@
         }
       }
     },
+    "This file has no audio track.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo file non ha una traccia audio."
+          }
+        }
+      }
+    },
     "This is a test note from Parola.": {
       "extractionState": "manual",
       "localizations": {

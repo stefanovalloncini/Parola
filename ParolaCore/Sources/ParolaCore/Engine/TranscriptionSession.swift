@@ -344,6 +344,9 @@ public actor TranscriptionSession {
         switch await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock) {
         case .asIs:
             return nil
+        case .noAudioTrack:
+            ParolaLog.notice(.models, "the file has no audio track")
+            throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.fileHasNoAudioTrack)
         case .tracks(let tracks, _):
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
