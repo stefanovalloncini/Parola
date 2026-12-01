@@ -28,12 +28,18 @@ struct FailedStartForwardTests {
         #expect(model.route == .recording)
     }
 
-    @Test("nothing comes forward while Parola is in front, for a microphone take, or for a take that started")
+    @Test("nothing comes forward while Parola is in front, in a headless launch, for a microphone take, or for a take that started and was discarded")
     func otherCasesStayPut() async throws {
         let (inFront, inFrontCalls) = makeModel("in-front", active: true) { NoStartCapture() }
         inFront.startMeetingRecording()
         await waitUntil(timeoutMs: 5_000) { inFront.recording?.failureMessage != nil }
         #expect(inFrontCalls.count == 0)
+
+        let (headless, headlessCalls) = makeModel("headless", active: false) { NoStartCapture() }
+        headless.isHeadless = true
+        headless.startMeetingRecording()
+        await waitUntil(timeoutMs: 5_000) { headless.recording?.failureMessage != nil }
+        #expect(headlessCalls.count == 0)
 
         let (mic, micCalls) = makeModel("mic", active: false) { NoStartCapture() }
         mic.startRecording(source: .microphone)

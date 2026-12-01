@@ -108,7 +108,7 @@ extension AppModel {
     private func comeForwardIfStartFailed(from old: RecordingSession?) {
         guard let session = recording, session.source == .systemAudio, case .failed = session.state,
               session.failedWhile == .starting, old?.takeID != session.takeID || old?.failureMessage == nil,
-              failedStartCameForward != session.takeID, let comeForward = failedStartComesForward, !appIsActive() else { return }
+              failedStartCameForward != session.takeID, let comeForward = failedStartComesForward, !isHeadless, !appIsActive() else { return }
         failedStartCameForward = session.takeID
         showStage()
         comeForward()
