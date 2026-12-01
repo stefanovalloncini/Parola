@@ -29,7 +29,7 @@ struct SettingsTableTests {
         "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
         "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy",
         "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
-        "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
+        "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "meetingCaptureAppOnly", "meetingRecordsMicrophone",
         "meetingLiveTranscript",
@@ -89,7 +89,7 @@ struct SettingsTableTests {
         ],
         .customization: [
             "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
-            "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
+            "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         ],
         .watchedFolders: ["watchedFolders"],
         .recordMeetings: [
@@ -208,8 +208,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 143)
-        #expect(expected.count == 134)
+        #expect(Self.tableKeys.count == 145)
+        #expect(expected.count == 136)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -352,7 +352,7 @@ struct SettingsTableTests {
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
-        "inspectorDetailsExpanded", "inspectorInsightsExpanded",
+        "inspectorDetailsExpanded", "inspectorInsightsExpanded", "videoCaptionSize", "videoCaptionSpeakerNames",
     ]
 
     private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
@@ -373,6 +373,8 @@ struct SettingsTableTests {
         "introductionComplete": .bool(false),
         "inspectorDetailsExpanded": .bool(false),
         "inspectorInsightsExpanded": .bool(false),
+        "videoCaptionSize": .string("medium"),
+        "videoCaptionSpeakerNames": .bool(false),
     ]
 
     private static func tableDefault(of key: SettingKey) -> Scalar? {

@@ -33066,6 +33066,72 @@
           }
         }
       }
+    },
+    "Show Speaker Names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra i nomi degli speaker"
+          }
+        }
+      }
+    },
+    "Video captions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottotitoli dei video"
+          }
+        }
+      }
+    },
+    "Caption size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensione sottotitoli"
+          }
+        }
+      }
+    },
+    "How large captions are over a video, inline and in full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quanto sono grandi i sottotitoli sul video, nella finestra e a tutto schermo."
+          }
+        }
+      }
+    },
+    "Show speaker names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra i nomi degli speaker"
+          }
+        }
+      }
+    },
+    "Start a caption with the speaker's name when the speaker changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando cambia lo speaker, il sottotitolo comincia con il suo nome."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -65,7 +65,7 @@ struct VideoPanel: View {
                         VideoCaptionLayer(
                             playback: model.playback,
                             translation: { model.transcript?.translation?.segments },
-                            fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: geo.size.width)
+                            videoWidth: geo.size.width
                         )
                         .frame(maxWidth: geo.size.width * 0.9)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -79,6 +79,7 @@ struct VideoPanel: View {
                     overlayButton(captionsShown ? "captions.bubble.fill" : "captions.bubble", label: captionsShown ? "Hide Captions" : "Show Captions") {
                         captionsShown.toggle()
                     }
+                    .contextMenu { VideoCaptionOptions() }
                     .axLeaf("Video.Button.Captions")
                     overlayButton("arrow.up.left.and.arrow.down.right.circle.fill", label: "Full Screen Video", help: "Full Screen Video (⌃⌘F)") {
                         model.enterFullscreenVideo()

@@ -4,6 +4,8 @@ import ParolaCore
 
 struct CustomizationPane: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(VideoCaptionsSetting.sizeKey, store: DefaultsStore.current) private var captionSize = VideoCaptionSize.medium
+    @AppStorage(VideoCaptionsSetting.speakerNamesKey, store: DefaultsStore.current) private var captionSpeakerNames = false
 
     var body: some View {
         @Bindable var model = model
@@ -67,6 +69,24 @@ struct CustomizationPane: View {
                            description: "Shows transcripts in New York, a serif typeface.") {
                     Toggle("", isOn: $model.serifTranscript).labelsHidden()
                         .axLeaf("Customization.Toggle.SerifTranscript")
+                }
+            }
+            SettingsSection("Video captions") {
+                SettingRow("Caption size",
+                           description: "How large captions are over a video, inline and in full screen.") {
+                    Picker("", selection: $captionSize) {
+                        Text("Small").tag(VideoCaptionSize.small)
+                        Text("Medium").tag(VideoCaptionSize.medium)
+                        Text("Large").tag(VideoCaptionSize.large)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .axLeaf("Customization.Picker.CaptionSize")
+                }
+                SettingRow("Show speaker names",
+                           description: "Start a caption with the speaker's name when the speaker changes.") {
+                    Toggle("", isOn: $captionSpeakerNames).labelsHidden()
+                        .axLeaf("Customization.Toggle.CaptionSpeakerNames")
                 }
             }
             ResetPaneButton(scope: .customization)

@@ -16,23 +16,37 @@ enum CaptionCues {
     static let pauseHold = 1.5
 
     /// The caption at `time`: the line that covers it, in translation when one is given for it.
-    static func cue(at time: Double, in segments: [TranscriptSegment], hint: Int? = nil, translation: [Int: String]? = nil) -> CaptionCue? {
+    static func cue(
+        at time: Double, in segments: [TranscriptSegment], hint: Int? = nil, translation: [Int: String]? = nil, speakerNames: Bool = false
+    ) -> CaptionCue? {
         guard time.isFinite, let index = lastStarted(at: time, in: segments, hint: hint) else { return nil }
         let segment = segments[index]
         guard time <= segment.end + pauseHold else { return nil }
-        let pieces = cues(for: segment, translation: translation?[segment.id])
+        let name = speakerNames ? newSpeaker(at: index, in: segments) : nil
+        let pieces = cues(for: segment, translation: translation?[segment.id], speakerName: name)
         return pieces.last { $0.start <= time } ?? pieces.first
     }
 
-    /// The line's text cut into captions of two lines at most, each timed by its share of the line.
-    static func cues(for segment: TranscriptSegment, translation: String? = nil) -> [CaptionCue] {
+    /// The speaker's name when it differs from the line before's.
+    static func newSpeaker(at index: Int, in segments: [TranscriptSegment]) -> String? {
+        guard let name = TranscriptParagraphRule.speakerLabel(for: segments[index].speaker) else { return nil }
+        let previous = index > 0 ? TranscriptParagraphRule.speakerLabel(for: segments[index - 1].speaker) : nil
+        return name == previous ? nil : name
+    }
+
+    /// The line's text cut into captions of two lines at most, each timed by its share of the line; a name opens the first.
+    static func cues(for segment: TranscriptSegment, translation: String? = nil, speakerName: String? = nil) -> [CaptionCue] {
         let translated = translation.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         let source = translated ?? segment.text
         let words = source.split(whereSeparator: \.isWhitespace).map(String.init)
-        let tokens = tokens(of: words)
+        var tokens = tokens(of: words)
         guard !tokens.isEmpty else { return [] }
+        var wordTimes = translated == nil && tokens.count == words.count ? spokenStarts(segment, wordCount: words.count) : nil
+        if let speakerName {
+            tokens.insert(Token(text: speakerName + ":"), at: 0)
+            wordTimes = wordTimes.map { [segment.start] + $0 }
+        }
         let groups = groups(of: tokens, limit: 2 * lineLength)
-        let wordTimes = translated == nil && tokens.count == words.count ? spokenStarts(segment, wordCount: words.count) : nil
         let span = max(0, segment.end - segment.start)
         let total = Double(width(joined(tokens)))
         var cues: [CaptionCue] = []
@@ -150,6 +164,7 @@ final class CaptionFeed {
     private(set) var cue: CaptionCue?
     @ObservationIgnored private weak var playback: TranscriptPlayback?
     @ObservationIgnored private var translation: @MainActor () -> [Int: String]? = { nil }
+    @ObservationIgnored var speakerNames = false
 
     func attach(_ playback: TranscriptPlayback, translation: @escaping @MainActor () -> [Int: String]?) {
         detach()
@@ -167,17 +182,58 @@ final class CaptionFeed {
     func refresh() {
         guard let playback else { return }
         let next = CaptionCues.cue(
-            at: playback.watchedTime, in: playback.segments, hint: playback.currentSegmentIndex, translation: translation()
+            at: playback.watchedTime, in: playback.segments, hint: playback.currentSegmentIndex, translation: translation(),
+            speakerNames: speakerNames
         )
         if next != cue { cue = next }
     }
 }
 
+enum VideoCaptionSize: String, CaseIterable, Sendable {
+    case small, medium, large
+
+    var scale: CGFloat {
+        switch self {
+        case .small: 0.8
+        case .medium: 1
+        case .large: 1.3
+        }
+    }
+}
+
 enum VideoCaptionsSetting {
     static let key = "videoCaptionsShown"
+    static let sizeKey = SettingKey.videoCaptionSize.rawValue
+    static let speakerNamesKey = SettingKey.videoCaptionSpeakerNames.rawValue
 
-    static func fontSize(forVideoWidth width: CGFloat) -> CGFloat {
-        min(44, max(11, (width * 0.03).rounded()))
+    static func fontSize(forVideoWidth width: CGFloat, size: VideoCaptionSize = .medium) -> CGFloat {
+        (min(44, max(11, (width * 0.03).rounded())) * size.scale).rounded()
+    }
+
+    static func size(in defaults: UserDefaults) -> VideoCaptionSize {
+        defaults.string(forKey: sizeKey).flatMap(VideoCaptionSize.init(rawValue:)) ?? .medium
+    }
+
+    static func speakerNames(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: speakerNamesKey)
+    }
+}
+
+/// The caption control's options, which its right-click menu and Settings show.
+struct VideoCaptionOptions: View {
+    @AppStorage(VideoCaptionsSetting.sizeKey, store: DefaultsStore.current) private var size = VideoCaptionSize.medium
+    @AppStorage(VideoCaptionsSetting.speakerNamesKey, store: DefaultsStore.current) private var speakerNames = false
+
+    var body: some View {
+        Picker("Caption Size", selection: $size) {
+            Text("Small").tag(VideoCaptionSize.small)
+            Text("Medium").tag(VideoCaptionSize.medium)
+            Text("Large").tag(VideoCaptionSize.large)
+        }
+        .pickerStyle(.inline)
+        .axLeaf("Video.Picker.CaptionSize")
+        Toggle("Show Speaker Names", isOn: $speakerNames)
+            .axLeaf("Video.Toggle.CaptionSpeakerNames")
     }
 }
 
@@ -185,13 +241,22 @@ enum VideoCaptionsSetting {
 struct VideoCaptionLayer: View {
     let playback: TranscriptPlayback
     let translation: @MainActor () -> [Int: String]?
-    let fontSize: CGFloat
+    let videoWidth: CGFloat
 
+    @AppStorage(VideoCaptionsSetting.sizeKey, store: DefaultsStore.current) private var size = VideoCaptionSize.medium
+    @AppStorage(VideoCaptionsSetting.speakerNamesKey, store: DefaultsStore.current) private var speakerNames = false
     @State private var feed = CaptionFeed()
 
     var body: some View {
-        VideoCaptionText(feed: feed, fontSize: fontSize)
-            .onAppear { feed.attach(playback, translation: translation) }
+        VideoCaptionText(feed: feed, fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: videoWidth, size: size))
+            .onAppear {
+                feed.speakerNames = speakerNames
+                feed.attach(playback, translation: translation)
+            }
+            .onChange(of: speakerNames) { _, shown in
+                feed.speakerNames = shown
+                feed.refresh()
+            }
             .onDisappear { feed.detach() }
     }
 }

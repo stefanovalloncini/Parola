@@ -25,6 +25,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     case serifTranscript
     case showTranscriptTimestamps
     case showTimestampMilliseconds
+    case videoCaptionSize
+    case videoCaptionSpeakerNames
     case appAccentColor
     case themeIsCustom
     case themeCustomPaletteJSON
@@ -257,6 +259,8 @@ extension SettingKey {
         case .serifTranscript: .bool(false, .pane(.customization)) { $0.serifTranscript = try $1.settingBool() }
         case .showTranscriptTimestamps: .bool(true, .pane(.customization))
         case .showTimestampMilliseconds: .bool(false, .pane(.customization))
+        case .videoCaptionSize: .string(VideoCaptionSize.medium.rawValue, .pane(.customization))
+        case .videoCaptionSpeakerNames: .bool(false, .pane(.customization))
         case .appAccentColor: .string(ThemePreset.defaultPreset.rawValue, .pane(.customization)) { model, value in
             let preset = try value.settingChoice(ThemePreset.self)
             model.repaintThemeIfPaletteMoved { model.appAccentRaw = preset.rawValue }

@@ -25,7 +25,7 @@ struct FullscreenVideoView: View {
                     VideoCaptionLayer(
                         playback: playback,
                         translation: { model.transcript?.translation?.segments },
-                        fontSize: VideoCaptionsSetting.fontSize(forVideoWidth: geo.size.width)
+                        videoWidth: geo.size.width
                     )
                     .frame(maxWidth: geo.size.width * 0.86)
                     .padding(.bottom, Self.controlsHeight + 2 * Self.controlsMargin)
@@ -82,6 +82,7 @@ private struct FullscreenControls: View {
                       help: captionsShown ? "Hide Captions (C)" : "Show Captions (C)") {
                     captionsShown.toggle()
                 }
+                .contextMenu { VideoCaptionOptions() }
                 .axLeaf("FullscreenVideo.Button.Captions")
                 PlaybackSpeedMenu(playback: playback)
                 glyph("arrow.down.right.and.arrow.up.left", label: "Exit Full Screen", help: "Exit Full Screen (Esc)") {
