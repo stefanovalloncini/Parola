@@ -406,6 +406,7 @@ extension AppModel {
         guard source != target, person(id: source) != nil, person(id: target) != nil else { return }
         let targets = entries(withPerson: source)
         guard let merged = await peopleStore.merge(source, into: target) else { return }
+        voicePeopleMerged(source, into: merged.id)
         await refreshPeople()
         await rewriteEntries(targets, from: source, toName: merged.name, keeping: merged.id)
     }
@@ -415,6 +416,7 @@ extension AppModel {
     func deletePerson(_ id: UUID) async {
         let targets = entries(withPerson: id)
         guard await peopleStore.delete(id) else { return }
+        voicePersonDeleted(id)
         if personFilter == id { personFilter = nil }
         await refreshPeople()
         for entry in targets {
@@ -479,7 +481,7 @@ extension AppModel {
     }
 
     /// Queues one map transform behind the last, so the bundle sees them in the order they were made.
-    private func scheduleAssignmentWrite(
+    func scheduleAssignmentWrite(
         for entryID: LibraryEntry.ID,
         _ transform: @escaping @Sendable (inout [String: UUID]) -> Void
     ) {
@@ -493,6 +495,7 @@ extension AppModel {
                 if speakerAssignmentWriteSerials[entryID] == serial {
                     patchLibraryEntry(id: entryID) { $0.speakerAssignments = updated }
                 }
+                voiceMapChanged(entryID)
             } catch {
                 ParolaLog.error(.library, "speaker assignments not written", Self.entryFields(entryID, error))
             }

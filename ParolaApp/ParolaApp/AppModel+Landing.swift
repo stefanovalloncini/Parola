@@ -39,7 +39,7 @@ struct RunLanding {
     }
 
     let kind: Kind
-    let transcript: Transcript
+    var transcript: Transcript
     var audioSource: URL?
     var source: EntrySource = .file
     var category: EntryCategory = .transcription
@@ -252,27 +252,34 @@ extension AppModel {
     func land(_ landing: RunLanding) -> Task<LibraryEntry, any Error> {
         let policy = landing.policy
         let navigation = loadEntryGeneration
-        let sidecars = policy.export == .batchPresets ? writeBatchSidecars(landing) : nil
+        let namesFirst = voiceNamingMayRun(on: landing)
+        let sidecars = policy.export == .batchPresets && !namesFirst ? writeBatchSidecars(landing) : nil
         let saving = saveLanding(landing, navigation: navigation)
-        startLandingSteps(after: saving, landing, navigation: navigation, sidecars: sidecars)
+        startLandingSteps(
+            after: saving, landing, navigation: navigation, sidecars: sidecars, namesByVoice: true,
+            sidecarsAfterNames: policy.export == .batchPresets && namesFirst
+        )
         return saving
     }
 
     /// The steps of a landing for an entry that is already saved: a take whose full pass failed, was dropped or never ran.
     func runLandingSteps(for entry: LibraryEntry, landing: RunLanding) {
         startLandingSteps(
-            after: Task { entry }, landing, navigation: loadEntryGeneration, sidecars: nil
+            after: Task { entry }, landing, navigation: loadEntryGeneration, sidecars: nil, namesByVoice: false,
+            sidecarsAfterNames: false
         )
     }
 
     private func startLandingSteps(
-        after saving: Task<LibraryEntry, any Error>, _ landing: RunLanding, navigation: Int,
-        sidecars: Task<[ExportJobResult], Never>?
+        after saving: Task<LibraryEntry, any Error>, _ saved: RunLanding, navigation: Int,
+        sidecars eager: Task<[ExportJobResult], Never>?, namesByVoice: Bool, sidecarsAfterNames: Bool
     ) {
-        let policy = landing.policy
+        let policy = saved.policy
         landingSteps = Task { [weak self] in
             let entry = try? await saving.value
             guard let self else { return }
+            let landing = namesByVoice ? await self.namesByVoice(saved, entry: entry) : saved
+            let sidecars = sidecarsAfterNames ? writeBatchSidecars(landing) : eager
             // Exports read nothing the AI writes, so they don't wait for the card.
             var exports: Task<Void, Never>?
             var originals = sidecars

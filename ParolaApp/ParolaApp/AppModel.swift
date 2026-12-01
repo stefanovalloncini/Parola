@@ -1226,6 +1226,13 @@ final class AppModel {
     /// Bumped when a sidebar pick opens nothing; @Observable skips the same-value writes such a pick makes, so this makes the list look again.
     var sidebarRefusedPicks = 0
     var showMostUsedPeople: Bool = SettingKey.showMostUsedPeople.defaultBool { didSet { defaults.set(showMostUsedPeople, for: .showMostUsedPeople) } }
+    var voiceRecognitionEnabled: Bool = SettingKey.voiceRecognitionEnabled.defaultBool {
+        didSet {
+            defaults.set(voiceRecognitionEnabled, for: .voiceRecognitionEnabled)
+            if !voiceRecognitionEnabled { stopVoiceRecognitionWork() }
+        }
+    }
+    @ObservationIgnored let speakerVoices: SpeakerVoiceRecognition
     /// The speaker-map writes in flight, kept in order so the bundle never sees them out of turn.
     @ObservationIgnored var speakerAssignmentWriteTask: Task<Void, Never>?
     /// The person renames in flight, run in order so a quick undo and redo never interleave their rewrites.
@@ -1683,6 +1690,7 @@ final class AppModel {
         self.liveCaptionsSourceRaw = CaptionSource(setting: defaults.string(.liveCaptionsSource)).setting
         self.remoteAIAcknowledged = defaults.bool(.remoteAIAcknowledged)
         self.showMostUsedPeople = defaults.bool(.showMostUsedPeople)
+        self.voiceRecognitionEnabled = defaults.bool(.voiceRecognitionEnabled)
         self.openEntriesInNewWindow = defaults.bool(.openEntriesInNewWindow)
         self.libraryGroupsByDate = defaults.bool(.libraryGroupsByDate)
         self.librarySortOrder = LibrarySortOrder(rawValue: defaults.string(.librarySortOrder)) ?? .newest
@@ -3054,6 +3062,7 @@ final class AppModel {
             storageURL: bootstrap.library.map { $0.appendingPathComponent("People.json") }
                 ?? PeopleStore.defaultStorageURL
         )
+        self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
         self.folderStore = folders
         self.libraryFolders = folders.initialTree
@@ -3176,6 +3185,7 @@ final class AppModel {
                 )
                 self?.refreshLibrary()
             }
+            pruneVoicesAtLaunch()
         }
         if sideEffects.contains(.modelsPathSync),
            let override = UserDefaults.standard.string(forKey: ModelStore.storageOverrideKey),

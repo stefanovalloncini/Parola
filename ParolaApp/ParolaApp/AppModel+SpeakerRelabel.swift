@@ -95,6 +95,7 @@ extension AppModel {
             actionName: String(localized: "Detect Speakers Again"),
             assignments: clearing.isEmpty ? nil : clearing
         )
+        nameSpeakersByVoice(afterDetectingIn: entryID)
     }
 
     private func failDetectingSpeakers(runID: Int, error: Error) {

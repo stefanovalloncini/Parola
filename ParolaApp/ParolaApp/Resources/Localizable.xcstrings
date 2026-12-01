@@ -23358,6 +23358,23 @@
         }
       }
     },
+    "Not Them": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Them"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è questa persona"
+          }
+        }
+      }
+    },
     "Unassign Speaker": {
       "extractionState": "manual",
       "localizations": {

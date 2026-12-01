@@ -1,0 +1,737 @@
+import Foundation
+import ParolaCore
+
+/// How the app hears a speaker's voice in an entry's stored audio.
+protocol SpeakerVoiceSampling: Sendable {
+    func sample(
+        speaker: String, in transcript: Transcript, audioURL: URL, channel: VoiceChannel, entryID: String,
+        source: VoiceSource
+    ) async -> VoiceSample?
+    /// Keeps the speaker model loaded while `body` runs over many entries.
+    @MainActor func withBatch(_ body: @MainActor () async -> Void) async
+    func modelInstalled() -> Bool
+    func downloadModel() async throws
+}
+
+struct ModelSpeakerVoiceSampling: SpeakerVoiceSampling {
+    let sampler = SpeakerVoiceSampler()
+
+    func sample(
+        speaker: String, in transcript: Transcript, audioURL: URL, channel: VoiceChannel, entryID: String,
+        source: VoiceSource
+    ) async -> VoiceSample? {
+        await sampler.sample(
+            speaker: speaker, in: transcript, audioURL: audioURL, channel: channel, entryID: entryID, source: source
+        )
+    }
+
+    @MainActor func withBatch(_ body: @MainActor () async -> Void) async {
+        await sampler.withBatch { await body() }
+    }
+
+    func modelInstalled() -> Bool {
+        SpeakerVoiceSampler.modelInstalled()
+    }
+
+    func downloadModel() async throws {
+        try await SpeakerVoiceSampler.downloadModel()
+    }
+}
+
+/// Learn Voices from My Transcripts, as the settings show it.
+enum VoiceLearning: Equatable, Sendable {
+    case idle
+    case running(done: Int, total: Int, learned: Int)
+    case finished(learned: Int)
+}
+
+/// The voices store and what the app mirrors of it. The per-entry marks are kept here first and written to the store
+/// after, in order, so a reconcile reads the marks and the speaker map of the same moment.
+@MainActor
+@Observable
+final class SpeakerVoiceRecognition {
+    enum ModelFetch {
+        case idle
+        case running
+        case refused
+    }
+
+    @ObservationIgnored let store: SpeakerVoiceStore
+    @ObservationIgnored var sampling: any SpeakerVoiceSampling = ModelSpeakerVoiceSampling()
+    /// How long a landing waits for its voice names before its exports, delivery and AI card go on without them.
+    @ObservationIgnored var deadline: Duration = .seconds(4)
+    fileprivate(set) var entryStates: [String: EntryVoiceState] = [:]
+    fileprivate(set) var peopleWithVoice: Set<UUID> = []
+    fileprivate(set) var peopleNotRecognized: Set<UUID> = []
+    fileprivate(set) var problem: SpeakerVoiceStore.FileProblem?
+    fileprivate(set) var learning: VoiceLearning = .idle
+    @ObservationIgnored fileprivate var queue: Task<Void, Never>?
+    @ObservationIgnored fileprivate var reconciles: [String: (serial: Int, task: Task<Int, Never>)] = [:]
+    @ObservationIgnored fileprivate var namings: [String: (serial: Int, task: Task<[String: String], Never>)] = [:]
+    @ObservationIgnored fileprivate var serial = 0
+    @ObservationIgnored fileprivate var learnTask: Task<Void, Never>?
+    @ObservationIgnored fileprivate var modelFetch = ModelFetch.idle
+    @ObservationIgnored fileprivate var waitingForModel: Set<String> = []
+
+    init(directory: URL) {
+        let store = SpeakerVoiceStore(directory: directory)
+        self.store = store
+        queue = Task { [weak self] in
+            let states = await store.entryStates
+            let off = await store.peopleNotRecognized
+            let voiced = Set(await store.voices.keys)
+            let voicesProblem = await store.voicesFileProblem
+            let stateProblem = await store.stateFileProblem
+            guard let self else { return }
+            entryStates = states
+            peopleNotRecognized = off
+            peopleWithVoice = voiced
+            problem = voicesProblem ?? stateProblem
+        }
+    }
+}
+
+extension AppModel {
+
+    // MARK: - What the views read
+
+    func voiceNames(inEntry entryID: LibraryEntry.ID) -> [UUID: NamedByVoice] {
+        speakerVoices.entryStates[entryID]?.named ?? [:]
+    }
+
+    /// The open entry's speakers named by voice, by person.
+    var openEntryVoiceNames: [UUID: NamedByVoice] {
+        selectedEntryID.map(voiceNames(inEntry:)) ?? [:]
+    }
+
+    var peopleWithVoice: Set<UUID> { speakerVoices.peopleWithVoice }
+
+    var peopleNotRecognized: Set<UUID> { speakerVoices.peopleNotRecognized }
+
+    /// The voices file came from a newer Parola, or could not be read and was moved aside.
+    var voiceStoreProblem: SpeakerVoiceStore.FileProblem? { speakerVoices.problem }
+
+    var voiceLearning: VoiceLearning { speakerVoices.learning }
+
+    nonisolated static func speakerVoicesDirectory(_ bootstrap: AppBootstrap) -> URL {
+        if let library = bootstrap.library { return library }
+        guard bootstrap.mode == .normal, !bootstrap.sideEffects.isEmpty else {
+            return URL.temporaryDirectory.appending(path: "parola-voices-\(UUID().uuidString)", directoryHint: .isDirectory)
+        }
+        return SpeakerVoiceStore.defaultDirectory
+    }
+
+    // MARK: - The store, in order
+
+    /// Runs after every store write queued before it, so what it reads includes them.
+    @discardableResult
+    func withVoiceStore<T: Sendable>(_ work: @escaping @Sendable (SpeakerVoiceStore) async -> T) async -> T {
+        await queueVoiceStore(work).value
+    }
+
+    @discardableResult
+    private func queueVoiceStore<T: Sendable>(_ work: @escaping @Sendable (SpeakerVoiceStore) async -> T) -> Task<T, Never> {
+        let voices = speakerVoices
+        let previous = voices.queue
+        let store = voices.store
+        let task = Task {
+            await previous?.value
+            return await work(store)
+        }
+        voices.queue = Task { _ = await task.value }
+        return task
+    }
+
+    func awaitVoiceStore() async {
+        await speakerVoices.queue?.value
+    }
+
+    /// Waits until the map writes, reconciles, namings and store writes in flight are all done.
+    func awaitVoiceWork() async {
+        let voices = speakerVoices
+        while true {
+            await awaitSpeakerAssignmentWrites()
+            if let naming = voices.namings.first {
+                _ = await naming.value.task.value
+                if voices.namings[naming.key]?.serial == naming.value.serial { voices.namings[naming.key] = nil }
+            } else if let reconcile = voices.reconciles.first {
+                _ = await reconcile.value.task.value
+                if voices.reconciles[reconcile.key]?.serial == reconcile.value.serial { voices.reconciles[reconcile.key] = nil }
+            } else {
+                break
+            }
+        }
+        await awaitVoiceStore()
+    }
+
+    private func editVoiceState(_ entryID: LibraryEntry.ID, _ change: (inout EntryVoiceState) -> Void) {
+        var state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
+        change(&state)
+        let kept = state.named.isEmpty && state.rejected.isEmpty ? nil : state
+        if speakerVoices.entryStates[entryID] != kept { speakerVoices.entryStates[entryID] = kept }
+    }
+
+    private func refreshVoiceMirrors() async {
+        let (voiced, off) = await withVoiceStore { store in
+            (Set(await store.voices.keys), await store.peopleNotRecognized)
+        }
+        if speakerVoices.peopleWithVoice != voiced { speakerVoices.peopleWithVoice = voiced }
+        if speakerVoices.peopleNotRecognized != off { speakerVoices.peopleNotRecognized = off }
+    }
+
+    /// The switch went off: what runs stops, and nothing new is sampled.
+    func stopVoiceRecognitionWork() {
+        let voices = speakerVoices
+        voices.learnTask?.cancel()
+        for running in voices.reconciles.values { running.task.cancel() }
+        for running in voices.namings.values { running.task.cancel() }
+        voices.waitingForModel = []
+    }
+
+    // MARK: - Learning a voice from the speaker map
+
+    /// Every change to an entry's speaker map ends here once it is written.
+    func voiceMapChanged(_ entryID: LibraryEntry.ID) {
+        requestVoiceReconcile(entryID)
+    }
+
+    /// One reconcile per entry at a time: a newer request cancels the one running and starts after it. Gives how many
+    /// voices it learned.
+    @discardableResult
+    func requestVoiceReconcile(_ entryID: LibraryEntry.ID) -> Task<Int, Never> {
+        let voices = speakerVoices
+        let earlier = voices.reconciles[entryID]?.task
+        earlier?.cancel()
+        voices.serial &+= 1
+        let serial = voices.serial
+        let task = Task { [weak self] () -> Int in
+            _ = await earlier?.value
+            guard let self, !Task.isCancelled else { return 0 }
+            let learned = await reconcileVoices(of: entryID)
+            if speakerVoices.reconciles[entryID]?.serial == serial { speakerVoices.reconciles[entryID] = nil }
+            return learned
+        }
+        voices.reconciles[entryID] = (serial, task)
+        return task
+    }
+
+    private struct VoiceEntry {
+        let entry: LibraryEntry
+        let audio: URL?
+        let twoChannel: Bool
+
+        var hearable: Bool { audio != nil && entry.manifest.conversationSpeakers == nil }
+        var channel: VoiceChannel { twoChannel ? .left : .mixed }
+        var source: VoiceSource {
+            if twoChannel { return .farSide }
+            return entry.manifest.source == .microphone ? .room : .file
+        }
+    }
+
+    private func voiceEntry(_ entryID: LibraryEntry.ID) async -> VoiceEntry? {
+        var entry = libraryEntry(id: entryID)
+        if entry == nil { entry = try? await library.load(entryID).entry }
+        guard let entry, entry.deletedAt == nil else { return nil }
+        let audio = try? Self.storedAudioURL(of: entry)
+        var twoChannel = false
+        if let audio, entry.manifest.source == .systemAudio {
+            twoChannel = await isMeetingStereo(audio, source: entry.manifest.source)
+        }
+        return VoiceEntry(entry: entry, audio: audio, twoChannel: twoChannel)
+    }
+
+    private func voiceSpeakerMap(of entryID: LibraryEntry.ID, fallback: [String: UUID]) -> [String: UUID] {
+        libraryEntry(id: entryID)?.speakerAssignments ?? fallback
+    }
+
+    /// The Me side of a two-channel meeting is known by its channel, never by its voice.
+    private func isMeSide(label: String?, person: UUID?, in voiceEntry: VoiceEntry) -> Bool {
+        guard voiceEntry.twoChannel else { return false }
+        if let person, person == mePerson?.id { return true }
+        guard let label else { return false }
+        return label == meetingMeLabel || label == Self.meLabel()
+    }
+
+    /// The people whose voice this entry may teach, each under the label that stands for them now.
+    private func learnablePairs(
+        map: [String: UUID], state: EntryVoiceState, in voiceEntry: VoiceEntry
+    ) -> [UUID: String] {
+        var pairs: [UUID: String] = [:]
+        for (label, person) in map.sorted(by: { $0.key < $1.key }) where pairs[person] == nil {
+            guard state.named[person] == nil, !speakerVoices.peopleNotRecognized.contains(person),
+                  self.person(id: person) != nil, !isMeSide(label: label, person: person, in: voiceEntry) else { continue }
+            pairs[person] = label
+        }
+        return pairs
+    }
+
+    private func reconcileVoices(of entryID: LibraryEntry.ID) async -> Int {
+        let held = await withVoiceStore { store in
+            await store.voices.compactMapValues { samples in samples.first { $0.entryID == entryID }?.speaker }
+        }
+        guard !Task.isCancelled else { return 0 }
+        let marked = !(speakerVoices.entryStates[entryID]?.named.isEmpty ?? true)
+        guard voiceRecognitionEnabled || marked || !held.isEmpty else { return 0 }
+        guard let voiceEntry = await voiceEntry(entryID), !Task.isCancelled else { return 0 }
+        let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
+        let present = Set(map.values)
+        for person in (speakerVoices.entryStates[entryID]?.named.keys).map(Array.init) ?? [] where !present.contains(person) {
+            editVoiceState(entryID) { $0.named[person] = nil }
+            queueVoiceStore { _ = await $0.unassign(entryID: entryID, person: person) }
+        }
+        let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
+        let wanted = voiceEntry.hearable ? learnablePairs(map: map, state: state, in: voiceEntry) : [:]
+        let stale = held.filter { wanted[$0.key] == nil || (voiceRecognitionEnabled && wanted[$0.key] != $0.value) }
+        for person in stale.keys { queueVoiceStore { _ = await $0.removeSample(entryID: entryID, person: person) } }
+        let missing = wanted.filter { held[$0.key] != $0.value }
+        guard voiceRecognitionEnabled, !missing.isEmpty, let audio = voiceEntry.audio else {
+            if !stale.isEmpty || marked { await refreshVoiceMirrors() }
+            return 0
+        }
+        let sampling = speakerVoices.sampling
+        guard sampling.modelInstalled() else {
+            if !stale.isEmpty { await refreshVoiceMirrors() }
+            fetchVoiceModel(thenReconcile: entryID)
+            return 0
+        }
+        guard let transcript = await voiceTranscript(of: entryID) else { return 0 }
+        var learned = 0
+        for (person, label) in missing.sorted(by: { $0.value < $1.value }) {
+            guard !Task.isCancelled else { break }
+            let sample = await sampling.sample(
+                speaker: label, in: transcript, audioURL: audio, channel: voiceEntry.channel, entryID: entryID,
+                source: voiceEntry.source
+            )
+            guard let sample, !Task.isCancelled, voiceRecognitionEnabled else { continue }
+            let now = learnablePairs(
+                map: voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments),
+                state: speakerVoices.entryStates[entryID] ?? EntryVoiceState(), in: voiceEntry
+            )
+            guard now[person] == label else { continue }
+            if await withVoiceStore({ await $0.add(sample, for: person) }) { learned += 1 }
+        }
+        await refreshVoiceMirrors()
+        if learned > 0 { ParolaLog.info(.models, "voices learned", [.count: .int(learned)]) }
+        return learned
+    }
+
+    private func voiceTranscript(of entryID: LibraryEntry.ID) async -> Transcript? {
+        if entryID == selectedEntryID, let transcript { return transcript }
+        return try? await library.load(entryID).document.transcript
+    }
+
+    /// The speaker model is fetched once a session, through the download policy and the room check.
+    private func fetchVoiceModel(thenReconcile entryID: LibraryEntry.ID) {
+        let voices = speakerVoices
+        voices.waitingForModel.insert(entryID)
+        guard voices.modelFetch == .idle else { return }
+        voices.modelFetch = .running
+        let sampling = voices.sampling
+        Task { [weak self] in
+            do {
+                try await sampling.downloadModel()
+                guard let self else { return }
+                speakerVoices.modelFetch = .idle
+                let waiting = speakerVoices.waitingForModel
+                speakerVoices.waitingForModel = []
+                guard voiceRecognitionEnabled else { return }
+                for id in waiting.sorted() { requestVoiceReconcile(id) }
+            } catch {
+                ParolaLog.notice(.models, "voice model not fetched", [.error: .error(error)])
+                self?.speakerVoices.modelFetch = .refused
+                self?.speakerVoices.waitingForModel = []
+            }
+        }
+    }
+
+    // MARK: - Naming speakers by voice
+
+    private static let voiceNamingKinds: Set<RunLanding.Kind> = [
+        .file, .link, .recording, .batchJob, .rerun, .retriedTake, .arrival, .backgroundArrival, .backgroundTake,
+        .backgroundRun, .livePass,
+    ]
+
+    /// Labels the speaker detection made, in the words it makes them.
+    nonisolated static func isDetectedSpeakerLabel(_ label: String) -> Bool {
+        guard label.hasPrefix("Speaker ") else { return false }
+        let number = label.dropFirst("Speaker ".count)
+        return !number.isEmpty && number.allSatisfy(\.isASCII) && number.allSatisfy(\.isNumber) && number.first != "0"
+    }
+
+    /// Whether a landing will wait for voice names, so its batch sidecars are written after them.
+    func voiceNamingMayRun(on landing: RunLanding) -> Bool {
+        voiceRecognitionEnabled && Self.voiceNamingKinds.contains(landing.kind) && landing.conversationSpeakers == nil
+            && landing.transcript.uniqueSpeakers.contains(where: Self.isDetectedSpeakerLabel)
+    }
+
+    /// The landing as its steps should see it: with the voice names when they came within the deadline. Past it the
+    /// landing goes on as it is, and the names are written when they come.
+    func namesByVoice(_ landing: RunLanding, entry: LibraryEntry?) async -> RunLanding {
+        guard let entry, Self.voiceNamingKinds.contains(landing.kind) else { return landing }
+        let redo = landing.rerunEntryID != nil
+        guard redo || voiceNamingMayRun(on: landing) else { return landing }
+        let started = ContinuousClock.now
+        let naming = startVoiceNaming(in: entry.id, transcript: landing.transcript, redo: redo)
+        let renames = await AsyncTimeout.run(speakerVoices.deadline, clock: clock) { await naming.value }
+        guard let renames else {
+            ParolaLog.info(.models, "voice names past the landing's deadline", [.elapsed: .duration(ContinuousClock.now - started)])
+            return landing
+        }
+        guard !renames.isEmpty else { return landing }
+        var named = landing
+        named.transcript = landing.transcript.renamingSpeakers(renames)
+        return named
+    }
+
+    /// Detect Speakers Again replaced the open entry's speakers: the old voice names go, and its new ones are matched.
+    func nameSpeakersByVoice(afterDetectingIn entryID: LibraryEntry.ID) {
+        guard selectedEntryID == entryID, let transcript else { return }
+        startVoiceNaming(in: entryID, transcript: transcript, redo: true)
+    }
+
+    /// Names the entry's detected speakers whose voice is known. Gives the labels it renamed, to the names they took.
+    @discardableResult
+    private func startVoiceNaming(
+        in entryID: LibraryEntry.ID, transcript: Transcript, redo: Bool
+    ) -> Task<[String: String], Never> {
+        let voices = speakerVoices
+        voices.namings[entryID]?.task.cancel()
+        voices.serial &+= 1
+        let serial = voices.serial
+        let task = Task { [weak self] () -> [String: String] in
+            guard let self else { return [:] }
+            await awaitVoiceStore()
+            if redo {
+                editVoiceState(entryID) { $0.named = [:] }
+                queueVoiceStore { await $0.clearNamed(entryID: entryID) }
+            }
+            let renames = await nameByVoice(in: entryID, transcript: transcript, serial: serial)
+            if redo { requestVoiceReconcile(entryID) }
+            if speakerVoices.namings[entryID]?.serial == serial { speakerVoices.namings[entryID] = nil }
+            return renames
+        }
+        voices.namings[entryID] = (serial, task)
+        return task
+    }
+
+    private func nameByVoice(in entryID: LibraryEntry.ID, transcript: Transcript, serial: Int) async -> [String: String] {
+        guard voiceRecognitionEnabled, let voiceEntry = await voiceEntry(entryID), voiceEntry.hearable,
+              let audio = voiceEntry.audio else { return [:] }
+        let known = await withVoiceStore { await $0.voices }
+            .filter { person(id: $0.key) != nil && !speakerVoices.peopleNotRecognized.contains($0.key) }
+        let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
+        let candidates = transcript.uniqueSpeakers.filter { label in
+            Self.isDetectedSpeakerLabel(label) && map[label] == nil && label != VoiceMatcher.unknownSpeaker
+                && !isMeSide(label: label, person: nil, in: voiceEntry)
+        }
+        guard !known.isEmpty, !candidates.isEmpty, !Task.isCancelled else { return [:] }
+        let sampling = speakerVoices.sampling
+        guard sampling.modelInstalled() else {
+            fetchVoiceModel(thenReconcile: entryID)
+            return [:]
+        }
+        let started = ContinuousClock.now
+        var heard: [VoiceCandidate] = []
+        await sampling.withBatch {
+            for label in candidates {
+                guard !Task.isCancelled else { return }
+                let sample = await sampling.sample(
+                    speaker: label, in: transcript, audioURL: audio, channel: voiceEntry.channel, entryID: entryID,
+                    source: voiceEntry.source
+                )
+                guard let sample else { continue }
+                heard.append(VoiceCandidate(
+                    speaker: label, embedding: sample.embedding, seconds: sample.seconds, source: sample.source
+                ))
+            }
+        }
+        guard !Task.isCancelled, voiceRecognitionEnabled else { return [:] }
+        var present = Set(map.values)
+        for label in transcript.uniqueSpeakers { if let named = person(named: label) { present.insert(named.id) } }
+        if voiceEntry.twoChannel, let me = mePerson { present.insert(me.id) }
+        let rejected = speakerVoices.entryStates[entryID]?.rejected ?? []
+        let matches = VoiceMatcher.match(heard, against: known, present: present, rejected: rejected)
+        ParolaLog.info(
+            .models, "voices matched",
+            [.count: .int(matches.count), .analyzed: .int(heard.count), .elapsed: .duration(ContinuousClock.now - started)]
+        )
+        guard !matches.isEmpty, speakerVoices.namings[entryID]?.serial == serial else { return [:] }
+        let segments = Dictionary(uniqueKeysWithValues: matches.map { ($0.speaker, Self.segmentIDs(of: $0.speaker, in: transcript)) })
+        return await applyVoiceNames(matches, in: entryID, segments: segments, serial: serial)
+    }
+
+    private nonisolated static func segmentIDs(of label: String, in transcript: Transcript) -> Set<TranscriptSegment.ID> {
+        Set(transcript.segments.filter { $0.speaker == label }.map(\.id))
+    }
+
+    /// Writes each name the way a hand assignment is written, minus the undo, and only while the label still holds the
+    /// speech it was heard in and nobody has claimed it or the person since.
+    private func applyVoiceNames(
+        _ matches: [VoiceMatch], in entryID: LibraryEntry.ID, segments: [String: Set<TranscriptSegment.ID>], serial: Int
+    ) async -> [String: String] {
+        if entryID != selectedEntryID || transcript == nil {
+            guard let loaded = try? await library.load(entryID), loaded.entry.deletedAt == nil else { return [:] }
+            if entryID == selectedEntryID, transcript != nil {
+                return await applyVoiceNames(matches, in: entryID, segments: segments, serial: serial)
+            }
+            let map = voiceSpeakerMap(of: entryID, fallback: loaded.entry.speakerAssignments)
+            let names = voiceNames(for: matches, in: loaded.document.transcript, map: map, entryID: entryID, segments: segments)
+            guard !names.renames.isEmpty, speakerVoices.namings[entryID]?.serial == serial else { return [:] }
+            let renames = names.renames
+            guard let updated = try? await library.mutateTranscript(for: entryID, { $0 = $0.renamingSpeakers(renames) }),
+                  speakerVoices.namings[entryID]?.serial == serial else { return [:] }
+            markNamedByVoice(names.marks, in: entryID)
+            patchLibraryEntry(id: entryID) { names.edit.apply(to: &$0.speakerAssignments) }
+            scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
+            if selectedEntryID == entryID, transcript != nil { installStoredTranscript(updated) }
+            return renames
+        }
+        guard let current = transcript, speakerVoices.namings[entryID]?.serial == serial else { return [:] }
+        let map = voiceSpeakerMap(of: entryID, fallback: [:])
+        let names = voiceNames(for: matches, in: current, map: map, entryID: entryID, segments: segments)
+        guard !names.renames.isEmpty else { return [:] }
+        markNamedByVoice(names.marks, in: entryID)
+        applyTranscriptEdit(
+            current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"),
+            assignments: names.edit, undoable: false
+        )
+        let renames = names.renames
+        _ = try? await library.mutateTranscript(for: entryID) { $0 = $0.renamingSpeakers(renames) }
+        return renames
+    }
+
+    private func voiceNames(
+        for matches: [VoiceMatch], in transcript: Transcript, map: [String: UUID], entryID: LibraryEntry.ID,
+        segments: [String: Set<TranscriptSegment.ID>]
+    ) -> (renames: [String: String], edit: SpeakerAssignmentEdit, marks: [(UUID, NamedByVoice)]) {
+        let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
+        let labels = Set(transcript.uniqueSpeakers)
+        var taken = Set(map.values)
+        var renames: [String: String] = [:]
+        var edit = SpeakerAssignmentEdit()
+        var marks: [(UUID, NamedByVoice)] = []
+        for match in matches {
+            guard voiceRecognitionEnabled, let person = person(id: match.person), !taken.contains(person.id),
+                  !state.rejected.contains(person.id), !speakerVoices.peopleNotRecognized.contains(person.id),
+                  map[match.speaker] == nil, !labels.contains(person.name), edit.assign[person.name] == nil,
+                  Self.segmentIDs(of: match.speaker, in: transcript) == segments[match.speaker] else { continue }
+            taken.insert(person.id)
+            renames[match.speaker] = person.name
+            edit.assign[person.name] = person.id
+            marks.append((person.id, NamedByVoice(similarity: match.similarity, date: Date(), previousSpeaker: match.speaker)))
+        }
+        return (renames, edit, marks)
+    }
+
+    private func markNamedByVoice(_ marks: [(UUID, NamedByVoice)], in entryID: LibraryEntry.ID) {
+        for (person, mark) in marks {
+            editVoiceState(entryID) { $0.named[person] = mark }
+            queueVoiceStore {
+                await $0.markNamedByVoice(
+                    entryID: entryID, person: person, similarity: mark.similarity,
+                    previousSpeaker: mark.previousSpeaker, at: mark.date
+                )
+            }
+        }
+    }
+
+    // MARK: - Answering a voice name
+
+    /// The user agrees: the mark goes, and the speaker teaches the person's voice like a name typed by hand.
+    func confirmVoiceName(person: UUID) async {
+        await awaitVoiceStore()
+        guard let entryID = selectedEntryID, voiceNames(inEntry: entryID)[person] != nil else { return }
+        editVoiceState(entryID) { $0.named[person] = nil }
+        queueVoiceStore { _ = await $0.confirm(entryID: entryID, person: person) }
+        _ = await requestVoiceReconcile(entryID).value
+    }
+
+    /// Not Them: the speaker gets its old label back and the person is never offered for this entry again.
+    func rejectVoiceName(person: UUID) async {
+        await awaitVoiceStore()
+        guard let entryID = selectedEntryID, let mark = voiceNames(inEntry: entryID)[person] else { return }
+        notThem(person, mark: mark, in: entryID)
+        await awaitSpeakerAssignmentWrites()
+    }
+
+    private static var notThemActionName: String { String(localized: "Not Them") }
+
+    private func notThem(_ person: UUID, mark: NamedByVoice, in entryID: LibraryEntry.ID) {
+        guard selectedEntryID == entryID, let current = transcript else { return }
+        let labels = speakerAssignments.filter { $0.value == person }.map(\.key).sorted()
+        let inUse = Set(current.uniqueSpeakers).subtracting(labels)
+        let restored = inUse.contains(mark.previousSpeaker) ? Self.freeSpeakerLabel(avoiding: inUse) : mark.previousSpeaker
+        editVoiceState(entryID) { state in
+            state.named[person] = nil
+            state.rejected.insert(person)
+        }
+        queueVoiceStore { _ = await $0.reject(entryID: entryID, person: person) }
+        let renamed = current.renamingSpeakers(Dictionary(uniqueKeysWithValues: labels.map { ($0, restored) }))
+        let edit = SpeakerAssignmentEdit(clear: labels)
+        if renamed != current {
+            applyTranscriptEdit(renamed, actionName: Self.notThemActionName, assignments: edit, undoable: false)
+        } else {
+            applySpeakerAssignmentEdit(edit)
+        }
+        guard let label = labels.first else { return }
+        registerUndoStep(actionName: Self.notThemActionName) { model in
+            model.undoNotThem(person, mark: mark, in: entryID, label: label, restored: restored)
+        }
+    }
+
+    private func undoNotThem(_ person: UUID, mark: NamedByVoice, in entryID: LibraryEntry.ID, label: String, restored: String) {
+        guard selectedEntryID == entryID, let current = transcript, current.uniqueSpeakers.contains(restored),
+              speakerAssignments[restored] == nil, !speakerAssignments.values.contains(person),
+              !current.uniqueSpeakers.contains(label) else { return }
+        editVoiceState(entryID) { state in
+            state.rejected.remove(person)
+            state.named[person] = mark
+        }
+        queueVoiceStore { store in
+            await store.liftRejection(entryID: entryID, person: person)
+            await store.markNamedByVoice(
+                entryID: entryID, person: person, similarity: mark.similarity, previousSpeaker: mark.previousSpeaker,
+                at: mark.date
+            )
+        }
+        applyTranscriptEdit(
+            current.renamingSpeaker(restored, to: label), actionName: Self.notThemActionName,
+            assignments: SpeakerAssignmentEdit(assign: [label: person], clear: [restored]), undoable: false
+        )
+        registerUndoStep(actionName: Self.notThemActionName) { model in
+            model.notThem(person, mark: mark, in: entryID)
+        }
+    }
+
+    nonisolated static func freeSpeakerLabel(avoiding inUse: Set<String>) -> String {
+        var number = 1
+        while inUse.contains("Speaker \(number)") { number += 1 }
+        return "Speaker \(number)"
+    }
+
+    // MARK: - People and entries
+
+    func setVoiceRecognition(_ isOn: Bool, for person: UUID) async {
+        if isOn { speakerVoices.peopleNotRecognized.remove(person) } else { speakerVoices.peopleNotRecognized.insert(person) }
+        queueVoiceStore { await $0.setRecognition(isOn, for: person) }
+        await refreshVoiceMirrors()
+    }
+
+    func forgetAllVoices() async {
+        queueVoiceStore { await $0.forgetAll() }
+        await refreshVoiceMirrors()
+    }
+
+    func voicePersonDeleted(_ person: UUID) {
+        for entryID in Array(speakerVoices.entryStates.keys) {
+            editVoiceState(entryID) { state in
+                state.named[person] = nil
+                state.rejected.remove(person)
+            }
+        }
+        speakerVoices.peopleNotRecognized.remove(person)
+        queueVoiceStore { await $0.removePerson(person) }
+        Task { await refreshVoiceMirrors() }
+    }
+
+    func voicePeopleMerged(_ source: UUID, into target: UUID) {
+        guard source != target else { return }
+        for entryID in Array(speakerVoices.entryStates.keys) {
+            editVoiceState(entryID) { state in
+                if state.rejected.remove(source) != nil { state.rejected.insert(target) }
+                if let mark = state.named.removeValue(forKey: source),
+                   mark.similarity > state.named[target]?.similarity ?? -.infinity {
+                    state.named[target] = mark
+                }
+                if state.rejected.contains(target) { state.named[target] = nil }
+            }
+        }
+        speakerVoices.peopleNotRecognized.remove(source)
+        queueVoiceStore { await $0.merge(source, into: target) }
+        Task { await refreshVoiceMirrors() }
+    }
+
+    func voiceEntryPurged(_ entryID: LibraryEntry.ID) {
+        speakerVoices.entryStates[entryID] = nil
+        queueVoiceStore { await $0.purge(entryID: entryID) }
+        Task { await refreshVoiceMirrors() }
+    }
+
+    /// Once a launch, after its purge: drops what belongs to entries that are gone. Every bundle on disk counts, the
+    /// recently deleted and the unreadable ones too, and nothing is dropped when the library can't be listed.
+    @discardableResult
+    func pruneVoicesAtLaunch() -> Task<Void, Never> {
+        Task { [weak self] in
+            guard let self else { return }
+            await launchPurgeTask?.value
+            let libraryURL = library.libraryURL
+            guard let onDisk = try? await Self.offMainIO(qos: .utility, { try Self.bundleIDs(in: libraryURL) }) else { return }
+            let listed = await library.list() + library.listDeleted()
+            let keeping = onDisk.union(listed.map(\.id))
+            await awaitVoiceStore()
+            for entryID in speakerVoices.entryStates.keys where !keeping.contains(entryID) {
+                speakerVoices.entryStates[entryID] = nil
+            }
+            await withVoiceStore { await $0.prune(keeping: keeping) }
+            await refreshVoiceMirrors()
+        }
+    }
+
+    private nonisolated static func bundleIDs(in libraryURL: URL) throws -> Set<String> {
+        let names = try FileManager.default.contentsOfDirectory(atPath: libraryURL.path)
+        let suffix = ".parola"
+        return Set(names.filter { $0.hasSuffix(suffix) }.map { String($0.dropLast(suffix.count)) })
+    }
+
+    // MARK: - Learn Voices from My Transcripts
+
+    func learnVoicesFromLibrary() {
+        let voices = speakerVoices
+        guard voiceRecognitionEnabled, voices.learnTask == nil else { return }
+        let ids = libraryEntries.filter {
+            Self.hasStoredAudio($0) && !$0.speakerAssignments.isEmpty && $0.manifest.conversationSpeakers == nil
+        }.map(\.id)
+        voices.learning = .running(done: 0, total: ids.count, learned: 0)
+        voices.learnTask = Task(priority: .utility) { [weak self] in
+            await self?.learnVoices(from: ids)
+            self?.speakerVoices.learnTask = nil
+        }
+    }
+
+    func cancelLearningVoices() {
+        speakerVoices.learnTask?.cancel()
+    }
+
+    func awaitVoiceLearning() async {
+        await speakerVoices.learnTask?.value
+    }
+
+    /// Whether a take or a dictation is using the Mac right now.
+    private var voiceLearningShouldYield: Bool {
+        recordingActive || dictationController.hasTakeInFlight
+    }
+
+    private func learnVoices(from ids: [LibraryEntry.ID]) async {
+        var done = 0
+        var learned = 0
+        await speakerVoices.sampling.withBatch {
+            for id in ids {
+                while voiceLearningShouldYield, !Task.isCancelled {
+                    try? await clock.sleep(for: .seconds(1), tolerance: nil)
+                }
+                guard !Task.isCancelled, voiceRecognitionEnabled else { return }
+                let reconcile = requestVoiceReconcile(id)
+                learned += await withTaskCancellationHandler {
+                    await reconcile.value
+                } onCancel: {
+                    reconcile.cancel()
+                }
+                done += 1
+                speakerVoices.learning = .running(done: done, total: ids.count, learned: learned)
+            }
+        }
+        let finished = !Task.isCancelled && voiceRecognitionEnabled
+        speakerVoices.learning = finished ? .finished(learned: learned) : .idle
+        ParolaLog.info(.models, "learn voices ended", [.count: .int(learned), .completed: .int(done)])
+    }
+}
