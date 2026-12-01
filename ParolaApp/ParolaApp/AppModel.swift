@@ -2169,6 +2169,9 @@ final class AppModel {
     /// The chapter whose heading shows a name field: a new one, or one Rename… asked for.
     var renamingChapterID: Chapter.ID?
     @ObservationIgnored var flagWritesInFlight = 0
+    @ObservationIgnored var flagWriteFailed = false
+    /// Flag undo steps register on this, so a failed write can drop them without touching the transcript's steps.
+    @ObservationIgnored let flagUndoTarget = NSObject()
     /// The list an edit just showed, with the entry it belongs to, until its writes land and the library is read again.
     @ObservationIgnored var pendingFlags: (entryID: LibraryEntry.ID, flags: [EntryFlag])?
     @ObservationIgnored var flagWrites: Task<Void, Never>?

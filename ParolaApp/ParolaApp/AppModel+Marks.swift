@@ -40,7 +40,7 @@ extension AppModel {
         let before = selectedEntryFlags
         let after = flags.sortedByTime()
         guard before != after else { return }
-        registerUndoStep(actionName: actionName) { model in
+        registerUndoStep(actionName: actionName, target: flagUndoTarget) { model in
             guard model.selectedEntryID == entryID else { return }
             model.replaceFlags(before, actionName: actionName)
         }
@@ -56,10 +56,16 @@ extension AppModel {
                 try await library.setFlags(after, for: entryID)
             } catch {
                 nonFatalWarning = FailureText.message(for: error)
+                flagWriteFailed = true
             }
             segmentMarkWritesInFlight -= 1
             flagWritesInFlight -= 1
             guard flagWritesInFlight == 0 else { return }
+            // The screen goes back to the disk, so the flag steps would undo lists that never landed.
+            if flagWriteFailed {
+                flagWriteFailed = false
+                undoManager?.removeAllActions(withTarget: flagUndoTarget)
+            }
             // Read back what the disk holds; a failed write changes no entry, so the refresh alone wouldn't run the mirror.
             pendingFlags = nil
             await refreshLibraryAndWait()

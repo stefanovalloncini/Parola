@@ -236,7 +236,7 @@ struct FlagsAndChaptersTests {
 
     @Test("a flag the library can't write goes off the screen again, with a warning")
     func failedFlagWriteRollsBack() async throws {
-        let (model, _) = try await openModel("flags-write-fails")
+        let (model, undo) = try await openModel("flags-write-fails")
         let id = try #require(model.selectedEntryID)
         let bundle = model.library.libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
         let manifest = bundle.appendingPathComponent("manifest.json")
@@ -251,6 +251,7 @@ struct FlagsAndChaptersTests {
         await model.flagWrites?.value
         #expect(model.nonFatalWarning != nil)
         #expect(model.selectedEntryFlags.isEmpty)
+        #expect(!undo.canUndo, "the flag never landed, so there is nothing to undo")
     }
 
     @Test("M and Add Flag leave an entry alone while the Queue covers it")
@@ -280,11 +281,15 @@ struct FlagsAndChaptersTests {
 
     @Test("a chapter started past the last line is added, and no name field waits for a heading that never shows")
     func chapterPastTheLastLine() async throws {
+        let previous = DefaultsStore.current
+        DefaultsStore.current = temporaryDefaults("test-chapters-past-end-")
+        defer { DefaultsStore.current = previous }
         let (model, _) = try await openModel("chapters-past-end")
         model.startChapter(at: 30, title: "Outro")
         #expect(model.smartChapters.map(\.title) == ["Outro"])
         #expect(model.renamingChapterID == nil)
         #expect(model.pendingRevealSegmentID == nil)
+        #expect(model.inspectorReveal == .chapters)
     }
 
     @Test("the inspector keeps the playhead's chapter highlighted when a flag lands above it")

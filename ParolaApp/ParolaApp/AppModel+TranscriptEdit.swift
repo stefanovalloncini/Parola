@@ -57,15 +57,18 @@ extension AppModel {
         }
     }
 
-    func registerUndoStep(actionName: String, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void) {
+    func registerUndoStep(actionName: String, target: AnyObject? = nil, _ revert: @escaping @MainActor @Sendable (AppModel) -> Void) {
         guard let undoManager else { return }
         // Only group explicitly when event grouping is off (tests): nesting inside the window's per-event group would leave that group unnamed, and the Edit menu title reads the top-level group's name.
         let opensGroup = !undoManager.groupsByEvent && !undoManager.isUndoing && !undoManager.isRedoing
             && undoManager.groupingLevel == 0
         if opensGroup { undoManager.beginUndoGrouping() }
-        undoManager.registerUndo(withTarget: self) { model in
+        undoManager.registerUndo(withTarget: target ?? self) { [weak self] _ in
             // Undo always fires on the thread that calls undo()/redo(), which is the main thread here.
-            MainActor.assumeIsolated { revert(model) }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                revert(self)
+            }
         }
         undoManager.setActionName(actionName)
         if opensGroup { undoManager.endUndoGrouping() }
