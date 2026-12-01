@@ -1107,6 +1107,7 @@ extension TranscriberMockSuites {
             let listed = await model.library.list()
             #expect(listed.count == 2, "the saved take isn't imported a second time")
             let recovered = try #require(listed.first { $0.title.hasSuffix("(recovered)") })
+            #expect(abs((recovered.durationSeconds ?? 0) - 1) < 0.05, "the card shows the length before the entry is opened")
             let document = try await model.library.load(recovered.id).document
             #expect(document.transcript.modelName.isEmpty)
             #expect(try AVAudioFile(forReading: try #require(document.audioURL)).length > 0, "a crashed take's header is rewritten so it plays")

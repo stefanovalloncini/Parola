@@ -811,6 +811,16 @@ public actor LibraryStore {
         return ((cachedActive ?? []) + (cachedDeleted ?? [])).contains { $0.manifest.sourceDigest == digest }
     }
 
+    /// A take saved without words has no length of its own, so the card and Statistics read it from the audio.
+    nonisolated static func measuringUntranscribed(_ transcript: Transcript, audio: URL?) async -> Transcript {
+        guard transcript.segments.isEmpty, transcript.durationSeconds == nil, let audio else { return transcript }
+        let seconds = await AsyncTimeout.run(FileReadDeadline.header) { await FileAudioSource(url: audio).estimatedDuration() }
+        guard let seconds = seconds ?? nil, seconds.isFinite, seconds > 0 else { return transcript }
+        var measured = transcript
+        measured.durationSeconds = seconds
+        return measured
+    }
+
     public func add(
         transcript: Transcript,
         audioSource: URL?,
@@ -825,6 +835,7 @@ public actor LibraryStore {
         folderID: UUID? = nil,
         conversationSpeakers: [String]? = nil
     ) async throws -> LibraryEntry {
+        let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
         let name = uniqueEntryName(at: Date())
         let bundleURL = libraryURL.appendingPathComponent(name)
         let target = bundleURL.appendingPathExtension("parola")

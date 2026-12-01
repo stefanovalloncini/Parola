@@ -306,9 +306,8 @@ extension AppModel {
         let saving = Task { [weak self, library] in
             do {
                 try await beforeSave?()
-                let transcript = await Self.measuringUntranscribed(landing.transcript, audio: landing.audioSource)
                 let entry = try await library.add(
-                    transcript: transcript,
+                    transcript: landing.transcript,
                     audioSource: landing.audioSource,
                     category: landing.category,
                     title: landing.title,
@@ -330,16 +329,6 @@ extension AppModel {
         }
         if landing.policy.selection == .batchCopy { batchLibraryAdds.append(saving) }
         return saving
-    }
-
-    /// A take saved without words has no length of its own, so the card and Statistics read it from the audio.
-    nonisolated static func measuringUntranscribed(_ transcript: Transcript, audio: URL?) async -> Transcript {
-        guard transcript.segments.isEmpty, transcript.durationSeconds == nil, let audio else { return transcript }
-        let seconds = await AsyncTimeout.run(FileReadDeadline.header) { await FileAudioSource(url: audio).estimatedDuration() }
-        guard let seconds = seconds ?? nil, seconds.isFinite, seconds > 0 else { return transcript }
-        var measured = transcript
-        measured.durationSeconds = seconds
-        return measured
     }
 
     /// Favorites, notes, the speaker map and the card metadata all name segments and labels the re-run replaced; a take's markers pick favorites anew.

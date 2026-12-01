@@ -1,3 +1,4 @@
+import AVFoundation
 import Testing
 import Foundation
 import os
@@ -1466,6 +1467,46 @@ struct LibraryStoreTests {
 
         #expect(await store.list().first?.durationSeconds == 1)
         #expect(try await store.load(entry.id).entry.durationSeconds == 1)
+    }
+
+    @Test("an entry added without words takes its length from the audio, even when the audio is moved in")
+    func untranscribedAddMeasuresTheAudio() async throws {
+        let (store, _) = try makeTempLibrary()
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("parola-store-silence-\(UUID().uuidString).wav")
+        try Self.writeSilenceWav(seconds: 1.5, to: audio)
+
+        let entry = try await store.add(transcript: Transcript(segments: [], language: "auto", modelName: ""), audioSource: audio, consumesAudio: true)
+
+        #expect(abs((entry.durationSeconds ?? 0) - 1.5) < 0.05)
+        #expect(abs((try await store.load(entry.id).document.transcript.durationSeconds ?? 0) - 1.5) < 0.05)
+        #expect(!FileManager.default.fileExists(atPath: audio.path))
+    }
+
+    @Test("an untranscribed add whose audio can't be sized saves with no length")
+    func untranscribedAddOfUnreadableAudioHasNoLength() async throws {
+        let (store, _) = try makeTempLibrary()
+        let audio = try makeFakeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+
+        let entry = try await store.add(transcript: Transcript(segments: [], language: "auto", modelName: ""), audioSource: audio)
+
+        #expect(entry.durationSeconds == nil)
+    }
+
+    private static func writeSilenceWav(seconds: Double, to url: URL) throws {
+        let sampleRate = 16_000.0
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sampleRate * seconds)))
+        buffer.frameLength = buffer.frameCapacity
+        let file = try AVAudioFile(forWriting: url, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: sampleRate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+        ])
+        try file.write(from: buffer)
     }
 
     @Test("a summary or a translation written after a duration correction keeps the corrected length")
