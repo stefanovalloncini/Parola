@@ -9119,6 +9119,50 @@
         }
       }
     },
+    "Detect speakers in": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica gli speaker in"
+          }
+        }
+      }
+    },
+    "Each one follows Detect speakers until you change it. Meetings count as app and system audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciascuna voce segue Identifica gli speaker finché non la cambi. Le riunioni rientrano nell'audio di app e di sistema."
+          }
+        }
+      }
+    },
+    "Microphone recordings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazioni dal microfono"
+          }
+        }
+      }
+    },
+    "App and system audio recordings": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazioni di app e audio di sistema"
+          }
+        }
+      }
+    },
     "Detect Speakers Again": {
       "extractionState": "manual",
       "localizations": {

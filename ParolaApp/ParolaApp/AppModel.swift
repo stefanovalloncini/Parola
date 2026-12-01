@@ -555,6 +555,14 @@ final class AppModel {
     var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
     var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
     var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
+    /// "on", "off", or empty to follow `diarize`: one per kind of recording.
+    var diarizeFilesRaw: String = SettingKey.diarizeFiles.defaultString { didSet { defaults.set(diarizeFilesRaw, for: .diarizeFiles) } }
+    var diarizeMicrophoneRaw: String = SettingKey.diarizeMicrophone.defaultString {
+        didSet { defaults.set(diarizeMicrophoneRaw, for: .diarizeMicrophone) }
+    }
+    var diarizeSystemAudioRaw: String = SettingKey.diarizeSystemAudio.defaultString {
+        didSet { defaults.set(diarizeSystemAudioRaw, for: .diarizeSystemAudio) }
+    }
     var removeHesitations: Bool = SettingKey.removeHesitations.defaultBool { didSet { defaults.set(removeHesitations, for: .removeHesitations) } }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
@@ -1112,7 +1120,7 @@ final class AppModel {
     }
 
     var diarizeMismatchWarning: String? {
-        guard diarize, !selectedModelCapabilities.supportsDiarization else { return nil }
+        guard detectsSpeakersAnywhere, !selectedModelCapabilities.supportsDiarization else { return nil }
         return String(localized: "\(AppModel.modelLabel(selectedModel)) can't detect speakers, so speaker detection is skipped.")
     }
 
@@ -1600,6 +1608,9 @@ final class AppModel {
         self.voiceDownloads.setSpeeds(Self.storedVoiceSpeeds(in: defaults))
         self.initialPrompt = defaults.string(.initialPrompt)
         self.diarize = defaults.bool(.diarize)
+        self.diarizeFilesRaw = defaults.string(.diarizeFiles)
+        self.diarizeMicrophoneRaw = defaults.string(.diarizeMicrophone)
+        self.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
         self.removeHesitations = defaults.bool(.removeHesitations)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
@@ -3743,7 +3754,7 @@ final class AppModel {
 
         let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
         let settings = choices?.settings
-            ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: diarize)
+            ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
         // The lane keeps a watched file across a quit, so its run leaves no checkpoint to offer twice; nor does a run whose text is kept nowhere.
         let recoveryToken: Int? = arrival != nil || !keepsResult ? nil : fetchedLink.map {
             beginFileTranscribeRecovery(sourceURL: $0.link, title: $0.media.metadata.title, source: .web)
@@ -3999,11 +4010,16 @@ final class AppModel {
     }
 
     var currentOptions: TranscriptionOptions {
-        makeOptions(task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage)
+        currentOptions(for: .file)
     }
 
+    func currentOptions(for source: EntrySource) -> TranscriptionOptions {
+        makeOptions(task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage, source: source)
+    }
+
+    /// `source` is the kind of recording the run is on, whose Detect speakers choice it takes unless `detectsSpeakers` names one.
     func makeOptions(
-        task: TranscriptionTask, model modelName: String, language: String?, detectsSpeakers: Bool? = nil
+        task: TranscriptionTask, model modelName: String, language: String?, source: EntrySource = .file, detectsSpeakers: Bool? = nil
     ) -> TranscriptionOptions {
         // Translate and speaker labels would fail the run; the session drops a prompt or word timings itself.
         let caps = ModelCatalog.staticCapabilities(forID: modelName) ?? .whisperKitDefaults
@@ -4013,7 +4029,7 @@ final class AppModel {
             task: (task == .translate && !caps.supportsTranslate) ? .transcribe : task,
             wordTimestamps: wordTimestamps,
             initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
-            diarize: (detectsSpeakers ?? diarize) && caps.supportsDiarization,
+            diarize: (detectsSpeakers ?? self.detectsSpeakers(for: source)) && caps.supportsDiarization,
             expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil
         )
     }
@@ -5537,7 +5553,7 @@ final class AppModel {
         activeTake = take
         startRecordingWatch(checkpoints: true)
 
-        let opts = currentOptions
+        let opts = currentOptions(for: take.source.entrySource)
         let progress = makeTakeDownloadProgressHandler(for: modelName, take: take.id)
         let config = mediaSessionConfig(allowMute: true)
 
@@ -5556,7 +5572,7 @@ final class AppModel {
         options: TranscriptionOptions,
         downloadProgress: @escaping @Sendable (Double) -> Void
     ) async {
-        let labeler = streamingSpeakerLabeler()
+        let labeler = streamingSpeakerLabeler(for: take.source.entrySource)
         await s.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
         do {
             let events = try await s.start(options: options, speakerLabeler: labeler, downloadProgress: downloadProgress)
@@ -5662,8 +5678,8 @@ final class AppModel {
     /// Session-local speaker labels for streaming mic recordings. When the diarizer models
     /// aren't downloaded yet, this recording stays unlabeled and the fetch runs in the
     /// background so the next one can label.
-    private func streamingSpeakerLabeler() -> (any StreamingSpeakerLabeler)? {
-        guard diarize else { return nil }
+    private func streamingSpeakerLabeler(for source: EntrySource) -> (any StreamingSpeakerLabeler)? {
+        guard detectsSpeakers(for: source) else { return nil }
         if IncrementalSpeakerLabeler.modelsInstalled() {
             return IncrementalSpeakerLabeler.sharedInstalled()
         }
@@ -5932,7 +5948,7 @@ final class AppModel {
         let mic = detachMicTrackAtStop(of: take?.id, macMeter: (source as? any LiveAudioSource)?.levelMeter)
         let unheard = takeIsUnheard
         let live = beginLiveMeetingStop(of: take?.id)
-        let stopOptions = currentOptions
+        let stopOptions = currentOptions(for: take?.source.entrySource ?? pendingRecordingSource)
         liveSource = nil
         activeTake = nil
         finishSession(of: take)
@@ -6232,7 +6248,7 @@ final class AppModel {
             try Task.checkCancellation()
             let handlers = take.map { makeTakeHandlers(run: run, takeID: $0) } ?? TranscribeHandlers()
             let transcribed = try await transcribeTakeAudio(
-                url: url, engineFile: &engineFile, source: source, options: currentOptions, handlers: handlers
+                url: url, engineFile: &engineFile, source: source, options: currentOptions(for: source), handlers: handlers
             )
             let placed = await placeKeptLiveNames(liveNames, onto: transcribed)
             let processed = placed.transcript

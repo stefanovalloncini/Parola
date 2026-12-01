@@ -49,7 +49,7 @@ enum IntakeSummary {
             model: modelLabel(for: model),
             language: languageLabel(for: model, spellsOutAuto: spellsOutAuto),
             translates: model.translate && model.selectedModelCapabilities.supportsTranslate,
-            identifiesSpeakers: model.diarize
+            identifiesSpeakers: model.detectsSpeakersInFiles
         )
     }
 
@@ -214,10 +214,10 @@ struct IntakeSettingsPopover: View {
             switchRow(
                 "Detect speakers",
                 detail: "Labels who is talking. Takes longer.",
-                isOn: $model.diarize,
+                isOn: $model.detectsSpeakersInFiles,
                 leaf: "Intake.Toggle.IdentifySpeakers"
             )
-            if model.diarize {
+            if model.detectsSpeakersInFiles {
                 Picker("Number of speakers", selection: $model.expectedSpeakersRaw) {
                     Text("Auto").tag(0)
                     ForEach(2...8, id: \.self) { count in

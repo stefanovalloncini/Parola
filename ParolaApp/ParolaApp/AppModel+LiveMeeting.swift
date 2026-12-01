@@ -106,7 +106,7 @@ extension AppModel {
             $0.hasLiveText = true
             $0.liveTextNote = .loading
         }
-        let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage)
+        let options = makeOptions(task: .transcribe, model: live.model, language: selectedLanguage, source: .systemAudio)
         let source: CaptionSource = take.captureTargets.sorted().first.map { .app(bundleID: $0) } ?? .systemAudio
         let labeler = liveSpeakerLabeler()
         live.starter = Task { [weak self] in
@@ -139,7 +139,7 @@ extension AppModel {
     }
 
     private func liveSpeakerLabeler() -> (any StreamingSpeakerLabeler)? {
-        guard diarize, IncrementalSpeakerLabeler.modelsInstalled() else { return nil }
+        guard detectsSpeakers(for: .systemAudio), IncrementalSpeakerLabeler.modelsInstalled() else { return nil }
         return IncrementalSpeakerLabeler.sharedInstalled()
     }
 

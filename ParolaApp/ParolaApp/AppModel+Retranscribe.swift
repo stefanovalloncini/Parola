@@ -213,7 +213,8 @@ extension AppModel {
             return
         }
         // Always transcribe: translating to English would ignore the language the menu just picked.
-        let options = makeOptions(task: .transcribe, model: modelName, language: language)
+        let source = libraryEntry(id: entryID)?.manifest.source ?? .file
+        let options = makeOptions(task: .transcribe, model: modelName, language: language, source: source)
         retranscribeRequest = RetranscribeRequest(
             entryID: entryID, modelName: modelName, language: options.language
         )

@@ -49,7 +49,7 @@ struct SettingsTableTests {
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-        "wordTimestamps", "removeHesitations", "diarize",
+        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
@@ -121,7 +121,7 @@ struct SettingsTableTests {
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-            "wordTimestamps", "removeHesitations", "diarize",
+            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
         .findReplace: ["findReplaceRules"],
@@ -186,6 +186,7 @@ struct SettingsTableTests {
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
         "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
         "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
+        "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
     ]
 
     @Test("the settings lists stay as they were")
@@ -209,8 +210,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 149)
-        #expect(expected.count == 140)
+        #expect(Self.tableKeys.count == 152)
+        #expect(expected.count == 143)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -307,6 +308,9 @@ struct SettingsTableTests {
             "initialPrompt": .string(""),
             "wordTimestamps": .bool(false),
             "diarize": .bool(false),
+            "diarizeFiles": .string(""),
+            "diarizeMicrophone": .string(""),
+            "diarizeSystemAudio": .string(""),
             "removeHesitations": .bool(false),
             "subtitleCaptionLength": .string("none"),
             "markdownTimestamps": .bool(false),

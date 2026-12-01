@@ -118,6 +118,9 @@ enum SettingKey: String, CaseIterable, Sendable {
     case wordTimestamps
     case removeHesitations
     case diarize
+    case diarizeFiles
+    case diarizeMicrophone
+    case diarizeSystemAudio
 
     // MARK: - Ignored Segments and Find & Replace
     case ignoredSegmentRules
@@ -390,6 +393,12 @@ extension SettingKey {
         case .wordTimestamps: .bool(false, .pane(.transcriptionDefaults)) { $0.wordTimestamps = try $1.settingBool() }
         case .removeHesitations: .bool(false, .pane(.transcriptionDefaults)) { $0.removeHesitations = try $1.settingBool() }
         case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.diarize = try $1.settingBool() }
+        case .diarizeFiles:
+            .string("", .pane(.transcriptionDefaults)) { $0.diarizeFilesRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+        case .diarizeMicrophone:
+            .string("", .pane(.transcriptionDefaults)) { $0.diarizeMicrophoneRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+        case .diarizeSystemAudio:
+            .string("", .pane(.transcriptionDefaults)) { $0.diarizeSystemAudioRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
 
         case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))
         case .findReplaceRules: .owner(.pane(.findReplace), survives: true)

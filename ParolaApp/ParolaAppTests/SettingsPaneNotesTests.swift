@@ -113,7 +113,7 @@ struct SettingsPaneNotesTests {
         model.diarize = true
         let warning = try #require(model.diarizeMismatchWarning)
         let found = elements(TranscriptionDefaultsPane(), model: model)
-        expectUnder(warning, row: "Splits the transcript by speaker", in: found)
+        expectUnder(warning, row: "Each one follows Detect speakers", in: found)
         expectUnder("The Library page shows these same settings", row: warning, in: found)
     }
 
