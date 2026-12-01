@@ -4,7 +4,9 @@ import Foundation
 /// speaker that spoke over at least 60 % of the time its live speaker did, with no other above 30 %; a name that does
 /// not land that clearly, or that would share a speaker with another name, is left out rather than guessed.
 public enum LiveSpeakerNameCarry {
+    /// The least of a live speaker's time one full-pass speaker must hold for the name to move.
     public static let clearShare = 0.6
+    /// The most of that time any other full-pass speaker may hold.
     public static let rivalShare = 0.3
 
     /// The full-pass label each name moves to. `names` are labels as the live segments carry them; `leaving` are
