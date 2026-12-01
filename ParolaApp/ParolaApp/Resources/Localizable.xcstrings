@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Name Speaker": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai un nome"
+          }
+        }
+      }
+    },
+    "Name for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome per %@"
+          }
+        }
+      }
+    },
+    "Name %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai un nome a %@"
+          }
+        }
+      }
+    },
+    "Couldn't match these names to a speaker: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile abbinare questi nomi a chi parla: %@"
+          }
+        }
+      }
+    },
     "Recording. Live text starts once the model has loaded.": {
       "extractionState": "manual",
       "localizations": {
@@ -8,17 +52,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Registrazione in corso. Il testo dal vivo parte appena il modello è caricato."
-          }
-        }
-      }
-    },
-    "Name This Speaker": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dai un nome a questa persona"
           }
         }
       }

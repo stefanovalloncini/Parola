@@ -17,6 +17,7 @@ final class LiveTranscriptPanel {
     private var sentinel: DesktopSentinel?
     private var closeObserver: (any NSObjectProtocol)?
     private var occlusionObserver: (any NSObjectProtocol)?
+    private var namingObserver: (any NSObjectProtocol)?
     private var spaceObserver: (any NSObjectProtocol)?
     private var spaceRecheck: Task<Void, Never>?
     private var appActive = true
@@ -100,6 +101,19 @@ final class LiveTranscriptPanel {
         applyPin(pinned)
         if Self.ordersIn(wanted: wanted, pinned: pinned, onDesktop: pinned || onDesktop()) { show(model) } else { hide() }
         refreshSeen()
+    }
+
+    /// While a speaker's name is typed the panel holds the keyboard, made key without activating Parola; when the edit ends the keyboard goes back where it was.
+    static func takesKeyForNaming(_ panel: FloatingPanel, model: AppModel) -> any NSObjectProtocol {
+        let handoff = NamingKeyHandoff(window: panel)
+        model.liveNamingKeyHandler = { editing in
+            if editing { handoff.take() } else { handoff.giveBack() }
+        }
+        return NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
+        ) { [weak model] _ in
+            MainActor.assumeIsolated { model?.endLiveNaming() }
+        }
     }
 
     /// Never made key: it comes up beside whatever the user is typing in.
@@ -221,6 +235,7 @@ final class LiveTranscriptPanel {
         panel.isOpaque = true
         panel.backgroundColor = NSColor(DS.Palette.surface)
         panel.host(LiveTranscriptPanelView(model: model).environment(model).floatingFace())
+        namingObserver = Self.takesKeyForNaming(panel, model: model)
         if !remembered, let screen = NSScreen.main?.visibleFrame {
             let size = panel.frame.size
             panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 24, y: screen.midY - size.height / 2))
@@ -272,5 +287,61 @@ private final class DesktopSentinel {
 
     func close() {
         window.orderOut(nil)
+    }
+}
+
+@MainActor
+protocol NamingKeyWindow: AnyObject {
+    var isKeyWindow: Bool { get }
+    func makeKey()
+    func resignKey()
+}
+
+extension NSWindow: NamingKeyWindow {}
+
+/// Where the keyboard was when a name edit began: the panel itself, another Parola window, or the app in front.
+@MainActor
+final class NamingKeyHandoff {
+    private weak var window: (any NamingKeyWindow)?
+    private let appIsActive: () -> Bool
+    private let keyWindow: () -> NSWindow?
+    private let frontmost: () -> NSRunningApplication?
+    private var wasKey = false
+    private var previousWindow: NSWindow?
+    private var previousApp: NSRunningApplication?
+
+    init(
+        window: any NamingKeyWindow,
+        appIsActive: @escaping () -> Bool = { NSApp.isActive },
+        keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow },
+        frontmost: @escaping () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication }
+    ) {
+        self.window = window
+        self.appIsActive = appIsActive
+        self.keyWindow = keyWindow
+        self.frontmost = frontmost
+    }
+
+    func take() {
+        guard let window else { return }
+        wasKey = window.isKeyWindow
+        guard !wasKey else { return }
+        if appIsActive() { previousWindow = keyWindow() } else { previousApp = frontmost() }
+        window.makeKey()
+    }
+
+    func giveBack() {
+        defer {
+            previousWindow = nil
+            previousApp = nil
+        }
+        guard let window, !wasKey else { return }
+        if window.isKeyWindow { window.resignKey() }
+        if let previousWindow, previousWindow !== window {
+            previousWindow.makeKey()
+        } else if let previousApp, !appIsActive() {
+            NSApp.yieldActivation(to: previousApp)
+            previousApp.activate()
+        }
     }
 }

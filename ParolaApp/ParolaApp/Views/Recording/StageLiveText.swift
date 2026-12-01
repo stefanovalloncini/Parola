@@ -21,7 +21,7 @@ enum LiveTurns {
 
     /// The lines of the newest segments with each turn's name in front, and where those names sit.
     static func styled(
-        _ segments: [TranscriptSegment], recent: Int, colorOf: (String) -> Color
+        _ segments: [TranscriptSegment], recent: Int, linksNames: Bool = false, colorOf: (String) -> Color
     ) -> (text: String, names: [LiveNameRun]) {
         var text = ""
         var names: [LiveNameRun] = []
@@ -30,7 +30,7 @@ enum LiveTurns {
             if let speaker = paragraph.speaker {
                 names.append(LiveNameRun(
                     range: NSRange(location: text.utf16.count, length: speaker.utf16.count), color: colorOf(speaker),
-                    link: nameLink(for: speaker)
+                    link: linksNames && AppModel.canNameLiveSpeaker(speaker) ? nameLink(for: speaker) : nil
                 ))
                 text += speaker + separator
             }
@@ -47,6 +47,12 @@ enum LiveTurns {
         components.host = "name"
         components.queryItems = [URLQueryItem(name: "speaker", value: speaker)]
         return components.url
+    }
+
+    /// The speakers the names link to, once each in the order they show.
+    static func linkedSpeakers(_ names: [LiveNameRun]) -> [String] {
+        var seen = Set<String>()
+        return names.compactMap { $0.link.flatMap(speaker(fromLink:)) }.filter { seen.insert($0).inserted }
     }
 
     static func speaker(fromLink url: URL) -> String? {
@@ -95,7 +101,12 @@ struct StageLiveText: View {
     /// Off while the Stage is out of sight, so the caret stops blinking.
     let isOnScreen: Bool
     @Environment(AppModel.self) private var model
-    @State private var naming: String?
+    @State private var naming: Naming?
+
+    private struct Naming: Equatable {
+        let speaker: String
+        let takeID: Int
+    }
 
     static let visibleLines = 4
     static let width: CGFloat = 720
@@ -105,8 +116,10 @@ struct StageLiveText: View {
     private static let recentSegments = 16
 
     var body: some View {
+        let names = Self.namesSpeakers(model.recording)
         let styled = LiveTurns.styled(
-            model.liveSegments, recent: Self.recentSegments, colorOf: LiveTurns.colors(for: model.liveSegments, in: model)
+            model.liveSegments, recent: Self.recentSegments, linksNames: names,
+            colorOf: LiveTurns.colors(for: model.liveSegments, in: model)
         )
         StageTeleprompter(
             settled: styled.text,
@@ -119,12 +132,29 @@ struct StageLiveText: View {
         )
         .environment(\.openURL, OpenURLAction { url in
             guard let speaker = LiveTurns.speaker(fromLink: url) else { return .systemAction }
-            if model.liveMeeting != nil { naming = speaker }
+            startNaming(speaker)
             return .handled
         })
-        .popover(isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), arrowEdge: .top) {
-            if let naming { AssignSpeakerPopover(liveLabel: naming) }
+        .accessibilityActions {
+            if names {
+                ForEach(LiveTurns.linkedSpeakers(styled.names), id: \.self) { speaker in
+                    Button("Name \(speaker)") { startNaming(speaker) }
+                }
+            }
         }
+        .popover(isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), arrowEdge: .top) {
+            if let naming { AssignSpeakerPopover(liveLabel: naming.speaker, takeID: naming.takeID) }
+        }
+    }
+
+    /// Names act as links only on a meeting take that shows live text, the one kind whose speakers can be named.
+    nonisolated static func namesSpeakers(_ take: RecordingSession?) -> Bool {
+        take?.hasLiveText == true
+    }
+
+    private func startNaming(_ speaker: String) {
+        guard let take = model.liveMeeting?.takeID, AppModel.canNameLiveSpeaker(speaker) else { return }
+        naming = Naming(speaker: speaker, takeID: take)
     }
 
     static func quietLine(for take: RecordingSession?) -> LocalizedStringKey {

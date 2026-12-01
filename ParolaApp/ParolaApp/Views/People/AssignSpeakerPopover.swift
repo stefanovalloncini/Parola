@@ -7,6 +7,7 @@ struct AssignSpeakerPopover: View {
     let label: String
     let onRenameLabel: () -> Void
     private var namesLiveTake = false
+    private var liveTakeID: Int?
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -19,10 +20,11 @@ struct AssignSpeakerPopover: View {
     }
 
     /// Names a speaker of the take recording now; the people offered narrow as a name is typed.
-    init(liveLabel: String) {
+    init(liveLabel: String, takeID: Int) {
         label = liveLabel
         onRenameLabel = {}
         namesLiveTake = true
+        liveTakeID = takeID
     }
 
     private var assigned: Person? { namesLiveTake ? model.livePerson(showing: label) : model.person(forSpeaker: label) }
@@ -93,7 +95,7 @@ struct AssignSpeakerPopover: View {
         let isAssigned = person.id == assigned?.id
         return AssignRow(isSelected: isAssigned) {
             if namesLiveTake {
-                model.nameLiveSpeaker(label, to: person)
+                model.nameLiveSpeaker(label, to: person, inTake: liveTakeID)
             } else {
                 Task { await model.assignSpeaker(label: label, to: person) }
             }
@@ -155,7 +157,7 @@ struct AssignSpeakerPopover: View {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if namesLiveTake {
-            model.nameLiveSpeaker(label, to: trimmed)
+            model.nameLiveSpeaker(label, to: trimmed, inTake: liveTakeID)
         } else {
             Task { await model.assignSpeaker(label: label, toNewPersonNamed: trimmed) }
         }

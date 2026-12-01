@@ -259,6 +259,7 @@ extension AppModel {
                     message: String(localized: "Updated with the full transcription"), failures: [], folder: nil, tone: .info
                 )
             }
+            noteUnplacedLiveNames(carried.unplaced)
             resolveRecordingOutcome(.success(result.text), take: pass.takeID)
             endLivePassRun()
         } catch is LivePassEditedEntry {

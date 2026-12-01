@@ -44,10 +44,13 @@ struct LiveTranscriptPanelView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(paragraphs) { paragraph in
-                                LiveTurnRow(paragraph: paragraph, color: paragraph.speaker.map(colorOf) ?? DS.Color.primaryText, serif: serif)
-                                    .equatable()
+                                LiveTurnRow(
+                                    paragraph: paragraph, color: paragraph.speaker.map(colorOf) ?? DS.Color.primaryText, serif: serif,
+                                    isEditing: model.liveNaming?.rowID == paragraph.id, model: model
+                                )
+                                .equatable()
                             }
-                            LivePartialRow(model: model, serif: serif)
+                            LivePartialRow(model: model, serif: serif) { follow(proxy) }
                             Color.clear.frame(height: 1).id(Self.endID)
                         }
                         .padding(.horizontal, DS.Spacing.large)
@@ -59,7 +62,7 @@ struct LiveTranscriptPanelView: View {
                         atBottom = distance <= Self.followSlack
                     }
                     .onChange(of: model.liveSegments.last?.text) { _, _ in follow(proxy) }
-                    .onChange(of: model.livePartialText) { _, _ in follow(proxy) }
+                    .onChange(of: model.liveNaming == nil) { _, ended in if ended { follow(proxy) } }
                     .onChange(of: model.liveSegments.count) { _, _ in announceNewestTurn() }
                 }
                 if !atBottom { backToLive(proxy) }
@@ -115,8 +118,13 @@ struct LiveTranscriptPanelView: View {
             .background(DS.Palette.surface)
     }
 
+    /// A name being typed holds the panel where it is, so its row stays under the field.
+    nonisolated static func follows(atBottom: Bool, naming: Bool) -> Bool {
+        atBottom && !naming
+    }
+
     private func follow(_ proxy: ScrollViewProxy) {
-        guard atBottom else { return }
+        guard Self.follows(atBottom: atBottom, naming: model.liveNaming != nil) else { return }
         proxy.scrollTo(Self.endID, anchor: .bottom)
     }
 
@@ -226,30 +234,45 @@ private struct LiveTranscriptHeader: View {
     }
 }
 
-/// One turn: the speaker's name in their colour with the time it started, then the words. Clicking the name names the speaker.
+/// One turn: the speaker's name in their colour with the time it started, then the words. Clicking the name types a new one in its place.
 struct LiveTurnRow: View, Equatable {
     let paragraph: LiveParagraph
     let color: Color
     let serif: Bool
-    @State private var naming = false
+    let isEditing: Bool
+    let model: AppModel
+
+    enum NameMode: Equatable {
+        case name
+        case field
+        case fieldWithPeople
+    }
+
+    nonisolated static func nameMode(row: Int, editing: LiveNamingEdit?, matches: Int) -> NameMode {
+        guard editing?.rowID == row else { return .name }
+        return matches > 0 ? .fieldWithPeople : .field
+    }
 
     nonisolated static func == (lhs: LiveTurnRow, rhs: LiveTurnRow) -> Bool {
-        lhs.paragraph == rhs.paragraph && lhs.color == rhs.color && lhs.serif == rhs.serif
+        lhs.paragraph == rhs.paragraph && lhs.color == rhs.color && lhs.serif == rhs.serif && lhs.isEditing == rhs.isEditing
     }
+
+    private var canName: Bool { paragraph.speaker.map(AppModel.canNameLiveSpeaker) ?? false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let speaker = paragraph.speaker {
-                HStack {
-                    Button { naming = true } label: {
-                        Text(verbatim: speaker)
-                            .font(DS.Font.bodyStrong)
-                            .foregroundStyle(color)
+                HStack(alignment: .firstTextBaseline) {
+                    if isEditing {
+                        LiveNameEditor(model: model, speaker: speaker)
+                    } else if canName {
+                        Button { model.beginLiveNaming(speaker, row: paragraph.id) } label: { name(speaker) }
+                            .buttonStyle(.plain)
+                            .help("Name Speaker")
+                            .axLeaf("Button.NameSpeaker")
+                    } else {
+                        name(speaker)
                     }
-                    .buttonStyle(.plain)
-                    .help("Name This Speaker")
-                    .popover(isPresented: $naming, arrowEdge: .bottom) { AssignSpeakerPopover(liveLabel: speaker) }
-                    .axLeaf("Button.NameSpeaker")
                     Spacer()
                     Text(verbatim: StageClock.text(seconds: Int(paragraph.start)))
                         .font(DS.Font.secondaryDigits)
@@ -262,9 +285,11 @@ struct LiveTurnRow: View, Equatable {
                 .padding(.leading, DS.Spacing.transcriptLeadingCompact)
                 .textSelection(.enabled)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isEditing ? .contain : .combine)
         .accessibilityLabel(Text(verbatim: [paragraph.speaker, paragraph.text].compactMap { $0 }.joined(separator: ", ")))
-        .accessibilityAction(named: "Name This Speaker") { if paragraph.speaker != nil { naming = true } }
+        .accessibilityAction(named: "Name Speaker") {
+            if let speaker = paragraph.speaker, canName { model.beginLiveNaming(speaker, row: paragraph.id) }
+        }
         .contextMenu {
             Button("Copy Line") {
                 NSPasteboard.general.clearContents()
@@ -272,19 +297,88 @@ struct LiveTurnRow: View, Equatable {
             }
         }
     }
+
+    private func name(_ speaker: String) -> some View {
+        Text(verbatim: speaker)
+            .font(DS.Font.bodyStrong)
+            .foregroundStyle(color)
+    }
+}
+
+/// The field a live speaker's new name is typed in, inside the panel, with the matching people under it: arrows pick, Return accepts, Esc cancels.
+private struct LiveNameEditor: View {
+    let model: AppModel
+    let speaker: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let highlighted = model.liveNaming?.highlighted
+        let matches = model.liveNamingMatches
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(
+                text: Binding(get: { model.liveNaming?.text ?? "" }, set: { model.setLiveNamingText($0) }),
+                prompt: Text(verbatim: speaker)
+            ) {
+                Text("Name for \(speaker)")
+            }
+            .textFieldStyle(.plain)
+            .font(DS.Font.bodyStrong)
+            .focused($focused)
+            .fieldChrome(focused: focused)
+            .onSubmit { model.commitLiveNaming() }
+            .onKeyPress(.upArrow) {
+                model.moveLiveNamingHighlight(by: -1)
+                return .handled
+            }
+            .onKeyPress(.downArrow) {
+                model.moveLiveNamingHighlight(by: 1)
+                return .handled
+            }
+            .onExitCommand { model.endLiveNaming() }
+            .onChange(of: focused) { _, now in if !now { model.endLiveNaming() } }
+            .onAppear { focused = true }
+            .accessibilityLabel(Text("Name for \(speaker)"))
+            .axLeaf("TextField.SpeakerName")
+            ForEach(Array(matches.enumerated()), id: \.element.id) { index, person in
+                Button { model.pickLiveNaming(person) } label: {
+                    HStack(spacing: DS.Spacing.small) {
+                        PersonAvatar(name: person.name, colorIndex: person.colorIndex, side: 16)
+                        Text(verbatim: person.name)
+                            .font(DS.Font.body)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, DS.Spacing.small)
+                    .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .rowChrome(
+                    selected: highlighted == index, hovered: false, radius: DS.Radius.small,
+                    selection: .prominent(fill: DS.Color.accentFill, foreground: DS.Color.onAccent)
+                )
+                .accessibilityAddTraits(highlighted == index ? .isSelected : [])
+                .axLeaf("Button.SpeakerName.Person.\(person.name)")
+            }
+        }
+        .frame(maxWidth: 260, alignment: .leading)
+    }
 }
 
 /// The only view that reads the unsettled tail, so a partial redraws one row.
 private struct LivePartialRow: View {
     let model: AppModel
     let serif: Bool
+    let onChange: () -> Void
 
     var body: some View {
-        if !model.livePartialText.isEmpty {
-            Text(verbatim: model.livePartialText)
-                .font(DS.Font.transcriptCompact(serif: serif))
-                .foregroundStyle(DS.Color.liveTail)
-                .padding(.leading, DS.Spacing.transcriptLeadingCompact)
+        Group {
+            if !model.livePartialText.isEmpty {
+                Text(verbatim: model.livePartialText)
+                    .font(DS.Font.transcriptCompact(serif: serif))
+                    .foregroundStyle(DS.Color.liveTail)
+                    .padding(.leading, DS.Spacing.transcriptLeadingCompact)
+            }
         }
+        .onChange(of: model.livePartialText) { _, _ in onChange() }
     }
 }

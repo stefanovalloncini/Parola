@@ -14,9 +14,11 @@ final class LiveMeetingTake {
     var consumer: Task<Void, Never>?
     var labels: Task<Void, Never>?
     var labelQueue: AsyncStream<TranscriptSegment>.Continuation?
-    var segments: [TranscriptSegment] = []
+    private(set) var segments: [TranscriptSegment] = []
     /// The names given during the take, keyed by the label the take gave the speaker.
-    var names: [String: LiveSpeakerName] = [:]
+    private(set) var names: [String: LiveSpeakerName] = [:]
+    /// The lines under their names, kept up as lines come in rather than remade on each partial.
+    private(set) var shownSegments: [TranscriptSegment] = []
     var partial = ""
     var failed = false
     var isStopping = false
@@ -33,12 +35,26 @@ final class LiveMeetingTake {
 
     var droppedAudio: Bool { feed.droppedAudio || session?.backlog.droppedAudio == true }
 
-    var shownSegments: [TranscriptSegment] {
-        guard !names.isEmpty else { return segments }
-        return segments.map { segment in
-            guard let label = segment.speaker, let given = names[label] else { return segment }
-            return AppModel.relabelled(segment, as: given.name)
-        }
+    func append(_ segment: TranscriptSegment) {
+        segments.append(segment)
+        shownSegments.append(shown(segment))
+    }
+
+    /// A late label for a line that had none.
+    func label(lineAt index: Int, as label: String) {
+        segments[index] = AppModel.relabelled(segments[index], as: label)
+        shownSegments[index] = shown(segments[index])
+    }
+
+    /// Naming a speaker back to its own label clears the name.
+    func rename(_ labels: [String], to given: LiveSpeakerName) {
+        for label in labels { names[label] = given.name == label && given.personID == nil ? nil : given }
+        shownSegments = segments.map(shown)
+    }
+
+    private func shown(_ segment: TranscriptSegment) -> TranscriptSegment {
+        guard let label = segment.speaker, let given = names[label] else { return segment }
+        return AppModel.relabelled(segment, as: given.name)
     }
 }
 
@@ -146,7 +162,7 @@ extension AppModel {
         case .confirmed(var segment):
             if let label = live.speakers?.firstLabel(for: segment) { segment = Self.relabelled(segment, as: label) }
             if liveLineTidier.tidy(segment) != nil {
-                live.segments.append(segment)
+                live.append(segment)
                 if segment.speaker == nil { live.labelQueue?.yield(segment) }
             }
             live.partial = ""
@@ -161,7 +177,7 @@ extension AppModel {
 
     private func applyLiveLabel(_ name: String, toSegment id: Int, in live: LiveMeetingTake) {
         guard let index = live.segments.firstIndex(where: { $0.id == id }), live.segments[index].speaker == nil else { return }
-        live.segments[index] = Self.relabelled(live.segments[index], as: name)
+        live.label(lineAt: index, as: name)
         mirrorLiveMeeting(live)
     }
 
@@ -201,6 +217,7 @@ extension AppModel {
     func beginLiveMeetingStop(of takeID: Int?) -> LiveMeetingTake? {
         guard let live = liveMeeting, live.takeID == takeID, !live.isStopping else { return nil }
         live.isStopping = true
+        endLiveNaming()
         updateSession(of: takeID) { if $0.liveTextNote == .loading { $0.liveTextNote = nil } }
         live.stopTask = Task { @MainActor in
             await live.starter?.value
@@ -244,6 +261,7 @@ extension AppModel {
     func releaseLiveMeeting(_ live: LiveMeetingTake) {
         guard liveMeeting === live else { return }
         liveMeeting = nil
+        endLiveNaming()
         liveSegments = []
         livePartialText = ""
     }
@@ -252,6 +270,7 @@ extension AppModel {
     func cancelLiveMeeting(includingStopping: Bool = false) {
         guard let live = liveMeeting, includingStopping || !live.isStopping else { return }
         liveMeeting = nil
+        endLiveNaming()
         live.starter?.cancel()
         live.consumer?.cancel()
         live.labels?.cancel()

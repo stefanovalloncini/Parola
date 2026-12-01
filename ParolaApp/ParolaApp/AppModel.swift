@@ -251,6 +251,10 @@ final class AppModel {
     @ObservationIgnored let loudness = EntryLoudness()
 
     var liveSegments: [TranscriptSegment] = []
+    /// A live speaker's name being typed in the floating panel.
+    var liveNaming: LiveNamingEdit?
+    /// Lets the floating panel take the keyboard while a name is typed, and give it back after.
+    @ObservationIgnored var liveNamingKeyHandler: ((Bool) -> Void)?
     @ObservationIgnored var liveLineTidier = LiveLineTidier(language: nil)
     /// The take the surfaces show, from its count-in until the next take; it outlives the capture while the take finishes.
     private(set) var recording: RecordingSession? {
@@ -5863,6 +5867,7 @@ final class AppModel {
                     )
                     return
                 }
+                var keptNames: LiveTakeNames?
                 if let live {
                     if let segments = await finishLiveMeeting(live) {
                         await landLiveTake(
@@ -5872,14 +5877,16 @@ final class AppModel {
                         )
                         return
                     }
+                    keptNames = keptLiveNames(of: live)
                     releaseLiveMeeting(live)
                     updateSession(of: take?.id) { $0.hasLiveText = false }
                 }
                 await transcribeRecordedTake(
                     url: folded.audio, engineInput: folded.engineInput, title: title, source: takeSource, category: category,
-                    replacing: recovery, take: take?.id, annotations: given
+                    replacing: recovery, take: take?.id, annotations: given, liveNames: keptNames
                 )
             } catch let cut as CaptureInterrupted {
+                noteUnplacedLiveNames(live.flatMap(keptLiveNames(of:)).map { $0.given.keys.sorted() } ?? [])
                 live.map(abandonLiveMeeting)
                 let micFile = await finishMicTrack(mic)
                 clearTakeReadouts(of: take?.id)
@@ -6082,7 +6089,8 @@ final class AppModel {
     /// Transcribes a finished take from its working file, retiring the checkpoint it replaces; a failure or a stop still saves it.
     func transcribeRecordedTake(
         url: URL, engineInput: URL? = nil, title: String, source: EntrySource, category: EntryCategory = .transcription,
-        replacing previous: Int? = nil, take: Int? = nil, annotations: TakeAnnotations = TakeAnnotations()
+        replacing previous: Int? = nil, take: Int? = nil, annotations: TakeAnnotations = TakeAnnotations(),
+        liveNames: LiveTakeNames? = nil
     ) async {
         liveRecordingAudioURL = nil
         takeRunCounter &+= 1
@@ -6119,14 +6127,20 @@ final class AppModel {
             // A take stopped before its run began, by a quit say, goes straight to its save.
             try Task.checkCancellation()
             let handlers = take.map { makeTakeHandlers(run: run, takeID: $0) } ?? TranscribeHandlers()
-            let processed = try await transcribeTakeAudio(
+            let transcribed = try await transcribeTakeAudio(
                 url: url, engineFile: &engineFile, source: source, options: currentOptions, handlers: handlers
             )
+            let placed = await placeKeptLiveNames(liveNames, onto: transcribed)
+            let processed = placed.transcript
+            let linkNames: @MainActor (LibraryEntry) -> Void = { [weak self] entry in
+                self?.assignSpeakers(placed.assignment, in: entry.id)
+                self?.noteUnplacedLiveNames(placed.unplaced)
+            }
             // A run stopped after its words were ready keeps them, out of the way of whatever stopped it.
             guard !Task.isCancelled else {
                 saveTake(
                     processed, audio: url, title: title, source: source, category: category, landingAs: .salvagedTake,
-                    recovery: recovery, take: take, annotations: annotations
+                    recovery: recovery, take: take, annotations: annotations, onSaved: linkNames
                 )
                 resolveRecordingOutcome(.success(processed.text), take: take)
                 return
@@ -6134,7 +6148,7 @@ final class AppModel {
             guard take.map({ stageShows($0) }) ?? true else {
                 saveTake(
                     processed, audio: url, title: title, source: source, category: category, landingAs: .backgroundTake,
-                    recovery: recovery, take: take, annotations: annotations
+                    recovery: recovery, take: take, annotations: annotations, onSaved: linkNames
                 )
                 resolveRecordingOutcome(.success(processed.text), take: take)
                 return
@@ -6150,10 +6164,11 @@ final class AppModel {
             if route == .recording { showLandedTake() }
             saveTake(
                 processed, audio: url, title: title, source: source, category: category, landingAs: .recording,
-                recovery: recovery, take: take, annotations: annotations
+                recovery: recovery, take: take, annotations: annotations, onSaved: linkNames
             )
             resolveRecordingOutcome(.success(processed.text), take: take)
         } catch {
+            noteUnplacedLiveNames(liveNames.map { $0.given.keys.sorted() } ?? [])
             keepUntranscribedTake(
                 url: url, title: title, source: source, category: category, error: error,
                 recovery: recovery, forNewWork: takeRunStoppedByNewWork == run,

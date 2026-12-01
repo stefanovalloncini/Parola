@@ -1,3 +1,5 @@
+import AppKit
+import Synchronization
 import Foundation
 import Testing
 @testable import Parola
@@ -216,10 +218,11 @@ extension TranscriberMockSuites {
                 #expect(replaced)
                 #expect(try await storedSpeakers(model, entry.id) == ["Speaker 1", "Speaker 2"])
                 #expect(try await model.library.load(entry.id).entry.speakerAssignments.isEmpty)
+                #expect(model.exportNotice?.message == AppModel.unplacedLiveNamesMessage(["Anna"]))
             }
         }
 
-        @Test("while the live model loads the take says it is recording, and the note goes once text comes")
+        @Test("while the live model loads the take says it is recording, and the note goes once the model has loaded")
         func loadingNoteShowsUntilTheModelIsReady() async throws {
             try await withMocksCleared(.transcriber) {
                 let model = makeModel()
@@ -233,6 +236,8 @@ extension TranscriberMockSuites {
                 #expect(waiting)
                 #expect(model.recording?.hasLiveText == true)
                 session.finishLoading()
+                let loaded = await waitUntil { model.recording?.liveTextNote == nil }
+                #expect(loaded)
                 session.push(line(0, "first words"))
 
                 let arrived = await waitUntil { model.liveSegments.count == 1 }
@@ -240,6 +245,165 @@ extension TranscriberMockSuites {
                 #expect(model.recording?.liveTextNote == nil)
                 model.cancelLiveMeeting(includingStopping: true)
             }
+        }
+
+        @Test("a take whose live text fails still lands the names on the old run's speakers by time")
+        func failedLiveTextStillPlacesTheNames() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installFullPass([(0, 1.9, "run one", "Speaker 1"), (2, 2.9, "run two", "Speaker 2")])
+                let model = makeModel()
+                let session = ScriptedLiveSession()
+                try await startLiveTake(model, session: session)
+                session.push(line(0, "first from anna", speaker: "Speaker 2"))
+                session.push(line(1, "second from anna", speaker: "Speaker 2"))
+                session.push(line(2, "from someone else", speaker: "Speaker 3"))
+                await waitUntil { model.liveSegments.count == 3 }
+                model.nameLiveSpeaker("Speaker 2", to: "Anna")
+                session.push(.failed("the model stopped"))
+                await waitUntil { model.liveMeeting?.failed == true }
+                model.stopRecordingAndTranscribe()
+
+                let entry = try #require(await landedEntry(model))
+                let named = await waitUntil { (try? await storedSpeakers(model, entry.id)) == ["Anna", "Speaker 2"] }
+                #expect(named)
+                let person = model.people.first { $0.name == "Anna" }
+                let anna = try #require(person)
+                let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
+                #expect(linked)
+                #expect(model.exportNotice?.message != AppModel.unplacedLiveNamesMessage(["Anna"]))
+            }
+        }
+
+        @Test("names a take can't place are said once, and no person is made for them")
+        func unplacedNamesAreSaid() async throws {
+            let model = makeModel()
+            let kept = LiveTakeNames(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 2, text: "hi", speaker: "Anna")],
+                given: ["Anna": nil, "Bruno": nil], me: nil, placeable: false
+            )
+            let result = Transcript(
+                segments: [TranscriptSegment(id: 0, start: 0, end: 2, text: "hi", speaker: "Speaker 1")], language: "en", modelName: "m"
+            )
+            let placed = await model.placeKeptLiveNames(kept, onto: result)
+            #expect(placed.transcript == result)
+            #expect(placed.unplaced == ["Anna", "Bruno"])
+            #expect(placed.assignment.isEmpty)
+            #expect(model.people.isEmpty)
+            model.noteUnplacedLiveNames(placed.unplaced)
+            #expect(model.exportNotice?.message == AppModel.unplacedLiveNamesMessage(["Anna", "Bruno"]))
+            #expect(AppModel.unplacedLiveNamesMessage(["Anna", "Bruno"]) == "Couldn't match these names to a speaker: Anna and Bruno")
+        }
+
+        @Test("no name lands on the detector's Unknown, and your side's name moves by time when the run has no Me")
+        func unknownAndMeEdges() {
+            let model = makeModel()
+            let live = [
+                TranscriptSegment(id: 0, start: 0, end: 4, text: "a", speaker: "Anna"),
+                TranscriptSegment(id: 1, start: 4, end: 8, text: "b", speaker: "Bob"),
+            ]
+            let run = Transcript(
+                segments: [
+                    TranscriptSegment(id: 0, start: 0, end: 4, text: "a", speaker: "Unknown"),
+                    TranscriptSegment(id: 1, start: 4, end: 8, text: "b", speaker: "Speaker 1"),
+                ],
+                language: "en", modelName: "m"
+            )
+            #expect(model.liveNameMoves(["Anna", "Bob"], me: "Bob", from: live, onto: run) == ["Speaker 1": "Bob"])
+            #expect(!AppModel.canNameLiveSpeaker("Unknown"))
+            let styled = LiveTurns.styled(
+                [TranscriptSegment(id: 0, start: 0, end: 1, text: "x", speaker: "Unknown"),
+                 TranscriptSegment(id: 1, start: 9, end: 10, text: "y", speaker: "Speaker 2")],
+                recent: 16, linksNames: true
+            ) { _ in .primary }
+            #expect(LiveTurns.linkedSpeakers(styled.names) == ["Speaker 2"])
+            let plain = LiveTurns.styled([TranscriptSegment(id: 1, start: 0, end: 1, text: "y", speaker: "Speaker 2")], recent: 16) { _ in .primary }
+            let unlinked = plain.names.allSatisfy { $0.link == nil }
+            #expect(unlinked)
+        }
+
+        @Test("typing a name in the panel: the row turns into a field with people under it, arrows pick, and every way out ends it")
+        func panelNamingEdit() async throws {
+            try await withMocksCleared(.transcriber) {
+                let model = makeModel()
+                await model.addPerson(named: "Anna Ferri")
+                await model.addPerson(named: "Bruno")
+                let session = ScriptedLiveSession()
+                try await startLiveTake(model, session: session)
+                session.push(line(0, "hello", speaker: "Speaker 2"))
+                session.push(line(1, "who knows", speaker: "Unknown"))
+                await waitUntil { model.liveSegments.count == 2 }
+
+                #expect(LiveTurnRow.nameMode(row: 0, editing: nil, matches: 0) == .name)
+                model.beginLiveNaming("Unknown", row: 1)
+                #expect(model.liveNaming == nil)
+                model.beginLiveNaming("Speaker 2", row: 0)
+                #expect(LiveTurnRow.nameMode(row: 0, editing: model.liveNaming, matches: model.liveNamingMatches.count) == .fieldWithPeople)
+                #expect(LiveTurnRow.nameMode(row: 1, editing: model.liveNaming, matches: model.liveNamingMatches.count) == .name)
+                #expect(!LiveTranscriptPanelView.follows(atBottom: true, naming: model.liveNaming != nil))
+                model.setLiveNamingText("zz")
+                #expect(LiveTurnRow.nameMode(row: 0, editing: model.liveNaming, matches: model.liveNamingMatches.count) == .field)
+                model.setLiveNamingText("an")
+                #expect(model.liveNamingMatches.map(\.name) == ["Anna Ferri"])
+                model.moveLiveNamingHighlight(by: 1)
+                model.commitLiveNaming()
+                #expect(model.liveNaming == nil)
+                #expect(LiveTranscriptPanelView.follows(atBottom: true, naming: model.liveNaming != nil))
+                #expect(model.liveSegments.first?.speaker == "Anna Ferri")
+
+                let window = FakeKeyWindow()
+                let handoff = NamingKeyHandoff(window: window, appIsActive: { false }, keyWindow: { nil }, frontmost: { nil })
+                model.liveNamingKeyHandler = { $0 ? handoff.take() : handoff.giveBack() }
+                model.beginLiveNaming("Anna Ferri", row: 0)
+                #expect(window.isKeyWindow)
+                model.setLiveNamingText("Anna")
+                model.commitLiveNaming()
+                #expect(!window.isKeyWindow)
+                model.beginLiveNaming("Anna", row: 0)
+                model.endLiveNaming()
+                #expect(!window.isKeyWindow)
+                model.beginLiveNaming("Anna", row: 0)
+                model.cancelLiveMeeting(includingStopping: true)
+                #expect(model.liveNaming == nil)
+                #expect(!window.isKeyWindow)
+            }
+        }
+
+        @Test("a panel the user had already clicked into stays key after the edit, and one that wasn't gives the keyboard back")
+        func editKeepsWhereTheKeyboardWas() {
+            let window = FakeKeyWindow()
+            let handoff = NamingKeyHandoff(window: window, appIsActive: { false }, keyWindow: { nil }, frontmost: { nil })
+            handoff.take()
+            #expect(window.isKeyWindow && window.madeKey == 1)
+            handoff.giveBack()
+            #expect(!window.isKeyWindow)
+
+            window.isKeyWindow = true
+            handoff.take()
+            #expect(window.madeKey == 1)
+            handoff.giveBack()
+            #expect(window.isKeyWindow)
+        }
+
+        @Test("outside an edit the panel can be key as before, and ⌘W's close reaches it; a resign ends an edit")
+        func panelKeepsItsOwnKeyAndClose() async throws {
+            let model = makeModel()
+            let panel = FloatingPanel(kind: .utility, contentRect: NSRect(x: 0, y: 0, width: 300, height: 300))
+            let observer = LiveTranscriptPanel.takesKeyForNaming(panel, model: model)
+            defer { NotificationCenter.default.removeObserver(observer) }
+            #expect(model.liveNaming == nil)
+            #expect(panel.canBecomeKey)
+            #expect(panel.styleMask.contains(.closable))
+            let closed = Mutex(false)
+            let closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: nil) { _ in
+                closed.withLock { $0 = true }
+            }
+            defer { NotificationCenter.default.removeObserver(closing) }
+            panel.performClose(nil)
+            let didClose = closed.withLock { $0 }
+            #expect(didClose)
+            model.liveNaming = LiveNamingEdit(takeID: 1, speaker: "Speaker 2", rowID: 0)
+            NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
+            #expect(model.liveNaming == nil)
         }
 
         @Test("a failed full pass keeps the live transcript")
@@ -387,4 +551,17 @@ extension TranscriberMockSuites {
             }
         }
     }
+}
+
+@MainActor
+private final class FakeKeyWindow: NamingKeyWindow {
+    var isKeyWindow = false
+    var madeKey = 0
+
+    func makeKey() {
+        madeKey += 1
+        isKeyWindow = true
+    }
+
+    func resignKey() { isKeyWindow = false }
 }
