@@ -1,8 +1,8 @@
 import Foundation
 
 /// The voices Parola knows, by person, and what voice recognition did to each entry, in two files in the folder that
-/// holds `People.json`. A file of another version or model, or one that doesn't read, loads as empty and stays on
-/// disk as it is until the store next writes that file.
+/// holds `People.json`. A bad sample on disk is dropped alone; a file that can't be read at all is moved aside with a
+/// `.damaged` suffix; a file from a newer version is left as it is and this store writes nothing to it.
 public actor SpeakerVoiceStore {
     public static let voicesFileName = "Voices.json"
     public static let stateFileName = "VoiceState.json"
@@ -11,11 +11,18 @@ public actor SpeakerVoiceStore {
         AppVariant.current.applicationSupport
     }
 
+    /// Why a file was not read as it stands.
+    public enum FileProblem: Sendable, Equatable {
+        /// Written by a newer Parola: left untouched, and this store refuses to write it.
+        case newerVersion(Int)
+        /// Could not be read at all: moved to this URL, and the store started empty.
+        case movedAside(URL)
+    }
+
     struct VoicesFile: Codable {
         static let currentVersion = 1
 
         var version = VoicesFile.currentVersion
-        var model = VoiceSample.currentModel
         var people: [String: [VoiceSample]]
     }
 
@@ -25,6 +32,26 @@ public actor SpeakerVoiceStore {
         var version = StateFile.currentVersion
         var entries: [String: EntryVoiceState]
     }
+
+    private struct StoredVoices: Decodable {
+        var people: [String: [Lossy<VoiceSample>]]
+    }
+
+    private struct StoredState: Decodable {
+        var entries: [String: Lossy<EntryVoiceState>]
+    }
+
+    private struct Lossy<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
+    }
+
+    private struct Envelope: Decodable {
+        let version: Int
+    }
+
+    public private(set) var voicesFileProblem: FileProblem?
+    public private(set) var stateFileProblem: FileProblem?
 
     private let settings: VoiceMatching
     private let voicesURL: URL
@@ -36,20 +63,32 @@ public actor SpeakerVoiceStore {
         self.settings = settings
         voicesURL = directory.appending(path: Self.voicesFileName)
         stateURL = directory.appending(path: Self.stateFileName)
-        voices = Self.readVoices(at: voicesURL)
-        entries = Self.readState(at: stateURL)
+        let storedVoices = Self.load(StoredVoices.self, at: voicesURL, version: VoicesFile.currentVersion)
+        voices = storedVoices.file.map(Self.usableVoices) ?? [:]
+        voicesFileProblem = storedVoices.problem
+        let storedState = Self.load(StoredState.self, at: stateURL, version: StateFile.currentVersion)
+        entries = storedState.file.map { $0.entries.compactMapValues(\.value) } ?? [:]
+        stateFileProblem = storedState.problem
     }
 
     // MARK: - Voices
 
     /// Adds a sample to a person's voice. A sample from the same entry and speaker name takes the old one's place,
-    /// and past `samplesPerKind` of its kind the oldest of that kind goes.
-    public func add(_ sample: VoiceSample, for person: UUID) {
+    /// and past `samplesPerKind` of its kind the oldest of that kind goes. Refuses a sample of the wrong length or
+    /// model, with a number that isn't finite or with no sound, and any write to a voices file from a newer version.
+    @discardableResult
+    public func add(_ sample: VoiceSample, for person: UUID) -> Bool {
+        guard voicesWritable else { return false }
+        guard Self.isUsable(sample) else {
+            ParolaLog.notice(.models, "voice sample refused", [.count: .int(sample.embedding.count)])
+            return false
+        }
         var samples = voices[person, default: []]
         samples.removeAll { $0.entryID == sample.entryID && $0.speaker == sample.speaker }
         samples.append(sample)
         voices[person] = capped(samples)
         saveVoices()
+        return true
     }
 
     /// Drops every sample taken from that entry under that speaker name, whoever it belongs to.
@@ -169,33 +208,58 @@ public actor SpeakerVoiceStore {
         return samples.indices.filter(keep.contains).map { samples[$0] }
     }
 
-    static func readVoices(at url: URL) -> [UUID: [VoiceSample]] {
-        guard let data = try? Data(contentsOf: url),
-              let file = try? JSONDecoder().decode(VoicesFile.self, from: data),
-              file.version == VoicesFile.currentVersion, file.model == VoiceSample.currentModel else { return [:] }
+    static func isUsable(_ sample: VoiceSample) -> Bool {
+        sample.model == VoiceSample.currentModel && sample.embedding.count == VoiceSample.dimension
+            && sample.embedding.allSatisfy(\.isFinite) && sample.embedding.contains { $0 != 0 }
+            && sample.seconds.isFinite
+    }
+
+    private static func usableVoices(_ stored: StoredVoices) -> [UUID: [VoiceSample]] {
         var voices: [UUID: [VoiceSample]] = [:]
-        for (key, samples) in file.people {
-            guard let id = UUID(uuidString: key),
-                  samples.allSatisfy({ $0.embedding.count == VoiceSample.dimension && $0.model == file.model })
-            else { return [:] }
-            voices[id] = samples
+        for (key, samples) in stored.people {
+            guard let id = UUID(uuidString: key) else { continue }
+            let usable = samples.compactMap(\.value).filter(isUsable)
+            if !usable.isEmpty { voices[id] = usable }
         }
         return voices
     }
 
-    static func readState(at url: URL) -> [String: EntryVoiceState] {
-        guard let data = try? Data(contentsOf: url),
-              let file = try? JSONDecoder().decode(StateFile.self, from: data),
-              file.version == StateFile.currentVersion else { return [:] }
-        return file.entries
+    private static func load<File: Decodable>(
+        _ type: File.Type, at url: URL, version current: Int
+    ) -> (file: File?, problem: FileProblem?) {
+        guard let data = try? Data(contentsOf: url) else { return (nil, nil) }
+        let version = (try? JSONDecoder().decode(Envelope.self, from: data))?.version
+        if let version, version > current { return (nil, .newerVersion(version)) }
+        if version == current, let file = try? JSONDecoder().decode(File.self, from: data) { return (file, nil) }
+        let aside = url.deletingLastPathComponent().appending(path: url.lastPathComponent + ".damaged")
+        try? FileManager.default.removeItem(at: aside)
+        do {
+            try FileManager.default.moveItem(at: url, to: aside)
+        } catch {
+            ParolaLog.error(.models, "voice file could not be moved aside", [.error: .error(error)])
+        }
+        ParolaLog.notice(.models, "voice file unreadable, moved aside")
+        return (nil, .movedAside(aside))
+    }
+
+    private var voicesWritable: Bool {
+        if case .newerVersion = voicesFileProblem { return false }
+        return true
+    }
+
+    private var stateWritable: Bool {
+        if case .newerVersion = stateFileProblem { return false }
+        return true
     }
 
     private func saveVoices() {
+        guard voicesWritable else { return }
         let people = Dictionary(uniqueKeysWithValues: voices.map { ($0.key.uuidString, $0.value) })
         Self.write(VoicesFile(people: people), to: voicesURL)
     }
 
     private func saveState() {
+        guard stateWritable else { return }
         Self.write(StateFile(entries: entries), to: stateURL)
     }
 

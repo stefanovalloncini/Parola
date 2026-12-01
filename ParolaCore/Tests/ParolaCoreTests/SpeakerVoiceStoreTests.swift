@@ -128,37 +128,79 @@ struct SpeakerVoiceStoreTests {
         #expect(Set(await reloaded.samples(for: anna).map(\.entryID)) == ["e1", "e2"])
     }
 
-    @Test("a file of another version, another model, damaged or of the wrong length loads empty and is left alone",
-          arguments: ["version", "model", "damaged", "length"])
-    func unusableFileLoadsEmpty(_ flaw: String) async throws {
+    static let badEmbeddings: [[Float]] = [
+        [0.5, 0.5], [], [Float](repeating: 0, count: VoiceSample.dimension),
+        [Float.nan] + [Float](repeating: 0.1, count: VoiceSample.dimension - 1),
+    ]
+
+    @Test("a sample of the wrong length, with a number that isn't finite or with no sound is refused",
+          arguments: badEmbeddings)
+    func addRefusesBadSample(_ embedding: [Float]) async throws {
+        let anna = UUID()
+        let store = SpeakerVoiceStore(directory: try makeDirectory())
+        var bad = sample(1)
+        bad.embedding = embedding
+        let added = await store.add(bad, for: anna)
+        #expect(added == false)
+        #expect(await store.hasVoice(anna) == false)
+    }
+
+    @Test("a bad sample on disk is dropped alone and the others are kept")
+    func badSampleOnDiskDroppedAlone() async throws {
         let dir = try makeDirectory()
         let anna = UUID()
-        let writer = SpeakerVoiceStore(directory: dir)
-        await writer.add(sample(1), for: anna)
-        let url = dir.appending(path: SpeakerVoiceStore.voicesFileName)
-        let good = try Data(contentsOf: url)
-        let bad: Data
-        switch flaw {
-        case "damaged":
-            bad = good.prefix(good.count / 2)
-        case "length":
-            let short = VoiceSample(
-                embedding: [0.5, 0.5], seconds: 9, entryID: "e1", speaker: "Anna", source: .file, date: .now
-            )
-            bad = try JSONEncoder().encode(SpeakerVoiceStore.VoicesFile(people: [anna.uuidString: [short]]))
-        default:
-            var json = try #require(try JSONSerialization.jsonObject(with: good) as? [String: Any])
-            if flaw == "version" { json["version"] = SpeakerVoiceStore.VoicesFile.currentVersion + 1 } else { json["model"] = "another" }
-            bad = try JSONSerialization.data(withJSONObject: json)
-        }
-        try bad.write(to: url)
+        let bruno = UUID()
+        var short = sample(2, entry: "e2")
+        short.embedding = [0.5, 0.5]
+        var otherModel = sample(3, entry: "e3")
+        otherModel.model = "another"
+        let file = SpeakerVoiceStore.VoicesFile(people: [
+            anna.uuidString: [sample(1, entry: "e1"), short], bruno.uuidString: [otherModel], "not-a-uuid": [sample(4)],
+        ])
+        try JSONEncoder().encode(file).write(to: dir.appending(path: SpeakerVoiceStore.voicesFileName))
 
-        let reloaded = SpeakerVoiceStore(directory: dir)
-        #expect(await reloaded.voices.isEmpty)
-        await reloaded.markNamedByVoice(
-            entryID: "e9", speaker: "Anna", person: anna, similarity: 0.9, previousSpeaker: "Speaker 1"
+        let store = SpeakerVoiceStore(directory: dir)
+        #expect(await store.samples(for: anna).map(\.entryID) == ["e1"])
+        #expect(await store.hasVoice(bruno) == false)
+        #expect(await store.voicesFileProblem == nil)
+    }
+
+    @Test("a voices file that can't be read is moved aside once and the store starts empty")
+    func damagedFileMovedAside() async throws {
+        let dir = try makeDirectory()
+        let url = dir.appending(path: SpeakerVoiceStore.voicesFileName)
+        let damaged = Data("{\"version\": 1, \"people\": [".utf8)
+        try damaged.write(to: url)
+
+        let store = SpeakerVoiceStore(directory: dir)
+        let aside = dir.appending(path: SpeakerVoiceStore.voicesFileName + ".damaged")
+        #expect(await store.voices.isEmpty)
+        #expect(await store.voicesFileProblem == .movedAside(aside))
+        #expect(try Data(contentsOf: aside) == damaged)
+        #expect(await store.add(sample(1), for: UUID()))
+        #expect(await SpeakerVoiceStore(directory: dir).voices.count == 1)
+    }
+
+    @Test("files from a newer version are never overwritten and the store refuses to write them")
+    func newerVersionIsLeftAlone() async throws {
+        let dir = try makeDirectory()
+        let voicesURL = dir.appending(path: SpeakerVoiceStore.voicesFileName)
+        let stateURL = dir.appending(path: SpeakerVoiceStore.stateFileName)
+        let newerVoices = Data("{\"version\": 99, \"people\": {}, \"future\": true}".utf8)
+        let newerState = Data("{\"version\": 99, \"entries\": {}}".utf8)
+        try newerVoices.write(to: voicesURL)
+        try newerState.write(to: stateURL)
+
+        let store = SpeakerVoiceStore(directory: dir)
+        let added = await store.add(sample(1), for: UUID())
+        await store.markNamedByVoice(
+            entryID: "e1", speaker: "Anna", person: UUID(), similarity: 0.9, previousSpeaker: "Speaker 1"
         )
-        #expect(try Data(contentsOf: url) == bad)
+        #expect(added == false)
+        #expect(await store.voicesFileProblem == .newerVersion(99))
+        #expect(await store.stateFileProblem == .newerVersion(99))
+        #expect(try Data(contentsOf: voicesURL) == newerVoices)
+        #expect(try Data(contentsOf: stateURL) == newerState)
     }
 
     @Test("the per-entry state round-trips named, confirmed and rejected")
