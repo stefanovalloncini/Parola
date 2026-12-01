@@ -52,12 +52,15 @@ struct TimecodeTests {
         #expect(Timecode.parse("1000:00:00") == 3_600_000)
     }
 
-    @Test("milliseconds follow the seconds, under and over an hour")
+    @Test("milliseconds follow the seconds, rounded to the nearest one, under and over an hour")
     func milliseconds() {
         #expect(Timecode.format(65.4321, milliseconds: true) == "01:05.432")
         #expect(Timecode.format(0, milliseconds: true) == "00:00.000")
-        #expect(Timecode.format(3665.0999, milliseconds: true) == "1:01:05.099")
-        #expect(Timecode.format(59.9996, milliseconds: true) == "00:59.999")
+        #expect(Timecode.format(3665.0999, milliseconds: true) == "1:01:05.100")
+        #expect(Timecode.format(59.9996, milliseconds: true) == "01:00.000")
+        #expect(Timecode.format(1.15, milliseconds: true) == "00:01.150")
+        #expect(Timecode.format(10.01, milliseconds: true) == "00:10.010")
+        #expect(Timecode.format(Double(Float(12.34)), milliseconds: true) == "00:12.340")
         #expect(Timecode.format(65.4321, milliseconds: false) == "01:05")
     }
 }

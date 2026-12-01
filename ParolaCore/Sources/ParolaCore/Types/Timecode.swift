@@ -11,13 +11,12 @@ public enum Timecode {
         return String(format: "%02d:%02d", m, s)
     }
 
-    /// ``format(_:)`` with the milliseconds after a point when `milliseconds` is true: `01:05.432`.
+    /// ``format(_:)`` with the milliseconds after a point when `milliseconds` is true: `01:05.432`, rounded to the
+    /// nearest millisecond as the subtitle exports round.
     public static func format(_ seconds: Double, milliseconds: Bool) -> String {
         guard milliseconds else { return format(seconds) }
-        let clamped = max(0, seconds)
-        let whole = clamped.rounded(.towardZero)
-        let millis = min(999, Int(((clamped - whole) * 1000).rounded(.towardZero)))
-        return format(whole) + String(format: ".%03d", millis)
+        let total = Int(exactly: (max(0, seconds) * 1000).rounded()) ?? .max
+        return format(Double(total / 1000)) + String(format: ".%03d", total % 1000)
     }
 
     /// Parses MM:SS or HH:MM:SS into seconds. Returns nil for malformed input.
