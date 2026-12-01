@@ -51,7 +51,7 @@ extension AppModel {
     }
 
     nonisolated static func writeFailedTakeMessage(bundle: Bundle = .main) -> String {
-        String(localized: "Parola couldn't keep writing the recording to disk, so it stopped the recording.", bundle: bundle)
+        String(localized: "Parola couldn't keep writing the recording to disk, so it stopped it.", bundle: bundle)
     }
 
     nonisolated static func micInputMessage(for change: MicInputChange, bundle: Bundle = .main) -> String {

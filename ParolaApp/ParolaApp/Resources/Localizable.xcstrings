@@ -56,7 +56,7 @@
         }
       }
     },
-    "Parola couldn't keep writing the recording to disk, so it stopped the recording.": {
+    "Parola couldn't keep writing the recording to disk, so it stopped it.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
@@ -84,7 +84,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dai alle riunioni il nome dell'evento del calendario"
+            "value": "Usa il nome dell'evento del calendario per le riunioni"
           }
         }
       }

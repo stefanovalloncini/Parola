@@ -47,7 +47,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola legge l'evento del calendario in corso quando inizia la registrazione di una riunione, per darle il suo nome. Nulla esce dal Mac."
+            "value" : "Parola legge l'evento del calendario in corso quando inizia la registrazione di una riunione, per darle il nome dell'evento. Nulla esce dal Mac."
           }
         }
       }
