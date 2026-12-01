@@ -35,6 +35,23 @@
         }
       }
     },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola reads the calendar event under way when a meeting recording starts, to name the recording after it. Nothing leaves your Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola legge l'evento del calendario in corso quando inizia la registrazione di una riunione, per darle il suo nome. Nulla esce dal Mac."
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

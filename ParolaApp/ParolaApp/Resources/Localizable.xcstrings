@@ -67,6 +67,39 @@
         }
       }
     },
+    "Name meetings after the calendar event": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dai alle riunioni il nome dell'evento del calendario"
+          }
+        }
+      }
+    },
+    "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando inizia la registrazione di una riunione, Parola le dà il nome dell'evento in corso nel tuo calendario. Legge solo gli eventi attorno a quel momento e nulla esce dal Mac."
+          }
+        }
+      }
+    },
+    "Parola can't read your calendar. Allow it in System Settings → Privacy & Security → Calendars.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non può leggere il tuo calendario. Consentilo in Impostazioni di Sistema → Privacy e sicurezza → Calendari."
+          }
+        }
+      }
+    },
     "Sites with their own rule keep it": {
       "extractionState": "manual",
       "localizations": {

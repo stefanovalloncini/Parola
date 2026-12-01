@@ -110,6 +110,8 @@
 	<string>Parola reads the address of your browser's front tab to apply your dictation rules for that site and to name a call in that tab. Nothing leaves your Mac.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Parola captures system audio so it can transcribe what's playing on your Mac.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Parola reads the calendar event under way when a meeting recording starts, to name the recording after it. Nothing leaves your Mac.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

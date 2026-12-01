@@ -65,6 +65,19 @@ struct RecordMeetingsPane: View {
                         .disabled(!detector.isEnabled)
                         .axLeaf("RecordMeetings.Toggle.AutoStop")
                 }
+                SettingRow("Name meetings after the calendar event",
+                           description: "When a meeting recording starts, Parola names it after the event under way in your calendar. Only the events around that moment are read, and nothing leaves your Mac.") {
+                    Toggle("", isOn: Binding(
+                        get: { model.meetingTitlesFromCalendar },
+                        set: { model.setMeetingTitlesFromCalendar($0) }
+                    ))
+                    .labelsHidden()
+                    .accessibilityLabel("Name meetings after the calendar event")
+                    .axLeaf("RecordMeetings.Toggle.CalendarTitles")
+                }
+                if let note = model.calendarAccessNote {
+                    SettingsWarning(note)
+                }
                 SettingRow("Record only the meeting app's audio",
                            description: "Leaves notification sounds and other apps out of the recording. Skip this if the meeting app plays audio through a helper the recording could miss. Calls in a browser always record all of your Mac's audio.") {
                     Toggle("", isOn: $model.meetingCaptureAppOnly).labelsHidden()

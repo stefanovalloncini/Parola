@@ -1589,6 +1589,7 @@ final class AppModel {
         self.meetingCaptureAppOnly = defaults.bool(.meetingCaptureAppOnly)
         self.meetingRecordsMicrophone = defaults.bool(.meetingRecordsMicrophone)
         self.meetingLiveTranscript = defaults.bool(.meetingLiveTranscript)
+        self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
         self.liveTextModelRaw = defaults.string(.liveTextModel)
@@ -1975,6 +1976,14 @@ final class AppModel {
     var meetingRecordsMicrophone: Bool = SettingKey.meetingRecordsMicrophone.defaultBool { didSet { defaults.set(meetingRecordsMicrophone, for: .meetingRecordsMicrophone) } }
     /// A Mac take shows its transcript as it records and swaps in the full transcription when it stops.
     var meetingLiveTranscript: Bool = SettingKey.meetingLiveTranscript.defaultBool { didSet { defaults.set(meetingLiveTranscript, for: .meetingLiveTranscript) } }
+    /// A meeting take is named after the calendar event under way when it starts.
+    var meetingTitlesFromCalendar: Bool = SettingKey.meetingTitlesFromCalendar.defaultBool {
+        didSet { defaults.set(meetingTitlesFromCalendar, for: .meetingTitlesFromCalendar) }
+    }
+    /// Why the calendar switch went back off; shown under it until it is turned on again.
+    var calendarAccessNote: String?
+    /// A test launch never reaches the real calendar.
+    @ObservationIgnored lazy var meetingCalendar: any MeetingCalendar = mode == .test ? NoMeetingCalendar() : EventKitMeetingCalendar()
     /// The model Live Captions and a recording's live transcript run on; empty is Automatic.
     var liveTextModelRaw: String = SettingKey.liveTextModel.defaultString { didSet { defaults.set(liveTextModelRaw, for: .liveTextModel) } }
     /// The category the next take's Record asked for; nil files it by its source, through `defaultCategory(for:)`.
@@ -4977,6 +4986,7 @@ final class AppModel {
         beginSession(session)
         if showsStage { showStage() }
         if source == .microphone { nameTakeDevice(take) }
+        nameMeetingFromCalendar(take, startedAt: stamp)
         pendingRecordingSource = source.entrySource
         let config = recordingMediaConfig(for: source)
         recordingStartInFlight = true
