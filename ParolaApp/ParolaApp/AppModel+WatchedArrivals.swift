@@ -291,7 +291,7 @@ extension AppModel {
 
     /// Starts the next watched file when the foreground is free: in the window when Parola is idle, out of sight otherwise.
     func pumpWatchedLane() {
-        guard watchedLaneTask == nil, visibleArrivalID == nil, watchedLanePausedAt == nil, !foregroundIsHeld,
+        guard watchedLaneTask == nil, visibleArrivalID == nil, watchedLanePausedAt == nil, !batchQueuePaused, !foregroundIsHeld,
               livePassTask == nil, livePassQueue.isEmpty, let next = nextWatchedArrival else { return }
         let deadline = fileReadDeadline
         let checksLibrary = (duplicateImportPolicy.batchSkipsDuplicates || next.landingInterrupted)
@@ -352,7 +352,7 @@ extension AppModel {
     }
 
     private func startArrival(_ vetted: WatchedArrival) {
-        guard visibleArrivalID == nil, !foregroundIsHeld else { return }
+        guard visibleArrivalID == nil, !foregroundIsHeld, !batchQueuePaused else { return }
         guard let next = nextWatchedArrival, next.id == vetted.id else {
             pumpWatchedLane()
             return

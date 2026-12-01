@@ -921,6 +921,8 @@ final class AppModel {
             if batchIsEmpty != batchJobs.isEmpty { batchIsEmpty = batchJobs.isEmpty }
             let running = batchJobs.contains { $0.status == .transcribing }
             if batchIsRunning != running { batchIsRunning = running }
+            let hasWork = running || batchJobs.contains { $0.status == .pending }
+            if batchHasWork != hasWork { batchHasWork = hasWork }
             stampBatchFailures()
             refreshSidebarActivity()
             saveBatchQueueSnapshot()
@@ -929,8 +931,11 @@ final class AppModel {
     /// Mirrors of `batchJobs` that change only on a status transition, so a progress tick reaches none of their readers.
     private(set) var batchIsEmpty = true
     private(set) var batchIsRunning = false
+    private(set) var batchHasWork = false
     /// The model the batch's first job is downloading for the rest, while it downloads.
     var batchModelDownload: BatchModelDownload?
+    /// Pause Queue's hold on the batch and the watched lane; kept for this launch only, so a relaunch runs again.
+    var batchQueuePaused = false
     private(set) var sidebarActivity: SidebarActivity?
     var sidebarShowsActivity: Bool { sidebarActivity != nil }
     /// When each failed job failed, so the Activity row lets a failure go a day later.

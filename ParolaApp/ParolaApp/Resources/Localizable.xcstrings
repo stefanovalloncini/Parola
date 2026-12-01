@@ -33830,6 +33830,72 @@
           }
         }
       }
+    },
+    "Pause Queue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa la coda"
+          }
+        }
+      }
+    },
+    "Resume Queue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprendi la coda"
+          }
+        }
+      }
+    },
+    "Queue paused. New files wait until you resume." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coda in pausa. I nuovi file aspettano finché non la riprendi."
+          }
+        }
+      }
+    },
+    "Queue paused. 1 file waits until you resume." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coda in pausa. 1 file aspetta finché non la riprendi."
+          }
+        }
+      }
+    },
+    "Queue paused. %lld files wait until you resume." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coda in pausa. %lld file aspettano finché non la riprendi."
+          }
+        }
+      }
+    },
+    "The file being transcribed finishes; the rest wait until you resume." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file in trascrizione finisce; gli altri aspettano finché non riprendi la coda."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

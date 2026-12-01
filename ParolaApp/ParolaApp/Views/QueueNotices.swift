@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// What the Queue's column says about itself: where transcripts go or went, files waiting for Resume, files still being checked, files skipped as duplicates.
+/// What the Queue's column says about itself: where transcripts go or went, a pause, files waiting for Resume, files still being checked, files skipped as duplicates.
 struct QueueNotices: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var waiting: Int? {
-        model.canResumeBatch ? model.batchBuckets.rows(.pending).count : nil
+        model.canResumeBatch && !model.batchQueuePaused ? model.batchBuckets.rows(.pending).count : nil
     }
 
     /// Named only when every finished row went to the same Library folder.
@@ -25,7 +25,7 @@ struct QueueNotices: View {
     }
 
     var body: some View {
-        let hasNotices = waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
+        let hasNotices = model.batchQueuePaused || waiting != nil || model.batchCheckingNotice != nil || model.batchDuplicateNotice != nil
             || model.batchModelDownload != nil || model.offeredConversationFiles != nil
         VStack(spacing: DS.Spacing.small) {
             if let summary {
@@ -40,6 +40,18 @@ struct QueueNotices: View {
                     String(localized: "Downloading \(download.name) \(Int((download.fraction * 100).rounded())) %"),
                     symbol: nil, axID: "Batch.Text.DownloadingModel"
                 ) { EmptyView() }
+            }
+            if model.batchQueuePaused {
+                notice(QueueCopy.paused(model.batchBuckets.rows(.pending).count), symbol: "pause.circle", axID: "Batch.Text.Paused") {
+                    Button {
+                        model.resumeBatchQueue()
+                    } label: {
+                        Label("Resume", systemImage: "play.fill")
+                    }
+                    .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
+                    .help("Continue transcribing the queued files.")
+                    .axLeaf("Batch.Button.ResumeQueue")
+                }
             }
             if let waiting {
                 notice(QueueCopy.waiting(waiting), symbol: "pause.circle", axID: "Batch.Text.Waiting") {

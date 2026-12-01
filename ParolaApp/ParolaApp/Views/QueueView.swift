@@ -197,6 +197,9 @@ struct QueueView: View {
             saveToMenu
             sortMenu
             clearFinishedChip
+            if model.canPauseBatchQueue {
+                QueuePauseButton()
+            }
             if model.batchBuckets.hasInFlight {
                 QueueCancelAllButton { confirmingCancelAll = true }
             }
@@ -294,6 +297,25 @@ struct QueueCancelAllButton: View {
         .buttonStyle(FilterChipStyle(showsChevron: false))
         .fixedSize()
         .axLeaf("Toolbar.Button.CancelAll")
+    }
+}
+
+/// The header's Pause; while the queue is paused its notice offers Resume instead.
+struct QueuePauseButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.pauseBatchQueue()
+        } label: {
+            Label("Pause", systemImage: "pause.fill")
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonStyle(FilterChipStyle(showsChevron: false))
+        .fixedSize()
+        .help("The file being transcribed finishes; the rest wait until you resume.")
+        .accessibilityLabel("Pause Queue")
+        .axLeaf("Toolbar.Button.PauseQueue")
     }
 }
 
@@ -441,6 +463,14 @@ enum QueueCopy {
         count == 1
             ? String(localized: "Cancel 1 transcription?", bundle: bundle)
             : String(localized: "Cancel \(count) transcriptions?", bundle: bundle)
+    }
+
+    static func paused(_ count: Int, locale: Locale = AppFormat.locale) -> String {
+        switch count {
+        case 0: String(localized: "Queue paused. New files wait until you resume.", locale: locale)
+        case 1: String(localized: "Queue paused. 1 file waits until you resume.", locale: locale)
+        default: String(localized: "Queue paused. \(count) files wait until you resume.", locale: locale)
+        }
     }
 
     static func waiting(_ count: Int, locale: Locale = AppFormat.locale) -> String {

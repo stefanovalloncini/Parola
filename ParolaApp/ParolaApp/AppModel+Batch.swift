@@ -134,6 +134,9 @@ extension AppModel {
                 // One sound for the run that just ended, whatever mix of done and failed it ended with.
                 let ended = finishedBatchRun()
                 if !batchRunCancelled { runFinished(ended) }
+            } else if batchQueuePaused {
+                // The run's outcomes wait too: the queue rings once, when Resume Queue lets it drain.
+                batchTask = nil
             } else {
                 resumeBatch(pendingJobs: pending)
             }
@@ -254,11 +257,12 @@ extension AppModel {
     /// Asked as each job's turn comes: only the first waiting job in the list's order goes, so a move made while another job runs holds.
     /// A waiting job turned down here stays pending, and the wave's closing `.finished` starts the next wave on it.
     func batchJobIsNextToRun(_ id: BatchJob.ID) -> Bool {
-        guard batchJobIsStillQueued(id) else { return false }
+        guard !batchQueuePaused, batchJobIsStillQueued(id) else { return false }
         return batchJobs.first { $0.status == .pending && !heldBatchJobIDs.contains($0.id) }?.id == id
     }
 
     private func runBatchTask(jobs: [BatchJob]) {
+        guard !batchQueuePaused else { return }
         batchRunCancelled = false
         batchTask?.cancel()
         let queue = BatchQueue(session: session, features: features)
@@ -443,6 +447,23 @@ extension AppModel {
         batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
         selectedBatchJobID = batchJobs.first?.id
+    }
+
+    var canPauseBatchQueue: Bool {
+        !batchQueuePaused && batchHasWork
+    }
+
+    /// The running job finishes; the next job, and the next watched-folder file, wait for Resume Queue.
+    func pauseBatchQueue() {
+        batchQueuePaused = true
+    }
+
+    /// Held jobs stay held: Resume Queue only undoes Pause Queue.
+    func resumeBatchQueue() {
+        guard batchQueuePaused else { return }
+        batchQueuePaused = false
+        if batchTask == nil, !batchIsRunning { resumeWaitingBatchJobs() }
+        pumpWatchedLane()
     }
 
     var canResumeBatch: Bool {

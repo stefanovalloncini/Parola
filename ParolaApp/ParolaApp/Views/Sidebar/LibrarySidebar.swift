@@ -43,10 +43,10 @@ struct LibrarySidebar: View {
             }
             if let activity = queueActivity {
                 Section("Activity") {
-                    Label("Queue", systemImage: activity.systemImage)
+                    Label("Queue", systemImage: Self.queueSymbol(for: activity, paused: model.batchQueuePaused))
                         .badge(activity.count)
                         .badgeProminence(activity.isFailed ? .increased : .standard)
-                        .accessibilityValue(activity.isFailed ? Text("Activity.Failed") : Text(verbatim: ""))
+                        .accessibilityValue(activity.isFailed ? Text("Activity.Failed") : model.batchQueuePaused ? Text("Paused") : Text(verbatim: ""))
                         .tag(SidebarItem.activity)
                         .axLeaf("Row.Activity")
                 }
@@ -116,6 +116,10 @@ struct LibrarySidebar: View {
     /// The Queue row stays while its page is open, even with nothing left to run; it leaves when the page does.
     private var queueActivity: SidebarActivity? {
         model.sidebarActivity ?? (model.route == .queue ? .inProgress(count: 0) : nil)
+    }
+
+    static func queueSymbol(for activity: SidebarActivity, paused: Bool) -> String {
+        paused && !activity.isFailed ? "pause.circle" : activity.systemImage
     }
 
     /// Checked once the transcript a pick closes is gone, so a page that does open never blinks its row.

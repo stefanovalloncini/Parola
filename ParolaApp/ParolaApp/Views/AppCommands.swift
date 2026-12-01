@@ -128,6 +128,11 @@ struct FileCommands: View {
             }
             .disabled(model.introduction.isPresented)
             .axLeaf("Menu.File.NewMultiTrackTranscript")
+            Button(model.batchQueuePaused ? "Resume Queue" : "Pause Queue") {
+                if model.batchQueuePaused { model.resumeBatchQueue() } else { model.pauseBatchQueue() }
+            }
+            .disabled(!(model.batchQueuePaused || model.canPauseBatchQueue) || model.introduction.isPresented)
+            .axLeaf("Menu.File.PauseQueue")
         }
         Button("New Folder…") {
             model.showMainWindow { openWindow(id: MainWindowScene.id) }

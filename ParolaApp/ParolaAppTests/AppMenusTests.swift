@@ -40,7 +40,7 @@ struct AppMenusTests {
         let everything = titles(FileCommands(model: model))
         #expect(
             everything == ["New Recording", "New System Audio Recording", "—"] + newMenu
-                + ["New Multi-Track Transcript…", "New Folder…", "Open Recent", "Save As Parola Document…"]
+                + ["New Multi-Track Transcript…", "Pause Queue", "New Folder…", "Open Recent", "Save As Parola Document…"]
         )
 
         let plainModel = makeModel("file-menu-plain", features: [])
@@ -59,6 +59,31 @@ struct AppMenusTests {
         let newMenuKeys = newMenu.map(keyed)
         let fileKeys = items(FileCommands(model: model)).map(keyed)
         #expect(fileKeys.filter(newMenuKeys.contains) == newMenuKeys, "\(fileKeys) vs \(newMenuKeys)")
+    }
+
+    @Test("File's Pause Queue holds a queue with work in it, and reads Resume Queue while the queue is paused")
+    func fileMenuPausesTheQueue() throws {
+        let model = makeModel("file-menu-pause")
+        func toggle() -> (menu: NSMenu, index: Int)? {
+            let menu = NSHostingMenu(rootView: FileCommands(model: model))
+            menu.update()
+            return menu.items.firstIndex { $0.title == "Pause Queue" || $0.title == "Resume Queue" }.map { (menu, $0) }
+        }
+        let idle = try #require(toggle())
+        #expect(idle.menu.items[idle.index].title == "Pause Queue")
+        #expect(!idle.menu.items[idle.index].isEnabled, "an empty queue has nothing to pause")
+
+        model.batchJobs = [BatchJob(url: URL(fileURLWithPath: "/tmp/AppMenusTests/a.wav"), status: .transcribing)]
+        let running = try #require(toggle())
+        #expect(running.menu.items[running.index].isEnabled)
+        running.menu.performActionForItem(at: running.index)
+        #expect(model.batchQueuePaused)
+
+        let paused = try #require(toggle())
+        #expect(paused.menu.items[paused.index].title == "Resume Queue")
+        #expect(paused.menu.items[paused.index].isEnabled)
+        paused.menu.performActionForItem(at: paused.index)
+        #expect(!model.batchQueuePaused)
     }
 
     @Test("Check for Updates… sits under About Parola, off in a build with no update feed")
