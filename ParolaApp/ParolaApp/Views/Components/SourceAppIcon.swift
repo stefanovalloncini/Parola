@@ -1,5 +1,7 @@
 import AppKit
+import ParolaCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Where a source app's bundle ID meets the machine it is installed on.
 enum SourceAppIcon {
@@ -15,6 +17,24 @@ enum SourceAppIcon {
     static func workspaceIcon(forBundleID id: String) -> NSImage? {
         appURL(forBundleID: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
     }
+
+    static func installedName(forBundleID id: String) -> String? {
+        guard let url = appURL(forBundleID: id) else { return nil }
+        let bundle = Bundle(url: url)
+        for info in [bundle?.localizedInfoDictionary, bundle?.infoDictionary] {
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let name = info?[key] as? String, !name.isEmpty { return name }
+            }
+        }
+        return url.deletingPathExtension().lastPathComponent
+    }
+
+    /// What an app's row shows: its installed name, or the identifier's last part once it is gone.
+    static func displayName(forBundleID id: String) -> String {
+        installedName(forBundleID: id) ?? LibraryStatistics.Dictation.fallbackName(for: id)
+    }
+
+    @MainActor static let genericAppIcon = NSWorkspace.shared.icon(for: .applicationBundle)
 
     /// App icons carry transparent padding and a shadow inside their bounds; cropping to the solid part lets the icon fill a tile's frame like a kind tile does.
     static func croppedToOpaqueBounds(_ image: NSImage, pixels: Int = 128, minimumAlpha: UInt8 = 128) -> NSImage {
@@ -75,6 +95,28 @@ final class SourceAppIconCache {
     private func finishLookup(of bundleID: String) {
         resolveCount += 1
         lookups[bundleID] = resolve(bundleID).map { .icon(SourceAppIcon.croppedToOpaqueBounds($0)) } ?? .missing
+    }
+}
+
+/// App names by bundle ID, each looked up once; the Statistics page asks while it adds up, never while it draws.
+@MainActor
+final class SourceAppNameCache {
+    static let shared = SourceAppNameCache()
+
+    private var names: [String: String] = [:]
+    private let resolve: @MainActor (String) -> String
+    private(set) var resolveCount = 0
+
+    init(resolve: @escaping @MainActor (String) -> String = { SourceAppIcon.displayName(forBundleID: $0) }) {
+        self.resolve = resolve
+    }
+
+    func name(for bundleID: String) -> String {
+        if let name = names[bundleID] { return name }
+        resolveCount += 1
+        let name = resolve(bundleID)
+        names[bundleID] = name
+        return name
     }
 }
 

@@ -5,6 +5,7 @@ struct StatisticsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stats: LibraryStatistics?
+    @State private var dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation]
     @State private var activityRange: ActivityRange = .days30
     @State private var recordValueWidth: CGFloat?
     @State private var titleInToolbar = false
@@ -13,8 +14,22 @@ struct StatisticsView: View {
     private static let titleScrollThreshold: CGFloat = 56
 
     /// Seeded only by tests; in the app the `.task` fills it on the first pass.
-    init(stats: LibraryStatistics? = nil) {
+    init(stats: LibraryStatistics? = nil, dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation] = [:]) {
         _stats = State(initialValue: stats)
+        _dictation = State(initialValue: dictation)
+    }
+
+    static func dictation(
+        in entries: [LibraryEntry],
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        names: SourceAppNameCache = .shared
+    ) -> [LibraryStatistics.Span: LibraryStatistics.Dictation] {
+        Dictionary(uniqueKeysWithValues: LibraryStatistics.Span.allCases.map { span in
+            (span, LibraryStatistics.Dictation.compute(
+                entries: entries, span: span, now: now, calendar: calendar, appName: names.name(for:)
+            ))
+        })
     }
 
     var body: some View {
@@ -57,7 +72,9 @@ struct StatisticsView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .task(id: model.libraryVersion) {
-            stats = LibraryStatistics.compute(entries: model.libraryEntries)
+            let entries = model.libraryEntries
+            dictation = Self.dictation(in: entries)
+            stats = LibraryStatistics.compute(entries: entries)
         }
         .axBranch("Statistics")
     }
@@ -76,6 +93,13 @@ struct StatisticsView: View {
                 VStack(alignment: .leading, spacing: DS.Spacing.xlarge) {
                     StatisticsTiles(stats: stats)
                     activity(stats)
+                    if StatisticsDictationBand.shows(stats) {
+                        StatisticsSection("Dictation") {
+                            StatisticsDictationBand(summary: dictation[activityRange.span] ?? .none, range: activityRange)
+                        }
+                        .transaction { $0.animation = nil }
+                        .axBranch("Dictation")
+                    }
                     kinds(stats)
                     models(stats)
                     records(stats)
@@ -196,7 +220,7 @@ struct StatisticsView: View {
 }
 
 /// A section's heading over its content, at the one spacing every section of the page uses.
-private struct StatisticsSection<Content: View>: View {
+struct StatisticsSection<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let content: Content
 

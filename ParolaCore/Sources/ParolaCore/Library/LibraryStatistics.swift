@@ -184,10 +184,8 @@ public struct LibraryStatistics: Equatable, Sendable {
         guard !active.isEmpty else { return .empty }
 
         let windowStart = calendar.date(byAdding: .day, value: -30, to: now) ?? now
-        let today = calendar.startOfDay(for: now)
-        let firstDay = calendar.date(byAdding: .day, value: -29, to: today) ?? today
-        let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? today
-        let firstMonth = calendar.date(byAdding: .month, value: -11, to: thisMonth) ?? thisMonth
+        let firstDay = Span.last30Days.start(now: now, calendar: calendar)
+        let firstMonth = Span.last12Months.start(now: now, calendar: calendar)
         var days = [Tally](repeating: Tally(), count: 30)
         var months = [Tally](repeating: Tally(), count: 12)
         var byCategory: [EntryCategory: Int] = [:]

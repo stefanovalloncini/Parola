@@ -65,7 +65,7 @@ enum TileGrid {
 }
 
 /// A label, its figure, and a line under it that every tile keeps, so tiles with and without a note stay one height.
-private struct StatTile: View {
+struct StatTile: View {
     let label: LocalizedStringKey
     let value: String
     var note: String?

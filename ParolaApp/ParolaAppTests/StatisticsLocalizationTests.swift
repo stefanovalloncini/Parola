@@ -52,6 +52,11 @@ struct StatisticsLocalizationTests {
             ("Runs", "Esecuzioni"),
             ("Speed", "Velocità"),
             ("No Statistics Yet", "Ancora nessuna statistica"),
+            ("Dictation", "Dettatura"),
+            ("Words dictated", "Parole dettate"),
+            ("Speaking pace", "Ritmo"),
+            ("words per minute", "parole al minuto"),
+            ("Where you dictate", "Dove detti"),
         ]
         for (key, expected) in pairs {
             #expect(String(localized: String.LocalizationValue(key), bundle: bundle) == expected, "\(key)")
@@ -84,6 +89,15 @@ struct StatisticsLocalizationTests {
             StatisticsCopy.bucket(label: "18 set", entries: 4, audioSeconds: 4_800, bundle: bundle, locale: italian)
                 == "18 set · 4 trascrizioni · \(audio)"
         )
+    }
+
+    @Test("the Dictation band's lines read in Italian")
+    func dictationLinesInItalian() throws {
+        let bundle = try italianBundle()
+        #expect(StatisticsCopy.noDictation(range: .days30, bundle: bundle) == "Nessuna dettatura negli ultimi 30 giorni")
+        #expect(StatisticsCopy.noDictation(range: .months12, bundle: bundle) == "Nessuna dettatura negli ultimi 12 mesi")
+        #expect(StatisticsCopy.appRow(name: "Mail", words: 1_240, bundle: bundle, locale: italian) == "Mail, \(AppFormat.integer(1_240, locale: italian)) parole")
+        #expect(StatisticsCopy.appRow(name: "Note", words: 1, bundle: bundle, locale: italian) == "Note, 1 parola")
     }
 
     @Test("the chart's axis units read in Italian with the locale's decimal separator")

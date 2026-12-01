@@ -29,7 +29,8 @@ struct StatisticsViewTests {
         words: Int? = 100,
         daysAgo: Double = 0,
         model: String = "openai_whisper-large-v3_turbo",
-        category: EntryCategory = .transcription
+        category: EntryCategory = .transcription,
+        app: String? = nil
     ) -> LibraryEntry {
         var manifest = ParolaDocument.Manifest(
             createdAt: Self.reference.addingTimeInterval(-daysAgo * 86_400),
@@ -41,6 +42,7 @@ struct StatisticsViewTests {
         )
         manifest.transcriptionSeconds = timing
         manifest.wordCount = words
+        manifest.sourceAppBundleID = app
         return LibraryEntry(id: id, bundleURL: URL(fileURLWithPath: "/tmp/\(id).parola"), manifest: manifest)
     }
 
@@ -95,10 +97,18 @@ struct StatisticsViewTests {
     ])
     func pageFitsTheWindow(size: CGSize) {
         withIsolatedDefaults { defaults in
-            let model = makeModel(defaults, entries: seededEntries)
+            let entries = seededEntries + [
+                entry("dictated", timing: nil, audio: 90, words: 240, daysAgo: 1, category: .dictation, app: "com.example.a-rather-long-application-name"),
+            ]
+            let model = makeModel(defaults, entries: entries)
+            let calendar = Calendar(identifier: .gregorian)
+            let stats = LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar)
+            let dictation = StatisticsView.dictation(
+                in: entries, now: Self.reference, calendar: calendar, names: SourceAppNameCache { LibraryStatistics.Dictation.fallbackName(for: $0) }
+            )
             // The narrowest the page can be in that window: the sidebar may take its widest.
             let width = size.width - MainWindowLayout.sidebarMaxWidth
-            let host = NSHostingView(rootView: StatisticsView(stats: populated()).environment(model))
+            let host = NSHostingView(rootView: StatisticsView(stats: stats, dictation: dictation).environment(model))
             host.frame = NSRect(x: 0, y: 0, width: width, height: size.height)
             host.layoutSubtreeIfNeeded()
             let overflowing = viewsPastEdges(of: host, axis: .horizontal)
@@ -151,6 +161,63 @@ struct StatisticsViewTests {
             for title in ["statistics", "activity", "by model", "records"] {
                 #expect(headings.contains(title), "\(title) in \(headings)")
             }
+        }
+    }
+
+    private func dictationPage(_ entries: [LibraryEntry], _ defaults: UserDefaults) -> HostedWindow {
+        let model = makeModel(defaults, entries: entries)
+        let calendar = Calendar(identifier: .gregorian)
+        let names = SourceAppNameCache { $0 == "com.apple.mail" ? "Mail" : LibraryStatistics.Dictation.fallbackName(for: $0) }
+        let view = StatisticsView(
+            stats: LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar),
+            dictation: StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names)
+        )
+        return HostedWindow(view.environment(model).environment(\.sourceAppIcons, SourceAppIconCache { _ in nil }))
+    }
+
+    @Test("the Dictation band stays away from a library without dictations")
+    func dictationBandNeedsADictation() {
+        withIsolatedDefaults { defaults in
+            let page = dictationPage(seededEntries, defaults)
+            defer { page.close() }
+            let words = HostedAccessibility.words(in: page.host)
+            #expect(words.contains("Activity"), "\(words)")
+            #expect(!words.contains("Dictation"), "\(words)")
+            let tiled = words.contains { $0.contains("Words dictated") }
+            #expect(!tiled, "\(words)")
+        }
+    }
+
+    @Test("one dictation brings the band: its tiles and each app as one element")
+    func dictationBandShowsWithADictation() {
+        withIsolatedDefaults { defaults in
+            let dictated = entry("d1", timing: nil, audio: 120, words: 1_240, category: .dictation, app: "com.apple.mail")
+            let page = dictationPage(seededEntries + [dictated], defaults)
+            defer { page.close() }
+            let elements = HostedAccessibility.elements(in: page.host)
+            let words = elements.flatMap(\.words)
+            let said = elements.map { $0.words.joined(separator: " ") }
+            let count = AppFormat.integer(1_240)
+            #expect(words.contains("Dictation"), "\(words)")
+            let wordsTile = said.contains { $0.contains("Words dictated") && $0.contains(count) }
+            let paceTile = said.contains { $0.contains("Speaking pace") && $0.contains("620") }
+            #expect(wordsTile, "\(said)")
+            #expect(paceTile, "\(said)")
+            #expect(words.contains("Where you dictate"), "\(words)")
+            #expect(words.contains(StatisticsCopy.appRow(name: "Mail", words: 1_240)), "\(words)")
+        }
+    }
+
+    @Test("dictations outside the span leave one quiet line in the band")
+    func dictationBandWithNothingInRange() {
+        withIsolatedDefaults { defaults in
+            let old = entry("old", timing: nil, audio: 120, words: 200, daysAgo: 400, category: .dictation)
+            let page = dictationPage(seededEntries + [old], defaults)
+            defer { page.close() }
+            let words = HostedAccessibility.words(in: page.host)
+            #expect(words.contains("Nothing dictated in the last 30 days"), "\(words)")
+            let tiled = words.contains { $0.contains("Words dictated") }
+            #expect(!tiled, "\(words)")
         }
     }
 

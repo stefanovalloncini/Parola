@@ -32560,6 +32560,94 @@
           }
         }
       }
+    },
+    "Words dictated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parole dettate"
+          }
+        }
+      }
+    },
+    "Speaking pace" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritmo"
+          }
+        }
+      }
+    },
+    "words per minute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "parole al minuto"
+          }
+        }
+      }
+    },
+    "Where you dictate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dove detti"
+          }
+        }
+      }
+    },
+    "Nothing dictated in the last 30 days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna dettatura negli ultimi 30 giorni"
+          }
+        }
+      }
+    },
+    "Nothing dictated in the last 12 months" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna dettatura negli ultimi 12 mesi"
+          }
+        }
+      }
+    },
+    "1 word" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 parola"
+          }
+        }
+      }
+    },
+    "%@ words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ parole"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

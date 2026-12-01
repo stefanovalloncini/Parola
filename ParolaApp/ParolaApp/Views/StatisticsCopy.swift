@@ -64,6 +64,25 @@ enum StatisticsCopy {
             : String(localized: "\(AppFormat.integer(count, locale: locale)) transcripts", bundle: bundle)
     }
 
+    /// The Dictation band's one line when the library has dictations but none in the shown span.
+    static func noDictation(range: ActivityRange, bundle: Bundle = .main) -> String {
+        switch range {
+        case .days30: return String(localized: "Nothing dictated in the last 30 days", bundle: bundle)
+        case .months12: return String(localized: "Nothing dictated in the last 12 months", bundle: bundle)
+        }
+    }
+
+    static func words(_ count: Int, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String {
+        count == 1
+            ? String(localized: "1 word", bundle: bundle)
+            : String(localized: "\(AppFormat.integer(count, locale: locale)) words", bundle: bundle)
+    }
+
+    /// "Mail, 1,240 words": what VoiceOver reads for one row of Where you dictate.
+    static func appRow(name: String, words count: Int, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String {
+        "\(name), \(words(count, bundle: bundle, locale: locale))"
+    }
+
     /// "16× real time", for the inspector, whose row has no label to say what the multiple is of.
     static func speed(_ factor: Double?, bundle: Bundle = .main, locale: Locale = AppFormat.locale) -> String? {
         guard let factor else { return nil }
@@ -91,4 +110,11 @@ enum StatisticsCopy {
 enum ActivityRange: CaseIterable, Hashable {
     case days30
     case months12
+
+    var span: LibraryStatistics.Span {
+        switch self {
+        case .days30: return .last30Days
+        case .months12: return .last12Months
+        }
+    }
 }
