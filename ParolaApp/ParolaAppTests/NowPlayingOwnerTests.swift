@@ -150,6 +150,19 @@ struct NowPlayingOwnerTests {
         #expect(playback.currentTime == 25)
     }
 
+    @Test("Now Playing's clock stands still while the transcript is paused")
+    func pausedClockStandsStill() {
+        let system = RecordingNowPlaying()
+        let owner = NowPlayingOwner(system: system)
+        let playback = TranscriptPlayback()
+        playback.publishNowPlaying(to: owner.lane()) { "Weekly" }
+        playback.setRate(1.5)
+        playback.isPlaying = true
+        #expect(system.clocks.last?.clock.rate == 1.5)
+        playback.isPlaying = false
+        #expect(system.clocks.last?.clock.rate == 0)
+    }
+
     @Test("the reader and the transcripts share one owner over the system's Now Playing")
     func appSharesOneOwner() throws {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("nowplaying"))

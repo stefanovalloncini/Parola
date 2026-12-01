@@ -393,7 +393,7 @@ final class TranscriptPlayback {
 
     private func refreshNowPlaying() {
         guard holdsNowPlaying, let nowPlaying else { return }
-        let clock = NowPlayingClock(elapsed: currentTime, duration: durationSeconds, rate: rate)
+        let clock = NowPlayingClock(elapsed: currentTime, duration: durationSeconds, rate: isPlaying ? rate : 0)
         nowPlaying.publish(title: nowPlayingTitle(), clock: clock, isPlaying: isPlaying)
     }
 
