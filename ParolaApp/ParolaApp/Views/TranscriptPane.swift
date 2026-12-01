@@ -290,7 +290,7 @@ struct TranscriptPane: View {
                     onFlag: model.canAddFlags ? { model.addFlagAtPlayhead() } : nil,
                     hasTranslation: model.transcript?.translation != nil,
                     quietsPlay: model.readingIsOfShownEntry,
-                    find: model.find
+                    find: model.mediaBarFind
                 )
                 .stageLandingDestination(.band)
             }

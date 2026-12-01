@@ -244,6 +244,17 @@ struct FindAndReplaceTests {
         #expect(model.findIsOpen)
     }
 
+    @Test("the media bar gets the main window's Find only while its bar shows, not behind Summary or Chat")
+    func mediaBarFindFollowsTheBar() {
+        openFind(query: "world")
+        #expect(model.mediaBarFind === model.find)
+
+        model.transcriptPaneMode = .summary
+        #expect(model.mediaBarFind == nil)
+        model.transcriptPaneMode = .chat
+        #expect(model.mediaBarFind == nil)
+    }
+
     @Test("Find… in Chat opens the chat's message filter, not the transcript's bar")
     func findInChatFiltersMessages() {
         model.transcriptPaneMode = .chat

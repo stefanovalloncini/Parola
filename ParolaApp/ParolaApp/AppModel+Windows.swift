@@ -211,6 +211,9 @@ extension AppModel {
     /// Find stays open behind Summary and Chat, so coming back finds the query where it was.
     var transcriptFindBarShows: Bool { findIsOpen && transcriptPaneMode == .transcript }
 
+    /// The main window's Find as its media bar sees it: only while the bar shows, so Summary and Chat keep a bare scrubber.
+    var mediaBarFind: TranscriptFinder? { transcriptFindBarShows ? find : nil }
+
     var keyWindowFindIsOpen: Bool {
         keyViewerSession == nil ? transcriptFindBarShows : keyWindowFind.isOpen
     }
