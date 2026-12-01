@@ -79,7 +79,7 @@ struct SpeakerVoiceSamplerTests {
         )
 
         let sample = await sampler.sample(
-            speaker: "Anna", in: conversation(), audioURL: url, channel: .left, entryID: "e1", source: .meetingSide
+            speaker: "Anna", in: conversation(), audioURL: url, channel: .left, entryID: "e1", source: .farSide
         )
 
         let voice = try #require(sample)
@@ -99,7 +99,7 @@ struct SpeakerVoiceSamplerTests {
         #expect(outside.isEmpty)
         #expect(voice.seconds >= 8)
         #expect(voice.entryID == "e1")
-        #expect(voice.source == .meetingSide)
+        #expect(voice.source == .farSide)
         #expect(abs(squares - 1) < 0.001)
     }
 
@@ -111,7 +111,7 @@ struct SpeakerVoiceSamplerTests {
         let sampler = SpeakerVoiceSampler(embed: Self.fakeEmbed(recorder))
 
         _ = await sampler.sample(
-            speaker: "Anna", in: conversation(), audioURL: url, channel: .right, entryID: "e1", source: .meetingSide
+            speaker: "Anna", in: conversation(), audioURL: url, channel: .right, entryID: "e1", source: .farSide
         )
 
         let levels = recorder.windows.map(Self.rms)

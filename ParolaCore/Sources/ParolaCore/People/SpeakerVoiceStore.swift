@@ -6,7 +6,6 @@ import Foundation
 public actor SpeakerVoiceStore {
     public static let voicesFileName = "Voices.json"
     public static let stateFileName = "VoiceState.json"
-    public static let samplesPerPerson = 20
 
     public static var defaultDirectory: URL {
         AppVariant.current.applicationSupport
@@ -27,12 +26,14 @@ public actor SpeakerVoiceStore {
         var entries: [String: EntryVoiceState]
     }
 
+    private let settings: VoiceMatching
     private let voicesURL: URL
     private let stateURL: URL
     public private(set) var voices: [UUID: [VoiceSample]]
     private var entries: [String: EntryVoiceState]
 
-    public init(directory: URL = SpeakerVoiceStore.defaultDirectory) {
+    public init(directory: URL = SpeakerVoiceStore.defaultDirectory, settings: VoiceMatching = .standard) {
+        self.settings = settings
         voicesURL = directory.appending(path: Self.voicesFileName)
         stateURL = directory.appending(path: Self.stateFileName)
         voices = Self.readVoices(at: voicesURL)
@@ -42,12 +43,12 @@ public actor SpeakerVoiceStore {
     // MARK: - Voices
 
     /// Adds a sample to a person's voice. A sample from the same entry and speaker name takes the old one's place,
-    /// and past `samplesPerPerson` the oldest goes.
+    /// and past `samplesPerKind` of its kind the oldest of that kind goes.
     public func add(_ sample: VoiceSample, for person: UUID) {
         var samples = voices[person, default: []]
         samples.removeAll { $0.entryID == sample.entryID && $0.speaker == sample.speaker }
         samples.append(sample)
-        voices[person] = Self.capped(samples)
+        voices[person] = capped(samples)
         saveVoices()
     }
 
@@ -84,12 +85,12 @@ public actor SpeakerVoiceStore {
         saveVoices()
     }
 
-    /// Folds `source`'s voice into `target`'s, keeping the newest `samplesPerPerson`, and points the entries that
+    /// Folds `source`'s voice into `target`'s, keeping the newest `samplesPerKind` of each kind, and points the entries that
     /// named or rejected `source` at `target`.
     public func merge(_ source: UUID, into target: UUID) {
         guard source != target else { return }
         if let moved = voices.removeValue(forKey: source) {
-            voices[target] = Self.capped(voices[target, default: []] + moved)
+            voices[target] = capped(voices[target, default: []] + moved)
             saveVoices()
         }
         var changed = false
@@ -159,13 +160,13 @@ public actor SpeakerVoiceStore {
 
     // MARK: - Files
 
-    private static func capped(_ samples: [VoiceSample]) -> [VoiceSample] {
-        guard samples.count > samplesPerPerson else { return samples }
-        let newest = samples.enumerated()
-            .sorted { $0.element.date == $1.element.date ? $0.offset > $1.offset : $0.element.date > $1.element.date }
-            .prefix(samplesPerPerson)
-            .map(\.offset)
-        return Set(newest).sorted().map { samples[$0] }
+    private func capped(_ samples: [VoiceSample]) -> [VoiceSample] {
+        let keep = Set([true, false].flatMap { farSide in
+            samples.indices.filter { samples[$0].source.isFarSide == farSide }
+                .sorted { samples[$0].date == samples[$1].date ? $0 > $1 : samples[$0].date > samples[$1].date }
+                .prefix(settings.samplesPerKind)
+        })
+        return samples.indices.filter(keep.contains).map { samples[$0] }
     }
 
     static func readVoices(at url: URL) -> [UUID: [VoiceSample]] {

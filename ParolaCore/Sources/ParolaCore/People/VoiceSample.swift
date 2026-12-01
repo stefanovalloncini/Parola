@@ -75,11 +75,14 @@ public struct VoiceSample: Codable, Sendable, Hashable {
     }
 }
 
-/// Where a voice sample was heard: a file brought in, one side of a two-channel meeting, or a recording made in a room.
+/// Where a voice sample was heard: a file brought in, the far side of a two-channel meeting, or a recording made in a
+/// room or on the microphone. For matching only two kinds differ: the far side of a meeting, and everything else.
 public enum VoiceSource: String, Codable, Sendable, Hashable {
     case file
-    case meetingSide
+    case farSide
     case room
+
+    var isFarSide: Bool { self == .farSide }
 }
 
 /// A speaker an entry got its name from by voice, kept beside the transcript so Not Them can put the old label back.

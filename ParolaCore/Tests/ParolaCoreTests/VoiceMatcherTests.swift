@@ -109,6 +109,19 @@ struct VoiceMatcherTests {
         #expect(matches.isEmpty)
     }
 
+    @Test("a far-side speaker is scored against far-side samples when the person has any, else against all")
+    func likeWithLike() {
+        let clean = VoiceSample(embedding: axis(0), seconds: 20, entryID: "a", speaker: "x", source: .file)
+        let far = VoiceSample(embedding: near(0.5), seconds: 20, entryID: "b", speaker: "x", source: .farSide)
+        let farCandidate = VoiceCandidate(speaker: "Speaker 1", embedding: axis(0), seconds: 30, source: .farSide)
+        let withBoth = VoiceMatcher.match([farCandidate], against: [anna: [clean, far]])
+        let cleanOnly = VoiceMatcher.match([farCandidate], against: [anna: [clean]])
+        let fileCandidate = VoiceMatcher.match([candidate("Speaker 1", axis(0))], against: [anna: [clean, far]])
+        #expect(withBoth.isEmpty)
+        #expect(cleanOnly.map(\.person) == [anna])
+        #expect(fileCandidate.map(\.person) == [anna])
+    }
+
     @Test("Unknown is never matched")
     func unknownNeverMatched() {
         let matches = VoiceMatcher.match([candidate("Unknown", axis(0))], against: [anna: voice(axis(0))])
@@ -123,7 +136,8 @@ struct VoiceMatcherTests {
     @Test("the starting numbers are 0.80, 0.10, 8 s of speech and three stretches of 10 s")
     func startingNumbers() {
         let calibrated = VoiceMatching(
-            threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8, stretchSeconds: 10, stretchCount: 3
+            threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8, stretchSeconds: 10, stretchCount: 3,
+            samplesPerKind: 3
         )
         #expect(VoiceMatching.standard == calibrated)
     }

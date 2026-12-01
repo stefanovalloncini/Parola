@@ -75,19 +75,20 @@ struct SpeakerVoiceStoreTests {
         #expect(await SpeakerVoiceStore(directory: dir).voices.isEmpty)
     }
 
-    @Test("a person keeps at most twenty samples and the oldest goes first")
-    func capDropsOldest() async throws {
-        let dir = try makeDirectory()
+    @Test("a person keeps three samples of each kind and the oldest of a kind goes first")
+    func capDropsOldestOfKind() async throws {
         let anna = UUID()
-        let store = SpeakerVoiceStore(directory: dir)
-        for index in 0..<(SpeakerVoiceStore.samplesPerPerson + 2) {
-            await store.add(sample(Float(index), entry: "e\(index)", at: TimeInterval(index)), for: anna)
+        let store = SpeakerVoiceStore(directory: try makeDirectory())
+        for index in 0..<5 {
+            await store.add(sample(Float(index), entry: "f\(index)", at: TimeInterval(index)), for: anna)
         }
-        let entries = await store.samples(for: anna).map(\.entryID)
-        #expect(entries.count == SpeakerVoiceStore.samplesPerPerson)
-        #expect(!entries.contains("e0"))
-        #expect(!entries.contains("e1"))
-        #expect(entries.contains("e21"))
+        for index in 0..<2 {
+            var far = sample(Float(index), entry: "m\(index)", at: TimeInterval(index))
+            far.source = .farSide
+            await store.add(far, for: anna)
+        }
+        let entries = Set(await store.samples(for: anna).map(\.entryID))
+        #expect(entries == ["f2", "f3", "f4", "m0", "m1"])
     }
 
     @Test("a new sample from the same entry and name replaces the old one")
