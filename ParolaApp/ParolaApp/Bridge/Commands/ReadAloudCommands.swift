@@ -416,7 +416,7 @@ extension ParolaAutomationServer {
                 ],
                 handler: { args, ctx in
                     var fields: [String: AutomationValue] = ["published": .bool(false), "withdrawCount": .int(0)]
-                    guard let fake = ctx.model.readAloud.nowPlayingPublisher as? RecordingNowPlaying else { return .object(fields) }
+                    guard let fake = ctx.model.nowPlayingOwner.system as? RecordingNowPlaying else { return .object(fields) }
                     if let raw = try args.optionalString("command") {
                         let command: NowPlayingCommand
                         switch raw {

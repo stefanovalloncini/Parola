@@ -46,7 +46,8 @@ struct ReadAloudModelTests {
 
         #expect(refusal == nil)
         #expect(model.readAloud.mockVoice != nil)
-        #expect(model.readAloud.nowPlayingPublisher is RecordingNowPlaying)
+        #expect(model.nowPlayingOwner.system is RecordingNowPlaying)
+        #expect(model.readAloud.nowPlayingPublisher is NowPlayingLane)
         #expect(model.readAloud.outputSink is PumpedOfflineSink)
         await model.stopReading()
     }

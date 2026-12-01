@@ -43,6 +43,7 @@ final class EntryWindowSession {
         playback.adoptRate(model.playbackRate)
         playback.skipsSilences = { [weak model] in model?.skipSilences ?? false }
         playback.onStartedPlaying = { [weak model] in model?.readAloud.mediaStartedPlaying() }
+        playback.publishNowPlaying(to: model.nowPlayingOwner.lane()) { [weak self] in self?.title ?? "" }
         find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         load()
     }

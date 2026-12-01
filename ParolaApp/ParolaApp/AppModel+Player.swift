@@ -13,11 +13,18 @@ extension AppModel {
             pendingSegmentEditID = nil
         }
         playback.onRateChanged = { [weak self] rate in self?.playbackRate = rate }
+        playback.publishNowPlaying(to: nowPlayingOwner.lane()) { [weak self] in self?.nowPlayingTitle ?? "" }
         find.onSelect = { [weak self] id in self?.playback.currentSegmentID = id }
         find.onQueryScanned = { [weak self] query in
             guard let self, lastFindQuery != query else { return }
             lastFindQuery = query
         }
+    }
+
+    /// What Now Playing names while the main window's transcript plays.
+    var nowPlayingTitle: String {
+        selectedEntryID.flatMap { libraryEntry(id: $0) }.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles) }
+            ?? String(localized: "Transcript")
     }
 
     // MARK: - The main window's playback, kept under the names the app and its tests know

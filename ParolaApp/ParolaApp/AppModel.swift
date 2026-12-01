@@ -1535,6 +1535,7 @@ final class AppModel {
     @ObservationIgnored let features: FeatureSet
     @ObservationIgnored let introduction: IntroductionController
     @ObservationIgnored let readAloud: ReadAloudController
+    @ObservationIgnored let nowPlayingOwner: NowPlayingOwner
     @ObservationIgnored let voiceDownloads = VoiceDownloadBoard()
 
     /// The palette's keys only: Light and Dark are NSApp.appearance's, and need no repaint.
@@ -2992,7 +2993,11 @@ final class AppModel {
             hasEngineChoice: !engineChoices.isEmpty,
             engineChoices: engineChoices.map(\.id)
         )
-        self.readAloud = ReadAloudController(environment: ReadAloudEnvironment.make(for: bootstrap))
+        var readAloudEnvironment = ReadAloudEnvironment.make(for: bootstrap)
+        let nowPlayingOwner = NowPlayingOwner(system: readAloudEnvironment.nowPlaying())
+        readAloudEnvironment.nowPlaying = { nowPlayingOwner.lane() }
+        self.nowPlayingOwner = nowPlayingOwner
+        self.readAloud = ReadAloudController(environment: readAloudEnvironment)
         self.filePicker = bootstrap.filePicker
         self.linkToolsFolder = bootstrap.linkToolsFolder
         let linkToolLocator = bootstrap.parolaOnlyLinkTools

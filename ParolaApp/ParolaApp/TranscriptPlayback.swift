@@ -1,7 +1,9 @@
 import AVFoundation
 import Foundation
+import MediaPlayer
 import Observation
 import ParolaCore
+import ParolaSpeech
 
 /// One window's player, clock and selection: the main window's and each viewer's own.
 @MainActor
@@ -15,7 +17,12 @@ final class TranscriptPlayback {
         }
     }
     var isPlaying = false {
-        didSet { if isPlaying, !oldValue { onStartedPlaying?() } }
+        didSet {
+            guard isPlaying != oldValue else { return }
+            if isPlaying { holdsNowPlaying = nowPlaying != nil }
+            refreshNowPlaying()
+            if isPlaying { onStartedPlaying?() }
+        }
     }
     var currentSegmentID: TranscriptSegment.ID? {
         didSet {
@@ -82,6 +89,10 @@ final class TranscriptPlayback {
     @ObservationIgnored var onStartedPlaying: (@MainActor () -> Void)?
     @ObservationIgnored var onSelectionChanged: (@MainActor () -> Void)?
     @ObservationIgnored var onRateChanged: (@MainActor (Double) -> Void)?
+    @ObservationIgnored private var nowPlaying: (any NowPlayingPublishing)?
+    @ObservationIgnored private var nowPlayingTitle: @MainActor () -> String = { "" }
+    /// Set by the first play since the player came: a file only loaded leaves the keys to whoever has them.
+    @ObservationIgnored private var holdsNowPlaying = false
 
     // MARK: - The player
 
@@ -129,6 +140,7 @@ final class TranscriptPlayback {
     }
 
     func tearDown() {
+        releaseNowPlaying()
         copyTask?.cancel()
         copyTask = nil
         playingCopy = nil
@@ -203,6 +215,7 @@ final class TranscriptPlayback {
         pendingRevealSegmentID = nil
         currentTime = target
         updateCurrentSegment(time: target)
+        refreshNowPlaying()
         guard let player else { return }
         let time = CMTime(seconds: target, preferredTimescale: 600)
         if precise {
@@ -342,6 +355,7 @@ final class TranscriptPlayback {
     func setRate(_ value: Double) {
         rate = value
         applyRate()
+        refreshNowPlaying()
         onRateChanged?(value)
     }
 
@@ -355,12 +369,48 @@ final class TranscriptPlayback {
         guard value != rate else { return }
         rate = value
         applyRate()
+        refreshNowPlaying()
     }
 
     private func applyRate() {
         guard let player else { return }
         player.defaultRate = Float(rate)
         if player.timeControlStatus == .playing { player.rate = Float(rate) }
+    }
+
+    // MARK: - Now Playing and the media keys
+
+    /// The keyboard's play and skip keys, headphone buttons and Now Playing reach this player through `nowPlaying` once it plays.
+    func publishNowPlaying(to nowPlaying: any NowPlayingPublishing, title: @escaping @MainActor () -> String) {
+        self.nowPlaying = nowPlaying
+        nowPlayingTitle = title
+        nowPlaying.onCommand = { [weak self] command in
+            self?.handle(command) ?? .noActionableNowPlayingItem
+        }
+    }
+
+    private func refreshNowPlaying() {
+        guard holdsNowPlaying, let nowPlaying else { return }
+        let clock = NowPlayingClock(elapsed: currentTime, duration: durationSeconds, rate: rate)
+        nowPlaying.publish(title: nowPlayingTitle(), clock: clock, isPlaying: isPlaying)
+    }
+
+    private func releaseNowPlaying() {
+        guard holdsNowPlaying else { return }
+        holdsNowPlaying = false
+        nowPlaying?.withdraw()
+    }
+
+    private func handle(_ command: NowPlayingCommand) -> MPRemoteCommandHandlerStatus {
+        guard holdsNowPlaying else { return .noActionableNowPlayingItem }
+        switch command {
+        case .play: if !isPlaying { togglePlayPause() }
+        case .pause: pauseIfPlaying()
+        case .toggle: togglePlayPause()
+        case .next: skip(by: PlaybackSkip.forward.seconds)
+        case .previous: skip(by: PlaybackSkip.back.seconds)
+        }
+        return .success
     }
 
     // MARK: - The selection

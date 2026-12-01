@@ -20,6 +20,19 @@ struct ReadAloudNowPlayingTests {
         #expect(info[MPNowPlayingInfoPropertyElapsedPlaybackTime] == nil)
     }
 
+    @available(macOS 15, *)
+    @Test("a player's info carries its position, length and speed instead of a queue")
+    func clockInfo() {
+        let clock = NowPlayingClock(elapsed: 12.5, duration: 300, rate: 1.5)
+        let info = ReadAloudNowPlaying.info(title: "Weekly", clock: clock)
+        #expect(info[MPMediaItemPropertyTitle] as? String == "Weekly")
+        #expect(info[MPMediaItemPropertyPlaybackDuration] as? Double == 300)
+        #expect(info[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 12.5)
+        #expect(info[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1.5)
+        #expect(info[MPNowPlayingInfoPropertyPlaybackQueueIndex] == nil)
+        #expect(info[MPNowPlayingInfoPropertyExcludeFromSuggestions] as? Bool == true)
+    }
+
     @Test("on the main thread the target returns the route's status for its command")
     @MainActor
     func targetOnMain() {

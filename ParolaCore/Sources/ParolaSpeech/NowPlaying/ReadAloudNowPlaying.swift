@@ -9,10 +9,24 @@ public enum NowPlayingCommand: Sendable, Hashable, CaseIterable {
     case previous
 }
 
+/// Where a player stands, for Now Playing to show and run on from.
+public struct NowPlayingClock: Hashable, Sendable {
+    public var elapsed: Double
+    public var duration: Double
+    public var rate: Double
+
+    public init(elapsed: Double, duration: Double, rate: Double) {
+        self.elapsed = elapsed
+        self.duration = duration
+        self.rate = rate
+    }
+}
+
 @MainActor
 public protocol NowPlayingPublishing: AnyObject {
     var onCommand: ((NowPlayingCommand) -> MPRemoteCommandHandlerStatus)? { get set }
     func publish(title: String, unitIndex: Int, unitCount: Int, isPlaying: Bool)
+    func publish(title: String, clock: NowPlayingClock, isPlaying: Bool)
     func withdraw()
 }
 
@@ -30,6 +44,13 @@ public final class ReadAloudNowPlaying: NowPlayingPublishing {
         let center = MPNowPlayingInfoCenter.default()
         registerIfNeeded()
         center.nowPlayingInfo = Self.info(title: title, unitIndex: unitIndex, unitCount: unitCount)
+        center.playbackState = isPlaying ? .playing : .paused
+    }
+
+    public func publish(title: String, clock: NowPlayingClock, isPlaying: Bool) {
+        let center = MPNowPlayingInfoCenter.default()
+        registerIfNeeded()
+        center.nowPlayingInfo = Self.info(title: title, clock: clock)
         center.playbackState = isPlaying ? .playing : .paused
     }
 
@@ -52,6 +73,19 @@ public final class ReadAloudNowPlaying: NowPlayingPublishing {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyPlaybackQueueIndex: unitIndex,
             MPNowPlayingInfoPropertyPlaybackQueueCount: unitCount,
+        ]
+        if #available(macOS 15, *) { info[MPNowPlayingInfoPropertyExcludeFromSuggestions] = true }
+        return info
+    }
+
+    nonisolated static func info(title: String, clock: NowPlayingClock) -> [String: Any] {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: title,
+            MPMediaItemPropertyArtist: "Parola",
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPMediaItemPropertyPlaybackDuration: clock.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: clock.elapsed,
+            MPNowPlayingInfoPropertyPlaybackRate: clock.rate,
         ]
         if #available(macOS 15, *) { info[MPNowPlayingInfoPropertyExcludeFromSuggestions] = true }
         return info
@@ -107,8 +141,15 @@ public final class RecordingNowPlaying: NowPlayingPublishing {
         public let isPlaying: Bool
     }
 
+    public struct ClockPublication: Hashable, Sendable {
+        public let title: String
+        public let clock: NowPlayingClock
+        public let isPlaying: Bool
+    }
+
     public var onCommand: ((NowPlayingCommand) -> MPRemoteCommandHandlerStatus)?
     public private(set) var publications: [Publication] = []
+    public private(set) var clocks: [ClockPublication] = []
     public private(set) var withdrawCount = 0
     public private(set) var isPublished = false
 
@@ -116,6 +157,11 @@ public final class RecordingNowPlaying: NowPlayingPublishing {
 
     public func publish(title: String, unitIndex: Int, unitCount: Int, isPlaying: Bool) {
         publications.append(Publication(title: title, unitIndex: unitIndex, unitCount: unitCount, isPlaying: isPlaying))
+        isPublished = true
+    }
+
+    public func publish(title: String, clock: NowPlayingClock, isPlaying: Bool) {
+        clocks.append(ClockPublication(title: title, clock: clock, isPlaying: isPlaying))
         isPublished = true
     }
 
