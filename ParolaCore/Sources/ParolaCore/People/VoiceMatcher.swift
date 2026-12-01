@@ -1,18 +1,27 @@
 import Foundation
 
-/// The bars a speaker has to clear to be named by voice: how similar to a known voice, how far ahead of the next
-/// person, and how much speech it needs. One value, so a calibration changes every caller at once.
+/// The bars a speaker has to clear to be named by voice (how similar to a known voice, how far ahead of the next
+/// person, how much speech) and how a voice sample is cut: stretches of `stretchSeconds`, at most `stretchCount`.
+/// Enrolment and matching build samples the same way, since the bars only hold for samples made alike.
 public struct VoiceMatching: Sendable, Hashable {
-    public static let standard = VoiceMatching(threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8)
+    public static let standard = VoiceMatching(
+        threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8, stretchSeconds: 10, stretchCount: 3
+    )
 
     public var threshold: Float
     public var margin: Float
     public var minimumSpeechSeconds: Double
+    public var stretchSeconds: Double
+    public var stretchCount: Int
 
-    public init(threshold: Float, margin: Float, minimumSpeechSeconds: Double) {
+    public init(
+        threshold: Float, margin: Float, minimumSpeechSeconds: Double, stretchSeconds: Double, stretchCount: Int
+    ) {
         self.threshold = threshold
         self.margin = margin
         self.minimumSpeechSeconds = minimumSpeechSeconds
+        self.stretchSeconds = stretchSeconds
+        self.stretchCount = stretchCount
     }
 }
 

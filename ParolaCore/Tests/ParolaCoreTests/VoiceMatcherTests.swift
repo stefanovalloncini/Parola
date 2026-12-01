@@ -108,8 +108,11 @@ struct VoiceMatcherTests {
         #expect(VoiceMatcher.match([candidate("Speaker 1", axis(0))], against: [:]).isEmpty)
     }
 
-    @Test("the starting numbers are 0.80, 0.10 and 8 seconds")
+    @Test("the starting numbers are 0.80, 0.10, 8 s of speech and three stretches of 10 s")
     func startingNumbers() {
-        #expect(VoiceMatching.standard == VoiceMatching(threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8))
+        let calibrated = VoiceMatching(
+            threshold: 0.80, margin: 0.10, minimumSpeechSeconds: 8, stretchSeconds: 10, stretchCount: 3
+        )
+        #expect(VoiceMatching.standard == calibrated)
     }
 }

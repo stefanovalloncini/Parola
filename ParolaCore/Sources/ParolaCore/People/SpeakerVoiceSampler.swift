@@ -8,8 +8,9 @@ public enum VoiceChannel: Sendable, Hashable {
     case right
 }
 
-/// Takes one voice sample of a speaker from an entry's stored audio: up to six stretches of that speaker alone,
-/// decoded one range at a time under a deadline, each heard through the speaker model, averaged into one voice.
+/// Takes one voice sample of a speaker from an entry's stored audio: that speaker's own speech joined into stretches
+/// (three of 10 s with the standard settings), decoded one range at a time under a deadline, each stretch heard
+/// through the speaker model once, the results averaged into one voice.
 /// Gives nil when the speaker has too little speech, when the audio can't be read or the model fails, or when the
 /// task is cancelled.
 public struct SpeakerVoiceSampler: Sendable {
@@ -17,8 +18,7 @@ public struct SpeakerVoiceSampler: Sendable {
     typealias ReadRange = @Sendable (Range<Double>, LoudnessPeaks.StopFlag) throws -> [Float]
     typealias Open = @Sendable (URL, VoiceChannel) async throws -> ReadRange
 
-    public static let maximumStretches = 6
-    static let shortestStretch = 2.0
+    static let shortestPiece = 0.5
     static let longestStretch = 10.0
     static let sampleRate = 16_000.0
 
@@ -82,14 +82,14 @@ public struct SpeakerVoiceSampler: Sendable {
         source: VoiceSource,
         date: Date = Date()
     ) async -> VoiceSample? {
-        let ranges = Self.stretches(for: speaker, in: transcript)
-        guard ranges.reduce(0, { $0 + $1.upperBound - $1.lowerBound }) >= settings.minimumSpeechSeconds else { return nil }
+        let stretches = Self.stretches(for: speaker, in: transcript, settings: settings)
+        guard stretches.joined().reduce(0, { $0 + Self.length($1) }) >= settings.minimumSpeechSeconds else { return nil }
         guard !Task.isCancelled else { return nil }
         do {
             guard let readable = try await openableURL(audioURL) else { return nil }
             defer { if readable != audioURL { Self.discard(readable) } }
             await begin()
-            let heard = await hear(ranges, in: readable, channel: channel)
+            let heard = await hear(stretches, in: readable, channel: channel)
             await end()
             guard let heard = try heard.get(), heard.seconds >= settings.minimumSpeechSeconds else { return nil }
             return VoiceSample(
@@ -99,25 +99,28 @@ public struct SpeakerVoiceSampler: Sendable {
         } catch is CancellationError {
             return nil
         } catch {
-            ParolaLog.notice(.models, "voice sample failed", [.error: .error(error), .count: .int(ranges.count)])
+            ParolaLog.notice(.models, "voice sample failed", [.error: .error(error), .count: .int(stretches.count)])
             return nil
         }
     }
 
     private func hear(
-        _ ranges: [Range<Double>], in url: URL, channel: VoiceChannel
+        _ stretches: [[Range<Double>]], in url: URL, channel: VoiceChannel
     ) async -> Result<(embedding: [Float], seconds: Double)?, any Error> {
         do {
             let read = try await open(url, channel)
             var sum = [Float](repeating: 0, count: VoiceSample.dimension)
             var seconds = 0.0
-            for range in ranges {
+            for stretch in stretches {
                 try Task.checkCancellation()
-                let deadline = FileReadDeadline.forDecoding(url, durationSeconds: range.upperBound - range.lowerBound)
-                let samples = try await LoudnessPeaks.bounded(deadline: deadline, clock: clock) { stop in
-                    try read(range, stop)
+                var samples: [Float] = []
+                for range in stretch {
+                    let deadline = FileReadDeadline.forDecoding(url, durationSeconds: Self.length(range))
+                    samples += try await LoudnessPeaks.bounded(deadline: deadline, clock: clock) { stop in
+                        try read(range, stop)
+                    }
                 }
-                guard Double(samples.count) >= Self.shortestStretch * Self.sampleRate * 0.9 else { continue }
+                guard !samples.isEmpty else { continue }
                 let window = Array(samples.prefix(Int(Self.longestStretch * Self.sampleRate)))
                 let embedding = try await embed(window)
                 try Task.checkCancellation()
@@ -163,13 +166,12 @@ public struct SpeakerVoiceSampler: Sendable {
 // MARK: - Stretches
 
 extension SpeakerVoiceSampler {
-    /// Up to six stretches of 2 to 10 s where only `speaker` talks, longest first but one per part of the recording
-    /// before a second from the same part, returned in time order.
-    static func stretches(
-        for speaker: String, in transcript: Transcript, limit: Int = maximumStretches
-    ) -> [Range<Double>] {
-        let own = transcript.segments.filter { $0.speaker == speaker }
-        guard let first = own.first?.start, let last = own.map(\.end).max(), last > first else { return [] }
+    /// The speaker's own speech, where nobody else talks, joined into at most `stretchCount` stretches of
+    /// `stretchSeconds`: longest pieces first, a piece too long for the room left carried on into the next stretch.
+    /// Each stretch lists its ranges in time order; the last may be shorter.
+    static func stretches(for speaker: String, in transcript: Transcript, settings: VoiceMatching) -> [[Range<Double>]] {
+        let size = min(settings.stretchSeconds, longestStretch)
+        guard size > 0, settings.stretchCount > 0 else { return [] }
         var others: [Range<Double>] = []
         for segment in transcript.segments {
             if let other = segment.speaker, other != speaker, segment.end > segment.start {
@@ -179,23 +181,38 @@ extension SpeakerVoiceSampler {
                 others.append(word.start..<word.end)
             }
         }
-        let pieces = own.flatMap { spokenRuns(of: $0, speaker: speaker) }
+        var pieces = transcript.segments.filter { $0.speaker == speaker }
+            .flatMap { spokenRuns(of: $0, speaker: speaker) }
             .flatMap { subtract(others, from: $0) }
-            .flatMap(chunked)
+            .filter { length($0) >= shortestPiece }
             .sorted { length($0) == length($1) ? $0.lowerBound < $1.lowerBound : length($0) > length($1) }
-        let span = last - first
-        func part(_ range: Range<Double>) -> Int {
-            min(limit - 1, Int((range.lowerBound - first) / span * Double(limit)))
+        var stretches: [[Range<Double>]] = []
+        var current: [Range<Double>] = []
+        var filled = 0.0
+        var index = 0
+        while index < pieces.count, stretches.count < settings.stretchCount {
+            let piece = pieces[index]
+            let room = size - filled
+            if length(piece) > room + 1e-9 {
+                current.append(piece.lowerBound..<piece.lowerBound + room)
+                pieces[index] = piece.lowerBound + room..<piece.upperBound
+                if length(pieces[index]) < shortestPiece { index += 1 }
+                filled = size
+            } else {
+                current.append(piece)
+                filled += length(piece)
+                index += 1
+            }
+            if filled >= size - 1e-9 {
+                stretches.append(current.sorted { $0.lowerBound < $1.lowerBound })
+                current = []
+                filled = 0
+            }
         }
-        var picked: [Range<Double>] = []
-        var usedParts = Set<Int>()
-        for piece in pieces where picked.count < limit && usedParts.insert(part(piece)).inserted {
-            picked.append(piece)
+        if !current.isEmpty, stretches.count < settings.stretchCount {
+            stretches.append(current.sorted { $0.lowerBound < $1.lowerBound })
         }
-        for piece in pieces where picked.count < limit && !picked.contains(piece) {
-            picked.append(piece)
-        }
-        return picked.sorted { $0.lowerBound < $1.lowerBound }
+        return stretches
     }
 
     private static func spokenRuns(of segment: TranscriptSegment, speaker: String) -> [Range<Double>] {
@@ -232,18 +249,7 @@ extension SpeakerVoiceSampler {
         return remaining
     }
 
-    private static func chunked(_ range: Range<Double>) -> [Range<Double>] {
-        var pieces: [Range<Double>] = []
-        var start = range.lowerBound
-        while range.upperBound - start >= shortestStretch {
-            let end = min(start + longestStretch, range.upperBound)
-            pieces.append(start..<end)
-            start = end
-        }
-        return pieces
-    }
-
-    private static func length(_ range: Range<Double>) -> Double {
+    static func length(_ range: Range<Double>) -> Double {
         range.upperBound - range.lowerBound
     }
 }
