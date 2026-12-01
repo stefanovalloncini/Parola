@@ -2,7 +2,7 @@ import SwiftUI
 import ParolaCore
 
 /// Picks who a speaker label stands for. Every person in the directory is offered, most used
-/// first, and a name that isn't there yet can be typed in.
+/// first; the list narrows as a name is typed, and a name that isn't there yet can be added.
 struct AssignSpeakerPopover: View {
     let label: String
     let onRenameLabel: () -> Void
@@ -19,7 +19,7 @@ struct AssignSpeakerPopover: View {
         self.onRenameLabel = onRenameLabel
     }
 
-    /// Names a speaker of the take recording now; the people offered narrow as a name is typed.
+    /// Names a speaker of the take recording now.
     init(liveLabel: String, takeID: Int) {
         label = liveLabel
         onRenameLabel = {}
@@ -31,12 +31,12 @@ struct AssignSpeakerPopover: View {
 
     private var people: [Person] {
         let typed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard namesLiveTake, !typed.isEmpty else { return model.peopleByUse }
+        guard !typed.isEmpty else { return model.peopleByUse }
         return model.peopleByUse.filter { $0.name.localizedCaseInsensitiveContains(typed) }
     }
 
     /// A typed name nobody in the directory matches: only the field is left, to make them.
-    private var typedPastEveryone: Bool { namesLiveTake && people.isEmpty && !model.people.isEmpty }
+    private var typedPastEveryone: Bool { people.isEmpty && !model.people.isEmpty }
 
     private var labelColor: Color {
         namesLiveTake ? LiveTurns.colors(for: model.liveSegments, in: model)(label) : model.speakerColor(for: label)
