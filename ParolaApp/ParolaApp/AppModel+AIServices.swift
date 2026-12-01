@@ -385,28 +385,34 @@ extension AppModel {
         )
     }
 
-    /// The dictation cleanup runner bound to this selection, built on the main actor and run off it; a failure names the service, never quotes its error.
+    /// The dictation cleanup runner bound to this selection, built on the main actor and run off it; a failure names what ran, never quotes its error.
     func dictationCleanupRunner() -> @Sendable (Prompt, String) async throws -> String? {
         { [weak self] prompt, input in
             guard let self else { return nil }
-            let service = await self.dictationCleanupServiceName
+            let model: any LanguageModel
             do {
-                let model = try await self.makeLanguageModel(for: .dictationCleanup, instructions: prompt.instructions)
-                return try await PromptRunner.run(prompt, on: input, model: model)
-            } catch let failure as LanguageModelFactory.Failure {
-                throw failure
+                model = try await self.makeLanguageModel(for: .dictationCleanup, instructions: prompt.instructions)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                throw DictationCleanupFailure.serviceFailed(service: service)
+                throw await self.dictationCleanupFailure(building: true)
+            }
+            do {
+                return try await PromptRunner.run(prompt, on: input, model: model)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw await self.dictationCleanupFailure(building: false)
             }
         }
     }
 
-    var dictationCleanupServiceName: String {
+    /// What a failed cleanup tells the user, from what was picked and what actually ran: building the model, or running it.
+    func dictationCleanupFailure(building: Bool) -> DictationCleanupFailure {
         let choice = resolvedLanguageModelChoice(for: .dictationCleanup)
-        guard choice != .onDevice else { return "Apple Intelligence" }
-        return aiService(for: choice)?.name ?? "Apple Intelligence"
+        guard choice == .onDevice else { return .serviceFailed(service: aiService(for: choice)?.name) }
+        guard building else { return .modelStopped }
+        return languageModelSelection[.dictationCleanup] == .onDevice ? .modelUnavailable : .fallbackUnavailable
     }
 
     /// The window of the model `task` runs on, so a long input is split to fit it.
