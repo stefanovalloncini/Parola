@@ -97,6 +97,8 @@ struct MediaBar: View {
     @State private var scrubbingTo: Double?
     @State private var columnWidth: CGFloat = .infinity
     @State private var preview = FramePreviewer()
+    @State private var loudness: (media: URL, peaks: LoudnessPeaks)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mediaBarShowsRemaining", store: DefaultsStore.current) private var showsRemaining = false
 
     static let height = DS.Layout.mediaBand
@@ -107,6 +109,11 @@ struct MediaBar: View {
     private var previewSource: URL? {
         _ = playback.player
         return model.hasVideo ? playback.installedURL : nil
+    }
+
+    private var loudnessMedia: URL? {
+        _ = playback.player
+        return EntryLoudness.bundle(of: playback.installedURL) == nil ? nil : playback.installedURL
     }
 
     var body: some View {
@@ -121,7 +128,8 @@ struct MediaBar: View {
                     flags: flags,
                     bandWidth: columnWidth,
                     preview: model.hasVideo ? preview : nil,
-                    find: find
+                    find: find,
+                    loudness: shownLoudness
                 )
                 .padding(.horizontal, DS.Spacing.regular)
                 if columnWidth >= Self.hidesTimesBelow {
@@ -135,11 +143,33 @@ struct MediaBar: View {
         .coordinateSpace(.named(Self.bandSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
         .task(id: previewSource) { preview.attach(url: previewSource) }
+        .task(id: LoudnessSource(media: loudnessMedia, player: playback.player.map(ObjectIdentifier.init))) { await loadLoudness() }
         .onReadingColumn(hasTranslation: hasTranslation)
         .frame(height: Self.height)
         .background(DS.Palette.band)
         .overlay(alignment: .top) { BandHairline() }
         .toastAnchor(above: true)
+    }
+
+    private struct LoudnessSource: Equatable {
+        let media: URL?
+        let player: ObjectIdentifier?
+    }
+
+    private var shownLoudness: LoudnessPeaks? {
+        guard let media = loudnessMedia else { return nil }
+        if let loudness, loudness.media == media { return loudness.peaks }
+        return model.loudness.shown(for: media)
+    }
+
+    private func loadLoudness() async {
+        guard let media = loudnessMedia else { return }
+        if let kept = model.loudness.cached(for: media) {
+            loudness = (media, kept)
+            return
+        }
+        guard let peaks = await model.loudness.peaks(for: media), !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { loudness = (media, peaks) }
     }
 
     private var transport: some View {
@@ -286,6 +316,7 @@ struct PlaybackProgressView: View {
     var bandWidth: CGFloat?
     var preview: FramePreviewer?
     var find: TranscriptFinder?
+    var loudness: LoudnessPeaks?
 
     var body: some View {
         ScrubberTrack(
@@ -297,6 +328,7 @@ struct PlaybackProgressView: View {
             style: style,
             bandWidth: bandWidth,
             preview: preview,
+            loudness: loudness,
             glide: playback.isPlaying && scrubbingTo == nil ? .linear(duration: 0.2 / max(playback.rate, 0.25)) : nil,
             onScrub: { target in
                 scrubbingTo = target
@@ -388,12 +420,17 @@ struct ScrubberTrack: View {
         case band
         case compact
 
-        var hitHeight: CGFloat { self == .band ? 20 : 12 }
+        var hitHeight: CGFloat { self == .band ? 24 : 12 }
         var track: CGFloat { self == .band ? 4 : 3 }
         var knob: CGFloat { self == .band ? 14 : 10 }
         /// The knob's centre stops this far from each end, so the knob stays inside the track.
         var travelInset: CGFloat { knob / 2 }
         var hairlineHeight: CGFloat { self == .band ? 12 : 8 }
+        var tallestBar: CGFloat { 18 }
+        var playheadHeight: CGFloat { 22 }
+        var flagOverBars: CGFloat { 4 }
+        static let barWidth: CGFloat = 2
+        static let barGap: CGFloat = 1
     }
 
     let progress: Double
@@ -405,6 +442,8 @@ struct ScrubberTrack: View {
     /// The band the track sits in is this wide, so the bubble can stay inside it.
     var bandWidth: CGFloat?
     var preview: FramePreviewer?
+    /// The recording's loudness, drawn as bars in place of the hairline; the compact style ignores it.
+    var loudness: LoudnessPeaks?
     /// How the playhead moves to a new `progress`; set while playing, so the 0.2 s ticks read as one steady slide.
     var glide: Animation?
     let onScrub: (Double) -> Void
@@ -415,8 +454,15 @@ struct ScrubberTrack: View {
     @State private var isDragging: Bool = false
     @State private var hoverX: CGFloat?
     @State private var bandLeading: CGFloat = 0
+    @State private var barMemo = LoudnessBarMemo()
 
     static let bubbleMargin: CGFloat = 8
+    static let barGrey = 0.20
+    static let barGreyIncreased = 0.30
+
+    static func barCount(width: CGFloat, inset: CGFloat) -> Int {
+        max(0, Int((width - 2 * inset + Style.barGap) / (Style.barWidth + Style.barGap)))
+    }
 
     static func knobCentre(ratio: Double, width: CGFloat, inset: CGFloat) -> CGFloat {
         inset + CGFloat(min(max(0, ratio), 1)) * max(0, width - 2 * inset)
@@ -453,18 +499,38 @@ struct ScrubberTrack: View {
             let showsBubble = style == .band && duration > 0 && width > 0 && spot != nil
             let showsKnob = duration > 0 && (style == .band || isDragging || hoverX != nil)
 
+            let bars = style == .band && duration > 0
+                ? loudness.map { barMemo.heights($0, duration: duration, count: Self.barCount(width: width, inset: inset)) }
+                : nil
+            let gaps = gapFractions(width: width, inset: inset)
+
             ZStack(alignment: .leading) {
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
-                    Capsule().fill(DS.Color.accentFill).frame(width: ratio > 0 ? knobX : 0)
+                if let bars {
+                    ZStack(alignment: .leading) {
+                        LoudnessBars(heights: bars, gaps: gaps, inset: inset, tallest: style.tallestBar, color: Color.primary.opacity(contrast == .increased ? Self.barGreyIncreased : Self.barGrey))
+                            .equatable()
+                        LoudnessBars(heights: bars, gaps: gaps, inset: inset, tallest: style.tallestBar, color: DS.Color.accentFill)
+                            .equatable()
+                            .mask(alignment: .leading) { Rectangle().frame(width: ratio > 0 ? knobX : 0) }
+                    }
+                    .frame(width: width, height: style.tallestBar)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                } else {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.14))
+                        Capsule().fill(DS.Color.accentFill).frame(width: ratio > 0 ? knobX : 0)
+                    }
+                    .frame(height: style.track)
+                    .mask { ChapterGapMask(ratios: gaps).equatable() }
                 }
-                .frame(height: style.track)
-                .mask { ChapterGapMask(ratios: gapFractions(width: width, inset: inset)).equatable() }
 
                 if style == .band, !flags.isEmpty {
                     FlagTicks(ratios: flagFractions(width: width, inset: inset), color: DS.Palette.warning)
                         .equatable()
-                        .frame(width: width, height: style.hairlineHeight)
+                        .frame(width: width, height: bars == nil ? style.hairlineHeight : style.flagOverBars)
+                        .offset(y: bars == nil ? 0 : -(style.tallestBar + style.flagOverBars) / 2 - 1)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -472,18 +538,26 @@ struct ScrubberTrack: View {
                 if style == .band, !isDragging, duration > 0, let x = hoverSpot {
                     Capsule()
                         .fill(DS.Color.primaryText.opacity(0.55))
-                        .frame(width: 1.5, height: style.hairlineHeight)
+                        .frame(width: 1.5, height: bars == nil ? style.hairlineHeight : style.tallestBar)
                         .offset(x: x - 0.75)
                         .allowsHitTesting(false)
                 }
 
-                Circle()
-                    .fill(.white)
-                    .overlay(Circle().strokeBorder(contrast == .increased ? Color.primary.opacity(0.5) : Color.black.opacity(0.12), lineWidth: contrast == .increased ? 1 : 0.5))
-                    .frame(width: style.knob, height: style.knob)
-                    .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
-                    .offset(x: knobX - style.knob / 2)
-                    .opacity(showsKnob ? 1 : 0)
+                if bars == nil {
+                    Circle()
+                        .fill(.white)
+                        .overlay(Circle().strokeBorder(contrast == .increased ? Color.primary.opacity(0.5) : Color.black.opacity(0.12), lineWidth: contrast == .increased ? 1 : 0.5))
+                        .frame(width: style.knob, height: style.knob)
+                        .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
+                        .offset(x: knobX - style.knob / 2)
+                        .opacity(showsKnob ? 1 : 0)
+                } else {
+                    Capsule()
+                        .fill(DS.Color.primaryText)
+                        .frame(width: 2, height: style.playheadHeight)
+                        .offset(x: knobX - 1)
+                        .allowsHitTesting(false)
+                }
             }
             .animation(reduceMotion ? nil : glide, value: progress)
             .frame(width: width, height: geo.size.height, alignment: .leading)
@@ -593,6 +667,61 @@ private struct ChapterGapMask: View, Equatable {
             for ratio in ratios {
                 let x = (size.width * ratio).rounded()
                 context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.black))
+            }
+        }
+    }
+}
+
+/// The bar heights for one width, worked out when the peaks, the duration or the bar count change and not per frame.
+@MainActor
+final class LoudnessBarMemo {
+    private var key: (peaks: LoudnessPeaks, duration: Double, count: Int)?
+    private var heights: [Double] = []
+
+    func heights(_ peaks: LoudnessPeaks, duration: Double, count: Int) -> [Double] {
+        if let key, key.count == count, key.duration == duration, key.peaks == peaks { return heights }
+        heights = peaks.barHeights(count: count, duration: duration)
+        key = (peaks, duration, count)
+        return heights
+    }
+}
+
+/// One rounded upright bar per slice of time on the knob's travel, silence as a dot, none at a chapter start; equatable so the playhead's moves don't redraw it.
+struct LoudnessBars: View, Equatable {
+    let heights: [Double]
+    let gaps: [Double]
+    let inset: CGFloat
+    let tallest: CGFloat
+    let color: Color
+
+    @Environment(AppModel.self) private var model
+
+    static let dot: CGFloat = 2
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.heights == rhs.heights && lhs.gaps == rhs.gaps && lhs.inset == rhs.inset && lhs.tallest == rhs.tallest && lhs.color == rhs.color
+    }
+
+    static func barHeight(_ share: Double, tallest: CGFloat) -> CGFloat {
+        share <= 0 ? dot : max(dot + 1, dot + CGFloat(share) * (tallest - dot))
+    }
+
+    var body: some View {
+        let _ = BodyProbe.hit("LoudnessBars", model)
+        Canvas { [heights, gaps, inset, tallest, color] context, size in
+            let count = heights.count
+            guard count > 0 else { return }
+            let middle = size.height / 2
+            let width = ScrubberTrack.Style.barWidth
+            let cuts = gaps.map { size.width * $0 }
+            for (index, share) in heights.enumerated() {
+                let x = ScrubberTrack.knobCentre(ratio: (Double(index) + 0.5) / Double(count), width: size.width, inset: inset)
+                if cuts.contains(where: { abs($0 - x) < width }) { continue }
+                let height = Self.barHeight(share, tallest: tallest)
+                context.fill(
+                    Path(roundedRect: CGRect(x: x - width / 2, y: middle - height / 2, width: width, height: height), cornerRadius: width / 2),
+                    with: .color(color)
+                )
             }
         }
     }
