@@ -13,7 +13,7 @@ struct SegmentsScroll: View {
     private struct DerivedSource: Equatable {
         let entryID: LibraryEntry.ID?
         let segments: [TranscriptSegment]
-        let speakerFilter: String?
+        let shownSpeakers: Set<String>?
         let favoritesOnly: Bool
         let favorites: Set<Int>
         let chapters: [ContinuousChunks.ChapterStart]
@@ -22,7 +22,7 @@ struct SegmentsScroll: View {
     private struct DerivedKey: Equatable {
         let transcriptVersion: Int
         let entryID: LibraryEntry.ID?
-        let speakerFilter: String?
+        let shownSpeakers: Set<String>?
         let favoritesOnly: Bool
         let favorites: Set<Int>
         let chapters: [ContinuousChunks.ChapterStart]
@@ -57,11 +57,11 @@ struct SegmentsScroll: View {
     @State private var rowsWindow = WindowAnchor()
     @FocusState private var focusedRow: Int?
 
-    private var speakerFilterBinding: Binding<String?> {
+    private var speakerFilterBinding: Binding<SpeakerFilter?> {
         Binding(get: { host.speakerFilter }, set: { host.speakerFilter = $0 })
     }
 
-    private var speakerFilter: String? {
+    private var speakerFilter: SpeakerFilter? {
         host.speakerFilter
     }
 
@@ -84,7 +84,7 @@ struct SegmentsScroll: View {
                         let themeRevision = model.themeRevision
                         if speakers.count >= 2 {
                             SpeakerFilterRow(
-                                speakers: speakers, selection: speakerFilterBinding,
+                                speakers: speakers, unnamed: host.unnamedSpeakers, selection: speakerFilterBinding,
                                 color: host.speakerColor(for:), themeRevision: themeRevision
                             )
                             .padding(.horizontal, DS.Spacing.medium)
@@ -178,11 +178,8 @@ struct SegmentsScroll: View {
             .onChange(of: speakerFilter) { _, newValue in
                 if newValue != nil, host.find.isOpen { host.find.close() }
             }
-            .onChange(of: host.speakers) { _, speakers in
-                if let current = speakerFilter, !speakers.contains(current) {
-                    speakerFilterBinding.wrappedValue = nil
-                }
-            }
+            .onChange(of: host.speakers) { _, _ in dropGoneSpeakerFilter() }
+            .onChange(of: host.unnamedSpeakers) { _, _ in dropGoneSpeakerFilter() }
             // Synchronous so a short transcript commits in the same pass the key changed in, not a frame later.
             .onChange(of: derivedKey, initial: true) { _, key in recomputeDerived(for: key) }
             .onChange(of: qcKey, initial: true) { _, key in recomputeQC(for: key) }
@@ -278,7 +275,7 @@ struct SegmentsScroll: View {
         DerivedKey(
             transcriptVersion: host.version,
             entryID: host.entryID,
-            speakerFilter: speakerFilter,
+            shownSpeakers: speakerFilter?.shownSpeakers(unnamed: host.unnamedSpeakers),
             favoritesOnly: host.favoritesOnly,
             // With the filter off the set cannot change the result, and carrying it would re-derive
             // the whole transcript on every star click.
@@ -303,12 +300,12 @@ struct SegmentsScroll: View {
             derivedSource = nil
             return
         }
-        let speakerFilter = key.speakerFilter
+        let shownSpeakers = key.shownSpeakers
         let favorites = key.favorites
         let favoritesOnly = key.favoritesOnly
         let chapters = key.chapters.map { Chapter(id: $0.id, title: "", start: $0.start) }
         let source = DerivedSource(
-            entryID: key.entryID, segments: segments, speakerFilter: speakerFilter, favoritesOnly: favoritesOnly, favorites: favorites,
+            entryID: key.entryID, segments: segments, shownSpeakers: shownSpeakers, favoritesOnly: favoritesOnly, favorites: favorites,
             chapters: key.chapters
         )
         if let kept = host.keptRows?.take(Derived.self, for: source) {
@@ -318,7 +315,7 @@ struct SegmentsScroll: View {
         }
         guard segments.count > TranscriptDerive.synchronousCap else {
             derived = Self.derive(
-                segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
+                segments: segments, shownSpeakers: shownSpeakers, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
             )
             derivedSource = source
             return
@@ -326,7 +323,7 @@ struct SegmentsScroll: View {
         deriveTask = Task {
             let computed = await Task.detached(priority: .userInitiated) {
                 Self.derive(
-                    segments: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
+                    segments: segments, shownSpeakers: shownSpeakers, favorites: favorites, favoritesOnly: favoritesOnly, chapters: chapters
                 )
             }.value
             guard !Task.isCancelled else { return }
@@ -358,7 +355,7 @@ struct SegmentsScroll: View {
     }
 
     nonisolated static func derive(
-        segments: [TranscriptSegment], speakerFilter: String?, favorites: Set<Int>, favoritesOnly: Bool, chapters: [Chapter] = []
+        segments: [TranscriptSegment], shownSpeakers: Set<String>?, favorites: Set<Int>, favoritesOnly: Bool, chapters: [Chapter] = []
     ) -> Derived {
         var pauseByPrev: [Int: Double] = [:]
         for pause in SegmentPauses.detect(segments: segments, thresholdSeconds: 3.0) {
@@ -370,7 +367,7 @@ struct SegmentsScroll: View {
                 confidenceByID[segment.id] = SegmentConfidence.bucket(for: value)
             }
         }
-        let visible = visibleSegments(from: segments, speakerFilter: speakerFilter, favorites: favorites, favoritesOnly: favoritesOnly)
+        let visible = visibleSegments(from: segments, shownSpeakers: shownSpeakers, favorites: favorites, favoritesOnly: favoritesOnly)
         return Derived(
             pauseByPrev: pauseByPrev,
             confidenceByID: confidenceByID,
@@ -388,14 +385,22 @@ struct SegmentsScroll: View {
     }
 
     nonisolated static func visibleSegments(
-        from segments: [TranscriptSegment], speakerFilter: String?, favorites: Set<Int>, favoritesOnly: Bool
+        from segments: [TranscriptSegment], shownSpeakers: Set<String>?, favorites: Set<Int>, favoritesOnly: Bool
     ) -> [TranscriptSegment] {
         segments.filter { segment in
             guard !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-            if let speakerFilter, segment.speaker != speakerFilter { return false }
+            if let shownSpeakers {
+                guard let speaker = segment.speaker, shownSpeakers.contains(speaker) else { return false }
+            }
             guard !favoritesOnly || favorites.contains(segment.id) else { return false }
             return true
         }
+    }
+
+    private func dropGoneSpeakerFilter() {
+        guard let current = speakerFilter,
+              SpeakerFilter.kept(current, speakers: host.speakers, unnamed: host.unnamedSpeakers) == nil else { return }
+        speakerFilterBinding.wrappedValue = nil
     }
 
     private func opacity(for segment: TranscriptSegment) -> Double {
@@ -521,7 +526,7 @@ private struct PlaybackFollower: View {
     let host: TranscriptHost
     let proxy: ScrollViewProxy
     let playhead: ReadingFollowMetrics
-    let speakerFilter: Binding<String?>
+    let speakerFilter: Binding<SpeakerFilter?>
     let isShown: (TranscriptSegment.ID) -> Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

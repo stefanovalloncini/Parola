@@ -1265,7 +1265,7 @@ final class AppModel {
     var cardMetadataNote: CardMetadataNote?
     /// Why the last card run for an entry wrote nothing, kept until a run writes one.
     var cardFailures: [LibraryEntry.ID: String] = [:]
-    var entrySpeakerFilters: [String: String] = [:]
+    var entrySpeakerFilters: [String: SpeakerFilter] = [:]
     var favoritesOnly: Bool = false
 
     /// Nil while the on-device model can serve requests; otherwise the reason to show the user.

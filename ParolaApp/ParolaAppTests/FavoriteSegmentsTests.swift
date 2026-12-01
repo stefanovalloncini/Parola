@@ -125,12 +125,12 @@ struct FavoriteSegmentsTests {
         let segments = threeSegmentTranscript().segments
 
         let onlyFavorites = SegmentsScroll.visibleSegments(
-            from: segments, speakerFilter: nil, favorites: [1], favoritesOnly: true
+            from: segments, shownSpeakers: nil, favorites: [1], favoritesOnly: true
         )
         #expect(onlyFavorites.map(\.id) == [1])
 
         let unfiltered = SegmentsScroll.visibleSegments(
-            from: segments, speakerFilter: nil, favorites: [1], favoritesOnly: false
+            from: segments, shownSpeakers: nil, favorites: [1], favoritesOnly: false
         )
         #expect(unfiltered.map(\.id) == [0, 1, 2])
     }

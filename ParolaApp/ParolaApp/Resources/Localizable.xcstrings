@@ -12132,6 +12132,28 @@
         }
       }
     },
+    "Unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza nome"
+          }
+        }
+      }
+    },
+    "Show only speakers without a name": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra solo gli speaker senza nome"
+          }
+        }
+      }
+    },
     "Jump to Time…": {
       "extractionState": "manual",
       "localizations": {

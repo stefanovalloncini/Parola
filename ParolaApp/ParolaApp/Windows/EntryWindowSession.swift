@@ -15,7 +15,7 @@ final class EntryWindowSession {
     private(set) var isLoading = true
     private(set) var loadFailed = false
     var showsInfo = false
-    var speakerFilter: String?
+    var speakerFilter: SpeakerFilter?
     /// Counts the double clicks on text this window can't edit; the window flashes its hint on each.
     private(set) var editHintRequests = 0
     /// Moves with each load, so the shared transcript views know the text changed.

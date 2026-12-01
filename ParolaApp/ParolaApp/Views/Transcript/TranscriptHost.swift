@@ -94,6 +94,11 @@ enum TranscriptHost {
         }
     }
 
+    /// Speakers with no person and a label the detection made, the ones Jump to Next Unnamed Speaker visits.
+    var unnamedSpeakers: [String] {
+        speakers.filter { !hasPerson(forSpeaker: $0) && AppModel.isDetectedSpeakerLabel($0) }
+    }
+
     func hasPerson(forSpeaker label: String) -> Bool {
         switch self {
         case .main(let model): model.person(forSpeaker: label) != nil
@@ -109,7 +114,7 @@ enum TranscriptHost {
         }
     }
 
-    var speakerFilter: String? {
+    var speakerFilter: SpeakerFilter? {
         get {
             switch self {
             case .main(let model): model.selectedEntryID.flatMap { model.entrySpeakerFilters[$0] }
