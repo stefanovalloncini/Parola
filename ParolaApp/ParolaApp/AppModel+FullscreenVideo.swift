@@ -5,7 +5,7 @@ extension AppModel {
 
     /// Whether ⌃⌘F belongs to the video: not while the main window is itself full screen, where it is the way out.
     var fullscreenVideoOwnsKey: Bool {
-        canEnterFullscreenVideo && !(mainWindow?.styleMask.contains(.fullScreen) ?? false)
+        canEnterFullscreenVideo && !mainWindowIsFullScreen
     }
 
     func enterFullscreenVideo(_ presentation: FullscreenVideo.Presentation = .fullScreen) {

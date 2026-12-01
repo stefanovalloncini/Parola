@@ -2176,7 +2176,12 @@ final class AppModel {
     // MARK: - Transcript windows
 
     /// The window the library and a take's controls live in; nil once it closed.
-    @ObservationIgnored weak var mainWindow: NSWindow?
+    @ObservationIgnored weak var mainWindow: NSWindow? {
+        didSet { if mainWindow !== oldValue { watchMainWindowFullScreen() } }
+    }
+    /// Mirrors the main window's own full screen, which AppKit doesn't publish to Observation, so menus that hand ⌃⌘F over rebuild.
+    private(set) var mainWindowIsFullScreen = false
+    @ObservationIgnored private var mainWindowFullScreenObservers: [any NSObjectProtocol] = []
     /// Test seam: stands in for where the main window is, which a unit test can't show, minimize or close.
     @ObservationIgnored var mainWindowPresenceOverride: MainWindowPresence?
     @ObservationIgnored let entryWindows = EntryWindowRegistry()
@@ -2194,7 +2199,24 @@ final class AppModel {
         libraryEntriesByID = Dictionary(uniqueKeysWithValues: libraryEntries.map { ($0.id, $0) })
     }
 
-    private func updateSelectedEntryMirrors() {
+    private func watchMainWindowFullScreen() {
+        for observer in mainWindowFullScreenObservers { NotificationCenter.default.removeObserver(observer) }
+        mainWindowFullScreenObservers = []
+        let isFullScreen = mainWindow?.styleMask.contains(.fullScreen) ?? false
+        if mainWindowIsFullScreen != isFullScreen { mainWindowIsFullScreen = isFullScreen }
+        guard let mainWindow else { return }
+        mainWindowFullScreenObservers = [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: mainWindow, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let isFullScreen = self.mainWindow?.styleMask.contains(.fullScreen) ?? false
+                    if self.mainWindowIsFullScreen != isFullScreen { self.mainWindowIsFullScreen = isFullScreen }
+                }
+            }
+        }
+    }
+
+    func updateSelectedEntryMirrors() {
         let manifest = selectedEntryID.flatMap { libraryEntriesByID[$0] }?.manifest
         let favorites = Set(manifest?.favoriteSegments ?? [])
         if selectedEntryFavorites != favorites { selectedEntryFavorites = favorites }

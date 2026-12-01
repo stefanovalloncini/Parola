@@ -60,9 +60,10 @@ extension AppModel {
             segmentMarkWritesInFlight -= 1
             flagWritesInFlight -= 1
             guard flagWritesInFlight == 0 else { return }
-            // Read back what the disk holds: a failed write shows the list it kept, not the one it couldn't save.
+            // Read back what the disk holds; a failed write changes no entry, so the refresh alone wouldn't run the mirror.
             pendingFlags = nil
             await refreshLibraryAndWait()
+            updateSelectedEntryMirrors()
         }
     }
 
@@ -96,10 +97,12 @@ extension AppModel {
         if !smartChapters.contains(chapter) {
             replaceChapters(smartChapters + [chapter], actionName: String(localized: "Start Chapter"))
         }
-        if revealing, let transcript,
-           let opening = ChapterPlacement.openings(chapters: [chapter], segments: transcript.segments).keys.first {
-            pendingRevealSegmentID = opening
+        // Past the last spoken line a chapter has no heading to hold a name field; the inspector shows it instead.
+        guard let transcript, let opening = ChapterPlacement.openings(chapters: [chapter], segments: transcript.segments).keys.first else {
+            if revealing { revealInInspector(.chapters) }
+            return
         }
+        if revealing { pendingRevealSegmentID = opening }
         renamingChapterID = chapter.id
     }
 

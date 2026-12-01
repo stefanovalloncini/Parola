@@ -233,4 +233,90 @@ struct FlagsAndChaptersTests {
         #expect(marks.map(\.start) == [0, 5, 10, 10])
         if case .chapter(let chapter) = marks[2] { #expect(chapter.id == "b") } else { Issue.record("a chapter comes first at 10 s") }
     }
+
+    @Test("a flag the library can't write goes off the screen again, with a warning")
+    func failedFlagWriteRollsBack() async throws {
+        let (model, _) = try await openModel("flags-write-fails")
+        let id = try #require(model.selectedEntryID)
+        let bundle = model.library.libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        let manifest = bundle.appendingPathComponent("manifest.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: manifest.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: bundle.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundle.path)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: manifest.path)
+        }
+        model.addFlag(at: 1)
+        #expect(model.selectedEntryFlags.map(\.time) == [1])
+        await model.flagWrites?.value
+        #expect(model.nonFatalWarning != nil)
+        #expect(model.selectedEntryFlags.isEmpty)
+    }
+
+    @Test("M and Add Flag leave an entry alone while the Queue covers it")
+    func noFlagOnACoveredEntry() async throws {
+        let (model, _) = try await openModel("flags-covered")
+        model.player = AVPlayer()
+        #expect(model.mainTranscriptCommandsEnabled)
+        model.route = .queue
+        #expect(model.canAddFlags)
+        let used = PlaybackKeyMonitor.handle(keyCode: 46, modifiers: [], characters: "m", firstResponder: nil, inMainWindow: true, model: model)
+        #expect(!used)
+        #expect(model.selectedEntryFlags.isEmpty)
+
+        let menu = NSHostingMenu(rootView: PlaybackCommands(model: model))
+        menu.update()
+        let add = try #require(menu.items.first { $0.title == "Add Flag" })
+        #expect(!add.isEnabled)
+    }
+
+    @Test("holding M adds one flag: its repeats are swallowed")
+    func mRepeatIsSwallowed() {
+        let held = PlaybackKeyMonitor.action(
+            keyCode: 46, modifiers: [], textInputActive: false, hasPlayer: true, isRepeat: true, characters: "m", canFlag: true
+        )
+        #expect(held == .swallowRepeat)
+    }
+
+    @Test("a chapter started past the last line is added, and no name field waits for a heading that never shows")
+    func chapterPastTheLastLine() async throws {
+        let (model, _) = try await openModel("chapters-past-end")
+        model.startChapter(at: 30, title: "Outro")
+        #expect(model.smartChapters.map(\.title) == ["Outro"])
+        #expect(model.renamingChapterID == nil)
+        #expect(model.pendingRevealSegmentID == nil)
+    }
+
+    @Test("the inspector keeps the playhead's chapter highlighted when a flag lands above it")
+    func inspectorHighlightFollowsInsertions() async throws {
+        let (model, _) = try await openModel("chapters-highlight")
+        model.currentSegmentID = 2
+        let probe = FollowProbe(starts: [0, 1, 2])
+        let host = NSHostingView(rootView: FollowHost(probe: probe).environment(model))
+        host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
+        func settle() { host.layoutSubtreeIfNeeded() }
+        let first = await waitUntil(timeoutMs: 2000) { settle(); return probe.current == 2 }
+        #expect(first, "the chapter at 2 s holds the line at 2 s")
+
+        probe.starts = [0, 0.5, 1, 2]
+        let followed = await waitUntil(timeoutMs: 2000) { settle(); return probe.current == 3 }
+        #expect(followed, "a flag at 0.5 s moves the chapter at 2 s to row 3; got \(String(describing: probe.current))")
+    }
+}
+
+@MainActor
+@Observable
+private final class FollowProbe {
+    var starts: [Double]
+    var current: Int?
+
+    init(starts: [Double]) { self.starts = starts }
+}
+
+private struct FollowHost: View {
+    let probe: FollowProbe
+
+    var body: some View {
+        ChapterFollower(starts: probe.starts, current: Binding(get: { probe.current }, set: { probe.current = $0 }))
+    }
 }

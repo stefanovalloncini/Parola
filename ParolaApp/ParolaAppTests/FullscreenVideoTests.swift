@@ -108,6 +108,7 @@ struct FullscreenVideoTests {
         #expect(key(53) == .exit)
         #expect(key(3, [.command, .control], "f") == .exit)
         #expect(key(46, [], "m") == .addFlag)
+        #expect(key(46, [], "m", repeats: true) == .swallowRepeat)
         #expect(key(46, [], "m", flag: false) == nil)
         #expect(key(46, [.command], "m") == nil)
         #expect(key(8, [], "c") == .toggleCaptions)
@@ -236,6 +237,43 @@ struct FullscreenVideoTests {
         #expect(!off.isEnabled)
         #expect(off.keyEquivalent.isEmpty)
     }
+
+    @Test("a View menu kept across the main window's own full screen gives ⌃⌘F up on the way in and takes it back on the way out")
+    func liveViewMenuFollowsMainWindowFullScreen() async throws {
+        let model = videoModel("fullscreen-menu-live")
+        model.route = .transcript
+        let main = FlippableFullScreenWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        model.mainWindow = main
+        let menu = NSHostingMenu(rootView: ViewCommands(model: model))
+        func key() -> String? {
+            menu.update()
+            return menu.items.first { $0.title == "Enter Full Screen Video" }?.keyEquivalent
+        }
+        #expect(key() == "f")
+
+        main.inFullScreen = true
+        NotificationCenter.default.post(name: NSWindow.didEnterFullScreenNotification, object: main)
+        let gaveUp = await waitUntil(timeoutMs: 2000) { key()?.isEmpty == true }
+        #expect(gaveUp, "the same menu leaves ⌃⌘F to the main window's Exit Full Screen")
+
+        main.inFullScreen = false
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: main)
+        let tookBack = await waitUntil(timeoutMs: 2000) { key() == "f" }
+        #expect(tookBack)
+        model.mainWindow = nil
+    }
+
+    @Test("Undo in the full-screen window takes back a flag added there: both windows share the main window's undo stack")
+    func fullScreenSharesTheUndoStack() throws {
+        let model = videoModel("fullscreen-undo")
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        model.enterFullscreenVideo()
+        defer { model.exitFullscreenVideo() }
+        let window = try #require(model.fullscreenVideo.window)
+        #expect(window.undoManager === undo)
+    }
 }
 
 // @unchecked: the count sits behind its own lock.
@@ -251,6 +289,15 @@ private final class ChangeCount: @unchecked Sendable {
 private final class FullScreenWindow: NSWindow {
     override var styleMask: NSWindow.StyleMask {
         get { super.styleMask.union(.fullScreen) }
+        set { super.styleMask = newValue }
+    }
+}
+
+private final class FlippableFullScreenWindow: NSWindow {
+    var inFullScreen = false
+
+    override var styleMask: NSWindow.StyleMask {
+        get { inFullScreen ? super.styleMask.union(.fullScreen) : super.styleMask }
         set { super.styleMask = newValue }
     }
 }

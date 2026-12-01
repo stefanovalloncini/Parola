@@ -244,7 +244,7 @@ struct ChapterActions: View {
 }
 
 /// Finds the chapter that holds the playhead. It sits in its own view, so the list redraws when the chapter changes, not on every sentence.
-private struct ChapterFollower: View {
+struct ChapterFollower: View {
     let starts: [Double]
     @Binding var current: Int?
     @Environment(AppModel.self) private var model
@@ -252,11 +252,16 @@ private struct ChapterFollower: View {
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .onChange(of: model.currentSegmentID, initial: true) { _, id in
-                let next = Self.index(in: starts, at: id.flatMap { id in model.transcript?.segments.first { $0.id == id }?.start })
-                if next != current { current = next }
-            }
+            .onChange(of: model.currentSegmentID, initial: true) { follow() }
+            // A mark added or removed above the playhead shifts the indices under an unchanged line.
+            .onChange(of: starts) { follow() }
             .accessibilityHidden(true)
+    }
+
+    private func follow() {
+        let id = model.currentSegmentID
+        let next = Self.index(in: starts, at: id.flatMap { id in model.transcript?.segments.first { $0.id == id }?.start })
+        if next != current { current = next }
     }
 
     /// The last chapter that starts at or before `time`; nil before the first one.

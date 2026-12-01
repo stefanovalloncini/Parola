@@ -51,7 +51,10 @@ final class PlaybackKeyMonitor {
         }
         guard hasPlayer else { return nil }
         if !stageShowsTake, let speed = speedAction(characters: characters, modifiers: relevant) { return speed }
-        if !stageShowsTake, isFlagKey(characters: characters, modifiers: relevant) { return canFlag ? .addFlag : nil }
+        if !stageShowsTake, isFlagKey(characters: characters, modifiers: relevant) {
+            guard canFlag else { return nil }
+            return isRepeat ? .swallowRepeat : .addFlag
+        }
         switch (keyCode, relevant) {
         case (49, []): return .togglePlayPause
         case (123, [.command]): return .skipBack
@@ -97,7 +100,7 @@ final class PlaybackKeyMonitor {
             focusedControlTakesSpace: takesSpace(firstResponder),
             readingOwnsKeys: model.readAloud.readingOwnsKeys,
             characters: characters,
-            canFlag: inMainWindow && model.keyViewerSession == nil && model.canAddFlags
+            canFlag: inMainWindow && model.keyViewerSession == nil && model.canAddFlags && model.mainTranscriptCommandsEnabled
         ) else { return false }
         switch action {
         case .togglePlayPause: model.keyWindowPlayback.togglePlayPause()

@@ -58,7 +58,8 @@ final class FullscreenVideo {
         window.contentView = NSHostingView(rootView: FullscreenVideoView(video: self).environment(model))
         let events = WindowEvents(
             exitedFullScreen: { [weak window] in window?.close() },
-            closing: { [weak self] in self?.finish() }
+            closing: { [weak self] in self?.finish() },
+            undoManager: { [weak model] in model?.undoManager }
         )
         window.delegate = events
         delegate = events
@@ -107,10 +108,21 @@ final class FullscreenVideo {
     private final class WindowEvents: NSObject, NSWindowDelegate {
         let exitedFullScreen: @MainActor () -> Void
         let closing: @MainActor () -> Void
+        let undoManager: @MainActor () -> UndoManager?
 
-        init(exitedFullScreen: @escaping @MainActor () -> Void, closing: @escaping @MainActor () -> Void) {
+        init(
+            exitedFullScreen: @escaping @MainActor () -> Void,
+            closing: @escaping @MainActor () -> Void,
+            undoManager: @escaping @MainActor () -> UndoManager?
+        ) {
             self.exitedFullScreen = exitedFullScreen
             self.closing = closing
+            self.undoManager = undoManager
+        }
+
+        // A flag added here goes on the main window's stack, so Edit ▸ Undo in full screen takes it back.
+        func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+            MainActor.assumeIsolated { undoManager() }
         }
 
         // Any way out of the Space ends the video's window: Esc, the exit button, the green button or the menu bar's own item.

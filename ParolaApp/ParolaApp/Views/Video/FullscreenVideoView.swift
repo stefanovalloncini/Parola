@@ -199,7 +199,7 @@ enum FullscreenVideoKeys {
         }
         guard relevant.subtracting(.shift).isEmpty else { return nil }
         switch characters?.lowercased() {
-        case "m" where relevant.isEmpty: return canFlag ? .addFlag : nil
+        case "m" where relevant.isEmpty: return canFlag ? (isRepeat ? .swallowRepeat : .addFlag) : nil
         case "c" where relevant.isEmpty: return .toggleCaptions
         case ">": return .faster
         case "<": return .slower
