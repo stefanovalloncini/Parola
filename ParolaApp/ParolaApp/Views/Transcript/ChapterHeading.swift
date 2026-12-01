@@ -82,7 +82,8 @@ struct ChapterHeading: View {
         .padding(.bottom, DS.Spacing.tight)
         .contextMenu { MenuActionGroups(groups: [menu.items]).menuIcons() }
         .accessibilityElement(children: isRenaming ? .contain : .ignore)
-        .accessibilityLabel(Text("Chapter: \(chapter.title), \(Timecode.format(chapter.start))"))
+        .accessibilityLabel(model.transcriptTimestamps.text(chapter.start).map { Text("Chapter: \(chapter.title), \($0)") }
+            ?? Text("Chapter: \(chapter.title)"))
         .accessibilityAddTraits(.isHeader)
         .menuAccessibility([menu.items])
         .axLeaf("Chapter.Heading")

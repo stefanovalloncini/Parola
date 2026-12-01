@@ -15,6 +15,14 @@ struct TranscriptTimestampsTests {
         #expect(TranscriptTimestamps(shown: false, milliseconds: true).text(65.432) == nil)
     }
 
+    @Test("a one-voice paragraph has no header while times are hidden; a named turn keeps its name")
+    func headerWithHiddenTimes() {
+        let hidden = TranscriptTimestamps(shown: false, milliseconds: false)
+        #expect(!TurnHeader.isShown(ContinuousChunks.Heading(label: nil, start: 3), timestamps: hidden))
+        #expect(TurnHeader.isShown(ContinuousChunks.Heading(label: "Ada", start: 3), timestamps: hidden))
+        #expect(TurnHeader.isShown(ContinuousChunks.Heading(label: nil, start: 3), timestamps: TranscriptTimestamps()))
+    }
+
     @Test("timestamps show without milliseconds by default, and both choices persist and reload")
     func persistsAndReloads() {
         let defaults = temporaryDefaults()

@@ -18,6 +18,11 @@ struct TurnHeader: View {
 
     private var timeText: String? { model.transcriptTimestamps.text(heading.start) }
 
+    /// A one-voice paragraph's header holds only its time, so with times hidden there is no header at all.
+    static func isShown(_ heading: ContinuousChunks.Heading, timestamps: TranscriptTimestamps) -> Bool {
+        heading.label != nil || timestamps.shown
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
             if let label = heading.label { name(label) }

@@ -245,7 +245,7 @@ struct ContinuousChunks: View {
             ForEach(chapters(of: chunk)) { chapter in
                 ChapterHeading(host: host, chapter: chapter)
             }
-            if let heading = chunk.heading {
+            if let heading = chunk.heading, TurnHeader.isShown(heading, timestamps: model.transcriptTimestamps) {
                 TurnHeader(
                     host: host,
                     heading: heading,

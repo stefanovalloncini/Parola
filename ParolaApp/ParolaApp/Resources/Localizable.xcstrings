@@ -33242,6 +33242,17 @@
           }
         }
       }
+    },
+    "Chapter: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capitolo: %@"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
