@@ -49,6 +49,8 @@ final class TranscriptPlayback {
     }
     @ObservationIgnored var currentSegmentIndex: Int?
     @ObservationIgnored private(set) var installedURL: URL?
+    /// Counts installs, so a view can tell new audio under the same URL from the same player.
+    @ObservationIgnored private(set) var installs = 0
     @ObservationIgnored var timeObserver: Any?
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
@@ -86,6 +88,7 @@ final class TranscriptPlayback {
     func install(url: URL) {
         tearDown()
         installedURL = url
+        installs += 1
         let player = AVPlayer(url: url)
         player.currentItem?.audioTimePitchAlgorithm = .spectral
         player.defaultRate = Float(rate)

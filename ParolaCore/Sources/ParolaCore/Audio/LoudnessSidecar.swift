@@ -64,26 +64,57 @@ public enum LoudnessSidecar {
         try encode(peaks, source: source).write(to: bundle.appendingPathComponent(fileName), options: .atomic)
     }
 
-    /// The saved peaks when they still match the media, else measured now and saved; nil when the media can't be read.
-    @concurrent
-    public static func loadOrMeasure(bundle: URL, media: URL) async -> LoudnessPeaks? {
-        if let saved = read(bundle: bundle, media: media) { return saved }
-        guard let source = Source(media: media) else { return nil }
-        var peaks = try? await LoudnessPeaks.measure(media)
-        #if os(macOS)
-        if peaks == nil, !Task.isCancelled,
-           let copy = PlaybackCopy.destination(for: media, temporaryFolder: FileManager.default.temporaryDirectory),
-           FileManager.default.fileExists(atPath: copy.path) {
-            peaks = try? await LoudnessPeaks.measure(copy)
+    /// Peaks with the size and modification time of the media they describe.
+    public struct Measured: Sendable, Equatable {
+        public let peaks: LoudnessPeaks
+        public let source: Source
+
+        public init(peaks: LoudnessPeaks, source: Source) {
+            self.peaks = peaks
+            self.source = source
         }
-        #endif
+    }
+
+    /// The saved peaks when they still match the media, else measured now and saved. nil when the media can't be
+    /// read in time, or changed while it was measured: nothing is saved then.
+    @concurrent
+    public static func loadOrMeasure(
+        bundle: URL,
+        media: URL,
+        measure: @escaping @Sendable (URL) async throws -> LoudnessPeaks = { try await LoudnessPeaks.measure($0) }
+    ) async -> Measured? {
+        let found = await BoundedFileRead.run(deadline: FileReadDeadline.header) { () -> (source: Source?, saved: LoudnessPeaks?, copy: URL?) in
+            let source = Source(media: media)
+            let saved = source.flatMap { source in
+                (try? Data(contentsOf: bundle.appendingPathComponent(fileName))).flatMap { decode($0, source: source) }
+            }
+            return (source, saved, playbackCopy(of: media))
+        }
+        guard case .done(let found) = found, let source = found.source else { return nil }
+        if let saved = found.saved { return Measured(peaks: saved, source: source) }
+        var peaks = try? await measure(media)
+        if peaks == nil, !Task.isCancelled, let copy = found.copy {
+            peaks = try? await measure(copy)
+        }
         guard let peaks, !Task.isCancelled else { return nil }
+        let after = await BoundedFileRead.run(deadline: FileReadDeadline.header) { Source(media: media) }
+        guard case .done(let now) = after, now == source else { return nil }
         do {
             try write(peaks, bundle: bundle, source: source)
         } catch {
             ParolaLog.notice(.library, "loudness was not saved", [.error: .error(error)])
         }
-        return peaks
+        return Measured(peaks: peaks, source: source)
+    }
+
+    private static func playbackCopy(of media: URL) -> URL? {
+        #if os(macOS)
+        guard let copy = PlaybackCopy.destination(for: media, temporaryFolder: FileManager.default.temporaryDirectory),
+              FileManager.default.fileExists(atPath: copy.path) else { return nil }
+        return copy
+        #else
+        return nil
+        #endif
     }
 
     private static func append<T: FixedWidthInteger>(_ value: T, to data: inout Data) {

@@ -19,8 +19,8 @@ private actor MeasureCalls {
 struct LoudnessBarsTests {
     nonisolated private static let peaks = LoudnessPeaks(levels: (0..<600).map { $0 % 50 < 20 ? 0 : 200 })
 
-    private static func slowMeasure(_ calls: MeasureCalls, wait: Duration = .milliseconds(300)) -> EntryLoudness.Measure {
-        { _, _ in
+    private static func slowMeasure(_ calls: MeasureCalls, wait: Duration = .milliseconds(300), fails: Bool = false) -> EntryLoudness.Measure {
+        { _, media in
             await calls.started()
             do {
                 try await Task.sleep(for: wait)
@@ -28,7 +28,8 @@ struct LoudnessBarsTests {
                 await calls.wasCancelled()
                 return nil
             }
-            return peaks
+            guard !fails, let source = LoudnessSidecar.Source(media: media) else { return nil }
+            return LoudnessSidecar.Measured(peaks: peaks, source: source)
         }
     }
 
@@ -54,7 +55,8 @@ struct LoudnessBarsTests {
         #expect(results == [Self.peaks, Self.peaks])
         let count = await calls.count
         #expect(count == 1)
-        #expect(loudness.cached(for: media) == Self.peaks)
+        let kept = await loudness.cached(for: media)
+        #expect(kept == Self.peaks)
         _ = await loudness.peaks(for: media)
         let after = await calls.count
         #expect(after == 1, "a kept result is not measured again")
@@ -90,7 +92,25 @@ struct LoudnessBarsTests {
         await waitUntil { await calls.cancelled == 1 }
         let results = await [one.value, two.value]
         #expect(results == [nil, nil])
-        #expect(loudness.cached(for: media) == nil)
+        let kept = await loudness.cached(for: media)
+        #expect(kept == nil)
+    }
+
+    @Test("media that could not be measured is asked once, not on every open, until the file changes")
+    func failureAskedOnce() async throws {
+        let (folder, media) = try Self.entryMedia("fails")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let calls = MeasureCalls()
+        let loudness = EntryLoudness(measure: Self.slowMeasure(calls, wait: .milliseconds(10), fails: true))
+        let first = await loudness.peaks(for: media)
+        let second = await loudness.peaks(for: media)
+        #expect(first == nil && second == nil)
+        let count = await calls.count
+        #expect(count == 1)
+        try TestAudio.write(channels: [TestAudio.sine(seconds: 2, hz: 220, amplitude: 0.4, sampleRate: 16_000)], sampleRate: 16_000, to: media)
+        _ = await loudness.peaks(for: media)
+        let afterChange = await calls.count
+        #expect(afterChange == 2, "a changed file gets a new try")
     }
 
     @Test("the entry's bars arrive once and a playhead move redraws neither layer")

@@ -97,7 +97,7 @@ struct MediaBar: View {
     @State private var scrubbingTo: Double?
     @State private var columnWidth: CGFloat = .infinity
     @State private var preview = FramePreviewer()
-    @State private var loudness: (media: URL, peaks: LoudnessPeaks)?
+    @State private var loudness: (source: LoudnessSource, peaks: LoudnessPeaks)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mediaBarShowsRemaining", store: DefaultsStore.current) private var showsRemaining = false
 
@@ -143,7 +143,7 @@ struct MediaBar: View {
         .coordinateSpace(.named(Self.bandSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
         .task(id: previewSource) { preview.attach(url: previewSource) }
-        .task(id: LoudnessSource(media: loudnessMedia, player: playback.player.map(ObjectIdentifier.init))) { await loadLoudness() }
+        .task(id: loudnessSource) { await loadLoudness() }
         .onReadingColumn(hasTranslation: hasTranslation)
         .frame(height: Self.height)
         .background(DS.Palette.band)
@@ -152,24 +152,32 @@ struct MediaBar: View {
     }
 
     private struct LoudnessSource: Equatable {
-        let media: URL?
-        let player: ObjectIdentifier?
+        let media: URL
+        let install: Int
     }
 
+    private var loudnessSource: LoudnessSource? {
+        loudnessMedia.map { LoudnessSource(media: $0, install: playback.installs) }
+    }
+
+    /// New audio under the same URL shows the hairline until its own peaks arrive; another entry may show its kept ones at once.
     private var shownLoudness: LoudnessPeaks? {
-        guard let media = loudnessMedia else { return nil }
-        if let loudness, loudness.media == media { return loudness.peaks }
-        return model.loudness.shown(for: media)
+        guard let source = loudnessSource else { return nil }
+        if let loudness, loudness.source.media == source.media {
+            return loudness.source == source ? loudness.peaks : nil
+        }
+        return model.loudness.shown(for: source.media)
     }
 
     private func loadLoudness() async {
-        guard let media = loudnessMedia else { return }
-        if let kept = model.loudness.cached(for: media) {
-            loudness = (media, kept)
+        guard let source = loudnessSource else { return }
+        if let kept = await model.loudness.cached(for: source.media) {
+            guard !Task.isCancelled else { return }
+            loudness = (source, kept)
             return
         }
-        guard let peaks = await model.loudness.peaks(for: media), !Task.isCancelled else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { loudness = (media, peaks) }
+        guard let peaks = await model.loudness.peaks(for: source.media), !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { loudness = (source, peaks) }
     }
 
     private var transport: some View {

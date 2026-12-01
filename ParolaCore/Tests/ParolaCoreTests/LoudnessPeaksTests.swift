@@ -147,20 +147,67 @@ struct LoudnessPeaksTests {
         let sidecar = bundle.appendingPathComponent(LoudnessSidecar.fileName)
 
         #expect(LoudnessSidecar.read(bundle: bundle, media: media) == nil)
-        let first = try #require(await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media))
+        let first = try #require(await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media)).peaks
         #expect(FileManager.default.fileExists(atPath: sidecar.path))
         #expect(LoudnessSidecar.read(bundle: bundle, media: media) == first)
 
         try Data([1, 2, 3]).write(to: sidecar)
         #expect(LoudnessSidecar.read(bundle: bundle, media: media) == nil)
-        let again = await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media)
+        let again = await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media)?.peaks
         #expect(again == first)
 
         try TestAudio.write(channels: [silence(2)], sampleRate: Self.rate, to: media)
         #expect(LoudnessSidecar.read(bundle: bundle, media: media) == nil, "the audio under it changed")
-        let changed = try #require(await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media))
+        let changed = try #require(await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media)).peaks
         #expect(changed.levels.allSatisfy { $0 == 0 })
         #expect(abs(changed.levels.count - 20) <= 1)
+    }
+
+    @Test("a read that never returns is abandoned at the deadline, told to stop, and the caller gets a timeout")
+    func abandonsAStuckRead() async throws {
+        let release = DispatchSemaphore(value: 0)
+        let seen = LoudnessPeaks.StopFlag()
+        let start = ContinuousClock.now
+        var timedOut = false
+        do {
+            _ = try await LoudnessPeaks.bounded(deadline: .milliseconds(200)) { stop in
+                release.wait()
+                if stop.isStopped { seen.stop() }
+                return 1
+            }
+        } catch LoudnessPeaks.MeasureError.timedOut {
+            timedOut = true
+        }
+        let waited = ContinuousClock.now - start
+        release.signal()
+        #expect(waited < .seconds(5))
+        #expect(timedOut)
+        let stopped = await waitForStop(seen)
+        #expect(stopped, "the abandoned read sees the stop at its next buffer")
+    }
+
+    private func waitForStop(_ flag: LoudnessPeaks.StopFlag) async -> Bool {
+        for _ in 0..<200 where !flag.isStopped { try? await Task.sleep(for: .milliseconds(10)) }
+        return flag.isStopped
+    }
+
+    @Test("a result for audio that changed while it was measured is dropped and not saved")
+    func dropsAResultForReplacedAudio() async throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bundle = dir.appendingPathComponent("entry.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let media = try TestAudio.write(channels: [tone(1, amplitude: 0.5)], sampleRate: Self.rate, to: bundle.appendingPathComponent("audio.wav"))
+        let replacement = [silence(1) + tone(1, amplitude: 0.5)]
+        let result = await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media) { url in
+            let peaks = try await LoudnessPeaks.measure(url)
+            try TestAudio.write(channels: replacement, sampleRate: Self.rate, to: url)
+            return peaks
+        }
+        #expect(result == nil)
+        #expect(!FileManager.default.fileExists(atPath: bundle.appendingPathComponent(LoudnessSidecar.fileName).path))
+        let fresh = try #require(await LoudnessSidecar.loadOrMeasure(bundle: bundle, media: media))
+        #expect(fresh.peaks.levels.prefix(9).allSatisfy { $0 == 0 })
     }
 
     @Test("a bundle with the sidecar reads, plays its own audio and copies into another library like any other")

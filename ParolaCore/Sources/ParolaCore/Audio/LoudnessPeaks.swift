@@ -1,6 +1,7 @@
 import Accelerate
 import AVFoundation
 import Foundation
+import os
 
 /// A recording's loudness for drawing: one byte per 100 ms, the RMS level of that slice in half-decibel steps
 /// (0 is −120 dBFS or quieter, 240 is full scale). An hour takes 36,000 bytes.
@@ -25,15 +26,69 @@ public struct LoudnessPeaks: Sendable, Equatable {
     public enum MeasureError: Error {
         case noSound
         case unreadable
+        case timedOut
     }
 
     /// Reads every audio track of an audio file or a video container, mixed down to one channel, and measures it.
-    /// Throws when the file has no sound or cannot be decoded, and `CancellationError` when the task is cancelled.
+    /// The decode runs on its own thread under a deadline that scales with the file, so a read that never returns
+    /// is abandoned rather than waited for. Throws when the file has no sound, cannot be decoded or times out,
+    /// and `CancellationError` when the task is cancelled.
     @concurrent
     public static func measure(_ url: URL) async throws -> LoudnessPeaks {
         let asset = AVURLAsset(url: url)
-        let tracks = try await asset.loadTracks(withMediaType: .audio)
-        guard !tracks.isEmpty else { throw MeasureError.noSound }
+        let loaded = await AsyncTimeout.run(FileReadDeadline.header) { () async -> Result<AudioTracks, any Error> in
+            do {
+                return .success(AudioTracks(tracks: try await asset.loadTracks(withMediaType: .audio), seconds: try await asset.load(.duration).seconds))
+            } catch {
+                return .failure(error)
+            }
+        }
+        try Task.checkCancellation()
+        guard let loaded else { throw MeasureError.timedOut }
+        let audio = try loaded.get()
+        guard !audio.tracks.isEmpty else { throw MeasureError.noSound }
+        return try await bounded(deadline: FileReadDeadline.forDecoding(url, durationSeconds: audio.seconds)) { stop in
+            try read(asset, tracks: audio.tracks, stop: stop)
+        }
+    }
+
+    // An AVAssetTrack is immutable once loaded, and only the one read that loaded it touches it.
+    private struct AudioTracks: @unchecked Sendable {
+        let tracks: [AVAssetTrack]
+        let seconds: Double
+    }
+
+    /// Set from another thread to end a read between two buffers.
+    final class StopFlag: Sendable {
+        private let state = OSAllocatedUnfairLock(initialState: false)
+
+        var isStopped: Bool { state.withLock { $0 } }
+
+        func stop() { state.withLock { $0 = true } }
+    }
+
+    /// Runs a blocking read off the Swift pool and stops waiting at the deadline; a cancel or a timeout also asks
+    /// the read to stop at its next buffer.
+    static func bounded<Value: Sendable>(
+        deadline: Duration,
+        clock: any Clock<Duration> = SuspendingClock(),
+        _ work: @escaping @Sendable (StopFlag) throws -> Value
+    ) async throws -> Value {
+        let stop = StopFlag()
+        let outcome = await withTaskCancellationHandler {
+            await BoundedFileRead.run(deadline: deadline, clock: clock) { Result { try work(stop) } }
+        } onCancel: {
+            stop.stop()
+        }
+        try Task.checkCancellation()
+        guard case .done(let result) = outcome else {
+            stop.stop()
+            throw MeasureError.timedOut
+        }
+        return try result.get()
+    }
+
+    private static func read(_ asset: AVURLAsset, tracks: [AVAssetTrack], stop: StopFlag) throws -> LoudnessPeaks {
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
@@ -49,24 +104,21 @@ public struct LoudnessPeaks: Sendable, Equatable {
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? MeasureError.unreadable }
         var meter = SliceMeter(framesPerSlice: Int(measuringRate * secondsPerLevel))
+        var samples: [Float] = []
         while let buffer = output.copyNextSampleBuffer() {
-            if Task.isCancelled {
+            if stop.isStopped {
                 reader.cancelReading()
                 throw CancellationError()
             }
             guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
-            var offset = 0
-            let total = CMBlockBufferGetDataLength(block)
-            while offset < total {
-                var length = 0
-                var pointer: UnsafeMutablePointer<CChar>?
-                guard CMBlockBufferGetDataPointer(block, atOffset: offset, lengthAtOffsetOut: &length, totalLengthOut: nil, dataPointerOut: &pointer) == kCMBlockBufferNoErr,
-                      let pointer, length > 0 else { break }
-                pointer.withMemoryRebound(to: Float.self, capacity: length / 4) {
-                    meter.add(UnsafeBufferPointer(start: $0, count: length / 4))
-                }
-                offset += length
+            let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
+            guard count > 0 else { continue }
+            if samples.count < count { samples = [Float](repeating: 0, count: count) }
+            let copied = samples.withUnsafeMutableBytes { bytes in
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size, destination: bytes.baseAddress!)
             }
+            guard copied == kCMBlockBufferNoErr else { throw MeasureError.unreadable }
+            samples.withUnsafeBufferPointer { meter.add(UnsafeBufferPointer(rebasing: $0[0..<count])) }
         }
         guard reader.status == .completed else { throw reader.error ?? MeasureError.unreadable }
         return LoudnessPeaks(levels: meter.finish())
