@@ -1008,6 +1008,63 @@ struct ReadAloudSessionTests {
         await h.session.stop()
     }
 
+    @Test("a second voice picked while the first one's engine loads takes over, and the reading goes on in it")
+    func secondSwitchWhileEnginesChange() async throws {
+        let clock = TestClock()
+        let h = harness(Array(repeating: sentence(4), count: 3), clock: clock)
+        let (firstInner, _) = mockRenderer(clock: clock)
+        let first = HoldGateRenderer(firstInner)
+        let (second, secondLog) = mockRenderer(clock: clock)
+        await h.session.play()
+        await h.session.settle()
+        await h.session.switchRenderer(first, voice: voice, fromUnit: 1)
+        try #require(h.sink.completeNextUnit() != nil)
+        try #require(await first.holdAsked.wait("the switch to ask for the new engine"))
+
+        await h.session.switchRenderer(second, voice: voice, fromUnit: 1)
+        first.letHoldThrough()
+        try #require(await secondLog.wait(for: .ended(unitID: 2)))
+        let rendered = await second.rendered.map(\.unitID)
+        #expect(rendered == [1, 2])
+        #expect(await firstInner.rendered.isEmpty)
+        let firstIsHeld = await firstInner.isHeld
+        let secondIsHeld = await second.isHeld
+        #expect(!firstIsHeld)
+        #expect(secondIsHeld)
+        await expectStarts(h, [0, 1])
+        await h.session.stop()
+    }
+
+    @Test("two voices picked while paused leave only the second one's engine held, whichever loads last")
+    func twoSwitchesWhilePaused() async throws {
+        let clock = TestClock()
+        let h = harness(["One.", "Two."], clock: clock)
+        let (firstInner, _) = mockRenderer(clock: clock)
+        let first = HoldGateRenderer(firstInner)
+        let (secondInner, _) = mockRenderer(clock: clock)
+        let second = HoldGateRenderer(secondInner)
+        await h.session.play()
+        await h.session.settle()
+        await h.session.pause(fade: true)
+
+        async let firstSwitch: Void = h.session.switchRenderer(first, voice: voice, fromUnit: 0)
+        try #require(await first.holdAsked.wait("the first switch to ask for its engine"))
+        async let secondSwitch: Void = h.session.switchRenderer(second, voice: voice, fromUnit: 0)
+        try #require(await second.holdAsked.wait("the second switch to ask for its engine"))
+        second.letHoldThrough()
+        await secondSwitch
+        first.letHoldThrough()
+        await firstSwitch
+
+        let firstIsHeld = await firstInner.isHeld
+        let secondIsHeld = await secondInner.isHeld
+        #expect(!firstIsHeld)
+        #expect(secondIsHeld)
+        await h.session.stop()
+        let heldAfterStop = await secondInner.isHeld
+        #expect(!heldAfterStop)
+    }
+
     // MARK: - Blocking and failure
 
     @Test("while blocked no unit starts scheduling, and unblocking catches up")

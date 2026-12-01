@@ -400,10 +400,14 @@ public actor ReadAloudSession {
         let stale = abandonActiveJob(unlessNeededFrom: target, force: switching != nil)
         if let switching {
             adopt(switching)
-            // `current` is still the unit that ended, so a job handed out while the hold moves would render that one for the new renderer.
+            // `current` is still the ended unit until the hold has moved, so no job is handed out meanwhile.
             holdsMoving += 1
             await reconcileHold()
             holdsMoving -= 1
+            // Nothing plays while the hold moves, so a switch queued meanwhile has no unit end to bring it in.
+            if epoch == repositionEpoch, let queued = pendingSwitch {
+                await reposition(to: queued.fromUnit, resubscribing: resubscribing)
+            }
             if epoch != repositionEpoch {
                 if let stale { await finishAbandoning(stale) }
                 kickRenderer()
@@ -503,6 +507,11 @@ public actor ReadAloudSession {
     private func holdEngine() async throws {
         guard let holder = renderer as? any EngineHolding else { return }
         try await holder.holdEngine()
+        // A switch may have changed the renderer while this engine loaded; its own hold is the one to keep.
+        guard holder as AnyObject === renderer as AnyObject else {
+            await holder.releaseEngine()
+            return
+        }
         heldRenderer = holder
     }
 
