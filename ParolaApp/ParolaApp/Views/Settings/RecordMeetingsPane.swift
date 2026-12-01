@@ -118,7 +118,10 @@ struct RecordMeetingsPane: View {
             }
             ResetPaneButton(scope: .recordMeetings)
         }
-        .onAppear { model.capturePermissions.refresh() }
+        .onAppear {
+            model.capturePermissions.refresh()
+            model.noteLostCalendarAccess()
+        }
         .task { defaultInputIsBluetooth = await AppModel.askCoreAudio { AudioDevices.defaultInputIsBluetooth() } }
     }
 }

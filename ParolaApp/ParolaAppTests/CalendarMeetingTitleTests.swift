@@ -198,6 +198,26 @@ struct CalendarMeetingTitleTests {
         #expect(restricted.requests == 0, "a refusal already given is not asked again")
     }
 
+    @Test("a switch left on after access was taken back says so when the pane shows, without asking")
+    func lostAccessIsNoted() {
+        let revoked = FakeCalendar(access: .refused)
+        let model = makeRecordingModel("calendar-title-revoked")
+        model.meetingCalendar = revoked
+        model.noteLostCalendarAccess()
+        #expect(model.calendarAccessNote == nil, "a switch that is off says nothing")
+
+        model.meetingTitlesFromCalendar = true
+        model.noteLostCalendarAccess()
+        #expect(model.calendarAccessNote == AppModel.calendarAccessOffMessage())
+        #expect(model.meetingTitlesFromCalendar)
+        #expect(revoked.requests == 0)
+
+        model.calendarAccessNote = nil
+        model.meetingCalendar = FakeCalendar(access: .notDetermined)
+        model.noteLostCalendarAccess()
+        #expect(model.calendarAccessNote == nil)
+    }
+
     @Test("a test launch never reaches the real calendar")
     func testLaunchHasNoCalendar() {
         let model = makeRecordingModel("calendar-title-none")
