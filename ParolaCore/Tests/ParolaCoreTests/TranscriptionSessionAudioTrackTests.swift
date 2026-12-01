@@ -105,6 +105,18 @@ struct TranscriptionSessionAudioTrackTests {
         #expect(run.read == file)
     }
 
+    @Test("a silent default alternate gives way to the alternate with sound")
+    func silentAlternateFallsBack() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try await MultiTrackFixtures.movie(
+            "dubbed.mov", in: dir,
+            tracks: [Track(tone: nil), Track(tone: MultiTrackFixtures.high, enabled: false)], alternates: true
+        )
+
+        #expect(try await transcribe(file, in: dir).heard == MultiTrackFixtures.Heard(low: false, high: true))
+    }
+
     @Test("a disabled track outside any group is never taken, even when the enabled one is silent")
     func disabledTrackStaysOut() async throws {
         let dir = try scratch()
@@ -130,5 +142,45 @@ struct TranscriptionSessionAudioTrackTests {
 
         #expect(run.read == file)
         #expect(run.heard == MultiTrackFixtures.Heard(low: true, high: false))
+    }
+}
+
+@Suite("Playing the audio track that was transcribed", .serialized)
+struct PlayedTrackCopyTests {
+    private typealias Track = MultiTrackFixtures.Track
+
+    private func entry(_ name: String, tracks: [Track], alternates: Bool, in dir: URL) async throws -> URL {
+        let bundle = dir.appendingPathComponent("entry.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        return try await MultiTrackFixtures.movie(name, in: bundle, tracks: tracks, alternates: alternates)
+    }
+
+    private func copies(in dir: URL) -> PlaybackCopies {
+        PlaybackCopies(ffmpegPath: { nil }, temporaryFolder: dir.appendingPathComponent("temporary", isDirectory: true))
+    }
+
+    @Test("a silent default alternate plays the alternate with sound, from a copy kept in the entry")
+    func silentAlternatePlaysTheVoice() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-played-track-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let media = try await entry(
+            "video.mov", tracks: [Track(tone: nil), Track(tone: MultiTrackFixtures.high, enabled: false)], alternates: true, in: dir
+        )
+
+        let copy = try #require(await copies(in: dir).audio(for: media))
+
+        #expect(copy.deletingLastPathComponent() == media.deletingLastPathComponent())
+        #expect(try MultiTrackFixtures.heard(in: copy) == MultiTrackFixtures.Heard(low: false, high: true))
+    }
+
+    @Test("enabled tracks a player already mixes need no copy")
+    func mixedTracksPlayAsTheyAre() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("parola-played-track-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let media = try await entry(
+            "video.mov", tracks: [Track(tone: nil), Track(tone: MultiTrackFixtures.high)], alternates: false, in: dir
+        )
+
+        #expect(await copies(in: dir).audio(for: media) == nil)
     }
 }

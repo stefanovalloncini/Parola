@@ -344,7 +344,7 @@ public actor TranscriptionSession {
         switch await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock) {
         case .asIs:
             return nil
-        case .tracks(let tracks):
+        case .tracks(let tracks, _):
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
             let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".m4a")

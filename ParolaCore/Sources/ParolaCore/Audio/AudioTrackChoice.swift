@@ -6,7 +6,8 @@ import Foundation
 enum AudioTrackChoice: Sendable, Equatable {
     /// No audio track or one, a file AVFoundation can't lay out, or a first track that is what a player plays.
     case asIs
-    case tracks([CMPersistentTrackID])
+    /// `heardByPlayer` is false when the player's own pick is silent from start to end and these tracks replace it.
+    case tracks([CMPersistentTrackID], heardByPlayer: Bool)
 
     struct Layout: Sendable, Equatable {
         struct AudioTrack: Sendable, Equatable {
@@ -19,8 +20,8 @@ enum AudioTrackChoice: Sendable, Equatable {
         var seconds = 0.0
     }
 
-    /// Enabled tracks, one per alternate group, else the first.
-    static func playerPick(in layout: Layout) -> [CMPersistentTrackID] {
+    /// Enabled tracks, one per alternate group, else the first; and what a silent pick gives way to: other enabled tracks or its alternates.
+    static func playerPick(in layout: Layout) -> (pick: [CMPersistentTrackID], fallbacks: [CMPersistentTrackID]) {
         var pick: [CMPersistentTrackID] = []
         for track in layout.audio where track.isEnabled {
             let group = layout.alternateGroups.first { $0.contains(track.id) } ?? []
@@ -28,7 +29,11 @@ enum AudioTrackChoice: Sendable, Equatable {
             pick.append(track.id)
         }
         if pick.isEmpty, let first = layout.audio.first { pick = [first.id] }
-        return pick
+        let pickedGroups = layout.alternateGroups.filter { $0.contains(where: pick.contains) }
+        let fallbacks = layout.audio.filter { track in
+            !pick.contains(track.id) && (track.isEnabled || pickedGroups.contains { $0.contains(track.id) })
+        }.map(\.id)
+        return (pick, fallbacks)
     }
 
     static func choose(
@@ -40,8 +45,14 @@ enum AudioTrackChoice: Sendable, Equatable {
         let loaded = await AsyncTimeout.run(deadline, clock: clock) { await layout(of: asset) }
         guard let layout = loaded ?? nil else { return .asIs }
         guard let first = layout.audio.first, layout.audio.count > 1 else { return .asIs }
-        let pick = playerPick(in: layout)
-        return pick == [first.id] ? .asIs : .tracks(pick)
+        let (pick, fallbacks) = playerPick(in: layout)
+        if !fallbacks.isEmpty, await AudioTrackSound.isSilent(url, tracks: pick, seconds: layout.seconds, deadline: deadline, clock: clock) == true {
+            for fallback in fallbacks
+            where await AudioTrackSound.isSilent(url, tracks: [fallback], seconds: layout.seconds, deadline: deadline, clock: clock) == false {
+                return .tracks([fallback], heardByPlayer: false)
+            }
+        }
+        return pick == [first.id] ? .asIs : .tracks(pick, heardByPlayer: true)
     }
 
     private static func layout(of asset: AVURLAsset) async -> Layout? {
@@ -58,6 +69,83 @@ enum AudioTrackChoice: Sendable, Equatable {
         } catch {
             return nil
         }
+    }
+}
+
+/// Whether tracks are silent, from two-second reads spread across the file, against the same floor the recording meter
+/// takes for sound.
+enum AudioTrackSound {
+    static let windowSeconds = 2.0
+
+    /// nil when the tracks could not be read in time.
+    static func isSilent(
+        _ url: URL,
+        tracks ids: [CMPersistentTrackID],
+        seconds: Double,
+        deadline: Duration,
+        clock: any Clock<Duration>
+    ) async -> Bool? {
+        let asset = AVURLAsset(url: url)
+        let tracks = await AsyncTimeout.run(deadline, clock: clock) { () async -> LoadedTracks? in
+            guard let all = try? await asset.loadTracks(withMediaType: .audio) else { return nil }
+            return LoadedTracks(tracks: all.filter { ids.contains($0.trackID) })
+        }
+        guard let loaded = tracks ?? nil, !loaded.tracks.isEmpty else { return nil }
+        let windows = ProbeWindowPlanner.candidates(duration: seconds, windowSeconds: windowSeconds)
+        let read = await BoundedFileRead.run(deadline: deadline, clock: clock) { () -> Bool? in
+            var readAny = false
+            for window in windows {
+                guard let loud = try? reachesFloor(asset, tracks: loaded.tracks, in: window) else { continue }
+                if loud { return false }
+                readAny = true
+            }
+            return readAny ? true : nil
+        }
+        guard case .done(let silent) = read else { return nil }
+        return silent
+    }
+
+    // An AVAssetTrack is immutable once loaded, and only the one probe that loaded it reads it.
+    private struct LoadedTracks: @unchecked Sendable {
+        let tracks: [AVAssetTrack]
+    }
+
+    private static let rate = 16_000.0
+
+    private static func reachesFloor(_ asset: AVURLAsset, tracks: [AVAssetTrack], in window: AudioProbeWindow) throws -> Bool {
+        let reader = try AVAssetReader(asset: asset)
+        reader.timeRange = CMTimeRange(
+            start: CMTime(seconds: window.start, preferredTimescale: 600),
+            duration: CMTime(seconds: window.duration, preferredTimescale: 600)
+        )
+        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVNumberOfChannelsKey: 1,
+            AVSampleRateKey: rate,
+        ])
+        guard reader.canAdd(output) else { throw LoudnessPeaks.MeasureError.unreadable }
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? LoudnessPeaks.MeasureError.unreadable }
+        defer { reader.cancelReading() }
+        var samples: [Float] = []
+        while let buffer = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
+            guard count > 0 else { continue }
+            if samples.count != count { samples = [Float](repeating: 0, count: count) }
+            let copied = samples.withUnsafeMutableBytes { bytes in
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size, destination: bytes.baseAddress!)
+            }
+            guard copied == kCMBlockBufferNoErr else { throw LoudnessPeaks.MeasureError.unreadable }
+            let meanSquare = samples.reduce(0) { $0 + $1 * $1 } / Float(count)
+            if AudioLevel.normalised(rms: meanSquare.squareRoot()) >= LevelMeter.soundFloor { return true }
+        }
+        guard reader.status != .failed else { throw reader.error ?? LoudnessPeaks.MeasureError.unreadable }
+        return false
     }
 }
 
