@@ -206,13 +206,13 @@ public actor TranscriptionSession {
         let converted = try await openableCopy(of: prepared)
         var handedOver: URL?
         defer { if let converted, converted != handedOver { Self.discardConverted(converted) } }
-        let audioURL = converted ?? prepared
+        let opened = converted ?? prepared
         // The file is proved openable here, off the actor and on a deadline, rather than inside an
         // engine that would park in the same uninterruptible open() with the transcribe slot held.
         // The gate itself can run its full deadline, so a cancel during it arms the same abandon
         // the engine call uses rather than leaving the next run queued behind a stopped one.
         let probe = await withTaskCancellationHandler { [readabilityProbe] in
-            await BoundedFileRead.run(deadline: fileReadDeadline, clock: fileReadClock) { readabilityProbe(audioURL) }
+            await BoundedFileRead.run(deadline: fileReadDeadline, clock: fileReadClock) { readabilityProbe(opened) }
         } onCancel: {
             Task { await self.abandonIfCancelledRunStalls(runID) }
         }
@@ -222,8 +222,11 @@ public actor TranscriptionSession {
                 .models, "file read timed out before the engine ran",
                 [.model: .safe(ModelToken(modelName))]
             )
-            throw ParolaError.fileReadTimedOut(name: audioURL.lastPathComponent)
+            throw ParolaError.fileReadTimedOut(name: opened.lastPathComponent)
         }
+        let tracksCopy = converted == nil ? try await playedTracksCopy(of: prepared) : nil
+        defer { if let tracksCopy, tracksCopy != handedOver { Self.discardConverted(tracksCopy) } }
+        let audioURL = tracksCopy ?? opened
         // Abort engine work when the caller cancels: a hung engine (e.g. a stalled finalize)
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
         var transcript: Transcript
@@ -332,11 +335,11 @@ public actor TranscriptionSession {
     /// nil for a file the engines open as it is.
     private func openableCopy(of url: URL) async throws -> URL? {
         #if os(macOS)
-        if MediaConversion.needsConversion(url) {
-            return try await MediaConversion.openableCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
-        }
+        guard MediaConversion.needsConversion(url) else { return nil }
+        return try await MediaConversion.openableCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+        #else
+        return nil
         #endif
-        return try await playedTracksCopy(of: url)
     }
 
     /// The engines decode a file's first audio track; a copy of the tracks a player plays when those differ.
