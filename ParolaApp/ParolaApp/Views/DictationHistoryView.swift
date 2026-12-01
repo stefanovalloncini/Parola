@@ -375,6 +375,7 @@ struct DictationHistoryPage: View {
             isExpanded: selection == [record.id],
             hasAudio: history.hasAudio(record),
             isTranscribing: history.transcribing.contains(record.id),
+            notice: history.notices[record.id],
             canInsert: model.canInsertAgain(record),
             now: now,
             actions: DictationHistoryRowActions(

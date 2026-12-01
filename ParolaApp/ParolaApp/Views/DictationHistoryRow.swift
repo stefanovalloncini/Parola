@@ -8,7 +8,7 @@ struct DictationHistoryRowActions {
     var copyOriginal: () -> Void
     var insertAgain: () -> Void
     var transcribeAgain: () -> Void
-    var cleanUpAgain: () -> Void = {}
+    var cleanUpAgain: () -> Void
     var saveToLibrary: () -> Void
     var showInLibrary: () -> Void
     var delete: () -> Void
@@ -21,6 +21,7 @@ struct DictationHistoryRow: View {
     let isExpanded: Bool
     let hasAudio: Bool
     let isTranscribing: Bool
+    var notice: String?
     let canInsert: Bool
     let now: Date
     let actions: DictationHistoryRowActions
@@ -131,6 +132,12 @@ struct DictationHistoryRow: View {
                     .foregroundStyle(onAccent ? DS.Color.onAccentSecondary : DS.Color.warningText)
                     .lineLimit(1)
             }
+            if let notice {
+                Text(verbatim: notice)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+            }
             if isExpanded, record.textDiffers {
                 Text("Original")
                     .font(DS.Font.caption)
@@ -212,10 +219,12 @@ struct DictationHistoryRow: View {
             items.append(MenuActionItem(id: "copyOriginal", title: Text("Copy Original"), perform: actions.copyOriginal))
         }
         if record.cleanupFailure != nil, !record.rawText.isEmpty {
-            items.append(MenuActionItem(id: "cleanUpAgain", title: Text("Clean Up Again"), perform: actions.cleanUpAgain))
+            let idle = !isTranscribing
+            items.append(MenuActionItem(id: "cleanUpAgain", title: Text("Clean Up Again"), isEnabled: { idle }, perform: actions.cleanUpAgain))
         }
         if hasAudio {
-            items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), perform: actions.transcribeAgain))
+            let idle = !isTranscribing
+            items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), isEnabled: { idle }, perform: actions.transcribeAgain))
         }
         if record.libraryEntryID != nil {
             items.append(MenuActionItem(id: "showInLibrary", title: Text("Show in Library"), perform: actions.showInLibrary))
@@ -228,6 +237,7 @@ struct DictationHistoryRow: View {
     private var accessibilityLabel: String {
         var parts = [appName, time, lineTwo.text]
         if let note = record.cleanupFailure?.note() { parts.append(note) }
+        if let notice { parts.append(notice) }
         if let chip = record.outcome.chipTitle { parts.append(chip) }
         return parts.joined(separator: ", ")
     }

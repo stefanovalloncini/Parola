@@ -122,14 +122,53 @@ struct DictationCleanupNoteTests {
         #expect(cleanedElement?.label?.contains(note) == false)
     }
 
-    @Test("Clean Up Again puts the cleaned text in the row, clears the note and copies it, and inserts nothing")
+    private func report(_ text: String, failure: DictationCleanupFailure?) -> DictationTakeReport {
+        DictationTakeReport(
+            endedAt: Date(), duration: 1, target: nil, rawText: text, finalText: text, outcome: .inserted,
+            details: DictationTakeDetails(), cleanupFailure: failure
+        )
+    }
+
+    @Test("an uncleaned take's note shows once, and the next clean take shows plain Inserted")
+    func noteDoesNotCarryToTheNextTake() {
+        let controller = DictationController()
+        let generation = controller.coordinatorGeneration
+        controller.takeFinished(report("one", failure: .emptyReply))
+        controller.handleStateChange(.transcribing, generation: generation)
+        controller.handleStateChange(.idle, generation: generation)
+        #expect(controller.beat == .insertedUncleaned(note: DictationCleanupFailure.emptyReply.note(), record: nil))
+
+        controller.handleStateChange(.listening, generation: generation)
+        #expect(controller.beat == nil)
+        controller.handleStateChange(.transcribing, generation: generation)
+        controller.takeFinished(report("two", failure: nil))
+        controller.handleStateChange(.idle, generation: generation)
+        #expect(controller.beat == .inserted)
+        #expect(controller.lastCleanupFailure == nil)
+        controller.stop()
+    }
+
+    private func sentinelOnPasteboard() -> String {
+        let sentinel = "kept-\(UUID().uuidString)"
+        let board = NSPasteboard(name: NSPasteboard.Name("app.parola.test.dictationHistory"))
+        board.clearContents()
+        board.setString(sentinel, forType: .string)
+        return sentinel
+    }
+
+    private func seeded(_ model: AppModel, _ record: DictationRecord) async {
+        await model.dictationHistory.settle()
+        model.dictationHistory.seed([record])
+        await model.dictationHistory.settle()
+    }
+
+    @Test("Clean Up Again puts the cleaned text in the row and clears the note, without copying or inserting")
     func cleanUpAgainSucceeds() async throws {
         try await withMocks([.foundation: MockLanguageModelResponse(text: "Hello there, cleaned again.")]) {
             let model = makeModel()
             let record = uncleanedRecord()
-            await model.dictationHistory.settle()
-            model.dictationHistory.seed([record])
-            await model.dictationHistory.settle()
+            await seeded(model, record)
+            let sentinel = sentinelOnPasteboard()
 
             let done = await model.cleanUpDictationAgain(record.id)
 
@@ -138,14 +177,32 @@ struct DictationCleanupNoteTests {
             #expect(after?.finalText == "Hello there, cleaned again.")
             #expect(after?.rawText == "hello there")
             #expect(after?.cleanupFailure == nil)
-            #expect(pastedText == "Hello there, cleaned again.")
+            #expect(pastedText == sentinel)
             #expect(!CapturedInsertionStore.shared.all().contains("Hello there, cleaned again."))
         }
     }
 
-    @Test("Clean Up Again that fails again keeps the text and updates the note with the new reason")
+    @Test("with no cleanup style for the app now, Clean Up Again leaves the row and says so")
+    func cleanUpAgainWithoutAStyle() async throws {
+        try await withMocks([.foundation: MockLanguageModelResponse(text: "unused")]) {
+            let model = makeModel()
+            model.dictationCleanupPromptID = ""
+            let record = uncleanedRecord()
+            await seeded(model, record)
+            let sentinel = sentinelOnPasteboard()
+
+            let done = await model.cleanUpDictationAgain(record.id)
+
+            #expect(!done)
+            #expect(model.dictationHistory.record(id: record.id) == record)
+            #expect(model.dictationHistory.notices[record.id] == String(localized: "No cleanup style for this app now"))
+            #expect(pastedText == sentinel)
+        }
+    }
+
+    @Test("Clean Up Again that fails again keeps the text and names the service without quoting it")
     func cleanUpAgainFailsAgain() async throws {
-        let refused = MockLanguageModelResponse(failure: MockLanguageModelFailure(code: .modelError, message: "secret detail"))
+        let refused = MockLanguageModelResponse(failure: MockLanguageModelFailure(code: .missingAPIKey, message: "secret detail"))
         try await withMocks([.openAI: refused]) {
             let model = makeModel()
             let service = AIServiceConfig(kind: .openAI, name: "Work OpenAI", endpoint: nil, model: "gpt-4o-mini")
@@ -153,9 +210,7 @@ struct DictationCleanupNoteTests {
             model.setAIServices(model.aiServices + [service])
             model.setLanguageModel(service.choice, for: .dictationCleanup)
             let record = uncleanedRecord(.timedOut)
-            await model.dictationHistory.settle()
-            model.dictationHistory.seed([record])
-            await model.dictationHistory.settle()
+            await seeded(model, record)
 
             let done = await model.cleanUpDictationAgain(record.id)
 
@@ -163,7 +218,131 @@ struct DictationCleanupNoteTests {
             let after = model.dictationHistory.record(id: record.id)
             #expect(after?.finalText == "Hello there")
             #expect(after?.cleanupFailure == .serviceFailed(service: "Work OpenAI"))
+            #expect(after?.cleanupFailure?.note() == "Not cleaned up: Work OpenAI refused or didn't answer")
             #expect(!CapturedInsertionStore.shared.all().contains("Hello there"))
+        }
+    }
+
+    @Test("a cloud pick that fell back to the device, and a device model that stopped, each say what ran")
+    func failuresNameWhatRan() {
+        let model = makeModel()
+        #expect(model.dictationCleanupFailure(building: true) == .modelUnavailable)
+        #expect(model.dictationCleanupFailure(building: false) == .modelStopped)
+        let service = AIServiceConfig(kind: .openAI, name: "Work OpenAI", endpoint: nil, model: "gpt-4o-mini")
+        model.setAIServices(model.aiServices + [service])
+        model.setLanguageModel(service.choice, for: .dictationCleanup)
+        #expect(model.dictationCleanupFailure(building: true) == .fallbackUnavailable, "the remote notice isn't accepted, so the device stood in")
+        model.acknowledgeRemoteAI()
+        #expect(model.dictationCleanupFailure(building: false) == .serviceFailed(service: "Work OpenAI"))
+    }
+
+    private let slow = MockLanguageModelResponse(text: "Cleaned late.", delayMs: 400)
+
+    @Test("a row deleted while Clean Up Again runs stays deleted and leaves no Undo step", .timeLimit(.minutes(1)))
+    func deletedMeanwhile() async throws {
+        try await withMocks([.foundation: slow]) {
+            let model = makeModel()
+            let undo = UndoManager()
+            undo.groupsByEvent = false
+            model.undoManager = undo
+            let record = uncleanedRecord()
+            await seeded(model, record)
+
+            let running = Task { await model.cleanUpDictationAgain(record.id) }
+            let started = await waitUntil { model.dictationHistory.transcribing.contains(record.id) }
+            #expect(started)
+            model.deleteDictations([record.id])
+            let done = await running.value
+
+            #expect(!done)
+            #expect(model.dictationHistory.record(id: record.id) == nil)
+            #expect(undo.undoActionName == String(localized: "Delete Dictation"))
+        }
+    }
+
+    @Test("a row Transcribe Again rewrote meanwhile keeps the new text, and a second click while it runs does nothing", .timeLimit(.minutes(1)))
+    func rewrittenMeanwhile() async throws {
+        try await withMocks([.foundation: slow]) {
+            let model = makeModel()
+            let undo = UndoManager()
+            undo.groupsByEvent = false
+            model.undoManager = undo
+            let record = uncleanedRecord()
+            await seeded(model, record)
+
+            let running = Task { await model.cleanUpDictationAgain(record.id) }
+            let started = await waitUntil { model.dictationHistory.transcribing.contains(record.id) }
+            #expect(started)
+            let second = await model.cleanUpDictationAgain(record.id)
+            #expect(!second)
+            #expect(model.dictationHistory.transcribing.contains(record.id), "the second click left the first one's spinner up")
+            model.dictationHistory.change(record.id) {
+                $0.rawText = "new words"
+                $0.finalText = "New words."
+                $0.cleanupFailure = nil
+            }
+            let done = await running.value
+
+            #expect(!done)
+            let after = model.dictationHistory.record(id: record.id)
+            #expect(after?.finalText == "New words.")
+            #expect(after?.cleanupFailure == nil)
+            #expect(!undo.canUndo)
+        }
+    }
+}
+
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Dictation Transcribe Again note", .serialized)
+    struct DictationTranscribeAgainNoteTests {
+        @Test("Transcribe Again refreshes the note, and Undo brings it back", .timeLimit(.minutes(1)))
+        func transcribeAgainRefreshesTheNote() async throws {
+            try await withMocksCleared([.transcriber]) {
+                await MockTranscriberRegistry.shared.install(
+                    engineID: nil, response: MockTranscriberResponse(segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "hello again")])
+                )
+                try await MockLanguageModelStore.shared.withLease { @MainActor in
+                    await MockLanguageModelStore.shared.clear()
+                    await MockLanguageModelStore.shared.install(provider: .foundation, response: MockLanguageModelResponse(text: "Hello again."))
+                    do {
+                        let model = makeRecordingModel("transcribe-again-note")
+                        if let cleanup = Prompt.builtIns.first(where: { $0.name == "Cleanup" }) {
+                            model.dictationCleanupPromptID = cleanup.id.uuidString
+                        }
+                        let undo = UndoManager()
+                        undo.groupsByEvent = false
+                        model.undoManager = undo
+                        let store = try #require(model.dictationHistory.store)
+                        let audioFolder = await store.folder.appendingPathComponent("audio", isDirectory: true)
+                        try FileManager.default.createDirectory(at: audioFolder, withIntermediateDirectories: true)
+                        let wav = try makeTakeWAV("again", in: audioFolder)
+                        let record = DictationRecord(
+                            date: Date(), duration: 1, bundleID: "com.example.Notes", appName: "Notes", rawText: "hello there",
+                            finalText: "Hello there", outcome: .inserted, audioFileName: wav.lastPathComponent, cleanupFailure: .timedOut
+                        )
+                        await model.dictationHistory.settle()
+                        model.dictationHistory.seed([record])
+                        await model.dictationHistory.settle()
+
+                        let done = await model.transcribeDictationAgain(record.id)
+
+                        #expect(done)
+                        let after = model.dictationHistory.record(id: record.id)
+                        #expect(after?.rawText == "hello again")
+                        #expect(after?.finalText == "Hello again.")
+                        #expect(after?.cleanupFailure == nil)
+                        undo.undo()
+                        let restored = model.dictationHistory.record(id: record.id)
+                        #expect(restored?.finalText == "Hello there")
+                        #expect(restored?.cleanupFailure == .timedOut)
+                    } catch {
+                        await MockLanguageModelStore.shared.clear()
+                        throw error
+                    }
+                    await MockLanguageModelStore.shared.clear()
+                }
+            }
         }
     }
 }

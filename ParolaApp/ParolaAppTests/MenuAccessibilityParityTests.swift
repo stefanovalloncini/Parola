@@ -73,7 +73,7 @@ struct MenuAccessibilityParityTests {
             date: Date(), duration: 3, appName: "Notes", rawText: "hello there", finalText: "Hello there.", outcome: .inserted
         )
         let noop = DictationHistoryRowActions(
-            copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, saveToLibrary: {}, showInLibrary: {}, delete: {}
+            copy: {}, copyOriginal: {}, insertAgain: {}, transcribeAgain: {}, cleanUpAgain: {}, saveToLibrary: {}, showInLibrary: {}, delete: {}
         )
         let row = DictationHistoryRow(
             record: record, isSelected: false, isExpanded: false, hasAudio: true, isTranscribing: false, canInsert: false,

@@ -239,7 +239,9 @@ extension AppModel {
 
     func transcribeDictationAgain(_ id: UUID) async -> Bool {
         guard let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
-              let audio = await dictationHistory.audioURL(for: record) else { return false }
+              let audio = await dictationHistory.audioURL(for: record), !dictationHistory.transcribing.contains(id)
+        else { return false }
+        dictationHistory.setNotice(id, nil)
         dictationHistory.setTranscribing(id, true)
         defer { dictationHistory.setTranscribing(id, false) }
         let language = record.language ?? dictationBaseLanguage()
@@ -255,6 +257,7 @@ extension AppModel {
             modelResidency.retryPendingUnloads()
             let raw = transcript.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let processed = await historyProcessor(for: record).processReporting(raw)
+            guard dictationHistory.record(id: id)?.hasSameText(as: record) == true else { return false }
             dictationHistory.change(id) {
                 $0.rawText = raw
                 $0.finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -291,26 +294,33 @@ extension AppModel {
         return Self.dictationProcessor(for: target, pieces: dictationProcessorPieces(withContext: false))
     }
 
-    /// Runs the clean-up again on the text as spoken. The result is copied, never inserted; a failure only updates the note.
+    /// Runs the clean-up again on the text as spoken and updates the row: never copied, never inserted. A row changed or deleted meanwhile is left alone.
     @discardableResult
     func cleanUpDictationAgain(_ id: UUID) async -> Bool {
         guard let record = dictationHistory.record(id: id), record.cleanupFailure != nil, !record.rawText.isEmpty,
               !dictationHistory.transcribing.contains(id) else { return false }
+        dictationHistory.setNotice(id, nil)
         dictationHistory.setTranscribing(id, true)
         defer { dictationHistory.setTranscribing(id, false) }
         let processed = await historyProcessor(for: record).processReporting(record.rawText)
+        guard dictationHistory.record(id: id)?.hasSameText(as: record) == true else { return false }
         if let failure = processed.cleanupFailure {
             dictationHistory.change(id) { $0.cleanupFailure = failure }
             announce(failure.note(), priority: .medium)
             return false
         }
         let cleaned = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard processed.cleanedUp, !cleaned.isEmpty else {
+            let notice = String(localized: "No cleanup style for this app now")
+            dictationHistory.setNotice(id, notice)
+            announce(notice, priority: .medium)
+            return false
+        }
         dictationHistory.change(id) {
             $0.finalText = cleaned
             $0.cleanupFailure = nil
         }
         registerCleanUpAgainUndo(record)
-        if !cleaned.isEmpty { copyDictationText(cleaned) }
         return true
     }
 
@@ -323,5 +333,12 @@ extension AppModel {
             }
             model.registerCleanUpAgainUndo(current)
         }
+    }
+}
+
+private extension DictationRecord {
+    /// An action that waited writes back only over the text it started from.
+    func hasSameText(as other: DictationRecord) -> Bool {
+        rawText == other.rawText && finalText == other.finalText
     }
 }

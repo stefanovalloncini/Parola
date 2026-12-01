@@ -12,6 +12,8 @@ final class DictationHistoryModel {
     private(set) var revision = 0
     private(set) var audioPending: Set<UUID> = []
     private(set) var transcribing: Set<UUID> = []
+    /// A line a row shows for this session after an action on it did nothing, keyed by record.
+    private(set) var notices: [UUID: String] = [:]
     /// Shown for this session only: their records couldn't be written, as on a full disk.
     private(set) var unsaved: Set<UUID> = []
     var retention: DictationHistoryRetention = .thirtyDays {
@@ -114,6 +116,12 @@ final class DictationHistoryModel {
             guard let current = record(id: id) else { return }
             await store?.update(current)
         }
+    }
+
+    func setNotice(_ id: UUID, _ notice: String?) {
+        guard notices[id] != notice else { return }
+        notices[id] = notice
+        revision += 1
     }
 
     func setTranscribing(_ id: UUID, _ on: Bool) {
