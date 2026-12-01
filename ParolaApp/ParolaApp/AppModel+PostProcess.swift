@@ -5,7 +5,7 @@ import ParolaCore
 extension AppModel {
 
     func loadIgnoredSegmentRules() {
-        ignoredSegmentRules = readJSON([IgnoredSegmentRule].self, for: .ignoredSegmentRules) ?? SuggestedIgnoredPhrases.rules()
+        ignoredSegmentRules = TranscriptRules.ignoredSegmentRules(from: defaults)
     }
 
     @discardableResult
@@ -20,7 +20,7 @@ extension AppModel {
     }
 
     func loadFindReplaceRules() {
-        findReplaceRules = readJSON([FindReplaceRule].self, for: .findReplaceRules) ?? []
+        findReplaceRules = TranscriptRules.findReplaceRules(from: defaults)
     }
 
     func saveFindReplaceRules() {

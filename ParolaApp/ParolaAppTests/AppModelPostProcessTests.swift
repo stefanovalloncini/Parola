@@ -19,6 +19,33 @@ struct AppModelPostProcessTests {
         return Transcript(segments: segments, language: "en", modelName: "tiny")
     }
 
+    @Test("the settings keys are the ones core reads the rules from, so a rename breaks here and not in another process")
+    func settingKeysMatchCoreRuleKeys() {
+        #expect(SettingKey.ignoredSegmentRules.rawValue == TranscriptRules.ignoredSegmentRulesKey)
+        #expect(SettingKey.findReplaceRules.rawValue == TranscriptRules.findReplaceRulesKey)
+        #expect(SettingKey.removeHesitations.rawValue == TranscriptRules.removeHesitationsKey)
+    }
+
+    @Test("rules the app saved read back the same through core's reader")
+    func savedRulesReadBackThroughCore() {
+        let defaults = temporaryDefaults()
+        let model = makeModel(defaults)
+        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "Thanks for watching")]
+        model.saveIgnoredSegmentRules()
+        model.findReplaceRules = [FindReplaceRule(find: "parola", replace: "Parola")]
+        model.saveFindReplaceRules()
+        model.removeHesitations = true
+
+        let processor = TranscriptRules.postProcessor(from: defaults)
+
+        #expect(processor.ignoredRules == model.ignoredSegmentRules)
+        #expect(processor.findReplaceRules == model.findReplaceRules)
+        #expect(processor.removesHesitations)
+        let reloaded = makeModel(defaults)
+        #expect(reloaded.ignoredSegmentRules == model.ignoredSegmentRules)
+        #expect(reloaded.findReplaceRules == model.findReplaceRules)
+    }
+
     @Test("postProcess drops segments that exactly match an ignored pattern")
     func dropsIgnoredSegments() {
         let model = makeModel()

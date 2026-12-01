@@ -71,10 +71,7 @@ public struct FeatureSet: Sendable, Equatable {
            let dict = NSDictionary(contentsOfFile: plistPath) as? [String: Any] {
             return resolve(managed: ManagedConfiguration(plistOverride: dict))
         }
-        let store = environment["PAROLA_MANAGED_SUITE"].flatMap(UserDefaults.init(suiteName:))
-            ?? UserDefaults(suiteName: "app.parola.ParolaApp")
-            ?? .standard
-        return resolve(managed: ManagedConfiguration(storage: store))
+        return resolve(managed: ManagedConfiguration(storage: TranscriptRules.appDomain(environment: environment)))
     }
 }
 
