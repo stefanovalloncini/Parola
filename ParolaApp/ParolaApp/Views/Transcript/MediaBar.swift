@@ -619,8 +619,8 @@ struct FindScrubberStrip: View {
     let duration: Double
     let inset: CGFloat
 
-    static let top: CGFloat = 18
-    static let height: CGFloat = 12
+    static let top = ScrubberTrack.Style.band.hitHeight
+    static let height: CGFloat = 8
 
     var body: some View {
         let ratios = find.isOpen ? FindScrubberTicks.ratios(times: find.matchTimes, duration: duration) : []
@@ -629,7 +629,7 @@ struct FindScrubberStrip: View {
             GeometryReader { geo in
                 FindScrubberTicks(ratios: ratios, current: current, inset: inset)
                     .equatable()
-                    .contentShape(BelowScrubber(trackBottom: ScrubberTrack.Style.band.hitHeight - Self.top))
+                    .contentShape(Rectangle())
                     .onTapGesture { point in
                         if let index = FindScrubberTicks.index(atX: point.x, ratios: ratios, width: geo.size.width, inset: inset) {
                             find.select(matchAt: index)
@@ -639,14 +639,6 @@ struct FindScrubberStrip: View {
             .frame(height: Self.height)
             .offset(y: Self.top)
             .accessibilityHidden(true)
-        }
-    }
-
-    private struct BelowScrubber: Shape {
-        let trackBottom: CGFloat
-
-        func path(in rect: CGRect) -> Path {
-            Path(CGRect(x: rect.minX, y: rect.minY + trackBottom, width: rect.width, height: max(0, rect.height - trackBottom)))
         }
     }
 }
