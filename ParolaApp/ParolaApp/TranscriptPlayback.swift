@@ -405,7 +405,8 @@ final class TranscriptPlayback {
 
     private func handle(_ command: NowPlayingCommand) -> MPRemoteCommandHandlerStatus {
         guard holdsNowPlaying else { return .noActionableNowPlayingItem }
-        if command != .pause, refusesRemoteCommands() { return .commandFailed }
+        let pauses = command == .pause || (command == .toggle && isPlaying)
+        if !pauses, refusesRemoteCommands() { return .commandFailed }
         switch command {
         case .play: if !isPlaying { togglePlayPause() }
         case .pause: pauseIfPlaying()

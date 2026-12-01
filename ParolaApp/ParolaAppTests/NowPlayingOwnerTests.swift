@@ -146,6 +146,9 @@ struct NowPlayingOwnerTests {
         #expect(system.fire(.previous) == .commandFailed)
         #expect(playback.currentTime == 20)
         #expect(system.fire(.pause) == .success)
+        playback.isPlaying = true
+        #expect(system.fire(.toggle) == .success)
+        playback.isPlaying = false
 
         blocked = false
         #expect(system.fire(.next) == .success)
