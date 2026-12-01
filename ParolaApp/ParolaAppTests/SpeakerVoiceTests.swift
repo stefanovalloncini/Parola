@@ -277,6 +277,35 @@ struct SpeakerVoiceLearningTests {
 
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
     }
+
+    @Test("reconciles over many entries hear one entry at a time")
+    func reconcilesRunOneAtATime() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-serial")
+        fake.hear("Anna", as: VoiceTestSupport.voice(1))
+        let anna = try await VoiceTestSupport.person(model, "Anna")
+        model.voiceRecognitionEnabled = false
+        var entries: [LibraryEntry] = []
+        for _ in 0..<2 {
+            let entry = try await VoiceTestSupport.seed(model, transcript: VoiceTestSupport.transcript(["Anna"]))
+            try await VoiceTestSupport.open(model, entry)
+            await model.assignSpeaker(label: "Anna", to: anna)
+            entries.append(entry)
+        }
+        await model.awaitVoiceWork()
+        model.voiceRecognitionEnabled = true
+        fake.hold()
+
+        for entry in entries { model.requestVoiceReconcile(entry.id) }
+        let started = await waitUntil { !fake.calls.isEmpty }
+        #expect(started)
+        await settle(for: .milliseconds(300))
+        let heardTogether = fake.calls.count
+        fake.release()
+        await model.awaitVoiceWork()
+
+        #expect(heardTogether == 1)
+        #expect(Set(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model)) == Set(entries.map(\.id)))
+    }
 }
 
 @MainActor

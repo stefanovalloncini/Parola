@@ -77,6 +77,7 @@ final class SpeakerVoiceRecognition {
     fileprivate(set) var learning: VoiceLearning = .idle
     @ObservationIgnored fileprivate var queue: Task<Void, Never>?
     @ObservationIgnored fileprivate var reconciles: [String: (serial: Int, task: Task<Int, Never>)] = [:]
+    @ObservationIgnored fileprivate var reconcileTail: Task<Int, Never>?
     @ObservationIgnored fileprivate var namings: [String: (serial: Int, task: Task<[String: String], Never>)] = [:]
     @ObservationIgnored fileprivate var serial = 0
     @ObservationIgnored fileprivate var learnTask: Task<Void, Never>?
@@ -207,16 +208,16 @@ extension AppModel {
         requestVoiceReconcile(entryID)
     }
 
-    /// One reconcile per entry at a time: a newer request cancels the one running and starts after it. Gives how many
-    /// voices it learned.
+    /// One reconcile at a time across the library, at utility priority, in the order asked: a newer request for an
+    /// entry cancels its older one and goes to the back. Gives how many voices it learned.
     @discardableResult
     func requestVoiceReconcile(_ entryID: LibraryEntry.ID) -> Task<Int, Never> {
         let voices = speakerVoices
-        let earlier = voices.reconciles[entryID]?.task
-        earlier?.cancel()
+        voices.reconciles[entryID]?.task.cancel()
+        let earlier = voices.reconcileTail
         voices.serial &+= 1
         let serial = voices.serial
-        let task = Task { [weak self] () -> Int in
+        let task = Task(priority: .utility) { [weak self] () -> Int in
             _ = await earlier?.value
             guard let self, !Task.isCancelled else { return 0 }
             let learned = await reconcileVoices(of: entryID)
@@ -224,6 +225,7 @@ extension AppModel {
             return learned
         }
         voices.reconciles[entryID] = (serial, task)
+        voices.reconcileTail = task
         return task
     }
 
