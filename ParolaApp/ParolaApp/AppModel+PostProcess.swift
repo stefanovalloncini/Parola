@@ -35,13 +35,20 @@ extension AppModel {
         ignoredPhraseDraft = nil
     }
 
-    /// One phrase per line, each added once; returns how many were new.
+    /// One phrase per line, each added once, a rule that was turned off turned back on; returns how many now apply that did not.
     @discardableResult
     func addIgnoredPhrases(fromList text: String) -> Int {
-        let phrases = IgnoredSegments.phrases(fromList: text, existing: ignoredSegmentRules)
-        guard !phrases.isEmpty else { return 0 }
-        ignoredSegmentRules.append(contentsOf: phrases.map { IgnoredSegmentRule(pattern: $0) })
-        return phrases.count
+        let wanted = Set(text.split(whereSeparator: \.isNewline).map { IgnoredSegments.normalized(String($0)) }.filter { !$0.isEmpty })
+        var rules = ignoredSegmentRules
+        var turnedOn = 0
+        for index in rules.indices where !rules[index].enabled && wanted.contains(IgnoredSegments.normalized(rules[index].pattern)) {
+            rules[index].enabled = true
+            turnedOn += 1
+        }
+        let phrases = IgnoredSegments.phrases(fromList: text, existing: rules)
+        rules.append(contentsOf: phrases.map { IgnoredSegmentRule(pattern: $0) })
+        if rules != ignoredSegmentRules { ignoredSegmentRules = rules }
+        return turnedOn + phrases.count
     }
 
     func saveIgnoredSegmentRules() {

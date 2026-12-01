@@ -47,4 +47,17 @@ struct IgnorePhraseTests {
         #expect(added == 2)
         #expect(model.ignoredSegmentRules.map(\.pattern) == ["[Music]", "Okay bye", "See you"])
     }
+
+    @Test("a phrase whose rule was turned off is turned back on and counted, not added twice")
+    func turnsADisabledRuleBackOn() {
+        let model = makeModel()
+        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "Thanks for watching!", enabled: false)]
+        model.beginIgnoringPhrase(of: TranscriptSegment(id: 0, start: 0, end: 1, text: "thanks for watching"))
+        model.confirmIgnoredPhrase()
+        #expect(model.ignoredSegmentRules.count == 1)
+        #expect(model.ignoredSegmentRules.first?.enabled == true)
+        model.ignoredSegmentRules[0].enabled = false
+        #expect(model.addIgnoredPhrases(fromList: "Thanks for watching\nBye") == 2)
+        #expect(model.ignoredSegmentRules.map(\.enabled) == [true, true])
+    }
 }

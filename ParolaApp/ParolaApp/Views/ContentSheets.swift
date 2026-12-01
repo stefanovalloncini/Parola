@@ -83,6 +83,7 @@ struct ContentSheetsModifier: ViewModifier {
                 Button("Cancel", role: .cancel) { model.cancelIgnoredPhrase() }
                     .axLeaf("IgnorePhrase.Button.Cancel")
                 Button("Ignore Phrase") { model.confirmIgnoredPhrase() }
+                    .disabled(model.ignoredPhraseDraft?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
                     .axLeaf("IgnorePhrase.Button.Confirm")
             } message: {
                 Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
