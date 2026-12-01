@@ -24,13 +24,21 @@ final class NSEventLoneModifierSource: LoneModifierEventSource {
         }
         if let local = NSEvent.addLocalMonitorForEvents(matching: Self.mask, handler: { event in
             if let input = Self.read(event, for: key) {
-                MainActor.assumeIsolated { handler(input) }
+                MainActor.assumeIsolated {
+                    if !Self.opensDictationMenu(event) { handler(input) }
+                }
             }
             return event
         }) {
             tokens.append(local)
         }
         return tokens
+    }
+
+    /// The click that opens the HUD's menu is not other input: it must not cancel a hold that just started.
+    static func opensDictationMenu(_ event: NSEvent) -> Bool {
+        guard let panel = event.window as? FloatingPanel, panel.onSecondaryClick != nil else { return false }
+        return FloatingPanel.isSecondaryClick(event)
     }
 
     func remove(_ tokens: [Any]) {
