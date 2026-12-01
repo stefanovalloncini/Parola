@@ -131,15 +131,15 @@ struct NowPlayingOwnerTests {
         let system = RecordingNowPlaying()
         let owner = NowPlayingOwner(system: system)
         let playback = TranscriptPlayback()
-        var blocked = false
+        let blocked = BlockedFlag()
         playback.publishNowPlaying(to: owner.lane()) { "Weekly" }
-        playback.refusesRemoteCommands = { blocked }
+        playback.refusesRemoteCommands = { blocked.isOn }
         playback.durationSeconds = 60
         playback.seek(to: 20)
         playback.isPlaying = true
         playback.isPlaying = false
 
-        blocked = true
+        blocked.isOn = true
         #expect(system.fire(.play) == .commandFailed)
         #expect(system.fire(.toggle) == .commandFailed)
         #expect(system.fire(.next) == .commandFailed)
@@ -150,7 +150,7 @@ struct NowPlayingOwnerTests {
         #expect(system.fire(.toggle) == .success)
         playback.isPlaying = false
 
-        blocked = false
+        blocked.isOn = false
         #expect(system.fire(.next) == .success)
         #expect(playback.currentTime == 25)
     }
@@ -233,4 +233,9 @@ struct NowPlayingOwnerTests {
         func cancel() async {}
         func estimatedDuration() async -> Double? { nil }
     }
+}
+
+@MainActor
+private final class BlockedFlag {
+    var isOn = false
 }
