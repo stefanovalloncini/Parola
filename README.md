@@ -81,6 +81,12 @@ A podcast or an interview recorded with one file per speaker comes out as one tr
 
 Without `--track-name`, each speaker is named after the file. The files have to start at the same moment.
 
+Give a folder to transcribe the audio and video files directly in it, each transcript written beside its file. `--recursive` (`-r`) goes through the subfolders too, skipping hidden files, packages and linked folders. With `--output-dir` the transcripts go there instead, each at the same path it has in the folder:
+
+```sh
+.build/debug/parola transcribe ~/Recordings --recursive --output-dir ~/Transcripts -f srt
+```
+
 To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
 
 ```sh

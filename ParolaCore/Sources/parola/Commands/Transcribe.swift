@@ -9,7 +9,7 @@ struct Transcribe: AsyncParsableCommand {
         abstract: "Transcribe an audio or video file."
     )
 
-    @Argument(help: "Path to one or more audio/video files, or a single link to a page or to an audio or video file. Multiple paths require --output-dir, unless --tracks makes them one conversation.")
+    @Argument(help: "Path to one or more audio/video files or folders, or a single link to a page or to an audio or video file. A folder takes the audio and video files directly in it and writes each transcript beside its file, or under --output-dir. Several files need --output-dir, unless --tracks makes them one conversation.")
     var inputs: [String]
 
     @Option(name: .shortAndLong, help: "Model variant (e.g. openai_whisper-large-v3_turbo). Defaults to the recommended model — Apple Speech on macOS 26, no download.")
@@ -30,8 +30,11 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .shortAndLong, help: "Write output to this path. Defaults to stdout. Ignored when multiple inputs are given.")
     var output: String?
 
-    @Option(name: .long, help: "Directory to write transcripts to when transcribing multiple files. Required for batch.")
+    @Option(name: .long, help: "Directory to write transcripts to when transcribing several files. Required for several files; a folder's files keep their place under it.")
     var outputDir: String?
+
+    @Flag(name: .shortAndLong, help: "With a folder, also transcribe the files in its subfolders. Hidden files, packages and linked folders are skipped.")
+    var recursive: Bool = false
 
     @Flag(name: .shortAndLong, help: "Verbose logging.")
     var verbose: Bool = false
@@ -114,13 +117,15 @@ struct Transcribe: AsyncParsableCommand {
             printEnglishOnlyAutoNotice(model: resolvedModel)
         }
 
-        if resolved.count == 1 {
+        if resolved.count == 1, !resolved[0].isFolder {
             try await transcribeSingle(input: resolved[0], options: opts)
         } else {
             try ParolaCLI.features.require(.batch)
-            let kept = await keepingNewFiles(resolved.map(\.url))
-            guard !kept.isEmpty else { return }
-            try await transcribeBatch(urls: kept, options: opts)
+            let files = try batchFiles(resolved)
+            let kept = Set(await keepingNewFiles(files.map(\.source)))
+            let fresh = files.filter { kept.contains($0.source) }
+            guard !fresh.isEmpty else { return }
+            try await transcribeBatch(fresh, options: opts, queue: BatchQueue(features: ParolaCLI.features))
         }
     }
 
@@ -142,13 +147,15 @@ struct Transcribe: AsyncParsableCommand {
 
     enum ResolvedInput {
         case file(URL)
+        case folder(URL)
         case youtube(URL)
-        var url: URL { switch self { case .file(let u), .youtube(let u): return u } }
+        var url: URL { switch self { case .file(let u), .folder(let u), .youtube(let u): return u } }
         var isURL: Bool { if case .youtube = self { return true } else { return false } }
+        var isFolder: Bool { if case .folder = self { return true } else { return false } }
         var entrySource: EntrySource { isURL ? .web : .file }
     }
 
-    private static func resolveInput(_ raw: String) throws -> ResolvedInput {
+    static func resolveInput(_ raw: String) throws -> ResolvedInput {
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
             guard let url = URL(string: raw), url.isWebLink else {
                 throw usageError("That isn't a web address. Got: \(raw)")
@@ -156,10 +163,11 @@ struct Transcribe: AsyncParsableCommand {
             return .youtube(url)
         }
         let url = URL(fileURLWithPath: raw).resolvingSymlinksInPath()
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             throw usageError("File not found: \(url.path)")
         }
-        return .file(url)
+        return isDirectory.boolValue && !Self.isPackage(url) ? .folder(url) : .file(url)
     }
 
     private func transcribeSingle(input: ResolvedInput, options: TranscriptionOptions) async throws {
@@ -199,7 +207,7 @@ struct Transcribe: AsyncParsableCommand {
             fetched?.discard()
         }
         switch input {
-        case .file(let url):
+        case .file(let url), .folder(let url):
             source = FileAudioSource(url: url)
             sourceURL = url
         case .youtube(let url):
@@ -370,15 +378,14 @@ struct Transcribe: AsyncParsableCommand {
         return spec
     }
 
-    private func transcribeBatch(urls: [URL], options: TranscriptionOptions) async throws {
-        guard let outputDir else {
-            throw usageError("Multiple inputs require --output-dir.")
+    func transcribeBatch(_ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue) async throws {
+        let outDirURL = outputDir.map { URL(fileURLWithPath: $0) }
+        if let outDirURL {
+            try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)
         }
-        let outDirURL = URL(fileURLWithPath: outputDir)
-        try FileManager.default.createDirectory(at: outDirURL, withIntermediateDirectories: true)
 
-        let jobs = urls.map { BatchJob(url: $0) }
-        let queue = BatchQueue(features: ParolaCLI.features)
+        let jobs = files.map { BatchJob(url: $0.source) }
+        let targets = Dictionary(uniqueKeysWithValues: zip(jobs.map(\.id), files.map { Self.target(for: $0, outputDir: outDirURL, format: format) }))
         let events = await queue.process(jobs: jobs, options: options)
 
         let jobByID = Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, $0) })
@@ -387,12 +394,12 @@ struct Transcribe: AsyncParsableCommand {
             case .started(let id):
                 if let job = jobByID[id] { stderr("▶ \(job.url.lastPathComponent)") }
             case .completed(let id, let transcript):
-                guard let job = jobByID[id] else { continue }
-                let target = outDirURL.appendingPathComponent("\(job.displayName).\(format.fileExtension)")
+                guard let job = jobByID[id], let target = targets[id] else { continue }
                 let (finished, translationNote) = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(transcript))
                 if !mcp, let translationNote { report(translationNote) }
                 let rendered = try Exporters.exporter(for: Self.spec(for: format, translated: finished.translation != nil))
                     .render(finished)
+                try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try rendered.write(to: target, options: .atomic)
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
                 warnIfLanguageAssumed(transcript)
@@ -405,7 +412,7 @@ struct Transcribe: AsyncParsableCommand {
             case .progress, .stage:
                 break
             case .finished:
-                if verbose { stderr("Batch done (\(urls.count) files).") }
+                if verbose { stderr("Batch done (\(jobs.count) files).") }
             }
         }
     }
@@ -494,6 +501,9 @@ extension Transcribe {
         if outputDir != nil {
             throw ValidationError("--tracks writes one transcript for all its files: use -o, or leave it out for stdout.")
         }
+        if recursive {
+            throw ValidationError("--tracks takes files, not folders, so it can't be combined with --recursive.")
+        }
         if skipDuplicates {
             throw ValidationError("--skip-duplicates checks single files; --tracks makes a new transcript from several.")
         }
@@ -577,5 +587,80 @@ extension Transcribe {
             conversationSpeakers: try conversationTracks(urls).map(\.speaker),
             notes: [translationNote], emitter: MCPProgressEmitter(enabled: mcp)
         )
+    }
+}
+
+extension Transcribe {
+    struct BatchFile: Equatable {
+        let source: URL
+        /// The folders between the folder named on the command line and the file; empty for a file named itself.
+        let subfolders: [String]
+    }
+
+    func batchFiles() throws -> [BatchFile] {
+        try batchFiles(inputs.map(Self.resolveInput))
+    }
+
+    /// The files a batch runs, a folder's in its own order; refused before anything runs when the outputs have nowhere to go.
+    func batchFiles(_ resolved: [ResolvedInput]) throws -> [BatchFile] {
+        let hasFolder = resolved.contains(where: \.isFolder)
+        if hasFolder, output != nil {
+            throw usageError("A folder gives one transcript per file: use --output-dir, or leave -o out to write each transcript beside its file.")
+        }
+        if !hasFolder, outputDir == nil {
+            throw usageError("Multiple inputs require --output-dir.")
+        }
+        let files = resolved.flatMap { input -> [BatchFile] in
+            input.isFolder ? Self.mediaFiles(in: input.url, recursive: recursive) : [BatchFile(source: input.url, subfolders: [])]
+        }
+        guard files.isEmpty else { return files }
+        let folders = resolved.map(\.url.path).joined(separator: ", ")
+        throw usageError(recursive
+            ? "No audio or video files in \(folders)."
+            : "No audio or video files directly in \(folders). Add --recursive to look in its subfolders.")
+    }
+
+    /// The audio and video files in `folder`, or below it with `recursive`, sorted by their path in the folder.
+    /// A linked file counts; a linked folder, a package and anything hidden do not.
+    static func mediaFiles(in folder: URL, recursive: Bool) -> [BatchFile] {
+        var found: [BatchFile] = []
+        collectMediaFiles(in: folder, subfolders: [], recursive: recursive, into: &found)
+        return found.sorted {
+            ($0.subfolders + [$0.source.lastPathComponent]).joined(separator: "/")
+                .localizedStandardCompare(($1.subfolders + [$1.source.lastPathComponent]).joined(separator: "/")) == .orderedAscending
+        }
+    }
+
+    private static func collectMediaFiles(in folder: URL, subfolders: [String], recursive: Bool, into found: inout [BatchFile]) {
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]
+        guard let children = try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+        ) else { return }
+        for child in children {
+            let values = try? child.resourceValues(forKeys: keys)
+            if values?.isSymbolicLink == true {
+                var isDirectory: ObjCBool = false
+                let target = child.resolvingSymlinksInPath()
+                guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDirectory), !isDirectory.boolValue else { continue }
+            } else if values?.isDirectory == true {
+                if recursive, values?.isPackage != true, !isPackage(child) {
+                    collectMediaFiles(in: child, subfolders: subfolders + [child.lastPathComponent], recursive: true, into: &found)
+                }
+                continue
+            }
+            if FolderWatcher.isMediaFile(child) { found.append(BatchFile(source: child, subfolders: subfolders)) }
+        }
+    }
+
+    /// A `.parola` bundle is a package even on a Mac where the app never registered the type.
+    static func isPackage(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "parola" || (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
+    }
+
+    /// Under --output-dir at the file's path in its folder, or beside the file when there is none.
+    static func target(for file: BatchFile, outputDir: URL?, format: ExportFormat) -> URL {
+        let name = "\(file.source.deletingPathExtension().lastPathComponent).\(format.fileExtension)"
+        guard let outputDir else { return file.source.deletingLastPathComponent().appendingPathComponent(name) }
+        return file.subfolders.reduce(outputDir) { $0.appendingPathComponent($1, isDirectory: true) }.appendingPathComponent(name)
     }
 }
