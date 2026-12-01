@@ -182,6 +182,7 @@ enum VoiceTestSupport {
                 embedding: Self.voice(voice), seconds: 30, entryID: "elsewhere-\(name)", speaker: name, source: .file
             )
             await model.withVoiceStore { await $0.add(sample, for: person.id) }
+            await model.refreshVoiceMirrors()
         }
         return person
     }

@@ -185,7 +185,7 @@ extension AppModel {
         if speakerVoices.entryStates[entryID] != kept { speakerVoices.entryStates[entryID] = kept }
     }
 
-    private func refreshVoiceMirrors() async {
+    func refreshVoiceMirrors() async {
         let (voiced, off) = await withVoiceStore { store in
             (Set(await store.voices.keys), await store.peopleNotRecognized)
         }
@@ -211,7 +211,14 @@ extension AppModel {
 
     /// Every change to an entry's speaker map ends here once it is written.
     func voiceMapChanged(_ entryID: LibraryEntry.ID) {
+        guard voiceWorkMayMatter(entryID) else { return }
         requestVoiceReconcile(entryID)
+    }
+
+    /// With the switch off, no voices and nothing marked in the entry, there is nothing to learn, drop or put back.
+    private func voiceWorkMayMatter(_ entryID: LibraryEntry.ID) -> Bool {
+        voiceRecognitionEnabled || !speakerVoices.peopleWithVoice.isEmpty || speakerVoices.entryStates[entryID] != nil
+            || speakerVoices.traces[entryID] != nil
     }
 
     /// One reconcile at a time across the library, at utility priority, in the order asked: a newer request for an
@@ -483,7 +490,8 @@ extension AppModel {
 
     /// Whether a landing will wait for voice names, so its batch sidecars are written after them.
     func voiceNamingMayRun(on landing: RunLanding) -> Bool {
-        voiceRecognitionEnabled && Self.voiceNamingKinds.contains(landing.kind) && landing.conversationSpeakers == nil
+        voiceRecognitionEnabled && !speakerVoices.peopleWithVoice.isEmpty && Self.voiceNamingKinds.contains(landing.kind)
+            && landing.conversationSpeakers == nil
             && landing.transcript.uniqueSpeakers.contains(where: Self.isDetectedSpeakerLabel)
     }
 
@@ -492,7 +500,7 @@ extension AppModel {
     func namesByVoice(_ landing: RunLanding, entry: LibraryEntry?) async -> RunLanding {
         guard let entry, Self.voiceNamingKinds.contains(landing.kind) else { return landing }
         let redo = landing.rerunEntryID != nil
-        guard redo || voiceNamingMayRun(on: landing) else { return landing }
+        guard (redo && voiceWorkMayMatter(entry.id)) || voiceNamingMayRun(on: landing) else { return landing }
         let started = ContinuousClock.now
         let naming = startVoiceNaming(in: entry.id, transcript: landing.transcript, redo: redo)
         let renames = await AsyncTimeout.run(speakerVoices.deadline, clock: clock) { await naming.value }
@@ -513,7 +521,7 @@ extension AppModel {
 
     /// Detect Speakers Again replaced the open entry's speakers: the old voice names go, and its new ones are matched.
     func nameSpeakersByVoice(afterDetectingIn entryID: LibraryEntry.ID) {
-        guard selectedEntryID == entryID, let transcript else { return }
+        guard selectedEntryID == entryID, let transcript, voiceWorkMayMatter(entryID) else { return }
         startVoiceNaming(in: entryID, transcript: transcript, redo: true)
     }
 
@@ -544,16 +552,15 @@ extension AppModel {
     }
 
     private func nameByVoice(in entryID: LibraryEntry.ID, transcript: Transcript, serial: Int) async -> [String: String] {
-        guard voiceRecognitionEnabled, let voiceEntry = await voiceEntry(entryID), voiceEntry.hearable,
-              let audio = voiceEntry.audio else { return [:] }
+        let detected = transcript.uniqueSpeakers.filter { Self.isDetectedSpeakerLabel($0) && $0 != VoiceMatcher.unknownSpeaker }
+        guard voiceRecognitionEnabled, !speakerVoices.peopleWithVoice.isEmpty, !detected.isEmpty else { return [:] }
         let known = await withVoiceStore { await $0.voices }
             .filter { person(id: $0.key) != nil && !speakerVoices.peopleNotRecognized.contains($0.key) }
+        guard !known.isEmpty, let voiceEntry = await voiceEntry(entryID), voiceEntry.hearable,
+              let audio = voiceEntry.audio else { return [:] }
         let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
-        let candidates = transcript.uniqueSpeakers.filter { label in
-            Self.isDetectedSpeakerLabel(label) && map[label] == nil && label != VoiceMatcher.unknownSpeaker
-                && !isMeSide(label: label, person: nil, in: voiceEntry)
-        }
-        guard !known.isEmpty, !candidates.isEmpty, !Task.isCancelled else { return [:] }
+        let candidates = detected.filter { map[$0] == nil && !isMeSide(label: $0, person: nil, in: voiceEntry) }
+        guard !candidates.isEmpty, !Task.isCancelled else { return [:] }
         let sampling = speakerVoices.sampling
         guard sampling.modelInstalled() else {
             fetchVoiceModel(thenReconcile: entryID)
