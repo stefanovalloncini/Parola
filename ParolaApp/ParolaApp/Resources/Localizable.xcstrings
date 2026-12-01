@@ -56,6 +56,17 @@
         }
       }
     },
+    "Parola couldn't keep writing the recording to disk, so it stopped the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a continuare a scrivere la registrazione su disco, quindi l'ha fermata."
+          }
+        }
+      }
+    },
     "Style on %@": {
       "extractionState": "manual",
       "localizations": {

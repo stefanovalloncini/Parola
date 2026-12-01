@@ -32,6 +32,19 @@ struct CaptureFileWriterTests {
         #expect(writer.failure != nil)
     }
 
+    @Test("the first failure is told once, with its reason, and a write after it tells nothing")
+    func failureIsToldOnce() {
+        let told = OSAllocatedUnfairLock(initialState: [String]())
+        let tee = CaptureTee()
+        tee.setWriteFailed { reason in told.withLock { $0.append(reason) } }
+        let writer = CaptureFileWriter(tee: tee) { _ in throw CocoaError(.fileNoSuchFile) }
+        writer.write(Self.buffer())
+        writer.write(Self.buffer())
+        writer.fail("fell behind")
+
+        #expect(told.withLock { $0 } == [FixedFailureText.recordingNotWritten])
+    }
+
     @Test("the first failure wins")
     func firstFailureWins() {
         let writer = CaptureFileWriter { _ in }

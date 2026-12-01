@@ -203,6 +203,10 @@ public actor SystemAudioSource: LiveAudioSource {
         self.tee.set(tee)
     }
 
+    public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        tee.setWriteFailed(handler)
+    }
+
     public func whenCaptureEnds(_ handler: @escaping @Sendable () -> Void) async {
         if endedByItself {
             handler()

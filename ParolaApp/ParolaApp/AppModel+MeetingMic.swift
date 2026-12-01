@@ -126,6 +126,7 @@ extension AppModel {
         if let live = liveMeeting, live.takeID == take.id { await capture.setTee(live.feed.mic) }
         await capture.whenInputChanges(micInputHandler(take: take.id, namesDevice: false))
         await capture.whenCaptureEnds(micTrackEndHandler(take: take.id))
+        await capture.whenWriteFails(takeWriteFailedHandler(take: take.id))
         do {
             try await capture.start(within: MicDeadline.start)
         } catch {

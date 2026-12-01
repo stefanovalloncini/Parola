@@ -1,16 +1,25 @@
 import AVFoundation
 import os
 
-/// Where a capture hands a copy of each chunk it wrote: one short lock and one array copy, never an await.
+/// Where a capture hands a copy of each chunk it wrote, and the reason its file stopped taking writes: one short lock, never an await.
 final class CaptureTee: Sendable {
     private struct State {
         var consumer: (@Sendable ([Float]) -> Void)?
+        var writeFailed: (@Sendable (String) -> Void)?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     func set(_ consumer: (@Sendable ([Float]) -> Void)?) {
         state.withLock { $0.consumer = consumer }
+    }
+
+    func setWriteFailed(_ handler: (@Sendable (String) -> Void)?) {
+        state.withLock { $0.writeFailed = handler }
+    }
+
+    func reportWriteFailed(_ reason: String) {
+        state.withLock { $0.writeFailed }?(reason)
     }
 
     func forward(_ buffer: AVAudioPCMBuffer) {
@@ -127,6 +136,11 @@ final class CaptureFileWriter: @unchecked Sendable {
     }
 
     func fail(_ reason: String) {
-        latchedFailure.withLock { if $0 == nil { $0 = reason } }
+        let first = latchedFailure.withLock { latched in
+            guard latched == nil else { return false }
+            latched = reason
+            return true
+        }
+        if first { tee.reportWriteFailed(reason) }
     }
 }

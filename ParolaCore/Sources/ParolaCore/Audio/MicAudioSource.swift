@@ -150,6 +150,10 @@ public actor MicAudioSource: LiveAudioSource {
         self.tee.set(tee)
     }
 
+    public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        tee.setWriteFailed(handler)
+    }
+
     /// Opens the input off the actor, like a restart, so a HAL call that never returns holds the engine queue rather than a
     /// thread of the concurrency pool; a cancel or a stop that lands meanwhile leaves nothing open.
     public func start() async throws {

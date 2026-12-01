@@ -5058,6 +5058,7 @@ final class AppModel {
                 case .microphone:
                     let mic = await makeTakeCapture(.microphone, take: take)
                     await mic.whenCaptureEnds(micCaptureEndHandler(take: take.id))
+                    await mic.whenWriteFails(takeWriteFailedHandler(take: take.id))
                     await mic.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
                     try await mic.start(within: MicDeadline.start)
                     guard await adoptLiveSource(mic, take: take) else { return }
@@ -5066,6 +5067,7 @@ final class AppModel {
                     tapsApps = sys is ProcessTapAudioSource
                     await prepareLiveMeeting(on: sys, take: take)
                     await sys.whenCaptureEnds(macCaptureEndHandler(take: take.id))
+                    await sys.whenWriteFails(takeWriteFailedHandler(take: take.id))
                     if sys is any TargetsGoneReporting {
                         let allowed = await tapConsentAnswer()
                         guard takeIsCurrent(take) else {

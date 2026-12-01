@@ -35,6 +35,25 @@ extension AppModel {
         stopTakeOnItsOwn(takeID, saying: Self.micStoppedTakeMessage())
     }
 
+    /// What a take's captures call when a file stops taking writes, as when its folder is deleted.
+    func takeWriteFailedHandler(take takeID: Int) -> @Sendable (String) -> Void {
+        { [weak self] reason in
+            Task { @MainActor in self?.takeWriteFailed(take: takeID, reason: reason) }
+        }
+    }
+
+    /// The take stops at once and keeps what landed; a full disk is left to the free-space watch.
+    func takeWriteFailed(take takeID: Int, reason: String) {
+        guard reason != FixedFailureText.recordingDiskFull,
+              activeTake?.id == takeID, let session = recording, session.takeID == takeID, session.isRunning else { return }
+        ParolaLog.error(.audioRecording, "a take's file stopped taking writes; stopping the take")
+        stopTakeOnItsOwn(takeID, saying: Self.writeFailedTakeMessage())
+    }
+
+    nonisolated static func writeFailedTakeMessage(bundle: Bundle = .main) -> String {
+        String(localized: "Parola couldn't keep writing the recording to disk, so it stopped the recording.", bundle: bundle)
+    }
+
     nonisolated static func micInputMessage(for change: MicInputChange, bundle: Bundle = .main) -> String {
         switch change {
         case .switched(let name):

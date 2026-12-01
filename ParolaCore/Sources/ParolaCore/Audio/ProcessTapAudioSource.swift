@@ -439,6 +439,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         self.tee.set(tee)
     }
 
+    public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        tee.setWriteFailed(handler)
+    }
+
     public func whenTargetsGone(_ handler: @escaping @Sendable () -> Void) async {
         await watch(watchedObjects, handler)
     }
