@@ -242,6 +242,41 @@ struct SpeakerVoiceLearningTests {
 
         #expect(fake.calls.isEmpty)
     }
+
+    @Test("renaming a person keeps the sample their entry gave and hears nothing again")
+    func renameKeepsTheSample() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-rename")
+        fake.hear("Anna", as: VoiceTestSupport.voice(2))
+        let entry = try await VoiceTestSupport.seed(model)
+        try await VoiceTestSupport.open(model, entry)
+        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.awaitVoiceWork()
+        let anna = try #require(model.person(named: "Anna"))
+
+        await model.renamePerson(anna.id, to: "Anna Rossi")
+        await model.awaitVoiceWork()
+
+        #expect(fake.calls.map(\.speaker) == ["Anna"])
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
+    }
+
+    @Test("a sample stays while its entry's audio can't be found")
+    func missingAudioKeepsTheSample() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("learn-missing-audio")
+        fake.hear("Anna", as: VoiceTestSupport.voice(2))
+        let entry = try await VoiceTestSupport.seed(model)
+        try await VoiceTestSupport.open(model, entry)
+        await model.assignSpeaker(label: "Speaker 2", toNewPersonNamed: "Anna")
+        await model.awaitVoiceWork()
+        let anna = try #require(model.person(named: "Anna"))
+        let stored = try #require(model.libraryEntry(id: entry.id))
+        try FileManager.default.removeItem(at: try AppModel.storedAudioURL(of: stored))
+
+        await model.assignSpeaker(label: "Speaker 1", toNewPersonNamed: "Bruno")
+        await model.awaitVoiceWork()
+
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model) == [entry.id])
+    }
 }
 
 @MainActor

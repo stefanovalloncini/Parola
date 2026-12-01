@@ -288,34 +288,47 @@ extension AppModel {
         let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
         settleVoiceMarks(in: entryID, map: map)
         let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
-        let wanted = voiceEntry.hearable ? learnablePairs(map: map, state: state, in: voiceEntry) : [:]
-        let stale = held.filter { wanted[$0.key] == nil || (voiceRecognitionEnabled && wanted[$0.key] != $0.value) }
-        for person in stale.keys { queueVoiceStore { _ = await $0.removeSample(entryID: entryID, person: person) } }
-        let missing = wanted.filter { held[$0.key] != $0.value }
-        guard voiceRecognitionEnabled, !missing.isEmpty, let audio = voiceEntry.audio else {
-            if !stale.isEmpty || marked { await refreshVoiceMirrors() }
+        let conversation = voiceEntry.entry.manifest.conversationSpeakers != nil
+        let wanted = conversation ? [:] : learnablePairs(map: map, state: state, in: voiceEntry)
+        let gone = held.keys.filter { wanted[$0] == nil }
+        for person in gone { queueVoiceStore { _ = await $0.removeSample(entryID: entryID, person: person) } }
+        let unheard = wanted.filter { held[$0.key] != $0.value }
+        guard voiceRecognitionEnabled, !unheard.isEmpty, let audio = voiceEntry.audio,
+              let transcript = await voiceTranscript(of: entryID), !Task.isCancelled else {
+            if !gone.isEmpty || marked { await refreshVoiceMirrors() }
             return 0
         }
+        // A sample under a label that was only renamed still holds this person's speech; one under a label that now
+        // stands for another speaker is heard again.
+        let labels = Set(transcript.uniqueSpeakers)
+        let moved = Set(unheard.keys.filter { person in
+            held[person].map { labels.contains($0) && map[$0] != person } ?? false
+        })
+        let hearing = unheard.filter { held[$0.key] == nil || moved.contains($0.key) }
         let sampling = speakerVoices.sampling
-        guard sampling.modelInstalled() else {
-            if !stale.isEmpty { await refreshVoiceMirrors() }
-            fetchVoiceModel(thenReconcile: entryID)
+        guard !hearing.isEmpty, sampling.modelInstalled() else {
+            if !gone.isEmpty || marked { await refreshVoiceMirrors() }
+            if !hearing.isEmpty { fetchVoiceModel(thenReconcile: entryID) }
             return 0
         }
-        guard let transcript = await voiceTranscript(of: entryID) else { return 0 }
         var learned = 0
-        for (person, label) in missing.sorted(by: { $0.value < $1.value }) {
+        for (person, label) in hearing.sorted(by: { $0.value < $1.value }) {
             guard !Task.isCancelled else { break }
             let sample = await sampling.sample(
                 speaker: label, in: transcript, audioURL: audio, channel: voiceEntry.channel, entryID: entryID,
                 source: voiceEntry.source
             )
-            guard let sample, !Task.isCancelled, voiceRecognitionEnabled else { continue }
+            guard !Task.isCancelled, voiceRecognitionEnabled else { break }
             let now = learnablePairs(
                 map: voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments),
                 state: speakerVoices.entryStates[entryID] ?? EntryVoiceState(), in: voiceEntry
             )
             guard now[person] == label else { continue }
+            guard let sample else {
+                guard moved.contains(person) else { continue }
+                queueVoiceStore { _ = await $0.removeSample(entryID: entryID, person: person) }
+                continue
+            }
             if await withVoiceStore({ await $0.add(sample, for: person) }) { learned += 1 }
         }
         await refreshVoiceMirrors()
