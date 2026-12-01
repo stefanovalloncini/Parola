@@ -9,14 +9,26 @@ struct StatisticsView: View {
     @State private var activityRange: ActivityRange = .days30
     @State private var recordValueWidth: CGFloat?
     @State private var titleInToolbar = false
+    private let now: () -> Date
+    private let calendar: Calendar
+    private let names: SourceAppNameCache
 
     /// The page title is gone once the page has moved about as far as the title is tall.
     private static let titleScrollThreshold: CGFloat = 56
 
-    /// Seeded only by tests; in the app the `.task` fills it on the first pass.
-    init(stats: LibraryStatistics? = nil, dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation] = [:]) {
+    /// Seeded only by tests, which also fix the clock and the app names; in the app the `.task` fills it on the first pass.
+    init(
+        stats: LibraryStatistics? = nil,
+        dictation: [LibraryStatistics.Span: LibraryStatistics.Dictation] = [:],
+        now: @escaping () -> Date = Date.init,
+        calendar: Calendar = .current,
+        names: SourceAppNameCache = .shared
+    ) {
         _stats = State(initialValue: stats)
         _dictation = State(initialValue: dictation)
+        self.now = now
+        self.calendar = calendar
+        self.names = names
     }
 
     static func dictation(
@@ -73,8 +85,9 @@ struct StatisticsView: View {
         }
         .task(id: model.libraryVersion) {
             let entries = model.libraryEntries
-            dictation = Self.dictation(in: entries)
-            stats = LibraryStatistics.compute(entries: entries)
+            let today = now()
+            dictation = Self.dictation(in: entries, now: today, calendar: calendar, names: names)
+            stats = LibraryStatistics.compute(entries: entries, now: today, calendar: calendar)
         }
         .axBranch("Statistics")
     }

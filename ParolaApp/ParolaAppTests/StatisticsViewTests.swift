@@ -103,12 +103,12 @@ struct StatisticsViewTests {
             let model = makeModel(defaults, entries: entries)
             let calendar = Calendar(identifier: .gregorian)
             let stats = LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar)
-            let dictation = StatisticsView.dictation(
-                in: entries, now: Self.reference, calendar: calendar, names: SourceAppNameCache { LibraryStatistics.Dictation.fallbackName(for: $0) }
-            )
+            let names = SourceAppNameCache { LibraryStatistics.Dictation.fallbackName(for: $0) }
+            let dictation = StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names)
             // The narrowest the page can be in that window: the sidebar may take its widest.
             let width = size.width - MainWindowLayout.sidebarMaxWidth
-            let host = NSHostingView(rootView: StatisticsView(stats: stats, dictation: dictation).environment(model))
+            let page = StatisticsView(stats: stats, dictation: dictation, now: { Self.reference }, calendar: calendar, names: names)
+            let host = NSHostingView(rootView: page.environment(model).environment(\.sourceAppIcons, SourceAppIconCache { _ in nil }))
             host.frame = NSRect(x: 0, y: 0, width: width, height: size.height)
             host.layoutSubtreeIfNeeded()
             let overflowing = viewsPastEdges(of: host, axis: .horizontal)
@@ -167,10 +167,13 @@ struct StatisticsViewTests {
     private func dictationPage(_ entries: [LibraryEntry], _ defaults: UserDefaults) -> HostedWindow {
         let model = makeModel(defaults, entries: entries)
         let calendar = Calendar(identifier: .gregorian)
-        let names = SourceAppNameCache { $0 == "com.apple.mail" ? "Mail" : LibraryStatistics.Dictation.fallbackName(for: $0) }
+        let names = SourceAppNameCache { $0 == "com.apple.mail" ? "Letters" : LibraryStatistics.Dictation.fallbackName(for: $0) }
         let view = StatisticsView(
             stats: LibraryStatistics.compute(entries: entries, now: Self.reference, calendar: calendar),
-            dictation: StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names)
+            dictation: StatisticsView.dictation(in: entries, now: Self.reference, calendar: calendar, names: names),
+            now: { Self.reference },
+            calendar: calendar,
+            names: names
         )
         return HostedWindow(view.environment(model).environment(\.sourceAppIcons, SourceAppIconCache { _ in nil }))
     }
@@ -204,14 +207,14 @@ struct StatisticsViewTests {
             #expect(wordsTile, "\(said)")
             #expect(paceTile, "\(said)")
             #expect(words.contains("Where you dictate"), "\(words)")
-            #expect(words.contains(StatisticsCopy.appRow(name: "Mail", words: 1_240)), "\(words)")
+            #expect(words.contains(StatisticsCopy.appRow(name: "Letters", words: 1_240)), "\(words)")
         }
     }
 
     @Test("dictations outside the span leave one quiet line in the band")
     func dictationBandWithNothingInRange() {
         withIsolatedDefaults { defaults in
-            let old = entry("old", timing: nil, audio: 120, words: 200, daysAgo: 400, category: .dictation)
+            let old = entry("old", timing: nil, audio: 120, words: 200, daysAgo: 60, category: .dictation)
             let page = dictationPage(seededEntries + [old], defaults)
             defer { page.close() }
             let words = HostedAccessibility.words(in: page.host)
