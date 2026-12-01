@@ -65,4 +65,20 @@ struct IgnoredSegmentsTests {
         #expect(decoded.first?.pattern == "Hmm")
         #expect(decoded.first?.enabled == true)
     }
+
+    @Test("a pasted list gives one phrase per line, trimmed, without blanks or repeats of the list or the rules")
+    func pastedList() {
+        let existing = [IgnoredSegmentRule(pattern: "Thanks for watching!"), IgnoredSegmentRule(pattern: "uh", enabled: false)]
+        let list = "  Like and subscribe.  \n\nUH\n[Music]\r\nthanks for watching!\n[music]\n   \nSee you"
+        let phrases = IgnoredSegments.phrases(fromList: list, existing: existing)
+        #expect(phrases == ["Like and subscribe.", "[Music]", "See you"])
+    }
+
+    @Test("a line is short enough to offer as a phrase up to the limit")
+    func phraseLimit() {
+        #expect(IgnoredSegments.offersAsPhrase(" Thanks for watching! "))
+        #expect(IgnoredSegments.offersAsPhrase(String(repeating: "a", count: IgnoredSegments.phraseLengthLimit)))
+        #expect(!IgnoredSegments.offersAsPhrase(String(repeating: "a", count: IgnoredSegments.phraseLengthLimit + 1)))
+        #expect(!IgnoredSegments.offersAsPhrase("   "))
+    }
 }

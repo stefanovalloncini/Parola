@@ -74,6 +74,19 @@ struct ContentSheetsModifier: ViewModifier {
             } message: { ask in
                 Text(verbatim: Self.retranscribeMessage(for: ask))
             }
+            .alert("Ignore This Phrase?", isPresented: Binding(get: { model.ignoredPhraseDraft != nil }, set: { _ in })) {
+                TextField("Phrase", text: Binding(
+                    get: { model.ignoredPhraseDraft?.text ?? "" },
+                    set: { model.ignoredPhraseDraft?.text = $0 }
+                ))
+                .axLeaf("IgnorePhrase.TextField.Phrase")
+                Button("Cancel", role: .cancel) { model.cancelIgnoredPhrase() }
+                    .axLeaf("IgnorePhrase.Button.Cancel")
+                Button("Ignore Phrase") { model.confirmIgnoredPhrase() }
+                    .axLeaf("IgnorePhrase.Button.Confirm")
+            } message: {
+                Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
+            }
             .alert("Discard this recording?", isPresented: $confirmingRecoveryDiscard) {
                 // Return keeps the take: only a deliberate click deletes it.
                 Button("Cancel", role: .cancel) {}

@@ -116,7 +116,7 @@ struct ParagraphMenu {
         let hasEntry = hasEntry
         let hasNote = host.note(for: segment.id)?.isEmpty == false
         let isFavorite = host.favorites.contains(segment.id)
-        return [
+        var items = [
             MenuActionItem(
                 id: "note", title: hasNote ? Text("Edit Note…") : Text("Add Note…"), symbol: "note.text",
                 isEnabled: { hasEntry }, leaf: "Chunk.MenuItem.Note"
@@ -126,6 +126,12 @@ struct ParagraphMenu {
                 isEnabled: { hasEntry }, leaf: "Chunk.MenuItem.Favorite"
             ) { model.toggleSegmentFavorite(segment.id) },
         ]
+        if model.offersIgnorePhrase(segment) {
+            items.append(MenuActionItem(
+                id: "ignorePhrase", title: Text("Ignore This Phrase…"), symbol: "eye.slash", leaf: "Chunk.MenuItem.IgnorePhrase"
+            ) { model.beginIgnoringPhrase(of: segment) })
+        }
+        return items
     }
 }
 

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ParolaCore
 
@@ -12,6 +13,7 @@ struct IgnoredSegmentsPane: View {
     @State private var query = RuleListQuery()
     @State private var selection: IgnoredSegmentRule.ID?
     @State private var addedNotice: AddedNotice?
+    @State private var pastedList: PastedList?
 
     var body: some View {
         let displayed = displayedRules
@@ -25,6 +27,11 @@ struct IgnoredSegmentsPane: View {
                     .disabled(!hasMissingSuggestions)
                     .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
                     .axLeaf("IgnoredSegments.Button.AddSuggested")
+                    Button("Paste a List…") {
+                        pastedList = PastedList(text: NSPasteboard.general.string(forType: .string) ?? "")
+                    }
+                    .help("Add several phrases at once, one per line.")
+                    .axLeaf("IgnoredSegments.Button.PasteList")
                     if let addedNotice, addedNotice.total == model.ignoredSegmentRules.count {
                         Text("Phrases added: \(addedNotice.count)")
                             .foregroundStyle(.secondary)
@@ -61,6 +68,15 @@ struct IgnoredSegmentsPane: View {
 
             SettingHelper(text: "A segment is removed when its entire text equals a pattern, ignoring case and punctuation around it. Speech models sometimes invent phrases like “Thanks for watching!” or “[Music]” over silence or music; the suggested phrases catch those. Applies to new transcriptions; saved transcripts don't change.")
             ResetPaneButton(scope: .ignoredSegments)
+        }
+        .sheet(item: $pastedList) { list in
+            PasteListSheet(text: list.text) { text in
+                pastedList = nil
+                let added = model.addIgnoredPhrases(fromList: text)
+                addedNotice = AddedNotice(count: added, total: model.ignoredSegmentRules.count)
+            } cancel: {
+                pastedList = nil
+            }
         }
     }
 
@@ -133,5 +149,55 @@ private struct IgnoredRuleRow: View {
                 .selectsRuleRowOnFocus()
                 .axLeaf("IgnoredSegments.TextField.Pattern")
         }
+    }
+}
+
+private struct PastedList: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+/// Paste a List…: the clipboard's text to check over first, one phrase per line.
+private struct PasteListSheet: View {
+    let add: (String) -> Void
+    let cancel: () -> Void
+    @State private var text: String
+
+    init(text: String, add: @escaping (String) -> Void, cancel: @escaping () -> Void) {
+        _text = State(initialValue: text)
+        self.add = add
+        self.cancel = cancel
+    }
+
+    var body: some View {
+        SheetFrame(title: "Paste a List", onClose: cancel) {
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                Text("One phrase per line. Blank lines and phrases already in the list are skipped.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextEditor(text: $text)
+                    .font(DS.Font.body)
+                    .frame(height: 180)
+                    .axLeaf("TextEditor.Phrases")
+            }
+            .padding(DS.Spacing.regular)
+        } footer: {
+            HStack(spacing: DS.Spacing.small) {
+                Spacer(minLength: DS.Spacing.small)
+                Button("Cancel", action: cancel)
+                    .sheetSecondaryAction()
+                    .keyboardShortcut(.cancelAction)
+                    .axLeaf("Button.Cancel")
+                Button("Add Phrases") { add(text) }
+                    .sheetPrimaryAction()
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .axLeaf("Button.AddPhrases")
+            }
+        }
+        .sheetSize(width: 420, minHeight: 0)
+        .footerHasCancel()
+        .axBranch("PasteList")
     }
 }

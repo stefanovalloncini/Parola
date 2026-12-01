@@ -619,7 +619,13 @@ struct SegmentCard: View {
         let delete = MenuActionItem(
             id: "delete", title: Text("Delete Segment"), symbol: "trash", isDestructive: true, leaf: "Card.MenuItem.Delete"
         ) { model.deleteSegment(id: segment.id) }
-        return [start, edit, copyItems, reshape, [assign], [delete]]
+        var speakerAndPhrase = [assign]
+        if model.offersIgnorePhrase(segment) {
+            speakerAndPhrase.append(MenuActionItem(
+                id: "ignorePhrase", title: Text("Ignore This Phrase…"), symbol: "eye.slash", leaf: "Card.MenuItem.IgnorePhrase"
+            ) { model.beginIgnoringPhrase(of: segment) })
+        }
+        return [start, edit, copyItems, reshape, speakerAndPhrase, [delete]]
     }
 
     private var copyItems: [MenuActionItem] {

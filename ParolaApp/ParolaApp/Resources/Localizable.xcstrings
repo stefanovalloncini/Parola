@@ -33132,6 +33132,116 @@
           }
         }
       }
+    },
+    "Ignore This Phrase…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora questa frase…"
+          }
+        }
+      }
+    },
+    "Ignore This Phrase?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorare questa frase?"
+          }
+        }
+      }
+    },
+    "Phrase" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase"
+          }
+        }
+      }
+    },
+    "Ignore Phrase" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora frase"
+          }
+        }
+      }
+    },
+    "New transcripts will leave out any line that says only this. This transcript stays as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nuove trascrizioni tralasceranno ogni riga che dice solo questo. Questa trascrizione resta com'è."
+          }
+        }
+      }
+    },
+    "Paste a List…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla un elenco…"
+          }
+        }
+      }
+    },
+    "Add several phrases at once, one per line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi più frasi insieme, una per riga."
+          }
+        }
+      }
+    },
+    "Paste a List" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla un elenco"
+          }
+        }
+      }
+    },
+    "One phrase per line. Blank lines and phrases already in the list are skipped." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una frase per riga. Le righe vuote e le frasi già presenti vengono saltate."
+          }
+        }
+      }
+    },
+    "Add Phrases" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi frasi"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

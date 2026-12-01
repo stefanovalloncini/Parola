@@ -1167,6 +1167,7 @@ final class AppModel {
     var ignoredSegmentRules: [IgnoredSegmentRule] = [] {
         didSet { saveIgnoredSegmentRules() }
     }
+    var ignoredPhraseDraft: IgnoredPhraseDraft?
 
     var findReplaceRules: [FindReplaceRule] = [] {
         didSet { saveFindReplaceRules() }

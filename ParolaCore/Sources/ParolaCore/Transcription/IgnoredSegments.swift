@@ -47,6 +47,32 @@ public enum IgnoredSegments {
         segments.filter { !HallucinationPhrases.matchSet.contains(normalized($0.text)) }
     }
 
+    /// The longest line, in characters, offered to add as a phrase from a transcript.
+    public static let phraseLengthLimit = 80
+
+    /// Whether a transcript line is short enough to offer as a phrase to ignore.
+    public static func offersAsPhrase(_ text: String) -> Bool {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !body.isEmpty && body.count <= phraseLengthLimit
+    }
+
+    /// The phrases of a pasted list, one per line, trimmed, leaving out blank lines and any phrase the list
+    /// already gave or an existing rule covers; compared as ``apply(rules:to:)`` matches.
+    public static func phrases(fromList text: String, existing: [IgnoredSegmentRule]) -> [String] {
+        var seen = Set(
+            existing
+                .filter { !$0.pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                .map { normalized($0.pattern) }
+        )
+        var phrases: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let phrase = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !phrase.isEmpty, seen.insert(normalized(phrase)).inserted else { continue }
+            phrases.append(phrase)
+        }
+        return phrases
+    }
+
     private static let trimmed = CharacterSet(charactersIn: ".!?…。！？,、♪-—¡¿")
         .union(.whitespacesAndNewlines)
 }

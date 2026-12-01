@@ -15,6 +15,35 @@ extension AppModel {
         return missing.count
     }
 
+    func offersIgnorePhrase(_ segment: TranscriptSegment) -> Bool {
+        IgnoredSegments.offersAsPhrase(segment.text)
+    }
+
+    /// Ignore This Phrase…: the add flow, filled with the line's text, waiting for the user to confirm.
+    func beginIgnoringPhrase(of segment: TranscriptSegment) {
+        guard offersIgnorePhrase(segment) else { return }
+        ignoredPhraseDraft = IgnoredPhraseDraft(text: segment.text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func confirmIgnoredPhrase() {
+        guard let draft = ignoredPhraseDraft else { return }
+        ignoredPhraseDraft = nil
+        addIgnoredPhrases(fromList: draft.text)
+    }
+
+    func cancelIgnoredPhrase() {
+        ignoredPhraseDraft = nil
+    }
+
+    /// One phrase per line, each added once; returns how many were new.
+    @discardableResult
+    func addIgnoredPhrases(fromList text: String) -> Int {
+        let phrases = IgnoredSegments.phrases(fromList: text, existing: ignoredSegmentRules)
+        guard !phrases.isEmpty else { return 0 }
+        ignoredSegmentRules.append(contentsOf: phrases.map { IgnoredSegmentRule(pattern: $0) })
+        return phrases.count
+    }
+
     func saveIgnoredSegmentRules() {
         writeJSON(ignoredSegmentRules, for: .ignoredSegmentRules)
     }
@@ -78,4 +107,9 @@ extension AppModel {
             await refreshPeople()
         }
     }
+}
+
+struct IgnoredPhraseDraft: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
 }

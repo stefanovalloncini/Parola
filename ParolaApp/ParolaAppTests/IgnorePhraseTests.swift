@@ -1,0 +1,50 @@
+import Foundation
+import Testing
+import ParolaCore
+@testable import Parola
+import ParolaTestSupport
+
+@MainActor
+@Suite("Ignore a phrase")
+struct IgnorePhraseTests {
+    private func makeModel() -> AppModel {
+        AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("ignorephrase"))
+    }
+
+    @Test("Ignore This Phrase… opens the add flow with the line's text, and adds it only once confirmed")
+    func prefilledFromALine() {
+        let model = makeModel()
+        let before = model.ignoredSegmentRules.count
+        let segment = TranscriptSegment(id: 4, start: 0, end: 2, text: "  Okay, that's all for today! ")
+        #expect(model.offersIgnorePhrase(segment))
+        model.beginIgnoringPhrase(of: segment)
+        #expect(model.ignoredPhraseDraft?.text == "Okay, that's all for today!")
+        #expect(model.ignoredSegmentRules.count == before)
+
+        model.ignoredPhraseDraft?.text = "That's all for today"
+        model.confirmIgnoredPhrase()
+        #expect(model.ignoredPhraseDraft == nil)
+        #expect(model.ignoredSegmentRules.count == before + 1)
+        #expect(model.ignoredSegmentRules.last?.pattern == "That's all for today")
+
+        model.beginIgnoringPhrase(of: segment)
+        model.cancelIgnoredPhrase()
+        #expect(model.ignoredSegmentRules.count == before + 1)
+    }
+
+    @Test("a long line is not offered")
+    func longLineNotOffered() {
+        let model = makeModel()
+        let long = TranscriptSegment(id: 1, start: 0, end: 9, text: String(repeating: "word ", count: 20))
+        #expect(!model.offersIgnorePhrase(long))
+    }
+
+    @Test("a pasted list adds each new phrase once and says how many")
+    func pastedList() {
+        let model = makeModel()
+        model.ignoredSegmentRules = [IgnoredSegmentRule(pattern: "[Music]")]
+        let added = model.addIgnoredPhrases(fromList: "[music]\nOkay bye\n\n okay bye \nSee you")
+        #expect(added == 2)
+        #expect(model.ignoredSegmentRules.map(\.pattern) == ["[Music]", "Okay bye", "See you"])
+    }
+}
