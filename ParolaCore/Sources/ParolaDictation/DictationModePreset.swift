@@ -24,6 +24,11 @@ public struct DictationModePreset: Codable, Sendable, Identifiable, Hashable {
 }
 
 public extension DictationModePreset {
+    /// The style with no clean-up. Its id, stored as an app's prompt, keeps that app on Voice whatever the default style is.
+    static var voice: DictationModePreset { builtIns[0] }
+
+    static var voiceID: String { voice.id.uuidString }
+
     static let builtIns: [DictationModePreset] = [
         DictationModePreset(
             id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!,

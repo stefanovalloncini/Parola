@@ -10,7 +10,15 @@ struct CorrectionsPane: View {
 
     var body: some View {
         let visible = visibleRules
+        @Bindable var model = model
         return SettingsForm {
+            SettingsSection {
+                SettingRow("Use corrections",
+                           description: "When off, dictation goes in without your corrections or Find & Replace rules. Each rule keeps its own switch.") {
+                    Toggle("", isOn: $model.dictationCorrectionsEnabled).labelsHidden()
+                        .axLeaf("Corrections.Toggle.Enabled")
+                }
+            }
             Section {
                 if model.correctionRules.isEmpty {
                     InlineEmptyText("No corrections yet")

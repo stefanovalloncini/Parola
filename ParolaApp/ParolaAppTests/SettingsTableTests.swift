@@ -36,14 +36,14 @@ struct SettingsTableTests {
         "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
         "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
-        "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
+        "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
-        "snippets", "correctionRules",
+        "snippets", "dictationCorrectionsEnabled", "correctionRules",
         "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople",
@@ -106,12 +106,12 @@ struct SettingsTableTests {
         .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
-            "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections",
+            "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
             "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         ],
         .snippets: ["snippets"],
-        .corrections: ["correctionRules"],
+        .corrections: ["dictationCorrectionsEnabled", "correctionRules"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
         .people: ["showMostUsedPeople"],
@@ -141,11 +141,11 @@ struct SettingsTableTests {
         .watchedFolders: [],
         .dictation: [
             "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationIndicatorStyleRaw",
-            "dictationCleanupPromptID", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationPasteDelayMs",
+            "dictationCleanupPromptID", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation", "dictationPasteDelayMs",
             "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "dictationHUDSpots",
         ],
         .snippets: [],
-        .corrections: [],
+        .corrections: ["dictationCorrectionsEnabled"],
         .findReplace: [],
         .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
         .autoExport: ["autoExportRecording", "autoExportSummary"],
@@ -180,6 +180,7 @@ struct SettingsTableTests {
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
         "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
+        "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
     ]
 
     @Test("the settings lists stay as they were")
@@ -203,8 +204,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 141)
-        #expect(expected.count == 132)
+        #expect(Self.tableKeys.count == 143)
+        #expect(expected.count == 134)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -259,6 +260,7 @@ struct SettingsTableTests {
             "dictationPerAppOverridesJSON": .string("{}"),
             "dictationHudOpacity": .double(1),
             "dictationStripSelfCorrections": .bool(false),
+            "dictationSpokenPunctuation": .string(""),
             "dictationPasteDelayMs": .int(0),
             "dictationMatchesKeyboardLanguage": .bool(false),
             "dictationSounds": .bool(false),
@@ -281,6 +283,7 @@ struct SettingsTableTests {
             "liveTextModel": .string(""),
             "liveTranscriptPanelClosed": .bool(false),
             "liveTranscriptKeepOnTop": .bool(true),
+            "dictationCorrectionsEnabled": .bool(true),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),
             "autoTranslate": .bool(false),

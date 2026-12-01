@@ -54,8 +54,18 @@ extension AppModel {
 
     func dictationOverridePromptID(for bundleID: String) -> String {
         guard let id = defaultDictationWorkflow(for: bundleID).promptID,
-              Prompt.builtIns.contains(where: { $0.id.uuidString == id }) else { return "" }
+              id == DictationModePreset.voiceID || dictationPrompt(id: id) != nil else { return "" }
         return id
+    }
+
+    /// A built-in prompt or one of the user's, by its id.
+    func dictationPrompt(id: String) -> Prompt? {
+        Self.dictationPrompt(id: id, userPrompts: cachedDictationUserPrompts)
+    }
+
+    nonisolated static func dictationPrompt(id: String, userPrompts: [Prompt]) -> Prompt? {
+        guard let uuid = UUID(uuidString: id) else { return nil }
+        return Prompt.builtIns.first { $0.id == uuid } ?? userPrompts.first { $0.id == uuid }
     }
 
     func setDictationOverridePromptID(_ promptID: String, for bundleID: String) {
@@ -441,8 +451,7 @@ extension AppModel {
 
 
     private func currentDictationCleanupPrompt() -> Prompt? {
-        guard let uuid = UUID(uuidString: dictationCleanupPromptID) else { return nil }
-        return Prompt.builtIns.first { $0.id == uuid }
+        dictationPrompt(id: dictationCleanupPromptID)
     }
 
     nonisolated static func dictationProcessor(for target: DictationTarget?, pieces: DictationProcessorPieces) -> any TextPostProcessor {
@@ -474,6 +483,8 @@ extension AppModel {
             contextConfig: contextConfig,
             contextBudget: contextConfig.isAllDisabled ? nil : tokenBudget(for: .dictationCleanup),
             language: selectedLanguage,
+            spokenPunctuation: dictationSpokenPunctuation,
+            promptLookup: { [userPrompts = cachedDictationUserPrompts] in Self.dictationPrompt(id: $0, userPrompts: userPrompts) },
             cleanupRunner: dictationCleanupRunner()
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
@@ -481,12 +492,14 @@ extension AppModel {
         if dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
         }
-        if correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
-            before.append(CorrectionRuleSet(rules: correctionRules))
-        }
-        let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
-        if !findReplace.isEmpty {
-            before.append(findReplace)
+        if dictationCorrectionsEnabled {
+            if correctionRules.contains(where: { $0.enabled && !$0.from.isEmpty }) {
+                before.append(CorrectionRuleSet(rules: correctionRules))
+            }
+            let findReplace = FindReplacePostProcessor(rules: findReplaceRules)
+            if !findReplace.isEmpty {
+                before.append(findReplace)
+            }
         }
         let expander = snippets.contains(where: { $0.enabled }) ? makeSnippetExpander() : nil
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
@@ -542,6 +555,7 @@ extension AppModel {
         let prompts = (Prompt.builtIns + user).filter { !$0.triggerWords.isEmpty }
         await MainActor.run {
             self.cachedDictationTriggerPrompts = prompts
+            self.cachedDictationUserPrompts = user
         }
     }
 
@@ -578,6 +592,22 @@ extension AppModel {
 
     func abortDictation() {
         dictationController.abort()
+    }
+
+    /// Nil until the user flips the switch: clean-up styles then keep spoken punctuation and Voice goes without.
+    var dictationSpokenPunctuation: Bool? {
+        get {
+            switch dictationSpokenPunctuationRaw {
+            case "on": true
+            case "off": false
+            default: nil
+            }
+        }
+        set { dictationSpokenPunctuationRaw = newValue.map { $0 ? "on" : "off" } ?? "" }
+    }
+
+    func spokenPunctuationIsOn(withCleanup cleanup: Bool) -> Bool {
+        dictationSpokenPunctuation ?? cleanup
     }
 
     func applyIndicatorStyleChange() {

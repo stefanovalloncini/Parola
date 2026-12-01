@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Use corrections": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le correzioni"
+          }
+        }
+      }
+    },
+    "When off, dictation goes in without your corrections or Find & Replace rules. Each rule keeps its own switch.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se è spento, la dettatura entra senza le tue correzioni e senza le regole di Trova e sostituisci. Ogni regola tiene il suo interruttore."
+          }
+        }
+      }
+    },
+    "Spoken punctuation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punteggiatura a voce"
+          }
+        }
+      }
+    },
+    "Turns “new line”, “comma” or “question mark” into the mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trasforma “a capo”, “virgola” o “punto interrogativo” nel segno, in inglese e in italiano. Finché non lo cambi, è attiva per gli stili che puliscono e spenta per Voce."
+          }
+        }
+      }
+    },
     "Not cleaned up: your AI service can't be used now, and the on-device model isn't available": {
       "extractionState": "manual",
       "localizations": {

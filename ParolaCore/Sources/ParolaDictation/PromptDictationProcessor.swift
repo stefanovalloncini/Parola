@@ -23,6 +23,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let cleanupClock: any Clock<Duration>
     public let cleanupRunner: @Sendable (Prompt, String) async throws -> String?
     public let promptLookup: @Sendable (String) -> Prompt?
+    /// Whether spoken commands like "new line" become punctuation. Nil keeps each style's default: on with a clean-up, off on Voice.
+    public let spokenPunctuation: Bool?
     public var target: DictationTarget?
     public private(set) var isBound = false
     public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
@@ -38,6 +40,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         targetReader: (any DictationTargetReader)? = nil,
         cleanupTimeout: Duration = .seconds(20),
         cleanupClock: any Clock<Duration> = ContinuousClock(),
+        spokenPunctuation: Bool? = nil,
         promptLookup: (@Sendable (String) -> Prompt?)? = nil,
         cleanupRunner: (@Sendable (Prompt, String) async throws -> String?)? = nil
     ) {
@@ -51,6 +54,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         self.targetReader = targetReader ?? NoTargetReader()
         self.cleanupTimeout = cleanupTimeout
         self.cleanupClock = cleanupClock
+        self.spokenPunctuation = spokenPunctuation
         self.promptLookup = promptLookup ?? Self.builtInPrompt
         self.cleanupRunner = cleanupRunner ?? Self.onDeviceCleanup
     }
@@ -74,10 +78,28 @@ public struct PromptDictationProcessor: TextPostProcessor {
         return try await PromptRunner.run(prompt, on: input, model: model)
     }
 
-    /// Spoken-punctuation and capitalization cleanup that feeds the LLM. Never applied on
-    /// the promptless "Voice" path, which inserts the transcript exactly as spoken.
-    public static func rewritten(_ text: String, language: String?) -> String {
-        SentenceCapitalizer.applyTo(PronounCapitalizer.applyTo(VoiceCommands.applyTo(text, language: language), language: language))
+    /// Spoken-punctuation and capitalization cleanup that feeds the LLM. The promptless "Voice" path gets at most the spoken punctuation.
+    public static func rewritten(_ text: String, language: String?, spokenPunctuation: Bool = true) -> String {
+        let punctuated = spokenPunctuation ? VoiceCommands.applyTo(text, language: language) : text
+        return SentenceCapitalizer.applyTo(PronounCapitalizer.applyTo(punctuated, language: language))
+    }
+
+    /// The clean-up prompt the style for `target` runs, before any trigger word: nil when that style is Voice.
+    public func stylePrompt(for target: DictationTarget?) -> Prompt? {
+        stylePrompt(for: resolvedWorkflow(for: target))
+    }
+
+    private func resolvedWorkflow(for target: DictationTarget?) -> ResolvedWorkflow {
+        let lookup = promptLookup
+        return DictationWorkflowMap.resolve(
+            in: workflows, bundleID: target?.bundleID, url: target?.url,
+            promptExists: { $0 == DictationModePreset.voiceID || lookup($0) != nil }
+        )
+    }
+
+    private func stylePrompt(for resolved: ResolvedWorkflow) -> Prompt? {
+        guard let id = resolved.promptID else { return defaultPrompt }
+        return id == DictationModePreset.voiceID ? nil : promptLookup(id)
     }
 
     public func process(_ text: String) async -> String {
@@ -92,11 +114,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
         } else {
             frontmost = await targetReader.currentTarget(workflows: workflows)
         }
-        let lookup = promptLookup
-        let resolved = DictationWorkflowMap.resolve(
-            in: workflows, bundleID: frontmost?.bundleID, url: frontmost?.url, promptExists: { lookup($0) != nil }
-        )
-        let basePrompt = resolved.promptID.flatMap(promptLookup) ?? defaultPrompt
+        let resolved = resolvedWorkflow(for: frontmost)
+        let basePrompt = stylePrompt(for: resolved)
         let language = resolved.language ?? language
 
         let detector = TriggerWordDetector()
@@ -106,14 +125,16 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
 
         let prompt: Prompt? = triggerMatch?.prompt ?? basePrompt
-        guard let prompt else { return ProcessedText(text: text) }
+        guard let prompt else {
+            return ProcessedText(text: spokenPunctuation == true ? VoiceCommands.applyTo(text, language: language) : text)
+        }
         // Just the trigger word and nothing else: there is no content to clean up, and
         // an LLM handed empty input replies with chatter that would get inserted.
         if let match = triggerMatch,
            match.cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return ProcessedText(text: "")
         }
-        let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language)
+        let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language, spokenPunctuation: spokenPunctuation ?? true)
         let context = await gatheredContext()
         let situated = contextualizing(prompt, with: frontmost?.appName, context: context, input: input)
         let runner = cleanupRunner

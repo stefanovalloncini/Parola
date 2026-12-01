@@ -655,6 +655,17 @@ final class AppModel {
             defaults.set(dictationStripSelfCorrections, for: .dictationStripSelfCorrections)
         }
     }
+    /// "on", "off", or empty for each style's own default.
+    var dictationSpokenPunctuationRaw: String = SettingKey.dictationSpokenPunctuation.defaultString {
+        didSet {
+            defaults.set(dictationSpokenPunctuationRaw, for: .dictationSpokenPunctuation)
+        }
+    }
+    var dictationCorrectionsEnabled: Bool = SettingKey.dictationCorrectionsEnabled.defaultBool {
+        didSet {
+            defaults.set(dictationCorrectionsEnabled, for: .dictationCorrectionsEnabled)
+        }
+    }
     var dictationPasteDelayMs: Int = SettingKey.dictationPasteDelayMs.defaultInt {
         didSet {
             defaults.set(dictationPasteDelayMs, for: .dictationPasteDelayMs)
@@ -1605,6 +1616,8 @@ final class AppModel {
         self.scratchpadHotkeyModifiers = defaults.int(.scratchpadHotkeyModifiers)
         self.scratchpadHotkeyEnabled = defaults.bool(.scratchpadHotkeyEnabled)
         self.dictationStripSelfCorrections = defaults.bool(.dictationStripSelfCorrections)
+        self.dictationSpokenPunctuationRaw = defaults.string(.dictationSpokenPunctuation)
+        self.dictationCorrectionsEnabled = defaults.bool(.dictationCorrectionsEnabled)
         self.dictationPasteDelayMs = defaults.int(.dictationPasteDelayMs)
         self.dictationMatchesKeyboardLanguage = defaults.bool(.dictationMatchesKeyboardLanguage)
         self.dictationSounds = defaults.bool(.dictationSounds)
@@ -1843,6 +1856,7 @@ final class AppModel {
 
     @ObservationIgnored var cachedDictationWorkflows: (json: String, map: [String: [DictationWorkflow]])?
     @ObservationIgnored var cachedDictationTriggerPrompts: [Prompt] = []
+    @ObservationIgnored var cachedDictationUserPrompts: [Prompt] = []
 
     static let dictationOverrideApps: [(bundleID: String, name: String)] = [
         ("com.apple.mail", "Mail"),

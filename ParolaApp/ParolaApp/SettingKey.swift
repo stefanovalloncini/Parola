@@ -58,6 +58,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case dictationPerAppOverridesJSON
     case dictationHudOpacity
     case dictationStripSelfCorrections
+    case dictationSpokenPunctuation
     case dictationPasteDelayMs
     case dictationMatchesKeyboardLanguage
     case dictationSounds
@@ -88,6 +89,7 @@ enum SettingKey: String, CaseIterable, Sendable {
 
     // MARK: - Snippets, Corrections, Translation
     case snippets
+    case dictationCorrectionsEnabled
     case correctionRules
     case translate
     case translationSideBySide
@@ -298,6 +300,8 @@ extension SettingKey {
             .string("{}", .pane(.dictation), survives: true) { $0.dictationPerAppOverridesJSON = try $1.settingString() }
         case .dictationHudOpacity: .double(1, .pane(.dictation))
         case .dictationStripSelfCorrections: .bool(false, .pane(.dictation))
+        case .dictationSpokenPunctuation:
+            .string("", .pane(.dictation)) { $0.dictationSpokenPunctuationRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .dictationPasteDelayMs: .int(0, .pane(.dictation))
         case .dictationMatchesKeyboardLanguage:
             .bool(false, .pane(.dictation)) { $0.dictationMatchesKeyboardLanguage = try $1.settingBool() }
@@ -330,6 +334,7 @@ extension SettingKey {
         case .liveTextModel: .string("", .pane(.liveCaptions, also: .recordMeetings)) { $0.liveTextModelRaw = try $1.settingString() }
 
         case .snippets: .owner(.pane(.snippets), survives: true)
+        case .dictationCorrectionsEnabled: .bool(true, .pane(.corrections)) { $0.dictationCorrectionsEnabled = try $1.settingBool() }
         case .correctionRules: .owner(.pane(.corrections), survives: true)
         case .translate: .bool(false, .pane(.translation)) { $0.translate = try $1.settingBool() }
         case .translationSideBySide: .bool(true, .pane(.translation)) { $0.translationSideBySide = try $1.settingBool() }

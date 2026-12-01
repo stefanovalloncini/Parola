@@ -116,6 +116,11 @@ struct DictationPane: View {
                 Toggle("", isOn: $model.dictationStripSelfCorrections).labelsHidden()
                     .axLeaf("Dictation.Toggle.StripSelfCorrections")
             }
+            SettingRow("Spoken punctuation",
+                       description: "Turns “new line”, “comma” or “question mark” into the mark, in English and Italian. Until you change it, it's on for the styles that clean up and off for Voice.") {
+                Toggle("", isOn: spokenPunctuationBinding).labelsHidden()
+                    .axLeaf("Dictation.Toggle.SpokenPunctuation")
+            }
             SettingRow("Paste delay",
                        description: "Wait this long after dictation ends before pasting. Useful when the target app needs a beat to refocus.") {
                 HStack(spacing: 6) {
@@ -188,6 +193,13 @@ struct DictationPane: View {
             text += " " + String(localized: "Bare F-keys need Fn unless “standard function keys” is on in Keyboard settings.")
         }
         return text
+    }
+
+    private var spokenPunctuationBinding: Binding<Bool> {
+        Binding(
+            get: { model.spokenPunctuationIsOn(withCleanup: model.dictationPrompt(id: model.dictationCleanupPromptID) != nil) },
+            set: { model.dictationSpokenPunctuation = $0 }
+        )
     }
 
     private var pasteDelayBinding: Binding<Double> {
