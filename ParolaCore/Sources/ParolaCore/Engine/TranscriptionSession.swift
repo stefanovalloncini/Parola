@@ -332,17 +332,37 @@ public actor TranscriptionSession {
     /// nil for a file the engines open as it is.
     private func openableCopy(of url: URL) async throws -> URL? {
         #if os(macOS)
-        guard MediaConversion.needsConversion(url) else { return nil }
-        return try await MediaConversion.openableCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
-        #else
-        return nil
+        if MediaConversion.needsConversion(url) {
+            return try await MediaConversion.openableCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+        }
         #endif
+        return try await playedTracksCopy(of: url)
+    }
+
+    /// The engines decode a file's first audio track; a copy of the tracks a player plays when those differ.
+    private func playedTracksCopy(of url: URL) async throws -> URL? {
+        switch await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock) {
+        case .asIs:
+            return nil
+        case .tracks(let tracks):
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("parola-convert-\(UUID().uuidString)", isDirectory: true)
+            let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".m4a")
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try await AudioTrackCopy.make(of: url, tracks: tracks, to: output, clock: fileReadClock)
+                return output
+            } catch {
+                Self.discardConverted(output)
+                try Task.checkCancellation()
+                ParolaLog.notice(.models, "the tracks a player plays could not be copied; the file is read as it is", [.error: .error(error)])
+                return nil
+            }
+        }
     }
 
     private static func discardConverted(_ url: URL) {
-        #if os(macOS)
-        MediaConversion.discard(url)
-        #endif
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
     /// A copy every engine reads when macOS opens the file and then stops decoding it partway; nil when that isn't what failed.

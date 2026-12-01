@@ -229,9 +229,7 @@ public enum ConversationTranscription {
     }
 
     private static func discard(_ copies: [URL?]) {
-        #if os(macOS)
-        for copy in copies.compactMap({ $0 }) { MediaConversion.discard(copy) }
-        #endif
+        for copy in copies.compactMap({ $0 }) { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
     }
 
     /// The mixdown's folder for the length of a run: made by it or not, and held so no sweep takes it meanwhile.
