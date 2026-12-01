@@ -45,6 +45,13 @@ enum VoiceLearning: Equatable, Sendable {
     case finished(learned: Int)
 }
 
+/// What the app keeps for this launch about a name it made by voice: the label it stands under, and the mark while
+/// its person is out of the speaker map, so an undo that brings them back brings the mark back too.
+struct VoiceNameTrace {
+    var label: String
+    var detached: NamedByVoice?
+}
+
 /// The voices store and what the app mirrors of it. The per-entry marks are kept here first and written to the store
 /// after, in order, so a reconcile reads the marks and the speaker map of the same moment.
 @MainActor
@@ -72,6 +79,7 @@ final class SpeakerVoiceRecognition {
     @ObservationIgnored fileprivate var learnTask: Task<Void, Never>?
     @ObservationIgnored fileprivate var modelFetch = ModelFetch.idle
     @ObservationIgnored fileprivate var waitingForModel: Set<String> = []
+    @ObservationIgnored fileprivate var traces: [String: [UUID: VoiceNameTrace]] = [:]
 
     init(directory: URL) {
         let store = SpeakerVoiceStore(directory: directory)
@@ -270,15 +278,11 @@ extension AppModel {
             await store.voices.compactMapValues { samples in samples.first { $0.entryID == entryID }?.speaker }
         }
         guard !Task.isCancelled else { return 0 }
-        let marked = !(speakerVoices.entryStates[entryID]?.named.isEmpty ?? true)
+        let marked = hasVoiceMarks(entryID)
         guard voiceRecognitionEnabled || marked || !held.isEmpty else { return 0 }
         guard let voiceEntry = await voiceEntry(entryID), !Task.isCancelled else { return 0 }
         let map = voiceSpeakerMap(of: entryID, fallback: voiceEntry.entry.speakerAssignments)
-        let present = Set(map.values)
-        for person in (speakerVoices.entryStates[entryID]?.named.keys).map(Array.init) ?? [] where !present.contains(person) {
-            editVoiceState(entryID) { $0.named[person] = nil }
-            queueVoiceStore { _ = await $0.unassign(entryID: entryID, person: person) }
-        }
+        settleVoiceMarks(in: entryID, map: map)
         let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
         let wanted = voiceEntry.hearable ? learnablePairs(map: map, state: state, in: voiceEntry) : [:]
         let stale = held.filter { wanted[$0.key] == nil || (voiceRecognitionEnabled && wanted[$0.key] != $0.value) }
@@ -313,6 +317,42 @@ extension AppModel {
         await refreshVoiceMirrors()
         if learned > 0 { ParolaLog.info(.models, "voices learned", [.count: .int(learned)]) }
         return learned
+    }
+
+    private func hasVoiceMarks(_ entryID: LibraryEntry.ID) -> Bool {
+        !(speakerVoices.entryStates[entryID]?.named.isEmpty ?? true)
+            || speakerVoices.traces[entryID]?.values.contains { $0.detached != nil } == true
+    }
+
+    /// A voice name whose person left the map loses its mark, kept aside for this launch: when the person comes back
+    /// under the label they left, as an undo brings them, the mark comes back and the name is still not learned.
+    private func settleVoiceMarks(in entryID: LibraryEntry.ID, map: [String: UUID]) {
+        let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
+        var labels: [UUID: [String]] = [:]
+        for (label, person) in map { labels[person, default: []].append(label) }
+        for (person, mark) in state.named {
+            if let label = labels[person]?.min() {
+                speakerVoices.traces[entryID, default: [:]][person, default: VoiceNameTrace(label: label)].label = label
+                continue
+            }
+            let label = speakerVoices.traces[entryID]?[person]?.label ?? self.person(id: person)?.name ?? mark.previousSpeaker
+            speakerVoices.traces[entryID, default: [:]][person, default: VoiceNameTrace(label: label)].detached = mark
+            editVoiceState(entryID) { $0.named[person] = nil }
+            queueVoiceStore { _ = await $0.unassign(entryID: entryID, person: person) }
+        }
+        for (person, trace) in speakerVoices.traces[entryID] ?? [:] {
+            guard let mark = trace.detached, labels[person]?.contains(trace.label) == true,
+                  !state.rejected.contains(person) else { continue }
+            speakerVoices.traces[entryID]?[person]?.detached = nil
+            markNamedByVoice([(person, mark)], in: entryID)
+        }
+    }
+
+    private func forgetVoiceTraces(of person: UUID) {
+        for entryID in Array(speakerVoices.traces.keys) {
+            speakerVoices.traces[entryID]?[person] = nil
+            if speakerVoices.traces[entryID]?.isEmpty == true { speakerVoices.traces[entryID] = nil }
+        }
     }
 
     private func voiceTranscript(of entryID: LibraryEntry.ID) async -> Transcript? {
@@ -403,6 +443,7 @@ extension AppModel {
             await awaitVoiceStore()
             if redo {
                 editVoiceState(entryID) { $0.named = [:] }
+                speakerVoices.traces[entryID] = nil
                 queueVoiceStore { await $0.clearNamed(entryID: entryID) }
             }
             let renames = await nameByVoice(in: entryID, transcript: transcript, serial: serial)
@@ -481,6 +522,7 @@ extension AppModel {
             guard let updated = try? await library.mutateTranscript(for: entryID, { $0 = $0.renamingSpeakers(renames) }),
                   speakerVoices.namings[entryID]?.serial == serial else { return [:] }
             markNamedByVoice(names.marks, in: entryID)
+            traceVoiceNames(names.edit, in: entryID)
             patchLibraryEntry(id: entryID) { names.edit.apply(to: &$0.speakerAssignments) }
             scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
             if selectedEntryID == entryID, transcript != nil { installStoredTranscript(updated) }
@@ -491,6 +533,7 @@ extension AppModel {
         let names = voiceNames(for: matches, in: current, map: map, entryID: entryID, segments: segments)
         guard !names.renames.isEmpty else { return [:] }
         markNamedByVoice(names.marks, in: entryID)
+        traceVoiceNames(names.edit, in: entryID)
         applyTranscriptEdit(
             current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"),
             assignments: names.edit, undoable: false
@@ -523,6 +566,10 @@ extension AppModel {
         return (renames, edit, marks)
     }
 
+    private func traceVoiceNames(_ edit: SpeakerAssignmentEdit, in entryID: LibraryEntry.ID) {
+        for (label, person) in edit.assign { speakerVoices.traces[entryID, default: [:]][person] = VoiceNameTrace(label: label) }
+    }
+
     private func markNamedByVoice(_ marks: [(UUID, NamedByVoice)], in entryID: LibraryEntry.ID) {
         for (person, mark) in marks {
             editVoiceState(entryID) { $0.named[person] = mark }
@@ -542,6 +589,7 @@ extension AppModel {
         await awaitVoiceStore()
         guard let entryID = selectedEntryID, voiceNames(inEntry: entryID)[person] != nil else { return }
         editVoiceState(entryID) { $0.named[person] = nil }
+        speakerVoices.traces[entryID]?[person] = nil
         queueVoiceStore { _ = await $0.confirm(entryID: entryID, person: person) }
         _ = await requestVoiceReconcile(entryID).value
     }
@@ -630,6 +678,7 @@ extension AppModel {
             }
         }
         speakerVoices.peopleNotRecognized.remove(person)
+        forgetVoiceTraces(of: person)
         queueVoiceStore { await $0.removePerson(person) }
         Task { await refreshVoiceMirrors() }
     }
@@ -646,6 +695,10 @@ extension AppModel {
                 if state.rejected.contains(target) { state.named[target] = nil }
             }
         }
+        for entryID in Array(speakerVoices.traces.keys) {
+            guard let trace = speakerVoices.traces[entryID]?.removeValue(forKey: source) else { continue }
+            if speakerVoices.traces[entryID]?[target] == nil { speakerVoices.traces[entryID]?[target] = trace }
+        }
         speakerVoices.peopleNotRecognized.remove(source)
         queueVoiceStore { await $0.merge(source, into: target) }
         Task { await refreshVoiceMirrors() }
@@ -653,6 +706,7 @@ extension AppModel {
 
     func voiceEntryPurged(_ entryID: LibraryEntry.ID) {
         speakerVoices.entryStates[entryID] = nil
+        speakerVoices.traces[entryID] = nil
         queueVoiceStore { await $0.purge(entryID: entryID) }
         Task { await refreshVoiceMirrors() }
     }
@@ -671,6 +725,7 @@ extension AppModel {
             await awaitVoiceStore()
             for entryID in speakerVoices.entryStates.keys where !keeping.contains(entryID) {
                 speakerVoices.entryStates[entryID] = nil
+                speakerVoices.traces[entryID] = nil
             }
             await withVoiceStore { await $0.prune(keeping: keeping) }
             await refreshVoiceMirrors()

@@ -505,6 +505,26 @@ struct SpeakerVoiceAnswerTests {
         #expect(model.openEntryVoiceNames.isEmpty)
         #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty)
     }
+
+    @Test("undoing Unassign on a voice name brings the mark back and learns nothing")
+    func undoUnassignKeepsTheMark() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("answer-unassign-undo")
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        let (entry, anna) = try await landNamed(model, fake)
+        await model.unassignSpeaker(label: "Anna")
+        await model.awaitVoiceWork()
+        #expect(model.openEntryVoiceNames.isEmpty)
+
+        undo.undo()
+        await model.awaitVoiceWork()
+
+        #expect(model.speakerAssignments == ["Anna": anna.id])
+        #expect(model.openEntryVoiceNames[anna.id]?.previousSpeaker == "Speaker 1")
+        #expect(await model.speakerVoices.store.state(for: entry.id).named[anna.id] != nil)
+        #expect(await VoiceTestSupport.entriesWithSample(of: anna.id, in: model).isEmpty, "a voice name teaches nothing")
+    }
 }
 
 @MainActor
