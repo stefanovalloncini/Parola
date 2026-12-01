@@ -92,6 +92,31 @@ final class FakeVoiceSampling: SpeakerVoiceSampling {
     }
 }
 
+/// Holds whatever waits on it until it is opened.
+final class VoiceTestLatch: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: (open: false, waiting: [CheckedContinuation<Void, Never>]()))
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let resumeNow = state.withLock { state in
+                guard !state.open else { return true }
+                state.waiting.append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
+        }
+    }
+
+    func open() {
+        let waiting = state.withLock { state in
+            state.open = true
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting { continuation.resume() }
+    }
+}
+
 @MainActor
 enum VoiceTestSupport {
     static func voice(_ index: Int) -> [Float] {
@@ -498,6 +523,39 @@ struct SpeakerVoiceNamingTests {
         #expect(stored.entry.speakerAssignments == ["Anna": anna.id])
         #expect(Set(model.voiceNames(inEntry: entry.id).keys) == [anna.id])
         #expect(await model.withVoiceStore { await $0.state(for: entry.id).rejected } == [bruno.id])
+    }
+
+    @Test("a voice name is in the voices file before the transcript or the map carries it")
+    func markIsWrittenFirst() async throws {
+        let (model, fake) = VoiceTestSupport.makeModel("name-atomic")
+        model.speakerVoices.deadline = .milliseconds(50)
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        fake.hear("Speaker 1", as: VoiceTestSupport.voice(1))
+        fake.hear("Speaker 2", as: VoiceTestSupport.voice(9))
+        fake.hold()
+        model.transcript = VoiceTestSupport.transcript()
+        let entry = try await model.land(RunLanding(
+            kind: .file, transcript: VoiceTestSupport.transcript(), audioSource: try VoiceTestSupport.audioFile()
+        )).value
+        await model.awaitLandingSteps()
+        let sampling = await waitUntil { !fake.calls.isEmpty }
+        #expect(sampling)
+
+        let latch = VoiceTestLatch()
+        let blocker = Task { await model.withVoiceStore { _ in await latch.wait() } }
+        await settle(for: .milliseconds(50))
+        fake.release()
+        await settle(for: .milliseconds(500))
+        let whileHeld = try await model.library.load(entry.id)
+        latch.open()
+        await blocker.value
+        await model.awaitVoiceWork()
+
+        #expect(whileHeld.document.transcript.segments.first?.speaker == "Speaker 1")
+        #expect(whileHeld.entry.speakerAssignments.isEmpty)
+        let stored = try await model.library.load(entry.id)
+        #expect(stored.document.transcript.segments.first?.speaker == "Anna")
+        #expect(await model.speakerVoices.store.state(for: entry.id).named[anna.id] != nil)
     }
 
     @Test("undoing an edit made before a voice name takes the name, its map key and its mark away")

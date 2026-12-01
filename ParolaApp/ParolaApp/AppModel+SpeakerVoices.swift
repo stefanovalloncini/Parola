@@ -369,7 +369,7 @@ extension AppModel {
             guard let mark = trace.detached, labels[person]?.contains(trace.label) == true,
                   !state.rejected.contains(person) else { continue }
             speakerVoices.traces[entryID]?[person]?.detached = nil
-            markNamedByVoice([(person, mark)], in: entryID)
+            markNamedByVoice([person: mark], in: entryID)
         }
     }
 
@@ -503,6 +503,11 @@ extension AppModel {
         return named
     }
 
+    /// A redo is about to replace the entry's transcript: a voice pass still running on the old one writes nothing.
+    func voiceTranscriptReplacing(_ entryID: LibraryEntry.ID) {
+        speakerVoices.namings.removeValue(forKey: entryID)?.task.cancel()
+    }
+
     /// Detect Speakers Again replaced the open entry's speakers: the old voice names go, and its new ones are matched.
     func nameSpeakersByVoice(afterDetectingIn entryID: LibraryEntry.ID) {
         guard selectedEntryID == entryID, let transcript else { return }
@@ -585,80 +590,141 @@ extension AppModel {
         Set(transcript.segments.filter { $0.speaker == label }.map(\.id))
     }
 
+    private struct VoiceNames {
+        var renames: [String: String] = [:]
+        var edit = SpeakerAssignmentEdit()
+        var marks: [UUID: NamedByVoice] = [:]
+
+        /// The names of these heard labels, with the marks `planned` gave their people.
+        func only(_ labels: some Sequence<String>, marks planned: [UUID: NamedByVoice]) -> VoiceNames {
+            var kept = VoiceNames()
+            for label in labels {
+                guard let name = renames[label], let person = edit.assign[name], let mark = planned[person] else { continue }
+                kept.renames[label] = name
+                kept.edit.assign[name] = person
+                kept.marks[person] = mark
+            }
+            return kept
+        }
+    }
+
     /// Writes each name the way a hand assignment is written, minus the undo, and only while the label still holds the
-    /// speech it was heard in and nobody has claimed it or the person since.
+    /// speech it was heard in and nobody has claimed it or the person since. The marks reach the voices file first, so
+    /// no transcript, export or delivery carries a voice name without its mark.
     private func applyVoiceNames(
         _ matches: [VoiceMatch], in entryID: LibraryEntry.ID, segments: [String: Set<TranscriptSegment.ID>], serial: Int
     ) async -> [String: String] {
-        if entryID != selectedEntryID || transcript == nil {
-            guard let loaded = try? await library.load(entryID), loaded.entry.deletedAt == nil else { return [:] }
-            if entryID == selectedEntryID, transcript != nil {
-                return await applyVoiceNames(matches, in: entryID, segments: segments, serial: serial)
+        guard let planned = await voiceNamesNow(for: matches, in: entryID, segments: segments), !planned.renames.isEmpty,
+              speakerVoices.namings[entryID]?.serial == serial else { return [:] }
+        let marks = planned.marks
+        await withVoiceStore { store in
+            for (person, mark) in marks {
+                await store.markNamedByVoice(
+                    entryID: entryID, person: person, similarity: mark.similarity,
+                    previousSpeaker: mark.previousSpeaker, at: mark.date
+                )
             }
-            let map = voiceSpeakerMap(of: entryID, fallback: loaded.entry.speakerAssignments)
-            let names = voiceNames(for: matches, in: loaded.document.transcript, map: map, entryID: entryID, segments: segments)
-            guard !names.renames.isEmpty, speakerVoices.namings[entryID]?.serial == serial else { return [:] }
-            let renames = names.renames
-            guard let updated = try? await library.mutateTranscript(for: entryID, { $0 = $0.renamingSpeakers(renames) }),
-                  speakerVoices.namings[entryID]?.serial == serial else { return [:] }
-            markNamedByVoice(names.marks, in: entryID)
-            traceVoiceNames(names.renames, edit: names.edit, segments: segments, in: entryID)
-            patchLibraryEntry(id: entryID) { names.edit.apply(to: &$0.speakerAssignments) }
-            scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
-            if selectedEntryID == entryID, transcript != nil { installStoredTranscript(updated) }
-            return renames
         }
-        guard let current = transcript, speakerVoices.namings[entryID]?.serial == serial else { return [:] }
-        let map = voiceSpeakerMap(of: entryID, fallback: [:])
-        let names = voiceNames(for: matches, in: current, map: map, entryID: entryID, segments: segments)
-        guard !names.renames.isEmpty else { return [:] }
-        markNamedByVoice(names.marks, in: entryID)
-        traceVoiceNames(names.renames, edit: names.edit, segments: segments, in: entryID)
-        applyTranscriptEdit(
-            current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"),
-            assignments: names.edit, undoable: false
-        )
-        let renames = names.renames
-        _ = try? await library.mutateTranscript(for: entryID) { $0 = $0.renamingSpeakers(renames) }
-        return renames
+        let written = await writeVoiceNames(planned, matches: matches, in: entryID, segments: segments, serial: serial)
+        let unwritten = Set(marks.keys).subtracting(written.marks.keys)
+        if !unwritten.isEmpty {
+            // Confirm drops the mark and nothing else.
+            queueVoiceStore { store in for person in unwritten { _ = await store.confirm(entryID: entryID, person: person) } }
+        }
+        return written.renames
+    }
+
+    /// The names as the entry stands now, after the marks were written: what the user changed meanwhile wins.
+    private func writeVoiceNames(
+        _ planned: VoiceNames, matches: [VoiceMatch], in entryID: LibraryEntry.ID,
+        segments: [String: Set<TranscriptSegment.ID>], serial: Int
+    ) async -> VoiceNames {
+        let wanted = matches.filter { planned.marks[$0.person] != nil }
+        guard speakerVoices.namings[entryID]?.serial == serial else { return VoiceNames() }
+        if entryID == selectedEntryID, let current = transcript {
+            let checked = voiceNames(
+                for: wanted, in: current, map: voiceSpeakerMap(of: entryID, fallback: [:]), entryID: entryID, segments: segments
+            )
+            let names = checked.only(checked.renames.keys, marks: planned.marks)
+            guard !names.renames.isEmpty else { return names }
+            noteVoiceNames(names, in: entryID, segments: segments)
+            applyTranscriptEdit(
+                current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"),
+                assignments: names.edit, undoable: false
+            )
+            let renames = names.renames
+            _ = try? await library.mutateTranscript(for: entryID) { $0 = $0.renamingSpeakers(renames) }
+            return names
+        }
+        guard let checked = await voiceNamesNow(for: wanted, in: entryID, segments: segments), !checked.renames.isEmpty,
+              speakerVoices.namings[entryID]?.serial == serial else { return VoiceNames() }
+        let renames = checked.renames
+        guard let updated = try? await library.mutateTranscript(for: entryID, { stored in
+            stored = stored.renamingSpeakers(renames.filter { label, name in
+                Self.segmentIDs(of: label, in: stored) == segments[label] && !stored.uniqueSpeakers.contains(name)
+            })
+        }) else { return VoiceNames() }
+        let written = renames.filter { Self.segmentIDs(of: $0.value, in: updated) == segments[$0.key] }.keys
+        let names = checked.only(written, marks: planned.marks)
+        guard !names.renames.isEmpty else { return names }
+        noteVoiceNames(names, in: entryID, segments: segments)
+        patchLibraryEntry(id: entryID) { names.edit.apply(to: &$0.speakerAssignments) }
+        scheduleAssignmentWrite(for: entryID) { names.edit.apply(to: &$0) }
+        if selectedEntryID == entryID, let current = transcript {
+            applyTranscriptEdit(
+                current.renamingSpeakers(names.renames), actionName: String(localized: "Assign Speaker"), undoable: false
+            )
+        }
+        return names
+    }
+
+    private func voiceNamesNow(
+        for matches: [VoiceMatch], in entryID: LibraryEntry.ID, segments: [String: Set<TranscriptSegment.ID>]
+    ) async -> VoiceNames? {
+        if entryID == selectedEntryID, let current = transcript {
+            let map = voiceSpeakerMap(of: entryID, fallback: [:])
+            return voiceNames(for: matches, in: current, map: map, entryID: entryID, segments: segments)
+        }
+        guard let loaded = try? await library.load(entryID), loaded.entry.deletedAt == nil else { return nil }
+        let map = voiceSpeakerMap(of: entryID, fallback: loaded.entry.speakerAssignments)
+        return voiceNames(for: matches, in: loaded.document.transcript, map: map, entryID: entryID, segments: segments)
     }
 
     private func voiceNames(
         for matches: [VoiceMatch], in transcript: Transcript, map: [String: UUID], entryID: LibraryEntry.ID,
         segments: [String: Set<TranscriptSegment.ID>]
-    ) -> (renames: [String: String], edit: SpeakerAssignmentEdit, marks: [(UUID, NamedByVoice)]) {
+    ) -> VoiceNames {
         let state = speakerVoices.entryStates[entryID] ?? EntryVoiceState()
         let labels = Set(transcript.uniqueSpeakers)
         var taken = Set(map.values)
-        var renames: [String: String] = [:]
-        var edit = SpeakerAssignmentEdit()
-        var marks: [(UUID, NamedByVoice)] = []
+        var names = VoiceNames()
         for match in matches {
             guard voiceRecognitionEnabled, let person = person(id: match.person), !taken.contains(person.id),
                   !state.rejected.contains(person.id), !speakerVoices.peopleNotRecognized.contains(person.id),
-                  map[match.speaker] == nil, !labels.contains(person.name), edit.assign[person.name] == nil,
+                  map[match.speaker] == nil, !labels.contains(person.name), names.edit.assign[person.name] == nil,
                   Self.segmentIDs(of: match.speaker, in: transcript) == segments[match.speaker] else { continue }
             taken.insert(person.id)
-            renames[match.speaker] = person.name
-            edit.assign[person.name] = person.id
-            marks.append((person.id, NamedByVoice(similarity: match.similarity, date: Date(), previousSpeaker: match.speaker)))
+            names.renames[match.speaker] = person.name
+            names.edit.assign[person.name] = person.id
+            names.marks[person.id] = NamedByVoice(similarity: match.similarity, date: Date(), previousSpeaker: match.speaker)
         }
-        return (renames, edit, marks)
+        return names
     }
 
-    private func traceVoiceNames(
-        _ renames: [String: String], edit: SpeakerAssignmentEdit, segments: [String: Set<TranscriptSegment.ID>],
-        in entryID: LibraryEntry.ID
+    /// The marks in the app's mirror, in the same turn as the map edit that applies their names.
+    private func noteVoiceNames(
+        _ names: VoiceNames, in entryID: LibraryEntry.ID, segments: [String: Set<TranscriptSegment.ID>]
     ) {
-        for (heard, name) in renames {
-            guard let person = edit.assign[name] else { continue }
+        for (heard, name) in names.renames {
+            guard let person = names.edit.assign[name], let mark = names.marks[person] else { continue }
+            editVoiceState(entryID) { $0.named[person] = mark }
             speakerVoices.traces[entryID, default: [:]][person] = VoiceNameTrace(
                 label: name, segments: segments[heard], afterUndoStep: speakerVoices.undoSteps
             )
         }
     }
 
-    private func markNamedByVoice(_ marks: [(UUID, NamedByVoice)], in entryID: LibraryEntry.ID) {
+    private func markNamedByVoice(_ marks: [UUID: NamedByVoice], in entryID: LibraryEntry.ID) {
         for (person, mark) in marks {
             editVoiceState(entryID) { $0.named[person] = mark }
             queueVoiceStore {
