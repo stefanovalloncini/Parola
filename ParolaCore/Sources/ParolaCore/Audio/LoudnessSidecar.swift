@@ -92,9 +92,11 @@ public enum LoudnessSidecar {
         }
         guard case .done(let found) = found, let source = found.source else { return nil }
         if let saved = found.saved { return Measured(peaks: saved, source: source) }
-        var peaks = try? await measure(media)
-        if peaks == nil, !Task.isCancelled, let copy = found.copy {
-            peaks = try? await measure(copy)
+        // The copy is what plays: the track a run fell back to, or the sound of a file macOS can't play to the end.
+        var peaks: LoudnessPeaks?
+        if let copy = found.copy { peaks = try? await measure(copy) }
+        if peaks == nil, !Task.isCancelled {
+            peaks = try? await measure(media)
         }
         guard let peaks, !Task.isCancelled else { return nil }
         let after = await BoundedFileRead.run(deadline: FileReadDeadline.header) { Source(media: media) }
