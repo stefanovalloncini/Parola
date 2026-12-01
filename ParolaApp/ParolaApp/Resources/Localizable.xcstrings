@@ -23375,6 +23375,39 @@
         }
       }
     },
+    "Recognize by Voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconosci dalla voce"
+          }
+        }
+      }
+    },
+    "Forget This Voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimentica questa voce"
+          }
+        }
+      }
+    },
+    "Parola knows this voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola conosce questa voce"
+          }
+        }
+      }
+    },
     "Voice Recognition": {
       "extractionState": "manual",
       "localizations": {

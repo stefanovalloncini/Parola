@@ -279,3 +279,90 @@ struct VoiceRecognitionSettingsTests {
         #expect(HostedAccessibility.words(in: hosted.host).contains(line))
     }
 }
+
+@MainActor
+@Suite("Voice per person", .serialized)
+struct PersonVoiceViewTests {
+
+    @Test("a person with a learned voice shows the voice glyph with its tooltip; a person without one shows none")
+    func voiceGlyph() async throws {
+        let (model, _) = VoiceTestSupport.makeModel("vrd-person-glyph")
+        _ = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        _ = try await VoiceTestSupport.person(model, "Bruno")
+        let hosted = HostedWindow(PeopleDirectoryList().environment(model), width: 480, height: 300)
+        defer { hosted.close() }
+        let elements = VoiceViewSupport.elements(in: hosted)
+        #expect(VoiceViewSupport.leaf("People.Image.Voice.Anna", in: elements)?.name == "Parola knows this voice")
+        #expect(VoiceViewSupport.leaf("People.Image.Voice.Bruno", in: elements) == nil)
+    }
+
+    private func menuItems(_ person: Person, _ model: AppModel) -> HostedWindow {
+        HostedWindow(
+            VStack(alignment: .leading) { PersonVoiceMenuItems(person: person) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(model),
+            width: 300, height: 160
+        )
+    }
+
+    @Test("Recognize by Voice is offered for a person with a voice or with recognition off, Forget This Voice only with a voice")
+    func menuItemsFollowThePerson() async throws {
+        let (model, _) = VoiceTestSupport.makeModel("vrd-person-items")
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        let bruno = try await VoiceTestSupport.person(model, "Bruno")
+        let carla = try await VoiceTestSupport.person(model, "Carla")
+        await model.setVoiceRecognition(false, for: carla.id)
+        var offered: [String: [String]] = [:]
+        for person in [anna, bruno, carla] {
+            let hosted = menuItems(person, model)
+            var names: [String] = []
+            for identifier in VoiceViewSupport.elements(in: hosted).compactMap(\.identifier) where identifier.hasSuffix(".\(person.name)") {
+                if let name = identifier.split(separator: ".").dropLast().last.map(String.init), !names.contains(name) {
+                    names.append(name)
+                }
+            }
+            offered[person.name] = names
+            hosted.close()
+        }
+        #expect(offered["Anna"] == ["RecognizeByVoice", "ForgetVoice"])
+        #expect(offered["Bruno"] == [])
+        #expect(offered["Carla"] == ["RecognizeByVoice"])
+    }
+
+    @Test("turning Recognize by Voice off drops the voice and keeps the person from being learned; Forget This Voice keeps recognition on")
+    func menuItemsAnswer() async throws {
+        let (model, _) = VoiceTestSupport.makeModel("vrd-person-answer")
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        let bruno = try await VoiceTestSupport.person(model, "Bruno", voice: 2)
+
+        let annaItems = menuItems(anna, model)
+        defer { annaItems.close() }
+        _ = VoiceViewSupport.elements(in: annaItems)
+        #expect(HostedAccessibility.press(endingWith: "People.MenuItem.RecognizeByVoice.Anna", in: annaItems.host))
+        let annaOff = await waitUntil { model.peopleNotRecognized.contains(anna.id) }
+        #expect(annaOff)
+        #expect(!model.peopleWithVoice.contains(anna.id))
+
+        let brunoItems = menuItems(bruno, model)
+        defer { brunoItems.close() }
+        _ = VoiceViewSupport.elements(in: brunoItems)
+        #expect(HostedAccessibility.press(endingWith: "People.MenuItem.ForgetVoice.Bruno", in: brunoItems.host))
+        let brunoForgotten = await waitUntil { !model.peopleWithVoice.contains(bruno.id) }
+        #expect(brunoForgotten)
+        #expect(!model.peopleNotRecognized.contains(bruno.id))
+    }
+
+    @Test("forgetting one person's voice leaves the others and lets that person be learned again")
+    func forgetOneVoice() async throws {
+        let (model, _) = VoiceTestSupport.makeModel("vrd-person-forget")
+        let anna = try await VoiceTestSupport.person(model, "Anna", voice: 1)
+        let bruno = try await VoiceTestSupport.person(model, "Bruno", voice: 2)
+
+        await model.forgetVoice(of: anna.id)
+
+        #expect(model.peopleWithVoice == [bruno.id])
+        #expect(model.peopleNotRecognized.isEmpty)
+        let sample = VoiceSample(embedding: VoiceTestSupport.voice(1), seconds: 30, entryID: "again", speaker: "Anna", source: .file)
+        #expect(await model.withVoiceStore { await $0.add(sample, for: anna.id) })
+    }
+}

@@ -834,6 +834,16 @@ extension AppModel {
         await refreshVoiceMirrors()
     }
 
+    /// Forget This Voice: the person's samples go and recognition stays on, so a name given later teaches it again.
+    func forgetVoice(of person: UUID) async {
+        queueVoiceStore { store in
+            for entryID in await store.samples(for: person).map(\.entryID) {
+                await store.removeSample(entryID: entryID, person: person)
+            }
+        }
+        await refreshVoiceMirrors()
+    }
+
     func voicePersonDeleted(_ person: UUID) {
         for entryID in Array(speakerVoices.entryStates.keys) {
             editVoiceState(entryID) { state in

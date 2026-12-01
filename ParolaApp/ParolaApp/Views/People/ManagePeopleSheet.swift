@@ -139,6 +139,14 @@ struct PeopleDirectoryList: View {
             Text(verbatim: person.name)
                 .font(DS.Font.body)
                 .lineLimit(1)
+            if model.peopleWithVoice.contains(person.id) {
+                Image(systemName: VoiceNameAnswers.symbol)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .help("Parola knows this voice")
+                    .accessibilityLabel("Parola knows this voice")
+                    .axLeaf("People.Image.Voice.\(person.name)")
+            }
             Spacer(minLength: DS.Spacing.small)
             Text(verbatim: SegmentCount.assignments(model.usageCount(of: person)))
                 .font(DS.Font.caption)
@@ -156,6 +164,7 @@ struct PeopleDirectoryList: View {
                 .equatable()
                 Toggle("This Is Me", isOn: isMe(person))
                     .axLeaf("People.MenuItem.ThisIsMe.\(person.name)")
+                PersonVoiceMenuItems(person: person)
                 Divider()
                 Button("Delete", role: .destructive) { deleting = person }
                     .axLeaf("People.MenuItem.Delete.\(person.name)")
@@ -257,6 +266,29 @@ struct PeopleDirectoryList: View {
 
     private var isDeleting: Binding<Bool> {
         Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    }
+}
+
+/// Recognize by Voice and Forget This Voice, for a person with a voice or with recognition turned off.
+struct PersonVoiceMenuItems: View {
+    let person: Person
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let hasVoice = model.peopleWithVoice.contains(person.id)
+        let recognized = !model.peopleNotRecognized.contains(person.id)
+        if hasVoice || !recognized {
+            Divider()
+            Toggle("Recognize by Voice", isOn: Binding(
+                get: { recognized },
+                set: { isOn in Task { await model.setVoiceRecognition(isOn, for: person.id) } }
+            ))
+            .axLeaf("People.MenuItem.RecognizeByVoice.\(person.name)")
+            if hasVoice {
+                Button("Forget This Voice") { Task { await model.forgetVoice(of: person.id) } }
+                    .axLeaf("People.MenuItem.ForgetVoice.\(person.name)")
+            }
+        }
     }
 }
 
