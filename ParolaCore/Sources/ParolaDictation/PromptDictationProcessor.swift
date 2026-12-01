@@ -20,7 +20,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let language: String?
     public let targetReader: any DictationTargetReader
     public let cleanupTimeout: Duration
-    public let cleanupRunner: @Sendable (Prompt, String) async -> String?
+    public let cleanupClock: any Clock<Duration>
+    public let cleanupRunner: @Sendable (Prompt, String) async throws -> String?
     public let promptLookup: @Sendable (String) -> Prompt?
     public var target: DictationTarget?
     public private(set) var isBound = false
@@ -36,8 +37,9 @@ public struct PromptDictationProcessor: TextPostProcessor {
         language: String? = nil,
         targetReader: (any DictationTargetReader)? = nil,
         cleanupTimeout: Duration = .seconds(20),
+        cleanupClock: any Clock<Duration> = ContinuousClock(),
         promptLookup: (@Sendable (String) -> Prompt?)? = nil,
-        cleanupRunner: (@Sendable (Prompt, String) async -> String?)? = nil
+        cleanupRunner: (@Sendable (Prompt, String) async throws -> String?)? = nil
     ) {
         self.defaultPrompt = defaultPrompt
         self.workflows = workflows
@@ -48,6 +50,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         self.language = language
         self.targetReader = targetReader ?? NoTargetReader()
         self.cleanupTimeout = cleanupTimeout
+        self.cleanupClock = cleanupClock
         self.promptLookup = promptLookup ?? Self.builtInPrompt
         self.cleanupRunner = cleanupRunner ?? Self.onDeviceCleanup
     }
@@ -66,9 +69,9 @@ public struct PromptDictationProcessor: TextPostProcessor {
         UUID(uuidString: id).flatMap { uuid in Prompt.builtIns.first { $0.id == uuid } }
     }
 
-    private static let onDeviceCleanup: @Sendable (Prompt, String) async -> String? = { prompt, input in
-        guard let model = try? await LanguageModelFactory.makeOnDevice(instructions: prompt.instructions) else { return nil }
-        return try? await PromptRunner.run(prompt, on: input, model: model)
+    private static let onDeviceCleanup: @Sendable (Prompt, String) async throws -> String? = { prompt, input in
+        let model = try await LanguageModelFactory.makeOnDevice(instructions: prompt.instructions)
+        return try await PromptRunner.run(prompt, on: input, model: model)
     }
 
     /// Spoken-punctuation and capitalization cleanup that feeds the LLM. Never applied on
@@ -78,6 +81,11 @@ public struct PromptDictationProcessor: TextPostProcessor {
     }
 
     public func process(_ text: String) async -> String {
+        await processReporting(text).text
+    }
+
+    /// Runs the style's clean-up, if it has one. On failure the rewritten text comes back as spoken, with the reason.
+    public func processReporting(_ text: String) async -> ProcessedText {
         let frontmost: DictationTarget?
         if isBound {
             frontmost = target
@@ -98,23 +106,37 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
 
         let prompt: Prompt? = triggerMatch?.prompt ?? basePrompt
-        guard let prompt else { return text }
+        guard let prompt else { return ProcessedText(text: text) }
         // Just the trigger word and nothing else: there is no content to clean up, and
         // an LLM handed empty input replies with chatter that would get inserted.
         if let match = triggerMatch,
            match.cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return ""
+            return ProcessedText(text: "")
         }
         let input = Self.rewritten(triggerMatch?.cleaned ?? text, language: language)
         let context = await gatheredContext()
         let situated = contextualizing(prompt, with: frontmost?.appName, context: context, input: input)
         let runner = cleanupRunner
-        let result = await AsyncTimeout.run(cleanupTimeout) { await runner(situated, input) }
-        if let cleaned = result ?? nil {
-            let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { return trimmed }
+        let result = await AsyncTimeout.run(cleanupTimeout, clock: cleanupClock) { () async -> Result<String?, any Error> in
+            do { return .success(try await runner(situated, input)) } catch { return .failure(error) }
         }
-        return input
+        switch result {
+        case nil:
+            return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : .timedOut)
+        case .success(let cleaned)?:
+            let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? ProcessedText(text: input, cleanupFailure: .emptyReply) : ProcessedText(text: trimmed)
+        case .failure(let error)?:
+            return ProcessedText(text: input, cleanupFailure: Task.isCancelled ? nil : Self.failure(for: error))
+        }
+    }
+
+    private static func failure(for error: any Error) -> DictationCleanupFailure {
+        switch error {
+        case let failure as DictationCleanupFailure: failure
+        case is LanguageModelFactory.Failure: .modelUnavailable
+        default: .serviceFailed(service: nil)
+        }
     }
 
     private func gatheredContext() async -> DictationContext {

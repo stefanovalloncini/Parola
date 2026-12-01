@@ -1,5 +1,6 @@
 import Foundation
 import ParolaCore
+import ParolaDictation
 
 /// A model provider the user configured. `hasKey` is read back from the key store when the list
 /// loads and is never written to disk; the key itself only ever lives in the store.
@@ -384,16 +385,28 @@ extension AppModel {
         )
     }
 
-    /// The dictation cleanup runner bound to this selection. Built on the main actor, run off it.
-    func dictationCleanupRunner() -> @Sendable (Prompt, String) async -> String? {
+    /// The dictation cleanup runner bound to this selection, built on the main actor and run off it; a failure names the service, never quotes its error.
+    func dictationCleanupRunner() -> @Sendable (Prompt, String) async throws -> String? {
         { [weak self] prompt, input in
             guard let self else { return nil }
-            guard let model = try? await self.makeLanguageModel(
-                for: .dictationCleanup,
-                instructions: prompt.instructions
-            ) else { return nil }
-            return try? await PromptRunner.run(prompt, on: input, model: model)
+            let service = await self.dictationCleanupServiceName
+            do {
+                let model = try await self.makeLanguageModel(for: .dictationCleanup, instructions: prompt.instructions)
+                return try await PromptRunner.run(prompt, on: input, model: model)
+            } catch let failure as LanguageModelFactory.Failure {
+                throw failure
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw DictationCleanupFailure.serviceFailed(service: service)
+            }
         }
+    }
+
+    var dictationCleanupServiceName: String {
+        let choice = resolvedLanguageModelChoice(for: .dictationCleanup)
+        guard choice != .onDevice else { return "Apple Intelligence" }
+        return aiService(for: choice)?.name ?? "Apple Intelligence"
     }
 
     /// The window of the model `task` runs on, so a long input is split to fit it.

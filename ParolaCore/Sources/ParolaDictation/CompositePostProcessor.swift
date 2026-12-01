@@ -14,4 +14,13 @@ public struct CompositePostProcessor: TextPostProcessor {
         }
         return out
     }
+
+    public func processReporting(_ text: String) async -> ProcessedText {
+        var out = ProcessedText(text: text)
+        for processor in processors {
+            let step = await processor.processReporting(out.text)
+            out = ProcessedText(text: step.text, cleanupFailure: step.cleanupFailure ?? out.cleanupFailure)
+        }
+        return out
+    }
 }

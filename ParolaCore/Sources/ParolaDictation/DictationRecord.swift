@@ -41,10 +41,11 @@ public struct DictationTakeReport: Sendable, Equatable {
     public var finalText: String
     public var outcome: DictationOutcome
     public var details: DictationTakeDetails
+    public var cleanupFailure: DictationCleanupFailure?
 
     public init(
         endedAt: Date, duration: TimeInterval, target: DictationTarget?, rawText: String, finalText: String,
-        outcome: DictationOutcome, details: DictationTakeDetails
+        outcome: DictationOutcome, details: DictationTakeDetails, cleanupFailure: DictationCleanupFailure? = nil
     ) {
         self.endedAt = endedAt
         self.duration = duration
@@ -53,6 +54,7 @@ public struct DictationTakeReport: Sendable, Equatable {
         self.finalText = finalText
         self.outcome = outcome
         self.details = details
+        self.cleanupFailure = cleanupFailure
     }
 }
 
@@ -101,11 +103,14 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     public var language: String?
     public var audioFileName: String?
     public var libraryEntryID: String?
+    /// Set when the take's clean-up failed and its text went in as spoken; absent from records older builds wrote.
+    public var cleanupFailure: DictationCleanupFailure?
 
     public init(
         id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
         host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
-        language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil
+        language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil,
+        cleanupFailure: DictationCleanupFailure? = nil
     ) {
         self.version = Self.currentVersion
         self.id = id
@@ -121,6 +126,7 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
         self.language = language
         self.audioFileName = audioFileName
         self.libraryEntryID = libraryEntryID
+        self.cleanupFailure = cleanupFailure
     }
 
     /// The first line of the text, cut near 48 characters on a word boundary.
@@ -154,7 +160,7 @@ public enum DictationHistoryPolicy {
             id: id, date: report.endedAt, duration: report.duration,
             bundleID: report.target?.bundleID, appName: report.target?.appName, host: report.target?.url?.host,
             rawText: report.rawText, finalText: report.finalText, outcome: report.outcome,
-            model: report.details.model, language: report.details.language
+            model: report.details.model, language: report.details.language, cleanupFailure: report.cleanupFailure
         )
     }
 }

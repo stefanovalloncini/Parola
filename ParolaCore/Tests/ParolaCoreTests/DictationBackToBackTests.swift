@@ -124,6 +124,13 @@ private struct SuffixProcessor: TextPostProcessor {
     func process(_ text: String) async -> String { text + suffix }
 }
 
+private struct UncleanedProcessor: TextPostProcessor {
+    func process(_ text: String) async -> String { text }
+    func processReporting(_ text: String) async -> ProcessedText {
+        ProcessedText(text: text, cleanupFailure: .timedOut)
+    }
+}
+
 private actor ScriptedInserter: TextInserter {
     private(set) var inserted: [String] = []
     private let gate: Gate?
@@ -212,6 +219,25 @@ struct DictationBackToBackTests {
         #expect(finished.map { $0.target?.bundleID } == ["app.test.1", "app.test.2"])
         #expect(finished.map { $0.details.audioURL?.lastPathComponent } == ["one.wav", "two.wav"])
         #expect(finished.allSatisfy { $0.outcome == .inserted })
+    }
+
+    @Test("a take whose clean-up failed still inserts its text and reports why", .timeLimit(.minutes(1)))
+    func uncleanedTakeReportsWhy() async throws {
+        let reports = ReportLog()
+        let recorder = ScriptedRecorder([.init(text: "one", audio: URL(fileURLWithPath: "/tmp/one.wav"))])
+        let inserter = ScriptedInserter()
+        let coord = DictationCoordinator(
+            hotkey: QuietHotkey(), recorder: recorder, inserter: inserter, postProcessor: UncleanedProcessor(),
+            onTakeFinished: { await reports.add($0) }, features: .all
+        ) { _ in }
+        await coord.handle(.press)
+        await coord.handle(.release)
+        await coord.drain()
+        #expect(await inserter.inserted == ["one"])
+        let report = try #require(await reports.reports.first)
+        #expect(report.outcome == .inserted)
+        #expect(report.cleanupFailure == .timedOut)
+        #expect(DictationHistoryPolicy.record(for: report)?.cleanupFailure == .timedOut)
     }
 
     @Test("a press during cleanup starts capture at once", .timeLimit(.minutes(1)))

@@ -708,12 +708,14 @@ public actor DictationCoordinator {
         var rawText = ""
         var finalText = ""
         var outcome = DictationOutcome.empty
+        var cleanupFailure: DictationCleanupFailure?
         var dropped = false
         do {
             rawText = try raw.get().trimmingCharacters(in: .whitespacesAndNewlines)
             if !rawText.isEmpty, jobs[id] != nil {
-                let processed = await bound.postProcessor.process(rawText)
-                finalText = processed.trimmingCharacters(in: .whitespacesAndNewlines)
+                let processed = await bound.postProcessor.processReporting(rawText)
+                finalText = processed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                cleanupFailure = processed.cleanupFailure
                 if !finalText.isEmpty, holdsText {
                     outcome = .notInserted(reason: FixedFailureText.dictationHeldForLock)
                 } else if !finalText.isEmpty, jobs[id] != nil {
@@ -764,7 +766,8 @@ public actor DictationCoordinator {
         } else if let onTakeFinished, let details {
             let report = DictationTakeReport(
                 endedAt: endedAt, duration: captured / .seconds(1),
-                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: details
+                target: bound.target, rawText: rawText, finalText: finalText, outcome: outcome, details: details,
+                cleanupFailure: cleanupFailure
             )
             await onTakeFinished(report)
         }
