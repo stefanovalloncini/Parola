@@ -28,7 +28,7 @@ struct IgnoredSegmentsPane: View {
                     .help(hasMissingSuggestions ? "" : String(localized: "Every suggested phrase is already in the list."))
                     .axLeaf("IgnoredSegments.Button.AddSuggested")
                     Button("Paste a List…") {
-                        pastedList = PastedList(text: NSPasteboard.general.string(forType: .string) ?? "")
+                        pastedList = PastedList(text: PastedList.prefill(NSPasteboard.general.string(forType: .string) ?? ""))
                     }
                     .help("Add several phrases at once, one per line.")
                     .axLeaf("IgnoredSegments.Button.PasteList")
@@ -152,9 +152,23 @@ private struct IgnoredRuleRow: View {
     }
 }
 
-private struct PastedList: Identifiable {
+struct PastedList: Identifiable {
+    static let lineLimit = 500
+    static let characterLimit = 32_000
+
     let id = UUID()
     let text: String
+
+    static func prefill(_ clipboard: String) -> String {
+        var kept: [Substring] = []
+        var length = 0
+        for line in clipboard.split(maxSplits: lineLimit, omittingEmptySubsequences: false, whereSeparator: \.isNewline).prefix(lineLimit) {
+            length += line.count + (kept.isEmpty ? 0 : 1)
+            guard length <= characterLimit else { break }
+            kept.append(line)
+        }
+        return kept.joined(separator: "\n")
+    }
 }
 
 /// Paste a List…: the clipboard's text to check over first, one phrase per line.

@@ -48,6 +48,15 @@ struct IgnorePhraseTests {
         #expect(model.ignoredSegmentRules.map(\.pattern) == ["[Music]", "Okay bye", "See you"])
     }
 
+    @Test("Paste a List opens with the clipboard's first 500 lines, and none past 32,000 characters")
+    func pastePrefillIsCapped() {
+        #expect(PastedList.prefill("Okay bye\nSee you\n") == "Okay bye\nSee you\n")
+        let lines = PastedList.prefill((1...600).map { "Phrase \($0)" }.joined(separator: "\n")).split(separator: "\n")
+        #expect(lines.count == 500)
+        #expect(lines.last == "Phrase 500")
+        #expect(PastedList.prefill("Hi\n" + String(repeating: "x", count: 40_000) + "\nBye") == "Hi")
+    }
+
     @Test("a phrase whose rule was turned off is turned back on and counted, not added twice")
     func turnsADisabledRuleBackOn() {
         let model = makeModel()
