@@ -79,6 +79,7 @@ enum SettingKey: String, CaseIterable, Sendable {
 
     // MARK: - Microphone
     case inputDeviceUID
+    case inputDeviceOrder
     case recordingMaxMinutes
     case recordingCountInSeconds
     case recordingStopAction
@@ -336,6 +337,7 @@ extension SettingKey {
         case .shortcutsOnLibraryPage: .string(LibraryPageShortcuts.whenSidebarHidden.rawValue, .pane(.shortcuts))
 
         case .inputDeviceUID: .string("", .pane(.microphone))
+        case .inputDeviceOrder: .owner(.pane(.microphone))
         case .recordingMaxMinutes: .int(0, .pane(.microphone))
         case .recordingCountInSeconds: .int(0, .pane(.microphone))
         case .recordingStopAction:
@@ -538,7 +540,7 @@ extension SettingKey {
     }.map(\.rawValue).sorted()
 
     /// Settings that name this Mac's hardware: a backup restored on another Mac would point at a device it doesn't have.
-    static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID]
+    static let thisMacOnly: Set<SettingKey> = [.inputDeviceUID, .inputDeviceOrder]
 
     /// The keys a pane's Reset leaves alone: the lists people make.
     static let paneResetSurvivors: Set<String> = Set(allCases.filter(\.descriptor.survivesPaneReset).map(\.rawValue))

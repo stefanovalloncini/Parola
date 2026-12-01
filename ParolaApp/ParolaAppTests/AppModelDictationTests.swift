@@ -344,6 +344,15 @@ struct AppModelDictationTests {
         return log
     }
 
+    @Test("a press records from the first microphone in the order that is connected")
+    func pressTakesFirstConnectedMicrophone() async {
+        let model = makeModel()
+        model.inputDeviceOrder = [PreferredMicrophone(uid: "gone", name: "Old Mic"), PreferredMicrophone(uid: "usb", name: "USB Mic")]
+        model.inputDevicesLookup = { [AudioInputDevice(uid: "built-in", name: "Built-in", isDefault: true), AudioInputDevice(uid: "usb", name: "USB Mic", isDefault: false)] }
+        let log = await pressTwice(model) {}
+        #expect(log.configurations[0].deviceUID == "usb")
+    }
+
     @Test("a setting changed between two presses reaches the second take without a restart", arguments: [
         "language", "model", "streaming", "prompt", "device", "pasteDelay", "workflows", "rules", "snippets",
         "selfCorrection", "cleanupPrompt", "contextSelection", "contextClipboard", "contextScreen",

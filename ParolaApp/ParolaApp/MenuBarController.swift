@@ -738,7 +738,7 @@ final class MenuBarController: NSObject {
 
     @objc private func selectInputDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
-        model?.inputDeviceUID = uid
+        model?.chooseInputDevice(uid: uid, name: sender.title)
     }
 
     /// Keyed to the session, not the enabled flag: "Stop" on an enabled-but-idle
@@ -824,14 +824,14 @@ extension MenuBarController: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         readingMenuOpened(menu)
         guard let model, lastSnapshot?.showsMicrophonePicker == true else { return }
-        installMicrophoneSubmenu(devices: lastInputDevices, into: menu, selectedUID: model.inputDeviceUID)
+        installMicrophoneSubmenu(devices: lastInputDevices, into: menu, selectedUID: model.checkedInputUID(among: lastInputDevices))
         Task { @MainActor [weak self] in
             guard let self, let model = self.model else { return }
             let lookup = model.inputDevicesLookup
             let devices = await AppModel.askCoreAudio { lookup() }
             guard devices != self.lastInputDevices else { return }
             self.lastInputDevices = devices
-            self.installMicrophoneSubmenu(devices: devices, into: menu, selectedUID: model.inputDeviceUID)
+            self.installMicrophoneSubmenu(devices: devices, into: menu, selectedUID: model.checkedInputUID(among: devices))
         }
     }
 

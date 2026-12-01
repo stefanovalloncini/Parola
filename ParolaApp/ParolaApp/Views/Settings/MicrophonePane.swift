@@ -26,28 +26,7 @@ struct MicrophonePane: View {
                 if micStatus == .denied || micStatus == .restricted {
                     MicrophoneAccessRow { resetMicrophone() }
                 }
-                SettingRow("Input device",
-                           description: savedDeviceDisconnected
-                               ? "This microphone is disconnected. Recordings use the system default until it returns."
-                               : "Used for recording, dictation, and live captions.") {
-                    Picker("", selection: $model.inputDeviceUID) {
-                        Text("System default").tag("")
-                        ForEach(devices ?? []) { device in
-                            if device.isDefault {
-                                Text("\(device.name) (default)").tag(device.uid)
-                            } else {
-                                Text(verbatim: device.name).tag(device.uid)
-                            }
-                        }
-                        if savedDeviceDisconnected {
-                            Text("Saved microphone (disconnected)").tag(model.inputDeviceUID)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(minWidth: 220, alignment: .trailing)
-                    .axLeaf("Microphone.Picker.InputDevice")
-                }
+                MicrophoneOrderRows(devices: devices)
                 SettingRow("Live preview",
                            description: "Input level from the selected device, so you can check it before recording.") {
                     LevelMeterReading(meter: previewMeter) { VUMeter(level: $0) }
@@ -124,10 +103,12 @@ struct MicrophonePane: View {
         }
         .task {
             let lookup = model.inputDevicesLookup
-            devices = await AppModel.askCoreAudio { lookup() }
+            let listed = await AppModel.askCoreAudio { lookup() }
+            devices = listed
+            model.rememberInputNames(from: listed)
         }
         .onDisappear { stopPreview() }
-        .onChange(of: model.inputDeviceUID) { _, _ in
+        .onChange(of: previewDeviceUID) { _, _ in
             stopPreview()
             startPreview()
         }
@@ -138,8 +119,10 @@ struct MicrophonePane: View {
         !TestHostSandbox.isTestHost(environment)
     }
 
-    private var savedDeviceDisconnected: Bool {
-        Self.savedDeviceDisconnected(savedUID: model.inputDeviceUID, devices: devices)
+    /// The input a take would open: until CoreAudio answers, the first choice, as a take with one choice opens it.
+    private var previewDeviceUID: String? {
+        guard let devices else { return model.preferredInputDeviceUID }
+        return MicrophoneOrder.choice(order: model.inputDeviceOrder.map(\.uid), connected: devices)
     }
 
     /// Until CoreAudio answers, nothing is known to be disconnected.
@@ -153,7 +136,7 @@ struct MicrophonePane: View {
         startError = nil
         startErrorMayBeStale = false
         guard Self.opensPreview() else { return }
-        let controller = MicPreviewController(deviceUID: model.preferredInputDeviceUID)
+        let controller = MicPreviewController(deviceUID: previewDeviceUID)
         preview = controller
         Task {
             do {
@@ -189,6 +172,66 @@ struct MicrophonePane: View {
             micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
             startPreview()
         }
+    }
+}
+
+/// The microphones a take tries, first to last, with the connected ones not listed yet to add.
+struct MicrophoneOrderRows: View {
+    let devices: [AudioInputDevice]?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingRow("Microphones",
+                   description: "Recordings, dictation and live captions use the first microphone in the list that is connected, or the system default when none is.") {
+            Menu("Add Microphone") {
+                ForEach(addable) { device in
+                    Button(device.name) { model.addInputDevice(device) }
+                }
+            }
+            .disabled(addable.isEmpty)
+            .fixedSize()
+            .axLeaf("Microphone.Menu.AddMicrophone")
+        }
+        ForEach(Array(model.inputDeviceOrder.enumerated()), id: \.element.uid) { index, mic in
+            LabeledContent {
+                HStack(spacing: DS.Spacing.small) {
+                    Button { model.moveInputDevice(mic.uid, by: -1) } label: { Image(systemName: "arrow.up") }
+                        .disabled(index == 0)
+                        .help("Move Up")
+                        .accessibilityLabel("Move Up")
+                        .axLeaf("Microphone.Button.MoveUp.\(index)")
+                    Button { model.moveInputDevice(mic.uid, by: 1) } label: { Image(systemName: "arrow.down") }
+                        .disabled(index == model.inputDeviceOrder.count - 1)
+                        .help("Move Down")
+                        .accessibilityLabel("Move Down")
+                        .axLeaf("Microphone.Button.MoveDown.\(index)")
+                    Button { model.removeInputDevice(mic.uid) } label: { Image(systemName: "minus.circle") }
+                        .help("Remove")
+                        .accessibilityLabel("Remove")
+                        .axLeaf("Microphone.Button.Remove.\(index)")
+                }
+                .buttonStyle(.borderless)
+            } label: {
+                if mic.name.isEmpty {
+                    Text("Saved microphone")
+                } else {
+                    Text(verbatim: mic.name)
+                }
+                if let status = status(of: mic) {
+                    Text(status)
+                }
+            }
+        }
+    }
+
+    private var addable: [AudioInputDevice] {
+        (devices ?? []).filter { device in !model.inputDeviceOrder.contains { $0.uid == device.uid } }
+    }
+
+    private func status(of mic: PreferredMicrophone) -> LocalizedStringKey? {
+        guard let devices else { return nil }
+        if MicrophonePane.savedDeviceDisconnected(savedUID: mic.uid, devices: devices) { return "Not connected" }
+        return model.checkedInputUID(among: devices) == mic.uid ? "In use" : nil
     }
 }
 

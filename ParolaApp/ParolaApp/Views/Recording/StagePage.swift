@@ -547,7 +547,7 @@ struct StageDeviceMenu: View {
         Group {
             if take.source == .microphone {
                 Menu {
-                    Picker("Input device", selection: Binding(get: { checkedRow }, set: { if let uid = $0 { model.chooseTakeInput(uid) } })) {
+                    Picker("Input device", selection: Binding(get: { checkedRow }, set: { if let uid = $0 { model.chooseTakeInput(uid, name: name(of: uid)) } })) {
                         ForEach(Self.rows(devices)) { row in
                             Text(verbatim: row.name).tag(String?.some(row.id))
                         }
@@ -601,7 +601,7 @@ struct StageDeviceMenu: View {
     }
 
     private var checkedRow: String? {
-        Self.checkedRow(countingIn: take.isCountingIn, takeDevice: take.device, savedUID: model.inputDeviceUID, devices: devices)
+        Self.checkedRow(countingIn: take.isCountingIn, takeDevice: take.device, savedUID: model.checkedInputUID(among: devices), devices: devices)
     }
 
     private func label(name: String, opensMenu: Bool) -> some View {
@@ -617,13 +617,17 @@ struct StageDeviceMenu: View {
         .contentShape(Rectangle())
     }
 
+    private func name(of uid: String) -> String? {
+        devices.first { $0.uid == uid }?.name
+    }
+
     /// Before the take names its input, the one it will open.
     private var deviceName: String {
         take.device ?? devices.first { $0.uid == checkedUID }?.name ?? String(localized: "Microphone")
     }
 
     private var checkedUID: String {
-        Self.checkedUID(takeDevice: take.device, preferredUID: model.preferredInputDeviceUID, devices: devices) ?? ""
+        Self.checkedUID(takeDevice: take.device, preferredUID: model.checkedInputUID(among: devices), devices: devices) ?? ""
     }
 
     /// The input the take listens on: picked the way the take picked it, the chosen device or else the default, and held to the name the take recorded.

@@ -1029,7 +1029,19 @@ final class AppModel {
     /// The section the inspector scrolls to once it shows; it clears the request when it has.
     var inspectorReveal: InspectorAnchor?
 
-    var inputDeviceUID: String = SettingKey.inputDeviceUID.defaultString { didSet { defaults.set(inputDeviceUID, for: .inputDeviceUID) } }
+    /// The microphones a take tries, first to last; empty means the system default.
+    var inputDeviceOrder: [PreferredMicrophone] = [] {
+        didSet {
+            writeJSON(inputDeviceOrder, for: .inputDeviceOrder)
+            defaults.set(inputDeviceUID, for: .inputDeviceUID)
+        }
+    }
+
+    /// The first choice, kept under its old key as well, which older builds read; setting it puts that microphone first.
+    var inputDeviceUID: String {
+        get { inputDeviceOrder.first?.uid ?? "" }
+        set { chooseInputDevice(uid: newValue, name: nil) }
+    }
 
     var preferredInputDeviceUID: String? {
         inputDeviceUID.isEmpty ? nil : inputDeviceUID
@@ -1475,7 +1487,8 @@ final class AppModel {
         let target = effectiveLiveCaptionsTranslation
         Task {
             await liveCaptions.setTarget(target)
-            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage), source: liveCaptionsSource)
+            let source = await chosenCaptionSource()
+            await liveCaptions.toggle(options: makeOptions(task: .transcribe, model: liveTextModel, language: selectedLanguage), source: source)
         }
     }
 
@@ -1700,7 +1713,9 @@ final class AppModel {
         self.autoPauseMediaWhileRecording = defaults.bool(.autoPauseMediaWhileRecording)
         self.showRecordingStatusItem = defaults.bool(.showRecordingStatusItem)
         self.showRecordingPill = defaults.bool(.showRecordingPill)
-        self.inputDeviceUID = defaults.string(.inputDeviceUID)
+        self.inputDeviceOrder = Self.inputOrder(
+            saved: readJSON([PreferredMicrophone].self, for: .inputDeviceOrder) ?? [], firstUID: defaults.string(.inputDeviceUID)
+        )
         self.selectedModel = defaults.string(forKey: SettingKey.selectedModel.rawValue) ?? ModelCatalog.defaultModelID()
         self.selectedLanguageRaw = defaults.string(.selectedLanguageRaw)
         self.translate = defaults.bool(.translate)
@@ -1743,7 +1758,7 @@ final class AppModel {
         loadCorrectionRules()
         shortcuts.reload()
         isReloadingSettings = false
-        Task { await liveCaptions?.setSource(liveCaptionsSource) }
+        Task { await liveCaptions?.setSource(chosenCaptionSource()) }
 
         refreshModelList()
         Task {
@@ -2862,7 +2877,7 @@ final class AppModel {
     var liveCaptionsSourceRaw: String = SettingKey.liveCaptionsSource.defaultString {
         didSet {
             defaults.set(liveCaptionsSourceRaw, for: .liveCaptionsSource)
-            if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(liveCaptionsSource) } }
+            if !isReloadingSettings, !choosingCaptionSource { Task { await liveCaptions?.setSource(chosenCaptionSource()) } }
         }
     }
 
@@ -2873,11 +2888,17 @@ final class AppModel {
         choosingCaptionSource = true
         liveCaptionsSourceRaw = raw
         choosingCaptionSource = false
-        await liveCaptions?.setSource(liveCaptionsSource)
+        await liveCaptions?.setSource(chosenCaptionSource())
     }
 
     var liveCaptionsSource: CaptionSource {
         CaptionSource(setting: liveCaptionsSourceRaw, deviceUID: inputDeviceUID.isEmpty ? nil : inputDeviceUID)
+    }
+
+    /// The captions' source, a microphone one on the first microphone in the order that is connected.
+    func chosenCaptionSource() async -> CaptionSource {
+        guard case .microphone = liveCaptionsSource else { return liveCaptionsSource }
+        return .microphone(deviceUID: await takeInputDeviceUID())
     }
 
     // MARK: - Live captions translation
@@ -4798,9 +4819,9 @@ final class AppModel {
 
     /// Changes the saved microphone, as Settings does, while a take still counting in has yet to open it; false once the take may have opened one.
     @discardableResult
-    func chooseTakeInput(_ uid: String) -> Bool {
+    func chooseTakeInput(_ uid: String, name: String? = nil) -> Bool {
         guard recording?.isCountingIn == true else { return false }
-        inputDeviceUID = uid
+        chooseInputDevice(uid: uid, name: name)
         return true
     }
 
@@ -5123,6 +5144,7 @@ final class AppModel {
             }
             guard takeIsCurrent(take) else { return }
             if source == .microphone, !take.savesAudioOnly, await shouldUseStreamingMic() {
+                let deviceUID = await takeInputDeviceUID()
                 guard takeIsCurrent(take) else { return }
                 // The streaming path never reaches adoptLiveSource, so it has to honour the stop itself.
                 guard !stopRequestedDuringStart else {
@@ -5131,7 +5153,7 @@ final class AppModel {
                     resolveRecordingOutcome(.failure(IntentActionError.cancelled), take: take.id)
                     return
                 }
-                startStreamingMic(take)
+                startStreamingMic(take, deviceUID: deviceUID)
                 return
             }
             await mediaSession.enterRecording(config: config, holder: .take)
@@ -5310,7 +5332,7 @@ final class AppModel {
         if let takeCaptureOverride { return takeCaptureOverride(source) }
         switch source {
         case .microphone:
-            return await LiveAudioSourceFactory.makeMicrophone(deviceUID: preferredInputDeviceUID, clock: clock)
+            return await LiveAudioSourceFactory.makeMicrophone(deviceUID: takeInputDeviceUID(), clock: clock)
         case .systemAudio:
             return await LiveAudioSourceFactory.makeSystem(targetBundleIDs: take.captureTargets, clock: clock)
         }
@@ -5467,9 +5489,9 @@ final class AppModel {
 
     /// Names the input a mic take listens on; listing devices asks CoreAudio, so it runs off the main thread.
     func nameTakeDevice(_ take: TakeContext) {
-        let uid = preferredInputDeviceUID
         let lookup = takeInputNameLookup
         Task { [weak self] in
+            let uid = await self?.takeInputDeviceUID()
             let name = await Self.askCoreAudio { lookup(uid) }
             self?.updateSession(of: take.id) { $0.device = name }
         }
@@ -5540,12 +5562,12 @@ final class AppModel {
         recordingMicStopped = false
     }
 
-    private func startStreamingMic(_ take: TakeContext) {
+    private func startStreamingMic(_ take: TakeContext, deviceUID: String?) {
         // The active copy, which holds a category chosen since Record.
         var take = activeTake ?? take
         streamingConsumer?.cancel()
         let modelName = selectedModel
-        let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: preferredInputDeviceUID, persistAudio: true)
+        let s = StreamingTranscriberFactory.make(clock: clock, deviceUID: deviceUID, persistAudio: true)
         streamingSession = s
         showTakeLevels(s.levelMeter, take: take)
         beginLiveText()

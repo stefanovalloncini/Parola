@@ -174,7 +174,8 @@ extension AppModel {
             return FixtureAudioSource.make(fixtureURL: fixture, clock: clock)
         }
         guard !TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment) else { return nil }
-        return MicAudioSource(deviceUID: preferredInputDeviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile))
+        let deviceUID = await takeInputDeviceUID()
+        return MicAudioSource(deviceUID: deviceUID, fileURL: RecordingScratch.meetingMicURL(for: macFile))
     }
 
     private func micTrackUnavailable(_ takeID: Int, notifies: Bool = true) {

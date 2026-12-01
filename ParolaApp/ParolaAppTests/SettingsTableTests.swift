@@ -41,7 +41,7 @@ struct SettingsTableTests {
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
-        "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
+        "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "dictationCorrectionsEnabled", "correctionRules",
@@ -72,7 +72,7 @@ struct SettingsTableTests {
     private static let neverExported: Set<String> = [
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
-        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "inputDeviceUID",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "inputDeviceUID", "inputDeviceOrder",
     ]
 
     private static let keptOutsideTheTable = [
@@ -104,7 +104,7 @@ struct SettingsTableTests {
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
         ],
         .microphone: [
-            "inputDeviceUID", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
+            "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
             "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         ],
         .liveCaptions: ["liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel", "liveCaptions.fontSize", "liveCaptions.opacity"],
@@ -210,7 +210,7 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 152)
+        #expect(Self.tableKeys.count == 153)
         #expect(expected.count == 143)
 
         let defaults = temporaryDefaults()
@@ -350,6 +350,7 @@ struct SettingsTableTests {
     private static let launchStoresOwnerKeys = [
         "snippets", "correctionRules", "ignoredSegmentRules", "findReplaceRules", "exportPresets",
         "batchExportPresets", "autoExportRules", "destinations", "aiServices", "languageModelSelection", "summaryOptions",
+        "inputDeviceOrder",
     ]
 
     private static let launchLeavesUnstored = [

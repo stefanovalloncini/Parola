@@ -117,7 +117,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "setInputDevice",
                 area: .settings,
-                summary: "Picks the microphone takes record from, as the Microphone pane's picker does: an input device's UID, or an empty uid for the system default. A UID CoreAudio doesn't list is INVALID_ARGS. Replies with the saved uid and the input devices CoreAudio lists.",
+                summary: "Puts a microphone first in the order takes try, as the menu bar's Microphone menu does: an input device's UID, or an empty uid to empty the order and use the system default. A UID CoreAudio doesn't list is INVALID_ARGS. Replies with the saved uid and the input devices CoreAudio lists.",
                 kind: .mutating,
                 args: [
                     .init(name: "uid", kind: .string(), required: false, summary: "Input device UID; empty or absent for the system default"),
@@ -129,7 +129,7 @@ extension ParolaAutomationServer {
                     guard uid.isEmpty || devices.contains(where: { $0.uid == uid }) else {
                         throw AutomationError.invalidArgs(field: "uid", reason: "no input device has the UID '\(uid)'")
                     }
-                    ctx.model.inputDeviceUID = uid
+                    ctx.model.chooseInputDevice(uid: uid, name: devices.first { $0.uid == uid }?.name)
                     return .object([
                         "uid": .string(uid),
                         "devices": .array(devices.map { .object(["uid": .string($0.uid), "name": .string($0.name), "isDefault": .bool($0.isDefault)]) }),

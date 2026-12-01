@@ -34270,6 +34270,61 @@
           }
         }
       }
+    },
+    "Microphones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfoni"
+          }
+        }
+      }
+    },
+    "Recordings, dictation and live captions use the first microphone in the list that is connected, or the system default when none is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrazioni, dettatura e sottotitoli in tempo reale usano il primo microfono dell'elenco che è collegato, o quello predefinito di sistema se nessuno lo è."
+          }
+        }
+      }
+    },
+    "Add Microphone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi microfono"
+          }
+        }
+      }
+    },
+    "Saved microphone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfono salvato"
+          }
+        }
+      }
+    },
+    "Not connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non collegato"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

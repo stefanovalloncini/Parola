@@ -340,7 +340,7 @@ extension AppModel {
         let configuration = DictationController.Configuration(
             pipeline: dictationPipelineConfiguration(),
             pipelineProvider: { [weak self] in
-                await MainActor.run { self?.pressedPipelineConfiguration() ?? DictationPipelineConfiguration(postProcessor: DictationNoProcessing()) }
+                await self?.pressedPipelineOnChosenInput() ?? DictationPipelineConfiguration(postProcessor: DictationNoProcessing())
             },
             hotkeyKeyCode: dictationKeyCode,
             hotkeyModifiers: dictationModifierFlags,
@@ -532,6 +532,14 @@ extension AppModel {
                 )
             }
         )
+    }
+
+    /// A press's configuration, recording from the first microphone in the order that is connected.
+    func pressedPipelineOnChosenInput() async -> DictationPipelineConfiguration {
+        let deviceUID = await takeInputDeviceUID()
+        var configuration = pressedPipelineConfiguration()
+        configuration.deviceUID = deviceUID
+        return configuration
     }
 
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {
