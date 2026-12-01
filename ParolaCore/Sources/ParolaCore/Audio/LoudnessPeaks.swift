@@ -29,7 +29,7 @@ public struct LoudnessPeaks: Sendable, Equatable {
         case timedOut
     }
 
-    /// Reads every audio track of an audio file or a video container, mixed down to one channel, and measures it.
+    /// Reads the audio tracks a player plays of an audio file or a video container, mixed down to one channel, and measures it.
     /// The decode runs on its own thread under a deadline that scales with the file, so a read that never returns
     /// is abandoned rather than waited for. Throws when the file has no sound, cannot be decoded or times out,
     /// and `CancellationError` when the task is cancelled.
@@ -38,7 +38,7 @@ public struct LoudnessPeaks: Sendable, Equatable {
         let asset = AVURLAsset(url: url)
         let loaded = await AsyncTimeout.run(FileReadDeadline.header) { () async -> Result<AudioTracks, any Error> in
             do {
-                return .success(AudioTracks(tracks: try await asset.loadTracks(withMediaType: .audio), seconds: try await asset.load(.duration).seconds))
+                return .success(AudioTracks(tracks: try await heardTracks(of: asset), seconds: try await asset.load(.duration).seconds))
             } catch {
                 return .failure(error)
             }
@@ -50,6 +50,18 @@ public struct LoudnessPeaks: Sendable, Equatable {
         return try await bounded(deadline: FileReadDeadline.forDecoding(url, durationSeconds: audio.seconds)) { stop in
             try read(asset, tracks: audio.tracks, stop: stop)
         }
+    }
+
+    private static func heardTracks(of asset: AVURLAsset) async throws -> [AVAssetTrack] {
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        guard tracks.count > 1 else { return tracks }
+        var described: [AudioTrackChoice.Track] = []
+        for track in tracks {
+            described.append(AudioTrackChoice.Track(id: track.trackID, mediaType: .audio, isEnabled: try await track.load(.isEnabled)))
+        }
+        let groups = try await asset.load(.trackGroups).map { $0.trackIDs.map(\.int32Value) }
+        let pick = AudioTrackChoice.playerPick(described, alternateGroups: groups)
+        return tracks.filter { pick.contains($0.trackID) }
     }
 
     // An AVAssetTrack is immutable once loaded, and only the one read that loaded it touches it.
