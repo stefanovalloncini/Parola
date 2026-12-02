@@ -289,6 +289,14 @@ struct JobRowTests {
         #expect(spoken.contains("Episode 12, Queued, 3 tracks"))
     }
 
+    @Test("the folder a file is saved to comes through the queue's buckets to its row")
+    func rowKeepsItsFolder() throws {
+        let folder = UUID()
+        let job = BatchJob(url: URL(fileURLWithPath: "/tmp/JobRowTests/Standup.wav"), folderID: folder)
+        let shown = try #require(BatchJobBuckets([job]).allRows.first)
+        #expect(JobRow(job: shown).folderID == folder)
+    }
+
     @Test("Largest First weighs a conversation by what its tracks weigh, not by its mix")
     func largestFirstWeighsTheTracks() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JobRowTests-\(UUID().uuidString)", isDirectory: true)

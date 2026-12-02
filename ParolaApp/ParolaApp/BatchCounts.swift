@@ -69,7 +69,7 @@ struct BatchJobBuckets: Equatable {
         for job in jobs {
             let shown = BatchJob(
                 id: job.id, url: job.url, status: job.status, error: job.error,
-                segmentCount: job.segmentCount ?? job.transcript?.segments.count, tracks: job.tracks
+                segmentCount: job.segmentCount ?? job.transcript?.segments.count, folderID: job.folderID, tracks: job.tracks
             )
             allRows.append(shown)
             byStatus[job.status, default: []].append(shown)
