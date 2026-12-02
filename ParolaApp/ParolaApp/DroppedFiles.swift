@@ -124,12 +124,26 @@ enum DroppedFiles {
     static let projectExtension = "parola"
 
     /// `hasFFmpeg` is asked once, and only for a file macOS can't open: without ffmpeg such a file is refused here, not failed later.
+    /// A file handed over by itself whose name says nothing of media is taken by its content; files inside a folder go by name.
     static func classify(
         _ urls: [URL], folders: FolderDepth = .recursive, hasFFmpeg: () -> Bool = { MediaConversion.ffmpegPath() != nil }
     ) -> Classification {
         var result = Classification()
         var seen = Set<String>()
         var ffmpegFound: Bool?
+        func take(_ file: URL, converting: Bool) {
+            guard converting else {
+                result.media.append(file)
+                return
+            }
+            let found = ffmpegFound ?? hasFFmpeg()
+            ffmpegFound = found
+            if found {
+                result.media.append(file)
+            } else {
+                result.refused.append(Refusal(url: file, reason: .needsFFmpeg))
+            }
+        }
         for url in urls {
             guard url.isFileURL else {
                 guard url.isYtDlpSupported || url.isDirectMediaLink else { continue }
@@ -144,18 +158,15 @@ enum DroppedFiles {
                     continue
                 }
                 switch role(of: file) {
-                case .media where MediaConversion.needsConversion(file):
-                    let found = ffmpegFound ?? hasFFmpeg()
-                    ffmpegFound = found
-                    if found {
-                        result.media.append(file)
-                    } else {
-                        result.refused.append(Refusal(url: file, reason: .needsFFmpeg))
-                    }
-                case .media: result.media.append(file)
+                case .media: take(file, converting: MediaConversion.needsConversion(file))
                 case .subtitle: result.subtitles.append(file)
                 case .project: result.projects.append(file)
-                case nil where file == url: result.refused.append(Refusal(url: file, reason: refusalReason(of: file)))
+                case nil where file == url:
+                    if let found = MediaSniff.correctedExtension(for: file) {
+                        take(file, converting: MediaConversion.needsConversion(file.appendingPathExtension(found)))
+                    } else {
+                        result.refused.append(Refusal(url: file, reason: refusalReason(of: file)))
+                    }
                 case nil: break
                 }
             }

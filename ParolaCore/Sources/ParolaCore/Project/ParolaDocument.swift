@@ -293,7 +293,7 @@ public struct ParolaDocument: Sendable {
             var originalAudioName = ""
             var audioFilename: String?
             if let source {
-                let audioExt = source.pathExtension.isEmpty ? "wav" : source.pathExtension
+                let audioExt = MediaSniff.correctedExtension(for: source) ?? (source.pathExtension.isEmpty ? "wav" : source.pathExtension)
                 let audioName = "audio.\(audioExt)"
                 let staged = staging.appendingPathComponent(audioName)
                 if movesAudio {

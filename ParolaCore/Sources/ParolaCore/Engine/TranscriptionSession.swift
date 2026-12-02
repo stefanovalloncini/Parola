@@ -214,10 +214,25 @@ public actor TranscriptionSession {
 
         let prepared = try await source.prepare()
         try Task.checkCancellation()
-        let converted = try await openableCopy(of: prepared)
         var handedOver: URL?
+        // On a clock of its own: a test clock that drives the readability gate below never times this one out first.
+        let sniffed = await withTaskCancellationHandler { [fileReadDeadline] in
+            await BoundedFileRead.run(deadline: fileReadDeadline, clock: SuspendingClock()) { MediaSniff.correctedExtension(for: prepared) }
+        } onCancel: {
+            Task { await self.abandonIfCancelledRunStalls(runID) }
+        }
+        guard case .done(let corrected) = sniffed else {
+            try Task.checkCancellation()
+            ParolaLog.error(.models, "file read timed out before the engine ran", [.model: .safe(ModelToken(modelName))])
+            throw await folderPermission.timedOutRead(of: prepared, clock: fileReadClock)
+        }
+        let named = corrected.flatMap { Self.contentNamedLink(to: prepared, extension: $0) }
+        defer { if let named, named != handedOver { Self.discardConverted(named) } }
+        let media = named ?? prepared
+        let converted = try await openableCopy(of: media)
         defer { if let converted, converted != handedOver { Self.discardConverted(converted) } }
-        let opened = converted ?? prepared
+        let opened = converted ?? media
+        func original(_ url: URL) -> URL { url == named ? prepared : url }
         // The file is proved openable here, off the actor and on a deadline, rather than inside an
         // engine that would park in the same uninterruptible open() with the transcribe slot held.
         // The gate itself can run its full deadline, so a cancel during it arms the same abandon
@@ -233,11 +248,11 @@ public actor TranscriptionSession {
                 .models, "file read timed out before the engine ran",
                 [.model: .safe(ModelToken(modelName))]
             )
-            throw await folderPermission.timedOutRead(of: opened, clock: fileReadClock)
+            throw await folderPermission.timedOutRead(of: original(opened), clock: fileReadClock)
         }
         let tracksCopy = converted == nil
             ? try await withTaskCancellationHandler {
-                try await playedTracksCopy(of: prepared)
+                try await playedTracksCopy(of: media)
             } onCancel: {
                 Task { await self.abandonIfCancelledRunStalls(runID) }
             }
@@ -245,7 +260,7 @@ public actor TranscriptionSession {
         defer { if let tracksCopy, tracksCopy.url != handedOver { Self.discardConverted(tracksCopy.url) } }
         let audioURL = tracksCopy?.url ?? opened
         let readDuration = tracksCopy?.seconds ?? probedDuration
-        let fileName = tracksCopy == nil ? audioURL.lastPathComponent : prepared.lastPathComponent
+        let fileName = tracksCopy == nil ? original(audioURL).lastPathComponent : prepared.lastPathComponent
         // Abort engine work when the caller cancels: a hung engine (e.g. a stalled finalize)
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
         var transcript: Transcript
@@ -277,7 +292,7 @@ public actor TranscriptionSession {
                     .models, "transcribe failed on an unreadable file",
                     [.model: .safe(ModelToken(modelName)), .error: .error(error)]
                 )
-                if let refused = await folderPermission.refusedRead(of: audioURL, clock: fileReadClock) { throw refused }
+                if let refused = await folderPermission.refusedRead(of: original(audioURL), clock: fileReadClock) { throw refused }
                 throw ParolaError.unreadableFile(
                     name: fileName,
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
@@ -357,6 +372,20 @@ public actor TranscriptionSession {
             ]
         )
         return transcript
+    }
+
+    /// A link under the extension the file's content calls for, so every reader takes it for what it holds.
+    private static func contentNamedLink(to url: URL, extension found: String) -> URL? {
+        guard let folder = try? ConvertScratch.make() else { return nil }
+        let link = folder.appendingPathComponent(url.lastPathComponent).appendingPathExtension(found)
+        do {
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: url)
+        } catch {
+            ConvertScratch.discard(holding: link)
+            return nil
+        }
+        ParolaLog.info(.models, "the file's name doesn't say what it holds; it is read by its content")
+        return link
     }
 
     /// nil for a file the engines open as it is.

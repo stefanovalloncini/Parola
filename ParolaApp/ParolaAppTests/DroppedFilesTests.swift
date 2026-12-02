@@ -50,6 +50,36 @@ struct DroppedFilesTests {
         #expect(with.refused.isEmpty)
     }
 
+    @Test("a file handed over with no extension or an unknown one is taken by its content; inside a folder it still goes by name")
+    func mediaByContent() throws {
+        let dir = try Self.makeScratch("content")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func write(_ name: String, _ bytes: [UInt8]) throws -> URL {
+            let url = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(bytes + [UInt8](repeating: 0, count: 400)).write(to: url)
+            return url
+        }
+        let wave = Array("RIFF".utf8) + [0x24, 0, 0, 0] + Array("WAVEfmt ".utf8)
+        var stream = [UInt8](repeating: 0, count: 188 * 3)
+        for packet in 0..<3 { stream[packet * 188] = 0x47 }
+        let memo = try write("memo", wave)
+        let partial = try write("voice.part", [0, 0, 0, 0x20] + Array("ftypM4A ".utf8))
+        let broadcast = try write("broadcast.ts", stream)
+        let code = try write("app.ts", Array("export const a = 1\n".utf8))
+        let notes = try write("notes", Array("hello\n".utf8))
+        let matroska = try write("clip", [0x1A, 0x45, 0xDF, 0xA3] + Array("matroska".utf8))
+        _ = try write("inner/memo", wave)
+
+        let without = DroppedFiles.classify([memo, partial, broadcast, code, notes, matroska], hasFFmpeg: { false })
+        #expect(without.media == [memo, partial, broadcast])
+        #expect(without.refused.map(\.url) == [code, notes, matroska])
+        #expect(without.refused.map(\.reason) == [.transportStreamOrCode, .notMedia, .needsFFmpeg])
+
+        #expect(DroppedFiles.classify([matroska], hasFFmpeg: { true }).media == [matroska])
+        #expect(DroppedFiles.classify([dir.appendingPathComponent("inner")]).media.isEmpty)
+    }
+
     @Test("subtitles, projects and unsupported files land in their own buckets")
     func splitsByRole() {
         let srt = URL(fileURLWithPath: "/tmp/a.srt")
