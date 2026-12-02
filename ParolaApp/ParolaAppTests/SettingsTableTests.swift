@@ -40,7 +40,7 @@ struct SettingsTableTests {
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
-        "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
+        "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
@@ -102,7 +102,7 @@ struct SettingsTableTests {
             "captionsHotkeyEnabled", "captionsHotkeyKeyCode", "captionsHotkeyModifiers",
         "scratchpadHotkeyEnabled", "scratchpadHotkeyKeyCode", "scratchpadHotkeyModifiers",
             "dictationKeyCode", "dictationKeyModifiers",
-            "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage",
+            "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         ],
         .microphone: [
             "inputDeviceUID", "inputDeviceOrder", "recordingMaxMinutes", "recordingCountInSeconds", "recordingStopAction", "autoMuteWhileRecording",
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 166)
-        #expect(expected.count == 155)
+        #expect(Self.tableKeys.count == 167)
+        #expect(expected.count == 156)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -371,7 +371,7 @@ struct SettingsTableTests {
 
     private static let launchLeavesUnstored = [
         "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers",
-        "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "readAloudVoices",
+        "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
@@ -385,6 +385,7 @@ struct SettingsTableTests {
         "dictationKeyModifiers": .int(0),
         "shortcutsInSidebar": .bool(true),
         "shortcutsOnLibraryPage": .string("whenSidebarHidden"),
+        "hiddenRecordApps": .string(""),
         "batchExportFormats": .string("txt,srt"),
         "batchExportToSourceFolder": .bool(true),
         "batchExportIncludeTimestamps": .bool(false),

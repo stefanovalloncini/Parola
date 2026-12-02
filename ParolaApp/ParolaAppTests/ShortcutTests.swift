@@ -64,6 +64,41 @@ struct ShortcutButtonsTests {
         #expect(SettingsExportService.exportPayload(defaults: defaults)[ShortcutStore.listKey] as? String == "[]")
     }
 
+    @Test("an app hidden from Record an App leaves its lists, stays hidden after a relaunch, and comes back when shown or on Reset")
+    func hiddenRecordApps() async {
+        let defaults = temporaryDefaults()
+        let first = await store(defaults: defaults)
+        let playing = [
+            CaptionAppList.App(bundleID: "com.apple.Music", name: "Music", isMeetingApp: false),
+            CaptionAppList.App(bundleID: "us.zoom.xos", name: "Zoom", isMeetingApp: true),
+        ]
+        let meeting = [LibraryShortcut.app(bundleID: "us.zoom.xos", name: "Zoom"), .app(bundleID: "com.microsoft.teams", name: "Microsoft Teams")]
+        let name: (String) -> String = { "Name of \($0)" }
+
+        first.setHidden(true, bundleID: "com.apple.Music")
+        first.setHidden(true, bundleID: "com.microsoft.teams")
+        first.setHidden(true, bundleID: "com.closed.App")
+        let lists = ShortcutAddMenuItems.recordAppLists(playing: playing, meeting: meeting, store: first, name: name)
+        #expect(lists.playing.map(\.bundleID) == ["us.zoom.xos"])
+        #expect(lists.meeting.isEmpty)
+        #expect(lists.hideable.map(\.bundleID) == ["com.apple.Music", "us.zoom.xos", "com.microsoft.teams", "com.closed.App"])
+        #expect(lists.hideable.last?.name == "Name of com.closed.App")
+
+        let second = await store(defaults: defaults)
+        #expect(second.hiddenApps == ["com.apple.Music", "com.microsoft.teams", "com.closed.App"])
+        second.setHidden(false, bundleID: "com.apple.Music")
+        let shown = ShortcutAddMenuItems.recordAppLists(playing: playing, meeting: meeting, store: second, name: name)
+        #expect(shown.playing.map(\.bundleID) == ["com.apple.Music", "us.zoom.xos"])
+
+        second.showAllHiddenApps()
+        #expect(second.hiddenApps.isEmpty)
+        second.setHidden(true, bundleID: "us.zoom.xos")
+        #expect(SettingsPaneScope.shortcuts.resetKeys(features: .all).contains(ShortcutStore.hiddenAppsKey))
+        for key in SettingsPaneScope.shortcuts.resetKeys(features: .all) { defaults.removeObject(forKey: key) }
+        second.reload()
+        #expect(second.hiddenApps.isEmpty)
+    }
+
     @Test("an unreadable saved list falls back to the defaults, and duplicates collapse")
     func decoding() {
         #expect(LibraryShortcut.decode("not json") == nil)

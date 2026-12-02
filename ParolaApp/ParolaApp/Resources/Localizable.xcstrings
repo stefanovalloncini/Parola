@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Hide Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi app"
+          }
+        }
+      }
+    },
     "Spoken Language": {
       "extractionState": "manual",
       "localizations": {

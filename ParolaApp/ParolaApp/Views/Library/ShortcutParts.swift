@@ -135,27 +135,67 @@ struct ShortcutAddMenuItems: View {
             toggleItem(shortcut, title: shortcut.title(), store: store)
         }
         Menu("Record an App") {
-            let playing = model.captionApps.apps
-            if !playing.isEmpty {
+            let lists = Self.recordAppLists(playing: model.captionApps.apps, meeting: store.meetingApps, store: store) {
+                model.captionApps.name(forBundleID: $0)
+            }
+            if !lists.playing.isEmpty {
                 Section("Playing Now") {
-                    ForEach(playing) { app in
+                    ForEach(lists.playing) { app in
                         toggleItem(.app(bundleID: app.bundleID, name: app.name), title: app.name, store: store)
                     }
                 }
             }
-            let meeting = store.meetingApps.filter { app in !playing.contains { $0.bundleID == app.bundleID } }
-            if !meeting.isEmpty {
+            if !lists.meeting.isEmpty {
                 Section("Meeting Apps") {
-                    ForEach(meeting) { app in
+                    ForEach(lists.meeting) { app in
                         toggleItem(app, title: app.appName ?? app.bundleID ?? "", store: store)
                     }
                 }
             }
             Divider()
             Button("Choose Another App…") { Task { await model.chooseAnotherApp() } }
+            if !lists.hideable.isEmpty {
+                Menu("Hide Apps") {
+                    ForEach(lists.hideable, id: \.bundleID) { app in
+                        Toggle(isOn: Binding(
+                            get: { store.isHidden(app.bundleID) },
+                            set: { store.setHidden($0, bundleID: app.bundleID) }
+                        )) {
+                            Text(verbatim: app.name)
+                        }
+                    }
+                    if !store.hiddenApps.isEmpty {
+                        Divider()
+                        Button("Show All") { store.showAllHiddenApps() }
+                    }
+                }
+                .axLeaf("Shortcuts.Menu.HideApps")
+            }
         }
         .disabled(!model.features.isEnabled(.meetings))
         .axLeaf("Shortcuts.Menu.RecordApp")
+    }
+
+    struct HideableApp: Equatable {
+        let bundleID: String
+        let name: String
+    }
+
+    /// The submenu's lists without the apps the user hid, and every app Hide Apps offers: the ones listed, then the hidden ones.
+    static func recordAppLists(
+        playing: [CaptionAppList.App], meeting: [LibraryShortcut], store: ShortcutStore, name: (String) -> String
+    ) -> (playing: [CaptionAppList.App], meeting: [LibraryShortcut], hideable: [HideableApp]) {
+        let otherMeetingApps = meeting.filter { app in !playing.contains { $0.bundleID == app.bundleID } }
+        var offered = playing.map { HideableApp(bundleID: $0.bundleID, name: $0.name) }
+        offered += otherMeetingApps.compactMap { app in
+            app.bundleID.map { HideableApp(bundleID: $0, name: app.appName ?? $0) }
+        }
+        offered += store.hiddenApps.filter { id in !offered.contains { $0.bundleID == id } }.map { HideableApp(bundleID: $0, name: name($0)) }
+        return (
+            playing.filter { !store.isHidden($0.bundleID) },
+            otherMeetingApps.filter { !store.isHidden($0.bundleID ?? "") },
+            offered
+        )
     }
 
     private var addableKinds: [LibraryShortcut.Kind] {

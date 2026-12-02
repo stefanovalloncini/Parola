@@ -78,6 +78,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case libraryShortcuts
     case shortcutsInSidebar
     case shortcutsOnLibraryPage
+    case hiddenRecordApps
 
     // MARK: - Microphone
     case inputDeviceUID
@@ -351,6 +352,7 @@ extension SettingKey {
         case .libraryShortcuts: .owner(.pane(.shortcuts))
         case .shortcutsInSidebar: .bool(true, .pane(.shortcuts))
         case .shortcutsOnLibraryPage: .string(LibraryPageShortcuts.whenSidebarHidden.rawValue, .pane(.shortcuts))
+        case .hiddenRecordApps: .string("", .pane(.shortcuts))
 
         case .inputDeviceUID: .string("", .pane(.microphone))
         case .inputDeviceOrder: .owner(.pane(.microphone))

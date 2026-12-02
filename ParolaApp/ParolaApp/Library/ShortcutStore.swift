@@ -25,6 +25,7 @@ final class ShortcutStore {
     nonisolated static let sidebarKey = SettingKey.shortcutsInSidebar.rawValue
     nonisolated static let libraryPageKey = SettingKey.shortcutsOnLibraryPage.rawValue
     nonisolated static let collapsedKey = SettingKey.shortcutsSidebarCollapsed.rawValue
+    nonisolated static let hiddenAppsKey = SettingKey.hiddenRecordApps.rawValue
 
     private(set) var meetingApps: [LibraryShortcut] = []
     private(set) var meetingAppsLoaded = false
@@ -33,6 +34,8 @@ final class ShortcutStore {
     private(set) var inSidebar = true
     private(set) var libraryPage = LibraryPageShortcuts.whenSidebarHidden
     private(set) var collapsedChoice: Bool?
+    /// Bundle IDs the user took off the Record an App lists, in the order they were hidden.
+    private(set) var hiddenApps: [String] = []
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let features: FeatureSet
@@ -54,6 +57,25 @@ final class ShortcutStore {
         inSidebar = defaults.bool(.shortcutsInSidebar)
         libraryPage = LibraryPageShortcuts(rawValue: defaults.string(.shortcutsOnLibraryPage)) ?? .whenSidebarHidden
         collapsedChoice = defaults.object(forKey: SettingKey.shortcutsSidebarCollapsed.rawValue) as? Bool
+        hiddenApps = defaults.string(.hiddenRecordApps).split(separator: ",").map(String.init)
+    }
+
+    // MARK: - Apps hidden from Record an App
+
+    func isHidden(_ bundleID: String) -> Bool {
+        hiddenApps.contains(bundleID)
+    }
+
+    func setHidden(_ hidden: Bool, bundleID: String) {
+        guard hidden != isHidden(bundleID) else { return }
+        hiddenApps = hidden ? hiddenApps + [bundleID] : hiddenApps.filter { $0 != bundleID }
+        defaults.set(hiddenApps.joined(separator: ","), for: .hiddenRecordApps)
+    }
+
+    func showAllHiddenApps() {
+        guard !hiddenApps.isEmpty else { return }
+        hiddenApps = []
+        defaults.set("", for: .hiddenRecordApps)
     }
 
     // MARK: - Meeting apps
