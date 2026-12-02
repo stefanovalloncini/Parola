@@ -35,8 +35,8 @@ struct FolderPermissionTests {
         let link = home.appendingPathComponent("Music/memo-link.m4a")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: memo)
 
-        let direct = await permission(home: home).timedOutRead(of: memo)
-        let linked = await permission(home: home).timedOutRead(of: link)
+        let direct = await permission(home: home).timedOutRead(of: memo, clock: TestClock())
+        let linked = await permission(home: home).timedOutRead(of: link, clock: TestClock())
 
         guard case .fileAccessNotAllowed("memo.m4a", .downloads) = direct else {
             Issue.record("expected the Downloads folder to be named, got \(direct)")
@@ -55,8 +55,8 @@ struct FolderPermissionTests {
         let music = try file("Music/memo.m4a", in: home)
         let evicted = try file("Documents/memo.m4a", in: home)
 
-        let outside = await permission(home: home).timedOutRead(of: music)
-        let downloading = await permission(home: home, evicted: true).timedOutRead(of: evicted)
+        let outside = await permission(home: home).timedOutRead(of: music, clock: TestClock())
+        let downloading = await permission(home: home, evicted: true).timedOutRead(of: evicted, clock: TestClock())
 
         guard case .fileReadTimedOut("memo.m4a") = outside, case .fileReadTimedOut("memo.m4a") = downloading else {
             Issue.record("expected both reads to have run out of time, got \(outside) and \(downloading)")
@@ -87,7 +87,7 @@ struct FolderPermissionTests {
             Issue.record("expected the Documents folder from the path, got \(String(describing: found))")
             return
         }
-        let elsewhere = await parked.timedOutRead(of: music)
+        let elsewhere = await parked.timedOutRead(of: music, clock: TestClock())
         guard case .fileReadTimedOut = elsewhere else {
             Issue.record("expected a file outside the guarded folders to have run out of time, got \(elsewhere)")
             return
@@ -101,10 +101,10 @@ struct FolderPermissionTests {
         let memo = try file("Documents/memo.m4a", in: home)
         let music = try file("Music/memo.m4a", in: home)
 
-        let refused = await permission(home: home, openError: EPERM).refusedRead(of: memo)
-        let denied = await permission(home: home, openError: EACCES).refusedRead(of: memo)
-        let opens = await permission(home: home).refusedRead(of: memo)
-        let outside = await permission(home: home, openError: EPERM).refusedRead(of: music)
+        let refused = await permission(home: home, openError: EPERM).refusedRead(of: memo, clock: TestClock())
+        let denied = await permission(home: home, openError: EACCES).refusedRead(of: memo, clock: TestClock())
+        let opens = await permission(home: home).refusedRead(of: memo, clock: TestClock())
+        let outside = await permission(home: home, openError: EPERM).refusedRead(of: music, clock: TestClock())
 
         guard case .fileAccessNotAllowed("memo.m4a", .documents)? = refused else {
             Issue.record("expected the Documents folder to be named, got \(String(describing: refused))")
