@@ -38,6 +38,20 @@ struct ParakeetWindowsTests {
         }
     }
 
+    @Test("a click or a knock gets no window of its own, a short word and a run of faint syllables do")
+    func soundTooShortForAWordIsNotDecoded() {
+        let loud: Float = -20, pause: Float = -70
+        let bursts = (0..<8).flatMap { _ in [(0.08, loud), (0.1, pause)] }
+        let audio = levels([(3, pause), (0.06, loud), (3, pause), (0.2, loud), (3, pause)] + bursts + [(3, pause), (6, loud), (3, pause)])
+        let sampleCount = audio.count * ParakeetWindows.frameSamples
+
+        let windows = ParakeetWindows.plan(levels: audio, sampleCount: sampleCount)
+
+        #expect(windows.count == 3)
+        #expect(!windows.contains { $0.start <= Int(3.03 * 16_000) && Int(3.03 * 16_000) < $0.end }, "the click at 3 s got a window")
+        #expect(windows.contains { $0.start <= Int(6.15 * 16_000) && Int(6.15 * 16_000) < $0.end }, "the word at 6 s got no window")
+    }
+
     @Test("speech with no pause longer than a window is cut at its quietest point")
     func longSpeechIsCutAtAValley() {
         let audio = levels([(0.5, -120), (10, -20), (0.1, -45), (12, -20), (1, -120)])

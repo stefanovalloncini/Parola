@@ -15,6 +15,10 @@ enum ParakeetWindows {
         var bridgePauseSeconds: Double = 1.0
         var padSeconds: Double = 0.2
         var minWindowSamples = 4_800
+        /// A word stays above the pause level this long; a click or a knock drops back within a frame or two.
+        var shortestWordSeconds: Double = 0.1
+        /// Short bursts adding up to this much are faint syllables rather than a stray noise.
+        var leastBurstSeconds: Double = 0.5
 
         static let standard = Layout()
     }
@@ -70,7 +74,8 @@ enum ParakeetWindows {
 
     static func plan(levels: [Float], sampleCount: Int, layout: Layout = .standard) -> [Window] {
         guard sampleCount >= layout.minWindowSamples, !levels.isEmpty else { return [] }
-        let regions = speechRegions(levels: levels, ceiling: pauseCeiling(levels), layout: layout)
+        let ceiling = pauseCeiling(levels)
+        let regions = speechRegions(levels: levels, ceiling: ceiling, layout: layout)
         let smooth = smoothed(levels)
         let frames = levels.count
         let maxLength = Int(layout.maxWindowSeconds / frameSeconds)
@@ -103,9 +108,26 @@ enum ParakeetWindows {
         return cuts.compactMap { cut in
             let start = cut.start * frameSamples
             let end = min(sampleCount, cut.end * frameSamples)
-            guard end - start >= layout.minWindowSamples else { return nil }
+            guard end - start >= layout.minWindowSamples,
+                  holdsSpeech(levels[min(cut.start, frames)..<min(cut.end, frames)], ceiling: ceiling, layout: layout)
+            else { return nil }
             return Window(start: start, end: end)
         }
+    }
+
+    /// Parakeet writes a stock word over a window of noise, so a window whose sound never lasts as long as a word is not decoded.
+    private static func holdsSpeech(_ frames: ArraySlice<Float>, ceiling: Float?, layout: Layout) -> Bool {
+        guard let ceiling else { return true }
+        var run = 0
+        var longest = 0
+        var loud = 0
+        for level in frames {
+            run = level > ceiling ? run + 1 : 0
+            longest = max(longest, run)
+            if level > ceiling { loud += 1 }
+        }
+        return Double(longest) * frameSeconds >= layout.shortestWordSeconds - frameSeconds / 2
+            || Double(loud) * frameSeconds >= layout.leastBurstSeconds - frameSeconds / 2
     }
 
     static func voicedSeconds(in window: Window, levels: [Float], ceiling: Float?) -> Double {
