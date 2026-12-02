@@ -118,6 +118,8 @@ public actor MockTranscriberGate {
 /// The files a mock run was asked to transcribe, in the order it was asked.
 public actor MockTranscriberLog {
     public private(set) var urls: [URL] = []
+    /// The options each file run reached the engine with, in order.
+    public private(set) var options: [TranscriptionOptions] = []
     /// How a streaming mock take was ended, in order: "stop" or "cancel".
     public private(set) var endings: [String] = []
 
@@ -127,8 +129,9 @@ public actor MockTranscriberLog {
         endings.append(ending)
     }
 
-    func record(_ url: URL) {
+    func record(_ url: URL, options: TranscriptionOptions) {
         urls.append(url)
+        self.options.append(options)
     }
 }
 
@@ -255,7 +258,7 @@ public actor MockTranscriber: Transcriber {
         options: TranscriptionOptions,
         handlers: TranscribeHandlers
     ) async throws -> Transcript {
-        await response.log?.record(url)
+        await response.log?.record(url, options: options)
         if let failure = response.failure {
             if response.delayMs > 0 {
                 try? await sleeper(response.delayMs)

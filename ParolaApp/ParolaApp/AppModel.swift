@@ -2540,6 +2540,7 @@ final class AppModel {
         }
     }
     @ObservationIgnored var fileRunLanding: FileRunLanding?
+    @ObservationIgnored var fileRunReply: FileRunReply?
     @ObservationIgnored var fileRunFailure: FileRunFailure?
     @ObservationIgnored var landingSteps: Task<Void, Never>?
     /// Test seam: runs before a landing's library add, and a throw fails the save.
@@ -3699,7 +3700,7 @@ final class AppModel {
     /// Retry means this file, now. A link's download lands here too, and Retry then means the link.
     func beginFileTranscription(
         fileURL: URL, translateOverride: Bool?, sourceDigest: String? = nil, fetchedLink: FetchedLink? = nil,
-        arrival: WatchedArrival? = nil, windowGeneration: Int? = nil
+        arrival: WatchedArrival? = nil, windowGeneration: Int? = nil, choices: FileRunChoices? = nil
     ) {
         leaveFailedPhase()
         leaveFinishedStage()
@@ -3710,7 +3711,8 @@ final class AppModel {
         let startsOutOfSight = loadEntryGeneration != windowGeneration
         let runToken = nextFileRunToken()
         let landingKind: RunLanding.Kind = arrival != nil ? .arrival : fetchedLink == nil ? .file : .link
-        if landingKind.policy.recents { noteRecentFile(fileURL) }
+        let keepsResult = choices?.savesToLibrary ?? true
+        if landingKind.policy.recents, keepsResult { noteRecentFile(fileURL) }
         if let fetchedLink, let title = fetchedLink.media.metadata.title {
             linkRunTitle = LinkRunTitle(file: fileURL, title: title)
         }
@@ -3740,8 +3742,10 @@ final class AppModel {
         fileTranscribeStage = nil
 
         let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
-        // The lane keeps a watched file across a quit, so its run leaves no checkpoint to offer twice.
-        let recoveryToken: Int? = arrival != nil ? nil : fetchedLink.map {
+        let settings = choices?.settings
+            ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: diarize)
+        // The lane keeps a watched file across a quit, so its run leaves no checkpoint to offer twice; nor does a run whose text is kept nowhere.
+        let recoveryToken: Int? = arrival != nil || !keepsResult ? nil : fetchedLink.map {
             beginFileTranscribeRecovery(sourceURL: $0.link, title: $0.media.metadata.title, source: .web)
         } ?? beginFileTranscribeRecovery(sourceURL: fileURL)
 
@@ -3749,16 +3753,18 @@ final class AppModel {
             guard let self else { return }
             do {
                 if !startsOutOfSight {
-                    phase = store.isInstalled(selectedModel)
-                        ? .loadingModel(name: selectedModel)
-                        : .downloadingModel(name: selectedModel, progress: 0)
+                    phase = store.isInstalled(settings.model)
+                        ? .loadingModel(name: settings.model)
+                        : .downloadingModel(name: settings.model, progress: 0)
                 }
                 modelResidency.sessionRunBegan()
                 defer { modelResidency.sessionRunEnded() }
                 let result = try await session.transcribe(
                     source: FileAudioSource(url: fileURL),
-                    options: makeOptions(task: task, model: selectedModel, language: selectedLanguage),
-                    downloadProgress: makeDownloadProgressHandler(for: selectedModel),
+                    options: makeOptions(
+                        task: task, model: settings.model, language: settings.language, detectsSpeakers: settings.detectsSpeakers
+                    ),
+                    downloadProgress: makeDownloadProgressHandler(for: settings.model),
                     partialHandler: makeFilePartialHandler(runToken: runToken),
                     progressHandler: makeFileProgressHandler(runToken: runToken),
                     stageHandler: makeFileStageHandler(fileURL: fileURL, runToken: runToken),
@@ -3770,6 +3776,17 @@ final class AppModel {
                 // Post-processing is a suspension a cancel can land in; a replaced run must not land after it.
                 try Task.checkCancellation()
                 if let fetchedLink { processed.sourceURL = fetchedLink.media.metadata.webpageURL ?? fetchedLink.link }
+                if !keepsResult {
+                    filePartialText = ""
+                    fileTranscribeFraction = nil
+                    fileTranscribeStage = nil
+                    leaveRunPhase()
+                    letGoOfRunMedia(fileURL)
+                    fileRunReply = FileRunReply(runToken: runToken, text: processed.text)
+                    retireFileRun(runToken)
+                    if !Task.isCancelled { self.fileTranscribeTask = nil }
+                    return
+                }
                 // What the user opened meanwhile, or the page they went to, keeps the window: the run lands out of sight.
                 let outOfSight = userMovedOn(from: fileURL, since: windowGeneration)
                 if outOfSight, let arrival {
@@ -3985,7 +4002,9 @@ final class AppModel {
         makeOptions(task: translate ? .translate : .transcribe, model: selectedModel, language: selectedLanguage)
     }
 
-    func makeOptions(task: TranscriptionTask, model modelName: String, language: String?) -> TranscriptionOptions {
+    func makeOptions(
+        task: TranscriptionTask, model modelName: String, language: String?, detectsSpeakers: Bool? = nil
+    ) -> TranscriptionOptions {
         // Translate and speaker labels would fail the run; the session drops a prompt or word timings itself.
         let caps = ModelCatalog.staticCapabilities(forID: modelName) ?? .whisperKitDefaults
         return TranscriptionOptions(
@@ -3994,7 +4013,7 @@ final class AppModel {
             task: (task == .translate && !caps.supportsTranslate) ? .transcribe : task,
             wordTimestamps: wordTimestamps,
             initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
-            diarize: diarize && caps.supportsDiarization,
+            diarize: (detectsSpeakers ?? diarize) && caps.supportsDiarization,
             expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil
         )
     }

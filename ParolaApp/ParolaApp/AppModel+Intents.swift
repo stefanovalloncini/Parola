@@ -7,6 +7,7 @@ enum IntentActionError: LocalizedError, Equatable {
     case transcriptionInProgress
     case notRecording
     case notMedia
+    case modelNotDownloaded(String)
     case libraryEmpty
     case cancelled
     case failed(String)
@@ -23,6 +24,8 @@ enum IntentActionError: LocalizedError, Equatable {
             return "No recording is running."
         case .notMedia:
             return "Pick an audio or video file."
+        case .modelNotDownloaded(let name):
+            return String(localized: "\(name) isn't downloaded on this Mac. Download it in Parola's settings, then run the shortcut again.")
         case .libraryEmpty:
             return "There's nothing in your library yet."
         case .cancelled:
@@ -47,6 +50,18 @@ struct FileRunLanding {
     let entry: Task<LibraryEntry, any Error>
 }
 
+/// A Shortcut's own model, language and speaker detection for one file run, and whether its transcript is kept.
+struct FileRunChoices: Equatable {
+    var settings: TranscribeFileRequest.Settings
+    var savesToLibrary: Bool
+}
+
+/// The text of a run a Shortcut asked for alone, kept by its run token: nothing of it reached the library.
+struct FileRunReply {
+    let runToken: Int
+    let text: String
+}
+
 /// Why a file run failed, kept by its run token: a run that failed out of sight leaves the phase as it was.
 struct FileRunFailure {
     let runToken: Int
@@ -57,9 +72,12 @@ extension AppModel {
 
     func registerIntentPerformers() {
         IntentPerformers.library.withLock { $0 = library }
-        IntentPerformers.transcribeFile = { [weak self] url in
+        IntentPerformers.transcribeFile = { [weak self] url, request in
             guard let self else { throw IntentActionError.cancelled }
-            return try await self.transcribeFileFromIntent(url)
+            return try await self.transcribeFileFromIntent(url, request: request)
+        }
+        IntentPerformers.installedModels = { [weak self] in
+            self?.availableModels.filter(\.isInstalled).map(\.name) ?? []
         }
         IntentPerformers.stopRecording = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
@@ -104,26 +122,40 @@ extension AppModel {
     }
 
     /// Shortcuts can't answer the duplicate sheet, and the file's scope ends on return, so this waits for the media copy.
-    func transcribeFileFromIntent(_ url: URL) async throws -> String {
+    /// A run for the text alone skips the duplicate check: it opens nothing and keeps nothing.
+    func transcribeFileFromIntent(_ url: URL, request: TranscribeFileRequest = .appDefaults) async throws -> String {
         try ensureIntentCanStartFileRun()
         guard url.isFileURL, url.pathExtension.lowercased() != "parola", !Self.isSubtitleImport(url) else {
             throw IntentActionError.notMedia
         }
+        let settings = request.applied(to: TranscribeFileRequest.Settings(
+            model: selectedModel, language: selectedLanguage, detectsSpeakers: diarize
+        ))
+        if request.namesModel, !isModelInstalled(settings.model) {
+            throw IntentActionError.modelNotDownloaded(Self.modelLabel(settings.model))
+        }
         introduction.defer()
         let windowGeneration = loadEntryGeneration
-        let digest = await SourceDigest.digest(of: url, deadline: fileReadDeadline)
-        if let digest, duplicateImportPolicy != .transcribeAgain,
-           let existing = await library.findEntry(digest: digest) {
-            try ensureIntentCanStartFileRun()
-            return try await openEntryForIntent(existing.id)
+        var digest: String?
+        if request.savesToLibrary {
+            digest = await SourceDigest.digest(of: url, deadline: fileReadDeadline)
+            if let digest, duplicateImportPolicy != .transcribeAgain,
+               let existing = await library.findEntry(digest: digest) {
+                try ensureIntentCanStartFileRun()
+                return try await openEntryForIntent(existing.id)
+            }
         }
         try ensureIntentCanStartFileRun()
-        beginFileTranscription(fileURL: url, translateOverride: nil, sourceDigest: digest, windowGeneration: windowGeneration)
+        beginFileTranscription(
+            fileURL: url, translateOverride: nil, sourceDigest: digest, windowGeneration: windowGeneration,
+            choices: request == .appDefaults ? nil : FileRunChoices(settings: settings, savesToLibrary: request.savesToLibrary)
+        )
         guard let run = fileTranscribeTask else {
             throw IntentActionError.failed("Parola couldn't start transcribing \(url.lastPathComponent).")
         }
         let runToken = fileRunGeneration
         await run.value
+        if let reply = fileRunReply, reply.runToken == runToken { return reply.text }
         guard let landing = fileRunLanding, landing.runToken == runToken else {
             if let failure = fileRunFailure, failure.runToken == runToken { throw IntentActionError.failed(failure.message) }
             throw IntentActionError.cancelled

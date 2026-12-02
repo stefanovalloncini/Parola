@@ -6,7 +6,9 @@ import os
 public enum IntentPerformers {
     public static var startRecording: (@MainActor () async -> Void)?
     public static var stopRecording: (@MainActor () async throws -> String)?
-    public static var transcribeFile: (@MainActor (URL) async throws -> String)?
+    public static var transcribeFile: (@MainActor (URL, TranscribeFileRequest) async throws -> String)?
+    /// The ids of the models on this Mac, as the app lists them, for the Transcribe File action's model picker.
+    public static var installedModels: (@MainActor () -> [String])?
     public static var openEntry: (@MainActor (String) async throws -> Void)?
     public static var openLatest: (@MainActor () async throws -> String)?
     /// The export options the app saved for a format, so a Shortcut's file matches an export from the app.

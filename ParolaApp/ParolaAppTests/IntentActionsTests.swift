@@ -444,6 +444,7 @@ extension TranscriberMockSuites {
         private func clearPerformers() {
             IntentPerformers.stopRecording = nil
             IntentPerformers.transcribeFile = nil
+            IntentPerformers.installedModels = nil
             IntentPerformers.openLatest = nil
             IntentPerformers.openEntry = nil
             IntentPerformers.exportSpec = nil
@@ -459,6 +460,7 @@ extension TranscriberMockSuites {
 
             #expect(IntentPerformers.stopRecording != nil)
             #expect(IntentPerformers.transcribeFile != nil)
+            #expect(IntentPerformers.installedModels != nil)
             #expect(IntentPerformers.openLatest != nil)
             #expect(IntentPerformers.openEntry != nil)
             #expect(IntentPerformers.library.withLock { $0 } != nil)
@@ -514,6 +516,74 @@ extension TranscriberMockSuites {
                 open.target = found[0]
                 _ = try await open.perform()
                 #expect(model.selectedEntryID == id)
+            }
+        }
+
+        private func modelInfo(_ id: String, installed: Bool) -> ModelInfo {
+            ModelInfo(name: id, label: AppModel.modelLabel(id), approximateSizeBytes: nil, isMultilingual: true, isInstalled: installed)
+        }
+
+        @Test("the action's model, language and speaker choices reach the run, and Return the Text Only keeps nothing in Parola", .timeLimit(.minutes(1)))
+        func choicesReachTheRun() async throws {
+            try await withMocksCleared(.transcriber) {
+                let log = MockTranscriberLog()
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "words from a shortcut")], delayMs: 50, log: log
+                ))
+                let model = makeModel("choices")
+                model.registerIntentPerformers()
+                defer { clearPerformers() }
+                await model.awaitModelListRefresh()
+                model.availableModels = [modelInfo("openai_whisper-base", installed: true), modelInfo("openai_whisper-small", installed: false)]
+                model.diarize = true
+                model.selectedLanguage = "en"
+                let wav = try makeWAV("choices")
+                defer { try? FileManager.default.removeItem(at: wav) }
+
+                #expect(IntentPerformers.installedModels?() == ["openai_whisper-base"])
+                let ran = try await TranscribeFileIntent(
+                    file: IntentFile(fileURL: wav), model: TranscriptionModelEntity(id: "openai_whisper-base"),
+                    language: TranscriptionLanguageEntity(id: "it"), speakers: .off, result: .textOnly
+                ).perform()
+
+                let text = try #require(value(of: ran, as: String.self))
+                #expect(text.localizedCaseInsensitiveContains("words from a shortcut"))
+                let options = await log.options
+                #expect(options.map(\.model) == ["openai_whisper-base"])
+                #expect(options.map(\.language) == ["it"])
+                #expect(options.map(\.diarize) == [false])
+                #expect(await model.library.list().isEmpty, "Return the Text Only saved an entry")
+                #expect(model.transcript == nil)
+                #expect(model.sourceFileURL == nil)
+                #expect(model.fileTranscribeTask == nil)
+                #expect(!model.recentFilesRaw.contains(wav.lastPathComponent))
+                #expect(model.diarize && model.selectedLanguage == "en", "the action changed Parola's own settings")
+            }
+        }
+
+        @Test("a model this Mac doesn't hold stops the action with an error naming it, and nothing is downloaded", .timeLimit(.minutes(1)))
+        func missingModelIsNamed() async throws {
+            try await withMocksCleared(.transcriber) {
+                await installMock()
+                let model = makeModel("missing-model")
+                model.registerIntentPerformers()
+                defer { clearPerformers() }
+                await model.awaitModelListRefresh()
+                model.availableModels = [modelInfo("openai_whisper-small", installed: false)]
+                let wav = try makeWAV("missing-model")
+                defer { try? FileManager.default.removeItem(at: wav) }
+
+                do {
+                    _ = try await TranscribeFileIntent(
+                        file: IntentFile(fileURL: wav), model: TranscriptionModelEntity(id: "openai_whisper-small")
+                    ).perform()
+                    Issue.record("the action ran with a model this Mac doesn't hold")
+                } catch let error as IntentActionError {
+                    #expect(error.errorDescription == "Whisper Small isn't downloaded on this Mac. Download it in Parola's settings, then run the shortcut again.")
+                }
+                #expect(model.fileTranscribeTask == nil)
+                #expect(model.phase == .idle)
+                #expect(await model.library.list().isEmpty)
             }
         }
 

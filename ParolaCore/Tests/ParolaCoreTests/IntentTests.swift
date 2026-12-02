@@ -313,7 +313,7 @@ struct IntentPerformerTests {
         struct Failed: Error {}
 
         let seen = URLBox()
-        IntentPerformers.transcribeFile = { url in
+        IntentPerformers.transcribeFile = { url, _ in
             seen.url = url
             throw Failed()
         }
@@ -325,7 +325,7 @@ struct IntentPerformerTests {
         try await Task.sleep(for: .milliseconds(200))
         #expect(FileManager.default.fileExists(atPath: kept.path))
 
-        IntentPerformers.transcribeFile = { url in
+        IntentPerformers.transcribeFile = { url, _ in
             seen.url = url
             return "ok"
         }
@@ -349,7 +349,7 @@ struct IntentPerformerTests {
         defer { try? FileManager.default.removeItem(at: src) }
 
         let received = URLBox()
-        IntentPerformers.transcribeFile = { url in
+        IntentPerformers.transcribeFile = { url, _ in
             received.url = url
             return "transcribed"
         }

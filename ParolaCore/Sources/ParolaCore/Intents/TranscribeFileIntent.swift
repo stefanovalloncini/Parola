@@ -3,20 +3,44 @@ import Foundation
 
 public struct TranscribeFileIntent: AppIntent {
     public static let title: LocalizedStringResource = "Transcribe File"
-    public static let description = IntentDescription("Transcribes an audio or video file in Parola with your current model and language settings, and returns the transcript text.")
+    public static let description = IntentDescription("Transcribes an audio or video file in Parola and returns the transcript text. The model, the language and speaker detection follow Parola's settings unless you pick them here.")
     public static let openAppWhenRun: Bool = true
 
     @Parameter(title: "File", supportedTypeIdentifiers: ["public.audiovisual-content"])
     public var file: IntentFile
 
+    @Parameter(title: "Model", description: "Leave empty for the model chosen in Parola.")
+    public var model: TranscriptionModelEntity?
+
+    @Parameter(title: "Language", description: "Leave empty for the language chosen in Parola.")
+    public var language: TranscriptionLanguageEntity?
+
+    @Parameter(title: "Speaker Detection", description: "Leave empty to follow Parola's setting.")
+    public var speakers: SpeakerDetectionChoice?
+
+    @Parameter(title: "Result", default: .saveToLibrary)
+    public var result: TranscribeFileResultChoice
+
     public static var parameterSummary: some ParameterSummary {
-        Summary("Transcribe \(\.$file)")
+        Summary("Transcribe \(\.$file)") {
+            \.$model
+            \.$language
+            \.$speakers
+            \.$result
+        }
     }
 
     public init() {}
 
-    public init(file: IntentFile) {
+    public init(
+        file: IntentFile, model: TranscriptionModelEntity? = nil, language: TranscriptionLanguageEntity? = nil,
+        speakers: SpeakerDetectionChoice? = nil, result: TranscribeFileResultChoice = .saveToLibrary
+    ) {
         self.file = file
+        self.model = model
+        self.language = language
+        self.speakers = speakers
+        self.result = result
     }
 
     @MainActor
@@ -24,9 +48,10 @@ public struct TranscribeFileIntent: AppIntent {
         guard let transcribeFile = IntentPerformers.transcribeFile else {
             throw ParolaIntentError.unavailable
         }
+        let request = TranscribeFileRequest(model: model, language: language, speakers: speakers, result: result)
         let source = try await Self.materialize(file)
         defer { source.stopAccess() }
-        let text = try await transcribeFile(source.url)
+        let text = try await transcribeFile(source.url, request)
         source.removeScratch()
         return .result(value: text)
     }

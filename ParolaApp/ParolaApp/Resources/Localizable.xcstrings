@@ -1,6 +1,149 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "File": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        }
+      }
+    },
+    "Transcribe ${file}": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrivi ${file}"
+          }
+        }
+      }
+    },
+    "Transcribes an audio or video file in Parola and returns the transcript text. The model, the language and speaker detection follow Parola's settings unless you pick them here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrive un file audio o video in Parola e restituisce il testo della trascrizione. Modello, lingua e identificazione degli speaker seguono le impostazioni di Parola, se non li scegli qui."
+          }
+        }
+      }
+    },
+    "Leave empty for the model chosen in Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia vuoto per usare il modello scelto in Parola."
+          }
+        }
+      }
+    },
+    "Leave empty for the language chosen in Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia vuoto per usare la lingua scelta in Parola."
+          }
+        }
+      }
+    },
+    "Leave empty to follow Parola's setting.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia vuoto per seguire l'impostazione di Parola."
+          }
+        }
+      }
+    },
+    "Speaker Detection": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identificazione degli speaker"
+          }
+        }
+      }
+    },
+    "Detect Speakers": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica gli speaker"
+          }
+        }
+      }
+    },
+    "Don't Detect Speakers": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non identificare gli speaker"
+          }
+        }
+      }
+    },
+    "Result": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risultato"
+          }
+        }
+      }
+    },
+    "Return the Text Only": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restituisci solo il testo"
+          }
+        }
+      }
+    },
+    "Also Save to Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva anche nella libreria"
+          }
+        }
+      }
+    },
+    "%@ isn't downloaded on this Mac. Download it in Parola's settings, then run the shortcut again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è scaricato su questo Mac. Scaricalo nelle impostazioni di Parola, poi esegui di nuovo il comando rapido."
+          }
+        }
+      }
+    },
     "Kept for 7 days, up to 10 MB. No transcript text, file names, or paths. Export also adds Parola's crash reports from the last 14 days, which hold file paths and the Mac's model but no transcript text.": {
       "extractionState": "manual",
       "localizations": {
