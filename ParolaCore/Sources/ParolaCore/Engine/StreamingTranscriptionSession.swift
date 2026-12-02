@@ -351,6 +351,18 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         }
     }
 
+    static func liveDecodingOptions(for options: TranscriptionOptions) -> DecodingOptions {
+        DecodingOptions(
+            verbose: options.verbose,
+            task: options.task == .translate ? .translate : .transcribe,
+            language: options.language,
+            detectLanguage: options.language == nil,
+            skipSpecialTokens: true,
+            withoutTimestamps: false,
+            wordTimestamps: options.wordTimestamps
+        ).applying(options.whisperDecoding)
+    }
+
     /// `hearsAhead` hears turns while the person goes on, for a Stop that waits on the check; captions check as they go.
     static func whisperDecoder(
         over lease: StreamingModelLease, options: TranscriptionOptions, hearsAhead: Bool = false
@@ -368,15 +380,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             throw ParolaError.transcriptionFailed("WhisperKit tokenizer was nil after model load")
         }
 
-        var decoding = DecodingOptions(
-            verbose: options.verbose,
-            task: options.task == .translate ? .translate : .transcribe,
-            language: options.language,
-            detectLanguage: options.language == nil,
-            skipSpecialTokens: true,
-            withoutTimestamps: false,
-            wordTimestamps: options.wordTimestamps
-        )
+        var decoding = liveDecodingOptions(for: options)
         // Decoding for this session only: logits filters are per-run state and the cached kit's
         // decoder is shared with every other session borrowing the same model.
         let own = ownDecoder(borrowing: kit.textDecoder, tokenizer: tokenizer)

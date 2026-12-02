@@ -34425,13 +34425,68 @@
         }
       }
     },
-    "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text and other engines ignore it." : {
+    "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text ignores it." : {
       "extractionState" : "manual",
       "localizations" : {
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Whisper trascrive in parallelo i tratti tra una pausa e l'altra, ed è più veloce. Se è disattivata, legge la registrazione a finestre di 30 secondi, una dopo l'altra. Il testo in tempo reale e gli altri motori la ignorano."
+            "value" : "Whisper trascrive in parallelo i tratti tra una pausa e l'altra, ed è più veloce. Se è disattivata, legge la registrazione a finestre di 30 secondi, una dopo l'altra. Il testo in tempo reale la ignora."
+          }
+        }
+      }
+    },
+    "Temperature" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperatura"
+          }
+        }
+      }
+    },
+    "At 0, the standard, Whisper always writes the likeliest words; higher values let it pick less likely ones. A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A 0, il valore standard, Whisper scrive sempre le parole più probabili; con valori più alti può scegliere anche quelle meno probabili. Un passaggio che esce ripetitivo o incerto viene decodificato di nuovo, ogni volta 0,2 più in alto, fino a 1."
+          }
+        }
+      }
+    },
+    "Words to choose from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parole tra cui scegliere"
+          }
+        }
+      }
+    },
+    "Above temperature 0, Whisper picks each word from this many of the likeliest. Retries run above 0, so this counts for them even when Temperature is 0. The standard is 5." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sopra la temperatura 0, Whisper sceglie ogni parola tra questo numero di parole più probabili. I nuovi tentativi lavorano sopra lo 0, quindi vale per loro anche con la temperatura a 0. Il valore standard è 5."
+          }
+        }
+      }
+    },
+    "These apply to Whisper models only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valgono solo per i modelli Whisper."
           }
         }
       }

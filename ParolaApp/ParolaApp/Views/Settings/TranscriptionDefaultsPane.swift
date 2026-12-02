@@ -80,17 +80,49 @@ struct TranscriptionDefaultsPane: View {
                 }
             }
 
-            SettingsSection("Advanced") {
+            Section {
                 SettingRow("Cut long recordings at pauses",
-                           description: "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text and other engines ignore it.") {
+                           description: "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text ignores it.") {
                     Toggle("", isOn: $model.whisperChunksAtPauses).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
                 }
+                SettingRow("Temperature",
+                           description: "At 0, the standard, Whisper always writes the likeliest words; higher values let it pick less likely ones. A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1.") {
+                    Picker("", selection: $model.whisperTemperature) {
+                        ForEach(Self.temperatures, id: \.self) { value in
+                            Text(verbatim: value.formatted(.number.precision(.fractionLength(0...1)))).tag(value)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .axLeaf("TranscriptionDefaults.Picker.Temperature")
+                }
+                SettingRow("Words to choose from",
+                           description: "Above temperature 0, Whisper picks each word from this many of the likeliest. Retries run above 0, so this counts for them even when Temperature is 0. The standard is 5.") {
+                    Picker("", selection: $model.whisperSamplingCandidates) {
+                        ForEach(Self.samplingCandidates, id: \.self) { count in
+                            Text(verbatim: count.formatted()).tag(count)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .axLeaf("TranscriptionDefaults.Picker.SamplingCandidates")
+                }
+            } header: {
+                Text("Advanced")
+            } footer: {
+                Text("These apply to Whisper models only.")
+                    .foregroundStyle(.secondary)
             }
 
             ResetPaneButton(scope: .transcriptionDefaults)
         }
     }
+
+    static let temperatures: [Double] = [0, 0.2, 0.4, 0.6, 0.8, 1]
+    static let samplingCandidates = [1, 2, 3, 5, 10]
 
     private func speakerDetectionBinding(_ kind: SpeakerDetectionKind) -> Binding<Bool> {
         Binding(get: { model.detectsSpeakers(in: kind) }, set: { model.setDetectsSpeakers($0, in: kind) })

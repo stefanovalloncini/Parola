@@ -49,7 +49,8 @@ struct SettingsTableTests {
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio", "whisperChunksAtPauses",
+        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+        "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
@@ -121,7 +122,8 @@ struct SettingsTableTests {
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio", "whisperChunksAtPauses",
+            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+            "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
         .findReplace: ["findReplaceRules"],
@@ -210,8 +212,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 155)
-        #expect(expected.count == 145)
+        #expect(Self.tableKeys.count == 157)
+        #expect(expected.count == 147)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -313,6 +315,8 @@ struct SettingsTableTests {
             "diarizeSystemAudio": .string(""),
             "removeHesitations": .bool(false),
             "whisperChunksAtPauses": .bool(true),
+            "whisperTemperature": .double(0),
+            "whisperSamplingCandidates": .int(5),
             "subtitleCaptionLength": .string("none"),
             "markdownTimestamps": .bool(false),
             "txtExportTimestamps": .bool(false),

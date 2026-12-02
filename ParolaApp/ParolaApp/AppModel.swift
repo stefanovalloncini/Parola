@@ -569,6 +569,12 @@ final class AppModel {
     var whisperChunksAtPauses: Bool = SettingKey.whisperChunksAtPauses.defaultBool {
         didSet { defaults.set(whisperChunksAtPauses, for: .whisperChunksAtPauses) }
     }
+    var whisperTemperature: Double = SettingKey.whisperTemperature.defaultDouble {
+        didSet { defaults.set(whisperTemperature, for: .whisperTemperature) }
+    }
+    var whisperSamplingCandidates: Int = SettingKey.whisperSamplingCandidates.defaultInt {
+        didSet { defaults.set(whisperSamplingCandidates, for: .whisperSamplingCandidates) }
+    }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1643,6 +1649,8 @@ final class AppModel {
         self.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
         self.removeHesitations = defaults.bool(.removeHesitations)
         self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
+        self.whisperTemperature = defaults.double(.whisperTemperature)
+        self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -4080,7 +4088,9 @@ final class AppModel {
     }
 
     var whisperDecoding: WhisperDecoding {
-        WhisperDecoding(chunksAtPauses: whisperChunksAtPauses)
+        WhisperDecoding(
+            chunksAtPauses: whisperChunksAtPauses, temperature: whisperTemperature, samplingCandidates: whisperSamplingCandidates
+        )
     }
 
     /// `ModelStore.download` calls this once per whole percent, never going backwards.
