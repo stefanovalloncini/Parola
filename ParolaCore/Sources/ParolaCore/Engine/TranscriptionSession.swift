@@ -909,6 +909,10 @@ public actor TranscriptionSession {
         engineID: EngineID,
         variant: ModelVariant?
     ) async throws -> EngineCapabilities {
+        if engineID == .cloud, managedConfiguration.policyForbidsCloudTranscription {
+            ParolaLog.notice(.models, "rejected by policy: online transcription")
+            throw ParolaError.policyRestricted(FixedFailureText.cloudTranscriptionDisabled)
+        }
         if let allowed = managedConfiguration.allowedEngines, !allowed.contains(engineID) {
             ParolaLog.notice(.models, "rejected by policy: engine \(engineID)")
             throw ParolaError.policyRestricted(

@@ -15,6 +15,7 @@ public struct ManagedConfiguration: @unchecked Sendable {
         case disableModelDownloads
         case requireEnglishOnly
         case aiServices
+        case disableCloudTranscription
     }
 
     private let storage: UserDefaults
@@ -107,6 +108,17 @@ public struct ManagedConfiguration: @unchecked Sendable {
     public var aiServices: [ManagedAIService] {
         let entries = managedDict?[Key.aiServices.rawValue] as? [Any] ?? []
         return entries.compactMap { ($0 as? [String: Any]).flatMap(ManagedAIService.init(entry:)) }
+    }
+
+    /// Keeps every file's audio on this Mac: no online service is offered for transcription.
+    public var disableCloudTranscription: Bool {
+        managedDict?[Key.disableCloudTranscription.rawValue] as? Bool ?? false
+    }
+
+    /// The administrator's word on sending audio out: this switch, the one for cloud AI, or an engine allowlist that
+    /// leaves the online engine out.
+    public var policyForbidsCloudTranscription: Bool {
+        disableCloudTranscription || policyDisablesCloudLLM || allowedEngines.map { !$0.contains(.cloud) } ?? false
     }
 
     /// True if any managed policy is active. Useful for showing a "Managed device" banner.

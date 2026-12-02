@@ -101,6 +101,32 @@ struct CloudTranscriptionChoiceTests {
         #expect(model.cloudTranscriptionFallbackNotice == "The service picked for files is gone from AI Services, so files are transcribed on this Mac with \(label).")
     }
 
+    @Test("a managed policy forbids it: nothing is offered, a stored pick falls back, with one line saying why")
+    func managedPolicyForbids() {
+        let defaults = temporaryDefaults()
+        let first = makeModel(defaults: defaults)
+        first.setAIServices(services)
+        first.chooseFileTranscriptionService(services[0].id)
+
+        let managed = makeModel(defaults: defaults, managed: ["disableCloudTranscription": true])
+
+        #expect(managed.transcriptionServices.isEmpty)
+        #expect(managed.fileCloudTarget() == nil)
+        #expect(managed.visibleAIServices.count == services.count)
+        let label = AppModel.modelLabel(managed.selectedModel)
+        #expect(managed.cloudTranscriptionFallbackNotice == "Your organization doesn't allow sending audio to an online service, so files are transcribed on this Mac with \(label).")
+    }
+
+    @Test("a service the managed configuration presets can be picked for files too")
+    func presetServiceIsOffered() throws {
+        let model = makeModel(managed: ["aiServices": [["kind": "groq", "name": "Team Groq"]]])
+
+        let preset = try #require(model.transcriptionServices.first)
+        #expect(preset.name == "Team Groq")
+        model.chooseFileTranscriptionService(preset.id)
+        #expect(model.fileCloudTarget()?.service.name == "Team Groq")
+    }
+
     @Test("a cloud failure reads as a plain sentence naming the service, in Italian too")
     func failureWording() throws {
         let italian = try #require(Bundle.main.path(forResource: "it", ofType: "lproj").flatMap(Bundle.init(path:)))

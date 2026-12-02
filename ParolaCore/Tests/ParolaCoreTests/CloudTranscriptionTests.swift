@@ -343,4 +343,25 @@ struct CloudTranscriptionRunTests {
         #expect(!text.contains("Hello"))
         #expect(!text.contains("overloaded"))
     }
+
+    @Test("a forbidden choice never reaches the service")
+    func managedPolicyForbids() async throws {
+        let transport = ScriptedCloudTransport([.answer(Self.firstPart)])
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-cloud-policy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let audio = try speechWithPause(at: folder.appendingPathComponent("talk.wav"))
+        let session = TranscriptionSession(
+            modelStore: ModelStore(modelsDirectory: folder.appendingPathComponent("models")),
+            registry: EngineRegistry(),
+            managedConfiguration: ManagedConfiguration(plistOverride: ["disableCloudTranscription": true]),
+            observesMemoryPressure: false
+        )
+        await session.useCloudTransport(transport, clock: ImmediateClock())
+
+        await #expect(throws: ParolaError.self) {
+            _ = try await session.transcribe(source: FileAudioSource(url: audio), options: options())
+        }
+        #expect(await transport.count == 0)
+    }
 }

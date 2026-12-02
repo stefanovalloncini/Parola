@@ -75,6 +75,16 @@ struct ManagedConfigurationTests {
         #expect(config.disableCloudLLM == true)
     }
 
+    @Test("sending audio out is forbidden by its own key, by the cloud AI key, or by an allowlist without the online engine")
+    func cloudTranscriptionPolicy() {
+        #expect(ManagedConfiguration(plistOverride: [:]).policyForbidsCloudTranscription == false)
+        #expect(ManagedConfiguration(plistOverride: ["disableCloudTranscription": true]).policyForbidsCloudTranscription)
+        #expect(ManagedConfiguration(plistOverride: ["disableCloudTranscription": true]).isManaged(.disableCloudTranscription))
+        #expect(ManagedConfiguration(plistOverride: ["disableCloudLLM": true]).policyForbidsCloudTranscription)
+        #expect(ManagedConfiguration(plistOverride: ["allowedEngines": ["whisperkit"]]).policyForbidsCloudTranscription)
+        #expect(ManagedConfiguration(plistOverride: ["allowedEngines": ["whisperkit", "cloud"]]).policyForbidsCloudTranscription == false)
+    }
+
     @Test("filterAllowed restricts catalog by engine allowlist")
     func filterAllowed() {
         let storage = makeStorage(["allowedEngines": ["whisperkit"]])

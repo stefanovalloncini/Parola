@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Your organization doesn't allow sending audio to an online service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua organizzazione non consente di inviare l'audio a un servizio online."
+          }
+        }
+      }
+    },
     "Online services": {
       "extractionState": "manual",
       "localizations": {

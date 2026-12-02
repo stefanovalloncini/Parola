@@ -29,6 +29,7 @@ governs every frontend.
 | `disableModelDownloads` | bool | Blocks new model and voice downloads. Installed models and voices keep working. |
 | `requireEnglishOnly` | bool | Forces English transcription. |
 | `aiServices` | array of dicts | AI services set up for everyone, listed first in Settings → AI Services. See below. |
+| `disableCloudTranscription` | bool | Keeps every file's audio on the Mac: no online service is offered for transcription, and one picked before falls back to the on-device model with a line saying why. `disableCloudLLM`, or an `allowedEngines` list without `cloud`, does the same. |
 
 Legacy booleans intersect with `enabledFeatures`; the most restrictive
 combination wins.
@@ -55,6 +56,11 @@ an API key: each person types theirs in the service's editor, and it is kept
 in their keychain. An entry with an unknown kind, or without what its kind
 needs, is skipped. A service that sends transcripts off the Mac still asks
 each person once before it does, and `disableCloudLLM` hides it.
+
+An OpenAI or Groq service, preset or not, can also transcribe files: a
+person picks it under Online services in the model picker, and each file
+they open or drop is then sent to it. `disableCloudTranscription` keeps
+every file's audio on the Mac without hiding the service from AI tasks.
 
 ## Feature units
 

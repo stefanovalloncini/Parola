@@ -461,6 +461,8 @@ enum FailureText {
         switch text {
         case FixedFailureText.fileIsEmpty:
             return String(localized: "The file is empty.", bundle: bundle)
+        case FixedFailureText.cloudTranscriptionDisabled:
+            return String(localized: "Your organization doesn't allow sending audio to an online service.", bundle: bundle)
         case FixedFailureText.fileIsCopyProtected:
             return String(localized: "The file is copy-protected.", bundle: bundle)
         case FixedFailureText.fileNeedsFFmpeg:

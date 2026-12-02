@@ -12,7 +12,9 @@ extension AppModel {
 
     // MARK: - What can be picked
 
-    var allowsCloudTranscription: Bool { aiEnabled && allowsRemoteAIServices }
+    var allowsCloudTranscription: Bool {
+        aiEnabled && allowsRemoteAIServices && !managedConfiguration.policyForbidsCloudTranscription
+    }
 
     /// The AI services a file can be sent to for transcription, in the order AI Services lists them.
     var transcriptionServices: [AIServiceConfig] {

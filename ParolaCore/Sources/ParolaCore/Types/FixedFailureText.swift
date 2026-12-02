@@ -4,6 +4,7 @@ import Foundation
 public enum FixedFailureText {
     public static let modelDownloadsDisabled = "Model downloads are disabled by a managed policy."
     public static let englishOnly = "Transcription is restricted to English by a managed policy."
+    public static let cloudTranscriptionDisabled = "Sending audio to an online service is turned off by a managed policy."
     public static let fileIsEmpty = "The file is empty."
     public static let fileIsCopyProtected = "The file is copy-protected."
     public static let fileTypeNotReadable = "macOS can't read this kind of file."
