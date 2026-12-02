@@ -333,6 +333,12 @@ final class AppModel {
     var liveTranscriptKeepOnTop: Bool = SettingKey.liveTranscriptKeepOnTop.defaultBool {
         didSet { defaults.set(liveTranscriptKeepOnTop, for: .liveTranscriptKeepOnTop) }
     }
+    var scratchpadKeepOnTop: Bool = SettingKey.scratchpadKeepOnTop.defaultBool {
+        didSet {
+            defaults.set(scratchpadKeepOnTop, for: .scratchpadKeepOnTop)
+            scratchpad?.applyKeepOnTop()
+        }
+    }
     /// The take whose panel was opened where, unpinned, it couldn't be seen: it stays pinned for that take only.
     var liveTranscriptTakePin: Int?
     /// Whether the panel, as it is pinned now, is or would be on the active Space; the panel's controller answers.
@@ -1667,6 +1673,7 @@ final class AppModel {
         self.meetingTitlesFromCalendar = defaults.bool(.meetingTitlesFromCalendar)
         self.liveTranscriptPanelClosed = defaults.bool(.liveTranscriptPanelClosed)
         self.liveTranscriptKeepOnTop = defaults.bool(.liveTranscriptKeepOnTop)
+        self.scratchpadKeepOnTop = defaults.bool(.scratchpadKeepOnTop)
         self.liveTextModelRaw = defaults.string(.liveTextModel)
         self.subtitleFPS = defaults.double(.subtitleFPS)
         self.subtitleCaptionLengthRaw = defaults.string(.subtitleCaptionLength)

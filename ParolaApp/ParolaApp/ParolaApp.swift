@@ -81,6 +81,7 @@ struct ParolaApp: App {
         let lc = LiveCaptionsController()
         m.liveCaptions = lc
         let sp = ScratchpadController()
+        sp.model = m
         m.scratchpad = sp
         m.registerIntentPerformers()
         AppDelegate.launchModel = m

@@ -8,11 +8,23 @@ final class ScratchpadController {
     private(set) var isFading = false
     private(set) var justCopied = false
 
+    @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored private let autosaveName: String?
     @ObservationIgnored private var panel: FloatingPanel?
     @ObservationIgnored private var clearTask: Task<Void, Never>?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
 
+    init(autosaveName: String? = "Scratchpad") {
+        self.autosaveName = autosaveName
+    }
+
     var isOpen: Bool { panel != nil }
+
+    var keepsOnTop: Bool { model?.scratchpadKeepOnTop ?? true }
+
+    #if DEBUG
+    var panelWindow: NSWindow? { panel }
+    #endif
 
     func toggle() {
         if panel == nil {
@@ -20,6 +32,15 @@ final class ScratchpadController {
         } else {
             close()
         }
+    }
+
+    func toggleKeepOnTop() {
+        model?.scratchpadKeepOnTop.toggle()
+        applyKeepOnTop()
+    }
+
+    func applyKeepOnTop() {
+        panel?.level = keepsOnTop ? .floating : .normal
     }
 
     /// The text fades out, and ⌘Z in the panel brings it back.
@@ -55,10 +76,11 @@ final class ScratchpadController {
             kind: .utility,
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
             title: String(localized: "Scratchpad"),
-            autosaveName: "Scratchpad"
+            autosaveName: autosaveName
         )
         p.minSize = NSSize(width: 300, height: 200)
         p.titleVisibility = .visible
+        p.level = keepsOnTop ? .floating : .normal
         p.host(ScratchpadView(controller: self))
         let controls = NSHostingView(rootView: ScratchpadTitleControls(controller: self))
         controls.frame.size = controls.fittingSize

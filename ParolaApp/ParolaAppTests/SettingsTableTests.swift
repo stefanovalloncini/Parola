@@ -67,13 +67,13 @@ struct SettingsTableTests {
         "shortcutsSidebarCollapsed",
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
-        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop",
     ]
 
     private static let neverExported: Set<String> = [
         "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "lastFindQuery", "recentFiles",
-        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "inputDeviceUID", "inputDeviceOrder",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "inputDeviceUID", "inputDeviceOrder",
     ]
 
     private static let keptOutsideTheTable = [
@@ -184,7 +184,7 @@ struct SettingsTableTests {
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
         "duplicateImportPolicy", "libraryGroupsByDate", "librarySortOrder", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
-        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "readAloudRate", "readAloudVoices",
+        "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
         "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
         "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
@@ -212,7 +212,7 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 157)
+        #expect(Self.tableKeys.count == 158)
         #expect(expected.count == 147)
 
         let defaults = temporaryDefaults()
@@ -294,6 +294,7 @@ struct SettingsTableTests {
             "liveTextModel": .string(""),
             "liveTranscriptPanelClosed": .bool(false),
             "liveTranscriptKeepOnTop": .bool(true),
+            "scratchpadKeepOnTop": .bool(true),
             "dictationCorrectionsEnabled": .bool(true),
             "translate": .bool(false),
             "translationSideBySide": .bool(true),

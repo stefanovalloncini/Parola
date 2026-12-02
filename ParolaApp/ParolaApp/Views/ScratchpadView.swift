@@ -33,11 +33,28 @@ struct ScratchpadView: View {
     }
 }
 
-/// Clear and Copy All, in the Scratchpad's title bar.
+/// Keep on Top, Clear and Copy All, in the Scratchpad's title bar.
 struct ScratchpadTitleControls: View {
     @Bindable var controller: ScratchpadController
 
     var body: some View {
+        HStack(spacing: DS.Spacing.small) {
+            Button { controller.toggleKeepOnTop() } label: {
+                Image(systemName: controller.keepsOnTop ? "pin.fill" : "pin")
+                    .font(.system(size: 12))
+                    .foregroundStyle(controller.keepsOnTop ? DS.Color.accentInk : .primary)
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .help("Keep on Top")
+            .accessibilityLabel("Keep on Top")
+            .accessibilityValue(controller.keepsOnTop ? "On" : "Off")
+            .axLeaf("Scratchpad.Button.KeepOnTop")
+            textControls
+        }
+        .padding(.trailing, DS.Spacing.regular)
+    }
+
+    private var textControls: some View {
         HStack(spacing: DS.Spacing.small) {
             Button { controller.clear() } label: {
                 Image(systemName: "trash").font(.system(size: 12))
@@ -59,6 +76,5 @@ struct ScratchpadTitleControls: View {
         }
         .disabled(controller.text.isEmpty)
         .opacity(controller.text.isEmpty ? DS.Opacity.disabled : 1)
-        .padding(.trailing, DS.Spacing.regular)
     }
 }

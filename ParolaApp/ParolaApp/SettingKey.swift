@@ -198,6 +198,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case recentFiles
     case liveTranscriptPanelClosed
     case liveTranscriptKeepOnTop
+    case scratchpadKeepOnTop
 }
 
 struct SettingDescriptor: Sendable {
@@ -479,6 +480,7 @@ extension SettingKey {
         case .recordingPillOrigin: .owner(.dragSpot(resetBy: nil))
         case .liveTranscriptPanelClosed: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptPanelClosed) }
         case .liveTranscriptKeepOnTop: .bool(true, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .liveTranscriptKeepOnTop) }
+        case .scratchpadKeepOnTop: .bool(true, .notBackedUp) { $0.scratchpadKeepOnTop = try $1.settingBool() }
         case .dictationHUDSpots: .owner(.dragSpot(resetBy: .dictation))
 
         case .inspectorDetailsExpanded: .bool(false, .notBackedUp) { $0.defaults.set(try $1.settingBool(), for: .inspectorDetailsExpanded) }
