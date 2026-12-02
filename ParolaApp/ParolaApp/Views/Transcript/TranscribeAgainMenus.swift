@@ -82,6 +82,27 @@ struct TranscribeAgainLanguageChoices: View {
     }
 }
 
+/// Auto, then the file's audio tracks; the one the transcript read checked, and picking another asks to run it.
+struct TranscribeAgainAudioTrackChoices: View {
+    let model: AppModel
+    let tracks: [AudioTrackInfo]
+
+    var body: some View {
+        let current = model.transcript?.audioTrack
+        let auto = String(localized: "Auto")
+        TranscribeAgainChoice(title: auto, isCurrent: current == nil, isAllowed: true) {
+            model.askToTranscribeAgain(audioTrack: nil, label: auto)
+        }
+        Divider()
+        ForEach(tracks) { track in
+            let label = AppModel.audioTrackLabel(track)
+            TranscribeAgainChoice(title: label, isCurrent: track.id == current, isAllowed: true) {
+                model.askToTranscribeAgain(audioTrack: track.id, label: label)
+            }
+        }
+    }
+}
+
 private struct TranscribeAgainChoice: View {
     let title: String
     let isCurrent: Bool

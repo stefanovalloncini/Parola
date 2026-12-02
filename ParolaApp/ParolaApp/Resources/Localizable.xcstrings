@@ -2080,6 +2080,39 @@
         }
       }
     },
+    "Audio track": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traccia audio"
+          }
+        }
+      }
+    },
+    "Track %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traccia %lld"
+          }
+        }
+      }
+    },
+    "Track %lld · %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traccia %1$lld · %2$@"
+          }
+        }
+      }
+    },
     "Speaker model": {
       "extractionState": "manual",
       "localizations": {

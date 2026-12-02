@@ -8,6 +8,8 @@ enum MultiTrackFixtures {
         var enabled = true
         /// Where the track's sound starts on the file's timeline, after an empty stretch.
         var start = 0.0
+        /// The language the file names for the track, in three letters.
+        var language: String?
     }
 
     static let rate = 16_000.0
@@ -24,6 +26,7 @@ enum MultiTrackFixtures {
                 ? AVAssetWriterInput(mediaType: .audio, outputSettings: aacSettings)
                 : AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: format)
             input.marksOutputTrackAsEnabled = track.enabled
+            if let language = track.language { input.languageCode = language }
             input.expectsMediaDataInRealTime = video
             writer.add(input)
             return input

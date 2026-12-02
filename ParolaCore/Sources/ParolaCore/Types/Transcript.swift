@@ -104,6 +104,9 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// Damaged audio the run read past as silence; nil when every part of the file decoded.
     public var skippedAudio: SkippedAudio?
 
+    /// The audio track picked by hand that the run read, by its id in the file; nil when the run read what a player plays.
+    public var audioTrack: Int32?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -121,7 +124,8 @@ public struct Transcript: Codable, Hashable, Sendable {
         actionItems: [ActionItem]? = nil,
         speakersSkipped: SpeakersSkipped? = nil,
         speakerModelName: String? = nil,
-        skippedAudio: SkippedAudio? = nil
+        skippedAudio: SkippedAudio? = nil,
+        audioTrack: Int32? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.segments = segments
@@ -140,6 +144,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         self.speakersSkipped = speakersSkipped
         self.speakerModelName = speakerModelName
         self.skippedAudio = skippedAudio
+        self.audioTrack = audioTrack
     }
 
     public init(from decoder: any Decoder) throws {
@@ -162,6 +167,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)
         speakerModelName = try c.decodeIfPresent(String.self, forKey: .speakerModelName)
         skippedAudio = try? c.decodeIfPresent(SkippedAudio.self, forKey: .skippedAudio)
+        audioTrack = try? c.decodeIfPresent(Int32.self, forKey: .audioTrack)
     }
 
     public var text: String {

@@ -52,6 +52,7 @@ struct TranscriptDetails: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @State private var audioTracks: [AudioTrackInfo] = []
 
     private var entry: LibraryEntry? {
         guard let id = model.selectedEntryID else { return nil }
@@ -108,6 +109,9 @@ struct TranscriptDetails: View {
             if let modelName = model.transcript?.modelName {
                 modelRow(current: modelName, variants: variants)
             }
+            if !audioTracks.isEmpty {
+                audioTrackRow
+            }
             if speakerCount > 0, let speakerModel = model.transcript?.speakerModelName {
                 InfoRow(icon: "person.wave.2", label: "Speaker model", value: AppModel.speakerModelLabel(speakerModel))
             }
@@ -138,6 +142,7 @@ struct TranscriptDetails: View {
         .onChange(of: model.cardMetadataNoteOnScreen) { _, note in
             if let note { AccessibilityNotification.Announcement(note.text).post() }
         }
+        .task(id: model.sourceFileURL) { audioTracks = await model.audioTracksOfOpenEntry() }
     }
 
     private var regenerateButton: some View {
@@ -206,6 +211,20 @@ struct TranscriptDetails: View {
             leaf: "Info.Menu.Model"
         ) {
             TranscribeAgainModelChoices(model: model, variants: variants)
+        }
+    }
+
+    /// Shown only for a file with several audio tracks; picking one transcribes that track again.
+    private var audioTrackRow: some View {
+        InfoMenuRow(
+            icon: "waveform",
+            label: "Audio track",
+            value: model.audioTrackValue(among: audioTracks),
+            help: model.retranscribeUnavailableReason,
+            isEnabled: menusAreOpen,
+            leaf: "Info.Menu.AudioTrack"
+        ) {
+            TranscribeAgainAudioTrackChoices(model: model, tracks: audioTracks)
         }
     }
 

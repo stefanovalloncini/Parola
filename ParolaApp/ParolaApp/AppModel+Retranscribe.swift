@@ -18,6 +18,8 @@ struct RetranscribeAsk: Equatable, Sendable {
     let substituteModelLabel: String?
     /// The entry was made from one file per speaker, and the run will read their mix.
     var fromTracks = false
+    /// The audio track the run reads, by its id in the file; nil reads what a player plays.
+    var audioTrack: Int32?
 }
 
 struct TranscribeAgainLanguagePick: Equatable, Sendable {
@@ -156,7 +158,8 @@ extension AppModel {
             language: transcriptLanguageCode,
             choiceLabel: Self.modelLabel(runs),
             substituteModelLabel: substituteModelLabel(for: runs),
-            fromTracks: selectedEntryIsConversation
+            fromTracks: selectedEntryIsConversation,
+            audioTrack: transcript?.audioTrack
         )
     }
 
@@ -168,7 +171,8 @@ extension AppModel {
             language: transcriptLanguageCode,
             choiceLabel: label,
             substituteModelLabel: nil,
-            fromTracks: selectedEntryIsConversation
+            fromTracks: selectedEntryIsConversation,
+            audioTrack: transcript?.audioTrack
         )
     }
 
@@ -180,8 +184,45 @@ extension AppModel {
             language: code,
             choiceLabel: label,
             substituteModelLabel: substituteModelLabel(for: runs),
-            fromTracks: selectedEntryIsConversation
+            fromTracks: selectedEntryIsConversation,
+            audioTrack: transcript?.audioTrack
         )
+    }
+
+    /// Picking the track the transcript already read asks nothing, as the other value menus do.
+    func askToTranscribeAgain(audioTrack: Int32?, label: String) {
+        guard canTranscribeAgain, audioTrack != transcript?.audioTrack else { return }
+        let runs = transcribeAgainModel(among: transcribeAgainModels)
+        pendingRetranscribe = RetranscribeAsk(
+            modelName: runs,
+            language: transcriptLanguageCode,
+            choiceLabel: label,
+            substituteModelLabel: substituteModelLabel(for: runs),
+            audioTrack: audioTrack
+        )
+    }
+
+    /// The open entry's audio tracks when its file has more than one to pick from; empty otherwise.
+    func audioTracksOfOpenEntry() async -> [AudioTrackInfo] {
+        guard let url = sourceFileURL, canRetranscribeSelectedEntry, !selectedEntryIsConversation else { return [] }
+        let tracks = await AudioTrackList.load(from: url, deadline: fileReadDeadline)
+        return tracks.count > 1 ? tracks : []
+    }
+
+    /// "Track 2 · English", or "Track 2" when the file names no language for it.
+    static func audioTrackLabel(_ track: AudioTrackInfo) -> String {
+        guard let name = track.languageCode.flatMap({ LanguageDisplay.name(for: $0) }) else {
+            return String(localized: "Track \(track.number)")
+        }
+        return String(localized: "Track \(track.number) · \(name)")
+    }
+
+    /// The track the open transcript read, or Auto when it read what a player plays.
+    func audioTrackValue(among tracks: [AudioTrackInfo]) -> String {
+        guard let id = transcript?.audioTrack, let track = tracks.first(where: { $0.id == id }) else {
+            return String(localized: "Auto")
+        }
+        return Self.audioTrackLabel(track)
     }
 
     /// The open entry was made from one file per speaker, so a run reads their mix.
@@ -197,7 +238,7 @@ extension AppModel {
     func confirmTranscribeAgain() {
         guard let ask = pendingRetranscribe else { return }
         pendingRetranscribe = nil
-        retranscribeCurrentEntry(model: ask.modelName, language: ask.language)
+        retranscribeCurrentEntry(model: ask.modelName, language: ask.language, audioTrack: ask.audioTrack)
     }
 
     private func substituteModelLabel(for runs: String) -> String? {
@@ -205,7 +246,9 @@ extension AppModel {
     }
 
     /// Runs the loaded entry's own audio again and replaces what the entry holds; the one entry point. A take's Retry, and the first run on a take saved without words, land as the take would have.
-    func retranscribeCurrentEntry(model modelName: String, language: String?, landingAs requested: RunLanding.Kind? = nil) {
+    func retranscribeCurrentEntry(
+        model modelName: String, language: String?, audioTrack: Int32? = nil, landingAs requested: RunLanding.Kind? = nil
+    ) {
         guard let entryID = selectedEntryID, canRetranscribeSelectedEntry, retranscribeRequest == nil else { return }
         let kind = requested ?? (transcriptIsUntranscribed ? .retriedTake : .rerun)
         guard !takeIsRunning else {
@@ -214,7 +257,8 @@ extension AppModel {
         }
         // Always transcribe: translating to English would ignore the language the menu just picked.
         let source = libraryEntry(id: entryID)?.manifest.source ?? .file
-        let options = makeOptions(task: .transcribe, model: modelName, language: language, source: source)
+        var options = makeOptions(task: .transcribe, model: modelName, language: language, source: source)
+        options.audioTrack = audioTrack
         retranscribeRequest = RetranscribeRequest(
             entryID: entryID, modelName: modelName, language: options.language
         )

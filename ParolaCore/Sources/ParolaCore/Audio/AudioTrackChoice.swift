@@ -55,6 +55,28 @@ enum AudioTrackChoice: Sendable, Equatable {
         return pick
     }
 
+    /// A track picked by hand: read alone, and not what a player plays unless it is the player's own pick. nil when the file has no such track.
+    static func plan(chosen id: CMPersistentTrackID, among tracks: [Track], alternateGroups: [[CMPersistentTrackID]] = []) -> AudioTrackChoice? {
+        guard !tracks.contains(where: { $0.mediaType == .muxed }) else { return nil }
+        let audio = tracks.filter { $0.mediaType == .audio }
+        guard let first = audio.first, audio.contains(where: { $0.id == id && !$0.isEmpty }) else { return nil }
+        let heard = playerPick(audio.filter { !$0.isEmpty }, alternateGroups: alternateGroups) == [id]
+        return heard && first.id == id ? .asIs : .tracks([id], heardByPlayer: heard)
+    }
+
+    /// nil when the file has no track `chosen` names, or its tracks could not be read in time.
+    static func choose(
+        for url: URL,
+        chosen: CMPersistentTrackID,
+        deadline: Duration = FileReadDeadline.header,
+        clock: any Clock<Duration> = SuspendingClock()
+    ) async -> AudioTrackChoice? {
+        let asset = AVURLAsset(url: url)
+        let loaded = await AsyncTimeout.run(deadline, clock: clock) { await layout(of: asset) }
+        guard let layout = loaded ?? nil else { return nil }
+        return plan(chosen: chosen, among: layout.tracks, alternateGroups: layout.alternateGroups)
+    }
+
     static func choose(
         for url: URL,
         deadline: Duration = FileReadDeadline.header,
@@ -102,6 +124,50 @@ enum AudioTrackChoice: Sendable, Equatable {
         } catch {
             return nil
         }
+    }
+}
+
+/// One audio track of a file, as a picker lists it.
+public struct AudioTrackInfo: Sendable, Equatable, Identifiable {
+    /// The track's id in the file, which ``TranscriptionOptions/audioTrack`` takes.
+    public let id: Int32
+    /// Its place among the file's audio tracks, from 1.
+    public let number: Int
+    /// A two-letter code where the file names the track's language; nil when it names none.
+    public let languageCode: String?
+
+    public init(id: Int32, number: Int, languageCode: String?) {
+        self.id = id
+        self.number = number
+        self.languageCode = languageCode
+    }
+}
+
+/// The audio tracks of a file that hold any sound, in the file's order.
+public enum AudioTrackList {
+    /// Empty when the file can't be read in time, or holds its sound in one muxed stream.
+    public static func load(
+        from url: URL, deadline: Duration = FileReadDeadline.header, clock: any Clock<Duration> = SuspendingClock()
+    ) async -> [AudioTrackInfo] {
+        let asset = AVURLAsset(url: url)
+        let listed = await AsyncTimeout.run(deadline, clock: clock) { () async -> [AudioTrackInfo] in
+            guard let tracks = try? await asset.loadTracks(withMediaType: .audio) else { return [] }
+            var listed: [AudioTrackInfo] = []
+            for (index, track) in tracks.enumerated() {
+                guard let loaded = try? await track.load(.timeRange, .extendedLanguageTag, .languageCode),
+                      loaded.0.duration.seconds > 0 else { continue }
+                listed.append(AudioTrackInfo(id: track.trackID, number: index + 1, languageCode: twoLetterCode(loaded.1 ?? loaded.2)))
+            }
+            return listed
+        }
+        return listed ?? []
+    }
+
+    /// Files name a language in three letters ("ita") or as a tag ("it-IT"); "und" names none.
+    static func twoLetterCode(_ named: String?) -> String? {
+        guard let named, !named.isEmpty, named != "und" else { return nil }
+        let language = Locale.Language(identifier: named)
+        return language.languageCode?.identifier(.alpha2) ?? language.languageCode?.identifier
     }
 }
 

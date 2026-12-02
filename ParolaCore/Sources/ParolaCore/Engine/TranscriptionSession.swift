@@ -250,13 +250,14 @@ public actor TranscriptionSession {
             )
             throw await folderPermission.timedOutRead(of: original(opened), clock: fileReadClock)
         }
-        let tracksCopy = converted == nil
-            ? try await withTaskCancellationHandler {
-                try await playedTracksCopy(of: media)
+        let played = converted == nil
+            ? try await withTaskCancellationHandler { [options] in
+                try await playedTracks(of: media, chosen: options.audioTrack)
             } onCancel: {
                 Task { await self.abandonIfCancelledRunStalls(runID) }
             }
             : nil
+        let tracksCopy = played?.copy
         defer { if let tracksCopy, tracksCopy.url != handedOver { Self.discardConverted(tracksCopy.url) } }
         let audioURL = tracksCopy?.url ?? opened
         let readDuration = tracksCopy?.seconds ?? probedDuration
@@ -353,6 +354,7 @@ public actor TranscriptionSession {
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
         transcript.skippedAudio = skippedAudio
+        transcript.audioTrack = played?.readsChosen == true ? options.audioTrack : nil
         if readURL != prepared { transcript.sourceURL = prepared }
         if let keepsReadCopy, readURL != prepared {
             handedOver = readURL
@@ -407,9 +409,30 @@ public actor TranscriptionSession {
         let seconds: Double
     }
 
+    struct PlayedTracks: Sendable {
+        let copy: TracksCopy?
+        /// The run reads the track picked by hand; false when there was none, or the file has no track by that id.
+        let readsChosen: Bool
+    }
+
+    /// The tracks picked by hand when the file has them, else what a player plays.
+    private func playedTracks(of url: URL, chosen: CMPersistentTrackID?) async throws -> PlayedTracks {
+        guard let chosen else { return PlayedTracks(copy: try await playedTracksCopy(of: url), readsChosen: false) }
+        guard let choice = await AudioTrackChoice.choose(for: url, chosen: chosen, deadline: fileReadDeadline, clock: fileReadClock) else {
+            ParolaLog.notice(.models, "the file has no audio track by the id picked; it is read as a player plays it")
+            return PlayedTracks(copy: try await playedTracksCopy(of: url), readsChosen: false)
+        }
+        let copy = try await tracksCopy(of: url, as: choice)
+        return PlayedTracks(copy: copy, readsChosen: copy != nil || choice == .asIs)
+    }
+
     /// The engines decode a file's first audio track; a copy of the tracks a player plays when those differ.
     private func playedTracksCopy(of url: URL) async throws -> TracksCopy? {
         let choice = await AudioTrackChoice.choose(for: url, deadline: fileReadDeadline, clock: fileReadClock, isSilent: trackSilence)
+        return try await tracksCopy(of: url, as: choice)
+    }
+
+    private func tracksCopy(of url: URL, as choice: AudioTrackChoice) async throws -> TracksCopy? {
         try Task.checkCancellation()
         switch choice {
         case .asIs:
