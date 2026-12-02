@@ -3535,7 +3535,7 @@ final class AppModel {
                     await ParolaCoreBootstrap.registerBuiltInEngines()
                     _ = try await store.download(variant: name, progress: progress)
                 }
-                finishModelDownload()
+                finishModelDownload(name)
             } catch {
                 if !Task.isCancelled {
                     let message = Self.offlineMessage(for: error) ?? Self.downloadFailureMessage(for: error)
@@ -3550,8 +3550,9 @@ final class AppModel {
         return true
     }
 
-    /// Hands the phase back only while it is still the download's: a run, a take or a batch owns it too.
-    func finishModelDownload() {
+    /// Hands the phase back only while it is still the download's: a run, a take or a batch owns it too. A model picked for use loads at once.
+    func finishModelDownload(_ name: String? = nil) {
+        if let name, name == selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
         if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
         refreshModelList()
         applyDictationModelChange()

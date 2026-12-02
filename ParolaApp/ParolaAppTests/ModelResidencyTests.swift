@@ -472,6 +472,51 @@ struct ModelResidencyTests {
         #expect(rig.model.selectedModel == Self.turbo)
     }
 
+    @Test("a model picked before it was on disk loads as soon as its download lands")
+    func pickedDownloadLoadsWhenItLands() async {
+        let rig = makeRig()
+        rig.model.modelDownloadOperation = { _, _ in }
+
+        rig.model.pickModel("openai_whisper-base", isInstalled: false) { _ = rig.model.downloadModel($0) }
+
+        let loaded = await waitUntil { rig.log.events == ["file prewarm openai_whisper-base"] }
+        #expect(loaded)
+    }
+
+    @Test("a model downloaded beside the one in use stays unloaded")
+    func otherDownloadStaysUnloaded() async {
+        let rig = makeRig()
+        rig.model.selectedModel = Self.turbo
+        let landed = OSAllocatedUnfairLock(initialState: false)
+        rig.model.modelDownloadOperation = { _, _ in landed.withLock { $0 = true } }
+
+        #expect(rig.model.downloadModel("openai_whisper-base"))
+        _ = await waitUntil { landed.withLock { $0 } }
+        await settle()
+        await rig.model.modelResidency.awaitFileWarm()
+
+        #expect(rig.log.events.isEmpty)
+    }
+
+    @Test("a picked model that lands while a run is going loads once the run ends")
+    func pickedDownloadWaitsForTheRun() async {
+        let rig = makeRig()
+        let residency = rig.model.modelResidency
+        residency.sessionRunBegan()
+        let landed = OSAllocatedUnfairLock(initialState: false)
+        rig.model.modelDownloadOperation = { _, _ in landed.withLock { $0 = true } }
+
+        rig.model.pickModel("openai_whisper-base", isInstalled: false) { _ = rig.model.downloadModel($0) }
+        _ = await waitUntil { landed.withLock { $0 } }
+        await settle()
+        await residency.awaitFileWarm()
+        #expect(rig.log.events.isEmpty)
+
+        residency.sessionRunEnded()
+        let loaded = await waitUntil { rig.log.events == ["file prewarm openai_whisper-base"] }
+        #expect(loaded)
+    }
+
     // MARK: - Delete
 
     @Test("freeing a model evicts it from the streaming cache and unloads it from both sessions")
@@ -764,6 +809,7 @@ struct ModelResidencyTests {
 
         #expect(rig.streaming.idleTimeouts == [.seconds(5)])
     }
+
 }
 
 extension TranscriberMockSuites {

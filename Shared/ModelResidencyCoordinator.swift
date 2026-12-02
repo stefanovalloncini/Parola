@@ -39,6 +39,7 @@ final class ModelResidencyCoordinator {
     private var pendingUnloads: [Int: Set<String>] = [:]
     private var retry: Task<Void, Never>?
     private var activeFileRuns = 0
+    private var warmAfterRuns: String?
     var isInstalled: @MainActor (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     private(set) var warmingModel: String?
     private(set) var warmEpoch = 0
@@ -79,6 +80,7 @@ final class ModelResidencyCoordinator {
     }
 
     func warmFileSession(_ name: String) {
+        warmAfterRuns = nil
         guard let fileSession else { return }
         fileWarmGeneration += 1
         let generation = fileWarmGeneration
@@ -118,7 +120,14 @@ final class ModelResidencyCoordinator {
         await streaming.setIdleTimeout(timeout)
     }
 
+    /// Warms the file session now, or once the runs in flight have ended, so it never swaps the model out from under one.
+    func warmFileSessionAfterRuns(_ name: String) {
+        guard activeFileRuns > 0 else { return warmFileSession(name) }
+        warmAfterRuns = name
+    }
+
     func free(_ name: String) async {
+        if warmAfterRuns == name { warmAfterRuns = nil }
         if warmingModel == name { cancelWarm() }
         await streaming.evict(name)
         if let warm = fileWarmTask {
@@ -146,6 +155,7 @@ final class ModelResidencyCoordinator {
     func sessionRunEnded() {
         activeFileRuns = max(0, activeFileRuns - 1)
         retryPendingUnloads()
+        if activeFileRuns == 0, let name = warmAfterRuns { warmFileSession(name) }
     }
 
     func retryPendingUnloads() {
