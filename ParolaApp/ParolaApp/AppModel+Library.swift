@@ -259,6 +259,9 @@ extension AppModel {
                 case (nil, nil): return lhs.createdAt > rhs.createdAt
                 }
             }
+        case .lastEdited:
+            func edited(_ entry: LibraryEntry) -> Date { max(entry.updatedAt ?? entry.createdAt, entry.createdAt) }
+            return entries.sorted { edited($0) > edited($1) }
         }
     }
 

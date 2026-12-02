@@ -941,6 +941,7 @@ struct AppModelLibraryTests {
             .longest: "Dal più lungo",
             .shortest: "Dal più breve",
             .lastOpened: "Ultima apertura",
+            .lastEdited: "Ultima modifica",
         ]
         for order in LibrarySortOrder.allCases {
             #expect(italian.localizedString(forKey: order.label, value: "MISSING", table: nil) == expected[order])

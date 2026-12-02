@@ -7347,7 +7347,7 @@ final class AppModel {
                 return
             }
             await MainActor.run { [weak self] in
-                self?.savedMaps(pending.maps)
+                self?.transcriptSaved(carrying: pending.maps)
                 if self?.pendingTranscriptSaveGeneration == generation {
                     self?.pendingTranscriptSaveTask = nil
                 }
@@ -7355,11 +7355,10 @@ final class AppModel {
         }
     }
 
-    /// A write that carried the maps has returned: the slot empties unless a later edit refilled it, and the library is listed once.
-    private func savedMaps(_ carried: PendingSaveMaps?) {
-        guard let carried else { return }
-        if pendingSaveMaps == carried { pendingSaveMaps = nil }
-        refreshLibrary()
+    /// A write has returned: a maps slot it carried empties unless a later edit refilled it, and the library is listed once if it carried maps or the list sorts by the `updatedAt` it moved.
+    private func transcriptSaved(carrying carried: PendingSaveMaps?) {
+        if let carried, pendingSaveMaps == carried { pendingSaveMaps = nil }
+        if carried != nil || librarySortOrder == .lastEdited { refreshLibrary() }
     }
 
     /// Flushes a pending debounced transcript write immediately. Call at entry-switch or batch-select.
@@ -7374,7 +7373,7 @@ final class AppModel {
         let maps = pendingSaveMaps?.entryID == id ? pendingSaveMaps : nil
         do {
             try await library.updateTranscript(transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes)
-            savedMaps(maps)
+            transcriptSaved(carrying: maps)
         } catch {
             if maps != nil { nonFatalWarning = FailureText.message(for: error) }
         }

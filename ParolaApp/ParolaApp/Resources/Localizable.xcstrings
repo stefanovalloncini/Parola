@@ -12649,6 +12649,17 @@
         }
       }
     },
+    "Last Edited": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultima modifica"
+          }
+        }
+      }
+    },
     "Last Year": {
       "extractionState": "manual",
       "localizations": {

@@ -8,6 +8,7 @@ enum LibrarySortOrder: String, CaseIterable, Identifiable {
     case longest
     case shortest
     case lastOpened
+    case lastEdited
 
     var id: String { rawValue }
 
@@ -20,6 +21,7 @@ enum LibrarySortOrder: String, CaseIterable, Identifiable {
         case .longest: return "Longest First"
         case .shortest: return "Shortest First"
         case .lastOpened: return "Last Opened"
+        case .lastEdited: return "Last Edited"
         }
     }
 }
