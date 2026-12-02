@@ -1113,6 +1113,7 @@ final class AppModel {
                 applyDictationModelChange()
                 applyLiveCaptionsTranslateChange()
                 Task { await refreshCaptionTranslateLanguages() }
+                if !choosingCaptionLanguage { Task { await liveCaptions?.setLanguage(selectedLanguage) } }
             }
         }
     }
@@ -2965,6 +2966,16 @@ final class AppModel {
         liveCaptionsSourceRaw = raw
         choosingCaptionSource = false
         await liveCaptions?.setSource(chosenCaptionSource())
+    }
+
+    @ObservationIgnored private var choosingCaptionLanguage = false
+
+    /// The captions panel's spoken language is the app's: picks it and returns once running captions have restarted in it.
+    func chooseLiveCaptionsLanguage(_ code: String?) async {
+        choosingCaptionLanguage = true
+        selectedLanguage = code
+        choosingCaptionLanguage = false
+        await liveCaptions?.setLanguage(selectedLanguage)
     }
 
     var liveCaptionsSource: CaptionSource {

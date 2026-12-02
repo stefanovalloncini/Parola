@@ -146,6 +146,17 @@ enum LanguageChoices {
         )
     }
 
+    /// The languages the live text model takes, for the captions panel.
+    @MainActor
+    static func liveScope(model: AppModel) -> ParolaCore.SupportedLanguages {
+        let id = model.liveTextModel
+        return scope(
+            ModelCatalog.staticCapabilities(forID: id)?.supportedLanguages ?? .all,
+            engine: engine(of: id),
+            appleSpeech: model.appleSpeechLanguageCodes
+        )
+    }
+
     /// The languages a dictation take can run in: the selected model's, or Whisper's when the selected Parakeet can hand a take to an installed Whisper.
     @MainActor
     static func dictationScope(model: AppModel) -> ParolaCore.SupportedLanguages {

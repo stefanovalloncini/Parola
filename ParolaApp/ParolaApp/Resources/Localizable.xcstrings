@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Spoken Language": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lingua parlata"
+          }
+        }
+      }
+    },
     "Live text and dictation": {
       "extractionState": "manual",
       "localizations": {

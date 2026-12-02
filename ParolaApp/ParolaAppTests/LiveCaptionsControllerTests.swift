@@ -475,6 +475,53 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("a spoken-language change while captions run restarts them in that language and keeps the lines", .timeLimit(.minutes(1)))
+        func languageChangeRestartsAndKeepsHistory() async throws {
+            try await withMocksCleared(.streaming) {
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                    segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said before the switch")],
+                    partials: ["said", "said before"],
+                    delayMs: 300
+                ))
+                let controller = LiveCaptionsController(showsPanel: false)
+                await controller.start(options: TranscriptionOptions(language: "en"))
+                await waitUntil { !controller.state.partial.isEmpty }
+
+                await controller.setLanguage("de")
+
+                #expect(controller.lastOptions?.language == "de")
+                #expect(controller.state.isActive)
+                #expect(controller.state.history.first == "said before the switch")
+                #expect(MockStreamingTranscriberRegistry.shared.madeSources().count == 2)
+                await controller.setLanguage("de")
+                #expect(MockStreamingTranscriberRegistry.shared.madeSources().count == 2, "the same language keeps the session")
+                await controller.stop()
+            }
+        }
+
+        @Test("the panel's spoken language is the app's: picking one there restarts the running captions in it", .timeLimit(.minutes(1)))
+        func panelLanguageIsTheAppLanguage() async throws {
+            try await withMocksCleared(.streaming) {
+                MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(partials: ["hallo"], delayMs: 300))
+                let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("captions-language"))
+                let controller = LiveCaptionsController(showsPanel: false)
+                model.liveCaptions = controller
+                await controller.start(options: TranscriptionOptions(language: nil))
+                await waitUntil { !controller.state.partial.isEmpty }
+
+                await model.chooseLiveCaptionsLanguage("de")
+
+                #expect(model.selectedLanguage == "de")
+                #expect(controller.lastOptions?.language == "de")
+                #expect(controller.state.isActive)
+                #expect(MockStreamingTranscriberRegistry.shared.madeSources().count == 2)
+                await model.chooseLiveCaptionsLanguage(nil)
+                #expect(model.selectedLanguage == nil)
+                #expect(controller.lastOptions?.language == nil)
+                await controller.stop()
+            }
+        }
+
         @Test("a source picked while captions are off is the one the next start uses", .timeLimit(.minutes(1)))
         func sourcePickedWhileOff() async {
             let controller = LiveCaptionsController(showsPanel: false)

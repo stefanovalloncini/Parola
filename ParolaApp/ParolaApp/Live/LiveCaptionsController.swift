@@ -86,6 +86,16 @@ final class LiveCaptionsController {
         await restart {}
     }
 
+    /// A running session restarts in the new spoken language and keeps its lines; a stopped one starts in it next time. Nil is Auto-detect.
+    func setLanguage(_ language: String?) async {
+        guard var options = lastOptions, options.language != language else { return }
+        options.language = language
+        lastOptions = options
+        detectedLanguage = nil
+        guard state.isActive else { return }
+        await restart {}
+    }
+
     func setTarget(_ target: CaptionTranslateTarget) async {
         guard translateTarget != target else { return }
         let restartsSession = translateTarget.isWhisperTranslate != target.isWhisperTranslate

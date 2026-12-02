@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The captions panel's controls, which show while the pointer is over it: where to listen, what to translate into, the caption's look, and Stop.
+/// The captions panel's controls, which show while the pointer is over it: where to listen, the spoken language, what to translate into, the caption's look, and Stop.
 struct LiveCaptionsControls: View {
     @Bindable var controller: LiveCaptionsController
     let model: AppModel
@@ -8,6 +8,7 @@ struct LiveCaptionsControls: View {
     var body: some View {
         HStack(spacing: DS.Spacing.snug) {
             listenTo
+            spokenLanguage
             translate
             Spacer(minLength: 0)
             menu("textformat.size", id: "Menu.Size") { CaptionAppearanceItems() }
@@ -33,15 +34,7 @@ struct LiveCaptionsControls: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: sourceSymbol).font(.system(size: 12))
-                Text(verbatim: sourceName).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(Capsule().fill(.white.opacity(0.16)))
+            chip(symbol: sourceSymbol, title: sourceName)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -49,6 +42,32 @@ struct LiveCaptionsControls: View {
         .fixedSize()
         .help("Listen To")
         .axLeaf("Menu.ListenTo")
+    }
+
+    private var spokenLanguage: some View {
+        let scope = LanguageChoices.liveScope(model: model)
+        let sections = LanguageChoices.sections(
+            scope: scope, leading: LanguageChoices.leading(model: model), query: "", name: SupportedLanguages.displayName(for:)
+        )
+        return Menu {
+            Picker("Spoken Language", selection: languageBinding) {
+                Text(LanguagePickerPopover.autoLabel).tag(String?.none)
+                Divider()
+                ForEach(sections.top, id: \.self) { Text(verbatim: SupportedLanguages.displayName(for: $0)).tag(Optional($0)) }
+                if !sections.top.isEmpty, !sections.rest.isEmpty { Divider() }
+                ForEach(sections.rest, id: \.self) { Text(verbatim: SupportedLanguages.displayName(for: $0)).tag(Optional($0)) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            chip(symbol: "globe", title: languageName)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Spoken Language")
+        .axLeaf("Menu.SpokenLanguage")
     }
 
     private var translate: some View {
@@ -90,6 +109,18 @@ struct LiveCaptionsControls: View {
             .axLeaf(id)
     }
 
+    private func chip(symbol: String, title: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 12))
+            Text(verbatim: title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(Capsule().fill(.white.opacity(0.16)))
+    }
+
     private func glyph(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 12, weight: .semibold))
@@ -118,6 +149,14 @@ struct LiveCaptionsControls: View {
         case .systemAudio: String(localized: "System Audio")
         case .app(let bundleID): controller.appName(bundleID)
         }
+    }
+
+    private var languageName: String {
+        model.selectedLanguage.map { SupportedLanguages.displayName(for: $0) } ?? LanguagePickerPopover.autoLabel
+    }
+
+    private var languageBinding: Binding<String?> {
+        Binding(get: { model.selectedLanguage }, set: { code in Task { await model.chooseLiveCaptionsLanguage(code) } })
     }
 
     private var sourceBinding: Binding<String> {
