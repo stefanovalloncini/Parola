@@ -563,6 +563,13 @@ extension AppModel {
         configuration.initialPrompt = dictationInitialPrompt(language: configuration.language)
         configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
+        if scratchpadTakeArmed, let scratchpad {
+            scratchpadTakeArmed = false
+            configuration.readsTarget = false
+            let processor = Self.dictationProcessor(for: nil, pieces: dictationProcessorPieces(withContext: false))
+            let land: @MainActor @Sendable (String) -> Void = { [weak scratchpad] in scratchpad?.receiveTake($0) }
+            configuration.bind = { _ in DictationTakeBinding(postProcessor: processor, inserter: InAppTextInserter(land: land)) }
+        }
         return configuration
     }
 

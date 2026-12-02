@@ -42,6 +42,8 @@ public struct DictationPipelineConfiguration: Sendable {
     public var pasteDelayMs: Int
     /// Read per press: whether the take's audio is kept for the history.
     public var keepsAudio: Bool
+    /// Off for a take whose text stays in the app: no app or page is read for it, so `bind` gets nil and the take's report names no app.
+    public var readsTarget: Bool
     public var bind: (@Sendable (DictationTarget?) -> DictationTakeBinding)?
 
     public init(
@@ -54,6 +56,7 @@ public struct DictationPipelineConfiguration: Sendable {
         postProcessor: any TextPostProcessor,
         pasteDelayMs: Int = 0,
         keepsAudio: Bool = false,
+        readsTarget: Bool = true,
         bind: (@Sendable (DictationTarget?) -> DictationTakeBinding)? = nil
     ) {
         self.modelName = modelName
@@ -65,6 +68,7 @@ public struct DictationPipelineConfiguration: Sendable {
         self.postProcessor = postProcessor
         self.pasteDelayMs = pasteDelayMs
         self.keepsAudio = keepsAudio
+        self.readsTarget = readsTarget
         self.bind = bind
     }
 }

@@ -681,7 +681,7 @@ public actor DictationCoordinator {
         guard let bind = configuration.bind else {
             return DictationTakeBinding(postProcessor: configuration.postProcessor, inserter: inserter)
         }
-        let target = readsTarget ? await targetProvider?(configuration) : nil
+        let target = readsTarget && configuration.readsTarget ? await targetProvider?(configuration) : nil
         var binding = bind(target)
         binding.target = target
         return binding

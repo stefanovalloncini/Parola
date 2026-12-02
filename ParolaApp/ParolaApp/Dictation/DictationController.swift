@@ -228,7 +228,7 @@ final class DictationController {
                     next.bind = { target in
                         var binding = bind(target)
                         binding.inserter = MenuClosingTextInserter(
-                            base: GatedTextInserter(base: SoundingTextInserter(base: override ?? binding.inserter, inserted: finished), gate: gate),
+                            base: GatedTextInserter(base: SoundingTextInserter(base: binding.inserter is InAppTextInserter ? binding.inserter : (override ?? binding.inserter), inserted: finished), gate: gate),
                             closeMenu: closeMenu, pasteboardName: clipboard
                         )
                         return binding

@@ -221,6 +221,46 @@ struct DictationBackToBackTests {
         #expect(finished.allSatisfy { $0.outcome == .inserted })
     }
 
+    @Test("a take whose configuration reads no target never asks for one, and its report names no app", .timeLimit(.minutes(1)))
+    func takeWithoutTarget() async {
+        let reports = ReportLog()
+        let targets = TargetCounter()
+        let bound = OSAllocatedUnfairLock<[DictationTarget?]>(initialState: [])
+        let presses = OSAllocatedUnfairLock(initialState: 0)
+        let recorder = ScriptedRecorder([.init(text: "one"), .init(text: "two")])
+        let inserter = ScriptedInserter()
+        let coord = DictationCoordinator(
+            hotkey: QuietHotkey(), recorder: recorder, inserter: inserter,
+            configurationProvider: {
+                let first = presses.withLock { count in
+                    count += 1
+                    return count == 1
+                }
+                var configuration = DictationPipelineConfiguration(
+                    postProcessor: PassThroughPostProcessor(),
+                    bind: { target in
+                        bound.withLock { $0.append(target) }
+                        return DictationTakeBinding(postProcessor: PassThroughPostProcessor(), inserter: inserter)
+                    }
+                )
+                configuration.readsTarget = !first
+                return configuration
+            },
+            targetProvider: { _ in await targets.target() },
+            onTakeFinished: { await reports.add($0) },
+            features: .all
+        )
+        for _ in 0..<2 {
+            await coord.handle(.press)
+            await coord.handle(.release)
+            await coord.drain()
+        }
+        await coord.finishedProcessing()
+        #expect(await inserter.inserted == ["one", "two"])
+        #expect(bound.withLock { $0 } == [nil, DictationTarget(processID: 1, bundleID: "app.test.1")])
+        #expect(await reports.reports.map { $0.target?.bundleID } == [nil, "app.test.1"])
+    }
+
     @Test("a take whose clean-up failed still inserts its text and reports why", .timeLimit(.minutes(1)))
     func uncleanedTakeReportsWhy() async throws {
         let reports = ReportLog()

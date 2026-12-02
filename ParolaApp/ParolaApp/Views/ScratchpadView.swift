@@ -33,12 +33,29 @@ struct ScratchpadView: View {
     }
 }
 
-/// Keep on Top, Save to History, Clear and Copy All, in the Scratchpad's title bar.
+/// Record and Copy, Keep on Top, Save to History, Clear and Copy All, in the Scratchpad's title bar.
 struct ScratchpadTitleControls: View {
     @Bindable var controller: ScratchpadController
 
+    /// Another take holds the microphone, or this one is past listening and can no longer be stopped.
+    private var recordUnavailable: Bool {
+        guard let model = controller.model else { return true }
+        return controller.isRecording ? model.dictationState != .listening : model.dictationController.hasTakeInFlight
+    }
+
     var body: some View {
         HStack(spacing: DS.Spacing.small) {
+            Button { controller.toggleRecording() } label: {
+                Image(systemName: controller.isRecording ? "stop.fill" : "mic")
+                    .font(.system(size: 12))
+                    .foregroundStyle(controller.isRecording ? DS.Color.recordingFill : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .disabled(recordUnavailable)
+            .help(controller.isRecording ? "Stop dictation" : "Record and Copy")
+            .accessibilityLabel(controller.isRecording ? "Stop dictation" : "Record and Copy")
+            .axLeaf("Scratchpad.Button.Record")
             Button { controller.toggleKeepOnTop() } label: {
                 Image(systemName: controller.keepsOnTop ? "pin.fill" : "pin")
                     .font(.system(size: 12))

@@ -28709,6 +28709,17 @@
         }
       }
     },
+    "Record and Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra e copia"
+          }
+        }
+      }
+    },
     "Save to History": {
       "extractionState": "manual",
       "localizations": {

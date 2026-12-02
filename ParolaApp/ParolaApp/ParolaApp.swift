@@ -82,6 +82,7 @@ struct ParolaApp: App {
         m.liveCaptions = lc
         let sp = ScratchpadController()
         sp.model = m
+        if m.mode == .test { sp.pasteboard = NSPasteboard(name: NSPasteboard.Name("app.parola.test.scratchpad")) }
         m.scratchpad = sp
         m.registerIntentPerformers()
         AppDelegate.launchModel = m

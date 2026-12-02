@@ -1966,6 +1966,8 @@ final class AppModel {
     @ObservationIgnored var cachedDictationWorkflows: (json: String, map: [String: [DictationWorkflow]])?
     @ObservationIgnored var cachedDictationTriggerPrompts: [Prompt] = []
     @ObservationIgnored var cachedDictationUserPrompts: [Prompt] = []
+    /// The next press is a Scratchpad take: its text goes into the Scratchpad, not the app in front.
+    @ObservationIgnored var scratchpadTakeArmed = false
 
     static let dictationOverrideApps: [(bundleID: String, name: String)] = [
         ("com.apple.mail", "Mail"),
@@ -1987,7 +1989,13 @@ final class AppModel {
     @ObservationIgnored var privacyAsk: (@MainActor (PrivacyService) async -> Void)?
 
     var dictationState: DictationCoordinator.State = .idle {
-        didSet { if case .listening = dictationState { dictationAudio.stop() } }
+        didSet {
+            switch dictationState {
+            case .listening: dictationAudio.stop()
+            case .idle, .failed: if oldValue != dictationState { scratchpadTakeEnded() }
+            case .transcribing: break
+            }
+        }
     }
     /// The meter the take in progress writes; set once per take, never per buffer.
     private(set) var recordingLevelMeter: LevelMeter?

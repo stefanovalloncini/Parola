@@ -1,4 +1,5 @@
 import AppKit
+import ParolaDictation
 import SwiftUI
 
 @MainActor
@@ -8,8 +9,11 @@ final class ScratchpadController {
     private(set) var isFading = false
     private(set) var justCopied = false
     private(set) var justSaved = false
+    /// A Record and Copy take is under way, from the press until its text lands or it ends without any.
+    var isRecording = false
 
     @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored var pasteboard: NSPasteboard = .general
     @ObservationIgnored private let autosaveName: String?
     @ObservationIgnored private var panel: FloatingPanel?
     @ObservationIgnored private var clearTask: Task<Void, Never>?
@@ -45,6 +49,17 @@ final class ScratchpadController {
         panel?.level = keepsOnTop ? .floating : .normal
     }
 
+    func toggleRecording() {
+        model?.toggleScratchpadDictation()
+    }
+
+    /// A Record and Copy take's text: it goes on a line of its own at the end, and onto the clipboard.
+    func receiveTake(_ take: String) {
+        text = text.isEmpty || text.hasSuffix("\n") ? text + take : text + "\n" + take
+        copy(take)
+        isRecording = false
+    }
+
     func saveToHistory() {
         guard model?.saveScratchpadToHistory(text) != nil else { return }
         justSaved = true
@@ -73,8 +88,12 @@ final class ScratchpadController {
     }
 
     func copyToPasteboard() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        copy(text)
+    }
+
+    private func copy(_ copied: String) {
+        pasteboard.clearContents()
+        pasteboard.setString(copied, forType: .string)
         justCopied = true
         copiedTask?.cancel()
         copiedTask = Task { [weak self] in
@@ -119,5 +138,14 @@ final class ScratchpadController {
         func windowWillClose(_ notification: Notification) {
             onClose?()
         }
+    }
+}
+
+/// A take's text that stays in Parola: it touches no other app, so a test's capturing inserter never stands in for it.
+struct InAppTextInserter: TextInserter {
+    let land: @MainActor @Sendable (String) -> Void
+
+    func insert(_ text: String) async throws {
+        await land(text)
     }
 }
