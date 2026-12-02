@@ -323,6 +323,56 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.placingSignOffs(lines, from: timed + [line(14.6, 15.0, " Thank you.", 0)], options: options)[1].end == 17.2)
     }
 
+    @Test("a greedy line spread thin over a pause takes the span its words were placed over; any other line keeps its times")
+    func sparseLinesTakeTheirWords() {
+        let options = DecodingOptions(temperature: 0)
+        let word = { (text: String, start: Float, end: Float) in WordTiming(word: text, tokens: [1], start: start, end: end, probability: 0.9) }
+        let sparse = TranscriptionSegment(start: 0, end: 27.5, text: " Va bene, ci sentiamo domani allora.", temperature: 0)
+        let timed = [TranscriptionSegment(start: 10.2, end: 13.9, text: " Va bene, ci sentiamo domani allora.", temperature: 0, words: [
+            word(" Va", 10.2, 10.4), word(" bene,", 10.4, 10.9), word(" ci", 11.6, 11.8),
+            word(" sentiamo", 11.8, 12.5), word(" domani", 12.5, 13.1), word(" allora.", 13.1, 13.9),
+        ])]
+        let placed = WhisperChunks.placingSparseLines([sparse], from: timed, options: options)
+        #expect(placed.map(\.start) == [10.2])
+        #expect(placed.map(\.end) == [13.9])
+
+        var retried = sparse
+        retried.temperature = 0.4
+        let dense = TranscriptionSegment(start: 0, end: 9, text: " uno due tre quattro cinque sei sette otto nove dieci", temperature: 0)
+        var elsewhere = timed[0]
+        elsewhere.start = 28
+        elsewhere.end = 30
+        var reworded = timed[0]
+        reworded.text = " Va bene, ci vediamo domani."
+        let dots = TranscriptionSegment(start: 0, end: 20, text: " ...", temperature: 0)
+        let dotsTimed = TranscriptionSegment(start: 5, end: 6, text: " ...", temperature: 0)
+        let kept = WhisperChunks.placingSparseLines([retried, dense], from: timed, options: options)
+            + WhisperChunks.placingSparseLines([sparse], from: [elsewhere, reworded], options: options)
+            + WhisperChunks.placingSparseLines([dots], from: [dotsTimed], options: options)
+        #expect(kept.map(\.start) == [0, 0, 0, 0])
+        #expect(kept.map(\.end) == [27.5, 9, 27.5, 20], "punctuation alone is left for its talk to be decoded")
+    }
+
+    @Test("a greedy window that wrote a line spread thin over a pause is decoded again with word timings for it")
+    func sparseLineWindowsAreDecodedAgain() async throws {
+        let kit = try await Self.scriptedKit()
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(28), heardTo: Self.at(28))
+        let samples = SyntheticRoom.room(seconds: 10) + SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 18), SyntheticRoom.room(seconds: 18, seed: 5))
+        kit.script.withLock {
+            $0[ScriptedKit.key(piece.heardTo, words: false)] = [
+                TranscriptionSegment(start: 0, end: 27.5, text: " Va bene, ci sentiamo domani allora.", temperature: 0),
+            ]
+            $0[ScriptedKit.key(piece.heardTo, words: true)] = [
+                TranscriptionSegment(start: 10.2, end: 13.9, text: " Va bene, ci sentiamo domani allora.", temperature: 0),
+            ]
+        }
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let lines = await WhisperChunks.transcribe(samples, options: options, kit: kit, pieces: [piece]).flatMap(\.segments)
+
+        #expect(lines.map(\.start) == [10.2])
+        #expect(lines.map(\.end) == [13.9])
+    }
+
     private static func noVoiceAndTalk() -> (samples: [Float], room: WhisperChunks.Piece, talk: WhisperChunks.Piece) {
         let room = SyntheticRoom.room(seconds: 20)
         let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 21), SyntheticRoom.room(seconds: 21, seed: 3))
@@ -472,7 +522,7 @@ struct WhisperChunksTests {
         let quiet = silent.heardTo - silent.start
         kit.script.withLock {
             $0[ScriptedKit.key(spoken, words: false)] = [
-                TranscriptionSegment(start: 0, end: 15, text: " So best of luck to all of you.", temperature: 0),
+                TranscriptionSegment(start: 0, end: 15, text: " So best of luck to all of you, and thanks again for coming in today.", temperature: 0),
             ]
             $0[ScriptedKit.key(signed, words: false)] = [TranscriptionSegment(start: 0, end: 28.9, text: " Thank you.", temperature: 0)]
             $0[ScriptedKit.key(rest, words: false)] = [
@@ -486,7 +536,7 @@ struct WhisperChunksTests {
         let lines = outcomes.flatMap(\.segments)
 
         #expect(lines.map(\.text) == [
-            " So best of luck to all of you.", " Thank you.", " If you join the meeting, I share my screen.", " Thank you.", " Thank you.",
+            " So best of luck to all of you, and thanks again for coming in today.", " Thank you.", " If you join the meeting, I share my screen.", " Thank you.", " Thank you.",
         ])
         #expect(lines.map(\.start) == [0, 16.5, 20.1, 26.5, 45.4])
         #expect(lines.map(\.end) == [15, 16.5, 26.5, 26.5, 68.0], "a sign-off over silence after its first seconds keeps its stretch")

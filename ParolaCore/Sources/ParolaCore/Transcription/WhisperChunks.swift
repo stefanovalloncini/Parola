@@ -483,10 +483,43 @@ enum WhisperChunks {
         return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
     }
 
-    /// Each window a piece decoded without word timings wrote a sign-off in is decoded again with them, from where that
-    /// window started to the piece's cut, so its first window is the one the sign-off came from, for `placingSignOffs`.
-    /// One stretched over silence is left to `ClosingHallucinations`, which weighs it over the spoken length
-    /// `PaddedSegmentSpan` gives it: a lesson's 3.6 h wrote 56 sign-offs in 54 windows, 33 of them stretched over silence.
+    /// Seconds: a line Whisper timed by its own timestamps this long, with fewer words than seconds, runs over a pause.
+    static let sparseLineSeconds: Float = 8
+    /// Seconds a line the decode with word timings wrote may reach past the line it places.
+    static let placingReach: Float = 0.5
+
+    /// A line of punctuation alone isn't one: `BlankFallbackRescue` decodes its whole span again for the talk under it.
+    static func isSparse(_ segment: TranscriptionSegment) -> Bool {
+        let span = segment.end - segment.start
+        let words = SpokenText.normalized(segment.text).split(whereSeparator: \.isWhitespace).count
+        return span >= sparseLineSeconds && words > 0 && Float(words) < span
+    }
+
+    /// A greedy line spread thin over a pause takes the span its words were placed over in `timed`, its window decoded again
+    /// with word timings, where that decode wrote the same line within the line's own span. Whisper starts a line where
+    /// the one before it ended, so a few words after a long pause were shown, and played from a click, over the pause.
+    /// A line the decode wrote otherwise keeps its times, and no line grows.
+    static func placingSparseLines(_ segments: [TranscriptionSegment], from timed: [TranscriptionSegment], options: DecodingOptions)
+        -> [TranscriptionSegment] {
+        segments.map { segment in
+            guard segment.temperature <= options.temperature, !isSignOff(segment), isSparse(segment) else { return segment }
+            let key = SilentRepetitions.normalized(segment.text)
+            guard let placed = timed.first(where: {
+                SilentRepetitions.normalized($0.text) == key && $0.end > $0.start
+                    && $0.start >= segment.start - placingReach && $0.end <= segment.end + placingReach
+            }) else { return segment }
+            var moved = segment
+            moved.start = min(max(segment.start, placed.start), segment.end)
+            moved.end = max(moved.start, min(segment.end, placed.end))
+            return moved
+        }
+    }
+
+    /// Each window a piece decoded without word timings wrote a sign-off or a sparse line in is decoded again with them,
+    /// from where that window started to the piece's cut, so its first window is the one the line came from, for
+    /// `placingSignOffs` and `placingSparseLines`. A sign-off stretched over silence is left to `ClosingHallucinations`,
+    /// which weighs it over the spoken length `PaddedSegmentSpan` gives it: a lesson's 3.6 h wrote 56 sign-offs in 54
+    /// windows, 33 of them stretched over silence.
     static func placeSignOffs(
         of pieces: [Piece],
         results: [Result<[TranscriptionResult], any Error>],
@@ -497,11 +530,12 @@ enum WhisperChunks {
     ) async {
         let windows = pieces.indices.flatMap { index -> [(index: Int, seek: Int)] in
             guard pieces[index].heardTo == pieces[index].end, case .success(let decoded) = results[index] else { return [] }
-            let signing = decoded.flatMap(\.segments).filter {
-                isSignOff($0) && $0.temperature <= options.temperature && $0.end > $0.start
-                    && (!isStretched($0) || isVoiced($0, of: pieces[index], in: samples))
+            let placing = decoded.flatMap(\.segments).filter {
+                $0.temperature <= options.temperature && $0.end > $0.start && (isSignOff($0)
+                    ? !isStretched($0) || isVoiced($0, of: pieces[index], in: samples)
+                    : isSparse($0))
             }
-            return Set(signing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
+            return Set(placing.map(\.seek)).filter { $0 >= 0 && $0 < pieces[index].end - pieces[index].start }.sorted()
                 .map { (index, $0) }
         }
         guard !windows.isEmpty, !Task.isCancelled else { return }
@@ -526,10 +560,12 @@ enum WhisperChunks {
         for (index, timedLines) in lines {
             guard case .success(let decoded) = results[index] else { continue }
             for outcome in decoded {
-                outcome.segments = placingSignOffs(outcome.segments, from: timedLines, options: options)
+                outcome.segments = placingSparseLines(
+                    placingSignOffs(outcome.segments, from: timedLines, options: options), from: timedLines, options: options
+                )
             }
         }
-        ParolaLog.info(.engineWhisperKit, "decoded windows with sign-offs again for their words", [.count: .int(windows.count)])
+        ParolaLog.info(.engineWhisperKit, "decoded windows again for their words", [.count: .int(windows.count)])
     }
 
     /// The first words a chunk's decode wrote, as many as `seam` reads.
