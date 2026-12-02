@@ -447,7 +447,8 @@ public actor LibraryStore {
                         id: entry.id, title: entry.title, text: "",
                         auxiliaryText: Self.searchAuxiliaryText(
                             notes: entry.segmentNotes, transcript: nil,
-                            aiTitle: entry.aiTitle, shortSummary: entry.shortSummary
+                            aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
+                            fileName: Self.searchedFileName(of: entry)
                         ),
                         fingerprint: fingerprint
                     )
@@ -461,7 +462,8 @@ public actor LibraryStore {
                     text: doc.transcript.text,
                     auxiliaryText: Self.searchAuxiliaryText(
                         notes: entry.segmentNotes, transcript: doc.transcript,
-                        aiTitle: entry.aiTitle, shortSummary: entry.shortSummary
+                        aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
+                        fileName: Self.searchedFileName(of: entry)
                     ),
                     boundaries: Self.segmentBoundaries(for: doc.transcript),
                     fingerprint: fingerprint
@@ -965,7 +967,8 @@ public actor LibraryStore {
                 text: text,
                 auxiliaryText: Self.searchAuxiliaryText(
                     notes: entry.segmentNotes, transcript: transcript,
-                    aiTitle: entry.aiTitle, shortSummary: entry.shortSummary
+                    aiTitle: entry.aiTitle, shortSummary: entry.shortSummary,
+                    fileName: Self.searchedFileName(of: entry)
                 ),
                 boundaries: Self.segmentBoundaries(for: transcript),
                 fingerprint: Self.bundleFingerprint(entry.bundleURL),
@@ -1040,7 +1043,8 @@ public actor LibraryStore {
         notes: [String: String],
         transcript: Transcript?,
         aiTitle: String?,
-        shortSummary: String?
+        shortSummary: String?,
+        fileName: String? = nil
     ) -> String {
         var parts: [String] = []
         if let aiTitle, !aiTitle.isEmpty { parts.append(aiTitle) }
@@ -1048,7 +1052,13 @@ public actor LibraryStore {
         if let summary = transcript?.summary?.text, !summary.isEmpty { parts.append(summary) }
         parts.append(contentsOf: notes.sorted { $0.key < $1.key }.map(\.value))
         parts.append(contentsOf: transcript?.uniqueSpeakers ?? [])
+        if let fileName, !fileName.isEmpty { parts.append(fileName) }
         return parts.joined(separator: "\n")
+    }
+
+    /// Only an imported file's name is the user's own; a take or a link keeps the name of a working file.
+    static func searchedFileName(of entry: LibraryEntry) -> String? {
+        entry.manifest.source == .file ? entry.manifest.originalAudioName : nil
     }
 
     private func deindexEntry(id: String) async {

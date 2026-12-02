@@ -1058,6 +1058,52 @@ struct LibraryStoreTests {
         )
     }
 
+    private func makeNamedAudio(_ name: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-named-audio-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name)
+        try Data("RIFFfakeaudio".utf8).write(to: url)
+        return url
+    }
+
+    @Test("an imported file's own name finds its entry under another title; a take's working file name does not")
+    func originalFileNameIsSearchable() async throws {
+        let (store, _) = try makeTempLibrary()
+        let file = try makeNamedAudio("Okapi interview.m4a")
+        let take = try makeNamedAudio("scratch-zzyzxtake.wav")
+        defer {
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: take.deletingLastPathComponent())
+        }
+
+        let imported = try await store.add(transcript: makeTranscript(), audioSource: file, title: "Budget call", source: .file)
+        _ = try await store.add(transcript: makeTranscript(), audioSource: take, title: "Standup", source: .microphone)
+
+        #expect(await store.search("okapi").map(\.entryID) == [imported.id])
+        #expect(await store.search("zzyzxtake").isEmpty)
+        try await store.renameEntry(imported.id, to: "Quarterly review")
+        #expect(await store.search("okapi").map(\.entryID) == [imported.id])
+    }
+
+    @Test("a library indexed from its folder finds an imported file by its own name")
+    func originalFileNameIsSearchableAfterARebuild() async throws {
+        let dir = try makeTempLibraryDirectory()
+        let file = try makeNamedAudio("Okapi interview.m4a")
+        defer {
+            try? FileManager.default.removeItem(at: dir)
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        }
+        _ = try ParolaDocument.write(
+            transcript: makeTranscript(), audioURL: file, to: dir.appendingPathComponent("seeded"),
+            titleOverride: "Budget call", entrySource: .file
+        )
+
+        let relaunched = LibraryStore(libraryURL: dir, extraIndexer: nil)
+
+        #expect(await relaunched.search("okapi").map(\.entryID) == ["seeded"])
+    }
+
     @Test("a bundle written straight into the library folder turns up in search")
     func indexesBundlesAddedBehindTheApp() async throws {
         let (store, dir) = try makeTempLibrary()

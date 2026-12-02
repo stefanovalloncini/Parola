@@ -416,7 +416,8 @@ public actor LibrarySearchIndex {
     }
 
     // v12: one file per entry under `entries/` and its body under `bodies/`, listed by `manifest.json`; older snapshots are discarded and rebuilt.
-    private static let snapshotVersion = 12
+    // v13: an imported file's own name joins the auxiliary text.
+    private static let snapshotVersion = 13
     private static let noOffset = -1
     /// The length a library row quotes; excerpts are cut once, at index time, to this.
     public static let excerptLength = 240

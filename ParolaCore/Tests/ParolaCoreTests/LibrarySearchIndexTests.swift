@@ -99,7 +99,7 @@ final class LibrarySearchIndexTests {
     private func manifestEntries(in directory: URL) throws -> [String: String] {
         let data = try Data(contentsOf: manifestURL(in: directory))
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object["version"] as? Int == 12)
+        #expect(object["version"] as? Int == 13)
         return try #require(object["entries"] as? [String: String])
     }
 
@@ -821,6 +821,21 @@ final class LibrarySearchIndexTests {
         let reloaded = LibrarySearchIndex(indexDirectory: url)
         #expect(await reloaded.search("sprint").first?.snippet == "sprint planning")
         #expect(try manifestEntries(in: url) == ["e1": "f1"])
+    }
+
+    @Test("a v12 snapshot, written before an imported file's name was searched, is discarded and rebuilt")
+    func v12SnapshotIsReplaced() async throws {
+        let url = makeTempDirectory()
+        let index = LibrarySearchIndex(indexDirectory: url)
+        await index.index(id: "e1", title: "Notes", text: "sprint planning", fingerprint: "f1", createdAt: Date())
+        await index.flush()
+        var manifest = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL(in: url))) as? [String: Any])
+        manifest["version"] = 12
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL(in: url))
+
+        let reopened = LibrarySearchIndex(indexDirectory: url)
+
+        #expect(await reopened.needsRebuild(matching: ["e1": "f1"]))
     }
 
     @Test("a fingerprint refresh rewrites the entry file and leaves the body alone")
