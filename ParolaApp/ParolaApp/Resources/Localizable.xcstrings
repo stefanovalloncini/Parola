@@ -25068,6 +25068,61 @@
         }
       }
     },
+    "Try the prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova il prompt"
+          }
+        }
+      }
+    },
+    "Type or paste some text to try the prompt on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi o incolla un testo su cui provare il prompt."
+          }
+        }
+      }
+    },
+    "Sample text": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo di prova"
+          }
+        }
+      }
+    },
+    "The result shows here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui compare il risultato."
+          }
+        }
+      }
+    },
+    "Runs on the model dictation clean-up uses. Nothing is saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il modello della pulizia della dettatura. Non viene salvato nulla."
+          }
+        }
+      }
+    },
     "Works with the catch hooks in Zapier, Make and n8n, or any server that takes a JSON POST.": {
       "extractionState": "manual",
       "localizations": {

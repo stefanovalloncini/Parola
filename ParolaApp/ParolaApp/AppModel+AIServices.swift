@@ -407,6 +407,17 @@ extension AppModel {
         }
     }
 
+    /// Runs `prompt` on `sample` as dictation clean-up would, on its model, with no app and no context read. Nothing is kept.
+    func testDictationPrompt(_ prompt: Prompt, on sample: String) async -> PromptTestResult {
+        let processor = PromptDictationProcessor(
+            defaultPrompt: prompt, language: selectedLanguage, spokenPunctuation: dictationSpokenPunctuation,
+            cleanupRunner: dictationCleanupRunner()
+        ).targeting(nil)
+        let processed = await processor.processReporting(sample)
+        if let failure = processed.cleanupFailure { return PromptTestResult(text: failure.note(), failed: true) }
+        return PromptTestResult(text: processed.text, failed: false)
+    }
+
     /// What a failed cleanup tells the user, from what was picked and what actually ran: building the model, or running it.
     func dictationCleanupFailure(building: Bool) -> DictationCleanupFailure {
         let choice = resolvedLanguageModelChoice(for: .dictationCleanup)
@@ -429,6 +440,12 @@ extension AppModel {
             return try await self.makeLanguageModel(for: task, instructions: instructions)
         }
     }
+}
+
+/// What a prompt's Test run gave: the reply, or the clean-up's note when there was none.
+struct PromptTestResult: Equatable, Sendable {
+    let text: String
+    let failed: Bool
 }
 
 /// What a Test run came back with: the reply, or why there wasn't one.

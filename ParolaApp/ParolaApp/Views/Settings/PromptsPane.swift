@@ -67,7 +67,8 @@ struct PromptsPane: View {
                     }
                 },
                 onDuplicate: { editing = $0.duplicate() },
-                onCancel: { editing = nil }
+                onCancel: { editing = nil },
+                onTest: { await model.testDictationPrompt($0, on: $1) }
             )
         }
         .confirmationDialog(
@@ -277,19 +278,105 @@ struct PromptEditor: View {
     let onCommit: (PromptEditDraft) -> Void
     let onDuplicate: (PromptEditDraft) -> Void
     let onCancel: () -> Void
+    /// Runs the draft on a sample with the clean-up model; without it the editor has no Test.
+    var onTest: (@MainActor (Prompt, String) async -> PromptTestResult)?
+
+    @State private var sample = ""
+    @State private var testResult: PromptTestResult?
+    @State private var testing = false
 
     var body: some View {
         SheetFrame(title: title, onClose: onCancel) {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                fields
+                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                    fields
+                }
+                .disabled(draft.isReadOnly)
+                if let onTest { tester(onTest) }
             }
-            .disabled(draft.isReadOnly)
             .padding(DS.Spacing.regular)
         } footer: {
             footer
         }
         .sheetDescription(Text(description))
         .footerHasCancel()
+        .sheetSize(width: onTest == nil ? 480 : 560, maxHeight: 820)
+    }
+
+    private func tester(_ run: @escaping @MainActor (Prompt, String) async -> PromptTestResult) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Try the prompt").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
+            HStack(alignment: .top, spacing: DS.Spacing.small) {
+                TextEditor(text: $sample)
+                    .font(DS.Font.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(DS.Spacing.tight)
+                    .overlay(alignment: .topLeading) {
+                        if sample.isEmpty {
+                            Text("Type or paste some text to try the prompt on.")
+                                .font(DS.Font.body)
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, DS.Spacing.tight + 5)
+                                .padding(.vertical, DS.Spacing.tight)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                            .strokeBorder(Color.secondary.opacity(0.3))
+                    )
+                    .accessibilityLabel("Sample text")
+                    .axLeaf("PromptEditor.TextEditor.Sample")
+                testOutput
+                    .padding(DS.Spacing.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous).fill(DS.Palette.subtleFill))
+            }
+            .frame(height: 96)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Runs on the model dictation clean-up uses. Nothing is saved.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                Spacer(minLength: DS.Spacing.small)
+                Button("Test") { runTest(run) }
+                    .disabled(testing || sample.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || draft.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .axLeaf("PromptEditor.Button.Test")
+            }
+        }
+    }
+
+    @ViewBuilder private var testOutput: some View {
+        if testing {
+            DSSpinner(size: .small)
+        } else if let testResult {
+            ScrollView {
+                Text(verbatim: testResult.text)
+                    .font(DS.Font.body)
+                    .foregroundStyle(testResult.failed ? AnyShapeStyle(DS.Color.warningText) : AnyShapeStyle(.primary))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityLabel("Result")
+            .axLeaf("PromptEditor.Text.Result")
+        } else {
+            Text("The result shows here.")
+                .font(DS.Font.body)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func runTest(_ run: @escaping @MainActor (Prompt, String) async -> PromptTestResult) {
+        let prompt = Prompt(
+            id: draft.id, name: draft.name, instructions: draft.instructions, isBuiltIn: false,
+            useSystemInstructions: !draft.assistantMode
+        )
+        let text = sample
+        testing = true
+        Task { @MainActor in
+            testResult = await run(prompt, text)
+            testing = false
+        }
     }
 
     private var title: LocalizedStringKey {
