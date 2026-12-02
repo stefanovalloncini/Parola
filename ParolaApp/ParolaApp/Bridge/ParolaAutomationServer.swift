@@ -455,7 +455,8 @@ final class ParolaAutomationServer {
                 "options": watchedFolderOptionsValue(folder.options),
                 "summary": folder.options.summary(
                     presets: model.exportPresets, batchIsEnabled: model.features.isEnabled(.batch),
-                    folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID))
+                    folderName: model.folderPathName(model.libraryFolders.resolved(folder.options.libraryFolderID)),
+                    destinationNames: model.destinationNames
                 ).map { .string($0) } ?? .null,
             ])
         })

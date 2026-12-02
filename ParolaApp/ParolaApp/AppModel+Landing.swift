@@ -485,8 +485,9 @@ extension AppModel {
             applyAutostartSummary(to: entry.id, transcript: landing.transcript)
         }
         // Delivery sends the AI title, so only a send waits for the card.
-        guard policy.autoSend, hasAutoSendDestination else { return }
+        let targets = landing.watchedOptions?.sendTargets
+        guard policy.autoSend, canAutoSend(to: targets) else { return }
         await card?.value
-        await autoSendEntry(entry.id)
+        await autoSendEntry(entry.id, to: targets)
     }
 }

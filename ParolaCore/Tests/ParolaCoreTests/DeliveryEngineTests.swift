@@ -269,6 +269,24 @@ final class DeliveryEngineTests {
         #expect(names == ["Auto"])
     }
 
+    @Test("auto-send to chosen destinations runs those alone, whether or not they send on their own, and never a switched-off one")
+    func autoSendToChosenDestinations() async throws {
+        let recorder = MockDeliveryRecorder()
+        let auto = await mock(name: "Auto", autoSend: true, recorder: recorder)
+        let manual = await mock(name: "Manual", autoSend: false, recorder: recorder)
+        let off = await mock(name: "Off", isEnabled: false, recorder: recorder)
+        let engine = makeEngine(
+            destinations: [.mock(auto), .mock(manual), .mock(off)], store: try makeStore(), clock: TestClock()
+        )
+
+        let chosen = await engine.sendAutomatically(entryID: "entry-1", to: [manual.id, off.id])
+        #expect(chosen.map(\.destinationName) == ["Manual"])
+
+        let none = await engine.sendAutomatically(entryID: "entry-2", to: [])
+        #expect(none.isEmpty)
+        #expect(await recorder.receipts().map(\.destinationName) == ["Manual"])
+    }
+
     @Test("auto-send skips a destination that does not take this category")
     func categoryFilter() async throws {
         let recorder = MockDeliveryRecorder()

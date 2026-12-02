@@ -324,16 +324,19 @@ public actor DeliveryEngine {
         }
     }
 
-    /// Every enabled auto-send destination that takes this entry's category. The destinations run at the
-    /// same time, so a slow one never holds up the others; `progress` hears each outcome as it lands, and
-    /// the result is in the destinations' order.
+    /// Every enabled auto-send destination that takes this entry's category, or with `destinationIDs` the
+    /// enabled ones it names instead. The destinations run at the same time, so a slow one never holds up
+    /// the others; `progress` hears each outcome as it lands, and the result is in the destinations' order.
     public func sendAutomatically(
         entryID: LibraryEntry.ID,
+        to destinationIDs: Set<UUID>? = nil,
         progress: @escaping @Sendable (DeliveryAttempt) async -> Void = { _ in }
     ) async -> [DeliveryAttempt] {
         let candidates = await destinationsProvider()
             .compactMap(\.destination)
-            .filter { $0.isEnabled && $0.autoSend }
+            .filter { destination in
+                destination.isEnabled && (destinationIDs.map { $0.contains(destination.id) } ?? destination.autoSend)
+            }
         guard !candidates.isEmpty else { return [] }
         let payload: DeliveryPayload
         do {

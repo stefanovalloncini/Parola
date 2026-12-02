@@ -47,6 +47,16 @@ extension AppModel {
         destinationsEnabled && destinations.contains { $0.isEnabled && $0.autoSend }
     }
 
+    /// Whether a send to `targets` would reach anything: nil asks the destinations that send on their own.
+    func canAutoSend(to targets: Set<UUID>?) -> Bool {
+        guard let targets else { return hasAutoSendDestination }
+        return destinationsEnabled && destinations.contains { $0.isEnabled && targets.contains($0.id) }
+    }
+
+    var destinationNames: [UUID: String] {
+        Dictionary(destinations.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// The destinations the Send to menus offer.
     var sendableDestinations: [AnyDestination] {
         guard destinationsEnabled else { return [] }
@@ -186,10 +196,10 @@ extension AppModel {
 
     /// Fans a finished transcription out to the auto-send destinations. The completion hook is the
     /// only caller; a batch run never reaches it.
-    func autoSendEntry(_ entryID: LibraryEntry.ID) async {
+    func autoSendEntry(_ entryID: LibraryEntry.ID, to targets: Set<UUID>? = nil) async {
         guard destinationsEnabled else { return }
         let collector = AttemptCollector()
-        let attempts = await deliveryEngine.sendAutomatically(entryID: entryID) { [weak self] attempt in
+        let attempts = await deliveryEngine.sendAutomatically(entryID: entryID, to: targets) { [weak self] attempt in
             let landed = await collector.add(attempt)
             await self?.showAutoSendNotice(landed, entryID: entryID)
         }

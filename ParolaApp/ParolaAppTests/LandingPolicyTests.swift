@@ -215,6 +215,34 @@ struct LandingPolicyTests {
         }
     }
 
+    @Test("a watched folder's transcript goes where the folder says: its own destinations, nowhere, or as in Send To")
+    func watchedFolderPicksItsDestinations() async throws {
+        let rig = try makeRig("folder-destinations")
+        defer { try? FileManager.default.removeItem(at: rig.folder) }
+        let other = MockDestination(name: "Other vault", autoSend: false, recorder: rig.recorder)
+        rig.model.setDestinations(rig.model.destinations + [.mock(other)])
+
+        func land(_ options: WatchedFolderOptions) async throws -> [String] {
+            var landing = RunLanding(kind: .arrival, transcript: Self.transcript(), audioSource: rig.source)
+            landing.watchedOptions = options
+            _ = try await rig.model.land(landing).value
+            await rig.model.awaitLandingSteps()
+            return await rig.recorder.receipts().map(\.destinationName)
+        }
+
+        var own = WatchedFolderOptions()
+        own.sends = true
+        own.destinationIDs = [other.id]
+        #expect(try await land(own) == ["Other vault"])
+
+        var none = WatchedFolderOptions()
+        none.sends = false
+        none.destinationIDs = [other.id]
+        #expect(try await land(none) == ["Other vault"])
+
+        #expect(try await land(WatchedFolderOptions()) == ["Other vault", "Mock vault"])
+    }
+
     @Test("an entry the user navigated away from saves without taking the selection or the summary")
     func navigationKeepsTheSelection() async throws {
         let rig = try makeRig("navigated")

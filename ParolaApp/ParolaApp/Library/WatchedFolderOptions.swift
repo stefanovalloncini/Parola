@@ -13,6 +13,9 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     var translates: Bool?
     /// The language this folder's transcripts are translated into; nil uses the one in Settings.
     var translationTarget: String?
+    /// True sends this folder's transcripts to `destinationIDs`, false sends them nowhere; nil follows Send To.
+    var sends: Bool?
+    var destinationIDs: [UUID] = []
 
     static let `default` = WatchedFolderOptions()
 
@@ -28,6 +31,13 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
         libraryFolderID = try container.decodeIfPresent(UUID.self, forKey: .libraryFolderID)
         translates = try container.decodeIfPresent(Bool.self, forKey: .translates)
         translationTarget = try container.decodeIfPresent(String.self, forKey: .translationTarget)
+        sends = try container.decodeIfPresent(Bool.self, forKey: .sends)
+        destinationIDs = try container.decodeIfPresent([UUID].self, forKey: .destinationIDs) ?? []
+    }
+
+    /// The destinations a transcript from this folder is sent to; nil leaves it to each destination's own Send Automatically.
+    var sendTargets: Set<UUID>? {
+        sends.map { $0 ? Set(destinationIDs) : [] }
     }
 
     var isDefault: Bool { self == .default }
@@ -56,7 +66,10 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
     }
 
     /// One line under the folder's name for anything that isn't a default; nil when everything is.
-    func summary(presets library: [ExportPreset], batchIsEnabled: Bool = true, folderName: String? = nil, bundle: Bundle = .main) -> String? {
+    func summary(
+        presets library: [ExportPreset], batchIsEnabled: Bool = true, folderName: String? = nil,
+        destinationNames: [UUID: String] = [:], bundle: Bundle = .main
+    ) -> String? {
         var parts: [String] = []
         if !autoTranscribes, batchIsEnabled { parts.append(String(localized: "Waits in Batch", bundle: bundle)) }
         if !includesSubfolders { parts.append(String(localized: "Only this folder", bundle: bundle)) }
@@ -79,6 +92,12 @@ struct WatchedFolderOptions: Codable, Hashable, Sendable {
             parts.append(String(localized: "Not translated", bundle: bundle))
         case nil:
             break
+        }
+        if let sends {
+            let names = sends ? destinationIDs.compactMap { destinationNames[$0] } : []
+            parts.append(names.isEmpty
+                ? String(localized: "Not sent", bundle: bundle)
+                : String(localized: "Sends to \(names.joined(separator: ", "))", bundle: bundle))
         }
         if !keepsTranscriptInLibrary {
             parts.append(String(localized: "Not saved to Library", bundle: bundle))

@@ -99,6 +99,23 @@ struct WatchedFolderOptionsTests {
         )
     }
 
+    @Test("a folder that sends on its own names where, one that doesn't says so, and both survive a save")
+    func summaryNamesTheDestinations() throws {
+        let vault = UUID()
+        let hook = UUID()
+        var options = WatchedFolderOptions()
+        #expect(options.sendTargets == nil)
+        options.sends = true
+        options.destinationIDs = [vault, hook]
+        #expect(options.sendTargets == [vault, hook])
+        #expect(options.summary(presets: ExportPreset.builtIns, destinationNames: [vault: "Vault", hook: "Hook"]) == "Sends to Vault, Hook")
+        options.sends = false
+        #expect(options.sendTargets == [])
+        #expect(options.summary(presets: ExportPreset.builtIns) == "Not sent")
+        let decoded = try JSONDecoder().decode(WatchedFolderOptions.self, from: JSONEncoder().encode(options))
+        #expect(decoded == options)
+    }
+
     @Test("two presets of one format list the format once")
     func summaryDeduplicatesFormats() {
         var options = WatchedFolderOptions()

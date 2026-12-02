@@ -15,6 +15,9 @@ struct WatchedFolderOptionsSheet: View {
                 transcriptionSection
                 translationSection
                 exportSection
+                if model.destinationsEnabled {
+                    sendSection
+                }
             }
             .formStyle(.grouped)
         } footer: {
@@ -168,6 +171,67 @@ struct WatchedFolderOptionsSheet: View {
                 .axLeaf("WatchedFolders.Options.Picker.ExportTo")
             }
         }
+    }
+
+    private var sendSection: some View {
+        let destinations = model.sendableDestinations
+        return SettingsSection("Send To") {
+            SettingRow("Send", descriptionVerbatim: sendDescription(hasDestinations: !destinations.isEmpty)) {
+                Picker("", selection: Binding(
+                    get: { store.options(for: folder.id).sends },
+                    set: { value in
+                        var changed = store.options(for: folder.id)
+                        changed.sends = value
+                        // A folder that starts sending on its own starts from the destinations that already send.
+                        if value == true, changed.destinationIDs.isEmpty {
+                            changed.destinationIDs = destinations.filter(\.autoSend).map(\.id)
+                        }
+                        store.setOptions(changed, for: folder.id)
+                    }
+                )) {
+                    Text("As in Settings").tag(Bool?.none)
+                    Text("Send").tag(Bool?.some(true))
+                    Text("Don't Send").tag(Bool?.some(false))
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 200, alignment: .trailing)
+                .disabled(!options.keepsTranscriptInLibrary || (destinations.isEmpty && options.sends == nil))
+                .axLeaf("WatchedFolders.Options.Picker.Send")
+            }
+            if options.sends == true {
+                ForEach(destinations, id: \.id) { destination in
+                    SettingRow(titleVerbatim: destination.name) {
+                        Toggle("", isOn: destinationBinding(destination.id))
+                            .labelsHidden()
+                            .accessibilityLabel(Text(verbatim: destination.name))
+                            .axLeaf("WatchedFolders.Options.Toggle.Destination.\(destination.id.uuidString)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func sendDescription(hasDestinations: Bool) -> String {
+        if !options.keepsTranscriptInLibrary { return String(localized: "Only transcripts saved to the library are sent.") }
+        if !hasDestinations { return String(localized: "Add a destination in Send To settings first.") }
+        switch options.sends {
+        case true?: return String(localized: "Sends each new transcript to the destinations switched on below.")
+        case false?: return String(localized: "New transcripts from this folder are not sent.")
+        case nil: return String(localized: "Sends each new transcript to the destinations with Send automatically on.")
+        }
+    }
+
+    private func destinationBinding(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { store.options(for: folder.id).destinationIDs.contains(id) },
+            set: { isOn in
+                var changed = store.options(for: folder.id)
+                changed.destinationIDs.removeAll { $0 == id }
+                if isOn { changed.destinationIDs.append(id) }
+                store.setOptions(changed, for: folder.id)
+            }
+        )
     }
 
     private func binding<Value>(_ keyPath: WritableKeyPath<WatchedFolderOptions, Value>) -> Binding<Value> {

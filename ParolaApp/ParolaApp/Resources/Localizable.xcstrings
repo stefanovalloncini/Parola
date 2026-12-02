@@ -34920,6 +34920,94 @@
           }
         }
       }
+    },
+    "Don't Send" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviare"
+          }
+        }
+      }
+    },
+    "Only transcripts saved to the library are sent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vengono inviate solo le trascrizioni salvate nella libreria."
+          }
+        }
+      }
+    },
+    "Add a destination in Send To settings first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi prima una destinazione nelle impostazioni di Invia a."
+          }
+        }
+      }
+    },
+    "Not sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato"
+          }
+        }
+      }
+    },
+    "Sends to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia a %@"
+          }
+        }
+      }
+    },
+    "Sends each new transcript to the destinations switched on below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia ogni nuova trascrizione alle destinazioni attivate qui sotto."
+          }
+        }
+      }
+    },
+    "New transcripts from this folder are not sent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nuove trascrizioni di questa cartella non vengono inviate."
+          }
+        }
+      }
+    },
+    "Sends each new transcript to the destinations with Send automatically on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia ogni nuova trascrizione alle destinazioni con Invia automaticamente attivo."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
