@@ -19,7 +19,7 @@ public enum ExportStyle: String, Sendable, Codable, Hashable, CaseIterable, Iden
     public var formats: [ExportFormat] {
         switch self {
         case .transcript: return [.txt, .md, .html, .docx, .pdf, .fcpxml, .dote]
-        case .subtitles: return [.srt, .vtt, .lrc]
+        case .subtitles: return [.srt, .vtt, .lrc, .avid]
         case .segments: return [.json, .jsonl, .csv, .tsv]
         }
     }
@@ -174,6 +174,7 @@ public enum ExportOptionField: String, Sendable, Hashable, CaseIterable, Identif
     case captionLength
     case htmlTheme
     case grouping
+    case frameRate
     case mediaTimecode
     case startOffset
 
@@ -196,6 +197,8 @@ public extension ExportFormat {
             return [.speakers, .grouping]
         case .srt, .vtt:
             return [.speakers, .captionLength, .grouping, .mediaTimecode, .startOffset]
+        case .avid:
+            return [.speakers, .captionLength, .grouping, .frameRate, .mediaTimecode, .startOffset]
         case .json, .jsonl, .csv, .tsv, .lrc, .dote:
             return [.grouping, .mediaTimecode, .startOffset]
         case .fcpxml:
@@ -215,6 +218,10 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     public var grouping: ExportGrouping
     public var content: ExportContent
     public var favoritesOnly: Bool
+    /// The frames per second a timecode with frames counts at.
+    public var frameRate: Double
+    /// The frame rates a timecode can count at, as video is shot and edited.
+    public static let frameRates: [Double] = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60]
     /// Seconds added to every time the export writes.
     public var startOffset: Double
     /// Times count from the timecode the source video starts at, when the transcript has one.
@@ -224,7 +231,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
 
     private enum CodingKeys: String, CodingKey {
         case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content, favoritesOnly
-        case startOffset, startsAtMediaTimecode
+        case frameRate, startOffset, startsAtMediaTimecode
     }
 
     public init(
@@ -237,6 +244,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         grouping: ExportGrouping = .none,
         content: ExportContent = .original,
         favoritesOnly: Bool = false,
+        frameRate: Double = 30,
         startOffset: Double = 0,
         startsAtMediaTimecode: Bool = false
     ) {
@@ -249,6 +257,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         self.grouping = grouping
         self.content = content
         self.favoritesOnly = favoritesOnly
+        self.frameRate = frameRate
         self.startOffset = startOffset
         self.startsAtMediaTimecode = startsAtMediaTimecode
     }
@@ -264,6 +273,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         grouping = try c.decodeIfPresent(ExportGrouping.self, forKey: .grouping) ?? .none
         content = try c.decodeIfPresent(ExportContent.self, forKey: .content) ?? .original
         favoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .favoritesOnly) ?? false
+        frameRate = try c.decodeIfPresent(Double.self, forKey: .frameRate) ?? 30
         startOffset = try c.decodeIfPresent(Double.self, forKey: .startOffset) ?? 0
         startsAtMediaTimecode = try c.decodeIfPresent(Bool.self, forKey: .startsAtMediaTimecode) ?? false
     }
@@ -284,6 +294,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
             case .captionLength: out.captionLength = captionLength
             case .htmlTheme: out.htmlTheme = htmlTheme
             case .grouping: out.grouping = grouping
+            case .frameRate: out.frameRate = frameRate
             case .mediaTimecode: out.startsAtMediaTimecode = startsAtMediaTimecode
             case .startOffset: out.startOffset = startOffset
             }
@@ -329,7 +340,7 @@ public struct ExportSpec: Sendable, Codable, Hashable {
         var options = ExportOptions()
         // HTML has always carried timestamps, and a subtitle cue has always left the speaker out.
         options.timestamps = format == .html
-        options.speakers = !(format == .srt || format == .vtt)
+        options.speakers = !(format == .srt || format == .vtt || format == .avid)
         return ExportSpec(style: ExportStyle.style(for: format), format: format, options: options)
     }
 
@@ -528,6 +539,7 @@ public extension ExportPreset {
         case .fcpxml: return uuid(12)
         case .lrc:    return uuid(13)
         case .dote:   return uuid(14)
+        case .avid:   return uuid(15)
         }
     }
 

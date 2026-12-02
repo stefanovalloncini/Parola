@@ -112,7 +112,7 @@ enum SettingsPaneScope: String, CaseIterable, Identifiable {
         case .transcriptionDefaults: return ["default", "model", "language", "engine", "whisper", "vocabulary", "jargon", "names", "speakers", "detect speakers", "diarize", "word timestamps", "hesitations", "um", "uh", "filler", "apple speech", "playback"]
         case .ignoredSegments: return ["filler", "uh", "um", "ignore", "skip", "music", "subscribe", "suggested", "hallucination", "thanks for watching", "applause", "musica", "iscriviti", "suggerite", "frasi", "allucinazioni", "riempitivi"]
         case .findReplace: return ["regex", "replace", "term pack", "substitution", "rule"]
-        case .exportFormats: return ["preset", "format", "export formats", "txt", "srt", "vtt", "csv", "tsv", "docx", "pdf", "markdown", "html", "json", "jsonl", "fcpxml", "final cut", "lrc", "lyrics", "dote", "timecode", "subtitles", "line length", "qc", "timestamps", "html theme"]
+        case .exportFormats: return ["preset", "format", "export formats", "txt", "srt", "vtt", "csv", "tsv", "docx", "pdf", "markdown", "html", "json", "jsonl", "fcpxml", "final cut", "lrc", "lyrics", "dote", "avid", "timecode", "subtitles", "line length", "qc", "timestamps", "html theme"]
         case .batchExport: return ["batch", "multiple files", "drag drop", "queue", "folder", "preset"]
         case .autoExport: return ["auto export", "rule", "preset", "folder", "parola document"]
         case .sendTo: return ["obsidian", "vault", "send", "destination", "note", "markdown", "frontmatter", "wikilink", "webhook", "zapier", "make", "n8n", "notion", "rest", "api", "json"]

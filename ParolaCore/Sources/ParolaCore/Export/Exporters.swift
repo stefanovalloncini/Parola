@@ -15,9 +15,16 @@ public enum ExportFormat: String, CaseIterable, Sendable, Codable, Identifiable 
     case fcpxml
     case lrc
     case dote
+    case avid
 
     public var id: String { rawValue }
-    public var fileExtension: String { rawValue }
+
+    public var fileExtension: String {
+        switch self {
+        case .avid: return "txt"
+        default: return rawValue
+        }
+    }
 
     /// Human-readable name shared by every export menu and format card.
     public var displayName: String {
@@ -36,6 +43,7 @@ public enum ExportFormat: String, CaseIterable, Sendable, Codable, Identifiable 
         case .fcpxml: return "Final Cut Pro XML"
         case .lrc: return "LRC Lyrics"
         case .dote: return "DOTE Transcript"
+        case .avid: return "Avid Captions"
         }
     }
 }
@@ -96,6 +104,7 @@ public enum Exporters {
         case .fcpxml: return FcpxmlExporter(spec: spec)
         case .lrc:  return LrcExporter(spec: spec)
         case .dote: return DoteExporter(spec: spec)
+        case .avid: return AvidCaptionExporter(spec: spec)
         }
     }
 

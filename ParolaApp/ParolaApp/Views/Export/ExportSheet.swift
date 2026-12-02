@@ -100,7 +100,7 @@ struct ExportSheet: View {
                     ))
                     .chip()
                     .accessibilityAddTraits(spec.format == format ? .isSelected : [])
-                    .axLeaf("Export.Button.Format.\(format.fileExtension)")
+                    .axLeaf("Export.Button.Format.\(format.rawValue)")
                 }
             }
         }
@@ -191,6 +191,14 @@ struct ExportSheet: View {
                     }
                 }
             }
+        case .frameRate:
+            pickerRow("Frame rate", detail: "Match the frame rate of the video the captions go with.", leaf: "FrameRate") {
+                Picker("", selection: optionBinding(\.frameRate)) {
+                    ForEach(ExportOptions.frameRates, id: \.self) { rate in
+                        Text(verbatim: Self.frameRateLabel(rate)).tag(rate)
+                    }
+                }
+            }
         case .mediaTimecode:
             toggleRow(
                 "Start at the video's timecode", detail: "Count times from the timecode stored in the video, when it has one.",
@@ -216,6 +224,11 @@ struct ExportSheet: View {
     /// A text format writes no times with its timestamps off, so the options that move them have nothing to move.
     private var timesAreOff: Bool {
         spec.format.optionFields.contains(.timestamps) && !spec.options.timestamps
+    }
+
+    static func frameRateLabel(_ rate: Double) -> String {
+        if abs(rate.rounded() - rate) < 0.01 { return "\(Int(rate.rounded())) fps" }
+        return String(format: "%.3f fps", rate)
     }
 
     private var savePresetButton: some View {

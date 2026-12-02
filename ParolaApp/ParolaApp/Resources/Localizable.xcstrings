@@ -11290,6 +11290,28 @@
         }
       }
     },
+    "Match the frame rate of the video the captions go with.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la frequenza dei fotogrammi del video a cui vanno i sottotitoli."
+          }
+        }
+      }
+    },
+    "Frame rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotogrammi al secondo"
+          }
+        }
+      }
+    },
     "Add this to every time, as hours:minutes:seconds.": {
       "extractionState": "manual",
       "localizations": {
@@ -12700,6 +12722,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trascrizione DOTE"
+          }
+        }
+      }
+    },
+    "Avid Captions": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sottotitoli Avid"
           }
         }
       }
@@ -23168,6 +23201,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Righe con i loro tempi e chi parla, nel JSON di DOTE."
+          }
+        }
+      }
+    },
+    "Captions timed in hours, minutes, seconds and frames.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sottotitoli con i tempi in ore, minuti, secondi e fotogrammi."
           }
         }
       }

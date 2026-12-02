@@ -1,0 +1,13 @@
+@ This file written with the Avid Caption plugin, version 1
+
+<begin subtitles>
+00:00:00:00 00:00:03:15
+Welcome back to the show.
+
+00:00:03:15 00:00:09:04
+Glad to be here — we shipped the "export" rewrite & it works.
+
+00:00:09:04 00:00:14:00
+Tell me how it went.
+
+<end subtitles>
