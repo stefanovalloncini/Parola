@@ -74,6 +74,25 @@ struct SettingsAccessoryAlignmentTests {
         expectFlush(PeoplePane().environment(model), count: 3, "people")
     }
 
+    @Test("Translation: each spoken-language rule's menu ends on the trailing edge of Translate Into's")
+    func translationRules() throws {
+        try withIsolatedDefaults { defaults in
+            let model = makeModel(defaults)
+            model.autoTranslate = true
+            model.autoTranslateRules = [AutoTranslateRule(source: "it", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
+            let hosted = HostedWindow(TranslationPane().environment(model), width: 760, height: 2400)
+            defer { hosted.close() }
+            let elements = HostedAccessibility.elements(in: hosted.host)
+            let rules = elements.filter { $0.identifier?.hasSuffix("Translation.Picker.RuleTarget") == true }.map(\.frame.maxX)
+            let autoTarget = elements.first { $0.identifier?.hasSuffix("Translation.Picker.AutoTarget") == true }
+            let target = try #require(autoTarget)
+            #expect(rules.count == 2)
+            for edge in rules {
+                #expect(abs(edge - target.frame.maxX) <= 2, "a rule's menu ends at \(edge), Translate Into's at \(target.frame.maxX)")
+            }
+        }
+    }
+
     @Test("the Microphone pane's level preview opens the real microphone in the app, never in the test host")
     func microphonePreviewStaysShutInTheTestHost() {
         #expect(MicrophonePane.opensPreview(environment: [:]))

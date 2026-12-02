@@ -24,6 +24,11 @@ extension AppModel {
         set { autoTranslateEngineRaw = newValue.rawValue }
     }
 
+    var autoTranslateRules: [AutoTranslateRule] {
+        get { AutoTranslateRule.parse(autoTranslateRulesJSON) }
+        set { autoTranslateRulesJSON = AutoTranslateRule.json(newValue) }
+    }
+
     var autoTranslationNotice: AutoTranslationNotice? {
         guard let id = selectedEntryID else { return nil }
         if let pair = autoTranslation.waitingForDownload[id] {
@@ -50,7 +55,12 @@ extension AppModel {
             guard autoTranslate, autoTranslateTakes.contains(take) else { return nil }
         }
         let folderTarget = folder?.translates == true ? folder?.translationTarget : nil
-        return InstalledPairTranslator.target(folderTarget) ?? InstalledPairTranslator.target(autoTranslateTarget)
+        if let folderTarget = InstalledPairTranslator.target(folderTarget) { return folderTarget }
+        if let source = InstalledPairTranslator.sourceLanguage(of: landing.transcript),
+           let rule = autoTranslateRules.first(where: { InstalledPairTranslator.sameLanguage($0.source, source) }) {
+            return InstalledPairTranslator.target(rule.target)
+        }
+        return InstalledPairTranslator.target(autoTranslateTarget)
     }
 
     /// Queues the entry's translation and returns at once; nil when it isn't translated.

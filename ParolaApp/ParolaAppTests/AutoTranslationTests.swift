@@ -240,6 +240,31 @@ struct AutoTranslationTests {
         #expect(model.autoTranslation.isIdle)
     }
 
+    @Test("a rule for the spoken language picks its own language or leaves the transcript alone; a folder's own language still wins")
+    func rulesBySpokenLanguage() async throws {
+        let model = autoTranslatingModel("autotranslate-rules", takes: [.files, .watchedFolders])
+        model.autoTranslateRules = [AutoTranslateRule(source: "en", target: "de"), AutoTranslateRule(source: "fr", target: nil)]
+        let entry = try await model.library.add(transcript: englishTranscript(), audioSource: nil)
+        func landing(_ language: String) -> RunLanding {
+            var transcript = englishTranscript()
+            transcript.language = language
+            return RunLanding(kind: .file, transcript: transcript)
+        }
+
+        #expect(model.autoTranslateTarget(for: entry, landing: landing("en")) == "de")
+        #expect(model.autoTranslateTarget(for: entry, landing: landing("en-US")) == "de")
+        #expect(model.autoTranslateTarget(for: entry, landing: landing("fr")) == nil)
+        #expect(model.autoTranslateTarget(for: entry, landing: landing("es")) == "it")
+        var arrival = RunLanding(kind: .arrival, transcript: englishTranscript())
+        arrival.watchedOptions = WatchedFolderOptions()
+        arrival.watchedOptions?.translates = true
+        arrival.watchedOptions?.translationTarget = "es"
+        #expect(model.autoTranslateTarget(for: entry, landing: arrival) == "es")
+
+        let relaunched = AppModel(skipBootstrap: true, defaults: model.defaults, libraryURL: makeTempLibraryURL("autotranslate-rules-2"))
+        #expect(relaunched.autoTranslateRules == model.autoTranslateRules)
+    }
+
     @MainActor
     private func subtitleModel(_ label: String, translator: any TranscriptTranslating) throws -> (model: AppModel, folder: URL, audio: URL) {
         let model = autoTranslatingModel(label)

@@ -45,7 +45,7 @@ struct SettingsTableTests {
         "autoPauseMediaWhileRecording", "showRecordingStatusItem", "showRecordingPill",
         "liveCaptionsTranslateTarget", "liveCaptionsSource", "liveTextModel",
         "snippets", "dictationCorrectionsEnabled", "correctionRules",
-        "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
+        "translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
@@ -117,7 +117,7 @@ struct SettingsTableTests {
         ],
         .snippets: ["snippets"],
         .corrections: ["dictationCorrectionsEnabled", "correctionRules"],
-        .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
+        .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules"],
         .readAloud: ["readAloudVoices", "readAloudRate"],
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
         .transcriptionDefaults: [
@@ -153,6 +153,7 @@ struct SettingsTableTests {
         .snippets: [],
         .corrections: ["dictationCorrectionsEnabled"],
         .findReplace: [],
+        .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
         .autoExport: ["autoExportRecording", "autoExportSummary"],
         .sendTo: [],
@@ -186,7 +187,7 @@ struct SettingsTableTests {
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
-        "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine",
+        "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
         "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
     ]
@@ -212,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 163)
-        #expect(expected.count == 152)
+        #expect(Self.tableKeys.count == 164)
+        #expect(expected.count == 153)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -303,6 +304,7 @@ struct SettingsTableTests {
             "autoTranslateTarget": .string("en"),
             "autoTranslateTakes": .string("files,meetings,recordings,watchedFolders,batch"),
             "autoTranslateEngine": .string("apple"),
+            "autoTranslateRules": .string("{}"),
             "readAloudRate": .double(1),
             "showMostUsedPeople": .bool(true),
             "voiceRecognitionEnabled": .bool(false),

@@ -37,6 +37,27 @@ enum AutoTranslateTake: String, CaseIterable, Sendable {
     }
 }
 
+/// One spoken language's own choice in Settings › Translation: the language its transcripts go into, or nil to leave them as they are.
+struct AutoTranslateRule: Hashable, Identifiable, Sendable {
+    let source: String
+    var target: String?
+
+    var id: String { source }
+
+    /// Stored as one JSON object from source to target, an empty target meaning none; anything unreadable is no rules.
+    static func parse(_ json: String) -> [AutoTranslateRule] {
+        guard let map = try? JSONDecoder().decode([String: String].self, from: Data(json.utf8)) else { return [] }
+        return map.keys.sorted().map { AutoTranslateRule(source: $0, target: InstalledPairTranslator.target(map[$0])) }
+    }
+
+    static func json(_ rules: [AutoTranslateRule]) -> String {
+        let map = Dictionary(rules.map { ($0.source, $0.target ?? "") }, uniquingKeysWith: { _, last in last })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(map)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+}
+
 enum AutoTranslateEngine: String, CaseIterable, Sendable {
     case apple
     case ai

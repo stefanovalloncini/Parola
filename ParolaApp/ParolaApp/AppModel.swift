@@ -644,6 +644,9 @@ final class AppModel {
     var autoTranslateEngineRaw: String = SettingKey.autoTranslateEngine.defaultString {
         didSet { defaults.set(autoTranslateEngineRaw, for: .autoTranslateEngine) }
     }
+    var autoTranslateRulesJSON: String = SettingKey.autoTranslateRules.defaultString {
+        didSet { defaults.set(autoTranslateRulesJSON, for: .autoTranslateRules) }
+    }
     var skipSilences: Bool = SettingKey.skipSilences.defaultBool { didSet { defaults.set(skipSilences, for: .skipSilences) } }
     var playbackRate: Double = SettingKey.playbackRate.defaultDouble {
         didSet {
@@ -1697,6 +1700,7 @@ final class AppModel {
         self.autoTranslateTarget = defaults.string(.autoTranslateTarget)
         self.autoTranslateTakesRaw = defaults.string(.autoTranslateTakes)
         self.autoTranslateEngineRaw = defaults.string(.autoTranslateEngine)
+        self.autoTranslateRulesJSON = defaults.string(.autoTranslateRules)
         self.skipSilences = defaults.bool(.skipSilences)
         let storedPlaybackRate = defaults.double(.playbackRate)
         self.playbackRate = storedPlaybackRate > 0 ? storedPlaybackRate : SettingKey.playbackRate.defaultDouble

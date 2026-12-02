@@ -5936,6 +5936,17 @@
         }
       }
     },
+    "By spoken language": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per lingua parlata"
+          }
+        }
+      }
+    },
     "Check Connection": {
       "extractionState": "manual",
       "localizations": {
@@ -32965,6 +32976,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Una trascrizione già in questa lingua, o in una lingua sconosciuta, resta com'è."
+          }
+        }
+      }
+    },
+    "A transcript in a language with a rule follows the rule. Every other language goes into the one picked above.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una trascrizione in una lingua con una regola segue la regola. Ogni altra lingua va in quella scelta sopra."
           }
         }
       }

@@ -54,6 +54,10 @@ struct TranslationPane: View {
                 }
             }
             SettingHelper(text: "A finished transcript is translated with Apple Translation, on your Mac, into any language it offers.")
+            if model.autoTranslate {
+                AutoTranslateRulesSection(languages: targets)
+                SettingHelper(text: "A transcript in a language with a rule follows the rule. Every other language goes into the one picked above.")
+            }
             Section {
                 SettingRow("Translate to English by default",
                            description: "Applies to new file, mic, batch, and YouTube transcriptions. Live captions has its own toggle; dictation always keeps the spoken language.") {
@@ -114,5 +118,82 @@ struct TranslationPane: View {
         case .watchedFolders: "Watched folders"
         case .batch: "Batch"
         }
+    }
+}
+
+/// A spoken language that goes into its own language, or stays as it is, instead of the one Translate Into picks.
+private struct AutoTranslateRulesSection: View {
+    let languages: [(code: String, name: String)]
+
+    @Environment(AppModel.self) private var model
+    @State private var selection: AutoTranslateRule.ID?
+
+    var body: some View {
+        let rules = model.autoTranslateRules.sorted { name(of: $0.source).localizedStandardCompare(name(of: $1.source)) == .orderedAscending }
+        let unruled = languages.filter { language in !rules.contains { $0.source == language.code } }
+        return Section {
+            if rules.isEmpty {
+                InlineEmptyText("No rules yet")
+            } else {
+                RuleListRows(
+                    rules, selection: $selection, leaf: "Translation.Rule", label: { name(of: $0.source) },
+                    removeLabel: "Remove Rule", onRemove: remove
+                ) { rule in
+                    SettingRow(titleVerbatim: name(of: rule.source)) {
+                        Picker("", selection: target(of: rule.source)) {
+                            Text("Don't Translate").tag(String?.none)
+                            ForEach(languages.filter { $0.code != rule.source }, id: \.code) { language in
+                                Text(verbatim: language.name).tag(Optional(language.code))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 200, alignment: .trailing)
+                        .accessibilityLabel("Translate into")
+                        .axLeaf("Translation.Picker.RuleTarget")
+                    }
+                }
+            }
+            RuleListBar(
+                leafPrefix: "Translation.Rules", addLabel: "Add Rule", removeLabel: "Remove Rule",
+                canRemove: rules.contains { $0.id == selection },
+                addMenu: {
+                    ForEach(unruled, id: \.code) { language in
+                        Button(language.name) { add(language.code) }
+                    }
+                },
+                onRemove: { if let selection { remove(selection) } }
+            )
+        } header: {
+            Text("By spoken language")
+        }
+    }
+
+    private func name(of code: String) -> String {
+        SupportedLanguages.displayName(for: code)
+    }
+
+    /// A new rule starts where the transcript would have gone without it.
+    private func add(_ source: String) {
+        let target = InstalledPairTranslator.sameLanguage(source, model.autoTranslateTarget) ? nil : model.autoTranslateTarget
+        model.autoTranslateRules.append(AutoTranslateRule(source: source, target: target))
+        selection = source
+    }
+
+    private func remove(_ source: AutoTranslateRule.ID) {
+        model.autoTranslateRules.removeAll { $0.source == source }
+        if selection == source { selection = nil }
+    }
+
+    private func target(of source: String) -> Binding<String?> {
+        Binding(
+            get: { model.autoTranslateRules.first { $0.source == source }?.target },
+            set: { target in
+                var rules = model.autoTranslateRules
+                guard let index = rules.firstIndex(where: { $0.source == source }) else { return }
+                rules[index].target = target
+                model.autoTranslateRules = rules
+            }
+        )
     }
 }

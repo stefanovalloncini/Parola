@@ -104,6 +104,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autoTranslateTarget
     case autoTranslateTakes
     case autoTranslateEngine
+    case autoTranslateRules
 
     // MARK: - Read Aloud and People
     case readAloudVoices
@@ -375,6 +376,8 @@ extension SettingKey {
         case .autoTranslateEngine: .string(AutoTranslateEngine.apple.rawValue, .pane(.translation)) {
             $0.autoTranslateEngineRaw = try $1.settingChoice(AutoTranslateEngine.self).rawValue
         }
+        case .autoTranslateRules:
+            .string("{}", .pane(.translation), survives: true) { $0.autoTranslateRulesJSON = try $1.settingString() }
 
         case .readAloudVoices: .owner(.pane(.readAloud)) { model, value in
             let saved = try value.settingString()
