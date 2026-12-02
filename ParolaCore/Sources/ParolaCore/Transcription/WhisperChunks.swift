@@ -164,15 +164,61 @@ enum WhisperChunks {
     }
 
     /// One decode of the piece's audio, whose seeking stops where the chunk was cut. A piece heard past its cut times its
-    /// words, so a line running over the cut can be cut with it.
-    static func options(_ options: DecodingOptions, for piece: Piece, sampleRate: Int = WhisperKit.sampleRate) -> DecodingOptions {
+    /// words, so a line running over the cut can be cut with it. A piece where nobody talks isn't retried.
+    static func options(
+        _ options: DecodingOptions, for piece: Piece, voiceless: Bool = false, sampleRate: Int = WhisperKit.sampleRate
+    ) -> DecodingOptions {
         var options = options
         options.chunkingStrategy = ChunkingStrategy.none
         options.clipTimestamps = []
+        if voiceless { options.temperatureFallbackCount = 0 }
         guard piece.heardTo > piece.end else { return options }
         options.windowClipTime += Float(piece.heardTo - piece.end) / Float(sampleRate)
         options.wordTimestamps = true
         return options
+    }
+
+    /// Whether no one talks in what the piece's decode hears: its most voiced second holds fewer voiced frames than a said
+    /// sign-off does. WhisperKit 1.0 never measures how likely a window is to be silent, so over a memo's room noise a
+    /// window that wrote nothing it was sure of climbed all its retries, hundreds of tokens for a stray word at most.
+    static func holdsNoVoice(_ piece: Piece, in samples: [Float], sampleRate: Int = WhisperKit.sampleRate) -> Bool {
+        let heard = samples[min(piece.start, samples.count)..<min(piece.heardTo, samples.count)]
+        return (PitchedVoice.mostVoicedShare(in: heard, sampleRate: Double(sampleRate)) ?? 0) < ClosingHallucinations.leastVoicedShare
+    }
+
+    /// The lines of a decode over no voice that Whisper calls silence: those of a window it wasn't sure of or that looped,
+    /// which it would have retried, go.
+    static func heardAsSilence(_ decoded: [TranscriptionResult], options: DecodingOptions) -> [TranscriptionResult] {
+        for outcome in decoded {
+            outcome.segments = outcome.segments.filter { segment in
+                options.logProbThreshold.map { segment.avgLogprob >= $0 } ?? true
+                    && options.compressionRatioThreshold.map { segment.compressionRatio <= $0 } ?? true
+            }
+        }
+        return decoded
+    }
+
+    /// Word tokens at the end of a decode that `stoppingLoops` reads for a loop.
+    static let loopTail = 48
+
+    /// A decode caught in a loop runs on to the token limit and is retried however it ends: on sparse memos such attempts
+    /// took half of all the tokens decoded. One stops once its last `loopTail` words compress past twice the options'
+    /// threshold and all its words past the threshold itself, so the words it wrote fail the same check. Talk that
+    /// repeats itself for a while doesn't stop: stopped where its words first passed the threshold, a meeting's window
+    /// passed the check on the words it had, and the rest of its talk was never decoded. `startOfTranscript` keeps a
+    /// prompt's words out, as WhisperKit's own check does.
+    static func stoppingLoops(
+        _ options: DecodingOptions, wordsBelow specialTokenBegin: Int?, after startOfTranscript: Int?
+    ) -> TranscriptionCallback? {
+        guard let threshold = options.compressionRatioThreshold, let specialTokenBegin, let startOfTranscript else { return nil }
+        return { progress in
+            let opened = progress.tokens.lastIndex(of: startOfTranscript).map { $0 + 1 } ?? 0
+            let words = progress.tokens[opened...].filter { $0 < specialTokenBegin }
+            guard words.count >= loopTail,
+                  TextUtilities.compressionRatio(of: Array(words.suffix(loopTail))) > 2 * threshold,
+                  TextUtilities.compressionRatio(of: words) > threshold else { return nil }
+            return false
+        }
     }
 
     /// The piece's lines on the recording's clock, cut where the chunk was. A timed word belongs to the side of the cut
@@ -388,7 +434,7 @@ enum WhisperChunks {
         var results = await decode(pieces, of: samples, options: options, kit: kit, tracking: tracking)
         let late = pieces.indices.filter { index in
             guard pieces[index].heardTo > pieces[index].end, case .success(let decoded) = results[index] else { return false }
-            return opensLate(decoded.flatMap(\.segments))
+            return opensLate(decoded.flatMap(\.segments)) && !holdsNoVoice(pieces[index], in: samples)
         }
         if !late.isEmpty, !Task.isCancelled {
             ParolaLog.info(.engineWhisperKit, "decoded chunks again that opened past their speech", [.count: .int(late.count)])
@@ -506,14 +552,19 @@ enum WhisperChunks {
         let done = OSAllocatedUnfairLock(initialState: 0)
         // WhisperKit predates Sendable; each turn runs after the one before it ends.
         nonisolated(unsafe) let decoder = kit
+        let special = kit.tokenizer?.specialTokens
+        let stops = stoppingLoops(options, wordsBelow: special?.specialTokenBegin, after: special?.startOfTranscriptToken)
         return await CallYield.shared.paced(count: pieces.count, size: size) { turn in
             let batch = pieces[turn]
+            let voiceless = batch.map { Self.holdsNoVoice($0, in: samples) }
             let results = await decoder.transcribeWithOptions(
                 audioArrays: batch.map { Array(samples[$0.start..<$0.heardTo]) },
-                decodeOptionsArray: batch.map { Self.options(options, for: $0) },
+                decodeOptionsArray: zip(batch, voiceless).map { Self.options(options, for: $0, voiceless: $1) },
                 seekOffsets: batch.map(\.start),
-                callback: nil
-            )
+                callback: stops
+            ).enumerated().map { index, result in
+                voiceless[index] ? result.map { Self.heardAsSilence($0, options: options) } : result
+            }
             let decoded = done.withLock { $0 += results.count; return $0 }
             progress?(Double(decoded) / Double(pieces.count))
             tracking?.piecesDecoded(turn)

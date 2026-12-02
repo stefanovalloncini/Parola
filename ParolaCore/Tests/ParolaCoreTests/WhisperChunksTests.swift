@@ -323,6 +323,89 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.placingSignOffs(lines, from: timed + [line(14.6, 15.0, " Thank you.", 0)], options: options)[1].end == 17.2)
     }
 
+    private static func noVoiceAndTalk() -> (samples: [Float], room: WhisperChunks.Piece, talk: WhisperChunks.Piece) {
+        let room = SyntheticRoom.room(seconds: 20)
+        let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 21), SyntheticRoom.room(seconds: 21, seed: 3))
+        let samples = room + talk
+        return (
+            samples,
+            WhisperChunks.Piece(start: 0, end: room.count, heardTo: room.count),
+            WhisperChunks.Piece(start: room.count, end: samples.count, heardTo: samples.count)
+        )
+    }
+
+    @Test("a piece where nobody talks is decoded once, with no retries; a piece of talk keeps them")
+    func voicelessPiecesAreNotRetried() async throws {
+        let kit = try await OptionsTakingKit(WhisperKitConfig(
+            model: "tiny", verbose: false, logLevel: .none, prewarm: false, load: false, download: false
+        ))
+        let (samples, room, talk) = Self.noVoiceAndTalk()
+        _ = await WhisperChunks.decode([room, talk], of: samples, options: DecodingOptions(chunkingStrategy: .vad), kit: kit)
+
+        let taken = kit.taken.withLock { $0 }
+        #expect(taken[room.heardTo - room.start]?.temperatureFallbackCount == 0)
+        #expect(taken[talk.heardTo - talk.start]?.temperatureFallbackCount == 5)
+    }
+
+    @Test("over no voice a window Whisper wasn't sure of, or that looped, is silence; over talk it stays")
+    func unsureWindowsOverNoVoiceAreSilence() async throws {
+        let kit = try await Self.scriptedKit()
+        let (samples, room, talk) = Self.noVoiceAndTalk()
+        let line = { (text: String, logprob: Float, ratio: Float) in
+            TranscriptionSegment(start: 0, end: 2, text: text, temperature: 0, avgLogprob: logprob, compressionRatio: ratio)
+        }
+        let overRoom = [line(" Sì", -1.4, 1), line(" ok ok ok ok ok ok", -0.2, 3.1), line(" Grazie.", -0.3, 1)]
+        let overTalk = [line(" che dicevo prima", -1.4, 1)]
+        kit.script.withLock {
+            $0[ScriptedKit.key(room.heardTo - room.start, words: false)] = overRoom
+            $0[ScriptedKit.key(talk.heardTo - talk.start, words: false)] = overTalk
+        }
+        let decoded = await WhisperChunks.decode([room, talk], of: samples, options: DecodingOptions(chunkingStrategy: .vad), kit: kit)
+
+        let heard = try decoded.map { try $0.get().flatMap(\.segments).map(\.text) }
+        #expect(heard == [[" Grazie."], [" che dicevo prima"]])
+    }
+
+    @Test("a piece heard past its cut that opens late is decoded again only where someone talks")
+    func lateOpeningsOverNoVoiceStay() async throws {
+        let kit = try await Self.scriptedKit()
+        let (samples, room, talk) = Self.noVoiceAndTalk()
+        let roomPast = WhisperChunks.Piece(start: room.start, end: room.end - Self.at(4), heardTo: room.end)
+        let talkPast = WhisperChunks.Piece(start: talk.start, end: talk.end - Self.at(4), heardTo: talk.end)
+        let late = [TranscriptionSegment(start: 15, end: 16.4, text: " Grazie.", temperature: 0)]
+        kit.script.withLock {
+            $0[ScriptedKit.key(roomPast.heardTo - roomPast.start, words: true)] = late
+            $0[ScriptedKit.key(talkPast.heardTo - talkPast.start, words: true)] = late
+        }
+        _ = await WhisperChunks.transcribe(samples, options: DecodingOptions(chunkingStrategy: .vad), kit: kit, pieces: [roomPast, talkPast])
+
+        let asked = Set(kit.asked.withLock { $0 })
+        #expect(!asked.contains(ScriptedKit.key(roomPast.end - roomPast.start, words: false)))
+        #expect(asked.contains(ScriptedKit.key(talkPast.end - talkPast.start, words: false)))
+    }
+
+    @Test("a decode caught in a loop stops; talk that repeats itself for a while, a prompt's words, or a loop too short to fail don't")
+    func loopsStopEarly() throws {
+        let startOfTranscript = 50_258
+        let stops = try #require(WhisperChunks.stoppingLoops(DecodingOptions(), wordsBelow: 50_257, after: startOfTranscript))
+        let said = (0..<200).map { $0 * 7919 % 48_000 + 1_000 }
+        let loop = [2_001, 2_002, 2_003, 2_004, 2_005]
+        let progress = { (tokens: [Int]) in TranscriptionProgress(timings: TranscriptionTimings(), text: "", tokens: tokens) }
+        let looping = Array(said.prefix(10)) + Array(repeating: loop, count: 12).flatMap { $0 }
+        let repeating = Array(repeating: [2_001, 2_002, 2_003, 2_004], count: 10).flatMap { $0 } + said.prefix(12)
+        let prompted = Array(repeating: [3_001, 3_002], count: 40).flatMap { $0 } + [startOfTranscript] + said.prefix(60)
+        let afterTalk = Array(said.prefix(150)) + Array(repeating: loop, count: 12).flatMap { $0 }
+        let stamped = said.prefix(100).flatMap { [$0, 50_364 + $0 % 7] }
+        let loopStops = stops(progress(looping)), repeatStops = stops(progress(repeating)), promptStops = stops(progress(prompted))
+        let afterTalkStops = stops(progress(afterTalk)), stampedStops = stops(progress(stamped)), saidStops = stops(progress(Array(said.prefix(100))))
+        #expect(loopStops == false)
+        #expect(repeatStops == nil, "its words pass the threshold, but its last ones talk on")
+        #expect(promptStops == nil)
+        #expect(afterTalkStops == nil, "stopped here, the words it has would pass the check")
+        #expect(stampedStops == nil, "timestamps between the words don't count")
+        #expect(saidStops == nil)
+    }
+
     /// Answers each piece's audio, told apart by its length, from a script keyed by length and whether it asks for word timings.
     private final class ScriptedKit: WhisperKit {
         let script = OSAllocatedUnfairLock<[String: [TranscriptionSegment]]>(initialState: [:])
