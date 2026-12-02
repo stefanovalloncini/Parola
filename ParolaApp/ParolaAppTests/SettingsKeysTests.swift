@@ -192,6 +192,7 @@ struct SettingsResetServiceTests {
         let lists = [
             "watchedFolders", "snippets", "correctionRules", "ignoredSegmentRules", "findReplaceRules",
             "exportPresets", "destinations", "aiServices", "autoExportRules", "autoExportFolder", "dictationPerAppOverridesJSON",
+            "autoTranslateRules",
         ]
         withIsolatedDefaults { defaults in
             for scope in SettingsPaneScope.allCases {
