@@ -166,6 +166,8 @@ public enum ExportOptionField: String, Sendable, Hashable, CaseIterable, Identif
     case captionLength
     case htmlTheme
     case grouping
+    case mediaTimecode
+    case startOffset
 
     public var id: String { rawValue }
 }
@@ -179,14 +181,16 @@ public extension ExportFormat {
     var optionFields: [ExportOptionField] {
         switch self {
         case .txt, .md:
-            return [.timestamps, .endTimestamps, .milliseconds, .speakers, .grouping]
+            return [.timestamps, .endTimestamps, .milliseconds, .speakers, .grouping, .mediaTimecode, .startOffset]
         case .html:
-            return [.timestamps, .endTimestamps, .milliseconds, .speakers, .htmlTheme, .grouping]
+            return [.timestamps, .endTimestamps, .milliseconds, .speakers, .htmlTheme, .grouping, .mediaTimecode, .startOffset]
         case .docx, .pdf:
             return [.speakers, .grouping]
         case .srt, .vtt:
-            return [.speakers, .captionLength, .grouping]
-        case .json, .jsonl, .csv, .tsv, .fcpxml, .lrc:
+            return [.speakers, .captionLength, .grouping, .mediaTimecode, .startOffset]
+        case .json, .jsonl, .csv, .tsv, .lrc:
+            return [.grouping, .mediaTimecode, .startOffset]
+        case .fcpxml:
             return [.grouping]
         }
     }
@@ -203,11 +207,16 @@ public struct ExportOptions: Sendable, Codable, Hashable {
     public var grouping: ExportGrouping
     public var content: ExportContent
     public var favoritesOnly: Bool
+    /// Seconds added to every time the export writes.
+    public var startOffset: Double
+    /// Times count from the timecode the source video starts at, when the transcript has one.
+    public var startsAtMediaTimecode: Bool
     /// The heading of a Markdown, HTML, PDF or Final Cut export; without one it comes from the transcript's source. Never saved.
     public var documentTitle: String?
 
     private enum CodingKeys: String, CodingKey {
         case timestamps, endTimestamps, milliseconds, speakers, captionLength, htmlTheme, grouping, content, favoritesOnly
+        case startOffset, startsAtMediaTimecode
     }
 
     public init(
@@ -219,7 +228,9 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         htmlTheme: HtmlExportTheme = .light,
         grouping: ExportGrouping = .none,
         content: ExportContent = .original,
-        favoritesOnly: Bool = false
+        favoritesOnly: Bool = false,
+        startOffset: Double = 0,
+        startsAtMediaTimecode: Bool = false
     ) {
         self.timestamps = timestamps
         self.endTimestamps = endTimestamps
@@ -230,6 +241,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         self.grouping = grouping
         self.content = content
         self.favoritesOnly = favoritesOnly
+        self.startOffset = startOffset
+        self.startsAtMediaTimecode = startsAtMediaTimecode
     }
 
     public init(from decoder: any Decoder) throws {
@@ -243,6 +256,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
         grouping = try c.decodeIfPresent(ExportGrouping.self, forKey: .grouping) ?? .none
         content = try c.decodeIfPresent(ExportContent.self, forKey: .content) ?? .original
         favoritesOnly = try c.decodeIfPresent(Bool.self, forKey: .favoritesOnly) ?? false
+        startOffset = try c.decodeIfPresent(Double.self, forKey: .startOffset) ?? 0
+        startsAtMediaTimecode = try c.decodeIfPresent(Bool.self, forKey: .startsAtMediaTimecode) ?? false
     }
 
     /// The same options with everything this format ignores reset to that format's standard, so a
@@ -261,6 +276,8 @@ public struct ExportOptions: Sendable, Codable, Hashable {
             case .captionLength: out.captionLength = captionLength
             case .htmlTheme: out.htmlTheme = htmlTheme
             case .grouping: out.grouping = grouping
+            case .mediaTimecode: out.startsAtMediaTimecode = startsAtMediaTimecode
+            case .startOffset: out.startOffset = startOffset
             }
         }
         return out
@@ -366,6 +383,30 @@ public struct ExportSpec: Sendable, Codable, Hashable {
                 translation.segments = grouped.translation
                 return translation
             }
+        }
+        return shifted(out)
+    }
+
+    /// The transcript with every time moved to where this export starts its clock; the media's length stays as it is.
+    private func shifted(_ transcript: Transcript) -> Transcript {
+        let shift = options.startOffset + (options.startsAtMediaTimecode ? transcript.mediaTimecode ?? 0 : 0)
+        guard shift != 0, shift.isFinite else { return transcript }
+        var out = transcript
+        out.segments = transcript.segments.map { segment in
+            var segment = segment
+            segment.start += shift
+            segment.end += shift
+            segment.words = segment.words?.map { word in
+                var word = word
+                word.start += shift
+                word.end += shift
+                return word
+            }
+            return segment
+        }
+        let chapters = transcript.chapterList
+        if !chapters.isEmpty {
+            out.chapters = chapters.map { Chapter(id: $0.id, title: $0.title, start: $0.start + shift) }
         }
         return out
     }

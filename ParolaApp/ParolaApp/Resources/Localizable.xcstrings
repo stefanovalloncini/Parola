@@ -11290,6 +11290,50 @@
         }
       }
     },
+    "Add this to every time, as hours:minutes:seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungilo a ogni tempo, come ore:minuti:secondi."
+          }
+        }
+      }
+    },
+    "Offset": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scostamento"
+          }
+        }
+      }
+    },
+    "Count times from the timecode stored in the video, when it has one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta i tempi dal timecode salvato nel video, se ne ha uno."
+          }
+        }
+      }
+    },
+    "Start at the video's timecode": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parti dal timecode del video"
+          }
+        }
+      }
+    },
     "HTML": {
       "extractionState": "manual",
       "localizations": {

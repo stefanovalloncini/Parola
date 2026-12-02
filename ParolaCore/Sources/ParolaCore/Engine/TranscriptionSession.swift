@@ -356,6 +356,11 @@ public actor TranscriptionSession {
         transcript.skippedAudio = skippedAudio
         transcript.audioTrack = played?.readsChosen == true ? options.audioTrack : nil
         if readURL != prepared { transcript.sourceURL = prepared }
+        if MediaTimecode.mayCarryTimecode(prepared) {
+            transcript.mediaTimecode = await AsyncTimeout.run(fileReadDeadline, clock: fileReadClock) {
+                await MediaTimecode.start(of: prepared)
+            } ?? nil
+        }
         if let keepsReadCopy, readURL != prepared {
             handedOver = readURL
             keepsReadCopy(readURL)

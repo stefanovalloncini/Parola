@@ -401,10 +401,22 @@ struct ExportSheetTests {
         #expect(ExportFormat.html.optionFields.contains(.htmlTheme))
         #expect(ExportFormat.srt.optionFields.contains(.captionLength))
         #expect(ExportFormat.srt.optionFields.contains(.timestamps) == false)
-        #expect(ExportFormat.json.optionFields == [.grouping])
+        #expect(ExportFormat.json.optionFields == [.grouping, .mediaTimecode, .startOffset])
         for format in ExportFormat.allCases {
             #expect(format.optionFields.contains(.grouping), "\(format.rawValue) should offer grouping")
         }
+    }
+
+    @Test("the offset reads hours:minutes:seconds or plain seconds, and shows as a clock")
+    func offsetFieldReadsTimes() {
+        #expect(ExportOffsetField.seconds("01:00:00") == 3600)
+        #expect(ExportOffsetField.seconds("1:30.5") == 90.5)
+        #expect(ExportOffsetField.seconds("90") == 90)
+        #expect(ExportOffsetField.seconds(" ") == 0)
+        #expect(ExportOffsetField.seconds("an hour") == nil)
+        #expect(ExportOffsetField.seconds("-5") == nil)
+        #expect(ExportOffsetField.text(3600) == "01:00:00")
+        #expect(ExportOffsetField.text(90.5) == "00:01:30.500")
     }
 
     @Test("Save as Preset opens with a free name, and a taken name turns Save off and says why on the button")

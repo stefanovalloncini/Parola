@@ -107,6 +107,10 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// The audio track picked by hand that the run read, by its id in the file; nil when the run read what a player plays.
     public var audioTrack: Int32?
 
+    /// The time the source video's timecode track starts at, in seconds as the timecode reads; nil when it has none
+    /// or the transcript was saved before it was read.
+    public var mediaTimecode: Double?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -168,6 +172,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         speakerModelName = try c.decodeIfPresent(String.self, forKey: .speakerModelName)
         skippedAudio = try? c.decodeIfPresent(SkippedAudio.self, forKey: .skippedAudio)
         audioTrack = try? c.decodeIfPresent(Int32.self, forKey: .audioTrack)
+        mediaTimecode = try c.decodeIfPresent(Double.self, forKey: .mediaTimecode)
     }
 
     public var text: String {

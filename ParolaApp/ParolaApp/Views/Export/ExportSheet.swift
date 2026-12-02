@@ -191,7 +191,31 @@ struct ExportSheet: View {
                     }
                 }
             }
+        case .mediaTimecode:
+            toggleRow(
+                "Start at the video's timecode", detail: "Count times from the timecode stored in the video, when it has one.",
+                leaf: "MediaTimecode"
+            ) {
+                spec.options.startsAtMediaTimecode
+            } set: { options, isOn in
+                options.startsAtMediaTimecode = isOn
+            }
+            .disabled(timesAreOff)
+        case .startOffset:
+            labelledRow("Offset", detail: "Add this to every time, as hours:minutes:seconds.") {
+                ExportOffsetField(seconds: spec.options.startOffset) { seconds in
+                    var options = spec.options
+                    options.startOffset = seconds
+                    model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
+                }
+            }
+            .disabled(timesAreOff)
         }
+    }
+
+    /// A text format writes no times with its timestamps off, so the options that move them have nothing to move.
+    private var timesAreOff: Bool {
+        spec.format.optionFields.contains(.timestamps) && !spec.options.timestamps
     }
 
     private var savePresetButton: some View {
@@ -330,6 +354,44 @@ struct ExportSheet: View {
                 model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
             }
         )
+    }
+}
+
+/// A time typed as hours:minutes:seconds, or as seconds; it applies as soon as it reads as one.
+struct ExportOffsetField: View {
+    let seconds: Double
+    let apply: (Double) -> Void
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("Offset", text: $draft, prompt: Text(verbatim: "00:00:00"))
+            .labelsHidden()
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.trailing)
+            .font(DS.Font.bodyDigits)
+            .frame(width: 120)
+            .focused($focused)
+            .onAppear { draft = Self.text(seconds) }
+            .onChange(of: seconds) { _, new in if !focused { draft = Self.text(new) } }
+            .onChange(of: draft) { _, new in
+                if let parsed = Self.seconds(new), parsed != seconds { apply(parsed) }
+            }
+            .onChange(of: focused) { _, isFocused in if !isFocused { draft = Self.text(seconds) } }
+            .axLeaf("Export.TextField.Offset")
+    }
+
+    static func seconds(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return 0 }
+        if let plain = Double(trimmed), plain.isFinite, plain >= 0, trimmed.allSatisfy({ $0.isNumber || $0 == "." }) { return plain }
+        return Format.parseClockTimestamp(trimmed)
+    }
+
+    static func text(_ seconds: Double) -> String {
+        seconds.rounded() == seconds
+            ? Format.timestampHHMMSS(seconds)
+            : Format.subtitleTimestamp(seconds, msSeparator: ".")
     }
 }
 
