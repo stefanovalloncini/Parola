@@ -87,7 +87,7 @@ Give a folder to transcribe the audio and video files directly in it, each trans
 .build/debug/parola transcribe ~/Recordings --recursive --output-dir ~/Transcripts -f srt
 ```
 
-The export flags set what the Export window sets. `--style` picks transcript, subtitles or segments (its first format unless `-f` names another of its own), and `--timestamps`, `--end-timestamps`, `--milliseconds`, `--speaker-names`, `--caption-length`, `--html-theme`, `--grouping` and, with `--translate-to`, `--content` set the options. Each one left out keeps the format's usual output, and one the format doesn't read is refused:
+The export flags set what the Export window sets. `--style` picks transcript, subtitles or segments (its first format unless `-f` names another of its own), and `--timestamps`, `--end-timestamps`, `--milliseconds`, `--speaker-names`, `--caption-length`, `--html-theme`, `--grouping`, `--start-offset`, `--media-timecode`, `--frame-rate` and, with `--translate-to`, `--content` set the options. Each one left out keeps the format's usual output, and one the format doesn't read is refused:
 
 ```sh
 .build/debug/parola transcribe talk.m4a -f srt --speaker-names --caption-length short -o talk.srt

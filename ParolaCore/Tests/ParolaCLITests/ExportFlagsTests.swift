@@ -16,9 +16,9 @@ struct ExportFlagsTests {
         modelName: "openai_whisper-tiny"
     )
 
-    private static func rendered(_ arguments: [String], translated: Transcript? = nil) throws -> String {
+    private static func rendered(_ arguments: [String], of given: Transcript? = nil) throws -> String {
         let command = try Transcribe.parse(["clip.wav"] + arguments)
-        let transcript = translated ?? Self.transcript
+        let transcript = given ?? Self.transcript
         let spec = command.exportSpec(translated: transcript.translation != nil)
         return try Exporters.exporter(for: spec).renderText(transcript)
     }
@@ -90,9 +90,31 @@ struct ExportFlagsTests {
             targetLanguage: "it", segments: [0: "Buongiorno.", 1: "Cominciamo?", 2: "Sì, vai pure."],
             createdAt: Date(timeIntervalSince1970: 0), provider: "test"
         )
-        #expect(try Self.rendered([], translated: translated).hasPrefix("Anna: Good morning.\nBuongiorno.\n"))
-        #expect(try Self.rendered(["--content", "translation"], translated: translated).hasPrefix("Anna: Buongiorno.\n"))
-        #expect(try Self.rendered(["--content", "original"], translated: translated).hasPrefix("Anna: Good morning.\nAnna: Shall"))
+        #expect(try Self.rendered([], of: translated).hasPrefix("Anna: Good morning.\nBuongiorno.\n"))
+        #expect(try Self.rendered(["--content", "translation"], of: translated).hasPrefix("Anna: Buongiorno.\n"))
+        #expect(try Self.rendered(["--content", "original"], of: translated).hasPrefix("Anna: Good morning.\nAnna: Shall"))
+    }
+
+    @Test("--start-offset and --media-timecode move every time written and turn a text format's timestamps on; --frame-rate sets an avid file's")
+    func timecodeOptions() throws {
+        #expect(try Self.rendered(["--start-offset", "3600"]).hasPrefix("[01:00:01] Anna: Good morning.\n"))
+        #expect(try Self.rendered(["--start-offset", "01:00:00"]).hasPrefix("[01:00:01] Anna: Good morning.\n"))
+        var filmed = Self.transcript
+        filmed.mediaTimecode = 7200
+        #expect(try Self.rendered(["--media-timecode"], of: filmed).hasPrefix("[02:00:01] Anna: Good morning.\n"))
+        let avid = try Transcribe.parse(["clip.wav", "-f", "avid", "--frame-rate", "25"])
+        #expect(avid.exportSpec(translated: false).options.frameRate == 25)
+
+        let refusals: [([String], String)] = [
+            (["-f", "avid", "--frame-rate", "26"], "23.976"),
+            (["-f", "srt", "--frame-rate", "25"], "avid"),
+            (["--start-offset", "soon"], "hours:minutes:seconds"),
+            (["--no-timestamps", "--start-offset", "5"], "--start-offset"),
+            (["-f", "fcpxml", "--media-timecode"], "--media-timecode"),
+        ]
+        for (arguments, reason) in refusals {
+            #expect(Self.refusal(arguments)?.contains(reason) == true, "\(arguments) was not refused for \(reason)")
+        }
     }
 
     @Test("an option the format doesn't read is refused, naming the formats that do")
