@@ -50,7 +50,7 @@ struct SettingsTableTests {
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
         "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
-        "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
+        "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
@@ -123,7 +123,7 @@ struct SettingsTableTests {
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
             "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
-            "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
+            "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
         .findReplace: ["findReplaceRules"],
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 168)
-        #expect(expected.count == 157)
+        #expect(Self.tableKeys.count == 169)
+        #expect(expected.count == 158)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -322,6 +322,7 @@ struct SettingsTableTests {
             "whisperChunksAtPauses": .bool(true),
             "whisperTemperature": .double(0),
             "whisperSamplingCandidates": .int(5),
+            "cloudTranscriptionService": .string(""),
             "joinSentences": .bool(true),
             "removeRepeatedLines": .bool(true),
             "removeLeadingDashes": .bool(false),

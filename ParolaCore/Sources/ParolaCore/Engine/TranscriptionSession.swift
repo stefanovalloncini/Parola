@@ -42,6 +42,8 @@ public actor TranscriptionSession {
     private var keptCopiesFolder: URL?
     private var keepsTracksToPlay: Bool
     private var sweptKeptCopies = false
+    private var cloudTransport: any CloudHTTPTransport = URLSessionCloudTransport()
+    private var cloudClock: any Clock<Duration> = ContinuousClock()
 
     /// How long the readability probe waits before the file counts as out of reach.
     let fileReadDeadline: Duration
@@ -163,13 +165,13 @@ public actor TranscriptionSession {
         if managedConfiguration.requireEnglishOnly, options.language == nil {
             options.language = "en"
         }
-        let modelName = options.model ?? defaultModelName(for: options)
+        let modelName = options.cloud?.service.model ?? options.model ?? defaultModelName(for: options)
         try Task.checkCancellation()
 
-        let variant = ModelCatalog.variant(id: modelName)
-        let engineID = variant?.engineID ?? .whisperKit
+        let variant = options.cloud == nil ? ModelCatalog.variant(id: modelName) : nil
+        let engineID = options.cloud == nil ? variant?.engineID ?? .whisperKit : CloudTranscriber.engineID
         // Whisper reads only its own codes: a region tag or a typo would otherwise come back as an empty transcript.
-        if engineID == .whisperKit, let typed = options.language {
+        if engineID == .whisperKit || engineID == .cloud, let typed = options.language {
             if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 options.language = nil
             } else if let code = WhisperLanguages.code(for: typed) {
@@ -195,7 +197,7 @@ public actor TranscriptionSession {
 
         // One read decides both the download and the engine that runs, so the two can't disagree.
         let mock = await registry.mock(for: engineID)
-        if mock == nil, !modelStore.isInstalled(modelName) {
+        if mock == nil, engineID != .cloud, !modelStore.isInstalled(modelName) {
             _ = try await modelStore.download(
                 variant: modelName, progress: downloadProgress, registry: registry
             )
@@ -594,6 +596,7 @@ public actor TranscriptionSession {
 
     /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `transcriptionFailed`, Apple Speech not at all.
     static func mayBeDecodeFailure(_ error: any Error) -> Bool {
+        if error is CloudTranscriptionError { return false }
         guard let parola = error as? ParolaError else { return true }
         switch parola {
         case .audioLoadFailed, .transcriptionFailed: return true
@@ -630,6 +633,11 @@ public actor TranscriptionSession {
     /// Stands in for the header read that proves a file opens. Internal, like `useDiarization`.
     func useReadabilityProbe(_ probe: @escaping ReadabilityProbe) {
         readabilityProbe = probe
+    }
+
+    func useCloudTransport(_ transport: any CloudHTTPTransport, clock: any Clock<Duration>) {
+        cloudTransport = transport
+        cloudClock = clock
     }
 
     func useFolderPermission(_ permission: FolderPermission) {
@@ -914,7 +922,8 @@ public actor TranscriptionSession {
                 FixedFailureText.englishOnly
             )
         }
-        guard let baseCaps = await registry.capabilities(for: engineID) else {
+        let registered = engineID == .cloud ? CloudTranscriber.capabilities : await registry.capabilities(for: engineID)
+        guard let baseCaps = registered else {
             ParolaLog.error(.models, "engine \(engineID) is not registered")
             throw ParolaError.engineNotRegistered(engineID.rawValue)
         }
@@ -1001,7 +1010,9 @@ public actor TranscriptionSession {
         if let old = transcriber {
             await old.unload()
         }
-        let fresh = try await registry.transcriber(for: engineID, store: modelStore, mock: mock)
+        let fresh = engineID == .cloud && mock == nil
+            ? CloudTranscriber(transport: cloudTransport, clock: cloudClock)
+            : try await registry.transcriber(for: engineID, store: modelStore, mock: mock)
         transcriber = fresh
         transcriberEngineID = engineID
         transcriberIsMock = mock != nil
@@ -1014,6 +1025,7 @@ public actor TranscriptionSession {
 
     /// The model a `transcribe` with these options would run, and whether it has to be fetched first.
     public func modelPlan(for options: TranscriptionOptions) async -> (model: String, needsDownload: Bool) {
+        if let cloud = options.cloud { return (cloud.service.model, false) }
         let model = options.model ?? defaultModelName(for: options)
         guard !modelStore.isInstalled(model) else { return (model, false) }
         let engineID = ModelCatalog.variant(id: model)?.engineID ?? .whisperKit

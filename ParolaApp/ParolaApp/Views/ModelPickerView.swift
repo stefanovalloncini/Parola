@@ -1,7 +1,8 @@
 import SwiftUI
 import ParolaCore
 
-/// The default model as a native pop-up: the installed models, grouped as the catalog groups them.
+/// The default model as a native pop-up: the installed models, grouped as the catalog groups them, then the online
+/// services a file can be sent to.
 struct ModelPickerView: View {
     @Environment(AppModel.self) private var model
     let leaf: String
@@ -13,6 +14,14 @@ struct ModelPickerView: View {
                 Section(category.displayName) {
                     ForEach(variants, id: \.id) { variant in
                         Text(verbatim: variant.displayName).tag(variant.id)
+                    }
+                }
+            }
+            let services = model.transcriptionServices
+            if !services.isEmpty {
+                Section("Online services") {
+                    ForEach(services) { service in
+                        Text(verbatim: service.name).tag(Self.serviceTag + service.id.uuidString)
                     }
                 }
             }
@@ -28,8 +37,17 @@ struct ModelPickerView: View {
         .axLeaf(leaf)
     }
 
+    /// A service's tag can't be taken for a model id: no model's id starts this way.
+    static let serviceTag = "online-service:"
+
     private var selection: Binding<String> {
-        Binding(get: { model.selectedModel }, set: { model.activateModel($0) })
+        Binding(
+            get: { model.fileTranscriptionService.map { Self.serviceTag + $0.id.uuidString } ?? model.selectedModel },
+            set: { tag in
+                guard tag.hasPrefix(Self.serviceTag) else { return model.activateModel(tag) }
+                model.chooseFileTranscriptionService(UUID(uuidString: String(tag.dropFirst(Self.serviceTag.count))))
+            }
+        )
     }
 
     private var installedGroups: [(ModelCategory, [ModelVariant])] {
@@ -68,11 +86,13 @@ struct ModelPickerView: View {
     }
 }
 
-/// The whole catalog, so a pick can start a download; Installed only narrows it.
+/// The whole catalog, so a pick can start a download; Installed only narrows it. With `offersServices`, the online
+/// services a file can be sent to follow the models.
 struct ModelPickerPopover: View {
     @Environment(AppModel.self) private var model
     @Binding var searchText: String
     @Binding var installedOnly: Bool
+    var offersServices = false
 
     private var groups: [(ModelCategory, [ModelVariant])] {
         let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
@@ -93,7 +113,8 @@ struct ModelPickerPopover: View {
 
             PillPopoverList {
                 let filtered = filteredGroups
-                if filtered.isEmpty {
+                let services = filteredServices
+                if filtered.isEmpty && services.isEmpty {
                     Text("No models match")
                         .font(DS.Font.caption)
                         .foregroundStyle(DS.Color.secondaryText)
@@ -121,7 +142,17 @@ struct ModelPickerPopover: View {
                                 }
                         }
                     }
+                    if !services.isEmpty {
+                        PillPopoverSectionHeader(title: String(localized: "Online services"))
+                        ForEach(services) { service in
+                            serviceRow(for: service)
+                        }
+                    }
                 }
+            }
+
+            if offersServices {
+                serviceNotes
             }
 
             if !installedOnly, let note = model.hiddenModelsNote {
@@ -150,12 +181,53 @@ struct ModelPickerPopover: View {
             title: variant.displayName,
             subtitle: variant.tagline,
             badge: Self.scopeBadge(for: variant),
-            isSelected: variant.id == model.selectedModel,
+            isSelected: variant.id == model.selectedModel && !servicePicked,
             leading: .tile(ModelEngineIcon.symbol(for: variant.engineID), tint: ModelEngineIcon.tint(for: variant.engineID)),
             trailing: Self.trailing(for: variant, isInstalled: isInstalled(variant), phase: model.phase),
             dismissesOnSelect: isInstalled(variant),
             action: { select(variant: variant) }
         )
+    }
+
+    private var servicePicked: Bool {
+        offersServices && model.fileTranscriptionService != nil
+    }
+
+    private var filteredServices: [AIServiceConfig] {
+        guard offersServices else { return [] }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return model.transcriptionServices.filter { query.isEmpty || $0.name.lowercased().contains(query) }
+    }
+
+    private func serviceRow(for service: AIServiceConfig) -> some View {
+        PillPopoverRow(
+            title: service.name,
+            subtitle: String(localized: "\(service.transcriptionService?.model ?? "") · sends the audio off this Mac"),
+            isSelected: model.fileTranscriptionService?.id == service.id,
+            leading: .tile(ModelEngineIcon.symbol(for: .cloud), tint: ModelEngineIcon.tint(for: .cloud)),
+            action: { model.chooseFileTranscriptionService(service.id) }
+        )
+        .axLeaf("ModelPicker.Row.Service.\(service.axSlug)")
+    }
+
+    @ViewBuilder
+    private var serviceNotes: some View {
+        let notes = [model.cloudTranscriptionNotice, model.cloudTranscriptionScopeNote, model.cloudTranscriptionFallbackNotice]
+            .compactMap { $0 }
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                ForEach(notes, id: \.self) { note in
+                    Text(verbatim: note)
+                }
+            }
+            .font(DS.Font.caption)
+            .foregroundStyle(DS.Color.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, DS.Spacing.regular)
+            .padding(.top, DS.Spacing.tight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .axLeaf("ModelPicker.Label.OnlineService")
+        }
     }
 
     /// Built-in engines report no download size; "Zero kB" reads like a bug next to real sizes.

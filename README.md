@@ -48,7 +48,7 @@ The interface is in English and Italian.
 
 ## Privacy
 
-Everything runs locally: audio never leaves your Mac unless you connect a cloud AI provider yourself.
+Everything runs locally. Audio leaves your Mac only if you pick an online service to transcribe files with, and a transcript only goes to a cloud AI provider you connect yourself.
 
 ## Engines
 

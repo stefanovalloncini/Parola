@@ -4,7 +4,7 @@ enum LogAllowlist {
     static let unrecognized = "unrecognized"
 
     private static let knownEngineIDs: Set<String> = [
-        EngineID.whisperKit.rawValue, EngineID.parakeet.rawValue, EngineID.appleSpeech.rawValue,
+        EngineID.whisperKit.rawValue, EngineID.parakeet.rawValue, EngineID.appleSpeech.rawValue, EngineID.cloud.rawValue,
     ]
 
     private static let knownProviderIDs: Set<String> = Set(

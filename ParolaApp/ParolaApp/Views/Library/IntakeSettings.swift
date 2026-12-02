@@ -48,7 +48,7 @@ enum IntakeSummary {
         parts(
             model: modelLabel(for: model),
             language: languageLabel(for: model, spellsOutAuto: spellsOutAuto),
-            translates: model.translate && model.selectedModelCapabilities.supportsTranslate,
+            translates: model.translate && model.fileModelCapabilities.supportsTranslate,
             identifiesSpeakers: model.detectsSpeakersInFiles
         )
     }
@@ -70,7 +70,8 @@ enum IntakeSummary {
     }
 
     static func modelLabel(for model: AppModel) -> String {
-        modelLabel(
+        if let service = model.fileTranscriptionService { return ModelPickerView.capped(service.name) }
+        return modelLabel(
             id: model.selectedModel,
             installedLabel: model.availableModels.first { $0.name == model.selectedModel }?.label
         )
@@ -79,7 +80,7 @@ enum IntakeSummary {
     static func languageLabel(for model: AppModel, spellsOutAuto: Bool = false) -> String {
         languageLabel(
             selected: model.selectedLanguage,
-            englishOnly: model.selectedModelCapabilities.supportedLanguages.isEnglishOnly,
+            englishOnly: model.fileModelCapabilities.supportedLanguages.isEnglishOnly,
             spellsOutAuto: spellsOutAuto
         )
     }
@@ -189,21 +190,21 @@ struct IntakeSettingsPopover: View {
                         popoverWidth: 400,
                         leaf: "Intake.Button.Model"
                     ) {
-                        ModelPickerPopover(searchText: $modelSearch, installedOnly: $installedOnly)
+                        ModelPickerPopover(searchText: $modelSearch, installedOnly: $installedOnly, offersServices: true)
                     }
                 }
                 GridRow {
                     Text("Language")
                         .foregroundStyle(DS.Color.secondaryText)
                     LanguagePickerView(leaf: "Intake.Button.Language")
-                        .disabled(model.selectedModelCapabilities.supportedLanguages.isEnglishOnly)
+                        .disabled(model.fileModelCapabilities.supportedLanguages.isEnglishOnly)
                 }
             }
             .font(DS.Font.body)
 
             Divider()
 
-            if model.selectedModelCapabilities.supportsTranslate {
+            if model.fileModelCapabilities.supportsTranslate {
                 switchRow(
                     "Translate to English",
                     detail: "Writes the transcript in English, whatever was spoken.",
@@ -234,6 +235,13 @@ struct IntakeSettingsPopover: View {
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.warningText)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let notice = model.cloudTranscriptionNotice {
+                Label(notice, systemImage: "cloud")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Intake.Label.OnlineService")
             }
         }
         .controlSize(.small)

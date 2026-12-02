@@ -133,6 +133,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case whisperChunksAtPauses
     case whisperTemperature
     case whisperSamplingCandidates
+    case cloudTranscriptionService
 
     // MARK: - Ignored Segments and Find & Replace
     case ignoredSegmentRules
@@ -431,6 +432,7 @@ extension SettingKey {
         case .whisperChunksAtPauses: .bool(true, .pane(.transcriptionDefaults))
         case .whisperTemperature: .double(0, .pane(.transcriptionDefaults))
         case .whisperSamplingCandidates: .int(5, .pane(.transcriptionDefaults))
+        case .cloudTranscriptionService: .string("", .pane(.transcriptionDefaults))
 
         case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))
         case .findReplaceRules: .owner(.pane(.findReplace), survives: true)

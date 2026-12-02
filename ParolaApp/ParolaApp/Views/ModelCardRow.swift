@@ -184,6 +184,7 @@ struct ModelEngineIcon: View {
         switch engineID {
         case .parakeet: return "bird"
         case .whisperKit: return "waveform"
+        case .cloud: return "cloud"
         default: return "cpu"
         }
     }
@@ -192,6 +193,7 @@ struct ModelEngineIcon: View {
         switch engineID {
         case .parakeet: return .green
         case .whisperKit: return DS.Color.accent
+        case .cloud: return .blue
         default: return .secondary
         }
     }

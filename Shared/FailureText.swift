@@ -28,6 +28,7 @@ enum FailureText {
             }
             return String(localized: "The recording stopped saving partway. What was saved is kept.", bundle: bundle)
         case let error as CloudLLMError: return cloud(error, bundle: bundle)
+        case let error as CloudTranscriptionError: return cloudTranscription(error, bundle: bundle)
         case let error as OllamaError: return ollama(error, bundle: bundle)
         case let error as LanguageModelFactory.Failure:
             switch error {
@@ -349,6 +350,30 @@ enum FailureText {
     }
 
     // MARK: - AI
+
+    private nonisolated static func cloudTranscription(_ error: CloudTranscriptionError, bundle: Bundle) -> String {
+        switch error {
+        case .missingKey(let service):
+            return String(localized: "There's no API key for \(service). Add it in Settings › AI Services.", bundle: bundle)
+        case .refusedKey(let service):
+            return String(localized: "\(service) refused the API key.", bundle: bundle)
+        case .rejected(let service, let part, let count, let status, let message):
+            let line = count > 1
+                ? String(localized: "\(service) couldn't transcribe part \(part) of \(count) (HTTP \(status)), so the file has no transcript.", bundle: bundle)
+                : String(localized: "\(service) couldn't transcribe the audio (HTTP \(status)), so the file has no transcript.", bundle: bundle)
+            return [line, message].compactMap { $0 }.joined(separator: " ")
+        case .unreachable(let service, let part, let count) where count > 1:
+            return String(localized: "\(service) couldn't be reached while sending part \(part) of \(count), so the file has no transcript.", bundle: bundle)
+        case .unreachable(let service, _, _):
+            return String(localized: "\(service) couldn't be reached, so the file has no transcript.", bundle: bundle)
+        case .unreadableAnswer(let service, let part, let count) where count > 1:
+            return String(localized: "\(service) answered part \(part) of \(count) in a way Parola can't read, so the file has no transcript.", bundle: bundle)
+        case .unreadableAnswer(let service, _, _):
+            return String(localized: "\(service) answered in a way Parola can't read, so the file has no transcript.", bundle: bundle)
+        case .partTooLarge(let service):
+            return String(localized: "Part of the audio came out larger than \(service) accepts, so the file has no transcript.", bundle: bundle)
+        }
+    }
 
     private nonisolated static func cloud(_ error: CloudLLMError, bundle: Bundle) -> String {
         switch error {

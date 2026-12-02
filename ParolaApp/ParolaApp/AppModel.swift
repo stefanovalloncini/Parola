@@ -582,6 +582,10 @@ final class AppModel {
     var whisperSamplingCandidates: Int = SettingKey.whisperSamplingCandidates.defaultInt {
         didSet { defaults.set(whisperSamplingCandidates, for: .whisperSamplingCandidates) }
     }
+    /// The AI service files opened or dropped by hand are sent to, by its id; empty keeps them on this Mac.
+    var cloudTranscriptionServiceRaw: String = SettingKey.cloudTranscriptionService.defaultString {
+        didSet { defaults.set(cloudTranscriptionServiceRaw, for: .cloudTranscriptionService) }
+    }
     var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
     var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
     var removesLeadingDashes: Bool = SettingKey.removeLeadingDashes.defaultBool { didSet { defaults.set(removesLeadingDashes, for: .removeLeadingDashes) } }
@@ -1214,6 +1218,7 @@ final class AppModel {
 
     func activateModel(_ id: String) {
         selectedModel = id
+        chooseFileTranscriptionService(nil)
     }
 
     /// Applies the introduction's engine pick, called when the user moves on so clicking a card never starts a download.
@@ -1695,6 +1700,7 @@ final class AppModel {
         self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
         self.whisperTemperature = defaults.double(.whisperTemperature)
         self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
+        self.cloudTranscriptionServiceRaw = defaults.string(.cloudTranscriptionService)
         self.joinsSentences = defaults.bool(.joinSentences)
         self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
         self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
@@ -3900,6 +3906,7 @@ final class AppModel {
         let task: TranscriptionTask = (translateOverride ?? translate) ? .translate : .transcribe
         let settings = choices?.settings
             ?? TranscribeFileRequest.Settings(model: selectedModel, language: selectedLanguage, detectsSpeakers: detectsSpeakers(in: .files))
+        let cloud = arrival == nil && choices == nil ? fileCloudTarget() : nil
         // The lane keeps a watched file across a quit, so its run leaves no checkpoint to offer twice; nor does a run whose text is kept nowhere.
         let recoveryToken: Int? = arrival != nil || !keepsResult ? nil : fetchedLink.map {
             beginFileTranscribeRecovery(sourceURL: $0.link, title: $0.media.metadata.title, source: .web)
@@ -3909,8 +3916,8 @@ final class AppModel {
             guard let self else { return }
             do {
                 if !startsOutOfSight {
-                    phase = store.isInstalled(settings.model)
-                        ? .loadingModel(name: settings.model)
+                    phase = cloud != nil ? .transcribing(file: fileURL)
+                        : store.isInstalled(settings.model) ? .loadingModel(name: settings.model)
                         : .downloadingModel(name: settings.model, progress: 0)
                 }
                 modelResidency.sessionRunBegan()
@@ -3918,7 +3925,8 @@ final class AppModel {
                 let result = try await session.transcribe(
                     source: FileAudioSource(url: fileURL),
                     options: makeOptions(
-                        task: task, model: settings.model, language: settings.language, detectsSpeakers: settings.detectsSpeakers
+                        task: task, model: settings.model, language: settings.language, detectsSpeakers: settings.detectsSpeakers,
+                        cloud: cloud
                     ),
                     downloadProgress: makeDownloadProgressHandler(for: settings.model),
                     partialHandler: makeFilePartialHandler(runToken: runToken),
@@ -4162,11 +4170,13 @@ final class AppModel {
     }
 
     /// `source` is the kind of recording the run is on, whose Detect speakers choice it takes unless `detectsSpeakers` names one.
+    /// With `cloud`, the run sends its audio to that service instead of running `modelName`.
     func makeOptions(
-        task: TranscriptionTask, model modelName: String, language: String?, source: EntrySource = .file, detectsSpeakers: Bool? = nil
+        task: TranscriptionTask, model modelName: String, language: String?, source: EntrySource = .file, detectsSpeakers: Bool? = nil,
+        cloud: CloudTranscriptionTarget? = nil
     ) -> TranscriptionOptions {
         // Translate and speaker labels would fail the run; the session drops a prompt or word timings itself.
-        let caps = ModelCatalog.staticCapabilities(forID: modelName) ?? .whisperKitDefaults
+        let caps = cloud == nil ? ModelCatalog.staticCapabilities(forID: modelName) ?? .whisperKitDefaults : .cloudDefaults
         return TranscriptionOptions(
             model: modelName,
             language: language,
@@ -4179,7 +4189,8 @@ final class AppModel {
             whisperDecoding: whisperDecoding,
             mergesSentences: joinsSentences,
             removesLeadingDashes: removesLeadingDashes,
-            maximumSegmentLength: maximumSegmentLength > 0 ? maximumSegmentLength : nil
+            maximumSegmentLength: maximumSegmentLength > 0 ? maximumSegmentLength : nil,
+            cloud: cloud
         )
     }
 

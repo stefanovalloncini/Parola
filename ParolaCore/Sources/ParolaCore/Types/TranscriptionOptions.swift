@@ -49,6 +49,9 @@ public struct TranscriptionOptions: Sendable {
     /// The audio track to read, by its id in the file, as ``AudioTrackList`` lists them; nil reads what a player plays.
     public var audioTrack: Int32?
 
+    /// Sends the audio to this online service instead of running ``model`` on this Mac; nil keeps the run on device.
+    public var cloud: CloudTranscriptionTarget?
+
     public init(
         model: String? = nil,
         language: String? = nil,
@@ -64,7 +67,8 @@ public struct TranscriptionOptions: Sendable {
         mergesSentences: Bool = true,
         removesLeadingDashes: Bool = false,
         maximumSegmentLength: Int? = nil,
-        audioTrack: Int32? = nil
+        audioTrack: Int32? = nil,
+        cloud: CloudTranscriptionTarget? = nil
     ) {
         self.model = model
         self.language = language
@@ -81,6 +85,7 @@ public struct TranscriptionOptions: Sendable {
         self.removesLeadingDashes = removesLeadingDashes
         self.maximumSegmentLength = maximumSegmentLength
         self.audioTrack = audioTrack
+        self.cloud = cloud
     }
 
     public static let `default` = TranscriptionOptions()

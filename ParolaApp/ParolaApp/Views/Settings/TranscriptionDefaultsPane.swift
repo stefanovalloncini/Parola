@@ -35,6 +35,18 @@ struct TranscriptionDefaultsPane: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                    if let notice = model.cloudTranscriptionNotice {
+                        Text(verbatim: notice)
+                            .axLeaf("TranscriptionDefaults.Label.OnlineService")
+                    }
+                    if let note = model.cloudTranscriptionScopeNote {
+                        Text(verbatim: note)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let fallback = model.cloudTranscriptionFallbackNotice {
+                        SettingsWarning(fallback)
+                            .axLeaf("TranscriptionDefaults.Label.OnlineServiceFallback")
+                    }
                     if let warning = model.languageMismatchWarning {
                         SettingsWarning(warning)
                             .axLeaf("TranscriptionDefaults.Label.LanguageWarning")

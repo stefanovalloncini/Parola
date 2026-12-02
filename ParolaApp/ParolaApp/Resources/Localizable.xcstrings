@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Online services": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servizi online"
+          }
+        }
+      }
+    },
+    "%@ · sends the audio off this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · invia l'audio fuori da questo Mac"
+          }
+        }
+      }
+    },
+    "The audio of each file you open or drop, or link you paste, leaves this Mac and goes to %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di ogni file che apri o trascini, o di ogni link che incolli, esce da questo Mac e va a %@."
+          }
+        }
+      }
+    },
+    "Recordings, meetings, live text, dictation, the queue and watched folders stay on this Mac with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazioni, riunioni, testo in tempo reale, dettatura, coda e cartelle monitorate restano su questo Mac con %@."
+          }
+        }
+      }
+    },
+    "AI stays on this Mac, so files are transcribed here with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'AI resta su questo Mac, quindi i file vengono trascritti qui con %@."
+          }
+        }
+      }
+    },
+    "The service picked for files is gone from AI Services, so files are transcribed on this Mac with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il servizio scelto per i file non è più in Servizi AI, quindi i file vengono trascritti su questo Mac con %@."
+          }
+        }
+      }
+    },
+    "Your organization doesn't allow sending audio to an online service, so files are transcribed on this Mac with %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua organizzazione non consente di inviare l'audio a un servizio online, quindi i file vengono trascritti su questo Mac con %@."
+          }
+        }
+      }
+    },
+    "There's no API key for %@. Add it in Settings › AI Services.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manca la chiave API per %@. Aggiungila in Impostazioni › Servizi AI."
+          }
+        }
+      }
+    },
+    "%@ refused the API key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha rifiutato la chiave API."
+          }
+        }
+      }
+    },
+    "%@ couldn't transcribe part %lld of %lld (HTTP %lld), so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è riuscito a trascrivere la parte %lld di %lld (HTTP %lld), quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ couldn't transcribe the audio (HTTP %lld), so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è riuscito a trascrivere l'audio (HTTP %lld), quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ couldn't be reached while sending part %lld of %lld, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha risposto durante l'invio della parte %lld di %lld, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ couldn't be reached, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non risponde, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ answered part %lld of %lld in a way Parola can't read, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha risposto alla parte %lld di %lld in un modo che Parola non sa leggere, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "%@ answered in a way Parola can't read, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha risposto in un modo che Parola non sa leggere, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
+    "Part of the audio came out larger than %@ accepts, so the file has no transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte dell'audio è più grande di quanto %@ accetta, quindi il file non ha una trascrizione."
+          }
+        }
+      }
+    },
     "Set up by your organization.": {
       "extractionState": "manual",
       "localizations": {

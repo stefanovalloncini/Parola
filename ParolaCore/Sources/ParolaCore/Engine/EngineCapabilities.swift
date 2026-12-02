@@ -9,12 +9,15 @@ public struct EngineID: RawRepresentable, Hashable, Sendable, Codable, CustomStr
     public static let whisperKit = EngineID("whisperkit")
     public static let parakeet = EngineID("parakeet")
     public static let appleSpeech = EngineID("apple-speech")
+    /// An online service the audio is sent to, named per run in ``TranscriptionOptions/cloud``.
+    public static let cloud = EngineID("cloud")
 
     public var displayName: String {
         switch self {
         case .whisperKit:  return "WhisperKit"
         case .parakeet:    return "Parakeet"
         case .appleSpeech: return "Apple Speech"
+        case .cloud:       return "Online service"
         default:           return rawValue.capitalized
         }
     }
@@ -83,6 +86,15 @@ public struct EngineCapabilities: Sendable, Hashable {
         supportsInitialPrompt: false,
         supportsWordTimestamps: false,
         supportsDiarization: false
+    )
+
+    /// An online service: Whisper behind an endpoint, with speakers detected on this Mac afterwards.
+    public static let cloudDefaults = EngineCapabilities(
+        supportedLanguages: .all,
+        supportsTranslate: true,
+        supportsInitialPrompt: true,
+        supportsWordTimestamps: true,
+        supportsDiarization: true
     )
 
     /// Combine engine capabilities with a per-variant language tightening.
