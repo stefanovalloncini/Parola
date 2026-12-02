@@ -115,6 +115,13 @@ extension AppModel {
 
     var openEntryWindowIDs: [LibraryEntry.ID] { entryWindows.openIDs }
 
+    /// Window ▸ Close All Transcript Windows: each transcript in a window of its own closes; the main window stays.
+    func closeAllEntryWindows() {
+        for id in entryWindows.openIDs {
+            entryWindows.existingSession(for: id)?.window?.close()
+        }
+    }
+
     /// The segments whose text is selected in the main window's Paragraphs.
     var selectedParagraphSegmentIDs: [TranscriptSegment.ID] {
         (mainWindow?.firstResponder as? TranscriptNSTextView)?.selectedSegmentIDs ?? []

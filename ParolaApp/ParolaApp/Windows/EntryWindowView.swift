@@ -77,7 +77,7 @@ struct EntryWindowView: View {
         .navigationTitle(session.title)
         .navigationSubtitle(subtitle(session))
         .toolbar { toolbar(entryID: entryID, session: session) }
-        .background(WindowCloseReporter { model.releaseEntryWindow(session) })
+        .background(WindowCloseReporter(onWindow: { session.window = $0 }) { model.releaseEntryWindow(session) })
         .sheet(item: Binding(
             get: { model.readAloud.voicePrompt.flatMap { $0.origin == .entryWindow(entryID) ? $0 : nil } },
             set: { if $0 == nil { model.dismissVoicePrompt() } }
@@ -224,19 +224,22 @@ struct EntryViewerNotice: View {
 
 /// Reports the window's close: SwiftUI's `onDisappear` can trail a window teardown, and the player has to stop with it.
 struct WindowCloseReporter: NSViewRepresentable {
+    var onWindow: @MainActor (NSWindow) -> Void = { _ in }
     let onClose: @MainActor @Sendable () -> Void
 
     func makeNSView(context: Context) -> NSView {
-        CloseReportingView(onClose: onClose)
+        CloseReportingView(onWindow: onWindow, onClose: onClose)
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {}
 
     private final class CloseReportingView: NSView {
+        private let onWindow: @MainActor (NSWindow) -> Void
         private let onClose: @MainActor @Sendable () -> Void
         private var observer: (any NSObjectProtocol)?
 
-        init(onClose: @escaping @MainActor @Sendable () -> Void) {
+        init(onWindow: @escaping @MainActor (NSWindow) -> Void, onClose: @escaping @MainActor @Sendable () -> Void) {
+            self.onWindow = onWindow
             self.onClose = onClose
             super.init(frame: .zero)
         }
@@ -249,6 +252,7 @@ struct WindowCloseReporter: NSViewRepresentable {
             if let observer { NotificationCenter.default.removeObserver(observer) }
             observer = nil
             guard let window else { return }
+            onWindow(window)
             observer = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main
             ) { [onClose] _ in

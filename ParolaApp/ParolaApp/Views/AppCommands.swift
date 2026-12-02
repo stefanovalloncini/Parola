@@ -682,6 +682,19 @@ struct TranscriptCommands: View {
     }
 }
 
+/// The Window menu's own items; the menu lists every open window, transcript windows included, under them.
+struct WindowCommands: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Manage People…") { model.showingPeopleSheet = true }
+        Divider()
+        Button("Close All Transcript Windows") { model.closeAllEntryWindows() }
+            .disabled(model.openEntryWindowIDs.isEmpty)
+            .axLeaf("Menu.Window.CloseAllTranscriptWindows")
+    }
+}
+
 /// Its own view, so the transcript read that spots the last segment stays out of TranscriptCommands.body.
 private struct MergeSegmentMenuItem: View {
     let model: AppModel

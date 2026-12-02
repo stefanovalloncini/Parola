@@ -169,7 +169,7 @@ struct ParolaApp: App {
                 TranscriptCommands(model: model)
             }
             CommandGroup(after: .windowArrangement) {
-                Button("Manage People…") { model.showingPeopleSheet = true }
+                WindowCommands(model: model)
             }
         }
 

@@ -23,6 +23,7 @@ final class EntryWindowSession {
 
     let playback = TranscriptPlayback()
     let find: TranscriptFinder
+    @ObservationIgnored weak var window: NSWindow?
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private(set) var loadTask: Task<Void, Never>?

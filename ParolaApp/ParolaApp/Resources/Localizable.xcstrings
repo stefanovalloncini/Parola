@@ -13223,6 +13223,17 @@
         }
       }
     },
+    "Close All Transcript Windows": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi tutte le finestre delle trascrizioni"
+          }
+        }
+      }
+    },
     "Manage Prompts…": {
       "extractionState": "manual",
       "localizations": {
