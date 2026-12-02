@@ -4,6 +4,12 @@
     "NSAppleEventsUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola liest die Adresse des vorderen Browser-Tabs, um die Diktatregeln für diese Website anzuwenden und einen Anruf in diesem Tab zu benennen. Nichts verlässt den Mac."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33,6 +39,12 @@
     "NSAudioCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola nimmt das Systemaudio auf, um zu transkribieren, was auf dem Mac abgespielt wird."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -62,6 +74,12 @@
     "NSCalendarsFullAccessUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola liest den laufenden Kalendertermin, wenn die Aufnahme eines Meetings beginnt, und benennt die Aufnahme danach. Nichts verlässt den Mac."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -91,6 +109,12 @@
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola sendet ein Transkript an einen Webhook oder einen Obsidian-Vault im lokalen Netzwerk, sobald einer in den Einstellungen „Senden an“ hinzugefügt ist."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -120,6 +144,12 @@
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola nimmt Audio über das Mikrofon auf, um es lokal zu transkribieren."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -149,6 +179,12 @@
     "NSScreenCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola liest das vorderste Fenster, damit die KI, die Diktate bereinigt, mehr Kontext zur aktuellen Arbeit hat. Lässt sich in den Einstellungen ausschalten."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -178,6 +214,12 @@
     "NSSpeechRecognitionUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola verwendet Apple Speech, um Audio lokal zu transkribieren, wenn die Engine Apple Speech ausgewählt ist."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
