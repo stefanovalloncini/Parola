@@ -81,12 +81,15 @@ struct ReadAloudButtonStatusTests {
         }
     }
 
-    @Test("a language name inside a sentence is lowercase in Italian and capitalised elsewhere")
+    @Test("a language name inside a sentence is lowercase in Italian, Spanish and French and capitalised in English and German")
     func midSentenceLanguageName() {
         #expect(LanguageDisplay.midSentenceName(for: "it", locale: Locale(identifier: "it_IT")) == "italiano")
         #expect(LanguageDisplay.midSentenceName(for: "fr", locale: Locale(identifier: "it_IT")) == "francese")
         #expect(LanguageDisplay.midSentenceName(for: "unknown", locale: Locale(identifier: "it_IT")) == nil)
         #expect(LanguageDisplay.midSentenceName(for: "it", locale: Locale(identifier: "en_US")) == "Italian")
+        #expect(LanguageDisplay.midSentenceName(for: "it", locale: Locale(identifier: "es_ES")) == "italiano")
+        #expect(LanguageDisplay.midSentenceName(for: "it", locale: Locale(identifier: "fr_FR")) == "italien")
+        #expect(LanguageDisplay.midSentenceName(for: "it", locale: Locale(identifier: "de_DE")) == "Italienisch")
     }
 
     @Test("the blocked messages are the controller's own strings")
