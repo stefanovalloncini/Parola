@@ -51,6 +51,7 @@ struct TranscriptDetails: View {
     let facts: TranscriptFacts
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     private var entry: LibraryEntry? {
         guard let id = model.selectedEntryID else { return nil }
@@ -73,6 +74,9 @@ struct TranscriptDetails: View {
                     leaf: "Info.Menu.Folder"
                 ) {
                     EntryFolderMenuItems(model: model, entries: [entry])
+                }
+                if let source = TranscriptTitleBlock.source(entry.sourceLink) {
+                    sourceRow(source, entryID: entry.id)
                 }
             }
             if let updated = entry?.updatedAt {
@@ -161,6 +165,21 @@ struct TranscriptDetails: View {
                 .font(DS.Font.secondary)
                 .foregroundStyle(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The site a link transcription came from; the menu opens the page or copies its address.
+    private func sourceRow(_ source: (host: String, url: URL), entryID: LibraryEntry.ID) -> some View {
+        InfoMenuRow(
+            icon: "link",
+            label: "Source",
+            value: source.host,
+            help: source.url.absoluteString,
+            isEnabled: true,
+            leaf: "Info.Menu.Source"
+        ) {
+            Button("Open Link") { openURL(source.url) }
+            Button("Copy Link") { model.copySourceLink(of: entryID) }
         }
     }
 

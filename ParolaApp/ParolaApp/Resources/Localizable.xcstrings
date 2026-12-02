@@ -34832,6 +34832,17 @@
           }
         }
       }
+    },
+    "Open Link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri link"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
