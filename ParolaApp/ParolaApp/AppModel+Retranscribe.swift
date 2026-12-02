@@ -94,6 +94,7 @@ extension AppModel {
     /// Why the inspector's two menus are shut, or nil when they are open for business.
     var retranscribeUnavailableReason: String? {
         guard selectedEntryID != nil, !canRetranscribeSelectedEntry else { return nil }
+        if let deleted = selectedEntryAudioDeletedAt { return Self.audioDeletedNote(on: deleted) }
         return String(localized: "This transcript came in without its audio, so there is nothing to transcribe again.")
     }
 
@@ -287,7 +288,10 @@ extension AppModel {
         do {
             let loaded = try await library.load(entryID)
             guard let audioURL = loaded.document.audioURL else {
-                throw ParolaError.ioError(String(localized: "This transcript came in without its audio."))
+                throw ParolaError.ioError(
+                    loaded.entry.audioDeletedAt.map { Self.audioDeletedNote(on: $0) }
+                        ?? String(localized: "This transcript came in without its audio.")
+                )
             }
             filePartialText = ""
             fileTranscribeFraction = nil

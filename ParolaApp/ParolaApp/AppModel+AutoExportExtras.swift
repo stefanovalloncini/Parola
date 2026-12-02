@@ -59,7 +59,8 @@ extension AppModel {
         let target = ownedTarget(in: folder, base: exportFileBaseName(title), tail: "", fileExtension: "parola", owner: owner)
         let written = try ParolaDocument.write(
             transcript: document.transcript, audioURL: document.audioURL, to: target,
-            titleOverride: title, titleSource: document.manifest.titleSource, entrySource: document.manifest.source
+            titleOverride: title, titleSource: document.manifest.titleSource, entrySource: document.manifest.source,
+            audioDeletedAt: document.manifest.audioDeletedAt
         )
         OutputMarker.mark(written, owner: owner)
     }

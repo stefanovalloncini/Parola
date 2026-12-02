@@ -7,7 +7,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "listEntries",
                 area: .library,
-                summary: "Lists library entries, optionally filtered by category. Each entry carries id, title (as stored), displayTitle (as the rows show it), category, createdAt, durationSeconds, language, modelName, aiTitle, shortSummary and folder (the folder id, or null when unfiled).",
+                summary: "Lists library entries, optionally filtered by category. Each entry carries id, title (as stored), displayTitle (as the rows show it), category, createdAt, durationSeconds, language, modelName, aiTitle, shortSummary, folder (the folder id, or null when unfiled) and audioDeletedAt (when its audio was deleted, or null).",
                 kind: .sync,
                 args: [
                     .init(name: "limit", kind: .integer, required: false, summary: "Maximum entries to return", defaultValue: .int(50)),
@@ -33,6 +33,7 @@ extension ParolaAutomationServer {
                             "aiTitle": entry.aiTitle.map { .string($0) } ?? .null,
                             "shortSummary": entry.shortSummary.map { .string($0) } ?? .null,
                             "folder": ctx.model.libraryFolders.folderID(of: entry).map { .string($0.uuidString) } ?? .null,
+                            "audioDeletedAt": entry.audioDeletedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
                         ])
                     })
                 }
@@ -162,6 +163,30 @@ extension ParolaAutomationServer {
                     let id = try args.string("id")
                     ctx.model.deleteEntry(id)
                     return .object(["deleted": .string(id)])
+                }
+            ),
+
+            AutomationCommand(
+                name: "deleteEntryAudio",
+                area: .library,
+                summary: "Deletes a library entry's audio and keeps its transcript, the way Transcript ▸ Delete Audio… does once its alert is confirmed; playback of it stops first. Refused, with the reason the menu item is dimmed for, for an entry with no audio, one not yet transcribed, or one a run or a take still uses. Cannot be undone.",
+                kind: .mutating,
+                args: [
+                    .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
+                ],
+                handler: { args, ctx in
+                    let id = try args.string("id")
+                    guard ctx.model.libraryEntry(id: id) != nil else {
+                        throw AutomationError.invalidArgs(field: "id", reason: "no library entry with id \(id)")
+                    }
+                    if let reason = ctx.model.audioDeletionBlocker(for: id) { throw AutomationError.precondition(reason) }
+                    guard await ctx.model.deleteAudio(of: id) else {
+                        throw AutomationError.precondition(ctx.model.nonFatalWarning ?? "the audio was not deleted")
+                    }
+                    return .object([
+                        "entryID": .string(id),
+                        "audioDeletedAt": ctx.model.libraryEntry(id: id)?.audioDeletedAt.map { .double($0.timeIntervalSince1970) } ?? .null,
+                    ])
                 }
             ),
 

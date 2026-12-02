@@ -86,7 +86,7 @@ private struct LearnVoicesRow: View {
     }
 
     private var explanation: some View {
-        Text("Learns the voices of speakers you have already named.")
+        Text("Learns the voices of speakers you have already named, in transcripts that still have their audio.")
     }
 
     private var unavailable: some View {

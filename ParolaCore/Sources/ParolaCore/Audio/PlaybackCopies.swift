@@ -111,15 +111,22 @@ public enum PlaybackCopy {
                 ParolaLog.error(.models, "ffmpeg could not make a copy to play")
                 return nil
             }
-            let folder = destination.deletingLastPathComponent()
-            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-            if folder.pathExtension == "parola" { removeCopies(in: folder) }
-            try fileManager.moveItem(at: staged, to: destination)
-            return destination
+            return try place(staged, at: destination, for: media)
         } catch {
             ParolaLog.error(.models, "a copy to play was not kept", [.error: .error(error)])
             return nil
         }
+    }
+
+    /// Nil when the media went while the copy was made: an entry whose audio was deleted keeps no copy of it.
+    static func place(_ staged: URL, at destination: URL, for media: URL) throws -> URL? {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: media.path) else { return nil }
+        let folder = destination.deletingLastPathComponent()
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        if folder.pathExtension == "parola" { removeCopies(in: folder) }
+        try fileManager.moveItem(at: staged, to: destination)
+        return destination
     }
 
     /// Moves a copy a run made into place as `media`'s copy to play; its scratch folder goes with it.
@@ -192,6 +199,10 @@ public enum PlaybackCopy {
     }
 
     private static var bundleName: Regex<Substring> { /playback-[0-9]+--?[0-9]+\.m4a/ }
+
+    static func isBundleCopyName(_ name: String) -> Bool {
+        name.wholeMatch(of: bundleName) != nil
+    }
     private static var temporaryName: Regex<Substring> { /[0-9a-f]{16}-[0-9]+--?[0-9]+\.m4a/ }
 
     /// What the player plays: the copy alone, or the media's own video over the copy's sound.

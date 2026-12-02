@@ -278,6 +278,7 @@ extension AppModel {
         landingSteps = Task { [weak self] in
             let entry = try? await saving.value
             guard let self else { return }
+            if let entry { beginLandingSteps(of: entry.id) }
             if let entry { announceLanding(entry, saved) }
             let landing = namesByVoice ? await self.namesByVoice(saved, entry: entry) : saved
             let sidecars = sidecarsAfterNames ? writeBatchSidecars(landing) : eager
@@ -304,6 +305,7 @@ extension AppModel {
             await recording?.value
             await document?.value
             _ = await sidecars?.value
+            if let entry { endLandingSteps(of: entry.id) }
         }
     }
 

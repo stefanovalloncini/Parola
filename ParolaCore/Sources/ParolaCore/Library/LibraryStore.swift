@@ -127,6 +127,7 @@ public actor LibraryStore {
     private nonisolated let extraIndexerJobs: AsyncStream<@Sendable () async -> Void>.Continuation?
     private nonisolated let didDecodeDocument: (@Sendable () -> Void)?
     private nonisolated let didWriteBundle: (@Sendable () -> Void)?
+    private nonisolated let didRemoveMedia: (@Sendable (URL) -> Void)?
     private nonisolated let willCatchUpSearchIndex: (@Sendable () async -> Void)?
 
     /// `mirrorsToSpotlight` is how a sandbox or a test keeps its entries out of the user's Spotlight results.
@@ -144,15 +145,18 @@ public actor LibraryStore {
         var didDecodeDocument: (@Sendable () -> Void)?
         var didWriteBundle: (@Sendable () -> Void)?
         var willCatchUpSearchIndex: (@Sendable () async -> Void)?
+        var didRemoveMedia: (@Sendable (URL) -> Void)?
 
         init(
             didDecodeDocument: (@Sendable () -> Void)? = nil,
             didWriteBundle: (@Sendable () -> Void)? = nil,
-            willCatchUpSearchIndex: (@Sendable () async -> Void)? = nil
+            willCatchUpSearchIndex: (@Sendable () async -> Void)? = nil,
+            didRemoveMedia: (@Sendable (URL) -> Void)? = nil
         ) {
             self.didDecodeDocument = didDecodeDocument
             self.didWriteBundle = didWriteBundle
             self.willCatchUpSearchIndex = willCatchUpSearchIndex
+            self.didRemoveMedia = didRemoveMedia
         }
     }
 
@@ -168,6 +172,7 @@ public actor LibraryStore {
         self.didDecodeDocument = seams.didDecodeDocument
         self.didWriteBundle = seams.didWriteBundle
         self.willCatchUpSearchIndex = seams.willCatchUpSearchIndex
+        self.didRemoveMedia = seams.didRemoveMedia
         // Extra-indexer calls drain FIFO on one background worker: CoreSpotlight's XPC can
         // stall indefinitely (observed on ad-hoc dev builds), and a best-effort mirror index
         // must never block the library write path.
@@ -753,6 +758,9 @@ public actor LibraryStore {
         }
         if let measured = doc.manifest.durationSeconds, measured > 0 {
             doc.transcript.durationSeconds = measured
+        }
+        if role == .owner, doc.manifest.audioDeletedAt != nil {
+            await offActorIO { Self.removeMedia(in: bundleURL) }
         }
         if role == .owner, doc.manifest.sourceLink == nil,
            let link = SourceLink.webAddress(of: doc.transcript.sourceURL) {
@@ -1574,6 +1582,66 @@ public actor LibraryStore {
             try ParolaDocument.updateManifest(at: bundleURL) { $0.durationSeconds = duration }
         }
         try recacheEntry(at: bundleURL)
+    }
+
+    /// Why `deleteAudio` left an entry's audio where it was.
+    public enum AudioDeletionRefusal: Error, Equatable, Sendable {
+        case inRecentlyDeleted
+        case noAudio
+        /// No transcribed words: the audio is all the entry holds.
+        case noWords
+        case transcriptUnreadable
+    }
+
+    /// Deletes the entry's media for good and keeps its transcript. The manifest records the day before any file goes, so an
+    /// entry cut short between the two opens without audio either way, and its next load clears what was left.
+    @discardableResult
+    public func deleteAudio(of id: LibraryEntry.ID, at now: Date = Date()) async throws -> LibraryEntry {
+        let bundleURL = libraryURL.appendingPathComponent("\(id).parola", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        await beginMutation(of: id)
+        defer { endMutation(of: id) }
+        let manifest = try makeEntry(bundleURL: bundleURL).manifest
+        guard manifest.deletedAt == nil else { throw AudioDeletionRefusal.inRecentlyDeleted }
+        guard let audio = ParolaDocument.audioURL(in: bundleURL, manifest: manifest) else { throw AudioDeletionRefusal.noAudio }
+        let text = await offActorIO { try? ParolaDocument.readTranscriptText(at: bundleURL) }
+        guard let text else { throw AudioDeletionRefusal.transcriptUnreadable }
+        guard !text.isEmpty else { throw AudioDeletionRefusal.noWords }
+        var measured: Double?
+        if manifest.durationSeconds == nil {
+            measured = await AsyncTimeout.run(FileReadDeadline.header) { await FileAudioSource(url: audio).estimatedDuration() } ?? nil
+        }
+        cachedLoaded.remove(id)
+        var written = manifest
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.audioDeletedAt = now
+            manifest.audioFilename = nil
+            if let measured, measured.isFinite, measured > 0 { manifest.durationSeconds = measured }
+            written = manifest
+        }
+        await offActorIO { Self.removeMedia(in: bundleURL) }
+        didRemoveMedia?(bundleURL)
+        // The files are gone by now, so a failed re-read still answers with what was written.
+        return (try? recacheEntry(at: bundleURL)) ?? LibraryEntry(id: id, bundleURL: bundleURL, manifest: written)
+    }
+
+    /// Everything in a bundle made from its media: the media, a copy to play, a staged replacement and the loudness drawing.
+    nonisolated static func removeMedia(in bundleURL: URL) {
+        let kept: Set<String> = ["manifest.json", "transcript.json"]
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path)) ?? []
+        for name in names where !kept.contains(name) && isMediaFileName(name) {
+            try? FileManager.default.removeItem(at: bundleURL.appendingPathComponent(name))
+        }
+    }
+
+    private nonisolated static func isMediaFileName(_ name: String) -> Bool {
+        if name.hasPrefix("audio.") || name.hasPrefix(replacingPrefix) || name == LoudnessSidecar.fileName { return true }
+        #if os(macOS)
+        if PlaybackCopy.isBundleCopyName(name) { return true }
+        #endif
+        return false
     }
 
     static let replacingPrefix = ".replacing-"

@@ -15,7 +15,9 @@ extension AppModel {
 
     nonisolated static func storedAudioURL(of entry: LibraryEntry) throws -> URL {
         guard let name = entry.manifest.audioFilename, !name.isEmpty else {
-            throw ParolaError.ioError(String(localized: "This transcript came in without its audio."))
+            throw ParolaError.ioError(
+                entry.audioDeletedAt.map { audioDeletedNote(on: $0) } ?? String(localized: "This transcript came in without its audio.")
+            )
         }
         let url = entry.bundleURL.appendingPathComponent(name)
         guard FileManager.default.fileExists(atPath: url.path) else {

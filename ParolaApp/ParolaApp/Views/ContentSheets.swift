@@ -88,6 +88,22 @@ struct ContentSheetsModifier: ViewModifier {
             } message: {
                 Text("New transcripts will leave out any line that says only this. This transcript stays as it is.")
             }
+            .alert(
+                Self.audioDeletionTitle(for: model.pendingAudioDeletion),
+                isPresented: Binding(
+                    get: { model.pendingAudioDeletion != nil },
+                    set: { if !$0 { model.pendingAudioDeletion = nil } }
+                ),
+                presenting: model.pendingAudioDeletion
+            ) { _ in
+                Button("Cancel", role: .cancel) { model.pendingAudioDeletion = nil }
+                    .keyboardShortcut(.defaultAction)
+                    .axLeaf("Alert.Button.DeleteAudioCancel")
+                Button("Delete Audio", role: .destructive) { model.confirmDeleteAudio() }
+                    .axLeaf("Alert.Button.DeleteAudioConfirm")
+            } message: { _ in
+                Text("The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.")
+            }
             .alert("Discard this recording?", isPresented: $confirmingRecoveryDiscard) {
                 // Return keeps the take: only a deliberate click deletes it.
                 Button("Cancel", role: .cancel) {}
@@ -106,6 +122,11 @@ struct ContentSheetsModifier: ViewModifier {
         case .fileTranscription: String(localized: "Transcribe \(model.pendingRecovery?.sourceName ?? "the file") again?")
         case nil: ""
         }
+    }
+
+    static func audioDeletionTitle(for ask: AudioDeletionAsk?) -> String {
+        guard let ask else { return "" }
+        return String(localized: "Delete the audio of “\(ask.title)”?")
     }
 
     private var retranscribeTitle: String {

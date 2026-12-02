@@ -232,6 +232,7 @@ final class AppModel {
     var firstTranscribePick: FirstTranscribePick?
     /// The bulk re-run waiting on its alert, and the entries a bulk New Label waits on.
     var pendingBulkRetranscribe: BulkRetranscribeAsk?
+    var pendingAudioDeletion: AudioDeletionAsk?
     var pendingNewLabelEntryIDs: [LibraryEntry.ID]?
     /// How many files the last batch import dropped because the library already had them.
     var batchDuplicatesSkipped: Int = 0
@@ -392,6 +393,10 @@ final class AppModel {
     @ObservationIgnored var pendingMicTracks: [URL: StoppedMicTrack] = [:]
     /// Mic tracks waiting in a record of their own to be folded into their entry, by entry.
     @ObservationIgnored var micTrackRecords: [LibraryEntry.ID: MicTrackRecord] = [:]
+    /// Mic tracks handed to an entry whose record isn't set yet: their checkpoint is still being written.
+    @ObservationIgnored var micTracksArriving: [LibraryEntry.ID: Int] = [:]
+    /// Test seam: awaited after a mic track's checkpoint is written and before its record is set.
+    @ObservationIgnored var beforeMicTrackRecorded: (@MainActor () async -> Void)?
     /// The launch's folds of mic tracks that waited for their entries.
     @ObservationIgnored var micTrackFolds: Task<Void, Never>?
     /// Test seam: runs after each step of a fold; false stops the fold there, as a crash would.
@@ -2668,6 +2673,8 @@ final class AppModel {
     @ObservationIgnored var fileRunReply: FileRunReply?
     @ObservationIgnored var fileRunFailure: FileRunFailure?
     @ObservationIgnored var landingSteps: Task<Void, Never>?
+    /// Saved entries whose landing steps (exports, voice naming, sends) haven't all returned, counted: one entry can land twice at once.
+    @ObservationIgnored var entriesFinishingLanding: [LibraryEntry.ID: Int] = [:]
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
@@ -7432,19 +7439,23 @@ final class AppModel {
 
     /// Flushes a pending debounced transcript write immediately. Call at entry-switch or batch-select.
     /// With nothing edited it writes nothing: `updatedAt` and the search index must not move on browsing.
-    func flushPendingTranscriptSave() async {
+    /// False when an edit was waiting and its write failed.
+    @discardableResult
+    func flushPendingTranscriptSave() async -> Bool {
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
         let reindex = pendingSaveTextChanged
         pendingSaveTextChanged = false
-        guard hadEdit, let id = selectedEntryID, let transcript else { return }
+        guard hadEdit, let id = selectedEntryID, let transcript else { return true }
         let maps = pendingSaveMaps?.entryID == id ? pendingSaveMaps : nil
         do {
             try await library.updateTranscript(transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes)
             transcriptSaved(carrying: maps)
+            return true
         } catch {
             if maps != nil { nonFatalWarning = FailureText.message(for: error) }
+            return false
         }
     }
 
@@ -7540,20 +7551,31 @@ final class AppModel {
     }
 
     func saveProjectDocument() {
-        guard let transcript, let sourceFileURL else { return }
-        // A take still playing from its working file goes by its title, never the file's name.
-        let name = recordedTakeTitle(playing: sourceFileURL).map(TranscriptShareFile.safeName(for:))
-            ?? sourceFileURL.deletingPathExtension().lastPathComponent
+        guard let transcript else { return }
+        let entry = libraryEntries.first { $0.id == selectedEntryID }
+        let name: String
+        if let sourceFileURL {
+            // A take still playing from its working file goes by its title, never the file's name.
+            name = recordedTakeTitle(playing: sourceFileURL).map(TranscriptShareFile.safeName(for:))
+                ?? sourceFileURL.deletingPathExtension().lastPathComponent
+        } else {
+            name = TranscriptShareFile.safeName(
+                for: entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: showAITitles) } ?? String(localized: "Transcript")
+            )
+        }
         let suggested = name + ".parola"
         // A copy of a link's entry is still a link; with nothing loaded the writer derives it as before.
-        let entrySource = libraryEntries.first { $0.id == selectedEntryID }?.manifest.source
+        let entrySource = entry?.manifest.source
+        let audioDeletedAt = entry?.audioDeletedAt
+        let audio = sourceFileURL
         Task { [weak self] in
             guard let self else { return }
             guard let dest = await self.filePicker.chooseSaveDestination(suggestedName: suggested, allowedTypes: []) else { return }
             do {
                 try await AppModel.offMainIO {
                     let written = try ParolaDocument.write(
-                        transcript: transcript, audioURL: sourceFileURL, to: dest, entrySource: entrySource
+                        transcript: transcript, audioURL: audio, to: dest, entrySource: entrySource,
+                        audioDeletedAt: audioDeletedAt
                     )
                     OutputMarker.mark(written)
                 }

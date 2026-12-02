@@ -652,6 +652,12 @@ struct TranscriptCommands: View {
         }
         .disabled(!model.mainTranscriptCommandsEnabled || !model.selectedEntryHasStoredAudio)
         .axLeaf("Menu.Transcript.ExportAudio")
+        Button("Delete Audio…") {
+            guard let id = model.selectedEntryID else { return }
+            model.askToDeleteAudio(of: id)
+        }
+        .disabled(!model.mainTranscriptCommandsEnabled || !model.canDeleteSelectedEntryAudio)
+        .axLeaf("Menu.Transcript.DeleteAudio")
         Button("Export Segment Notes…") { model.exportSegmentNotesAsMarkdown() }
             .disabled(!model.canExportSegmentNotes)
         Button("Burn Subtitles into Video…") { model.requestBurnSubtitles() }

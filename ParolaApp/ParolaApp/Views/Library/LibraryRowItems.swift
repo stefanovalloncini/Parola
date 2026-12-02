@@ -8,7 +8,7 @@ enum LibraryRowItem: Hashable {
     case rename, pin, labels, moveToFolder, category
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
-    case delete
+    case deleteAudio, delete
 
     /// The menu's groups for these entries, with a divider between two.
     @MainActor
@@ -21,7 +21,7 @@ enum LibraryRowItem: Hashable {
         if model.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
         let open: [LibraryRowItem] = one ? [.open, .openInNewWindow, .reveal] + (linked ? [.copySourceLink] : []) : [.reveal]
-        return [open, organise, send, redoItems(model: model), [.delete]]
+        return [open, organise, send, redoItems(model: model), one ? [.deleteAudio, .delete] : [.delete]]
             .filter { !$0.isEmpty }
     }
 
@@ -63,6 +63,7 @@ enum LibraryRowItem: Hashable {
         case .transcribeAgain: String(localized: "Transcribe Again")
         case .generateCards:
             entries.count == 1 ? String(localized: "Generate AI Title and Summary") : String(localized: "Generate AI Titles and Summaries")
+        case .deleteAudio: String(localized: "Delete Audio…")
         case .delete: entries.count == 1 ? String(localized: "Delete") : RecentlyDeletedCopy.deleteSelection(entries.count)
         }
     }
@@ -85,6 +86,7 @@ enum LibraryRowItem: Hashable {
         case .sendTo: "paperplane"
         case .transcribeAgain: "arrow.clockwise"
         case .generateCards: "sparkles"
+        case .deleteAudio: "speaker.slash"
         case .delete: "trash"
         }
     }
@@ -93,6 +95,7 @@ enum LibraryRowItem: Hashable {
     func isEnabled(for entries: [LibraryEntry], model: AppModel) -> Bool {
         switch self {
         case .exportAudio, .transcribeAgain: entries.contains(where: AppModel.hasStoredAudio)
+        case .deleteAudio: entries.count == 1 && model.canDeleteAudio(of: entries[0].id)
         case .generateCards: model.isAIAvailable(for: .cardMetadata)
         default: true
         }
@@ -121,6 +124,7 @@ struct LibraryRowActions {
         case .exportAudio: if let id = ids.first { model.exportAudio(of: id) }
         case .transcribeAgain: model.askToTranscribeEntriesAgain(ids)
         case .generateCards: model.generateCardMetadata(for: ids)
+        case .deleteAudio: if let id = ids.first { model.askToDeleteAudio(of: id) }
         case .delete: delete(Set(ids))
         case .share: shareFromAccessibility()
         case .labels, .moveToFolder, .category, .exportFormats, .sendTo:

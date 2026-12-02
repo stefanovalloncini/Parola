@@ -269,6 +269,11 @@ extension AppModel {
     /// A mic track whose take is in the library now waits in a record of its own, which the next launch folds into that entry; false when the record didn't reach the disk.
     @discardableResult
     func keepMicTrack(_ mic: StoppedMicTrack, forEntry entryID: LibraryEntry.ID) async -> Bool {
+        micTracksArriving[entryID, default: 0] += 1
+        defer {
+            let left = (micTracksArriving[entryID] ?? 1) - 1
+            micTracksArriving[entryID] = left > 0 ? left : nil
+        }
         armTakeFileHeartbeat()
         recoveryGeneration += 1
         let generation = recoveryGeneration
@@ -284,6 +289,7 @@ extension AppModel {
             entryID: entryID
         ))
         let landed = await write?.value ?? false
+        await beforeMicTrackRecorded?()
         micTrackRecords[entryID] = MicTrackRecord(generation: generation, mic: mic)
         return landed
     }

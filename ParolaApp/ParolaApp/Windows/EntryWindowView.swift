@@ -111,6 +111,13 @@ struct EntryWindowView: View {
                 .onHover { inside in if inside { hintTask?.cancel() } else { flashEditHint() } }
                 .bandTransition(reduceMotion: reduceMotion)
             }
+            if let deleted = session.entry?.audioDeletedAt {
+                AssumedLanguageNote(
+                    text: AppModel.audioDeletedNote(on: deleted), hasTranslation: session.transcript?.translation != nil,
+                    icon: "speaker.slash", axID: "Transcript.Label.AudioDeleted"
+                )
+                .id(model.themeRevision)
+            }
         }
         .animation(reduceMotion ? nil : DS.Motion.route, value: session.find.isOpen)
     }

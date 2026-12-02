@@ -112,6 +112,9 @@ struct TranscriptDetails: View {
             if !audioTracks.isEmpty {
                 audioTrackRow
             }
+            if let deleted = entry?.audioDeletedAt {
+                InfoRow(icon: "speaker.slash", label: "Audio", value: String(localized: "Deleted on \(AppFormat.day(deleted))"))
+            }
             if speakerCount > 0, let speakerModel = model.transcript?.speakerModelName {
                 InfoRow(icon: "person.wave.2", label: "Speaker model", value: AppModel.speakerModelLabel(speakerModel))
             }

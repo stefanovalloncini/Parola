@@ -1,6 +1,149 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This transcript's audio was deleted on %@, so it can't be played or transcribed again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio di questa trascrizione è stato eliminato il %@, quindi non si può più riprodurre né trascrivere di nuovo."
+          }
+        }
+      }
+    },
+    "Parola is still working on this recording. Try again when it finishes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta ancora lavorando su questa registrazione. Riprova quando ha finito."
+          }
+        }
+      }
+    },
+    "Parola couldn't save your last change, so the audio was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a salvare l'ultima modifica, quindi l'audio è stato conservato."
+          }
+        }
+      }
+    },
+    "This transcript is in Recently Deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa trascrizione è in Eliminati di recente."
+          }
+        }
+      }
+    },
+    "Parola couldn't read this transcript, so the audio was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a leggere questa trascrizione, quindi l'audio è stato conservato."
+          }
+        }
+      }
+    },
+    "The audio wasn't deleted. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio non è stato eliminato. %@"
+          }
+        }
+      }
+    },
+    "Delete Audio…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina audio…"
+          }
+        }
+      }
+    },
+    "Delete Audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina audio"
+          }
+        }
+      }
+    },
+    "Delete the audio of “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare l'audio di “%@”?"
+          }
+        }
+      }
+    },
+    "The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file audio viene eliminato dalla libreria, insieme al video se c'è, e non si può recuperare. La trascrizione resta, ma non si potrà più riprodurre né trascrivere di nuovo."
+          }
+        }
+      }
+    },
+    "Deleted on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminato il %@"
+          }
+        }
+      }
+    },
+    "Learns the voices of speakers you have already named, in transcripts that still have their audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impara le voci dei parlanti a cui hai già dato un nome, nelle trascrizioni che hanno ancora il loro audio."
+          }
+        }
+      }
+    },
+    "This recording has no transcribed words yet, so its audio is all it holds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione non ha ancora parole trascritte, quindi il suo audio è tutto ciò che contiene."
+          }
+        }
+      }
+    },
     "Your organization doesn't allow sending audio to an online service.": {
       "extractionState": "manual",
       "localizations": {

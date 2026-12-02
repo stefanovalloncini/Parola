@@ -201,6 +201,7 @@ private struct BandKinds: Equatable {
     var language: Bool
     var speakers = false
     var skippedAudio = false
+    var audioDeleted = false
 }
 
 enum TranscriptDisplayMode: String, CaseIterable, Identifiable {
@@ -324,7 +325,8 @@ struct TranscriptPane: View {
             translation: TranslationStrip.shows(model),
             language: model.assumedLanguageNotice != nil,
             speakers: model.speakersSkippedNotice != nil,
-            skippedAudio: model.skippedAudioNotice != nil
+            skippedAudio: model.skippedAudioNotice != nil,
+            audioDeleted: model.selectedEntryAudioDeletedAt != nil
         )
         return VStack(spacing: 0) {
             if kinds.find {
@@ -358,6 +360,13 @@ struct TranscriptPane: View {
                 AssumedLanguageNote(
                     text: notice, hasTranslation: hasTranslation,
                     icon: "waveform.badge.exclamationmark", axID: "Transcript.Label.SkippedAudio"
+                )
+                .bandTransition(reduceMotion: reduceMotion)
+            }
+            if let deleted = model.selectedEntryAudioDeletedAt {
+                AssumedLanguageNote(
+                    text: AppModel.audioDeletedNote(on: deleted), hasTranslation: hasTranslation,
+                    icon: "speaker.slash", axID: "Transcript.Label.AudioDeleted"
                 )
                 .bandTransition(reduceMotion: reduceMotion)
             }

@@ -57,6 +57,8 @@ public struct ParolaDocument: Sendable {
         public var conversationSpeakers: [String]?
         /// Moments the user flagged, by time. Nil until the first flag lands; a manifest that has take markers and no flags reads them as flags.
         public var flags: [EntryFlag]?
+        /// When the user deleted the audio and kept the transcript. A reader treats the entry as having no audio from then on, whatever files are left.
+        public var audioDeletedAt: Date?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -89,7 +91,8 @@ public struct ParolaDocument: Sendable {
             sourceLink: String? = nil,
             folderID: UUID? = nil,
             conversationSpeakers: [String]? = nil,
-            flags: [EntryFlag]? = nil
+            flags: [EntryFlag]? = nil,
+            audioDeletedAt: Date? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -122,6 +125,7 @@ public struct ParolaDocument: Sendable {
             self.folderID = folderID
             self.conversationSpeakers = conversationSpeakers
             self.flags = flags
+            self.audioDeletedAt = audioDeletedAt
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -161,6 +165,7 @@ public struct ParolaDocument: Sendable {
             case folderID
             case conversationSpeakers
             case flags
+            case audioDeletedAt
         }
 
         public init(from decoder: any Decoder) throws {
@@ -198,6 +203,7 @@ public struct ParolaDocument: Sendable {
             conversationSpeakers = try c.decodeIfPresent([String].self, forKey: .conversationSpeakers)
             flags = try c.decodeIfPresent([EntryFlag].self, forKey: .flags)
                 ?? takeMarkers.flatMap { $0.isEmpty ? nil : EntryFlag.fromTakeMarkers($0) }
+            audioDeletedAt = try c.decodeIfPresent(Date.self, forKey: .audioDeletedAt)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -245,6 +251,7 @@ public struct ParolaDocument: Sendable {
             try c.encodeIfPresent(folderID, forKey: .folderID)
             try c.encodeIfPresent(conversationSpeakers, forKey: .conversationSpeakers)
             try c.encodeIfPresent(flags, forKey: .flags)
+            try c.encodeIfPresent(audioDeletedAt, forKey: .audioDeletedAt)
         }
     }
 
@@ -275,7 +282,8 @@ public struct ParolaDocument: Sendable {
         takeMarkers: [TimeInterval]? = nil,
         sourceAppBundleID: String? = nil,
         folderID: UUID? = nil,
-        conversationSpeakers: [String]? = nil
+        conversationSpeakers: [String]? = nil,
+        audioDeletedAt: Date? = nil
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -328,7 +336,8 @@ public struct ParolaDocument: Sendable {
                 sourceLink: SourceLink.webAddress(of: transcript.sourceURL),
                 folderID: folderID,
                 conversationSpeakers: conversationSpeakers,
-                flags: markers.map(EntryFlag.fromTakeMarkers)
+                flags: markers.map(EntryFlag.fromTakeMarkers),
+                audioDeletedAt: source == nil ? audioDeletedAt : nil
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
@@ -440,6 +449,7 @@ public struct ParolaDocument: Sendable {
     }
 
     static func audioURL(in bundleURL: URL, manifest: Manifest) -> URL? {
+        guard manifest.audioDeletedAt == nil else { return nil }
         let fm = FileManager.default
         if let stamped = manifest.audioFilename, !stamped.isEmpty {
             let candidate = bundleURL.appendingPathComponent(stamped)
