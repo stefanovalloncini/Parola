@@ -32,14 +32,10 @@ struct TranscriptionDefaultsPane: View {
                     Toggle("", isOn: $model.diarize).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.Diarize")
                 }
-                SettingRow("Detect speakers in",
-                           description: "Each one follows Detect speakers until you change it. Meetings count as app and system audio.") {
-                    VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                        ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
-                            Toggle(Self.title(of: kind), isOn: speakerDetectionBinding(kind))
-                                .toggleStyle(.checkbox)
-                                .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
-                        }
+                ForEach(SpeakerDetectionKind.allCases, id: \.self) { kind in
+                    SettingRow(Self.title(of: kind), description: Self.note(of: kind)) {
+                        Toggle(Self.title(of: kind), isOn: speakerDetectionBinding(kind)).labelsHidden()
+                            .axLeaf("TranscriptionDefaults.Toggle.Diarize.\(kind.rawValue)")
                     }
                 }
             } footer: {
@@ -90,6 +86,10 @@ struct TranscriptionDefaultsPane: View {
 
     private func speakerDetectionBinding(_ kind: SpeakerDetectionKind) -> Binding<Bool> {
         Binding(get: { model.detectsSpeakers(in: kind) }, set: { model.setDetectsSpeakers($0, in: kind) })
+    }
+
+    static func note(of kind: SpeakerDetectionKind) -> LocalizedStringKey? {
+        kind == .files ? "Each one follows Detect speakers until you change it. Meetings count as app and system audio." : nil
     }
 
     static func title(of kind: SpeakerDetectionKind) -> LocalizedStringKey {

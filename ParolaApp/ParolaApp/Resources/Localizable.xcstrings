@@ -9152,17 +9152,6 @@
         }
       }
     },
-    "Detect speakers in": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identifica gli speaker in"
-          }
-        }
-      }
-    },
     "Each one follows Detect speakers until you change it. Meetings count as app and system audio.": {
       "extractionState": "manual",
       "localizations": {
