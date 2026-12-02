@@ -56,6 +56,24 @@ struct ShortcutCatalogTests {
         #expect(keys.contains("Spazio"))
     }
 
+    @Test("the sheet reads in Spanish, French and German, every label and the Space key", arguments: [
+        ("es", "Espacio", []),
+        ("fr", "Espace", ["Capture", "Navigation", "Segments", "Transcriptions"]),
+        ("de", "Leertaste", ["Navigation", "Meetings"]),
+    ])
+    func addedLanguages(language: String, space: String, sameWords: [String]) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        let sections = ShortcutCatalog.sections(features: .all, bundle: bundle)
+        let english = ShortcutCatalog.sections(features: .all)
+        let titles = zip(english.map(\.title), sections.map(\.title)).filter { $0.0 == $0.1 && !sameWords.contains($0.0) }.map(\.0)
+        let labels = zip(english.flatMap(\.entries).map(\.label), sections.flatMap(\.entries).map(\.label)).filter { $0.0 == $0.1 && !sameWords.contains($0.0) }.map(\.0)
+        #expect(titles.isEmpty, "still English: \(titles)")
+        #expect(labels.isEmpty, "still English: \(labels)")
+        let keys = sections.flatMap(\.entries).map(\.keys)
+        #expect(keys.contains(space), "\(keys)")
+    }
+
     @Test("the Stage buttons' help names their keys, in Italian too")
     @MainActor
     func stageHelp() throws {

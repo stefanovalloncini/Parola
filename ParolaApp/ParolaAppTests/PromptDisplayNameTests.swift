@@ -18,14 +18,14 @@ struct PromptDisplayNameTests {
         #expect(yours.map(\.name) == ["Cleanup", "Mine"])
     }
 
-    @Test("every built-in has an Italian name, so none is left in English by a missing catalog row")
-    func everyBuiltInIsTranslated() throws {
-        let path = try #require(Bundle.main.path(forResource: "it", ofType: "lproj"))
-        let italian = try #require(Bundle(path: path))
-        let untranslated = Prompt.builtIns.filter { $0.displayName(bundle: italian).isEmpty }
+    @Test("every built-in has a name in each interface language, so none is left in English by a missing catalog row", arguments: ["it", "es", "fr", "de"])
+    func everyBuiltInIsTranslated(language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let translated = try #require(Bundle(path: path))
+        let untranslated = Prompt.builtIns.filter { $0.displayName(bundle: translated).isEmpty }
         #expect(untranslated.isEmpty)
         let missing = Prompt.builtIns.filter {
-            italian.localizedString(forKey: $0.name, value: "MISSING", table: nil) == "MISSING"
+            translated.localizedString(forKey: $0.name, value: "MISSING", table: nil) == "MISSING"
         }
         #expect(missing.isEmpty, "\(missing.map(\.name))")
     }
