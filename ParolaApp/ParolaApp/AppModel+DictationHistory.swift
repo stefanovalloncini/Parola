@@ -308,7 +308,9 @@ extension AppModel {
         openEntryFromLibrary(entryID, inNewWindow: false)
     }
 
-    func transcribeDictationAgain(_ id: UUID) async -> Bool {
+    /// `failure` hears why it failed in place of the main window's warning.
+    func transcribeDictationAgain(_ id: UUID, failure: ((String) -> Void)? = nil) async -> Bool {
+        await dictationHistory.settle()
         guard let record = dictationHistory.record(id: id), dictationHistory.hasAudio(record),
               let audio = await dictationHistory.audioURL(for: record), !dictationHistory.transcribing.contains(id)
         else { return false }
@@ -340,9 +342,32 @@ extension AppModel {
         } catch {
             modelResidency.retryPendingUnloads()
             ParolaLog.error(.dictation, "a dictation could not be transcribed again", [.error: .error(error)])
-            nonFatalWarning = String(localized: "Couldn't transcribe it again. \(FailureText.presented(error).localizedDescription)")
+            let message = String(localized: "Couldn't transcribe it again. \(FailureText.presented(error).localizedDescription)")
+            if let failure { failure(message) } else { nonFatalWarning = message }
             return false
         }
+    }
+
+    /// A take run again from its failure card: its text goes into its app when that app is in front, else onto the clipboard. Nil when it heard nothing.
+    func insertRetriedDictation(_ id: UUID) async -> DictationOutcome? {
+        guard let record = dictationHistory.record(id: id), record.hasText else { return nil }
+        let outcome: DictationOutcome
+        if mode == .test {
+            await CapturingTextInserter().insert(record.finalText)
+            outcome = .inserted
+        } else if let app = insertAgainTarget(for: record) {
+            do {
+                try await insertDictationText(record.finalText, into: app, url: record.host.flatMap { URL(string: "https://\($0)") })
+                outcome = .inserted
+            } catch {
+                outcome = .onClipboard(reason: error.localizedDescription)
+            }
+        } else {
+            copyDictationText(record.finalText)
+            outcome = .onClipboard(reason: TextInsertionError.targetChanged.localizedDescription)
+        }
+        dictationHistory.change(id) { $0.outcome = outcome }
+        return outcome
     }
 
     private func registerTranscribeAgainUndo(_ previous: DictationRecord) {

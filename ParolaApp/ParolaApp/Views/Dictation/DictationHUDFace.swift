@@ -43,6 +43,7 @@ struct DictationHUDFace: View {
     var onCancel: (() -> Void)?
     var onDismiss: (() -> Void)?
     var onShowHistory: (() -> Void)?
+    var onTryAgain: (() -> Void)?
     var onCopy: (() -> Void)?
     var onDownloadAgain: (() -> Void)?
     var onShowMenu: (() -> Void)?
@@ -265,6 +266,12 @@ struct DictationHUDFace: View {
                     .font(DS.Font.caption.weight(.semibold))
                     .foregroundStyle(DS.Color.accentInk)
                     .axLeaf("HUD.Button.DownloadAgain")
+            } else if let onTryAgain {
+                Button("Try Again", action: onTryAgain)
+                    .buttonStyle(.plain)
+                    .font(DS.Font.caption.weight(.semibold))
+                    .foregroundStyle(DS.Color.accentInk)
+                    .axLeaf("HUD.Button.TryAgain")
             } else if let onShowHistory {
                 Button("Show in History", action: onShowHistory)
                     .buttonStyle(.plain)

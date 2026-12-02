@@ -29,6 +29,7 @@ struct DictationView: View {
             onCancel: cancelOffered || controller.modelDownloadProgress != nil || controller.preparingModel ? onCancel : nil,
             onDismiss: onDismiss,
             onShowHistory: showInHistory,
+            onTryAgain: controller.canTryAgain ? { controller.tryAgain() } : nil,
             onCopy: copyHeld,
             onDownloadAgain: downloadAgain,
             onShowMenu: onShowMenu
@@ -45,6 +46,7 @@ struct DictationView: View {
     private var phase: DictationHUDPhase {
         if let progress = controller.modelDownloadProgress { return .downloading(progress) }
         if controller.preparingModel { return .preparing }
+        if controller.retrying { return .transcribing }
         switch state {
         case .idle:
             switch controller.beat {
@@ -52,6 +54,7 @@ struct DictationView: View {
             case .insertedUncleaned(let note, _)?: return .insertedUncleaned(note)
             case .nothingHeard?: return .nothingHeard
             case .refused(let message)?: return .failed(message)
+            case .copied(let message)?: return .copied(message)
             case nil: return .ready
             }
         case .listening: return .listening

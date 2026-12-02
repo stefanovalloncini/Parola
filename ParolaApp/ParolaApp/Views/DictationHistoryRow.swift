@@ -55,6 +55,11 @@ struct DictationHistoryRow: View {
         return "· " + parts.joined(separator: " · ")
     }
 
+    /// Its transcription failed, so running the audio again is a retry.
+    private var failedTake: Bool {
+        if case .notInserted = record.outcome { !record.hasText } else { false }
+    }
+
     private var lineTwo: (text: String, isNote: Bool) {
         if record.hasText { return (record.finalText, false) }
         if record.outcome == .empty { return (String(localized: "Nothing heard"), true) }
@@ -252,7 +257,8 @@ struct DictationHistoryRow: View {
         }
         if hasAudio {
             let idle = !isTranscribing
-            items.append(MenuActionItem(id: "transcribeAgain", title: Text("Transcribe Again"), isEnabled: { idle }, perform: actions.transcribeAgain))
+            let title = failedTake ? Text("Try Again") : Text("Transcribe Again")
+            items.append(MenuActionItem(id: "transcribeAgain", title: title, isEnabled: { idle }, perform: actions.transcribeAgain))
             items.append(MenuActionItem(id: "exportAudio", title: Text("Export Audio…"), perform: actions.exportAudio))
         }
         if record.libraryEntryID != nil {

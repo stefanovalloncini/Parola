@@ -31,6 +31,11 @@ final class DictationController {
     private(set) var heldText: String?
     /// The model the failed take couldn't load; the HUD offers to download it again.
     private(set) var brokenModel: String?
+    /// The failure card's Try Again is running the take's audio through transcription again.
+    private(set) var retrying = false {
+        didSet { if oldValue != retrying { placeHUD(animate: true) } }
+    }
+    @ObservationIgnored private var retryBeat: DictationBeat?
     private(set) var beat: DictationBeat?
     @ObservationIgnored private var beatTask: Task<Void, Never>?
 
@@ -504,9 +509,12 @@ final class DictationController {
         }
     }
 
-    /// A failure's HUD waits for this, or for the next press, so its reason can be read.
+    /// A failure's HUD waits for this, or for the next press, so its reason can be read. On a beat it closes the beat.
     func dismissFailure() {
-        guard case .failed = state else { return }
+        guard case .failed = state else {
+            endBeat()
+            return
+        }
         guard let coord = coordinator else {
             state = .idle
             appModel?.dictationState = .idle
@@ -584,11 +592,13 @@ final class DictationController {
         case .idle:
             inputWarning = nil
             stopWatchingEscape()
-            if previous != .idle, let next = DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID) {
+            retrying = false
+            if previous != .idle, let next = retryBeat ?? DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID) {
                 showBeat(next)
             } else {
                 hideHUD()
             }
+            retryBeat = nil
             lastOutcome = nil
             lastRecordID = nil
             lastCleanupFailure = nil
@@ -596,6 +606,7 @@ final class DictationController {
         case .listening:
             brokenModel = nil
             heldText = nil
+            retrying = false
             if previous != .listening {
                 playSound(.start)
                 noteStyleInForce()
@@ -649,6 +660,38 @@ final class DictationController {
         }
     }
 
+    /// A take whose transcription failed, with its audio kept in History, can run through transcription again.
+    var canTryAgain: Bool {
+        guard case .failed = state, !retrying, brokenModel == nil, let id = lastRecordID, let model = appModel, model.dictationHistoryIsOn,
+              let record = model.dictationHistory.record(id: id), !record.hasText, case .notInserted = record.outcome else { return false }
+        return model.dictationHistory.audioPending.contains(id) || model.dictationHistory.hasAudio(record)
+    }
+
+    /// The failure card's Try Again: the take's audio is transcribed again, and the text goes in as a take's would, unless the card went away meanwhile.
+    func tryAgain() {
+        guard canTryAgain, let id = lastRecordID, let model = appModel else { return }
+        retrying = true
+        Task { [weak self] in
+            var message: String?
+            let heard = await model.transcribeDictationAgain(id, failure: { message = $0 })
+            guard let self, self.retrying else { return }
+            guard heard else {
+                self.retrying = false
+                if let message { self.speak(message, .high) }
+                return
+            }
+            let outcome = await model.insertRetriedDictation(id)
+            guard self.retrying, case .failed = self.state else { return }
+            switch outcome {
+            case .onClipboard(let reason)?: self.retryBeat = .copied(reason)
+            case let landed?: self.lastOutcome = landed
+            case nil: self.lastOutcome = .empty
+            }
+            self.dismissFailure()
+            if case .idle = self.state { self.retrying = false }
+        }
+    }
+
     func takeFinished(_ report: DictationTakeReport) {
         lastOutcome = report.outcome
         lastCleanupFailure = report.cleanupFailure
@@ -664,6 +707,7 @@ final class DictationController {
         case .nothingHeard: speak(String(localized: "Nothing heard"), .low)
         case .refused(let message): speak(message, .high)
         case .insertedUncleaned(let note, _): speak(String(localized: "Inserted") + ". " + note, .medium)
+        case .copied(let message): speak(message, .medium)
         case .inserted: break
         }
         beatTask?.cancel()
@@ -807,7 +851,7 @@ final class DictationController {
         if modelDownloadProgress != nil { return true }
         if case .failed = state { return true }
         switch beat {
-        case .refused?, .nothingHeard?, .insertedUncleaned?: return true
+        case .refused?, .nothingHeard?, .insertedUncleaned?, .copied?: return true
         case .inserted?, nil: return false
         }
     }
@@ -920,7 +964,11 @@ final class DictationController {
         let listeningCompact: Bool
         if case .listening = state { listeningCompact = true } else { listeningCompact = modelDownloadProgress != nil || preparingModel }
         let failedMessageVisible: Bool
-        if case .failed = state { failedMessageVisible = true } else if case .insertedUncleaned? = beat { failedMessageVisible = true } else { failedMessageVisible = false }
+        switch (state, beat) {
+        case (.failed, _): failedMessageVisible = !retrying
+        case (_, .insertedUncleaned?), (_, .copied?): failedMessageVisible = true
+        default: failedMessageVisible = false
+        }
         let screen = NSScreen.main
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
@@ -1051,6 +1099,8 @@ enum DictationBeat: Equatable {
     case nothingHeard
     /// A press the key monitor turned away, with the reason.
     case refused(String)
+    /// A take run again from its failure card whose text could only go on the clipboard, with why.
+    case copied(String)
 
     init?(_ outcome: DictationOutcome?, cleanupFailure: DictationCleanupFailure? = nil, record: UUID? = nil) {
         switch outcome {
@@ -1071,6 +1121,7 @@ enum DictationBeat: Equatable {
         case .insertedUncleaned: .seconds(4)
         case .nothingHeard: .milliseconds(1_200)
         case .refused: .seconds(6)
+        case .copied: .seconds(4)
         }
     }
 }
