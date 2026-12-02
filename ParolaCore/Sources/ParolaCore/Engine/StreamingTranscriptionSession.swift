@@ -79,6 +79,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var pauseRequested = false
     private var capturePause: (@Sendable (Bool) async -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
+    private var writeFailedHandler: (@Sendable (String) -> Void)?
     /// Finished by a stop, which a take holding on past a failed download waits for.
     private var stopHeard: AsyncStream<Void>.Continuation?
     nonisolated let persistAudio: Bool
@@ -611,6 +612,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
         self.modelLease = modelLease
         self.persister = persister
+        if let writeFailedHandler { persister?.whenWriteFails(writeFailedHandler) }
         self.optionsForRun = options
         self.loop = loop
         self.startedAt = .now
@@ -652,6 +654,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     public func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {
         inputHandler = handler
+    }
+
+    public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        writeFailedHandler = handler
+        persister?.whenWriteFails(handler)
     }
 
     /// Only a microphone take restarts: Mac audio carries on over a sleep and one that ended by itself is told as it is today.

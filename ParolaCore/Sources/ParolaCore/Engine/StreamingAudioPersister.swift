@@ -13,6 +13,7 @@ final class StreamingAudioPersister: Sendable {
     private let writerTask: Task<URL?, Never>
     private let dropped = OSAllocatedUnfairLock(initialState: false)
     private let failed: OSAllocatedUnfairLock<Bool>
+    private let failureHandler: OSAllocatedUnfairLock<(@Sendable (String) -> Void)?>
 
     /// `failingAfter` is a test seam: writes past that many fail, the way a full disk would.
     init?(sampleRate: Double, filePrefix: String = "parola-recording", failingAfter writeLimit: Int? = nil) {
@@ -39,17 +40,21 @@ final class StreamingAudioPersister: Sendable {
         let audioFile = file
         let failed = OSAllocatedUnfairLock(initialState: false)
         self.failed = failed
+        let failureHandler = OSAllocatedUnfairLock<(@Sendable (String) -> Void)?>(initialState: nil)
+        self.failureHandler = failureHandler
         writerTask = Task.detached(priority: .utility) {
             var writes = 0
             var stopped = false
             for await samples in stream {
                 guard !stopped, !samples.isEmpty else { continue }
                 let allowed = writeLimit.map { writes < $0 } ?? true
-                if allowed, Self.append(samples, to: audioFile, format: format) {
-                    writes += 1
-                } else {
+                let failure = allowed ? Self.append(samples, to: audioFile, format: format) : FixedFailureText.recordingNotWritten
+                if let failure {
                     stopped = true
                     failed.withLock { $0 = true }
+                    failureHandler.withLock { $0 }?(failure)
+                } else {
+                    writes += 1
                 }
             }
             // A failed write keeps everything before it; only a file with nothing in it goes.
@@ -69,6 +74,11 @@ final class StreamingAudioPersister: Sendable {
     /// True when a write failed: the file ends where the failure began.
     var writeFailed: Bool {
         failed.withLock { $0 }
+    }
+
+    /// Calls `handler` once, with the reason, when a write fails; the writes before it stay in the file.
+    func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) {
+        failureHandler.withLock { $0 = handler }
     }
 
     func append(_ samples: [Float]) {
@@ -94,9 +104,10 @@ final class StreamingAudioPersister: Sendable {
         }
     }
 
-    private static func append(_ samples: [Float], to file: AVAudioFile, format: AVAudioFormat) -> Bool {
+    /// Nil once the chunk is on disk; otherwise why it isn't.
+    private static func append(_ samples: [Float], to file: AVAudioFile, format: AVAudioFormat) -> String? {
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else {
-            return false
+            return FixedFailureText.recordingNotWritten
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { src in
@@ -104,9 +115,10 @@ final class StreamingAudioPersister: Sendable {
         }
         do {
             try file.write(from: buffer)
-            return true
+            return nil
         } catch {
-            return false
+            ParolaLog.error(.streaming, "live take write failed", [.error: .error(error)])
+            return ModelDownloadFailure.isDiskFull(error) ? FixedFailureText.recordingDiskFull : FixedFailureText.recordingNotWritten
         }
     }
 }

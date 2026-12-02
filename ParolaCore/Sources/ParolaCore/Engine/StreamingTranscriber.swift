@@ -29,6 +29,9 @@ public protocol StreamingTranscriber: Sendable {
     func restartCapture() async throws
     /// Calls `handler` each time the microphone brought itself back on another input or after a stall; set before `start`.
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async
+    /// Calls `handler` once, with the reason, when the take's audio file stops taking writes; the take runs on and keeps what landed.
+    /// Set before `start`; a transcriber that keeps no file never calls it.
+    func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async
 }
 
 /// A start that ended before anything was decoded, because the capture never came up or its permission was refused; `text` is the sentence a `.failed` event carries.
@@ -51,6 +54,7 @@ public extension StreamingTranscriber {
     func stopCapturing() async {}
     func restartCapture() async throws {}
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
+    func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {}
 }
 
 public enum StreamingTranscriberFactory {

@@ -32,6 +32,59 @@ struct TakeWriteFailureTests {
     }
 }
 
+extension TranscriberMockSuites {
+    @MainActor
+    @Suite("Live take write failure", .serialized)
+    struct LiveTakeWriteFailureTests {
+        private func startLiveTake(_ model: AppModel, writeFailure: String, audio: URL) {
+            MockStreamingTranscriberRegistry.shared.install(MockTranscriberResponse(
+                segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "said before the disk went away")],
+                partials: ["said"], delayMs: 200, recordedAudio: audio, writeFailure: writeFailure
+            ))
+            model.useStreaming = true
+            model.selectedModel = "openai_whisper-tiny"
+            model.startRecording(source: .microphone)
+        }
+
+        @Test("a live take whose file stops taking writes stops at once, says why, and keeps what was written", .timeLimit(.minutes(1)))
+        func writeFailureStopsTheLiveTake() async throws {
+            let audio = try makeTakeWAV("live-write-failure", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            try await withMocksCleared(.streaming) {
+                let model = makeRecordingModel("live-write-failure")
+                startLiveTake(model, writeFailure: FixedFailureText.recordingNotWritten, audio: audio)
+                let recording = await waitUntil { model.recording?.state == .recording }
+                #expect(recording)
+
+                let stopped = await waitUntil(timeoutMs: 10_000) { !model.takeIsRunning }
+                #expect(stopped)
+                #expect(model.takeStopReason == AppModel.writeFailedTakeMessage())
+                let entry = try #require(await landedEntry(model))
+                let stored = try await model.library.load(entry.id).document
+                #expect(stored.transcript.text == "said before the disk went away")
+                #expect(model.exportNotice?.message == AppModel.writeFailedTakeMessage(), "the landing keeps the notice that says why it stopped")
+            }
+        }
+
+        @Test("a full disk is left to the free-space watch: the live take records on", .timeLimit(.minutes(1)))
+        func fullDiskLeavesTheLiveTakeRunning() async throws {
+            let audio = try makeTakeWAV("live-disk-full", seconds: 1)
+            defer { try? FileManager.default.removeItem(at: audio) }
+            try await withMocksCleared(.streaming) {
+                let model = makeRecordingModel("live-disk-full")
+                startLiveTake(model, writeFailure: FixedFailureText.recordingDiskFull, audio: audio)
+                let recording = await waitUntil { model.recording?.state == .recording }
+                #expect(recording)
+
+                try await Task.sleep(for: .milliseconds(600))
+                #expect(model.takeIsRunning)
+                model.stopRecordingAndTranscribe()
+                _ = await landedEntry(model)
+            }
+        }
+    }
+}
+
 /// A capture whose file the test can make stop taking writes; Stop then hands it back cut short.
 private actor WriteFailingCapture: LiveAudioSource {
     nonisolated let levelMeter = LevelMeter()

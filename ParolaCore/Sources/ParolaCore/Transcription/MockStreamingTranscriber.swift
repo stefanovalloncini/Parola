@@ -8,6 +8,8 @@ public actor MockStreamingTranscriber: StreamingTranscriber {
     private var isStarting = false
     private var endedWhileStarting: EndedWhileStarting?
     private var stopsWaitingForModel: [CheckedContinuation<Void, Never>] = []
+    private var writeFailedHandler: (@Sendable (String) -> Void)?
+    private var writeFailed = false
     public nonisolated let levelMeter = LevelMeter()
     public private(set) var pauseCalls: [Bool] = []
 
@@ -54,7 +56,7 @@ public actor MockStreamingTranscriber: StreamingTranscriber {
         continuation = cont
         let response = self.response
         let sleeper = self.sleeper
-        emitTask = Task {
+        emitTask = Task { [weak self] in
             let perStep = response.partials.isEmpty ? 0 : response.delayMs / response.partials.count
             for partial in response.partials {
                 if Task.isCancelled { return }
@@ -73,9 +75,21 @@ public actor MockStreamingTranscriber: StreamingTranscriber {
                 cont.yield(.failed(failure.message))
                 return
             }
+            if let reason = response.writeFailure { await self?.reportWriteFailure(reason) }
         }
         return stream
     }
+
+    public func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {
+        writeFailedHandler = handler
+    }
+
+    private func reportWriteFailure(_ reason: String) {
+        writeFailed = true
+        writeFailedHandler?(reason)
+    }
+
+    public func audioWasCutShort() async -> Bool { writeFailed }
 
     private static func finishedAfterModel(_ response: MockTranscriberResponse) -> AsyncStream<StreamingEvent> {
         let (stream, continuation) = AsyncStream<StreamingEvent>.makeStream()

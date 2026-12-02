@@ -507,6 +507,24 @@ struct StreamingTakeEndingTests {
         #expect(await session.audioWasCutShort())
     }
 
+    @Test("a take whose file stops taking writes says so at once, while it still records")
+    func writeFailureIsReportedWhileRecording() async throws {
+        let session = StreamingTranscriptionSession(persistAudio: true)
+        let reasons = Awaitable<[String]>([])
+        await session.whenWriteFails { reason in reasons.update { $0.append(reason) } }
+        let persister = try #require(StreamingAudioPersister(sampleRate: 16_000, failingAfter: 1))
+        let harness = TakeHarness()
+        _ = await launchTake(on: session, persister: persister, harness: harness)
+        let installedWait = await eventually { harness.installed }
+        #expect(installedWait)
+        harness.push([Float](repeating: 0.5, count: 8_000))
+        harness.push([Float](repeating: 0.5, count: 8_000))
+
+        await reasons.wait(until: { !$0.isEmpty }, "the write failure to be reported")
+        #expect(reasons.value == [FixedFailureText.recordingNotWritten])
+        await session.cancel()
+    }
+
     @Test("stopping the same take decodes its tail and keeps the audio")
     func stopKeepsTheTake() async throws {
         let session = StreamingTranscriptionSession(persistAudio: true)

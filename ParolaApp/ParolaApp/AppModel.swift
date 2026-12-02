@@ -5721,6 +5721,7 @@ final class AppModel {
     ) async {
         let labeler = streamingSpeakerLabeler(for: take.source.entrySource)
         await s.whenInputChanges(micInputHandler(take: take.id, namesDevice: true))
+        await s.whenWriteFails(takeWriteFailedHandler(take: take.id))
         do {
             let events = try await s.start(options: options, speakerLabeler: labeler, downloadProgress: downloadProgress)
             guard takeIsCurrent(take) else {
@@ -5963,6 +5964,7 @@ final class AppModel {
         let takeCategory = take?.category ?? pendingRecordingCategory ?? .transcription
         let takeSource = take?.source.entrySource ?? pendingRecordingSource
         let cutShort = await session?.audioWasCutShort() ?? false
+        let saysWhyItStopped = takeStoppedOnItsOwn && take != nil && recording?.takeID == take?.id
         let processed = await postProcessDetached(transcript)
         if cutShort, let audio = processed.sourceURL {
             _ = try? await AppModel.offMainIO { WAVHeaderRepair.makeReadable(audio) }
@@ -6053,7 +6055,7 @@ final class AppModel {
             StopTrace.log(.landed, since: landingStarted)
         }
         endLiveTake(take)
-        if cutShort {
+        if cutShort, !saysWhyItStopped {
             exportNotice = ExportNotice(
                 message: String(localized: "The recording stopped saving to disk partway, so its audio ends early."),
                 failures: [],

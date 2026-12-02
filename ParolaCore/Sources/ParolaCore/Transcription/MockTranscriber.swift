@@ -153,6 +153,8 @@ public struct MockTranscriberResponse: Sendable {
     public var recordedAudio: URL?
     /// A streaming mock stopped while its gate holds the start waits for the gate and then finishes with its segments, as a take does.
     public var waitsForModelOnStop: Bool
+    /// A streaming mock reports this write failure once its segments are out, and its audio counts as cut short from then on.
+    public var writeFailure: String?
 
     public init(
         segments: [TranscriptSegmentSeed] = [],
@@ -168,6 +170,7 @@ public struct MockTranscriberResponse: Sendable {
         gate: MockTranscriberGate? = nil,
         recordedAudio: URL? = nil,
         waitsForModelOnStop: Bool = false,
+        writeFailure: String? = nil,
         log: MockTranscriberLog? = nil
     ) {
         self.segments = segments
@@ -183,6 +186,7 @@ public struct MockTranscriberResponse: Sendable {
         self.gate = gate
         self.recordedAudio = recordedAudio
         self.waitsForModelOnStop = waitsForModelOnStop
+        self.writeFailure = writeFailure
         self.log = log
     }
 

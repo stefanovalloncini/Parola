@@ -58,6 +58,21 @@ struct StreamingAudioPersisterTests {
         #expect(try AVAudioFile(forReading: url).length == 3)
     }
 
+    @Test("the first failed write is reported once, while the take runs, with its reason")
+    func failedWriteIsReportedOnce() async throws {
+        let persister = try #require(StreamingAudioPersister(sampleRate: 16_000, failingAfter: 1))
+        let reasons = Awaitable<[String]>([])
+        persister.whenWriteFails { reason in reasons.update { $0.append(reason) } }
+        persister.append([0.1, 0.2, 0.3])
+        persister.append([0.4, 0.5])
+        persister.append([0.6])
+
+        await reasons.wait(until: { $0.count == 1 }, "the failure to be reported")
+        let url = await persister.finish()
+        if let url { try? FileManager.default.removeItem(at: url) }
+        #expect(reasons.value == [FixedFailureText.recordingNotWritten])
+    }
+
     @Test("a write that fails before anything landed leaves no file")
     func failedFirstWriteLeavesNothing() async throws {
         let persister = try #require(StreamingAudioPersister(sampleRate: 16_000, failingAfter: 0))
