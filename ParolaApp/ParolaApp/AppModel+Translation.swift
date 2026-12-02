@@ -34,9 +34,10 @@ extension AppModel {
         }
         let target = language.trimmingCharacters(in: .whitespaces).lowercased()
         guard !target.isEmpty else { return .refused("the language is empty") }
-        // The same language again fills the lines an edit left untranslated and keeps the rest.
-        let kept = transcript.translation.flatMap { $0.targetLanguage == target ? $0 : nil }
+        // A language already kept comes back as it was, filling only the lines an edit left untranslated.
+        let kept = transcript.translation(into: target)
         if let kept, !Self.hasUntranslatedLines(transcript, in: kept) {
+            await showTranslation(into: target)
             return .landed(cancelled: false, translation: kept)
         }
         let replacing = transcript.translation != nil && kept == nil
@@ -64,40 +65,57 @@ extension AppModel {
         }
         // The write is addressed to the entry that asked for it, so a run that finishes after the
         // user moved on still lands; only the transcript on screen is left alone.
-        if selectedEntryID == entryID { self.transcript?.translation = translation }
+        if selectedEntryID == entryID { self.transcript?.showTranslation(translation) }
         await persistTranslation(translation, for: entryID)
         return .landed(cancelled: outcome.cancelled, translation: translation)
     }
 
     /// What a fill lands on: the open entry's translation as it is now, so a line edited during the run stays dropped.
     private func liveTranslation(of entryID: LibraryEntry.ID, into target: String) -> TranscriptTranslation? {
-        guard selectedEntryID == entryID, let live = transcript?.translation, live.targetLanguage == target else { return nil }
-        return live
+        guard selectedEntryID == entryID else { return nil }
+        return transcript?.translation(into: target)
+    }
+
+    /// Shows the open transcript's kept translation into `language` as it is, translating nothing.
+    func showTranslation(into language: String) async {
+        guard let entryID = selectedEntryID, let transcript, let kept = transcript.translation(into: language),
+              transcript.translation != kept else { return }
+        if let shown = transcript.translation, readAloud.reads(entryID: entryID, source: .translation(language: shown.targetLanguage)) {
+            await readAloud.stop()
+        }
+        self.transcript?.showTranslation(kept)
+        await persistTranslation(kept, for: entryID)
     }
 
     private static func hasUntranslatedLines(_ transcript: Transcript, in translation: TranscriptTranslation) -> Bool {
         TranslationBatcher.units(from: transcript.segments).contains { translation.segments[$0.id] == nil }
     }
 
-    /// The one entry point for dropping a translation.
+    /// The one entry point for dropping a translation: the shown one goes, and the one shown before it, if kept, takes its place.
     func removeTranslation() async {
         guard let entryID = selectedEntryID, let removed = transcript?.translation else { return }
         translationCoordinator.remove(entryID: entryID)
         if readAloud.reads(entryID: entryID, source: .translation(language: removed.targetLanguage)) {
             await readAloud.stop()
         }
-        transcript?.translation = nil
-        registerTranslationUndo(String(localized: "Remove Translation"), restoring: removed, for: entryID)
+        transcript?.removeShownTranslation()
+        registerRemovalUndo(restoring: removed, for: entryID)
         await persistTranslation(nil, for: entryID)
     }
 
-    private func registerTranslationUndo(_ actionName: String, restoring old: TranscriptTranslation?, for entryID: LibraryEntry.ID) {
+    /// Undo shows the removed translation again and redo removes it again, each registering the other.
+    private func registerRemovalUndo(restoring removed: TranscriptTranslation, for entryID: LibraryEntry.ID) {
+        let actionName = String(localized: "Remove Translation")
         registerUndoStep(actionName: actionName) { model in
             guard model.selectedEntryID == entryID, model.transcript != nil else { return }
-            let current = model.transcript?.translation
-            model.transcript?.translation = old
-            model.registerTranslationUndo(actionName, restoring: current, for: entryID)
-            Task { await model.persistTranslation(old, for: entryID) }
+            model.transcript?.showTranslation(removed)
+            model.registerUndoStep(actionName: actionName) { model in
+                guard model.selectedEntryID == entryID, model.transcript?.translation == removed else { return }
+                model.transcript?.removeShownTranslation()
+                model.registerRemovalUndo(restoring: removed, for: entryID)
+                Task { await model.persistTranslation(nil, for: entryID) }
+            }
+            Task { await model.persistTranslation(removed, for: entryID) }
         }
     }
 

@@ -610,7 +610,30 @@ struct TranslationStripTests {
             let offered = await waitUntil { translateToItems(model).contains(polish) }
             #expect(offered, "\(translateToItems(model))")
             #expect(!translateToItems(model).contains(SupportedLanguages.displayName(for: "it")), "not the transcript's own language")
-            #expect(translateMenu(model).map(\.title) == ["Translate To", "Remove Translation"])
+            #expect(translateMenu(model).map(\.title) == ["Translate To", "Show Translation", "Remove Translation"])
+        }
+    }
+
+    @Test("Transcript ▸ Show Translation lists the languages kept, with the shown one checked")
+    func showTranslationListsTheKeptLanguages() async throws {
+        try await withIsolatedDefaults { defaults in
+            let model = try await openItalian(defaults)
+            let single = translateMenu(model).first { $0.title == "Show Translation" }
+            #expect(single?.isEnabled == false)
+            for language in ["en", "fr"] {
+                model.transcript?.showTranslation(
+                    TranscriptTranslation(targetLanguage: language, segments: [0: language], createdAt: Date(), provider: "mock")
+                )
+            }
+
+            let showItem = translateMenu(model).first { $0.title == "Show Translation" }
+            let item = try #require(showItem)
+            let names = item.submenu?.items.map(\.title) ?? []
+            let checked = item.submenu?.items.filter { $0.state == .on }.map(\.title) ?? []
+            let kept = ["en", "fr"].map { SupportedLanguages.displayName(for: $0) }
+            #expect(item.isEnabled)
+            #expect(Set(names) == Set(kept))
+            #expect(checked == [SupportedLanguages.displayName(for: "fr")])
         }
     }
 

@@ -142,6 +142,29 @@ struct LibraryStoreTests {
         #expect(try await store.load(entry.id).document.transcript.translation == nil)
     }
 
+    @Test("a translation into a second language keeps the first in the bundle, and removing it shows the first again")
+    func translationsAreKeptPerLanguage() async throws {
+        let (store, _) = try makeTempLibrary()
+        let entry = try await store.add(transcript: makeTranscript(), audioSource: nil)
+        let italian = TranscriptTranslation(
+            targetLanguage: "it", segments: [0: "ciao"], createdAt: Date(timeIntervalSince1970: 1_700_000_000), provider: "mock"
+        )
+        let german = TranscriptTranslation(
+            targetLanguage: "de", segments: [0: "hallo"], createdAt: Date(timeIntervalSince1970: 1_700_000_100), provider: "mock"
+        )
+
+        try await store.setTranslation(italian, for: entry.id)
+        try await store.setTranslation(german, for: entry.id)
+        let both = try await store.load(entry.id).document.transcript
+        #expect(both.translation == german)
+        #expect(both.otherTranslations == [italian])
+
+        try await store.setTranslation(nil, for: entry.id)
+        let after = try await store.load(entry.id).document.transcript
+        #expect(after.translation == italian)
+        #expect(after.otherTranslations == nil)
+    }
+
     @Test("a translation does not revert a transcript edit it never read")
     func setTranslationKeepsAnEditItNeverSaw() async throws {
         let (store, tmp) = try makeTempLibrary()

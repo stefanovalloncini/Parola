@@ -19782,6 +19782,17 @@
         }
       }
     },
+    "Show Translation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra traduzione"
+          }
+        }
+      }
+    },
     "Show Translations Side by Side": {
       "extractionState": "manual",
       "localizations": {

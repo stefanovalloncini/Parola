@@ -563,17 +563,74 @@ struct AppModelTranslationTests {
         #expect(stored.translation?.segments == [0: "mondo ciao", 1: "stai come"])
     }
 
-    @Test("translating again replaces the previous target")
-    func translatingAgainReplaces() async throws {
-        let (model, _) = try await loadedModel()
+    @Test("a second language is shown and the first is kept, on screen and in the bundle")
+    func translatingAnotherLanguageKeepsTheFirst() async throws {
+        let (model, entryID) = try await loadedModel()
         model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
 
         await model.translateTranscript(to: "en")
+        let english = try #require(model.transcript?.translation)
         model.translationCoordinator.translatorOverride = MockTranslator(mode: .map, map: ["ciao mondo": "hallo welt"])
         await model.translateTranscript(to: "de")
 
         #expect(model.transcript?.translation?.targetLanguage == "de")
         #expect(model.transcript?.translation?.segments == [0: "hallo welt"])
+        #expect(model.transcript?.otherTranslations == [english])
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        #expect(try await store.load(entryID).document.transcript.otherTranslations == [english])
+    }
+
+    @Test("a kept language comes back as it was, from Show Translation or Translate To, without translating again")
+    func keptLanguageComesBackUntranslated() async throws {
+        let (model, entryID) = try await loadedModel()
+        model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
+        await model.translateTranscript(to: "en")
+        let english = try #require(model.transcript?.translation)
+        await model.translateTranscript(to: "de")
+        let german = try #require(model.transcript?.translation)
+        model.translationCoordinator.translatorOverride = MockTranslator(mode: .map, map: ["ciao mondo": "changed"])
+
+        await model.showTranslation(into: "en")
+        #expect(model.transcript?.translation == english)
+        #expect(model.transcript?.otherTranslations == [german])
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        #expect(try await store.load(entryID).document.transcript.translation == english)
+
+        let result = await model.translateTranscript(to: "de")
+        #expect(result == .landed(cancelled: false, translation: german))
+        #expect(model.transcript?.translation == german)
+        #expect(model.transcript?.otherTranslations == [english])
+    }
+
+    @Test("Remove Translation drops the shown language and shows the one before it; undo and redo follow")
+    func removeShowsTheLanguageBefore() async throws {
+        let (model, entryID) = try await loadedModel()
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.undoManager = undo
+        model.translationCoordinator.translatorOverride = MockTranslator(mode: .reverseWords)
+        await model.translateTranscript(to: "en")
+        let english = try #require(model.transcript?.translation)
+        await model.translateTranscript(to: "de")
+        let german = try #require(model.transcript?.translation)
+
+        await model.removeTranslation()
+        #expect(model.transcript?.translation == english)
+        #expect(model.transcript?.otherTranslations == nil)
+
+        undo.undo()
+        #expect(model.transcript?.translation == german)
+        #expect(model.transcript?.otherTranslations == [english])
+
+        undo.redo()
+        #expect(model.transcript?.translation == english)
+        #expect(model.transcript?.otherTranslations == nil)
+        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let saved = await waitUntil {
+            let stored = try? await store.load(entryID).document.transcript
+            return stored?.translation == english && stored?.otherTranslations == nil
+        }
+        #expect(saved)
     }
 
     @Test("removing clears the transcript and the library bundle")

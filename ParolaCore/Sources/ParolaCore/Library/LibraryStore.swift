@@ -1320,10 +1320,16 @@ public actor LibraryStore {
         }
     }
 
-    /// Replaces the entry's translation, or clears it when `translation` is nil. Translations are
-    /// not searchable, so this write skips the index.
+    /// Shows `translation` on the entry, keeping the one shown before when it is in another language; nil drops the
+    /// shown one and shows the one before it. Translations are not searchable, so this write skips the index.
     public func setTranslation(_ translation: TranscriptTranslation?, for id: LibraryEntry.ID) async throws {
-        try await mutateTranscript(for: id, reindex: false) { $0.translation = translation }
+        try await mutateTranscript(for: id, reindex: false) { transcript in
+            if let translation {
+                transcript.showTranslation(translation)
+            } else {
+                transcript.removeShownTranslation()
+            }
+        }
     }
 
     /// Replaces the entry's chat. Chat is not searchable, so this write skips the index.

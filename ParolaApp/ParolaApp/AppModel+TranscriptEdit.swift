@@ -29,14 +29,14 @@ extension AppModel {
         if let assignments { applySpeakerAssignmentEdit(assignments) }
         guard undoable else { return }
         registerTranscriptUndo(
-            restoring: old, translationAfterEdit: new.translation, favorites: resolvedFavorites,
+            restoring: old, translationsAfterEdit: new.translations, favorites: resolvedFavorites,
             notes: resolvedNotes, actionName: actionName, textChanged: textChanged, assignments: inverseAssignments
         )
     }
 
     private func registerTranscriptUndo(
         restoring old: Transcript,
-        translationAfterEdit: TranscriptTranslation?,
+        translationsAfterEdit: [TranscriptTranslation],
         favorites: (old: Set<Int>, new: Set<Int>),
         notes: (old: [Int: String], new: [Int: String]),
         actionName: String,
@@ -50,7 +50,7 @@ extension AppModel {
         registerUndoStep(actionName: actionName) { model in
             guard model.selectedEntryID == entryID, let live = model.transcript else { return }
             model.applyTranscriptEdit(
-                old.restoring(generatedIn: live, translationAfterEdit: translationAfterEdit),
+                old.restoring(generatedIn: live, translationsAfterEdit: translationsAfterEdit),
                 actionName: actionName, textChanged: textChanged, favorites: inverseFavorites,
                 notes: inverseNotes, assignments: assignments
             )
@@ -82,7 +82,11 @@ extension AppModel {
         guard !trimmed.isEmpty, trimmed != t.segments[idx].text else { return }
         t.segments[idx].text = trimmed
         t.segments[idx].words = nil
-        t.translation?.segments[id] = nil
+        t.updateTranslations { translation in
+            var translation = translation
+            translation.segments[id] = nil
+            return translation
+        }
         applyTranscriptEdit(t, actionName: String(localized: "Edit Segment"))
     }
 
@@ -151,7 +155,7 @@ extension AppModel {
     private func applySegmentSurgery(_ segments: [TranscriptSegment], remaps: [SegmentRemap], actionName: String) {
         guard var t = transcript else { return }
         t.segments = segments
-        t.translation = remaps.reduce(t.translation) { $1.translation($0) }
+        t.updateTranslations { translation in remaps.reduce(translation) { $1.translation($0) ?? $0 } }
         let favorites = favoriteSegmentIDs
         let notes = segmentNotesByID
         applyTranscriptEdit(
@@ -326,15 +330,17 @@ extension AppModel {
 }
 
 extension Transcript {
-    /// What undo and redo put back: this snapshot's segments, with the AI results, chat and translation made since.
-    func restoring(generatedIn live: Transcript, translationAfterEdit: TranscriptTranslation?) -> Transcript {
+    /// What undo and redo put back: this snapshot's segments, with the AI results, chat and translations made since.
+    func restoring(generatedIn live: Transcript, translationsAfterEdit: [TranscriptTranslation]) -> Transcript {
         var restored = self
         restored.summary = live.summary
         restored.chapters = live.chapters
         restored.chatHistory = live.chatHistory
         restored.actionItems = live.actionItems
-        if live.translation != translationAfterEdit {
-            restored.translation = live.translation?.carried(from: live.segments, onto: segments)
+        if live.translations != translationsAfterEdit {
+            restored.translation = live.translation
+            restored.otherTranslations = live.otherTranslations
+            restored.updateTranslations { $0.carried(from: live.segments, onto: segments) }
         }
         return restored
     }
@@ -343,13 +349,15 @@ extension Transcript {
 extension Transcript {
     /// A line whose words changed loses the translation of the old ones; undo brings it back with the words.
     func droppingTranslations(ofLinesChangedFrom old: Transcript) -> Transcript {
-        guard var translation, !translation.segments.isEmpty else { return self }
+        guard translation != nil else { return self }
         let oldText = Dictionary(old.segments.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
-        for segment in segments where oldText[segment.id].map({ $0 != segment.text }) == true {
-            translation.segments[segment.id] = nil
-        }
+        let changed = segments.filter { segment in oldText[segment.id].map { $0 != segment.text } == true }.map(\.id)
         var dropped = self
-        dropped.translation = translation
+        dropped.updateTranslations { translation in
+            var translation = translation
+            for id in changed { translation.segments[id] = nil }
+            return translation
+        }
         return dropped
     }
 }

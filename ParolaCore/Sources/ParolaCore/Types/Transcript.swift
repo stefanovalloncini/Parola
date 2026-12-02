@@ -84,8 +84,12 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// correct; nil means the run answered no such question.
     public var languageDetection: LanguageDetection?
 
-    /// The transcript rendered in another language, or nil when it has never been translated.
+    /// The transcript rendered in another language, the one shown beside it; nil when it has never been translated.
     public var translation: TranscriptTranslation?
+
+    /// Translations into other languages, kept for when one is shown again: one per language, none in the shown one's
+    /// language, and nil when there are none. ``showTranslation(_:)`` and ``removeShownTranslation()`` keep it so.
+    public var otherTranslations: [TranscriptTranslation]?
 
     /// Action items found on their own, apart from the summary's; nil when none were ever looked for.
     public var actionItems: [ActionItem]?
@@ -110,6 +114,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         chatHistory: [ChatMessage]? = nil,
         languageDetection: LanguageDetection? = nil,
         translation: TranscriptTranslation? = nil,
+        otherTranslations: [TranscriptTranslation]? = nil,
         actionItems: [ActionItem]? = nil,
         speakersSkipped: SpeakersSkipped? = nil,
         speakerModelName: String? = nil
@@ -126,6 +131,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         self.chatHistory = chatHistory
         self.languageDetection = languageDetection
         self.translation = translation
+        self.otherTranslations = otherTranslations
         self.actionItems = actionItems
         self.speakersSkipped = speakersSkipped
         self.speakerModelName = speakerModelName
@@ -145,6 +151,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         chatHistory = try c.decodeIfPresent([ChatMessage].self, forKey: .chatHistory)
         languageDetection = try c.decodeIfPresent(LanguageDetection.self, forKey: .languageDetection)
         translation = try c.decodeIfPresent(TranscriptTranslation.self, forKey: .translation)
+        otherTranslations = try c.decodeIfPresent([TranscriptTranslation].self, forKey: .otherTranslations)
         actionItems = try c.decodeIfPresent([ActionItem].self, forKey: .actionItems)
         // A reason a later release adds reads as none, rather than failing the whole transcript.
         speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)

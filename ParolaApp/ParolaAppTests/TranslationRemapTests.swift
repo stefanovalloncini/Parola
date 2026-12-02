@@ -112,6 +112,26 @@ struct TranslationRemapTests {
         #expect(model.transcript?.translation == before)
     }
 
+    @Test("a translation kept in another language follows merges and edits too, and undo puts it back")
+    func keptTranslationFollowsEdits() async throws {
+        let (model, _) = try await loadedModel()
+        let undo = withUndo(model)
+        let italian = try #require(model.transcript?.translation)
+        model.transcript?.showTranslation(TranscriptTranslation(
+            targetLanguage: "fr", segments: [0: "bonjour le monde", 1: "deuxième segment"],
+            createdAt: Date(timeIntervalSince1970: 1_700_000_100), provider: "mock"
+        ))
+
+        model.mergeSegmentWithNext(id: 0)
+        #expect(model.transcript?.otherTranslations?.first?.segments == [0: "ciao mondo secondo segmento"])
+        model.editSegment(id: 0, newText: "hello")
+        #expect(model.transcript?.otherTranslations?.first?.segments == [:])
+
+        undo.undo()
+        undo.undo()
+        #expect(model.transcript?.otherTranslations == [italian])
+    }
+
     @Test("Replace All drops the translation of the lines it changed and no other")
     func replaceAllDropsChangedLines() async throws {
         let (model, _) = try await loadedModel()

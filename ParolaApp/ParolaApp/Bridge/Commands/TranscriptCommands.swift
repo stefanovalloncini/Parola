@@ -159,7 +159,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "removeTranslation",
                 area: .transcript,
-                summary: "Drops the open transcript's translation.",
+                summary: "Drops the translation shown on the open transcript; the one shown before it, if kept, takes its place.",
                 kind: .mutating,
                 handler: { _, ctx in
                     let had = ctx.model.transcript?.translation != nil

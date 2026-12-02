@@ -342,16 +342,16 @@ struct UndoTranscriptEditsTests {
         )
         live.chatHistory = [ChatMessage(role: .user, text: "what was said?")]
 
-        let restored = before.restoring(generatedIn: live, translationAfterEdit: nil)
+        let restored = before.restoring(generatedIn: live, translationsAfterEdit: [])
         #expect(restored.segments == before.segments)
         #expect(restored.translation?.segments == [0: "ciao mondo", 1: "secondo"])
         #expect(restored.translation?.targetLanguage == "it")
         #expect(restored.chatHistory == live.chatHistory)
 
-        let redone = live.restoring(generatedIn: restored, translationAfterEdit: nil)
+        let redone = live.restoring(generatedIn: restored, translationsAfterEdit: [])
         #expect(redone.translation?.segments == [5: "ciao mondo", 1: "secondo"])
 
-        let unchanged = before.restoring(generatedIn: live, translationAfterEdit: live.translation)
+        let unchanged = before.restoring(generatedIn: live, translationsAfterEdit: live.translations)
         #expect(unchanged.translation == nil)
     }
 
