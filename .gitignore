@@ -12,3 +12,6 @@ ParolaApp/ParolaApp.xcodeproj/
 # SwiftPM
 Package.resolved.lock
 .swiftpm/
+
+# Python
+__pycache__/
