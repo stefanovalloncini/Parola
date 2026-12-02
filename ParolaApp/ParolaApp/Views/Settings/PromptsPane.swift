@@ -20,7 +20,8 @@ struct PromptsPane: View {
                 } else {
                     RuleListRows(
                         custom, selection: $selection, leaf: "Prompts.Row", label: \.name, removeLabel: "Delete Prompt",
-                        asksBeforeRemoving: true, onRemove: { id in pendingDelete = custom.first { $0.id == id } }
+                        asksBeforeRemoving: true, onRemove: { id in pendingDelete = custom.first { $0.id == id } },
+                        onMove: isSearching || sortOption != .original ? nil : { move(fromOffsets: $0, toOffset: $1) }
                     ) { prompt in
                         PromptRow(prompt: prompt, onOpen: { editing = PromptEditDraft(prompt: prompt) })
                     }
@@ -54,7 +55,7 @@ struct PromptsPane: View {
                 }
             }
 
-            SettingHelper(text: "Built-in prompts are read-only. Add your own to get a new entry in the Transcript menu.")
+            SettingHelper(text: "Built-in prompts are read-only. Add your own to get a new entry in the Transcript menu, and drag them to change the order.")
         }
         .task { await reload() }
         .sheet(item: $editing) { draft in
@@ -166,6 +167,16 @@ struct PromptsPane: View {
         }
         await reload()
         await model.refreshDictationTriggerPrompts()
+    }
+
+    @MainActor
+    private func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        userPrompts.move(fromOffsets: source, toOffset: destination)
+        let order = userPrompts.map(\.id)
+        Task {
+            saveFailed = await model.promptLibrary.reorderUserPrompts(order) == false
+            await reload()
+        }
     }
 
     @MainActor

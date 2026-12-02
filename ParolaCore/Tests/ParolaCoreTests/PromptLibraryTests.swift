@@ -64,6 +64,20 @@ struct PromptLibraryTests {
         #expect(userPrompts.isEmpty)
     }
 
+    @Test("a new order for the user prompts is saved; one the order leaves out stays at the end")
+    func reorderPersists() async throws {
+        let url = makeTempStorage()
+        let lib = PromptLibrary(storageURL: url)
+        let a = await lib.addUserPrompt(name: "A", instructions: "a").prompt
+        let b = await lib.addUserPrompt(name: "B", instructions: "b").prompt
+        _ = await lib.addUserPrompt(name: "C", instructions: "c")
+
+        let saved = await lib.reorderUserPrompts([b.id, UUID(), a.id])
+        #expect(saved)
+        #expect(await lib.userPrompts.map(\.name) == ["B", "A", "C"])
+        #expect(await PromptLibrary(storageURL: url).userPrompts.map(\.name) == ["B", "A", "C"])
+    }
+
     @Test("an unparseable prompt file is kept aside instead of overwritten")
     func unreadableFileIsPreserved() async throws {
         let url = makeTempStorage()

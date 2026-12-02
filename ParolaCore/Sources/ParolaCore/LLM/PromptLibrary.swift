@@ -101,6 +101,17 @@ public actor PromptLibrary {
         return save()
     }
 
+    /// Puts the user prompts in the order of `ids`, the order every menu lists them in. A prompt the list
+    /// leaves out keeps its place after the ones it names; an unknown id is ignored.
+    @discardableResult
+    public func reorderUserPrompts(_ ids: [UUID]) -> Bool {
+        let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let prompts = userPrompts
+        let place = { (index: Int) in rank[prompts[index].id] ?? ids.count + index }
+        userPrompts = prompts.indices.sorted { place($0) < place($1) }.map { prompts[$0] }
+        return save()
+    }
+
     public func dismissOutdatedBuiltIn(_ id: UUID) {
         outdatedBuiltIns.removeAll { $0.id == id }
     }
