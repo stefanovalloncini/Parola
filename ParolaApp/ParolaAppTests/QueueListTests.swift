@@ -66,6 +66,36 @@ struct QueueListTests {
         #expect(model.batchJobs.map(\.id) == [running.id, next.id])
     }
 
+    @Test("a waiting row picks its own model from the installed ones, runs on it, and keeps it across a quit")
+    func rowPicksItsModel() async throws {
+        let model = makeModel()
+        model.availableModels = [
+            ModelInfo(name: "openai_whisper-tiny", label: "Whisper Tiny", approximateSizeBytes: 0, isMultilingual: true, isInstalled: true),
+            ModelInfo(name: "openai_whisper-base", label: "Whisper Base", approximateSizeBytes: 0, isMultilingual: true, isInstalled: true),
+        ]
+        let running = Self.job("running", .transcribing)
+        let waiting = Self.job("waiting", .pending)
+        model.batchJobs = [running, waiting]
+
+        #expect(titles(menu([waiting], in: model)) == ["Save to", "Model", "Remove", "|", "Cancel All…"])
+        #expect(titles(menu([running], in: model)) == ["Save to", "Cancel", "|", "Cancel All…"])
+
+        model.setBatchJobsModel([running.id, waiting.id], to: "openai_whisper-base")
+        #expect(model.batchJobs.map(\.model) == [nil, "openai_whisper-base"])
+        let chosen = try await model.batchJobInput(for: waiting, options: model.currentOptions)
+        #expect(chosen.options.model == "openai_whisper-base")
+        let plain = try await model.batchJobInput(for: model.batchJobs[0], options: model.currentOptions)
+        #expect(plain.options.model == model.selectedModel)
+
+        model.saveBatchQueueSnapshot()
+        let relaunched = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: model.library.libraryURL)
+        relaunched.restoreBatchQueue()
+        #expect(relaunched.batchJobs.map(\.model) == [nil, "openai_whisper-base"])
+
+        model.setBatchJobsModel([waiting.id], to: nil)
+        #expect(model.batchJobs[1].model == nil)
+    }
+
     @Test("right-clicking empty space while jobs run offers Cancel All… with no line above it")
     func emptySpaceMenuStartsWithCancelAll() {
         let model = makeModel()

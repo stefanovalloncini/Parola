@@ -26,6 +26,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
     public var folderID: UUID?
     /// A conversation recorded one file per speaker, run as one job: `url` is then where the tracks' mixdown is written.
     public var tracks: [ConversationTrack]?
+    /// The model this job runs on in place of the run's; nil runs the run's.
+    public var model: String?
 
     public init(
         id: UUID = UUID(),
@@ -38,7 +40,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         segmentCount: Int? = nil,
         sourceDigest: String? = nil,
         folderID: UUID? = nil,
-        tracks: [ConversationTrack]? = nil
+        tracks: [ConversationTrack]? = nil,
+        model: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -51,6 +54,7 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         self.sourceDigest = sourceDigest
         self.folderID = folderID
         self.tracks = tracks
+        self.model = model
     }
 
     public var displayName: String { url.deletingPathExtension().lastPathComponent }
@@ -175,7 +179,9 @@ public actor BatchQueue {
             continuation.yield(.started(jobID: job.id))
             let startedAt = ContinuousClock.now
             do {
-                let input = try await inputFor?(job, options) ?? BatchJobInput(source: job.url, options: options)
+                var jobOptions = options
+                if let model = job.model { jobOptions.model = model }
+                let input = try await inputFor?(job, jobOptions) ?? BatchJobInput(source: job.url, options: jobOptions)
                 if let tracks = job.tracks {
                     let transcript = try await transcribeConversation(
                         tracks, jobID: job.id, input: input, downloadProgress: downloadProgress, continuation: continuation

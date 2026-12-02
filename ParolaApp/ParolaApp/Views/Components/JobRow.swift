@@ -123,6 +123,8 @@ struct JobRow: View, Equatable {
     let exports: BatchJobExports?
     /// A conversation's one job says how many files it runs.
     let trackCount: Int?
+    /// The model the file runs on when it isn't the default one.
+    let modelID: String?
 
     // Optional: AppKit can build a List cell after SwiftUI tore the List down, and a required read traps "No Observable object of type AppModel found".
     @Environment(AppModel.self) private var model: AppModel?
@@ -144,12 +146,14 @@ struct JobRow: View, Equatable {
         self.folderID = job.folderID
         self.exports = exports
         self.trackCount = job.tracks?.count
+        self.modelID = job.model
     }
 
     nonisolated static func == (lhs: JobRow, rhs: JobRow) -> Bool {
         lhs.id == rhs.id && lhs.url == rhs.url && lhs.status == rhs.status && lhs.error == rhs.error
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
             && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
+            && lhs.modelID == rhs.modelID
     }
 
     private var exportFailure: String? {
@@ -212,6 +216,7 @@ struct JobRow: View, Equatable {
             status: status, progress: 0, error: error, segmentCount: segmentCount, exportFailure: exportFailure
         )
         if let trackCount { text += ", " + BatchJobStatus.tracks(trackCount) }
+        if let modelID { text += ", " + AppModel.modelLabel(modelID) }
         guard exportFailure == nil, let exports, let files = QueueOutcome.besideFile(exports) else { return text }
         return "\(text), \(files)"
     }
@@ -245,6 +250,10 @@ struct JobRow: View, Equatable {
                 ForEach(files, id: \.self) { BatchFormatChip(extension: $0) }
             }
             destinationTag
+            if let modelID {
+                tag(DS.Symbol.speechModel, AppModel.modelLabel(modelID))
+                    .help("Model")
+            }
         }
     }
 
@@ -273,8 +282,12 @@ struct JobRow: View, Equatable {
     }
 
     private func destinationLabel(_ name: String) -> some View {
+        tag("folder", name)
+    }
+
+    private func tag(_ symbol: String, _ name: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: "folder").font(.system(size: 10))
+            Image(systemName: symbol).font(.system(size: 10))
             Text(verbatim: name).lineLimit(1)
         }
         .font(DS.Font.secondary)

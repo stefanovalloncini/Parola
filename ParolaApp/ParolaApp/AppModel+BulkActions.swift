@@ -76,6 +76,11 @@ extension AppModel {
         var options = queued
         if let rerun = batchReruns[job.id], let model = options.model {
             options.diarize = makeOptions(task: .transcribe, model: model, language: nil, source: rerun.source).diarize
+        } else if job.tracks == nil, let chosen = Self.chosenModel(
+            current: batchJobs.first { $0.id == job.id }?.model, queued: job.model,
+            installed: Set(transcribeAgainModels.map(\.id)), fallback: selectedModel
+        ) {
+            options = makeOptions(task: translate ? .translate : .transcribe, model: chosen, language: options.language)
         }
         if job.tracks != nil {
             let input = conversationInput(for: job, options: options)
@@ -91,6 +96,12 @@ extension AppModel {
             batchMeetingScratch[job.id] = engineFile
         }
         return BatchJobInput(source: source, options: meetingOptions(options, stereo: job.url))
+    }
+
+    /// The run holds its own copy of the jobs, so a model picked after it started is read from the list; nil keeps the run's options.
+    nonisolated static func chosenModel(current: String?, queued: String?, installed: Set<String>, fallback: String) -> String? {
+        guard current != nil || queued != nil else { return nil }
+        return current.flatMap { installed.contains($0) ? $0 : nil } ?? fallback
     }
 
     func discardBatchScratch(for id: BatchJob.ID? = nil) {

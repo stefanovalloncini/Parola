@@ -297,6 +297,19 @@ struct JobRowTests {
         #expect(JobRow(job: shown).folderID == folder)
     }
 
+    @Test("a file's own model comes through the queue's buckets to its row, and VoiceOver reads it")
+    func rowKeepsItsModel() throws {
+        let job = BatchJob(url: URL(fileURLWithPath: "/tmp/JobRowTests/Standup.wav"), model: "openai_whisper-base")
+        let shown = try #require(BatchJobBuckets([job]).allRows.first)
+        let row = JobRow(job: shown)
+        #expect(row.modelID == "openai_whisper-base")
+        #expect(row != JobRow(job: BatchJob(id: job.id, url: job.url)))
+        let hosted = HostedWindow(row, width: 700, height: 80)
+        defer { hosted.close() }
+        let spoken = HostedAccessibility.elements(in: hosted.host).compactMap(\.label)
+        #expect(spoken.contains("Standup, Queued, \(AppModel.modelLabel("openai_whisper-base"))"), "\(spoken)")
+    }
+
     @Test("Largest First weighs a conversation by what its tracks weigh, not by its mix")
     func largestFirstWeighsTheTracks() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("JobRowTests-\(UUID().uuidString)", isDirectory: true)

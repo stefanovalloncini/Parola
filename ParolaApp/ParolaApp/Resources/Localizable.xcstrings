@@ -35008,6 +35008,17 @@
           }
         }
       }
+    },
+    "Default (%@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predefinito (%@)"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

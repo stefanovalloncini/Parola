@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import AVFoundation
+import os
 @testable import ParolaCore
 
 @Suite("Batch queue")
@@ -83,6 +84,28 @@ struct BatchQueueTests {
         #expect(reasons[first]?.contains("no room for the mix") == true)
         #expect(reasons.count == 2)
         #expect(started == jobs.map(\.id))
+    }
+
+    @Test("a job with its own model runs on it, and the others keep the run's")
+    func jobModelReplacesTheRunsModel() async throws {
+        struct Seen: Error {}
+        let jobs = [
+            BatchJob(url: URL(fileURLWithPath: "/tmp/no-such-file-1.wav"), model: "openai_whisper-base"),
+            BatchJob(url: URL(fileURLWithPath: "/tmp/no-such-file-2.wav")),
+        ]
+        let seen = OSAllocatedUnfairLock(initialState: [String?]())
+        let queue = try await makeQueue(behavior: .failToLoadAudio).queue
+        let events = await queue.process(
+            jobs: jobs, options: TranscriptionOptions(model: "openai_whisper-tiny"),
+            inputFor: { _, options in
+                seen.withLock { $0.append(options.model) }
+                throw Seen()
+            }
+        )
+        for await _ in events {}
+
+        let models = seen.withLock { $0 }
+        #expect(models == ["openai_whisper-base", "openai_whisper-tiny"])
     }
 
     @Test("a duration probe that never answers doesn't park the queue")

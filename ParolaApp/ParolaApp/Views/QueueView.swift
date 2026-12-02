@@ -346,6 +346,26 @@ struct QueueFolderChoices: View {
     }
 }
 
+/// The default model, then every installed one; the check marks the rows' shared pick.
+struct QueueModelChoices: View {
+    let model: AppModel
+    let variants: [ModelVariant]
+    /// `.some(nil)` is the default model; `nil` means the rows disagree, so nothing is checked.
+    let current: String??
+    let choose: (String?) -> Void
+
+    var body: some View {
+        Picker("Model", selection: Binding(get: { current }, set: { if let choice = $0 { choose(choice) } })) {
+            Text(verbatim: String(localized: "Default (\(AppModel.modelLabel(model.selectedModel)))")).tag(String??.some(nil))
+            ForEach(variants, id: \.id) { variant in
+                Text(verbatim: "\(variant.displayName) — \(variant.engineID.displayName)").tag(String??.some(variant.id))
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+}
+
 /// The right-click menu for the rows it was opened on: the selection when the clicked row is in it.
 struct QueueRowMenu: View {
     let model: AppModel
@@ -409,6 +429,19 @@ struct QueueRowMenu: View {
             )
             items.append(MenuActionItem(
                 id: "saveTo", title: Text("Save to"), submenu: AnyView(choices.environment(model)), leaf: "Row.ContextMenuItem.SaveTo"
+            ))
+        }
+        let variants = model.transcribeAgainModels
+        let choosable = jobs.filter { model.batchJobCanChangeModel($0.id) }
+        if variants.count > 1, !choosable.isEmpty {
+            let choosableIDs = Set(choosable.map(\.id))
+            let picks = Set(choosable.map(\.model))
+            let choices = QueueModelChoices(
+                model: model, variants: variants, current: picks.count == 1 ? picks.first : nil,
+                choose: { model.setBatchJobsModel(choosableIDs, to: $0) }
+            )
+            items.append(MenuActionItem(
+                id: "model", title: Text("Model"), submenu: AnyView(choices), leaf: "Row.ContextMenuItem.Model"
             ))
         }
         if !waiting.isEmpty {

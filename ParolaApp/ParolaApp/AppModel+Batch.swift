@@ -406,7 +406,7 @@ extension AppModel {
         let queued = batchJobs.filter { restorable.contains($0.status) && batchReruns[$0.id] == nil }
         let saved = (queued + deferredConversations).map { job in
             SavedQueueJob(
-                url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model,
+                url: job.url, tracks: job.tracks, model: batchConversations[job.id]?.model ?? job.model,
                 language: batchConversations[job.id]?.language, title: batchConversations[job.id]?.title
             )
         }
@@ -435,7 +435,7 @@ extension AppModel {
         else { return }
         lastSavedBatchQueue = saved
         let jobs = saved.map { saved -> BatchJob in
-            guard let tracks = saved.tracks else { return BatchJob(url: saved.url) }
+            guard let tracks = saved.tracks else { return BatchJob(url: saved.url, model: saved.model) }
             let id = UUID()
             batchConversations[id] = ConversationRun(
                 model: saved.model ?? selectedModel, language: saved.model == nil ? selectedLanguage : saved.language,
@@ -521,6 +521,20 @@ extension AppModel {
     func mutateBatchJob(_ id: BatchJob.ID, _ change: (inout BatchJob) -> Void) {
         guard let idx = batchJobs.firstIndex(where: { $0.id == id }) else { return }
         change(&batchJobs[idx])
+    }
+
+    /// A file that hasn't run yet, or that failed and waits for Retry; a re-run keeps its entry's model and a conversation its own.
+    func batchJobCanChangeModel(_ id: BatchJob.ID) -> Bool {
+        guard let job = batchJobs.first(where: { $0.id == id }), job.tracks == nil, batchReruns[id] == nil else { return false }
+        return job.status == .pending || job.status == .failed || job.status == .cancelled
+    }
+
+    /// nil puts the files back on the default model.
+    func setBatchJobsModel(_ ids: Set<BatchJob.ID>, to modelID: String?) {
+        for id in ids where batchJobCanChangeModel(id) {
+            mutateBatchJob(id) { $0.model = modelID }
+        }
+        saveBatchQueueSnapshot()
     }
 
     /// Marks the job's row; its transcript opens only through `openBatchJobTranscript`, where the user sees it.
