@@ -271,6 +271,7 @@ actor WhisperKitTranscriber: Transcriber {
             )
         }
         var raw: [TranscriptionSegment] = []
+        let starts = outcomes.flatMap { $0.segments.map(\.start) }
         for result in outcomes {
             let kept = options.language == nil ? result.language : nil
             raw += try await LanguageHearingKit.$kept.withValue(kept) {
@@ -280,8 +281,11 @@ actor WhisperKitTranscriber: Transcriber {
                         segments, in: samples, options: options, timeTokenBegin: timeTokenBegin, decode: redecode
                     )
                 }
-                return try await BlankFallbackRescue.rescued(
+                let rescued = try await BlankFallbackRescue.rescued(
                     segments, in: samples, options: options, speechFloor: floor, decode: redecode
+                )
+                return try await PhraseLoops.redecoded(
+                    rescued, in: samples, options: options, following: starts, decode: redecode
                 )
             }
         }
