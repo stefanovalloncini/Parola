@@ -33,7 +33,7 @@ private final class FakeStreaming: StreamingModelResidency {
     let warmGate: Gate?
     let onEvict: (@Sendable (String) -> Void)?
     private let resident = OSAllocatedUnfairLock<[String]>(initialState: [])
-    private let timeouts = OSAllocatedUnfairLock<[Duration]>(initialState: [])
+    private let timeouts = OSAllocatedUnfairLock<[Duration?]>(initialState: [])
 
     init(log: EventLog, warmGate: Gate? = nil, resident: [String] = [], onEvict: (@Sendable (String) -> Void)? = nil) {
         self.log = log
@@ -42,7 +42,7 @@ private final class FakeStreaming: StreamingModelResidency {
         self.resident.withLock { $0 = resident }
     }
 
-    var idleTimeouts: [Duration] { timeouts.withLock { $0 } }
+    var idleTimeouts: [Duration?] { timeouts.withLock { $0 } }
 
     func warm(_ name: String) async {
         log.add("warm \(name)")
@@ -57,7 +57,7 @@ private final class FakeStreaming: StreamingModelResidency {
     }
 
     func residentModelNames() async -> [String] { resident.withLock { $0 } }
-    func setIdleTimeout(_ timeout: Duration) async { timeouts.withLock { $0.append(timeout) } }
+    func setIdleTimeout(_ timeout: Duration?) async { timeouts.withLock { $0.append(timeout) } }
 }
 
 private actor FakeHolder: LoadedModelHolder {
@@ -810,6 +810,36 @@ struct ModelResidencyTests {
         #expect(rig.streaming.idleTimeouts == [.seconds(5)])
     }
 
+    // MARK: - How long models stay loaded
+
+    @Test("models stay loaded ten minutes, as before, until the setting says otherwise, and the choice is saved")
+    func keepLoadedDefaultsToTenMinutes() {
+        let defaults = temporaryDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("keep-loaded"))
+        #expect(model.modelKeepLoaded == .tenMinutes)
+        #expect(ModelKeepLoaded.tenMinutes.idleTimeout == .seconds(600))
+
+        model.modelKeepLoaded = .untilQuit
+        #expect(defaults.string(forKey: "modelKeepLoaded") == "untilQuit")
+        defaults.set("thirtyMinutes", forKey: "modelKeepLoaded")
+        model.reloadSettings()
+        #expect(model.modelKeepLoaded == .thirtyMinutes)
+    }
+
+    @Test("a choice reaches the transcription, dictation and live model caches alike",
+          arguments: [ModelKeepLoaded.afterEachUse, .fiveMinutes, .thirtyMinutes, .untilQuit])
+    func keepLoadedReachesEveryCache(_ choice: ModelKeepLoaded) async {
+        let rig = makeRig()
+
+        rig.model.modelKeepLoaded = choice
+
+        let forwarded = await waitUntil { rig.streaming.idleTimeouts == [choice.idleTimeout] }
+        #expect(forwarded)
+        let fileWait = await rig.model.session.idleTimeout
+        let dictationWait = await rig.model.dictationController.fallbackSession.idleTimeout
+        #expect(fileWait == choice.sessionIdleSeconds)
+        #expect(dictationWait == choice.sessionIdleSeconds)
+    }
 }
 
 extension TranscriberMockSuites {

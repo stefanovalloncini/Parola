@@ -47,6 +47,7 @@ struct ModelsSettingsPane: View {
     var body: some View {
         SettingsForm {
             usageCard
+            memorySection
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,6 +131,26 @@ struct ModelsSettingsPane: View {
             if let error = model.modelActionError {
                 modelError(error)
             }
+        }
+    }
+
+    private var memorySection: some View {
+        @Bindable var model = model
+        return Section {
+            SettingRow("Keep models loaded",
+                       description: "A loaded model starts the next transcription sooner. Parola still frees it when the Mac runs low on memory.") {
+                Picker("", selection: $model.modelKeepLoaded) {
+                    ForEach(ModelKeepLoaded.allCases) { choice in
+                        Text(choice.label).tag(choice)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .axLeaf("LocalModels.Picker.KeepLoaded")
+            }
+        } header: {
+            Text("Memory")
         }
     }
 

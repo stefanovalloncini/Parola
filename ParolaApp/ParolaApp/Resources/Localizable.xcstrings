@@ -34336,6 +34336,94 @@
           }
         }
       }
+    },
+    "Memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria"
+          }
+        }
+      }
+    },
+    "Keep models loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni i modelli in memoria"
+          }
+        }
+      }
+    },
+    "A loaded model starts the next transcription sooner. Parola still frees it when the Mac runs low on memory." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un modello già in memoria fa partire prima la trascrizione successiva. Parola lo libera comunque quando il Mac ha poca memoria."
+          }
+        }
+      }
+    },
+    "Unload after each use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera dopo ogni uso"
+          }
+        }
+      }
+    },
+    "For 5 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per 5 minuti"
+          }
+        }
+      }
+    },
+    "For 10 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per 10 minuti"
+          }
+        }
+      }
+    },
+    "For 30 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per 30 minuti"
+          }
+        }
+      }
+    },
+    "Until Parola quits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché Parola resta aperta"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

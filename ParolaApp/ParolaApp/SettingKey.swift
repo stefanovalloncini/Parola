@@ -171,6 +171,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case transcriptDisplayMode
     case mainWindowAlwaysOnTop
     case pinnedModel
+    case modelKeepLoaded
     case liveCaptionsFontSize = "liveCaptions.fontSize"
     case liveCaptionsOpacity = "liveCaptions.opacity"
     case presenterFontSize = "presenter.fontSize"
@@ -452,6 +453,7 @@ extension SettingKey {
             .string(TranscriptDisplayMode.transcript.rawValue, .noPane) { $0.transcriptDisplayMode = try $1.settingChoice(TranscriptDisplayMode.self) }
         case .mainWindowAlwaysOnTop: .bool(false, .noPane)
         case .pinnedModel: .string("", .noPane)
+        case .modelKeepLoaded: .string(ModelKeepLoaded.tenMinutes.rawValue, .noPane)
         case .liveCaptionsFontSize: .double(22, .pane(.liveCaptions))
         case .liveCaptionsOpacity: .double(1, .pane(.liveCaptions))
         case .presenterFontSize: .double(96, .noPane)

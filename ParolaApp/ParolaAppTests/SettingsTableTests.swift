@@ -60,7 +60,7 @@ struct SettingsTableTests {
         "automationBridgeEnabled",
         "sparkleAutomatic",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
-        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
@@ -159,7 +159,7 @@ struct SettingsTableTests {
 
     private static let unscopedKeys = [
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
-        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded",
         "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
@@ -210,8 +210,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 153)
-        #expect(expected.count == 143)
+        #expect(Self.tableKeys.count == 154)
+        #expect(expected.count == 144)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -331,6 +331,7 @@ struct SettingsTableTests {
             "transcriptDisplayMode": .string("transcript"),
             "mainWindowAlwaysOnTop": .bool(false),
             "pinnedModel": .string(""),
+            "modelKeepLoaded": .string("tenMinutes"),
             "autostartSummary": .bool(false),
             "libraryGroupsByDate": .bool(true),
             "librarySortOrder": .string("newest"),

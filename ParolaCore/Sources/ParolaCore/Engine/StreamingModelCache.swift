@@ -71,6 +71,7 @@ actor StreamingModelCache {
     private let reloader: Reloader
     private let unloader: Unloader
     private var idleTimeout: Duration
+    private var unloadsWhenIdle = true
     private let clock: any Clock<Duration>
     private var entries: [String: Entry] = [:]
     private var inFlight: [String: Load] = [:]
@@ -117,8 +118,9 @@ actor StreamingModelCache {
         }
     }
 
-    /// Loads the model without holding it: it idles out unless a borrow comes first.
+    /// Loads the model without holding it: it idles out unless a borrow comes first. A zero timeout would unload it at once, so nothing loads.
     func warm(_ modelName: String, store: ModelStore) async {
+        guard !unloadsWhenIdle || idleTimeout > .zero else { return }
         installPressureSourceIfNeeded()
         unloadOnRelease.remove(modelName)
         _ = try? await residentModel(modelName, store: store)
@@ -186,9 +188,11 @@ actor StreamingModelCache {
         evictOnRelease.insert(modelName)
     }
 
-    /// Starts the idle wait again under the new timeout.
-    func setIdleTimeout(_ timeout: Duration) {
-        idleTimeout = timeout
+    /// Starts the idle wait again under the new timeout; nil keeps models until memory pressure or an explicit unload.
+    func setIdleTimeout(_ timeout: Duration?) {
+        unloadsWhenIdle = timeout != nil
+        if let timeout { idleTimeout = timeout }
+        idleUnload.disarm()
         armIdleUnloadIfUnleased()
     }
 
@@ -286,7 +290,7 @@ actor StreamingModelCache {
     }
 
     private func armIdleUnloadIfUnleased() {
-        guard residentModelNames().contains(where: { leaseCount(for: $0) == 0 }) else { return }
+        guard unloadsWhenIdle, residentModelNames().contains(where: { leaseCount(for: $0) == 0 }) else { return }
         idleUnload.arm(after: idleTimeout, clock: clock) { [weak self] epoch in
             await self?.unloadAfterIdle(epoch: epoch)
         }

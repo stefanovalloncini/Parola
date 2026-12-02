@@ -11,12 +11,14 @@ package struct IdleUnloadTimer {
 
     package init() {}
 
+    /// A nil delay never fires: the model stays until something else unloads it.
     package mutating func arm(
-        after delay: Duration,
+        after delay: Duration?,
         clock: any Clock<Duration>,
         fire: @escaping @Sendable (_ epoch: Int) async -> Void
     ) {
         disarm()
+        guard let delay else { return }
         let armedEpoch = epoch
         task = Task {
             try? await Task.sleep(for: delay, clock: clock)

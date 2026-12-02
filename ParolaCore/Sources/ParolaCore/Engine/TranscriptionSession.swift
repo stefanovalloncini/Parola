@@ -8,6 +8,7 @@ import os
 /// Idle-unload: the diarizer is released after a short fixed idle; the active transcriber
 /// stays warm until `idleTimeout` seconds of inactivity or memory pressure, then the next
 /// transcribe call transparently reloads. Pressure during a run unloads when the run ends.
+/// An infinite `idleTimeout` keeps the model until pressure or an explicit unload; zero unloads it after each run.
 public actor TranscriptionSession {
     public let modelStore: ModelStore
     public var idleTimeout: TimeInterval
@@ -687,8 +688,9 @@ public actor TranscriptionSession {
     }
 
     /// Best-effort warm-up: bootstraps the engine and loads the requested model if it's installed.
-    /// No-ops if the model isn't downloaded, a run is active or queued, or load fails.
+    /// No-ops if the model isn't downloaded, a run is active or queued, load fails, or a zero idle timeout would unload it at once.
     public func prewarm(modelName: String) async {
+        guard idleTimeout > 0 else { return }
         installPressureSourceIfNeeded()
         await ensureBootstrap()
         // Holds the transcribe slot: an overlapping prewarm would re-arm the idle timers
@@ -914,11 +916,18 @@ public actor TranscriptionSession {
         return (model, await registry.mock(for: engineID) == nil)
     }
 
+    /// How long the loaded model waits after its last use before it unloads; an idle model starts the new wait now.
+    public func setIdleTimeout(_ seconds: TimeInterval) {
+        idleTimeout = seconds
+        guard activeRun == nil, transcribeWaiters.isEmpty, transcriber != nil else { return }
+        scheduleIdleUnload()
+    }
+
     private func scheduleIdleUnload() {
         diarizerIdle.arm(after: .seconds(min(diarizerIdleTimeout, idleTimeout)), clock: clock) { [weak self] epoch in
             await self?.unloadDiarizerIfIdle(epoch: epoch)
         }
-        modelIdle.arm(after: .seconds(idleTimeout), clock: clock) { [weak self] epoch in
+        modelIdle.arm(after: idleTimeout.isFinite ? .seconds(idleTimeout) : nil, clock: clock) { [weak self] epoch in
             await self?.unloadIfIdle(epoch: epoch)
         }
     }

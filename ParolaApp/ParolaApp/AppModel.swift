@@ -658,6 +658,14 @@ final class AppModel {
     var lastFindQuery: String = SettingKey.lastFindQuery.defaultString { didSet { defaults.set(lastFindQuery, for: .lastFindQuery) } }
     var userPrivacyMode: Bool = SettingKey.userPrivacyMode.defaultBool { didSet { defaults.set(userPrivacyMode, for: .userPrivacyMode) } }
     var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
+
+    var modelKeepLoadedRaw: String = SettingKey.modelKeepLoaded.defaultString {
+        didSet {
+            defaults.set(modelKeepLoadedRaw, for: .modelKeepLoaded)
+            if !isReloadingSettings, modelKeepLoadedRaw != oldValue { applyModelKeepLoaded() }
+        }
+    }
+    @ObservationIgnored var keepLoadedApplied: Task<Void, Never>?
     var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
     var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
     var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
@@ -1675,6 +1683,7 @@ final class AppModel {
         self.lastFindQuery = defaults.string(.lastFindQuery)
         self.userPrivacyMode = defaults.bool(.userPrivacyMode)
         self.pinnedModel = defaults.string(.pinnedModel)
+        self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
         self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
         self.recentFilesRaw = defaults.string(.recentFiles)
         self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
@@ -1746,6 +1755,7 @@ final class AppModel {
 
     func reloadSettings() {
         let themeBefore = themeKeySnapshot()
+        let keepLoadedBefore = modelKeepLoadedRaw
 
         isReloadingSettings = true
         readPersistedSettings()
@@ -1770,6 +1780,7 @@ final class AppModel {
         if themeKeySnapshot() != themeBefore {
             repaintTheme()
         }
+        if modelKeepLoadedRaw != keepLoadedBefore { applyModelKeepLoaded() }
         // Re-apply only the side effects this launch actually wired (skipped under skipBootstrap tests).
         if !dictationEnabled {
             turnOffDictation()
@@ -3188,6 +3199,7 @@ final class AppModel {
         if bootstrap.mode != .test { startTakeFileHeartbeat() }
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }
+        if modelKeepLoaded != .tenMinutes { applyModelKeepLoaded() }
         if features.isEnabled(.dictation) {
             wireDictationController()
         }

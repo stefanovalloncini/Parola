@@ -6,7 +6,7 @@ protocol StreamingModelResidency: Sendable {
     func releaseIdleModels() async
     func evict(_ name: String) async
     func residentModelNames() async -> [String]
-    func setIdleTimeout(_ timeout: Duration) async
+    func setIdleTimeout(_ timeout: Duration?) async
 }
 
 struct LiveStreamingModelResidency: StreamingModelResidency {
@@ -14,7 +14,7 @@ struct LiveStreamingModelResidency: StreamingModelResidency {
     func releaseIdleModels() async { await StreamingTranscriberFactory.releaseIdleModels() }
     func evict(_ name: String) async { await StreamingTranscriberFactory.evict(modelName: name) }
     func residentModelNames() async -> [String] { await StreamingTranscriberFactory.residentModelNames() }
-    func setIdleTimeout(_ timeout: Duration) async { await StreamingTranscriberFactory.setIdleTimeout(timeout) }
+    func setIdleTimeout(_ timeout: Duration?) async { await StreamingTranscriberFactory.setIdleTimeout(timeout) }
 }
 
 protocol LoadedModelHolder: Sendable {
@@ -116,7 +116,7 @@ final class ModelResidencyCoordinator {
         return names.sorted()
     }
 
-    func setStreamingIdleTimeout(_ timeout: Duration) async {
+    func setStreamingIdleTimeout(_ timeout: Duration?) async {
         await streaming.setIdleTimeout(timeout)
     }
 

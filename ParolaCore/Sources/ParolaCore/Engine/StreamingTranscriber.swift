@@ -113,7 +113,7 @@ public enum StreamingTranscriberFactory {
     }
 
     /// Loads the model into the shared streaming cache so the next session start skips the load;
-    /// it unloads again after `ModelResidency.idleTimeout` unless a session borrows it.
+    /// it unloads again after the cache's idle timeout unless a session borrows it.
     /// Opportunistic: no-ops when a mock transcriber is installed or the model isn't downloaded,
     /// and swallows load failures.
     public static func prewarm(modelName: String, modelStore: ModelStore = .shared) async {
@@ -136,8 +136,8 @@ public enum StreamingTranscriberFactory {
         await StreamingModelCache.shared.residentModelNames()
     }
 
-    /// How long a model nothing holds stays loaded; a test sandbox shortens it to see the unload.
-    public static func setIdleTimeout(_ timeout: Duration) async {
+    /// How long a model nothing holds stays loaded, nil until the app quits; the Models setting and a test sandbox set it.
+    public static func setIdleTimeout(_ timeout: Duration?) async {
         await StreamingModelCache.shared.setIdleTimeout(timeout)
     }
 }
