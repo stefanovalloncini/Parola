@@ -255,7 +255,7 @@ extension AppModel {
 
     private func insertDictationText(_ text: String, into app: NSRunningApplication, url: URL?) async throws {
         let workflow = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: app.bundleIdentifier, url: url)
-        let base: any TextInserter = (workflow.insertion ?? .paste) == .keystroke
+        let base: any TextInserter = (workflow.insertion ?? Self.defaultDictationInsertion(forBundleID: app.bundleIdentifier)) == .keystroke
             ? KeystrokeTextInserter()
             : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: app.bundleIdentifier))
         let target = DictationTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier, appName: app.localizedName, url: url)

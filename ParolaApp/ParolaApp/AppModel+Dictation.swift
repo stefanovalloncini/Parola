@@ -84,17 +84,30 @@ extension AppModel {
         setDefaultDictationWorkflow(workflow, for: bundleID)
     }
 
+    /// Chromium-based browsers, where a paste is unreliable, so their takes are typed unless the user picked a mode for the app.
+    nonisolated static let typedByDefault: Set<String> = [
+        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
+        "org.chromium.Chromium", "com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly",
+        "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary",
+        "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX",
+    ]
+
+    nonisolated static func defaultDictationInsertion(forBundleID bundleID: String?) -> DictationInsertionMode {
+        bundleID.map(typedByDefault.contains) == true ? .keystroke : .paste
+    }
+
     func dictationOverrideInsertion(for bundleID: String) -> DictationInsertionMode {
-        defaultDictationWorkflow(for: bundleID).insertion ?? .paste
+        defaultDictationWorkflow(for: bundleID).insertion ?? Self.defaultDictationInsertion(forBundleID: bundleID)
     }
 
     func setDictationOverrideInsertion(_ mode: DictationInsertionMode, for bundleID: String) {
         var workflow = defaultDictationWorkflow(for: bundleID)
-        workflow.insertion = (mode == .paste) ? nil : mode
-        // A custom-added app lives in storage only through its explicit .paste pin
+        let standard = Self.defaultDictationInsertion(forBundleID: bundleID)
+        workflow.insertion = (mode == standard) ? nil : mode
+        // A custom-added app lives in storage only through its explicit insertion pin
         // (registerDictationOverrideApp); an all-nil workflow would drop its row.
         if workflow.isEmpty, !AppModel.dictationOverrideApps.contains(where: { $0.bundleID == bundleID }) {
-            workflow.insertion = .paste
+            workflow.insertion = standard
         }
         setDefaultDictationWorkflow(workflow, for: bundleID)
     }
@@ -191,10 +204,10 @@ extension AppModel {
     }
 
     // An all-defaults workflow can't round-trip storage (cleaned() strips empty entries),
-    // so a fresh app is pinned with an explicit .paste insertion — same behavior as the default.
+    // so a fresh app is pinned with its default insertion written out — same behavior as leaving it unset.
     func registerDictationOverrideApp(_ bundleID: String) {
         guard defaultDictationWorkflow(for: bundleID).isEmpty else { return }
-        setDefaultDictationWorkflow(DictationWorkflow(insertion: .paste), for: bundleID)
+        setDefaultDictationWorkflow(DictationWorkflow(insertion: Self.defaultDictationInsertion(forBundleID: bundleID)), for: bundleID)
     }
 
     func customDictationOverrideApps() -> [(bundleID: String, name: String)] {
@@ -519,7 +532,7 @@ extension AppModel {
             pasteDelayMs: pasteDelay,
             bind: { target in
                 let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
-                let typed = (resolved.insertion ?? .paste) == .keystroke
+                let typed = (resolved.insertion ?? Self.defaultDictationInsertion(forBundleID: target?.bundleID)) == .keystroke
                 let base: any TextInserter = typed
                     ? KeystrokeTextInserter()
                     : ClipboardPasteInserter(restoreDelay: ClipboardPasteInserter.restoreDelay(forBundleID: target?.bundleID))
