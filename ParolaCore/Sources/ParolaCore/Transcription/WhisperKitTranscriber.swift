@@ -277,7 +277,7 @@ actor WhisperKitTranscriber: Transcriber {
                 var segments = result.segments
                 if let timeTokenBegin {
                     segments = try await SkippedOpeningRescue.rescued(
-                        segments, in: samples, options: options, speechFloor: floor, timeTokenBegin: timeTokenBegin, decode: redecode
+                        segments, in: samples, options: options, timeTokenBegin: timeTokenBegin, decode: redecode
                     )
                 }
                 return try await BlankFallbackRescue.rescued(

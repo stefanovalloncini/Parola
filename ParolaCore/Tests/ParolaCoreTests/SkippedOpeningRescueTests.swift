@@ -40,7 +40,7 @@ struct SkippedOpeningRescueTests {
         let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
         let decoder = Decoder(reply: reply)
         let out = try await SkippedOpeningRescue.rescued(
-            [segment], in: samples, options: options, speechFloor: nil, timeTokenBegin: Self.timeTokenBegin
+            [segment], in: samples, options: options, timeTokenBegin: Self.timeTokenBegin
         ) { window, greedy in decoder.decode(window, greedy) }
         return (out, decoder.windows.withLock { $0 })
     }
@@ -71,5 +71,28 @@ struct SkippedOpeningRescueTests {
         #expect(segments.map(\.text) == [Self.skipped.text])
         #expect(segments.first?.start == ([0, 3].contains(variant) ? 20 : 0), "a room's opening starts where the model opened it")
         #expect(windows.count == (variant == 2 ? 1 : 0))
+    }
+
+    /// A memo where a voice 24 dB softer than the other one talks through the 20 s the model stepped over, and the decode of
+    /// those 20 s opens on a "Grazie." over their first seconds.
+    @Test("a voice softer than the recording's loudest still has the opening it was stepped over decoded, without a sign-off")
+    func softerVoiceIsHeard() async throws {
+        let loud = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 60, level: 0.3), SyntheticRoom.room(seconds: 60))
+        let soft = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 22.4, level: 0.02), SyntheticRoom.room(seconds: 22.4, seed: 9))
+        let samples = loud + soft
+        var segment = Self.skipped
+        segment.seek = loud.count
+        segment.start += 60
+        segment.end += 60
+        let result = TranscriptionResult(text: "", segments: [segment], language: "en", timings: TranscriptionTimings())
+        let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
+        let decoder = Decoder(reply: [TranscriptionSegment(start: 0, end: 2, text: " Grazie.", avgLogprob: -0.3)] + Self.heard)
+        let segments = try await WhisperKitTranscriber.segments(
+            of: [result], in: samples, options: options,
+            energies: ProbeAudioExtractor.measure(samples: samples, sampleRate: Double(Self.rate)), timeTokenBegin: Self.timeTokenBegin
+        ) { window, greedy in decoder.decode(window, greedy) }
+        let windows = decoder.windows.withLock { $0 }
+        #expect(windows == [20 * Self.rate])
+        #expect(segments.map(\.start) == [62, 67, 80])
     }
 }

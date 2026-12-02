@@ -262,6 +262,25 @@ struct WhisperChunksTests {
         #expect(WhisperChunks.rest(of: piece, after: closed, in: quiet, options: options) == nil)
     }
 
+    /// A memo's talk written as a two-word reply stretched over it, and as " ...", which a decode of its own takes up.
+    @Test("a stretched short line closing its piece before talk leaves the rest a piece of its own; before a room's noise, or as punctuation, it doesn't")
+    func shortLinesClosingBeforeTalk() {
+        let piece = WhisperChunks.Piece(start: 0, end: Self.at(20), heardTo: Self.at(20))
+        let options = DecodingOptions(temperature: 0)
+        let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 20), SyntheticRoom.room(seconds: 20))
+        let room = SyntheticRoom.room(seconds: 20)
+        let thanks = [TranscriptionSegment(start: 0, end: 2.5, text: " grazie", temperature: 0)]
+        let reply = [TranscriptionSegment(start: 0, end: 20, text: " - Sure.", temperature: 0)]
+        #expect(WhisperChunks.rest(of: piece, after: reply, in: talk, options: options)
+            == WhisperChunks.Piece(start: Self.at(3), end: Self.at(20), heardTo: Self.at(20)))
+        #expect(WhisperChunks.rest(of: piece, after: reply, in: room, options: options) == nil)
+        let said = [TranscriptionSegment(start: 0, end: 2.5, text: " Va bene, ci sentiamo domani allora.", temperature: 0)]
+        #expect(WhisperChunks.rest(of: piece, after: said, in: talk, options: options) == nil)
+        #expect(WhisperChunks.rest(of: piece, after: thanks, in: talk, options: options) == nil, "a greedy sign-off says where it ends")
+        let dots = [TranscriptionSegment(start: 0, end: 20, text: " ...", temperature: 0)]
+        #expect(WhisperChunks.rest(of: piece, after: dots, in: talk, options: options) == nil)
+    }
+
     /// Lesson 10:44: a greedy decode wrote " Thank you." over the whole of a 28.9 s chunk of talk, and nothing else.
     @Test("a greedy sign-off stretched over its piece, with voice after its first seconds, leaves the rest a piece of its own")
     func greedySignOffsStretchedOverTalk() {

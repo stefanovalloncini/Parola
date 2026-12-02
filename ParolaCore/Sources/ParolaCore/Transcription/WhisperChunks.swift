@@ -263,10 +263,11 @@ enum WhisperChunks {
 
     /// A retry is sampled at random, and one that closes its window on a sign-off has WhisperKit take the rest of the
     /// window for silence: a phone meeting's opening came back as "Grazie a tutti." over 3 s, and the 23 s of talk after
-    /// it were never decoded. A greedy decode can do the same, a sign-off stretched over the whole window: a lesson's
-    /// 28.9 s of talk came back as one "Thank you.". Where a piece closed on a sign-off that early, before audio that holds
-    /// voice, the rest of the piece is a piece of its own; a closing pause short of `SkippedOpeningRescue.minimumOpening`
-    /// is the chunk's own.
+    /// it were never decoded. A greedy decode can do the same, a sign-off stretched over the whole window, or any short
+    /// line: a lesson's 28.9 s of talk came back as one "Thank you.", a memo's as a two-word reply. Where a piece closed
+    /// that early, before audio that holds voice, the rest of the piece is a piece of its own; a closing pause short of
+    /// `SkippedOpeningRescue.minimumOpening` is the chunk's own. After a short line that isn't a sign-off, the voice has to
+    /// be someone talking, not a room's noise.
     static func rest(
         of piece: Piece,
         after segments: [TranscriptionSegment],
@@ -275,12 +276,13 @@ enum WhisperChunks {
         sampleRate: Int = WhisperKit.sampleRate
     ) -> Piece? {
         let cut = Float(piece.end - piece.start) / Float(sampleRate)
-        guard let last = segments.last(where: { $0.start < cut }), isSignOff(last), let spoken = spokenEnd(of: last, options: options)
+        guard let last = segments.last(where: { $0.start < cut }), let spoken = spokenEnd(of: last, options: options)
         else { return nil }
         let start = piece.start + max(0, Int(spoken * Float(sampleRate)))
         guard piece.end - start >= Int(SkippedOpeningRescue.minimumOpening * Float(sampleRate)),
               BlankFallbackRescue.hasSpeech(samples, in: start..<piece.end, floor: nil, sampleRate: sampleRate)
         else { return nil }
+        guard isSignOff(last) || PitchedVoice.holdsVoice(samples[start..<piece.end], sampleRate: Double(sampleRate)) else { return nil }
         return Piece(start: start, end: piece.end, heardTo: piece.heardTo)
     }
 
@@ -288,12 +290,16 @@ enum WhisperChunks {
         ClosingHallucinations.stockLines.contains(SilentRepetitions.normalized(segment.text))
     }
 
-    /// Where a sign-off that may have closed its piece early was done: a retry's own end, or for a greedy one stretched over
-    /// the window, the spoken length `PaddedSegmentSpan` gives it; nil for a greedy one that says where it ends.
-    static func spokenEnd(of signOff: TranscriptionSegment, options: DecodingOptions) -> Float? {
-        if signOff.temperature > options.temperature { return signOff.end }
-        guard isStretched(signOff) else { return nil }
-        return signOff.start + Float(PaddedSegmentSpan.assumedSpokenSpan)
+    /// Where a line that may have closed its piece early was done: a retried sign-off's own end, or for a greedy sign-off or
+    /// short line stretched over the window, the spoken length `PaddedSegmentSpan` gives it; nil for a greedy sign-off that
+    /// says where it ends, whose rest comes back as the same sign-off, and for a line of punctuation, which
+    /// `BlankFallbackRescue` decodes again.
+    static func spokenEnd(of line: TranscriptionSegment, options: DecodingOptions) -> Float? {
+        let signOff = isSignOff(line)
+        if line.temperature > options.temperature { return signOff ? line.end : nil }
+        let short = PaddedSegmentSpan.isPadding(line.text) && !SpokenText.normalized(line.text).isEmpty
+        guard isStretched(line), signOff || short else { return nil }
+        return line.start + Float(PaddedSegmentSpan.assumedSpokenSpan)
     }
 
     static func isStretched(_ segment: TranscriptionSegment) -> Bool {
@@ -317,8 +323,8 @@ enum WhisperChunks {
             guard case .success(let decoded) = result else { continue }
             let cut = Float(piece.end - piece.start) / Float(WhisperKit.sampleRate)
             let lines = decoded.flatMap(\.segments)
-            guard let last = lines.last(where: { $0.start < cut }), last.temperature <= options.temperature, isStretched(last),
-                  rest(of: piece, after: lines, in: samples, options: options) != nil else { continue }
+            guard let last = lines.last(where: { $0.start < cut }), isSignOff(last), last.temperature <= options.temperature,
+                  isStretched(last), rest(of: piece, after: lines, in: samples, options: options) != nil else { continue }
             for outcome in decoded {
                 outcome.segments = outcome.segments.map { segment in
                     guard segment == last else { return segment }
@@ -426,7 +432,7 @@ enum WhisperChunks {
             return (index, rest)
         }
         guard !rests.isEmpty, !Task.isCancelled else { return [:] }
-        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks closed early on a sign-off", [.count: .int(rests.count)])
+        ParolaLog.info(.engineWhisperKit, "decoded the rest of chunks closed early", [.count: .int(rests.count)])
         let decoded = await decode(rests.map(\.1), of: samples, options: options, kit: kit)
         return Dictionary(uniqueKeysWithValues: zip(rests, decoded).map { ($0.0, ($0.1, $1)) })
     }

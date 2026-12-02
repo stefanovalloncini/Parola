@@ -181,6 +181,40 @@ struct BlankFallbackRescueTests {
         #expect(decodes.value == 0)
     }
 
+    /// A recording that starts mid-sentence: the greedy decode wrote " ..." for its first 16 s and closed the window there.
+    @Test("a window that wrote only an ellipsis over talk is decoded again without it; over a room it stays")
+    func ellipsisOverTalkIsDecodedAgain() async throws {
+        let ellipsis = 1097
+        let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "it", detectLanguage: false))
+        let closed = TranscriptionSegment(
+            start: 0, end: 16, text: " ...", tokens: [50258, 50274, 50360, 50365, ellipsis, 51165, 50257], temperature: 0, avgLogprob: -0.82
+        )
+        let said = " per verificare i modelli e poi si sarebbe da proseguire"
+        let suppressed = OSAllocatedUnfairLock(initialState: [[Int]]())
+        let decode: BlankFallbackRescue.Decode = { window, greedy in
+            suppressed.withLock { $0.append(greedy.suppressTokens) }
+            guard greedy.suppressTokens.contains(ellipsis) else { return [closed] }
+            return [TranscriptionSegment(start: 0, end: Float(window.count) / Float(rate), text: said, avgLogprob: -0.57)]
+        }
+        let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 16), SyntheticRoom.room(seconds: 16))
+        let heard = try await BlankFallbackRescue.rescued([closed], in: talk, options: options, decode: decode)
+        #expect(heard.map(\.text) == [said])
+        let asked = suppressed.withLock { $0 }
+        let held = asked.allSatisfy { $0.contains(ellipsis) }
+        #expect(asked.count == 1 && held)
+
+        suppressed.withLock { $0 = [] }
+        let room = try await BlankFallbackRescue.rescued([closed], in: SyntheticRoom.room(seconds: 16), options: options, decode: decode)
+        #expect(room.map(\.text) == [closed.text])
+        let none = suppressed.withLock { $0.isEmpty }
+        #expect(none)
+
+        let thanks = try await BlankFallbackRescue.rescued([closed], in: talk, options: options) { _, _ in
+            [TranscriptionSegment(start: 0, end: 2, text: " Grazie.", avgLogprob: -0.3)]
+        }
+        #expect(thanks.map(\.text) == [closed.text], "held back, a sign-off is all it wrote: the window stays as it was")
+    }
+
     /// cs-it-en, live take of 2026-11-09 16:03, 77.44–84.44 s: the window ending at 97.4 s looped greedily, and the retry
     /// at T 0.6 wrote the next sentence's start over this one with a phrase twice.
     private static let retriedLoop = " l'ospedale ha seguito il protocollo di un'altra parte di una volta più forte di un'altra parte di un'altra parte della scuola."

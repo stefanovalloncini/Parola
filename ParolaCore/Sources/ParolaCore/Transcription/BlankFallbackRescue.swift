@@ -20,12 +20,19 @@ enum BlankFallbackRescue {
         let loops = segments.map { RepetitionLoop.cuttingRunaway($0) ?? retriedLoop($0, options: options) }
         guard loops.contains(where: { $0 != nil })
             || (options.temperatureFallbackCount > 0 && segments.contains(where: { isBlankFallback($0, options: options) }))
+            || segments.contains(where: { isPunctuationOnly($0, options: options) })
         else { return segments }
         var out: [TranscriptionSegment] = []
         for (segment, loop) in zip(segments, loops) {
             if let loop {
                 out += try await redecodedLoop(
                     segment, cut: loop, in: samples, options: options, speechFloor: speechFloor, sampleRate: sampleRate, decode: decode
+                )
+                continue
+            }
+            if isPunctuationOnly(segment, options: options) {
+                out += try await redecodedPunctuation(
+                    segment, in: samples, options: options, sampleRate: sampleRate, decode: decode
                 )
                 continue
             }
@@ -93,6 +100,41 @@ enum BlankFallbackRescue {
         return kept.map { shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate) }
     }
 
+    /// A greedy window that wrote only punctuation over someone talking is decoded again with the tokens it wrote held back.
+    /// Subtitles open a sentence joined midway with "...", and a recording that starts mid-sentence had its opening written
+    /// as " ..." alone, the window closed on it; held back, the same decode wrote the talk. A sign-off is what it
+    /// writes over a window it can't follow, and stays out.
+    private static func redecodedPunctuation(
+        _ segment: TranscriptionSegment,
+        in samples: [Float],
+        options: DecodingOptions,
+        sampleRate: Int,
+        decode: Decode
+    ) async throws -> [TranscriptionSegment] {
+        guard let span = span(of: segment, sampleCount: samples.count, sampleRate: sampleRate),
+              PitchedVoice.holdsVoice(samples[span], sampleRate: Double(sampleRate)) else { return [segment] }
+        var held = greedy(options)
+        // WhisperKit leaves its special tokens out of `suppressTokens` itself.
+        held.suppressTokens += segment.tokens
+        let redecoded: [TranscriptionSegment]
+        do {
+            redecoded = try await decode(Array(samples[span]), held)
+        } catch {
+            if error is CancellationError || Task.isCancelled { throw error }
+            ParolaLog.error(.engineWhisperKit, "decoding a window of punctuation again failed", [.error: .error(error)])
+            return [segment]
+        }
+        let kept = RepetitionLoop.collapsed(redecoded.filter {
+            confident($0, options: options) && !SpokenText.normalized($0.text).isEmpty && !WhisperChunks.isSignOff($0)
+        })
+        guard !kept.isEmpty else { return [segment] }
+        ParolaLog.info(
+            .engineWhisperKit, "decoded a window again that wrote only punctuation",
+            [.offset: .seconds(Double(segment.start)), .count: .int(kept.count)]
+        )
+        return kept.map { shifted($0, bySamples: span.lowerBound, sampleRate: sampleRate) }
+    }
+
     /// The streaming decode with the same rescue, run on the audio it was handed.
     static func rescuing(_ transcribe: @escaping StreamingRealtimeLoop.Transcribe) -> StreamingRealtimeLoop.Transcribe {
         { samples, options, progress in
@@ -116,6 +158,11 @@ enum BlankFallbackRescue {
               let folded = RepetitionLoop.collapsed([segment]).first,
               folded.text != segment.text else { return nil }
         return folded
+    }
+
+    static func isPunctuationOnly(_ segment: TranscriptionSegment, options: DecodingOptions) -> Bool {
+        segment.temperature <= options.temperature && SpokenText.normalized(segment.text).isEmpty
+            && !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     static func isBlankFallback(_ segment: TranscriptionSegment, options: DecodingOptions) -> Bool {
