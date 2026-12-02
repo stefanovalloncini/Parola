@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ is English-only. Dictation in other languages won't work.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è solo in inglese. La dettatura in altre lingue non funzionerà."
+          }
+        }
+      }
+    },
+    "%@ doesn't stream: no live preview, and the text arrives only after processing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non lavora in streaming: niente anteprima dal vivo, e il testo arriva solo a elaborazione finita."
+          }
+        }
+      }
+    },
+    "Streaming is off in General settings, so dictation shows no live preview.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo streaming è disattivato nelle impostazioni Generali, quindi la dettatura non mostra l'anteprima dal vivo."
+          }
+        }
+      }
+    },
+    "%@ isn't installed. The first dictation press downloads %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ non è installato. La prima pressione per dettare scarica %2$@."
+          }
+        }
+      }
+    },
+    "Couldn't insert — the text is on the clipboard, press ⌘V.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile inserire: il testo è negli appunti, premi ⌘V."
+          }
+        }
+      }
+    },
+    "%@ (not installed)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (non installato)"
+          }
+        }
+      }
+    },
     "This transcript's audio was deleted on %@, so it can't be played or transcribed again.": {
       "extractionState": "manual",
       "localizations": {
