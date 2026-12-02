@@ -294,12 +294,15 @@ extension AppModel {
             }
             var recording: Task<Void, Never>?
             if policy.export == .rules, let entry { recording = exportRecording(of: entry, source: landing.source) }
+            var document: Task<Void, Never>?
+            if policy.export == .rules || policy.export == .transcriptRules, let entry { document = exportDocument(of: entry) }
             if let entry, queueAutoTranslation(for: entry, landing: landing) != nil, policy.export != .none {
                 exportTranslatedSubtitles(of: entry, landing: landing, originals: originals)
             }
             if let entry { await finishLanding(entry, landing, navigation: navigation) }
             await exports?.value
             await recording?.value
+            await document?.value
             _ = await sidecars?.value
         }
     }

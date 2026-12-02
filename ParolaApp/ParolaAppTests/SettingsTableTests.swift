@@ -55,7 +55,7 @@ struct SettingsTableTests {
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
         "batchExportFormatOptions",
-        "autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary",
+        "autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary", "autoExportDocument",
         "destinations",
         "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode",
         "automationBridgeEnabled",
@@ -132,7 +132,7 @@ struct SettingsTableTests {
             "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
             "batchExportFormatOptions",
         ],
-        .autoExport: ["autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary"],
+        .autoExport: ["autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary", "autoExportDocument"],
         .sendTo: ["destinations"],
         .integrations: [],
         .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
@@ -155,7 +155,7 @@ struct SettingsTableTests {
         .findReplace: [],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
         .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
-        .autoExport: ["autoExportRecording", "autoExportSummary"],
+        .autoExport: ["autoExportRecording", "autoExportSummary", "autoExportDocument"],
         .sendTo: [],
         .aiServices: ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
     ]
@@ -186,7 +186,7 @@ struct SettingsTableTests {
         "duplicateImportPolicy", "severalFilesPolicy", "libraryGroupsByDate", "librarySortOrder", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "readAloudRate", "readAloudVoices",
-        "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
+        "autoExportRecording", "autoExportSummary", "autoExportDocument", "liveCaptionsTranslateTarget",
         "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine", "autoTranslateRules",
         "dictationSpokenPunctuation", "dictationCorrectionsEnabled",
         "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 167)
-        #expect(expected.count == 156)
+        #expect(Self.tableKeys.count == 168)
+        #expect(expected.count == 157)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -332,6 +332,7 @@ struct SettingsTableTests {
             "htmlExportTheme": .string("light"),
             "autoExportRecording": .bool(false),
             "autoExportSummary": .bool(false),
+            "autoExportDocument": .bool(false),
             "parola.userPrivacyMode": .bool(false),
             "sparkleAutomatic": .bool(true),
             "burnFontSize": .string("medium"),

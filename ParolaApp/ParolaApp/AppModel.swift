@@ -671,6 +671,7 @@ final class AppModel {
     }
     var autoExportRecording: Bool = SettingKey.autoExportRecording.defaultBool { didSet { defaults.set(autoExportRecording, for: .autoExportRecording) } }
     var autoExportSummary: Bool = SettingKey.autoExportSummary.defaultBool { didSet { defaults.set(autoExportSummary, for: .autoExportSummary) } }
+    var autoExportDocument: Bool = SettingKey.autoExportDocument.defaultBool { didSet { defaults.set(autoExportDocument, for: .autoExportDocument) } }
     @ObservationIgnored var autoExportNoticesShown: Set<String> = []
     /// Whether intake can take a file macOS can't open, like an .mkv: ffmpeg converts it on the way in. A test seam.
     @ObservationIgnored var hasFFmpeg: @Sendable () -> Bool = { MediaConversion.ffmpegPath() != nil }
@@ -1740,6 +1741,7 @@ final class AppModel {
         self.autoExportFolder = readJSON(AutoExportFolder.self, for: .autoExportFolder)
         self.autoExportRecording = defaults.bool(.autoExportRecording)
         self.autoExportSummary = defaults.bool(.autoExportSummary)
+        self.autoExportDocument = defaults.bool(.autoExportDocument)
         self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
         self.lastFindQuery = defaults.string(.lastFindQuery)
         self.userPrivacyMode = defaults.bool(.userPrivacyMode)

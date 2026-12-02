@@ -15,7 +15,7 @@ struct AutoExportExtrasTests {
         let audio: URL
     }
 
-    private func makeRig(_ label: String, recording: Bool = false, summary: Bool = false) throws -> Rig {
+    private func makeRig(_ label: String, recording: Bool = false, summary: Bool = false, document: Bool = false) throws -> Rig {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("parola-extras-\(label)-\(UUID().uuidString)", isDirectory: true)
         let exports = root.appendingPathComponent("Exports", isDirectory: true)
@@ -32,6 +32,7 @@ struct AutoExportExtrasTests {
         model.sweptFolders = { [] }
         model.autoExportRecording = recording
         model.autoExportSummary = summary
+        model.autoExportDocument = document
         #expect(model.setAutoExportFolder(exports))
         return Rig(model: model, root: root, exports: exports, audio: audio)
     }
@@ -115,6 +116,48 @@ struct AutoExportExtrasTests {
 
         #expect(names(rig.exports) == ["Weekly sync (2).wav", "Weekly sync.wav"])
         #expect(try Data(contentsOf: theirs) == Data("mine".utf8))
+    }
+
+    @Test("a transcript lands in the Auto-Export folder as a Parola document with its audio, whatever its source")
+    func documentIsWritten() async throws {
+        let rig = try makeRig("document", document: true)
+        defer { try? FileManager.default.removeItem(at: rig.root) }
+
+        _ = await land(rig, source: .file, title: "Interview")
+        _ = await land(rig, source: .microphone)
+
+        #expect(names(rig.exports) == ["Interview.parola", "Weekly sync.parola"])
+        let written = rig.exports.appendingPathComponent("Weekly sync.parola")
+        let document = try ParolaDocument.read(at: written)
+        #expect(document.transcript.text == "hello there")
+        #expect(document.manifest.title == "Weekly sync")
+        let audio = try #require(document.audioURL)
+        #expect(try Data(contentsOf: audio) == Data(contentsOf: rig.audio))
+        #expect(OutputMarker.isMarked(written))
+    }
+
+    @Test("a second export of one entry replaces its own document, and a document somebody else left is kept")
+    func documentReplacesOnlyItsOwn() async throws {
+        let rig = try makeRig("document-again", document: true)
+        defer { try? FileManager.default.removeItem(at: rig.root) }
+        let theirs = rig.exports.appendingPathComponent("Weekly sync.parola", isDirectory: true)
+        try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: true)
+
+        let entry = try #require(await land(rig, source: .microphone))
+        await rig.model.exportDocument(of: entry)?.value
+
+        #expect(names(rig.exports) == ["Weekly sync (2).parola", "Weekly sync.parola"])
+        #expect(!OutputMarker.isMarked(theirs))
+    }
+
+    @Test("with the document switch off no document is written")
+    func documentOff() async throws {
+        let rig = try makeRig("document-off", recording: true)
+        defer { try? FileManager.default.removeItem(at: rig.root) }
+
+        _ = await land(rig, source: .microphone)
+
+        #expect(names(rig.exports) == ["Weekly sync.wav"])
     }
 
     @Test("a summary that finishes after the transcript's export is written when it lands")
@@ -334,14 +377,17 @@ struct AutoExportExtrasTests {
         #expect(model.autoExportFolder?.path == chosen.path)
     }
 
-    @Test("both extras are off by default, are saved, and belong to the Auto-Export pane's reset")
+    @Test("the extras are off by default, are saved, and belong to the Auto-Export pane's reset")
     func defaultsAndKeys() {
         let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("extras-keys"))
         #expect(!model.autoExportRecording)
         #expect(!model.autoExportSummary)
+        #expect(!model.autoExportDocument)
         model.autoExportRecording = true
+        model.autoExportDocument = true
         #expect(model.defaults.bool(forKey: "autoExportRecording"))
+        #expect(model.defaults.bool(forKey: "autoExportDocument"))
         let keys = SettingsPaneScope.autoExport.resetKeys(features: .all)
-        #expect(keys.contains("autoExportRecording") && keys.contains("autoExportSummary"))
+        #expect(keys.contains("autoExportRecording") && keys.contains("autoExportSummary") && keys.contains("autoExportDocument"))
     }
 }

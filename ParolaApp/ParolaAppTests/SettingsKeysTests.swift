@@ -129,7 +129,7 @@ struct SettingsPaneScopeTests {
         }
         #expect(SettingsPaneScope.corrections.resetKeys(features: .all) == ["dictationCorrectionsEnabled"])
         #expect(SettingsPaneScope.ignoredSegments.resetKeys(features: .all) == ["ignoredSegmentRules"])
-        #expect(SettingsPaneScope.autoExport.resetKeys(features: .all) == ["autoExportRecording", "autoExportSummary"])
+        #expect(SettingsPaneScope.autoExport.resetKeys(features: .all) == ["autoExportRecording", "autoExportSummary", "autoExportDocument"])
         #expect(SettingsPaneScope.aiServices.resetKeys(features: .all) == ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"])
     }
 

@@ -57,6 +57,12 @@ struct AutoExportPane: View {
                 ) {
                     extraToggle($model.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
                 }
+                SettingRow(
+                    "Also Export a Parola Document",
+                    description: "Saves each new transcript with its audio to the Auto-Export folder, as a document Parola can open."
+                ) {
+                    extraToggle($model.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
+                }
                 if model.features.isEnabled(.ai) {
                     SettingRow(
                         "Also Export the AI Summary",

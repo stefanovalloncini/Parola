@@ -157,6 +157,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case autoExportFolder
     case autoExportRecording
     case autoExportSummary
+    case autoExportDocument
     case destinations
 
     // MARK: - AI Services
@@ -450,6 +451,7 @@ extension SettingKey {
         case .autoExportFolder: .owner(.pane(.autoExport), survives: true)
         case .autoExportRecording: .bool(false, .pane(.autoExport)) { $0.autoExportRecording = try $1.settingBool() }
         case .autoExportSummary: .bool(false, .pane(.autoExport)) { $0.autoExportSummary = try $1.settingBool() }
+        case .autoExportDocument: .bool(false, .pane(.autoExport)) { $0.autoExportDocument = try $1.settingBool() }
         case .destinations: .owner(.pane(.sendTo), survives: true)
 
         case .aiServices: .owner(.pane(.aiServices), survives: true)

@@ -28,6 +28,42 @@ extension AppModel {
         }
     }
 
+    /// The saved transcript and its audio, as the Save As command writes them, under the entry's title.
+    func exportDocument(of entry: LibraryEntry) -> Task<Void, Never>? {
+        guard autoExportDocument, let folder = autoExportFolder else { return nil }
+        let title = LibraryEntryDisplay.title(for: entry)
+        let entryID = entry.id
+        return Task { [weak self, library] in
+            guard let loaded = try? await library.load(entryID) else { return }
+            guard case .resolved(let url, _) = await Self.resolve(folder) else {
+                self?.noteAutoExport(.autoExportFolderUnavailable)
+                return
+            }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let document = loaded.document
+            do {
+                try await Self.offMainIO {
+                    try Self.writingDocument(document, into: url, named: title, owner: "\(entryID).document")
+                }
+            } catch {
+                ParolaLog.error(.export, "the document could not be exported", [.error: .error(error)])
+                self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
+            }
+        }
+    }
+
+    nonisolated private static func writingDocument(
+        _ document: ParolaDocument, into folder: URL, named title: String, owner: String
+    ) throws {
+        let target = ownedTarget(in: folder, base: exportFileBaseName(title), tail: "", fileExtension: "parola", owner: owner)
+        let written = try ParolaDocument.write(
+            transcript: document.transcript, audioURL: document.audioURL, to: target,
+            titleOverride: title, titleSource: document.manifest.titleSource, entrySource: document.manifest.source
+        )
+        OutputMarker.mark(written, owner: owner)
+    }
+
     func queueSummaryExport(_ summary: Summary, of entryID: LibraryEntry.ID) {
         let earlier = summaryExports
         summaryExports = Task { [weak self] in
