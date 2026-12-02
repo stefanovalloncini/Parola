@@ -1,10 +1,12 @@
+import AppKit
 import SwiftUI
 import ParolaCore
 
-/// What acts on the picked segments: merge them, give them a speaker, delete them, or let go.
+/// What acts on the picked segments: copy them, merge them, give them a speaker, delete them, or let go.
 struct SegmentSelectionBar: View {
     let ids: Set<TranscriptSegment.ID>
     let onClear: () -> Void
+    var pasteboard: NSPasteboard = .general
 
     @Environment(AppModel.self) private var model
 
@@ -15,6 +17,11 @@ struct SegmentSelectionBar: View {
                 .font(DS.Font.bodyStrong)
                 .monospacedDigit()
                 .padding(.leading, DS.Spacing.regular)
+            Button("Copy", systemImage: "doc.on.doc") {
+                TranscriptPasteboard.write(Self.copiedText(of: ids, in: model.transcript), to: pasteboard)
+            }
+            .help("Copy the selected segments with their speakers' names")
+            .axLeaf("Selection.Button.Copy")
             Button("Merge", systemImage: "arrow.triangle.merge") {
                 model.mergeSegments(ids: ids)
                 onClear()
@@ -59,5 +66,11 @@ struct SegmentSelectionBar: View {
         .padding(.bottom, DS.Spacing.regular)
         .accessibilityElement(children: .contain)
         .axLeaf("Transcript.SelectionBar")
+    }
+
+    /// The picked segments in transcript order, laid out as Copy Transcript lays them out, every turn opened by its speaker's name.
+    static func copiedText(of ids: Set<TranscriptSegment.ID>, in transcript: Transcript?) -> String {
+        let picked = transcript?.segments.filter { ids.contains($0.id) } ?? []
+        return TranscriptParagraphRule.plainText(segments: picked, includeSpeakerLabels: true)
     }
 }

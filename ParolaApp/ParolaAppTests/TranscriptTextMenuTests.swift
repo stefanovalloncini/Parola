@@ -73,7 +73,8 @@ struct TranscriptTextMenuTests {
         let board = pasteboard()
         let groups = menu(model, host: .main(model), segment: 0, context(selection: "one beta", link: 0), board: board).groups
         #expect(titles(groups) == [
-            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy", "Copy Link", "Look Up “one beta”", "Add Note…", "Favorite",
+            "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy", "Copy with Speaker Name", "Copy Link", "Look Up “one beta”",
+            "Add Note…", "Favorite",
             "Ignore This Phrase…",
         ])
         groups.joined().first { $0.id == "copy" }?.perform()

@@ -85,6 +85,14 @@ struct ParagraphMenu {
             items.append(MenuActionItem(id: "copy", title: Text("Copy"), symbol: "doc.on.doc", leaf: "Chunk.MenuItem.Copy") {
                 TranscriptPasteboard.write(selected, to: pasteboard)
             })
+            if !isOneVoice, let name = TranscriptParagraphRule.speakerLabel(for: segment?.speaker) {
+                items.append(MenuActionItem(
+                    id: "copyWithSpeakerName", title: Text("Copy with Speaker Name"), symbol: "person.text.rectangle",
+                    leaf: "Chunk.MenuItem.CopyWithSpeakerName"
+                ) {
+                    TranscriptPasteboard.write(name + "\n" + selected, to: pasteboard)
+                })
+            }
         } else {
             let turn = turnText
             items.append(MenuActionItem(

@@ -867,6 +867,28 @@
         }
       }
     },
+    "Copy with Speaker Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia con il nome dello speaker"
+          }
+        }
+      }
+    },
+    "Copy the selected segments with their speakers' names": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia i segmenti selezionati con i nomi degli speaker"
+          }
+        }
+      }
+    },
     "Create": {
       "extractionState": "manual",
       "localizations": {
