@@ -24,7 +24,7 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .long, help: "Also translate the transcript into this language (en, it, fr, ...) and keep both texts. Uses Apple Translation on this Mac, over a language pair that is already downloaded; a pair that isn't is reported, and the transcript is written without it.")
     var translateTo: String?
 
-    @Option(name: .shortAndLong, help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc.")
+    @Option(name: .shortAndLong, help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc | dote.")
     var format: ExportFormat = .txt
 
     @Option(name: .shortAndLong, help: "Write output to this path. Defaults to stdout. Ignored when multiple inputs are given.")

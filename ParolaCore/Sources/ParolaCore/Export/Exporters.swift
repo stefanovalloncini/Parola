@@ -14,6 +14,7 @@ public enum ExportFormat: String, CaseIterable, Sendable, Codable, Identifiable 
     case pdf
     case fcpxml
     case lrc
+    case dote
 
     public var id: String { rawValue }
     public var fileExtension: String { rawValue }
@@ -34,6 +35,7 @@ public enum ExportFormat: String, CaseIterable, Sendable, Codable, Identifiable 
         case .pdf: return "PDF"
         case .fcpxml: return "Final Cut Pro XML"
         case .lrc: return "LRC Lyrics"
+        case .dote: return "DOTE Transcript"
         }
     }
 }
@@ -93,6 +95,7 @@ public enum Exporters {
         case .pdf:  return PdfExporter(spec: spec)
         case .fcpxml: return FcpxmlExporter(spec: spec)
         case .lrc:  return LrcExporter(spec: spec)
+        case .dote: return DoteExporter(spec: spec)
         }
     }
 

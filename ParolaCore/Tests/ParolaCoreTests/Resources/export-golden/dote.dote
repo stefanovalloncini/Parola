@@ -1,0 +1,22 @@
+{
+  "lines" : [
+    {
+      "endTime" : "00:00:03.500",
+      "speakerDesignation" : "Ada",
+      "startTime" : "00:00:00.000",
+      "text" : "Welcome back to the show."
+    },
+    {
+      "endTime" : "00:00:09.125",
+      "speakerDesignation" : "Grace",
+      "startTime" : "00:00:03.500",
+      "text" : "Glad to be here — we shipped the \"export\" rewrite & it works."
+    },
+    {
+      "endTime" : "00:00:14.000",
+      "speakerDesignation" : "Ada",
+      "startTime" : "00:00:09.125",
+      "text" : "Tell me how it went."
+    }
+  ]
+}

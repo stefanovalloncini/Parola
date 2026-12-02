@@ -125,6 +125,7 @@ struct ExportFormatsPane: View {
         case .pdf: return "Print-ready document."
         case .fcpxml: return "Final Cut Pro project with the transcript as captions."
         case .lrc: return "Timed lyric lines for music players."
+        case .dote: return "Timed lines with a speaker each, in DOTE's JSON."
         }
     }
 }

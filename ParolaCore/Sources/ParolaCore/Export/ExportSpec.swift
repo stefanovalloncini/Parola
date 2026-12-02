@@ -18,7 +18,7 @@ public enum ExportStyle: String, Sendable, Codable, Hashable, CaseIterable, Iden
 
     public var formats: [ExportFormat] {
         switch self {
-        case .transcript: return [.txt, .md, .html, .docx, .pdf, .fcpxml]
+        case .transcript: return [.txt, .md, .html, .docx, .pdf, .fcpxml, .dote]
         case .subtitles: return [.srt, .vtt, .lrc]
         case .segments: return [.json, .jsonl, .csv, .tsv]
         }
@@ -181,9 +181,9 @@ public enum ExportOptionField: String, Sendable, Hashable, CaseIterable, Identif
 }
 
 public extension ExportFormat {
-    /// The languages this format can write: a Final Cut caption carries one text, so it has no "both".
+    /// The languages this format can write: a Final Cut caption and a DOTE line carry one text, so they have no "both".
     var contentChoices: [ExportContent] {
-        self == .fcpxml ? [.original, .translation] : ExportContent.allCases
+        self == .fcpxml || self == .dote ? [.original, .translation] : ExportContent.allCases
     }
 
     var optionFields: [ExportOptionField] {
@@ -196,7 +196,7 @@ public extension ExportFormat {
             return [.speakers, .grouping]
         case .srt, .vtt:
             return [.speakers, .captionLength, .grouping, .mediaTimecode, .startOffset]
-        case .json, .jsonl, .csv, .tsv, .lrc:
+        case .json, .jsonl, .csv, .tsv, .lrc, .dote:
             return [.grouping, .mediaTimecode, .startOffset]
         case .fcpxml:
             return [.grouping]
@@ -425,9 +425,9 @@ public struct ExportSpec: Sendable, Codable, Hashable {
         return out
     }
 
-    /// A caption carries one text, so Final Cut reads "both" as the translation.
+    /// A Final Cut caption and a DOTE line carry one text, so they read "both" as the translation.
     var resolvedContent: ExportContent {
-        format == .fcpxml && options.content == .both ? .translation : options.content
+        options.content == .both && !format.contentChoices.contains(.both) ? .translation : options.content
     }
 
     /// The spec to render when this one produces bytes no reader can show: docx and pdf preview as text.
@@ -527,6 +527,7 @@ public extension ExportPreset {
         case .jsonl:  return uuid(11)
         case .fcpxml: return uuid(12)
         case .lrc:    return uuid(13)
+        case .dote:   return uuid(14)
         }
     }
 
