@@ -315,6 +315,12 @@ private struct AIServiceRow: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 header
+                if service.isManaged {
+                    Text("Set up by your organization.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .axLeaf(leaf("Label.Managed"))
+                }
                 if isPaused {
                     Text("Not used while AI stays on this Mac.")
                         .font(DS.Font.secondary)
@@ -360,11 +366,16 @@ private struct AIServiceRow: View {
                 .axLeaf(leaf("Button.Test"))
             Button("Edit…", action: onEdit)
                 .axLeaf(leaf("Button.Edit"))
-            Button(role: .destructive, action: onRemove) {
-                Image(systemName: "trash")
+            if service.isManaged {
+                // Keeps Edit… where the other rows have it.
+                Image(systemName: "trash").hidden()
+            } else {
+                Button(role: .destructive, action: onRemove) {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .axLeaf(leaf("Button.Remove"))
             }
-            .buttonStyle(.borderless)
-            .axLeaf(leaf("Button.Remove"))
         }
     }
 

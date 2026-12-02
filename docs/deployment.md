@@ -28,9 +28,33 @@ governs every frontend.
 | `disableCloudLLM` | bool | Blocks cloud LLM providers; on-device AI keeps working. |
 | `disableModelDownloads` | bool | Blocks new model and voice downloads. Installed models and voices keep working. |
 | `requireEnglishOnly` | bool | Forces English transcription. |
+| `aiServices` | array of dicts | AI services set up for everyone, listed first in Settings → AI Services. See below. |
 
 Legacy booleans intersect with `enabledFeatures`; the most restrictive
 combination wins.
+
+## AI services
+
+Each dict in `aiServices` is one service:
+
+| Key | Value |
+|---|---|
+| `kind` | `openAI`, `anthropic`, `groq`, `cerebras`, `ollama` or `custom` (any OpenAI-compatible server). |
+| `name` | What the pickers call it. Defaults to the kind's name. |
+| `model` | The model it answers with. Needed for `ollama` and `custom`; the others default to their usual model. |
+| `endpoint` | The server's address. Needed for `custom`; `ollama` defaults to `http://127.0.0.1:11434`. |
+
+```sh
+defaults write app.parola.ParolaApp com.apple.configuration.managed \
+  '{ aiServices = ( { kind = ollama; name = "Team Ollama"; endpoint = "http://ollama.example.internal:11434"; model = "llama3.2:3b"; } ); }'
+```
+
+People can't edit or remove these services, but they pick which tasks use
+them, and they can add services of their own. The configuration never holds
+an API key: each person types theirs in the service's editor, and it is kept
+in their keychain. An entry with an unknown kind, or without what its kind
+needs, is skipped. A service that sends transcripts off the Mac still asks
+each person once before it does, and `disableCloudLLM` hides it.
 
 ## Feature units
 

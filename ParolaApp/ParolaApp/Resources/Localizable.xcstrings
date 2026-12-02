@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Set up by your organization.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurato dalla tua organizzazione."
+          }
+        }
+      }
+    },
     "Hide Apps": {
       "extractionState": "manual",
       "localizations": {

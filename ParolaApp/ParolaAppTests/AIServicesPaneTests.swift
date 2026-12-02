@@ -387,4 +387,43 @@ struct AIServicesPaneTests {
         #expect(model.chatSessionKey.model == .onDevice)
         #expect(model.chatSessionKey != rekeyed)
     }
+
+    // MARK: - Managed services
+
+    @Test("services the managed configuration names come first with the administrator's values, take a key, can't be removed and are never saved with the user's own")
+    func managedServicesArePreset() async throws {
+        let defaults = temporaryDefaults()
+        let keyStore = InMemoryAPIKeyStore()
+        let model = makeModel(defaults: defaults, keyStore: keyStore, managed: ["aiServices": [
+            ["kind": "ollama", "name": "Team Ollama", "endpoint": "http://ollama.example.internal:11434", "model": "llama3.2:3b"],
+            ["kind": "openai", "model": "gpt-4o-mini"],
+            ["kind": "custom", "name": "No address"],
+            ["kind": "somethingElse", "model": "m"],
+        ]])
+        let own = AIServiceConfig(kind: .groq, name: "My Groq", endpoint: nil, model: "llama-3.3-70b")
+        model.setAIServices([own])
+
+        #expect(model.aiServices.map(\.name) == ["Team Ollama", "OpenAI", "My Groq"])
+        #expect(model.aiServices.map(\.isManaged) == [true, true, false])
+        let team = try #require(model.aiServices.first)
+        #expect(team.endpoint == URL(string: "http://ollama.example.internal:11434"))
+        let stored = String(decoding: try #require(defaults.data(forKey: "aiServices")), as: UTF8.self)
+        #expect(!stored.contains("Team Ollama") && stored.contains("My Groq"))
+
+        var edited = model.aiServices[1]
+        edited.model = "gpt-4.1"
+        await model.saveAIService(edited, apiKey: "typed-in-settings")
+        #expect(model.aiServices[1].model == "gpt-4o-mini")
+        #expect(model.aiServices[1].hasKey)
+        #expect(try await keyStore.get(for: .openAI) == "typed-in-settings")
+
+        model.removeAIService(id: team.id)
+        model.setAIServices([])
+        #expect(model.aiServices.map(\.name) == ["Team Ollama", "OpenAI"])
+
+        let relaunched = makeModel(defaults: defaults, keyStore: keyStore)
+        #expect(relaunched.aiServices.map(\.name) == ["Team Ollama", "OpenAI"])
+        let keyKnown = await waitUntil { relaunched.aiServices.first { $0.kind == .openAI }?.hasKey == true }
+        #expect(keyKnown)
+    }
 }

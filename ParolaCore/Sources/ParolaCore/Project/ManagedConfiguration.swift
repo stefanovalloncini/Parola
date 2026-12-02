@@ -14,6 +14,7 @@ public struct ManagedConfiguration: @unchecked Sendable {
         case disableCloudLLM
         case disableModelDownloads
         case requireEnglishOnly
+        case aiServices
     }
 
     private let storage: UserDefaults
@@ -102,6 +103,12 @@ public struct ManagedConfiguration: @unchecked Sendable {
         managedDict?[Key.requireEnglishOnly.rawValue] as? Bool ?? false
     }
 
+    /// AI services set up for every user, in the order given; an entry that isn't a dictionary or names no kind is skipped.
+    public var aiServices: [ManagedAIService] {
+        let entries = managedDict?[Key.aiServices.rawValue] as? [Any] ?? []
+        return entries.compactMap { ($0 as? [String: Any]).flatMap(ManagedAIService.init(entry:)) }
+    }
+
     /// True if any managed policy is active. Useful for showing a "Managed device" banner.
     public var isActive: Bool {
         guard let dict = managedDict else { return false }
@@ -118,5 +125,36 @@ public struct ManagedConfiguration: @unchecked Sendable {
         guard let allowed = allowedEngines else { return variants }
         let allowedSet = Set(allowed)
         return variants.filter { allowedSet.contains($0.engineID) }
+    }
+}
+
+/// One AI service an administrator sets up for every user. The configuration never carries a key: each person adds
+/// theirs in Settings, where it is kept in the Keychain.
+public struct ManagedAIService: Sendable, Hashable {
+    /// The service as the app's settings name it: openAI, anthropic, groq, cerebras, ollama or custom.
+    public let kind: String
+    public let name: String?
+    public let endpoint: URL?
+    public let model: String?
+
+    public init(kind: String, name: String? = nil, endpoint: URL? = nil, model: String? = nil) {
+        self.kind = kind
+        self.name = name
+        self.endpoint = endpoint
+        self.model = model
+    }
+
+    /// A blank field reads as absent, and so does an endpoint that isn't a web address.
+    init?(entry: [String: Any]) {
+        guard let kind = Self.text(entry["kind"]) else { return nil }
+        let endpoint = Self.text(entry["endpoint"]).flatMap(URL.init(string:)).flatMap { url in
+            ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host != nil ? url : nil
+        }
+        self.init(kind: kind, name: Self.text(entry["name"]), endpoint: endpoint, model: Self.text(entry["model"]))
+    }
+
+    private static func text(_ value: Any?) -> String? {
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
     }
 }

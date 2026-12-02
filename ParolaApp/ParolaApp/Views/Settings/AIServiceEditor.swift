@@ -35,6 +35,8 @@ struct AIServiceEditor: View {
         ) {
             Form {
                 detailsSection
+                    .disabled(service.isManaged)
+                if service.isManaged { SettingHelper(text: "Set up by your organization.") }
                 if service.kind != .ollama { keySection }
                 testSection
             }

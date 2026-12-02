@@ -99,4 +99,23 @@ struct ManagedConfigurationTests {
         let config = ManagedConfiguration(storage: storage)
         #expect(config.isActive)
     }
+
+    @Test("aiServices reads each entry's kind, name, endpoint and model, skips an entry without a kind, and never reads a key")
+    func aiServices() {
+        let storage = makeStorage(["aiServices": [
+            ["kind": "ollama", "name": "Team Ollama", "endpoint": "http://ollama.example.internal:11434", "model": "llama3.2:3b"],
+            ["kind": " openAI ", "model": "", "apiKey": "not-a-real-key"],
+            ["name": "No kind"],
+            ["kind": "custom", "endpoint": "not a web address"],
+        ]])
+        let config = ManagedConfiguration(storage: storage)
+
+        #expect(config.aiServices == [
+            ManagedAIService(kind: "ollama", name: "Team Ollama", endpoint: URL(string: "http://ollama.example.internal:11434"), model: "llama3.2:3b"),
+            ManagedAIService(kind: "openAI", name: nil, endpoint: nil, model: nil),
+            ManagedAIService(kind: "custom", name: nil, endpoint: nil, model: nil),
+        ])
+        #expect(config.isManaged(.aiServices))
+        #expect(ManagedConfiguration(storage: temporaryDefaults("parola-mdm-ai-none-")).aiServices.isEmpty)
+    }
 }

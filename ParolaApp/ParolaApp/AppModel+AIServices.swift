@@ -22,6 +22,8 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
     /// Default here, not just in the initializer: the synthesized decoder needs one for a property
     /// `CodingKeys` leaves out.
     var hasKey: Bool = false
+    /// Set up by the managed configuration: made again at each launch and never saved with the user's rows.
+    var isManaged: Bool = false
 
     init(
         id: UUID = UUID(),
@@ -29,7 +31,8 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
         name: String,
         endpoint: URL? = nil,
         model: String,
-        hasKey: Bool = false
+        hasKey: Bool = false,
+        isManaged: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -37,6 +40,7 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
         self.endpoint = endpoint
         self.model = model
         self.hasKey = hasKey
+        self.isManaged = isManaged
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -83,6 +87,26 @@ struct AIServiceConfig: Codable, Identifiable, Hashable, Sendable {
 
     /// The suffix of this row's accessibility identifiers: presets are told apart, since several rows share a kind.
     var axSlug: String { preset?.rawValue ?? kind.rawValue }
+
+    /// The row an administrator's entry stands for, or nil when the entry can't make one: a kind this version doesn't
+    /// know, a custom endpoint without its address, or no model where the kind has no default. The id follows the
+    /// entry's place in the configuration.
+    init?(managed entry: ManagedAIService, position: Int) {
+        guard let kind = Kind.allCases.first(where: { $0.rawValue.caseInsensitiveCompare(entry.kind) == .orderedSame }) else {
+            return nil
+        }
+        let endpoint = kind.usesEndpoint ? entry.endpoint ?? (kind == .ollama ? Self.defaultOllamaEndpoint : nil) : nil
+        let model = entry.model ?? kind.defaultModel
+        guard kind != .custom || endpoint != nil, !model.isEmpty else { return nil }
+        self.init(
+            id: UUID(uuidString: String(format: "A1000000-0000-0000-0000-%012d", position))!,
+            kind: kind,
+            name: entry.name ?? (kind == .custom ? AIServicePreset.matching(endpoint)?.name : nil) ?? kind.displayName,
+            endpoint: endpoint,
+            model: model,
+            isManaged: true
+        )
+    }
 }
 
 extension AIServiceConfig.Kind {
@@ -205,13 +229,34 @@ extension AppModel {
     /// refresh all land here. A service that was edited carries its selections over with it.
     func setAIServices(_ services: [AIServiceConfig]) {
         guard aiEnabled else { return }
-        let remapped = Self.remappedSelection(languageModelSelection, from: aiServices, to: services)
-        aiServices = services
+        let merged = Self.placingManaged(managedAIServices, before: services, current: aiServices)
+        let remapped = Self.remappedSelection(languageModelSelection, from: aiServices, to: merged)
+        aiServices = merged
         aiServicesRevision &+= 1
-        writeJSON(services, for: .aiServices)
+        writeJSON(merged.filter { !$0.isManaged }, for: .aiServices)
         if remapped != languageModelSelection {
             setLanguageModelSelection(remapped)
         }
+    }
+
+    /// The services the managed configuration sets up, as it sets them.
+    var managedAIServices: [AIServiceConfig] {
+        managedConfiguration.aiServices.enumerated().compactMap { AIServiceConfig(managed: $1, position: $0) }
+    }
+
+    /// The administrator's rows first, unchanged but for the key status they were last given, then the user's own.
+    static func placingManaged(
+        _ managed: [AIServiceConfig], before services: [AIServiceConfig], current: [AIServiceConfig]
+    ) -> [AIServiceConfig] {
+        guard !managed.isEmpty else { return services }
+        let ids = Set(managed.map(\.id))
+        let hasKey = Dictionary((current + services).map { ($0.id, $0.hasKey) }, uniquingKeysWith: { _, latest in latest })
+        let rows = managed.map { row in
+            var row = row
+            row.hasKey = hasKey[row.id] ?? false
+            return row
+        }
+        return rows + services.filter { !ids.contains($0.id) }
     }
 
     func addAIService(_ service: AIServiceConfig) {
@@ -232,6 +277,7 @@ extension AppModel {
     /// The key goes with the last row that can reach it: the last of its kind, or the last on its host.
     func removeAIService(id: UUID) {
         let removed = aiService(id: id)
+        guard removed?.isManaged != true else { return }
         setAIServices(aiServices.filter { $0.id != id })
         guard let removed, let slot = removed.keySlot,
               !aiServices.contains(where: { $0.keySlot == slot }) else { return }
