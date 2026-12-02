@@ -196,6 +196,8 @@ targets:
         product: Sparkle
       - target: ParolaQuickLook
         embed: true
+      - target: ParolaShare
+        embed: true
 
   ParolaQuickLook:
     type: app-extension
@@ -228,6 +230,32 @@ targets:
         product: ParolaCore
       - package: ParolaCore
         product: ParolaDictation
+
+  ParolaShare:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ParolaShare
+    info:
+      path: ParolaShare/Info.plist
+      properties:
+        CFBundleDisplayName: $(PAROLA_APP_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file, ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.audiovisual-content").@count >= 1).@count >= 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.Share
+        PRODUCT_NAME: ParolaShare
+        PRODUCT_MODULE_NAME: ParolaShare
+        CODE_SIGN_ENTITLEMENTS: ParolaShare/ParolaShare.entitlements
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: app.parola.ParolaApp.dev.Share
 
   ParolaAppTests:
     type: bundle.unit-test
