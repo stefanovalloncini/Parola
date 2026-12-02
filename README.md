@@ -154,6 +154,7 @@ swift test
 | `site/` | The website, built with Astro. |
 | `docs/` | Developer and integration docs. |
 | `scripts/` | Build, release, test and asset scripts. |
+| `bench/` | The accuracy check: public test recordings, the scorer, and the runner behind [docs/accuracy.md](docs/accuracy.md). |
 | `.githooks/` | An optional pre-commit hook that runs the core tests. |
 
 [docs/architecture.md](docs/architecture.md) explains how these fit together.
@@ -166,6 +167,7 @@ swift test
 - [Test bridge](docs/test-bridge.md): the local automation bridge and its commands
 - [Managed deployment](docs/deployment.md): MDM keys and feature units
 - [Webhooks](docs/webhooks.md): the request Parola sends
+- [Accuracy](docs/accuracy.md): word error rate per model on public recordings, and how to measure it again
 - [Versioning](docs/versioning.md) and [Releasing](RELEASING.md)
 
 ## Contributing
