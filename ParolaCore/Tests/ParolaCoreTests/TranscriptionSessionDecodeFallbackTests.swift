@@ -77,25 +77,64 @@ struct TranscriptionSessionDecodeFallbackTests {
         #expect(!FileManager.default.fileExists(atPath: copy.path))
         #expect(abs(await engine.samplesRead - 49_152) <= 1_024)
         #expect(transcript.sourceURL == file)
+        #expect(transcript.skippedAudio == nil)
     }
 
-    @Test("with no ffmpeg, it fails saying macOS can't decode part of it and how to fix that")
-    func noFFmpegSaysHowToProceed() async throws {
+    @Test("with no ffmpeg, the packet macOS refuses is read as silence and the transcript says how much")
+    func noFFmpegReadsAroundTheDamage() async throws {
         let dir = try scratch()
         defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try #require(fixture)
+        let engine = ReadingTranscriber()
+        let session = try await session(in: dir, engine: engine, ffmpeg: nil)
+
+        let transcript = try await session.transcribe(source: FileAudioSource(url: file), options: TranscriptionOptions(model: "openai_whisper-tiny"))
+
+        let urls = await engine.readURLs
+        #expect(urls.count == 2)
+        let copy = try #require(urls.last)
+        #expect(copy.pathExtension == "wav")
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        #expect(abs(await engine.samplesRead - 49_152) <= 2_048)
+        let skipped = try #require(transcript.skippedAudio)
+        #expect(skipped.places == 1)
+        #expect(skipped.seconds > 0 && skipped.seconds < 0.3)
+        #expect(transcript.sourceURL == file)
+    }
+
+    @Test("a 16 kHz mono AAC recording with one packet over 1 KB, as some meeting recorders write, reads to its end without ffmpeg")
+    func oversizedPacketBuiltHere() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try OversizedPacketAudio.make(in: dir) { index, count in index == count / 2 }
+        #expect(DecodeCheck.stopsPartway(file))
+        let engine = ReadingTranscriber()
+        let session = try await session(in: dir, engine: engine, ffmpeg: nil)
+
+        let transcript = try await session.transcribe(source: FileAudioSource(url: file), options: TranscriptionOptions(model: "openai_whisper-tiny"))
+
+        #expect(abs(await engine.samplesRead - 48_000) <= 3_072)
+        let skipped = try #require(transcript.skippedAudio)
+        #expect(skipped.places == 1)
+        #expect(skipped.seconds > 0 && skipped.seconds < 0.3)
+    }
+
+    @Test("when no part of the audio decodes, it still fails saying macOS can't decode it and how to fix that")
+    func nothingDecodes() async throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try OversizedPacketAudio.make(in: dir) { _, _ in true }
         let engine = ReadingTranscriber()
         let session = try await session(in: dir, engine: engine, ffmpeg: nil)
 
         let error = await #expect(throws: ParolaError.self) {
-            try await session.transcribe(
-                source: FileAudioSource(url: try #require(fixture)), options: TranscriptionOptions(model: "openai_whisper-tiny")
-            )
+            try await session.transcribe(source: FileAudioSource(url: file), options: TranscriptionOptions(model: "openai_whisper-tiny"))
         }
         guard case .unreadableFile(let name, let reason)? = error else {
             Issue.record("expected unreadableFile, got \(String(describing: error))")
             return
         }
-        #expect(name == "oversized-aac-packet.m4a")
+        #expect(name == file.lastPathComponent)
         #expect(reason == FixedFailureText.audioPartlyUndecodable)
         #expect(await engine.readURLs.count == 1)
     }
@@ -120,5 +159,45 @@ struct TranscriptionSessionDecodeFallbackTests {
             return
         }
         #expect(await engine.readURLs.count == 1)
+    }
+}
+
+/// Three seconds of AAC-LC at 16 kHz mono in ADTS frames, the frames `padded` picks grown with zeros to 1,100 bytes:
+/// past the 1 KB Apple's decoder takes, while other decoders read them whole.
+enum OversizedPacketAudio {
+    static func make(in dir: URL, padded: (_ index: Int, _ count: Int) -> Bool) throws -> URL {
+        let url = dir.appendingPathComponent("lecture.aac")
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48_000))
+        buffer.frameLength = 48_000
+        let samples = try #require(buffer.floatChannelData?[0])
+        var seed: UInt32 = 1
+        for index in 0..<48_000 {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let noise = Float(seed >> 8) / Float(1 << 24) - 0.5
+            samples[index] = 0.4 * sinf(2 * .pi * 440 * Float(index) / 16_000) + 0.1 * noise
+        }
+        do {
+            let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1]
+            try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
+        }
+        var bytes = [UInt8](try Data(contentsOf: url))
+        var frames: [(start: Int, length: Int)] = []
+        var offset = 0
+        while offset + 7 <= bytes.count, bytes[offset] == 0xFF, bytes[offset + 1] & 0xF6 == 0xF0 {
+            let length = Int(bytes[offset + 3] & 0x3) << 11 | Int(bytes[offset + 4]) << 3 | Int(bytes[offset + 5]) >> 5
+            frames.append((offset, length))
+            offset += length
+        }
+        try #require(frames.count > 10)
+        let grown = 1_100
+        for (index, frame) in frames.enumerated().reversed() where padded(index, frames.count) {
+            bytes.insert(contentsOf: [UInt8](repeating: 0, count: grown - frame.length), at: frame.start + frame.length)
+            bytes[frame.start + 3] = bytes[frame.start + 3] & 0xFC | UInt8(grown >> 11 & 0x3)
+            bytes[frame.start + 4] = UInt8(grown >> 3 & 0xFF)
+            bytes[frame.start + 5] = bytes[frame.start + 5] & 0x1F | UInt8((grown & 0x7) << 5)
+        }
+        try Data(bytes).write(to: url)
+        return url
     }
 }

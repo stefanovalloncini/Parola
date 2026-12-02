@@ -1186,6 +1186,16 @@ final class AppModel {
         return String(localized: "Parola couldn't detect the language and assumed \(name). Pick the language in the inspector to transcribe it again.")
     }
 
+    /// The run read damaged audio as silence; the note says how much, since words spoken there are gone.
+    var skippedAudioNotice: String? {
+        guard let skipped = transcript?.skippedAudio, skipped.seconds > 0 else { return nil }
+        let length = AppFormat.duration(seconds: skipped.seconds)
+        if skipped.places > 1 {
+            return String(localized: "Parola couldn't decode \(length) of this file's audio, in \(skipped.places) places, and read it as silence, so words spoken there are missing.")
+        }
+        return String(localized: "Parola couldn't decode \(length) of this file's audio and read it as silence, so words spoken there are missing.")
+    }
+
     var diarizeMismatchWarning: String? {
         guard detectsSpeakersAnywhere, !selectedModelCapabilities.supportsDiarization else { return nil }
         return String(localized: "\(AppModel.modelLabel(selectedModel)) can't detect speakers, so speaker detection is skipped.")

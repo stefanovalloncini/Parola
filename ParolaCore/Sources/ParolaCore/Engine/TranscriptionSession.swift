@@ -280,6 +280,7 @@ public actor TranscriptionSession {
             }
         }
         let decodedFile: URL?
+        var skippedAudio: SkippedAudio?
         do {
             transcript = try await runEngine(on: audioURL)
             decodedFile = nil
@@ -298,14 +299,15 @@ public actor TranscriptionSession {
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
-            guard let copy = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else { throw error }
+            guard let decoded = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else { throw error }
             do {
-                transcript = try await runEngine(on: copy)
+                transcript = try await runEngine(on: decoded.url)
             } catch {
-                Self.discardConverted(copy)
+                Self.discardConverted(decoded.url)
                 throw error
             }
-            decodedFile = copy
+            decodedFile = decoded.url
+            skippedAudio = decoded.skipped
         }
         defer { if let decodedFile, decodedFile != handedOver { Self.discardConverted(decodedFile) } }
         let readURL = decodedFile ?? audioURL
@@ -350,6 +352,7 @@ public actor TranscriptionSession {
         transcript.transcriptionSeconds =
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
+        transcript.skippedAudio = skippedAudio
         if readURL != prepared { transcript.sourceURL = prepared }
         if let keepsReadCopy, readURL != prepared {
             handedOver = readURL
@@ -508,8 +511,15 @@ public actor TranscriptionSession {
         ConvertScratch.discard(holding: url)
     }
 
+    struct DecodedCopy: Sendable {
+        let url: URL
+        /// What the copy holds as silence in place of audio that would not decode; nil when ffmpeg decoded all of it.
+        let skipped: SkippedAudio?
+    }
+
     /// A copy every engine reads when macOS opens the file and then stops decoding it partway; nil when that isn't what failed.
-    private func decodedCopy(of url: URL, after error: any Error, duration: Double) async throws -> URL? {
+    /// ffmpeg decodes what macOS refuses; without it, or when it fails too, the parts macOS refuses are read as silence.
+    private func decodedCopy(of url: URL, after error: any Error, duration: Double) async throws -> DecodedCopy? {
         guard Self.mayBeDecodeFailure(error) else { return nil }
         let check = await BoundedFileRead.run(
             deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration), clock: fileReadClock
@@ -517,10 +527,41 @@ public actor TranscriptionSession {
         guard case .done(true) = check else { return nil }
         ParolaLog.notice(.models, "macOS stopped decoding a file partway", [.error: .error(error)])
         #if os(macOS)
-        return try await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+        do {
+            return DecodedCopy(url: try await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock), skipped: nil)
+        } catch let failure as ParolaError {
+            guard case .unreadableFile = failure else { throw failure }
+            if let read = try await copyReadingPastDamage(of: url, duration: duration) { return read }
+            throw failure
+        }
         #else
+        if let read = try await copyReadingPastDamage(of: url, duration: duration) { return read }
         throw ParolaError.unreadableFile(name: url.lastPathComponent, reason: FixedFailureText.audioPartlyUndecodable)
         #endif
+    }
+
+    /// nil when no part of the file decodes, or the read ran out of time.
+    private func copyReadingPastDamage(of url: URL, duration: Double) async throws -> DecodedCopy? {
+        let folder = try ConvertScratch.make()
+        let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".wav")
+        do {
+            let made = try await LoudnessPeaks.bounded(
+                deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration), clock: fileReadClock
+            ) { stop in try DamagedAudioCopy.make(of: url, to: output, stop: stop) }
+            guard let made else {
+                ConvertScratch.discard(holding: output)
+                return nil
+            }
+            ParolaLog.notice(.models, "read a file past the audio macOS would not decode", [
+                .audioSeconds: .seconds(made.skipped.seconds), .count: .int(made.skipped.places),
+            ])
+            return DecodedCopy(url: made.url, skipped: made.skipped)
+        } catch {
+            ConvertScratch.discard(holding: output)
+            try Task.checkCancellation()
+            ParolaLog.notice(.models, "a file could not be read past its damaged audio", [.error: .error(error)])
+            return nil
+        }
     }
 
     /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `transcriptionFailed`, Apple Speech not at all.
@@ -593,8 +634,8 @@ public actor TranscriptionSession {
             guard !isCancellation(error), let duration = transcript.durationSeconds,
                   let copy = try await decodedCopy(of: heard.url, after: error, duration: duration)
             else { throw error }
-            defer { Self.discardConverted(copy) }
-            labelled = try await diarize(transcript: bare, audioURL: copy, numberOfSpeakers: numberOfSpeakers)
+            defer { Self.discardConverted(copy.url) }
+            labelled = try await diarize(transcript: bare, audioURL: copy.url, numberOfSpeakers: numberOfSpeakers)
         }
         if let speakerSides { labelled = await Self.labellingSides(labelled, speakerSides) }
         return transcript.takingSpeakers(from: labelled)

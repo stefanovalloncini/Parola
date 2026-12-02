@@ -200,6 +200,7 @@ private struct BandKinds: Equatable {
     var translation: Bool
     var language: Bool
     var speakers = false
+    var skippedAudio = false
 }
 
 enum TranscriptDisplayMode: String, CaseIterable, Identifiable {
@@ -322,7 +323,8 @@ struct TranscriptPane: View {
             favorites: model.favoritesOnly && model.transcriptPaneMode == .transcript,
             translation: TranslationStrip.shows(model),
             language: model.assumedLanguageNotice != nil,
-            speakers: model.speakersSkippedNotice != nil
+            speakers: model.speakersSkippedNotice != nil,
+            skippedAudio: model.skippedAudioNotice != nil
         )
         return VStack(spacing: 0) {
             if kinds.find {
@@ -349,6 +351,13 @@ struct TranscriptPane: View {
                 AssumedLanguageNote(
                     text: notice, hasTranslation: hasTranslation,
                     icon: "person.2.slash", axID: "Transcript.Label.SpeakersSkipped"
+                )
+                .bandTransition(reduceMotion: reduceMotion)
+            }
+            if let notice = model.skippedAudioNotice {
+                AssumedLanguageNote(
+                    text: notice, hasTranslation: hasTranslation,
+                    icon: "waveform.badge.exclamationmark", axID: "Transcript.Label.SkippedAudio"
                 )
                 .bandTransition(reduceMotion: reduceMotion)
             }

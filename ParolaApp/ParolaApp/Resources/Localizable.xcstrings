@@ -15940,6 +15940,28 @@
         }
       }
     },
+    "Parola couldn't decode %@ of this file's audio, in %lld places, and read it as silence, so words spoken there are missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a decodificare %1$@ dell'audio di questo file, in %2$lld punti, e lì ha letto silenzio: le parole dette in quei punti mancano."
+          }
+        }
+      }
+    },
+    "Parola couldn't decode %@ of this file's audio and read it as silence, so words spoken there are missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a decodificare %@ dell'audio di questo file e lì ha letto silenzio: le parole dette in quel punto mancano."
+          }
+        }
+      }
+    },
     "Parola couldn't detect the language and assumed %@. Pick the language in the inspector to transcribe it again.": {
       "extractionState": "manual",
       "localizations": {

@@ -272,6 +272,7 @@ struct Transcribe: AsyncParsableCommand {
         (transcript, translationNote) = await translatingIfAsked(transcript)
         warnIfLanguageAssumed(transcript)
         warnIfSpeakersSkipped(transcript)
+        warnIfAudioSkipped(transcript)
         reportTiming(transcript)
         try emitTranscript(
             transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title,
@@ -300,6 +301,13 @@ struct Transcribe: AsyncParsableCommand {
         case .tookTooLong: stderr("note: speaker detection took too long, so the transcript has no speakers.")
         case .failed: stderr("note: speaker detection failed, so the transcript has no speakers.")
         }
+    }
+
+    private func warnIfAudioSkipped(_ transcript: Transcript) {
+        guard !mcp, let skipped = transcript.skippedAudio else { return }
+        let seconds = skipped.seconds < 1 ? "under a second" : "\(Int(skipped.seconds.rounded())) s"
+        let places = skipped.places == 1 ? "" : " in \(skipped.places) places"
+        stderr("note: \(seconds) of the audio couldn't be decoded\(places) and was read as silence; words spoken there are missing.")
     }
 
     private func emitTranscript(
@@ -404,6 +412,7 @@ struct Transcribe: AsyncParsableCommand {
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
                 warnIfLanguageAssumed(transcript)
                 warnIfSpeakersSkipped(transcript)
+                warnIfAudioSkipped(transcript)
                 reportTiming(transcript)
             case .failed(let id, let reason, _):
                 if let job = jobByID[id] { stderr("✘ \(job.url.lastPathComponent): \(reason)") }

@@ -101,6 +101,9 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// transcript was saved before it was recorded.
     public var speakerModelName: String?
 
+    /// Damaged audio the run read past as silence; nil when every part of the file decoded.
+    public var skippedAudio: SkippedAudio?
+
     public init(
         schemaVersion: Int = Transcript.currentSchemaVersion,
         segments: [TranscriptSegment],
@@ -117,7 +120,8 @@ public struct Transcript: Codable, Hashable, Sendable {
         otherTranslations: [TranscriptTranslation]? = nil,
         actionItems: [ActionItem]? = nil,
         speakersSkipped: SpeakersSkipped? = nil,
-        speakerModelName: String? = nil
+        speakerModelName: String? = nil,
+        skippedAudio: SkippedAudio? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.segments = segments
@@ -135,6 +139,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         self.actionItems = actionItems
         self.speakersSkipped = speakersSkipped
         self.speakerModelName = speakerModelName
+        self.skippedAudio = skippedAudio
     }
 
     public init(from decoder: any Decoder) throws {
@@ -156,6 +161,7 @@ public struct Transcript: Codable, Hashable, Sendable {
         // A reason a later release adds reads as none, rather than failing the whole transcript.
         speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)
         speakerModelName = try c.decodeIfPresent(String.self, forKey: .speakerModelName)
+        skippedAudio = try? c.decodeIfPresent(SkippedAudio.self, forKey: .skippedAudio)
     }
 
     public var text: String {
