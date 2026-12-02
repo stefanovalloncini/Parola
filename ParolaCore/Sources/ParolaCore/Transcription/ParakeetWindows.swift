@@ -212,7 +212,8 @@ extension ParakeetWindows {
             let voiced = voicedSeconds(in: window, levels: levels, ceiling: ceiling)
             return {
                 let tokens = try await decodeWindow(window, voiced: voiced, worker: worker, read: read, decode: decode)
-                return (index, worker, tokens)
+                let kept = try isStrayReply(tokens, samples: { try read(window.start, window.end - window.start) }) ? [] : tokens
+                return (index, worker, kept)
             }
         }
         var decoded = [[TokenTiming]?](repeating: nil, count: windows.count)
@@ -261,6 +262,24 @@ extension ParakeetWindows {
 
     static func wordCount(_ tokens: [TokenTiming]) -> Int {
         tokens.count { $0.startsWord }
+    }
+
+    /// The replies Parakeet writes over a knock or a chair that lasts as long as a word.
+    static let strayReplies: Set<String> = ["yeah", "okay", "thank you", "mm hmm", "hmm", "oh"]
+    /// A reply someone said is voiced, or, through a laptop's speaker where the pitch is lost, decoded with confidence:
+    /// on phone memos the said ones read 0.82 to 0.93, those over knocks and chairs 0.3 to 0.7.
+    static let leastReplyConfidence: Float = 0.7
+    /// Seconds of pitched frames (`PitchedVoice`) a window holds at least when someone speaks in it.
+    static let leastVoicedSeconds = 0.05
+
+    /// Whether a window decoded to nothing but a stock reply, unsure of it, over sound with no pitch in it.
+    static func isStrayReply(_ tokens: [TokenTiming], samples: () throws -> [Float]) rethrows -> Bool {
+        let words = tokens.map(\.token).joined().lowercased().split { !$0.isLetter }.joined(separator: " ")
+        guard strayReplies.contains(words) else { return false }
+        let confidence = tokens.reduce(0) { $0 + $1.confidence } / Float(tokens.count)
+        guard confidence < leastReplyConfidence else { return false }
+        let voiced = PitchedVoice.voicedFrames(in: try samples()[...], sampleRate: Double(sampleRate)).count { $0 }
+        return Double(voiced) * PitchedVoice.hopSeconds < leastVoicedSeconds
     }
 }
 

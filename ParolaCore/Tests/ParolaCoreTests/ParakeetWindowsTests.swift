@@ -52,6 +52,33 @@ struct ParakeetWindowsTests {
         #expect(windows.contains { $0.start <= Int(6.15 * 16_000) && Int(6.15 * 16_000) < $0.end }, "the word at 6 s got no window")
     }
 
+    @Test("a window that decodes to nothing but an unsure stock reply over a knock is dropped; over a voice, or sure, it stays")
+    func strayReplyOverAKnockIsDropped() async throws {
+        let audio = levels([(3, -70), (0.4, -20), (3, -70)])
+        let sampleCount = audio.count * ParakeetWindows.frameSamples
+        let quiet = [Float](repeating: 0, count: 3 * ParakeetWindows.sampleRate)
+        let knock = quiet + SyntheticRoom.room(seconds: 0.4, level: 0.05, rustleEvery: nil) + quiet
+        let voice = quiet + SyntheticRoom.talk(seconds: 0.4) + quiet
+        func decoded(_ signal: [Float], _ text: String, confidence: Float) async throws -> [String] {
+            try await ParakeetWindows.decode(
+                sampleCount: sampleCount, levels: audio, workers: 1,
+                read: { start, count in Array(signal[start..<min(signal.count, start + count)]) },
+                decode: { _, _ in [TokenTiming(token: text, tokenId: 0, startTime: 0.25, endTime: 0.5, confidence: confidence)] }
+            ).map(\.token)
+        }
+
+        let knocked = try await decoded(knock, " Yeah.", confidence: 0.6)
+        let hummed = try await decoded(knock, " Mm-hmm.", confidence: 0.5)
+        let voiced = try await decoded(voice, " Yeah.", confidence: 0.6)
+        let sure = try await decoded(knock, " Okay.", confidence: 0.9)
+        let word = try await decoded(knock, " Sì.", confidence: 0.6)
+        #expect(knocked.isEmpty)
+        #expect(hummed.isEmpty)
+        #expect(voiced == [" Yeah."])
+        #expect(sure == [" Okay."])
+        #expect(word == [" Sì."])
+    }
+
     @Test("speech with no pause longer than a window is cut at its quietest point")
     func longSpeechIsCutAtAValley() {
         let audio = levels([(0.5, -120), (10, -20), (0.1, -45), (12, -20), (1, -120)])
