@@ -3419,6 +3419,14 @@ final class AppModel {
         selectableModels(models).map(\.name)
     }
 
+    /// The line the model lists show when they leave out models this Mac lacks the memory for; nil when none are left out.
+    var hiddenModelsNote: String? {
+        let installed = Set(availableModels.filter(\.isInstalled).map(\.name))
+        guard !ModelCatalog.hiddenForMemory(physicalMemoryBytes, isInstalled: { installed.contains($0) }).isEmpty else { return nil }
+        let has = AppFormat.memorySize(Int64(physicalMemoryBytes))
+        return String(localized: "Some models are hidden because they need more memory than this Mac has (\(has)).")
+    }
+
     func refreshModelsDiskSpace() {
         let store = self.store
         Task { [weak self] in

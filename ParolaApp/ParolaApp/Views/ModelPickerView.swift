@@ -76,7 +76,7 @@ struct ModelPickerPopover: View {
 
     private var groups: [(ModelCategory, [ModelVariant])] {
         let installed = Set(model.availableModels.filter(\.isInstalled).map(\.name))
-        return ModelCatalog.groupedForPicker(isInstalled: { installed.contains($0) })
+        return ModelCatalog.groupedForPicker(isInstalled: { installed.contains($0) }, memory: model.physicalMemoryBytes)
     }
 
     var body: some View {
@@ -122,6 +122,17 @@ struct ModelPickerPopover: View {
                         }
                     }
                 }
+            }
+
+            if !installedOnly, let note = model.hiddenModelsNote {
+                Text(verbatim: note)
+                    .font(DS.Font.caption)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DS.Spacing.regular)
+                    .padding(.top, DS.Spacing.tight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .axLeaf("ModelPicker.Label.HiddenModels")
             }
 
             Divider().padding(.vertical, DS.Spacing.tight)
@@ -194,8 +205,10 @@ struct ModelPickerPopover: View {
     }
 
     private var pinnedVariant: ModelVariant? {
-        guard !model.pinnedModel.isEmpty else { return nil }
-        return ModelCatalog.variant(id: model.pinnedModel)
+        guard !model.pinnedModel.isEmpty, let pinned = ModelCatalog.variant(id: model.pinnedModel),
+              ModelCatalog.isListed(pinned.id, installed: isInstalled(pinned), memory: model.physicalMemoryBytes)
+        else { return nil }
+        return pinned
     }
 
     private func isInstalled(_ variant: ModelVariant) -> Bool {

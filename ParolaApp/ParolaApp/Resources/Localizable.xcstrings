@@ -34480,6 +34480,17 @@
         }
       }
     },
+    "Some models are hidden because they need more memory than this Mac has (%@)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni modelli sono nascosti perché richiedono più memoria di quella che ha questo Mac (%@)."
+          }
+        }
+      }
+    },
     "These apply to Whisper models only." : {
       "extractionState" : "manual",
       "localizations" : {

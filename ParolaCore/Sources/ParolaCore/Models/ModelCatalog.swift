@@ -278,15 +278,32 @@ public enum ModelCatalog {
     /// Entries kept for people who already downloaded them; the pickers list them only when installed.
     public static let hiddenUnlessInstalled: Set<String> = ["nvidia_parakeet-tdt-0.6b-v2"]
 
-    public static func isListed(_ id: String, installed: Bool) -> Bool {
-        installed || !hiddenUnlessInstalled.contains(id)
+    /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed.
+    public static func isListed(_ id: String, installed: Bool, memory: UInt64? = nil) -> Bool {
+        if installed { return true }
+        if hiddenUnlessInstalled.contains(id) { return false }
+        guard let memory, let variant = variant(id: id) else { return true }
+        return variant.runs(withMemory: memory)
     }
 
     public static func listedVariants(
         configuration: ManagedConfiguration = .shared,
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
+        memory: UInt64? = nil
+    ) -> [ModelVariant] {
+        configuration.filterAllowed(all).filter { isListed($0.id, installed: isInstalled($0.id), memory: memory) }
+    }
+
+    /// The models `listedVariants` leaves out only because a Mac with `memory` bytes has too little for them.
+    public static func hiddenForMemory(
+        _ memory: UInt64,
+        configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> [ModelVariant] {
-        configuration.filterAllowed(all).filter { isListed($0.id, installed: isInstalled($0.id)) }
+        configuration.filterAllowed(all).filter { variant in
+            let installed = isInstalled(variant.id)
+            return isListed(variant.id, installed: installed) && !isListed(variant.id, installed: installed, memory: memory)
+        }
     }
 
     /// Best-effort suggestion for a mistyped or partial model id, e.g. the bare
@@ -345,9 +362,12 @@ public enum ModelCatalog {
 
     public static func groupedForPicker(
         configuration: ManagedConfiguration = .shared,
-        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
+        isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
+        memory: UInt64? = nil
     ) -> [(ModelCategory, [ModelVariant])] {
-        let grouped = Dictionary(grouping: listedVariants(configuration: configuration, isInstalled: isInstalled)) { $0.category }
+        let grouped = Dictionary(grouping: listedVariants(configuration: configuration, isInstalled: isInstalled, memory: memory)) {
+            $0.category
+        }
         return ModelCategory.allCases
             .compactMap { category in
                 guard let variants = grouped[category], !variants.isEmpty else { return nil }

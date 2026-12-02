@@ -314,7 +314,13 @@ struct ModelsSettingsPane: View {
         case .orphans:
             Text("These directories aren't in the current model catalog — usually leftovers from older app versions. Safe to delete.")
                 .foregroundStyle(.secondary)
-        case .installed, .recommended, .categories:
+        case .recommended:
+            if let note = model.hiddenModelsNote {
+                Text(verbatim: note)
+                    .foregroundStyle(.secondary)
+                    .axLeaf("Models.Label.HiddenModels")
+            }
+        case .installed, .categories:
             EmptyView()
         }
     }
@@ -451,7 +457,7 @@ struct ModelsSettingsPane: View {
     /// doesn't rebuild the installed-id set and re-sort the catalog once per section.
     private var sections: Sections {
         let installedIDs = Set(model.availableModels.filter(\.isInstalled).map(\.name))
-        let allowed = ModelCatalog.listedVariants(isInstalled: { installedIDs.contains($0) })
+        let allowed = ModelCatalog.listedVariants(isInstalled: { installedIDs.contains($0) }, memory: model.physicalMemoryBytes)
         var sections = Sections()
 
         if installFilter != .available {

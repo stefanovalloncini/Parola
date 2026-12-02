@@ -40,6 +40,36 @@ struct ListedCatalogTests {
         #expect(listed == grouped)
     }
 
+    private static let large = "openai_whisper-large-v3"
+    private static let unmanaged = ManagedConfiguration(plistOverride: [:])
+
+    private func listed(memory: UInt64?, installed: Set<String> = []) -> [String] {
+        ModelCatalog.listedVariants(configuration: Self.unmanaged, isInstalled: { installed.contains($0) }, memory: memory).map(\.id)
+    }
+
+    @Test("a model needing more memory than the Mac has is left out, unless it is already downloaded")
+    func modelsTheMacCannotRunAreHidden() {
+        #expect(!listed(memory: 8 << 30).contains(Self.large))
+        #expect(listed(memory: 8 << 30).contains("openai_whisper-large-v3_turbo"))
+        #expect(listed(memory: 8 << 30, installed: [Self.large]).contains(Self.large))
+        #expect(listed(memory: 16 << 30).contains(Self.large))
+        #expect(listed(memory: nil).contains(Self.large))
+
+        let grouped = ModelCatalog.groupedForPicker(configuration: Self.unmanaged, isInstalled: { _ in false }, memory: 8 << 30)
+            .flatMap(\.1).map(\.id)
+        #expect(!grouped.contains(Self.large))
+    }
+
+    @Test("the models left out for memory are the ones a note names")
+    func hiddenForMemory() {
+        func hidden(_ memory: UInt64, installed: Set<String> = []) -> [String] {
+            ModelCatalog.hiddenForMemory(memory, configuration: Self.unmanaged, isInstalled: { installed.contains($0) }).map(\.id)
+        }
+        #expect(hidden(8 << 30) == [Self.large])
+        #expect(hidden(8 << 30, installed: [Self.large]).isEmpty)
+        #expect(hidden(32 << 30).isEmpty)
+    }
+
     @Test("a store with nothing installed does not list the earlier Parakeet")
     func storeListsWithoutTheEarlierParakeet() throws {
         let dir = FileManager.default.temporaryDirectory
