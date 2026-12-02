@@ -74,6 +74,9 @@ struct Transcribe: AsyncParsableCommand {
     @Flag(name: .long, help: "Emit NDJSON progress on stderr and one MCP-shaped JSON content block on stdout.")
     var mcp: Bool = false
 
+    @Flag(name: .long, help: "Show the text on stderr as the file is decoded. The finished transcript still goes to stdout or -o.")
+    var stream: Bool = false
+
     @Flag(name: .long, help: "Skip a file the library already holds instead of transcribing it again.")
     var skipDuplicates: Bool = false
 
@@ -81,6 +84,7 @@ struct Transcribe: AsyncParsableCommand {
     var library: String?
 
     func validate() throws {
+        try validateStream()
         try validateTracks()
         try export.validate(format: formatChoice)
         guard let translateTo else { return }
@@ -126,6 +130,7 @@ struct Transcribe: AsyncParsableCommand {
         if resolved.count == 1, !resolved[0].isFolder {
             try await transcribeSingle(input: resolved[0], options: opts)
         } else {
+            if stream { throw usageError("--stream shows one file as it is decoded, and a folder holds several.") }
             try ParolaCLI.features.require(.batch)
             let files = try batchFiles(resolved)
             let kept = Set(await keepingNewFiles(files.map(\.source)))
@@ -199,7 +204,6 @@ struct Transcribe: AsyncParsableCommand {
 
         let session = TranscriptionSession()
         let modelName = options.model ?? "model"
-        let progress = ProgressReporter(label: "downloading \(modelName)")
         if verbose { stderr("Loading model \(modelName)…") }
         emitter.progress(.loading, detail: modelName)
 
@@ -246,24 +250,9 @@ struct Transcribe: AsyncParsableCommand {
         }
 
         emitter.progress(.transcribing, detail: sourceURL.lastPathComponent)
-        let check = CheckProgress(source: source, showsBars: !mcp, emitter: emitter)
-        var transcript = try await withStdoutRedirectedToStderr {
-            try await session.transcribe(
-                source: source,
-                options: options,
-                downloadProgress: { p in
-                    progress.update(p)
-                    emitter.progress(.downloading, fraction: p, detail: modelName)
-                },
-                progressHandler: { check.reached($0) },
-                stageHandler: { stage in
-                    progress.finish()
-                    check.entered(stage)
-                }
-            )
-        }
-        check.entered(nil)
-        progress.finish()
+        var transcript = try await decode(
+            source, options: options, session: session, emitter: emitter, live: stream ? LiveText() : nil
+        )
         transcript = TranscriptPostProcessor.orthographyOnly.apply(transcript)
         if case .youtube(let url) = input { transcript.sourceURL = link?.webpageURL ?? url }
 
@@ -284,6 +273,42 @@ struct Transcribe: AsyncParsableCommand {
             transcript, sourceURL: sourceURL, entrySource: input.entrySource, title: link?.title,
             notes: [translationNote], emitter: emitter
         )
+    }
+
+    /// One file through the engine, with the model download's bar, the checks' bars and, given `live`, the text as it comes.
+    func decode(
+        _ source: any AudioSource,
+        options: TranscriptionOptions,
+        session: TranscriptionSession,
+        emitter: MCPProgressEmitter,
+        live: LiveText?
+    ) async throws -> Transcript {
+        let modelName = options.model ?? "model"
+        let progress = ProgressReporter(label: "downloading \(modelName)")
+        let check = CheckProgress(source: source, showsBars: !mcp, emitter: emitter)
+        defer { live?.finish() }
+        let partialHandler = live?.handler
+        let transcript = try await withStdoutRedirectedToStderr {
+            try await session.transcribe(
+                source: source,
+                options: options,
+                downloadProgress: { p in
+                    progress.update(p)
+                    emitter.progress(.downloading, fraction: p, detail: modelName)
+                },
+                partialHandler: partialHandler,
+                progressHandler: { check.reached($0) },
+                stageHandler: { stage in
+                    progress.finish()
+                    if stage != .preparingAudio, stage != .transcribing { live?.finish() }
+                    check.entered(stage)
+                }
+            )
+        }
+        live?.finish()
+        check.entered(nil)
+        progress.finish()
+        return transcript
     }
 
     /// Stderr, and never under --mcp: that mode's stderr carries NDJSON a sentence would break.
@@ -502,6 +527,14 @@ private struct CheckProgress: Sendable {
 extension ExportFormat: ExpressibleByArgument {}
 
 extension Transcribe {
+    /// --stream draws one file's text on stderr, so it needs one file and a stderr nothing else writes to.
+    func validateStream() throws {
+        guard stream else { return }
+        if mcp { throw ValidationError("--stream writes the text on stderr, where --mcp writes its progress.") }
+        if tracks { throw ValidationError("--stream shows one file as it is decoded, and --tracks decodes several.") }
+        if inputs.count > 1 { throw ValidationError("--stream shows one file as it is decoded: give one file.") }
+    }
+
     /// --tracks makes one transcript of several files, so the options for one transcript per file don't apply.
     func validateTracks() throws {
         guard tracks else {

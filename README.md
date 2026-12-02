@@ -94,6 +94,8 @@ The export flags set what the Export window sets. `--style` picks transcript, su
 .build/debug/parola transcribe talk.m4a --end-timestamps --grouping speaker-paragraphs
 ```
 
+`--stream` shows the text on stderr while one file is decoded; the transcript goes to stdout or `-o` once it is done.
+
 To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
 
 ```sh
