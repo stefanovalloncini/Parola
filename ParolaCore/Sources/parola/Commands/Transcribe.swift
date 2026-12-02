@@ -24,8 +24,13 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .long, help: "Also translate the transcript into this language (en, it, fr, ...) and keep both texts. Uses Apple Translation on this Mac, over a language pair that is already downloaded; a pair that isn't is reported, and the transcript is written without it.")
     var translateTo: String?
 
-    @Option(name: .shortAndLong, help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc | dote | avid.")
-    var format: ExportFormat = .txt
+    @Option(name: [.customShort("f"), .customLong("format")], help: "Output format: txt | md | html | docx | pdf | csv | tsv | srt | vtt | json | jsonl | fcpxml | lrc | dote | avid. Defaults to txt, or to the first format of --style.")
+    var formatChoice: ExportFormat?
+
+    @OptionGroup(title: "Export options")
+    var export: ExportFlags
+
+    var format: ExportFormat { export.format(given: formatChoice) }
 
     @Option(name: .shortAndLong, help: "Write output to this path. Defaults to stdout. Ignored when multiple inputs are given.")
     var output: String?
@@ -77,6 +82,7 @@ struct Transcribe: AsyncParsableCommand {
 
     func validate() throws {
         try validateTracks()
+        try export.validate(format: formatChoice)
         guard let translateTo else { return }
         guard let target = InstalledPairTranslator.target(translateTo), InstalledPairTranslator.isKnownLanguage(target) else {
             throw ValidationError("--translate-to needs a language code, such as en or it.")
@@ -321,7 +327,7 @@ struct Transcribe: AsyncParsableCommand {
     ) throws {
         let notes = notes.compactMap { $0 }
         if !mcp { notes.forEach(report) }
-        let exporter = Exporters.exporter(for: Self.spec(for: format, translated: transcript.translation != nil))
+        let exporter = Exporters.exporter(for: exportSpec(translated: transcript.translation != nil))
         emitter.progress(.exporting, detail: format.rawValue)
 
         if mcp {
@@ -379,11 +385,9 @@ struct Transcribe: AsyncParsableCommand {
         stderr(note.isWarning ? "warning: translation skipped — \(note.message)" : "note: \(note.message)")
     }
 
-    /// A translated transcript writes both texts wherever the format can hold two.
-    static func spec(for format: ExportFormat, translated: Bool) -> ExportSpec {
-        var spec = ExportSpec.standard(for: format)
-        if translated, format.contentChoices.contains(.both) { spec.options.content = .both }
-        return spec
+    /// What the export flags ask of the format; a translated transcript writes both texts wherever the format can hold two.
+    func exportSpec(translated: Bool) -> ExportSpec {
+        export.spec(for: format, translated: translated)
     }
 
     func transcribeBatch(_ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue) async throws {
@@ -405,7 +409,7 @@ struct Transcribe: AsyncParsableCommand {
                 guard let job = jobByID[id], let target = targets[id] else { continue }
                 let (finished, translationNote) = await translatingIfAsked(TranscriptPostProcessor.orthographyOnly.apply(transcript))
                 if !mcp, let translationNote { report(translationNote) }
-                let rendered = try Exporters.exporter(for: Self.spec(for: format, translated: finished.translation != nil))
+                let rendered = try Exporters.exporter(for: exportSpec(translated: finished.translation != nil))
                     .render(finished)
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try rendered.write(to: target, options: .atomic)
