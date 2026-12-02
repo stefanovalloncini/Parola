@@ -318,7 +318,7 @@ extension AppModel {
         let language = record.language ?? dictationBaseLanguage()
         let choice = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language)
         let options = TranscriptionOptions(
-            model: choice.model, language: language, task: .transcribe, initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt
+            model: choice.model, language: language, task: .transcribe, initialPrompt: dictationInitialPrompt(language: language)
         )
         let before = record
         do {

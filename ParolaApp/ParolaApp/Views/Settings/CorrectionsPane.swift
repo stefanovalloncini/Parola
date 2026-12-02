@@ -59,7 +59,7 @@ struct CorrectionsPane: View {
                 }
             }
 
-            SettingHelper(text: "Word-bounded replacements applied after every dictation. Use this for mis-transcribed jargon like “q three” → “Q3”.")
+            SettingHelper(text: "Word-bounded replacements applied after every dictation. Use this for mis-transcribed jargon like “q three” → “Q3”. Whisper also gets the written forms as vocabulary, so it hears them right more often.")
             ResetPaneButton(scope: .corrections)
         }
         .sheet(item: $pastedList) { list in

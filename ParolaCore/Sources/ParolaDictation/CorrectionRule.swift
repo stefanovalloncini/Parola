@@ -53,6 +53,23 @@ public struct CorrectionRuleSet: TextPostProcessor, Sendable {
 }
 
 extension CorrectionRule {
+    /// The speech model's prompt: the custom vocabulary as typed, then the written form of each enabled correction, once each and ignoring case, while the whole stays within `limit` characters. A form the vocabulary already lists is left out; the vocabulary itself is never cut. Nil when both are empty.
+    public static func vocabularyPrompt(vocabulary: String, rules: [CorrectionRule], limit: Int = 600) -> String? {
+        let base = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+        var seen = Set(base.split(whereSeparator: { $0 == "," || $0.isNewline }).map {
+            $0.trimmingCharacters(in: .whitespaces).lowercased()
+        })
+        var prompt = base
+        for rule in rules where rule.enabled && !rule.from.isEmpty {
+            let form = rule.to.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !form.isEmpty, seen.insert(form.lowercased()).inserted else { continue }
+            let separator = prompt.isEmpty ? "" : (prompt.last.map { ".!?;:".contains($0) } == true ? " " : ", ")
+            guard prompt.count + separator.count + form.count <= limit else { break }
+            prompt += separator + form
+        }
+        return prompt.isEmpty ? nil : prompt
+    }
+
     /// Literal and word-bounded, with letters, marks, digits and `_` as word characters.
     var replacementRule: ReplacementRule {
         ReplacementRule(find: from, replace: to, match: .literalWord, caseSensitive: caseSensitive)

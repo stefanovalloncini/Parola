@@ -511,7 +511,7 @@ extension AppModel {
         return DictationPipelineConfiguration(
             modelName: dictationPickedModel,
             language: selectedLanguage,
-            initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
+            initialPrompt: dictationInitialPrompt(language: selectedLanguage),
             deviceUID: preferredInputDeviceUID,
             streamingEnabled: useStreaming,
             workflows: workflows,
@@ -547,9 +547,20 @@ extension AppModel {
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {
         var configuration = dictationPipelineConfiguration()
         configuration.language = dictationBaseLanguage()
+        configuration.initialPrompt = dictationInitialPrompt(language: configuration.language)
         configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
         return configuration
+    }
+
+    /// The custom vocabulary, followed by the corrections' written forms when the model the take runs on takes a prompt.
+    func dictationInitialPrompt(language: String?) -> String? {
+        let residency = modelResidency
+        let model = ModelCatalog.dictationModel(picked: dictationPickedModel, language: language, isInstalled: { residency.isInstalled($0) }).model
+        guard dictationCorrectionsEnabled, ModelCatalog.staticCapabilities(forID: model)?.supportsInitialPrompt == true else {
+            return initialPrompt.isEmpty ? nil : initialPrompt
+        }
+        return CorrectionRule.vocabularyPrompt(vocabulary: initialPrompt, rules: correctionRules)
     }
 
     /// Where a take's language starts. A rule for the app or website replaces it later, when the take resolves its target.

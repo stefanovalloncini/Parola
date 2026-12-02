@@ -25024,12 +25024,13 @@
         }
       }
     },
-    "Word-bounded replacements applied after every dictation. Use this for mis-transcribed jargon like “q three” → “Q3”.": {
+    "Word-bounded replacements applied after every dictation. Use this for mis-transcribed jargon like “q three” → “Q3”. Whisper also gets the written forms as vocabulary, so it hears them right more often.": {
+      "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sostituzioni su parole intere applicate dopo ogni dettatura. Usalo per gergo mal trascritto come “q three” → “Q3”."
+            "value": "Sostituzioni su parole intere applicate dopo ogni dettatura. Usalo per gergo mal trascritto come “q three” → “Q3”. Whisper riceve anche le forme scritte come vocabolario, così le riconosce meglio."
           }
         }
       }
