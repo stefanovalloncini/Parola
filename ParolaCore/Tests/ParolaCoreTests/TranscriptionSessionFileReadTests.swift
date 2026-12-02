@@ -59,6 +59,23 @@ struct TranscriptionSessionFileReadTests {
         }
     }
 
+    actor FailingTranscriber: Transcriber {
+        static let engineID = EngineID.whisperKit
+        static let capabilities = EngineCapabilities.whisperKitDefaults
+
+        private var loaded: String?
+
+        func load(model: String) async throws { loaded = model }
+        func unload() async { loaded = nil }
+        func loadedModelName() async -> String? { loaded }
+
+        func transcribe(
+            url: URL, options: TranscriptionOptions, handlers: TranscribeHandlers
+        ) async throws -> Transcript {
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+        }
+    }
+
     private func makeSession(
         in directory: URL,
         transcriber: (any Transcriber)? = nil,
@@ -124,6 +141,66 @@ struct TranscriptionSessionFileReadTests {
         }
         let transcript = try await next.value("the next run to start once the wedged one gave up")
         #expect(transcript?.segments.count == 1)
+    }
+
+    @Test("a file macOS holds back in a guarded folder fails the run saying Parola wasn't allowed to read it")
+    func heldBackReadNamesTheFolder() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-heldback-\(UUID().uuidString)")
+        let home = dir.appendingPathComponent("home", isDirectory: true)
+        let downloads = home.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let held = downloads.appendingPathComponent("memo.wav")
+        #expect(mkfifo(held.path, 0o644) == 0, "could not create the FIFO the test needs")
+
+        let clock = TestClock()
+        let session = try await makeSession(in: dir, fileReadClock: clock)
+        await session.useFolderPermission(FolderPermission(home: home, isEvicted: { _ in false }, openError: { _ in 0 }))
+
+        await FIFOFixture.holding(held) {
+            let run = GuardedTask {
+                try await session.transcribe(source: FileAudioSource(url: held), options: TranscriptionOptions(model: "openai_whisper-tiny"))
+            }
+            await clock.waitForSleeper()
+            clock.advance(by: .seconds(3))
+            do {
+                if try await run.value("the run on a file macOS holds back to give up") != nil {
+                    Issue.record("a run on a file macOS holds back should fail")
+                }
+            } catch ParolaError.fileAccessNotAllowed(let name, let folder) {
+                #expect(name == "memo.wav")
+                #expect(folder == .downloads)
+            } catch {
+                Issue.record("expected fileAccessNotAllowed, got \(error)")
+            }
+        }
+    }
+
+    @Test("a file macOS refused to open in a guarded folder fails saying so, not as an unreadable file")
+    func refusedOpenNamesTheFolder() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-refused-\(UUID().uuidString)")
+        let home = dir.appendingPathComponent("home", isDirectory: true)
+        let documents = home.appendingPathComponent("Documents", isDirectory: true)
+        try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let refused = documents.appendingPathComponent("memo.wav")
+        try Data("RIFFstub".utf8).write(to: refused)
+
+        let session = try await makeSession(in: dir, transcriber: FailingTranscriber())
+        await session.useReadabilityProbe { _ in nil }
+        await session.useFolderPermission(FolderPermission(home: home, isEvicted: { _ in false }, openError: { _ in EPERM }))
+
+        do {
+            _ = try await session.transcribe(source: FileAudioSource(url: refused), options: TranscriptionOptions(model: "openai_whisper-tiny"))
+            Issue.record("a run on a file macOS refused should fail")
+        } catch ParolaError.fileAccessNotAllowed(let name, let folder) {
+            #expect(name == "memo.wav")
+            #expect(folder == .documents)
+        } catch {
+            Issue.record("expected fileAccessNotAllowed, got \(error)")
+        }
     }
 
     @Test("cancelling inside the gate hands the slot over without waiting out the deadline")

@@ -121,7 +121,7 @@ public enum ConversationTranscription {
     static func isAboutTheFile(_ error: any Error) -> Bool {
         if let parola = error as? ParolaError {
             switch parola {
-            case .fileMissing, .unreadableFile, .fileReadTimedOut, .audioLoadFailed, .unsupportedAudioFormat: return true
+            case .fileMissing, .unreadableFile, .fileReadTimedOut, .fileAccessNotAllowed, .audioLoadFailed, .unsupportedAudioFormat: return true
             default: return false
             }
         }

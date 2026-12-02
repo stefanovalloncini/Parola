@@ -108,5 +108,13 @@ extension TranscriberMockSuites {
             )
             #expect(message == "Parola couldn't read New Recording 129.m4a in time.")
         }
+
+        @Test("a read macOS held back names the folder and where access is given")
+        func refusedMessageNamesTheFolder() {
+            let message = AppModel.transcriptionFailureMessage(
+                for: ParolaError.fileAccessNotAllowed(name: "New Recording 129.m4a", folder: .downloads)
+            )
+            #expect(message == "Parola wasn't allowed to read New Recording 129.m4a. Let it use your Downloads folder in System Settings → Privacy & Security → Files & Folders, then try again.")
+        }
     }
 }

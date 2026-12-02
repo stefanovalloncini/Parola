@@ -39,6 +39,8 @@ struct FailureTextTests {
             == "Parola non è riuscita a leggere lezione.mp4. macOS non riesce a decodificare parte del suo audio, e nemmeno ffmpeg ci è riuscito.")
         #expect(FailureText.message(for: ParolaError.fileReadTimedOut(name: "a.m4a"), bundle: it)
             == "Parola non è riuscita a leggere a.m4a in tempo.")
+        #expect(FailureText.message(for: ParolaError.fileAccessNotAllowed(name: "a.m4a", folder: .downloads), bundle: it)
+            == "Parola non ha avuto il permesso di leggere a.m4a. Consentile di usare la cartella Download in Impostazioni di Sistema → Privacy e sicurezza → File e cartelle, poi riprova.")
         #expect(FailureText.message(for: ParolaError.transcriptionFailed("WhisperKit returned no results"), bundle: it)
             == "Trascrizione non riuscita: Il modello non ha restituito alcun testo.")
         #expect(FailureText.message(for: ParolaError.engineLoadFailed("model not loaded"), bundle: it)

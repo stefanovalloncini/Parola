@@ -3828,8 +3828,10 @@ final class AppModel {
             }
             guard let self, self.fileRunGeneration == runToken else { return }
             guard case .done(let duration) = probe else {
+                let error = await FolderPermission.system.timedOutRead(of: fileURL)
+                guard self.fileRunGeneration == runToken else { return }
                 self.failFileReadTimeout(
-                    fileURL, runToken: runToken, fetchedLink: fetchedLink, translateOverride: translateOverride, since: windowGeneration
+                    error, fileURL, runToken: runToken, fetchedLink: fetchedLink, translateOverride: translateOverride, since: windowGeneration
                 )
                 return
             }
@@ -4011,10 +4013,9 @@ final class AppModel {
     /// A probe that never came back means the file itself is out of reach, so the run reading the
     /// same bytes is not going to report anything of its own.
     private func failFileReadTimeout(
-        _ fileURL: URL, runToken: Int, fetchedLink: FetchedLink?, translateOverride: Bool?, since windowGeneration: Int
+        _ error: ParolaError, _ fileURL: URL, runToken: Int, fetchedLink: FetchedLink?, translateOverride: Bool?, since windowGeneration: Int
     ) {
         guard fileTranscribeTask != nil else { return }
-        let error = ParolaError.fileReadTimedOut(name: fileURL.lastPathComponent)
         noteFileRunFailure(error, runToken: runToken)
         let outOfSight = userMovedOn(from: fileURL, since: windowGeneration)
         let arrival = watchedArrivals.first { $0.id == visibleArrivalID }

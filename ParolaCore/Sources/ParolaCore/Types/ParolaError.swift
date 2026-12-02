@@ -23,6 +23,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
     /// A read that never came back. The syscall cannot be interrupted, so the thread it parked is
     /// abandoned and the run gives up rather than waiting on a file it may never reach.
     case fileReadTimedOut(name: String)
+    /// A file in a folder macOS guards, which it hasn't let Parola read: refused, or still asking the user.
+    case fileAccessNotAllowed(name: String, folder: GuardedFolder)
     case unsupportedAudioFormat(String)
     case captureUnavailable(String)
     /// A link yt-dlp couldn't fetch; kept apart from `captureUnavailable` so it never reads as a capture failure.
@@ -69,6 +71,9 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "Parola couldn't read \(name)." + (reason.map { " \($0)" } ?? "")
         case .fileReadTimedOut(let name):
             return "Parola couldn't read \(name) in time."
+        case .fileAccessNotAllowed(let name, let folder):
+            return "Parola wasn't allowed to read \(name). Let it use your \(folder.rawValue) folder in "
+                + "System Settings › Privacy & Security › Files & Folders, then try again."
         case .unsupportedAudioFormat(let detail):
             return "Unsupported audio format: \(detail)"
         case .captureUnavailable(let reason):
@@ -125,6 +130,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "ParolaError.unreadableFile"
         case .fileReadTimedOut:
             return "ParolaError.fileReadTimedOut"
+        case .fileAccessNotAllowed(_, let folder):
+            return "ParolaError.fileAccessNotAllowed(\(folder.rawValue))"
         case .unsupportedAudioFormat:
             return "ParolaError.unsupportedAudioFormat"
         case .captureUnavailable:

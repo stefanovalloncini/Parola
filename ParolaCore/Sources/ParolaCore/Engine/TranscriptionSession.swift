@@ -36,6 +36,7 @@ public actor TranscriptionSession {
     private var modelsWithEarlierCopiesHandled: Set<String> = []
     private var earlierCopiesCleanup: Task<Void, Never>?
     private var readabilityProbe: ReadabilityProbe = { FileAudioSource(url: $0).synchronousDuration() }
+    private var folderPermission = FolderPermission.system
     private var trackSilence: AudioTrackChoice.SilenceProbe?
     private var trackCopier: AudioTrackCopy.Maker?
     private var keptCopiesFolder: URL?
@@ -232,7 +233,7 @@ public actor TranscriptionSession {
                 .models, "file read timed out before the engine ran",
                 [.model: .safe(ModelToken(modelName))]
             )
-            throw ParolaError.fileReadTimedOut(name: opened.lastPathComponent)
+            throw await folderPermission.timedOutRead(of: opened, clock: fileReadClock)
         }
         let tracksCopy = converted == nil
             ? try await withTaskCancellationHandler {
@@ -276,6 +277,7 @@ public actor TranscriptionSession {
                     .models, "transcribe failed on an unreadable file",
                     [.model: .safe(ModelToken(modelName)), .error: .error(error)]
                 )
+                if let refused = await folderPermission.refusedRead(of: audioURL, clock: fileReadClock) { throw refused }
                 throw ParolaError.unreadableFile(
                     name: fileName,
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
@@ -530,6 +532,10 @@ public actor TranscriptionSession {
     /// Stands in for the header read that proves a file opens. Internal, like `useDiarization`.
     func useReadabilityProbe(_ probe: @escaping ReadabilityProbe) {
         readabilityProbe = probe
+    }
+
+    func useFolderPermission(_ permission: FolderPermission) {
+        folderPermission = permission
     }
 
     var queuedRunCount: Int { transcribeWaiters.count }

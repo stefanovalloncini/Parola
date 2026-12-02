@@ -205,6 +205,9 @@ enum FailureText {
             return lead + " " + reason(text, bundle: bundle)
         case .fileReadTimedOut(let name):
             return String(localized: "Parola couldn't read \(name) in time.", bundle: bundle)
+        case .fileAccessNotAllowed(let name, let folder):
+            let folderName = guardedFolderName(folder, bundle: bundle)
+            return String(localized: "Parola wasn't allowed to read \(name). Let it use your \(folderName) folder in System Settings → Privacy & Security → Files & Folders, then try again.", bundle: bundle)
         case .unsupportedAudioFormat(let detail):
             return String(localized: "Unsupported audio format: \(detail)", bundle: bundle)
         case .captureUnavailable(let text):
@@ -255,6 +258,14 @@ enum FailureText {
         ModelCatalog.all.first {
             $0.id == name || $0.downloadSource.subpath == name || $0.downloadSource.installDirectory == name
         }?.displayName ?? name
+    }
+
+    private nonisolated static func guardedFolderName(_ folder: GuardedFolder, bundle: Bundle) -> String {
+        switch folder {
+        case .desktop: String(localized: "Desktop", bundle: bundle)
+        case .documents: String(localized: "Documents", bundle: bundle)
+        case .downloads: String(localized: "Downloads", bundle: bundle)
+        }
     }
 
     private nonisolated static func featureName(_ feature: ParolaFeature, bundle: Bundle) -> String {

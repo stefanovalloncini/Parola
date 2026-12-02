@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+@testable import ParolaCore
+
+@Suite("Folder permission")
+struct FolderPermissionTests {
+    private func makeHome() throws -> URL {
+        let home = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-folder-permission-\(UUID().uuidString)", isDirectory: true)
+        for folder in ["Downloads", "Documents", "Music"] {
+            try FileManager.default.createDirectory(
+                at: home.appendingPathComponent(folder, isDirectory: true), withIntermediateDirectories: true
+            )
+        }
+        return home
+    }
+
+    private func file(_ path: String, in home: URL) throws -> URL {
+        let url = home.appendingPathComponent(path)
+        try Data("RIFFstub".utf8).write(to: url)
+        return url
+    }
+
+    private func permission(
+        home: URL, evicted: Bool = false, openError: Int32 = 0
+    ) -> FolderPermission {
+        FolderPermission(home: home, isEvicted: { _ in evicted }, openError: { _ in openError })
+    }
+
+    @Test("a read that ran out of time in a guarded folder, or through a link into one, says access was refused")
+    func timedOutReadInAGuardedFolder() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let memo = try file("Downloads/memo.m4a", in: home)
+        let link = home.appendingPathComponent("Music/memo-link.m4a")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: memo)
+
+        let direct = await permission(home: home).timedOutRead(of: memo)
+        let linked = await permission(home: home).timedOutRead(of: link)
+
+        guard case .fileAccessNotAllowed("memo.m4a", .downloads) = direct else {
+            Issue.record("expected the Downloads folder to be named, got \(direct)")
+            return
+        }
+        guard case .fileAccessNotAllowed("memo-link.m4a", .downloads) = linked else {
+            Issue.record("expected the link to count as the Downloads folder, got \(linked)")
+            return
+        }
+    }
+
+    @Test("a read that ran out of time outside the guarded folders, or on a file still in the cloud, ran out of time")
+    func timedOutReadElsewhere() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let music = try file("Music/memo.m4a", in: home)
+        let evicted = try file("Documents/memo.m4a", in: home)
+
+        let outside = await permission(home: home).timedOutRead(of: music)
+        let downloading = await permission(home: home, evicted: true).timedOutRead(of: evicted)
+
+        guard case .fileReadTimedOut("memo.m4a") = outside, case .fileReadTimedOut("memo.m4a") = downloading else {
+            Issue.record("expected both reads to have run out of time, got \(outside) and \(downloading)")
+            return
+        }
+    }
+
+    @Test("a look at the file that parks too falls back to where the path says the file is")
+    func parkedLookFallsBackToThePath() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let memo = try file("Documents/memo.m4a", in: home)
+        let music = try file("Music/memo.m4a", in: home)
+        let unpark = DispatchSemaphore(value: 0)
+        defer {
+            unpark.signal()
+            unpark.signal()
+        }
+        let parked = FolderPermission(home: home, isEvicted: { _ in unpark.wait(); return false }, openError: { _ in 0 })
+
+        let clock = TestClock()
+        let guarded = GuardedTask { await parked.timedOutRead(of: memo, clock: clock) }
+        await clock.waitForSleeper()
+        clock.advance(by: FolderPermission.lookDeadline)
+        let found = try await guarded.value("the look to give up on a parked stat")
+
+        guard case .fileAccessNotAllowed("memo.m4a", .documents)? = found else {
+            Issue.record("expected the Documents folder from the path, got \(String(describing: found))")
+            return
+        }
+        let elsewhere = await parked.timedOutRead(of: music)
+        guard case .fileReadTimedOut = elsewhere else {
+            Issue.record("expected a file outside the guarded folders to have run out of time, got \(elsewhere)")
+            return
+        }
+    }
+
+    @Test("an open refused with EPERM in a guarded folder names the folder, any other failure leaves it out")
+    func refusedOpen() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let memo = try file("Documents/memo.m4a", in: home)
+        let music = try file("Music/memo.m4a", in: home)
+
+        let refused = await permission(home: home, openError: EPERM).refusedRead(of: memo)
+        let denied = await permission(home: home, openError: EACCES).refusedRead(of: memo)
+        let opens = await permission(home: home).refusedRead(of: memo)
+        let outside = await permission(home: home, openError: EPERM).refusedRead(of: music)
+
+        guard case .fileAccessNotAllowed("memo.m4a", .documents)? = refused else {
+            Issue.record("expected the Documents folder to be named, got \(String(describing: refused))")
+            return
+        }
+        #expect(denied == nil)
+        #expect(opens == nil)
+        #expect(outside == nil)
+    }
+}

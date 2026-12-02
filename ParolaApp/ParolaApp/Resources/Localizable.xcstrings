@@ -15918,6 +15918,50 @@
         }
       }
     },
+    "Parola wasn't allowed to read %@. Let it use your %@ folder in System Settings → Privacy & Security → Files & Folders, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha avuto il permesso di leggere %1$@. Consentile di usare la cartella %2$@ in Impostazioni di Sistema → Privacy e sicurezza → File e cartelle, poi riprova."
+          }
+        }
+      }
+    },
+    "Desktop": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivania"
+          }
+        }
+      }
+    },
+    "Documents": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documenti"
+          }
+        }
+      }
+    },
+    "Downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        }
+      }
+    },
     "Parola couldn't read %@.": {
       "extractionState": "manual",
       "localizations": {
