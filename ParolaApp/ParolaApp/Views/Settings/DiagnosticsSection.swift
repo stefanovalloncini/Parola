@@ -31,7 +31,7 @@ struct DiagnosticsSection: View {
                 }
             } label: {
                 Text("Diagnostics log")
-                Text("Kept for 7 days, up to 10 MB. No transcript text, file names, or paths.")
+                Text("Kept for 7 days, up to 10 MB. No transcript text, file names, or paths. Export also adds Parola's crash reports from the last 14 days, which hold file paths and the Mac's model but no transcript text.")
                     .axLeaf("Advanced.Text.DiagnosticsRetention")
             }
             .alert(

@@ -2545,6 +2545,8 @@ final class AppModel {
     /// Test seam: runs before a landing's library add, and a throw fails the save.
     @ObservationIgnored var beforeLandingSave: (@Sendable () async throws -> Void)?
     @ObservationIgnored let fileReadDeadline: Duration
+    /// Where the diagnostics export reads the system's crash reports; none in test mode, so a test reads only the folder it sets.
+    @ObservationIgnored var systemCrashReportsDirectory: URL?
     @ObservationIgnored private var cancelPass = 0
     @ObservationIgnored private var unsettledInPass = 0
     /// Bumped by every file run. An abandoned run's engine can keep emitting after the slot has
@@ -3065,6 +3067,7 @@ final class AppModel {
             clock: bootstrap.clock
         )
         self.fileReadDeadline = bootstrap.fileReadDeadline
+        self.systemCrashReportsDirectory = bootstrap.mode == .normal ? SystemCrashReports.defaultDirectory : nil
         if let memory = bootstrap.physicalMemory { self.physicalMemoryBytes = memory }
         self.library = LibraryStore(
             libraryURL: bootstrap.library ?? LibraryStore.defaultLibraryURL,

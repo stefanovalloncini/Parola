@@ -74,6 +74,28 @@ struct AppModelDiagnosticsTests {
         #expect(text.contains("seeded export record"))
     }
 
+    @Test("export copies the Mac's crash reports for Parola, as they are, and counts them in the header")
+    func exportIncludesCrashReports() async throws {
+        let model = makeModel()
+        #expect(model.systemCrashReportsDirectory == nil, "a test-mode model would read the real crash reports")
+        let reports = scratchDirectory()
+        try FileManager.default.createDirectory(at: reports, withIntermediateDirectories: true)
+        try Data("{\"bug_type\":\"309\"}\n{\"procName\":\"Parola\"}\n".utf8)
+            .write(to: reports.appendingPathComponent("Parola-2026-11-30-101112.ips"))
+        try Data("someone else's".utf8).write(to: reports.appendingPathComponent("Safari-2026-11-30-101112.ips"))
+        model.systemCrashReportsDirectory = reports
+        let destination = scratchDirectory().appendingPathComponent("with-crashes.txt")
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        let written = try await model.exportDiagnostics(to: destination, directory: scratchDirectory())
+
+        let text = try String(contentsOf: written, encoding: .utf8)
+        #expect(text.contains("\nCrash reports       1 from the last 14 days\n"))
+        #expect(text.contains("==> Parola-2026-11-30-101112.ips <==\n{\"bug_type\":\"309\"}\n{\"procName\":\"Parola\"}\n"))
+        #expect(!text.contains("someone else's"))
+        #expect(text.contains("The crash reports at the end hold file paths and this Mac's model, and no transcript text."))
+    }
+
     @Test("export from a directory that was never created still writes the header")
     func exportWithoutRecords() async throws {
         let model = makeModel()

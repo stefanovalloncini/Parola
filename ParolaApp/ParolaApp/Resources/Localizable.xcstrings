@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Kept for 7 days, up to 10 MB. No transcript text, file names, or paths. Export also adds Parola's crash reports from the last 14 days, which hold file paths and the Mac's model but no transcript text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservata per 7 giorni, fino a 10 MB. Nessun testo delle trascrizioni, nome di file o percorso. L'esportazione aggiunge anche i rapporti di arresto anomalo di Parola degli ultimi 14 giorni, che contengono percorsi di file e il modello del Mac ma nessun testo delle trascrizioni."
+          }
+        }
+      }
+    },
     "Name Speaker": {
       "extractionState": "manual",
       "localizations": {
@@ -12073,17 +12084,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tiene la tua voce su una traccia a parte, accanto all'audio di sistema, così nella trascrizione quello che dici compare come Io."
-          }
-        }
-      }
-    },
-    "Kept for 7 days, up to 10 MB. No transcript text, file names, or paths.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conservata per 7 giorni, fino a 10 MB. Nessun testo delle trascrizioni, nome di file o percorso."
           }
         }
       }

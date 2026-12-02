@@ -7,14 +7,20 @@ extension DiagnosticsExport {
     static func render(
         reading: DiagnosticsReading,
         environment: DiagnosticsEnvironment,
-        generatedAt: Date
+        generatedAt: Date,
+        crashReports: SystemCrashReports? = nil
     ) -> String {
-        var lines = [
-            "Parola Diagnostics — generated \(Date.ISO8601FormatStyle().format(generatedAt))",
-            "No transcript text, file names, or paths are included.",
-            "",
-        ]
+        let attached = crashReports?.included ?? []
+        var lines = ["Parola Diagnostics — generated \(Date.ISO8601FormatStyle().format(generatedAt))"]
+        lines += attached.isEmpty
+            ? ["No transcript text, file names, or paths are included."]
+            : [
+                "The log holds no transcript text, file names, or paths.",
+                "The crash reports at the end hold file paths and this Mac's model, and no transcript text.",
+            ]
+        lines.append("")
         lines += header(environment)
+        if let crashReports { lines.append(row("Crash reports", crashReportsText(crashReports))) }
         let delivery = deliveryLines(environment.deliveryLog)
         if !delivery.isEmpty {
             lines.append("")
@@ -31,7 +37,17 @@ extension DiagnosticsExport {
             lines.append("")
             lines += footer
         }
+        if !attached.isEmpty {
+            lines += ["", "System crash reports (\(attached.count))"]
+            for report in attached { lines += ["", "==> \(report.name) <==", report.text] }
+        }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    private static func crashReportsText(_ reports: SystemCrashReports) -> String {
+        let period = "from the last \(SystemCrashReports.maxAgeDays) days"
+        let found = reports.included.isEmpty ? "none \(period)" : "\(reports.included.count) \(period)"
+        return reports.leftOut > 0 ? "\(found), \(reports.leftOut) more left out over the cap" : found
     }
 
     private static func header(_ environment: DiagnosticsEnvironment) -> [String] {

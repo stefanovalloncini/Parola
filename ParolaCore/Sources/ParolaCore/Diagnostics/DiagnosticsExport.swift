@@ -137,14 +137,15 @@ struct DiagnosticsReading: Sendable {
 }
 
 public enum DiagnosticsExport {
-    /// Reads every sink file in `directory` and renders the plain-text diagnostics report. Walks
-    /// the whole directory, so callers keep it off the main thread.
+    /// Reads every sink file in `directory` and renders the plain-text diagnostics report, with the
+    /// system's crash reports at the end when given. Walks the whole directory, so callers keep it off the main thread.
     public static func render(
         directory: URL,
         environment: DiagnosticsEnvironment,
-        generatedAt: Date = Date()
+        generatedAt: Date = Date(),
+        crashReports: SystemCrashReports? = nil
     ) -> String {
-        render(reading: read(directory: directory), environment: environment, generatedAt: generatedAt)
+        render(reading: read(directory: directory), environment: environment, generatedAt: generatedAt, crashReports: crashReports)
     }
 
     /// The most one report reads back; the sink enforces the same budget only when a sweep runs.

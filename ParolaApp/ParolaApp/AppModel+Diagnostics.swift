@@ -23,9 +23,11 @@ extension AppModel {
     @discardableResult
     func exportDiagnostics(to destination: URL, directory: URL = AppModel.diagnosticsDirectory) async throws -> URL {
         let environment = await diagnosticsEnvironment()
+        let crashReportsDirectory = systemCrashReportsDirectory
         do {
             try await Self.offMainIO {
-                let text = DiagnosticsExport.render(directory: directory, environment: environment)
+                let crashReports = crashReportsDirectory.map { SystemCrashReports.read(from: $0) }
+                let text = DiagnosticsExport.render(directory: directory, environment: environment, crashReports: crashReports)
                 try text.write(to: destination, atomically: true, encoding: .utf8)
             }
         } catch {
