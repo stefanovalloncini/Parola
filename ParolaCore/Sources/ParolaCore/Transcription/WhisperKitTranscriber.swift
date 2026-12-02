@@ -462,7 +462,16 @@ actor WhisperKitTranscriber: Transcriber {
                 .engineWhisperKit, "language probe inconclusive", [.count: .int(readings.count)]
             )
         }
-        return decided
+        let first = offsets.first ?? 0
+        let loudest = Array(probe[first..<min(probe.count, first + windowSamples)])
+        return await ShortClipLanguage.checked(
+            decided, readings: readings, isShort: probe.count < 2 * windowSamples, speaks: LanguageSwitches.spokenLanguages
+        ) { language in
+            let decoded = await StreamingTranscriptionSession.withLiveComputePolicy {
+                await detector.transcribe(audioArrays: [loudest], decodeOptions: ShortClipLanguage.options(language), callback: nil)
+            }
+            return (decoded.first ?? nil)?.flatMap(\.segments) ?? []
+        }
     }
 
     /// Windows tiling the probe, or overlapping halves when it is too short to tile twice —
