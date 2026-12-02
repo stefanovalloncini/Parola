@@ -514,6 +514,17 @@ struct TranslationCoordinatorTests {
     }
 }
 
+/// A translation as the bundle keeps it, by language and lines: its date is saved only to the second.
+private struct SavedTranslation: Equatable {
+    let language: String
+    let segments: [Int: String]
+
+    init(_ translation: TranscriptTranslation) {
+        language = translation.targetLanguage
+        segments = translation.segments
+    }
+}
+
 @MainActor
 @Suite("Translation through the model", .serialized)
 struct AppModelTranslationTests {
@@ -577,7 +588,7 @@ struct AppModelTranslationTests {
         #expect(model.transcript?.translation?.segments == [0: "hallo welt"])
         #expect(model.transcript?.otherTranslations == [english])
         let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
-        #expect(try await store.load(entryID).document.transcript.otherTranslations == [english])
+        #expect(try await store.load(entryID).document.transcript.otherTranslations?.map(SavedTranslation.init) == [SavedTranslation(english)])
     }
 
     @Test("a kept language comes back as it was, from Show Translation or Translate To, without translating again")
@@ -594,7 +605,7 @@ struct AppModelTranslationTests {
         #expect(model.transcript?.translation == english)
         #expect(model.transcript?.otherTranslations == [german])
         let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
-        #expect(try await store.load(entryID).document.transcript.translation == english)
+        #expect(try await store.load(entryID).document.transcript.translation.map(SavedTranslation.init) == SavedTranslation(english))
 
         let result = await model.translateTranscript(to: "de")
         #expect(result == .landed(cancelled: false, translation: german))
@@ -625,10 +636,11 @@ struct AppModelTranslationTests {
         undo.redo()
         #expect(model.transcript?.translation == english)
         #expect(model.transcript?.otherTranslations == nil)
-        let store = LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil)
+        let libraryURL = model.library.libraryURL
         let saved = await waitUntil {
-            let stored = try? await store.load(entryID).document.transcript
-            return stored?.translation == english && stored?.otherTranslations == nil
+            // A store keeps what it loaded, so each look reads the bundle with a new one.
+            let stored = try? await LibraryStore(libraryURL: libraryURL, extraIndexer: nil).load(entryID).document.transcript
+            return stored?.translation.map(SavedTranslation.init) == SavedTranslation(english) && stored?.otherTranslations == nil
         }
         #expect(saved)
     }
