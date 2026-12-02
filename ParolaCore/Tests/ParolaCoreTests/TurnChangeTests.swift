@@ -25,9 +25,12 @@ private actor TurnsEngine {
     var decodes: [(start: Double, end: Double, language: String?)] = []
     /// Where the stretch handed over ends, for each English turn.
     let english: [Range<Double>]
+    /// The mean log-probability each language's decode comes out with.
+    let likelihood: [String: Float]
 
-    init(english: [Range<Double>]) {
+    init(english: [Range<Double>], likelihood: [String: Float] = [:]) {
         self.english = english
+        self.likelihood = likelihood
     }
 
     func detect(_ window: [Float]) -> [String: Double] {
@@ -41,7 +44,7 @@ private actor TurnsEngine {
         let start = Double(window.first { $0 > 0 } ?? 0)
         decodes.append((start, Double(window.max() ?? 0), options.language))
         let text = options.language == "en" ? " Let's move on to the next point." : italianLine.text
-        return [TranscriptionSegment(start: 0, end: length, text: text)]
+        return [TranscriptionSegment(start: 0, end: length, text: text, avgLogprob: likelihood[options.language ?? ""] ?? 0)]
     }
 }
 
@@ -123,8 +126,10 @@ struct TurnChangeTests {
         )
         #expect(out.map(\.text) == [" Let's move on to the next point.", italianLine.text])
         let decodes = await engine.decodes
-        #expect(decodes.map(\.language) == ["en", "it"])
+        #expect(decodes.map(\.language) == ["en", "it", "it"], "the turn is weighed against its own audio decoded in Italian")
+        try #require(decodes.count == 3)
         #expect(abs(decodes[0].start - 78.16) < 0.01 && abs(decodes[1].end - 94.9) < 0.01)
+        #expect(abs(decodes[2].start - 78.16) < 0.01 && abs(decodes[2].end - decodes[0].end) < 0.01)
         #expect(out[0].end <= out[1].start && abs(Double(out[0].end) - 80.3) < 0.06)
     }
 
@@ -142,6 +147,26 @@ struct TurnChangeTests {
         #expect(await engine.decodes == ["en", "it"], "the line was heard as two turns")
         let turn = [TranscriptionSegment(start: 0, end: 2, text: " Sorry, can you say that again?")]
         #expect(!LanguageSwitches.writesAgain(turn, of: [italianLine]))
+    }
+
+    /// A clearly spoken Italian sentence inside an Italian line, heard as English at 0.84 over its five seconds: decoded in
+    /// English it came out translated, a little less likely than the same audio decoded in Italian.
+    @Test("a turn whose decode in the other language reads less likely than its audio in the line's own leaves the line")
+    func translatedTurnLeavesTheLine() async throws {
+        func checked(english: Float, italian: Float) async throws -> (out: [String], decodes: [String?]) {
+            let engine = TurnsEngine(english: [0..<80.5], likelihood: ["en": english, "it": italian])
+            let window = WindowLanguages.Heard(text: italianLine.text, probabilities: ["it": 0.84, "en": 0.14])
+            let out = try await LanguageSwitches.redecoded(
+                [italianLine], in: shortTurn, pinned: "it", windows: [window], speaks: ["en", "it"], options: options,
+                detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
+            )
+            return (out.map(\.text), await engine.decodes.map(\.language))
+        }
+        let translated = try await checked(english: -0.27, italian: -0.21)
+        #expect(translated.out == [italianLine.text])
+        #expect(translated.decodes == ["en", "it", "it"])
+        let spoken = try await checked(english: -0.08, italian: -0.44)
+        #expect(spoken.out == [" Let's move on to the next point.", italianLine.text])
     }
 
     @Test("a turn in another language that shares one loanword with what the line wrote for it is still decoded in its language")
@@ -178,7 +203,7 @@ struct TurnChangeTests {
         )
         #expect(out.map(\.text) == [" Let's move on to the next point.", italianLine.text, " Let's move on to the next point."])
         #expect(await engine.detections.count == 2)
-        #expect(await engine.decodes.map(\.language) == ["en", "it", "en"])
+        #expect(await engine.decodes.map(\.language) == ["en", "it", "it", "en", "it"])
         let italianOnly = TurnsEngine(english: [0..<25])
         let kept = try await LanguageSwitches.redecoded(
             lines, in: audio, pinned: "it", windows: windows, speaks: ["en", "it"], options: options,

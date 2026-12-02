@@ -140,7 +140,8 @@ enum LanguageSwitches {
 
         let out = try await decodedAgain(
             segments, heard: filled(zip(heard, reached).map { $1 ? $0 : pinned }, default: pinned), decodedAs: pinned,
-            in: samples, options: options, sampleRate: sampleRate, progress: { meter.decoded($0) }, decode: decode
+            in: samples, options: options, sampleRate: sampleRate, weighsOwnDecode: true, progress: { meter.decoded($0) },
+            decode: decode
         )
         ParolaLog.info(
             .engineWhisperKit, "decoded the stretches in another language again",
@@ -302,7 +303,7 @@ enum LanguageSwitches {
         )
         return try await decodedAgain(
             segments, heard: heard.languages.map { $0 ?? pinned }, turns: heard.turns, decodedAs: pinned, in: samples,
-            options: options, sampleRate: sampleRate, progress: { meter.decoded($0) }, decode: decode
+            options: options, sampleRate: sampleRate, weighsOwnDecode: true, progress: { meter.decoded($0) }, decode: decode
         )
     }
 
@@ -534,6 +535,8 @@ enum LanguageSwitches {
     /// turns decoded again as two, either side of its turn change; the rest as they came. Audio a live decode's window
     /// held the same speech as is decoded over that window's very samples, so the decode reuses its encoder pass. A turn
     /// whose decode in the other language writes a word of the line again (`writesAgain`) leaves the line as it was.
+    /// With `weighsOwnDecode`, a decode in another language stands only when it reads at least as likely as the same audio
+    /// decoded in `decodedAs` (`readsLikelier`).
     private static func decodedAgain(
         _ segments: [TranscriptionSegment],
         heard: [String],
@@ -544,6 +547,7 @@ enum LanguageSwitches {
         windows: [HeardWindow] = [],
         options: DecodingOptions,
         sampleRate: Int,
+        weighsOwnDecode: Bool = false,
         progress: (Double) -> Void = { _ in },
         decode: Decode
     ) async throws -> [TranscriptionSegment] {
@@ -553,6 +557,10 @@ enum LanguageSwitches {
             return try await Self.decoded(
                 samples, span, over: over, in: language, options: options, sampleRate: sampleRate, decode: decode
             )
+        }
+        func stands(_ other: [TranscriptionSegment], over span: Range<Int>) async throws -> Bool {
+            guard weighsOwnDecode, let own = try await decoded(span, in: decodedAs) else { return true }
+            return readsLikelier(other, than: own)
         }
         var out: [TranscriptionSegment] = []
         for stretch in stretches(of: segments, heard: heard, turns: turns) {
@@ -579,8 +587,12 @@ enum LanguageSwitches {
                     parts.append((language, part))
                 }
                 let pinned = parts.filter { $0.language == decodedAs }.flatMap(\.lines)
-                let heardAgain = parts.contains { $0.language != decodedAs && writesAgain($0.lines, of: lines, besides: pinned) }
-                out += parts.isEmpty || heardAgain ? lines : parts.flatMap(\.lines)
+                var keepsLine = parts.isEmpty
+                    || parts.contains { $0.language != decodedAs && writesAgain($0.lines, of: lines, besides: pinned) }
+                for (k, part) in parts.enumerated() where !keepsLine && part.language != decodedAs {
+                    keepsLine = try await !stands(part.lines, over: cuts[k]..<cuts[k + 1])
+                }
+                out += keepsLine ? lines : parts.flatMap(\.lines)
                 continue
             }
             guard stretch.language != decodedAs else {
@@ -588,7 +600,9 @@ enum LanguageSwitches {
                 continue
             }
             defer { StopTrace.ended(.languageDecode, since: started, [.audioSeconds: seconds, .language: .safe(LanguageToken(stretch.language))]) }
-            out += try await decoded(span, in: stretch.language) ?? lines
+            var again = try await decoded(span, in: stretch.language)
+            if let other = again, try await !stands(other, over: span) { again = nil }
+            out += again ?? lines
         }
         return out
     }
@@ -603,6 +617,21 @@ enum LanguageSwitches {
         let written = contentWords(lines).subtracting(contentWords(pinned))
         let shared = contentWords(turn).intersection(written).count
         return shared >= 2 || (shared > 0 && 2 * shared >= written.count)
+    }
+
+    /// Whisper can hear the file's own language as another over a few seconds: a clearly spoken Italian sentence was heard
+    /// as English, sure of it, and decoded in English it came out translated, the less likely of the two decodes of its audio.
+    static func readsLikelier(_ other: [TranscriptionSegment], than own: [TranscriptionSegment]) -> Bool {
+        likelihood(of: other) >= likelihood(of: own)
+    }
+
+    /// The decode's mean log-probability per token, over the lines that hold words.
+    static func likelihood(of lines: [TranscriptionSegment]) -> Float {
+        let said = lines.filter { !SpokenText.normalized($0.text).isEmpty }
+        let tokens = said.map { Float(max(1, $0.tokens.count)) }
+        let total = tokens.reduce(0, +)
+        guard total > 0 else { return -.infinity }
+        return zip(said, tokens).reduce(0) { $0 + $1.0.avgLogprob * $1.1 } / total
     }
 
     /// Words of four letters or more, as `WhisperChunks.seam` keys them.

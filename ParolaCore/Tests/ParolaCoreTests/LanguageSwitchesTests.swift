@@ -98,7 +98,7 @@ struct LanguageSwitchesTests {
         #expect(out[1].text.hasPrefix(" The Brahmin"))
         #expect(out[0].start == 0 && abs(out[2].start - 72.9) < 0.01)
         let decodes = await engine.decodes
-        #expect(decodes.map(\.language) == ["it", "it"])
+        #expect(decodes.map(\.language) == ["it", "en", "it", "en"], "each turn is weighed against its audio decoded in English")
     }
 
     @Test("a short turn that came out translated is heard from its window and decoded again in its language")
@@ -113,7 +113,7 @@ struct LanguageSwitchesTests {
             " Il test breve comincia adesso. Parola deve scrivere ogni parola di questa frase.",
             meetingLines[4].text, meetingLines[5].text,
         ])
-        #expect(await engine.decodes.map(\.language) == ["it"])
+        #expect(await engine.decodes.map(\.language) == ["it", "en"])
         #expect(await engine.detections.count == 5, "the lines of the clean window are never heard")
     }
 
@@ -258,7 +258,7 @@ struct LanguageSwitchesTests {
             detect: { await engine.detect($0) }, decode: { await engine.decode($0, $1) }
         )
         #expect(await engine.detections.count == 3)
-        #expect(await engine.decodes.map(\.language) == ["it", "it", "it"], "unclear lines take the turn before them")
+        #expect(await engine.decodes.map(\.language) == ["it", "en", "it", "en", "it", "en"], "unclear lines take the turn before them")
         #expect(out.last?.text == lines[3].text)
     }
 
