@@ -61,7 +61,7 @@ export const rows: Record<Locale, Row[]> = {
       facts: [
         "Nineteen prompts, plus your own in plain words",
         "Chat with a transcript and get the timestamp it quotes",
-        "A cloud service gets text, never your audio, and Parola asks before the first time",
+        "A cloud service gets the text, not your audio, and Parola asks before the first time",
         "Keys stay in your keychain",
       ],
       marks: providers,
@@ -99,7 +99,7 @@ export const rows: Record<Locale, Row[]> = {
       facts: [
         "Diciannove prompt, più quelli che scrivi tu con parole semplici",
         "Chat con una trascrizione, con il minutaggio che cita",
-        "Un servizio cloud riceve il testo, mai il tuo audio, e Parola chiede conferma la prima volta",
+        "Un servizio cloud riceve il testo, non il tuo audio, e Parola chiede conferma la prima volta",
         "Le chiavi restano nel portachiavi",
       ],
       marks: providers,

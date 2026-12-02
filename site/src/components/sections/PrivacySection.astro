@@ -7,8 +7,8 @@ const t = translator(Astro.currentLocale);
 const points: { title: string; text: string }[] = t({
   en: [
     {
-      title: "Nothing uploaded",
-      text: "Your recordings and transcripts stay in your library on this Mac.",
+      title: "Kept on your Mac",
+      text: "Your recordings and transcripts stay in your library on this Mac. Audio leaves it only if you pick an online service to transcribe files with.",
     },
     {
       title: "Works offline",
@@ -16,13 +16,13 @@ const points: { title: string; text: string }[] = t({
     },
     {
       title: "No account",
-      text: "Parola has no sign-in and sends no analytics. An AI service you add gets the text, never the audio.",
+      text: "Parola has no sign-in and sends no analytics. An AI service you add for summaries gets the text, not the audio.",
     },
   ],
   it: [
     {
-      title: "Nessun caricamento",
-      text: "Registrazioni e trascrizioni restano nella libreria, su questo Mac.",
+      title: "Sul tuo Mac",
+      text: "Registrazioni e trascrizioni restano nella libreria, su questo Mac. L’audio esce solo se scegli un servizio online per trascrivere i file.",
     },
     {
       title: "Funziona offline",
@@ -30,7 +30,7 @@ const points: { title: string; text: string }[] = t({
     },
     {
       title: "Nessun account",
-      text: "Parola non chiede di accedere e non invia statistiche. Un servizio AI che aggiungi riceve il testo, mai l’audio.",
+      text: "Parola non chiede di accedere e non invia statistiche. Un servizio AI che aggiungi per i riassunti riceve il testo, non l’audio.",
     },
   ],
 });

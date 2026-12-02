@@ -29,7 +29,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "No. La trascrizione avviene sul tuo Mac. Parola va online solo per scaricare un modello o una voce, recuperare l’audio di un link che incolli o collegarsi a un servizio AI, a un webhook o a una pagina Notion che aggiungi tu. Un servizio AI riceve il testo, mai l’audio, e Parola chiede conferma la prima volta.",
+          "Solo se lo scegli tu. La trascrizione avviene sul tuo Mac. Parola va online solo per scaricare un modello o una voce, recuperare l’audio di un link che incolli o collegarsi a un servizio AI, a un webhook o a una pagina Notion che aggiungi tu. Per riassunti e chat un servizio AI riceve il testo, non l’audio, e Parola chiede conferma la prima volta. La trascrizione online è disattivata per impostazione predefinita: se scegli come modello per i file un servizio OpenAI o Groq che hai configurato, l’audio di ogni file che apri o trascini, o di ogni link che incolli, viene inviato a quel servizio. Un amministratore può disattivarla.",
         ],
       },
     ],
@@ -91,7 +91,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Sì. Parola legge una configurazione gestita, così l’IT può impostare il modello predefinito, limitare i motori e disattivare la dettatura, l’AI nel cloud, i download dei modelli o altre funzioni. La ",
+          "Sì. Parola legge una configurazione gestita, così l’IT può impostare il modello predefinito, limitare i motori e disattivare la dettatura, l’AI nel cloud, la trascrizione online, i download dei modelli o altre funzioni. La ",
           { href: links.deploymentDocs, label: "guida alla distribuzione" },
           " (in inglese) elenca tutte le chiavi.",
         ],

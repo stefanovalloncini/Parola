@@ -58,9 +58,10 @@ needs, is skipped. A service that sends transcripts off the Mac still asks
 each person once before it does, and `disableCloudLLM` hides it.
 
 An OpenAI or Groq service, preset or not, can also transcribe files: a
-person picks it under Online services in the model picker, and each file
-they open or drop is then sent to it. `disableCloudTranscription` keeps
-every file's audio on the Mac without hiding the service from AI tasks.
+person picks it under Online services in the model picker, and the audio of
+each file they open or drop, or link they paste, is then sent to it.
+`disableCloudTranscription` keeps every file's audio on the Mac without
+hiding the service from AI tasks.
 
 ## Feature units
 

@@ -9,16 +9,17 @@ const copy = t({
     title: "Privacy – Parola",
     description: "What Parola and this website do with your data.",
     lead: "Parola is built to keep your recordings and transcripts on your Mac.",
-    updated: "Last updated 28 November 2026.",
+    updated: "Last updated 2 December 2026.",
     app: "The app",
     local:
-      "Parola transcribes on your Mac. Your audio is never uploaded. There is no account, and Parola sends no analytics, crash reports or usage data anywhere.",
+      "Parola transcribes on your Mac, and your audio stays there unless you choose online transcription for files, described below. There is no account, and Parola sends no analytics, crash reports or usage data anywhere.",
     online: "Parola connects to the internet only for these things:",
     reasons: [
       "Downloading a speech model, or a Supertonic or Pocket voice, from Hugging Face. After that, transcription and reading aloud work offline.",
       "Fetching the audio behind a link you paste. A link straight to an audio or video file is downloaded directly, and any other link goes through yt-dlp. The audio is downloaded to your Mac and transcribed there.",
       "Downloading yt-dlp and Deno from GitHub when you set up link downloads, then checking GitHub about once a day for newer versions of the two.",
-      "Sending a transcript to an AI service you add yourself, such as OpenAI or Anthropic. Only the text is sent, never the audio, and Parola asks before the first time. If you route dictation cleanup to such a service, the context you allow for it (selected text, the clipboard or text on screen) is sent too. Apple Intelligence and Ollama answer on your Mac.",
+      "Sending a file’s audio to an online service, only if you choose this. It is off by default. If you pick an OpenAI or Groq service you set up yourself as the model for files, the audio of each file you open or drop, or link you paste, is sent to that service and the transcript comes back. Recordings, meetings, live text and dictation stay on your Mac. An administrator can turn this off.",
+      "Sending a transcript to an AI service you add yourself, such as OpenAI or Anthropic. For this only the text is sent, not the audio, and Parola asks before the first time. If you route dictation cleanup to such a service, the context you allow for it (selected text, the clipboard or text on screen) is sent too. Apple Intelligence and Ollama answer on your Mac.",
       "Sending a transcript to a destination you set up in Send To settings, such as a webhook or a Notion page. Parola sends the transcript’s text and details, never the audio.",
     ],
     apple:
@@ -34,16 +35,17 @@ const copy = t({
     title: "Privacy – Parola",
     description: "Cosa fanno Parola e questo sito con i tuoi dati.",
     lead: "Parola nasce per tenere le tue registrazioni e trascrizioni sul tuo Mac.",
-    updated: "Ultimo aggiornamento: 28 novembre 2026.",
+    updated: "Ultimo aggiornamento: 2 dicembre 2026.",
     app: "L’app",
     local:
-      "Parola trascrive sul tuo Mac e il tuo audio non viene mai caricato online. Non serve un account e Parola non invia da nessuna parte statistiche, rapporti sugli arresti anomali o dati d’uso.",
+      "Parola trascrive sul tuo Mac e il tuo audio resta lì, a meno che tu non scelga la trascrizione online per i file, descritta più sotto. Non serve un account e Parola non invia da nessuna parte statistiche, rapporti sugli arresti anomali o dati d’uso.",
     online: "Parola si collega a internet solo per queste cose:",
     reasons: [
       "Scaricare un modello vocale, o una voce Supertonic o Pocket, da Hugging Face. Da quel momento la trascrizione e la lettura ad alta voce funzionano offline.",
       "Recuperare l’audio di un link che incolli. Un link diretto a un file audio o video si scarica direttamente, qualsiasi altro link passa da yt-dlp. L’audio viene scaricato sul tuo Mac e trascritto lì.",
       "Scaricare yt-dlp e Deno da GitHub quando configuri i download dei link, poi controllare GitHub circa una volta al giorno per vedere se ci sono versioni più recenti dei due.",
-      "Inviare una trascrizione a un servizio AI che aggiungi tu, come OpenAI o Anthropic. Viene inviato solo il testo, mai l’audio, e Parola chiede conferma la prima volta. Se affidi la pulizia della dettatura a uno di questi servizi, riceve anche il contesto che gli concedi (il testo selezionato, gli appunti o il testo sullo schermo). Apple Intelligence e Ollama rispondono sul tuo Mac.",
+      "Inviare l’audio di un file a un servizio online, solo se lo scegli tu: per impostazione predefinita non succede. Se scegli come modello per i file un servizio OpenAI o Groq che hai configurato tu, l’audio di ogni file che apri o trascini, o di ogni link che incolli, viene inviato a quel servizio, che restituisce la trascrizione. Registrazioni, riunioni, testo in tempo reale e dettatura restano sul tuo Mac. Un amministratore può disattivarlo.",
+      "Inviare una trascrizione a un servizio AI che aggiungi tu, come OpenAI o Anthropic. In questo caso viene inviato solo il testo, non l’audio, e Parola chiede conferma la prima volta. Se affidi la pulizia della dettatura a uno di questi servizi, riceve anche il contesto che gli concedi (il testo selezionato, gli appunti o il testo sullo schermo). Apple Intelligence e Ollama rispondono sul tuo Mac.",
       "Inviare una trascrizione a una destinazione, come un webhook o una pagina Notion, che configuri nelle impostazioni di Invia a. Parola invia il testo e i dettagli della trascrizione, mai l’audio.",
     ],
     apple:

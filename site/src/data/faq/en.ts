@@ -29,7 +29,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "No. Transcription runs on your Mac. Parola goes online only to download a model or a voice, fetch a link you paste, or reach an AI service, a webhook or a Notion page you add yourself. An AI service gets text, never audio, and Parola asks before the first time.",
+          "Not unless you choose it. Transcription runs on your Mac. Parola goes online only to download a model or a voice, fetch a link you paste, or reach an AI service, a webhook or a Notion page you add yourself. For summaries and chat an AI service gets text, not audio, and Parola asks before the first time. Online transcription is off by default: if you pick an OpenAI or Groq service you set up as the model for files, the audio of each file you open or drop, or link you paste, is sent to that service. An administrator can turn it off.",
         ],
       },
     ],
@@ -91,7 +91,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Yes. Parola reads a managed configuration, so IT can set the default model, limit the engines, and turn off dictation, cloud AI, model downloads or other features. The ",
+          "Yes. Parola reads a managed configuration, so IT can set the default model, limit the engines, and turn off dictation, cloud AI, online transcription, model downloads or other features. The ",
           { href: links.deploymentDocs, label: "deployment guide" },
           " lists every key.",
         ],
