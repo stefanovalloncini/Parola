@@ -101,6 +101,7 @@ extension AppModel {
         let levels = TakeLevelHistory()
         for _ in 0..<(takeLevels?.sampleCount ?? 0) { levels.append(0) }
         takeMicLevels = levels
+        warnIfInputIsUnderClosedLid(take: take.id)
         Task { [weak self] in await self?.bringUpMicTrack(take, pairedWith: macFile) }
     }
 

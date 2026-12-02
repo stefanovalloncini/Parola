@@ -8,13 +8,16 @@ public struct AudioInputDevice: Sendable, Identifiable, Hashable {
     public let uid: String
     public let name: String
     public let isDefault: Bool
+    /// The Mac's own microphone, which a laptop's closed lid covers.
+    public let isBuiltIn: Bool
 
     public var id: String { uid }
 
-    public init(uid: String, name: String, isDefault: Bool) {
+    public init(uid: String, name: String, isDefault: Bool, isBuiltIn: Bool = false) {
         self.uid = uid
         self.name = name
         self.isDefault = isDefault
+        self.isBuiltIn = isBuiltIn
     }
 }
 
@@ -27,7 +30,7 @@ public enum AudioDevices {
         for id in allIDs {
             guard hasInputStreams(id) else { continue }
             guard let uid = deviceUID(id), let name = deviceName(id) else { continue }
-            out.append(AudioInputDevice(uid: uid, name: name, isDefault: id == defaultID))
+            out.append(AudioInputDevice(uid: uid, name: name, isDefault: id == defaultID, isBuiltIn: transportType(id) == kAudioDeviceTransportTypeBuiltIn))
         }
         out.sort { lhs, rhs in
             if lhs.isDefault != rhs.isDefault { return lhs.isDefault }
@@ -70,7 +73,11 @@ public enum AudioDevices {
 
     /// Whether the system's default input is a Bluetooth device, which a headset drops to phone quality for every app once it is opened.
     public static func defaultInputIsBluetooth() -> Bool {
-        guard let id = defaultInputDeviceID() else { return false }
+        guard let id = defaultInputDeviceID(), let transport = transportType(id) else { return false }
+        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    private static func transportType(_ deviceID: AudioDeviceID) -> UInt32? {
         var transport: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         var address = AudioObjectPropertyAddress(
@@ -78,8 +85,8 @@ public enum AudioDevices {
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
-        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &transport) == noErr else { return false }
-        return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &transport) == noErr else { return nil }
+        return transport
     }
 
     static func systemDeviceIDs() -> [AudioDeviceID] {

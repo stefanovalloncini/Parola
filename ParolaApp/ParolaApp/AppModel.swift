@@ -367,6 +367,8 @@ final class AppModel {
     }
     /// Test seam: the input devices CoreAudio reports to the menu bar's and Settings' microphone pickers.
     @ObservationIgnored var inputDevicesLookup: @Sendable () -> [AudioInputDevice] = { AudioDevices.inputDevices() }
+    /// Test seam: whether the laptop's lid is closed, read once as a take starts.
+    @ObservationIgnored var lidIsClosed: @Sendable () -> Bool = LidState.reader()
     /// Test seam: when set, answers the microphone permission prompt in its place, for any capture.
     @ObservationIgnored var micAccessRequest: (@MainActor () async -> Bool)?
     /// Test seam: when set, stands in for the microphone permission as it stood before a meeting's take asked.
@@ -5101,7 +5103,10 @@ final class AppModel {
         session.folderID = request.folderID
         beginSession(session)
         if showsStage { showStage() }
-        if source == .microphone { nameTakeDevice(take) }
+        if source == .microphone {
+            nameTakeDevice(take)
+            warnIfInputIsUnderClosedLid(take: take.id)
+        }
         nameMeetingFromCalendar(take, startedAt: stamp)
         pendingRecordingSource = source.entrySource
         let config = recordingMediaConfig(for: source)

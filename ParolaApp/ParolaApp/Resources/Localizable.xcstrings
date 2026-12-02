@@ -34325,6 +34325,17 @@
           }
         }
       }
+    },
+    "The built-in microphone is under the closed lid, so it hears almost nothing. Choose another microphone or open the lid." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il microfono integrato è sotto il coperchio chiuso e non sente quasi nulla. Scegli un altro microfono o apri il coperchio."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

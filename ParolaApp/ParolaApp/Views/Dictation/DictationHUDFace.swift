@@ -32,6 +32,8 @@ struct DictationHUDFace: View {
     let style: DictationIndicatorStyle
     let phase: DictationHUDPhase
     var words = ""
+    /// Shown in the words' place while a take listens and has no words yet.
+    var note: String?
     var modeName: String?
     var meter: LevelMeter?
     var samples: [Float]?
@@ -75,7 +77,8 @@ struct DictationHUDFace: View {
         if case .insertedUncleaned = phase { true } else { false }
     }
 
-    private var hasWords: Bool { !words.isEmpty && layout != .dot && !isOutcome }
+    private var shownNote: String? { words.isEmpty && phase == .listening ? note : nil }
+    private var hasWords: Bool { (!words.isEmpty || shownNote != nil) && layout != .dot && !isOutcome }
     private var isCard: Bool { hasWords || isOutcome }
     private var isOverlay: Bool { layout == .overlay }
     private var controlSide: CGFloat { isOverlay ? DS.Floating.controlLarge : DS.Floating.control }
@@ -170,18 +173,42 @@ struct DictationHUDFace: View {
         }
     }
 
+    @ViewBuilder
     private var nearFieldWords: some View {
-        Text(verbatim: words)
-            .font(DS.Font.body)
-            .foregroundStyle(.primary)
-            .lineLimit(2)
-            .truncationMode(.head)
+        if let shownNote {
+            noteText(shownNote, font: DS.Font.caption)
+        } else {
+            Text(verbatim: words)
+                .font(DS.Font.body)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .truncationMode(.head)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func noteText(_ text: String, font: Font) -> some View {
+        Text(verbatim: text)
+            .font(font)
+            .foregroundStyle(DS.Color.warningText)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private let tailAnchor = "dictation.words.tail"
 
+    @ViewBuilder
     private var overlayWords: some View {
+        if let shownNote {
+            noteText(shownNote, font: DS.Font.transcriptCompact)
+                .frame(height: 84, alignment: .topLeading)
+        } else {
+            overlayTranscript
+        }
+    }
+
+    private var overlayTranscript: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 Text(verbatim: words)

@@ -19,6 +19,10 @@ final class DictationController {
         }
     }
     private(set) var recentDictation: String = ""
+    /// What the capsule says from the press until the first words, when the take's microphone can hardly hear.
+    private(set) var inputWarning: String? {
+        didSet { if oldValue != inputWarning { placeHUD(animate: true) } }
+    }
     private(set) var hudIsUp = false
     private(set) var lastOutcome: DictationOutcome?
     private(set) var lastRecordID: UUID?
@@ -548,6 +552,11 @@ final class DictationController {
         watchEscape()
     }
 
+    func noteInputWarning(_ message: String?) {
+        inputWarning = message
+        if let message { speak(message, .medium) }
+    }
+
     /// The press started while a warm is still loading its model: the HUD says so until the press is listening.
     func noteWaitingForWarm() {
         guard isRunning, case .idle = state, modelDownloadProgress == nil, !preparingModel else { return }
@@ -573,6 +582,7 @@ final class DictationController {
         preparingModel = false
         switch state {
         case .idle:
+            inputWarning = nil
             stopWatchingEscape()
             if previous != .idle, let next = DictationBeat(lastOutcome, cleanupFailure: lastCleanupFailure, record: lastRecordID) {
                 showBeat(next)
@@ -599,6 +609,7 @@ final class DictationController {
             showHUD()
             stopLevelStream()
         case .failed(let message):
+            inputWarning = nil
             let onClipboard = failureIsOnClipboard || TextInsertionError.leavesTextOnClipboard(message) || Self.isNotice(message)
             if !onClipboard, !Self.isHeldTake(message) { playSound(.failure) }
             watchEscape()
@@ -914,7 +925,7 @@ final class DictationController {
         let frame = screen?.frame ?? .zero
         return DictationHUDPlacement.Context(
             style: indicatorStyle.drawn,
-            hasPartial: !partialText.isEmpty,
+            hasPartial: !partialText.isEmpty || (inputWarning != nil && state == .listening),
             failedMessageVisible: failedMessageVisible,
             listeningCompact: listeningCompact,
             anchor: currentAnchor,

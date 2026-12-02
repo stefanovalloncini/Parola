@@ -534,9 +534,11 @@ extension AppModel {
         )
     }
 
-    /// A press's configuration, recording from the first microphone in the order that is connected.
+    /// A press's configuration, recording from the first microphone in the order that is connected; the capsule says when that is the built-in one under a closed lid.
     func pressedPipelineOnChosenInput() async -> DictationPipelineConfiguration {
         let deviceUID = await takeInputDeviceUID()
+        let underLid = lidIsClosed() ? await inputIsBuiltIn(deviceUID) : false
+        dictationController.noteInputWarning(underLid ? Self.closedLidMicrophoneMessage() : nil)
         var configuration = pressedPipelineConfiguration()
         configuration.deviceUID = deviceUID
         return configuration

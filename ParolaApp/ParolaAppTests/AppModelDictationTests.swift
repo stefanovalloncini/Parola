@@ -353,6 +353,27 @@ struct AppModelDictationTests {
         #expect(log.configurations[0].deviceUID == "usb")
     }
 
+    @Test("a press on the built-in microphone under a closed lid says so on the capsule until the take ends", arguments: [true, false])
+    func pressUnderClosedLid(_ lidClosed: Bool) async {
+        let model = makeModel()
+        model.lidIsClosed = { lidClosed }
+        model.inputDevicesLookup = { [AudioInputDevice(uid: "built-in", name: "Built-in", isDefault: true, isBuiltIn: true)] }
+        let log = PressLog()
+        model.dictationController.hotkeyFactory = { _, _ in CountedHotkey() }
+        model.dictationController.recorderFactory = { _ in ConfigurationRecorder(log: log) }
+        model.dictationController.inserterFactory = { CapturingTextInserter(store: CapturedInsertionStore()) }
+        model.dictationEnabled = true
+        model.dictationController.simulatePress()
+        let pressed = await waitUntil { log.configurations.count == 1 && model.dictationController.state == .listening }
+        #expect(pressed)
+        let warning = model.dictationController.inputWarning
+        #expect(warning == (lidClosed ? AppModel.closedLidMicrophoneMessage() : nil))
+        model.dictationController.simulateRelease()
+        let idle = await waitUntil { model.dictationController.state == .idle }
+        #expect(idle)
+        #expect(model.dictationController.inputWarning == nil)
+    }
+
     @Test("a setting changed between two presses reaches the second take without a restart", arguments: [
         "language", "model", "streaming", "prompt", "device", "pasteDelay", "workflows", "rules", "snippets",
         "selfCorrection", "cleanupPrompt", "contextSelection", "contextClipboard", "contextScreen",
