@@ -74,23 +74,35 @@ enum ClosingHallucinations {
         return segments.enumerated().filter { !closing.contains($0.offset) }.map(\.element)
     }
 
-    /// The sign-offs Whisper closes a decode window with when the window ends in a pause, wherever that is in the file.
+    /// The sign-offs Whisper closes a decode window with when the window ends in a pause, wherever that is in the file, and
+    /// the video outros it writes over a short clip in a language it took the noise for. Each is weighed against the audio.
     static let stockLines: Set<String> = Set([
         "Thank you.", "Thank you very much.", "Thanks for watching!", "Thank you for watching.", "Thanks for listening.",
         "You", "Bye.", "Grazie.", "Grazie a tutti.", "Grazie mille.", "Grazie per la visione.", "Grazie per l'ascolto.",
         "Gracias.", "Merci.", "Danke.",
+        "¡Gracias por ver!", "Gracias por ver el video.", "Merci d'avoir regardé.", "Vielen Dank fürs Zuschauen!",
+        "Danke fürs Zuschauen!", "Obrigado por assistir!", "Спасибо за просмотр!", "Продолжение следует...",
+        "ご視聴ありがとうございました", "チャンネル登録よろしくお願いします", "시청해주셔서 감사합니다", "谢谢观看", "اشتركوا في القناة",
+        "شكرا للمشاهدة",
     ].map(SilentRepetitions.normalized))
 
-    /// A line someone said runs straight into the next one; a window's sign-off is followed by a pause or a new decode.
+    /// A line someone said runs straight into the next one. So does a window's sign-off, when WhisperKit starts the next
+    /// window where it ended: that one is told apart by the voice under it.
     static let continuationTolerance = 0.05
+    /// Of a sign-off's most voiced second (`PitchedVoice`): lines made up over a phone memo's room noise read under 0.1,
+    /// said ones 0.2 and up. The lines between are kept.
+    static let leastVoicedShare = 0.1
+    /// Seconds either side of a sign-off its voice is looked for in: a short word can be timed a syllable off its sound.
+    static let voiceReach = 0.5
     /// Short lines a decode loops on come back this many times or more, each starting where the last ended.
     static let loopedCopies = 3
     /// Seconds each looped copy lasts at least: the decoder's loops ran a second a copy, a word said again a third to a half.
     static let shortestLoopedCopy = 0.8
 
     /// A stock line over silence anywhere in the file, measured over its own stretch: no further than the next line's start.
-    /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`). A recording with no sound
-    /// at all has no floor, and every one in it is over silence.
+    /// One with no duration had no word heard by the alignment (`WhisperChunks.placingSignOffs`), and one with no voice
+    /// under it was made up over the room, however loud. A recording with no sound at all has no floor, and every one in it
+    /// is over silence.
     static func droppedStockLines(from segments: [TranscriptSegment], probe: SegmentEnergyProbe) -> [TranscriptSegment] {
         guard segments.contains(where: { stockLines.contains(SilentRepetitions.normalized($0.text)) }) else { return segments }
         let floor = SilentRepetitions.floor(forWindows: probe.windowEnergies())
@@ -109,8 +121,12 @@ enum ClosingHallucinations {
             }
             let next = order[(position + 1)...].lazy.map { segments[$0] }.first { $0.start > segment.start }
             let spoken = PaddedSegmentSpan.clamped(segment).end
-            if let next, abs(next.start - spoken) <= continuationTolerance { continue }
             let end = min(spoken, next?.start ?? .infinity)
+            if let voiced = probe.voicedShare(from: segment.start - voiceReach, to: end + voiceReach), voiced < leastVoicedShare {
+                stock.insert(index)
+                continue
+            }
+            if let next, abs(next.start - spoken) <= continuationTolerance { continue }
             guard let energy = probe.energy(from: segment.start, to: end) else { continue }
             if energy >= floor * silentShareOfFloor, probe.hasVoice(from: segment.start, to: end) != false { continue }
             stock.insert(index)

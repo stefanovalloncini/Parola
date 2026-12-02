@@ -3,8 +3,9 @@ import Foundation
 
 /// The model picks a window's first timestamp itself: WhisperKit 1.0 takes `maxInitialTimestamp` and never applies it.
 /// Over street noise turbo opened the chunk at 66.9 s on `<|20.00|>`, past an 18 s sentence, and WhisperKit stamped the
-/// one line it wrote from the chunk's start. A window that opens that late over audio holding voice has the stretch it
-/// stepped over decoded on its own, greedily; there the model starts where the speech does.
+/// one line it wrote from the chunk's start. A window that opens that late over someone talking has the stretch it stepped
+/// over decoded on its own, greedily; there the model starts where the speech does. Over a room's noise it stepped over
+/// nothing, and the stretch decoded alone comes back as "Grazie.": the line only starts where the model opened it.
 enum SkippedOpeningRescue {
     /// Seconds. Shorter openings are the model stepping over the pause a VAD chunk starts in: up to 6 s on the bench.
     static let minimumOpening: Float = 8
@@ -31,8 +32,9 @@ enum SkippedOpeningRescue {
             let lower = max(0, segment.seek)
             let upper = min(samples.count, lower + Int(opening * Float(sampleRate)))
             guard upper > lower,
-                  BlankFallbackRescue.hasSpeech(samples, in: lower..<upper, floor: speechFloor, sampleRate: sampleRate) else {
-                out.append(segment)
+                  BlankFallbackRescue.hasSpeech(samples, in: lower..<upper, floor: speechFloor, sampleRate: sampleRate),
+                  PitchedVoice.holdsVoice(samples[lower..<upper], sampleRate: Double(sampleRate)) else {
+                out.append(opened(segment, at: windowStart + opening))
                 continue
             }
             let redecoded: [TranscriptionSegment]
@@ -56,11 +58,16 @@ enum SkippedOpeningRescue {
                 [.offset: .seconds(Double(windowStart)), .audioSeconds: .seconds(Double(opening)), .count: .int(kept.count)]
             )
             out += kept.map { BlankFallbackRescue.shifted($0, bySamples: lower, sampleRate: sampleRate) }
-            var opened = segment
-            opened.start = min(segment.end, max(segment.start, windowStart + opening))
-            out.append(opened)
+            out.append(opened(segment, at: windowStart + opening))
         }
         return out
+    }
+
+    /// The line starting where the model opened it, not where WhisperKit stamped it from.
+    static func opened(_ segment: TranscriptionSegment, at seconds: Float) -> TranscriptionSegment {
+        var opened = segment
+        opened.start = min(segment.end, max(segment.start, seconds))
+        return opened
     }
 
     /// Seconds from the window's start to the first timestamp the model wrote in it.

@@ -48,18 +48,28 @@ final class AudioFileEnergyProbe: SegmentEnergyProbe {
     private static let longestVoiceCheck = 12.0
 
     func hasVoice(from start: Double, to end: Double) -> Bool? {
-        let sampleRate = file.processingFormat.sampleRate
         let end = min(end, duration, start + Self.longestVoiceCheck)
         let from = max(0, start - Self.leadInSeconds)
+        guard end > start, let samples = samples(from: from, to: end) else { return nil }
+        let scoring = min(samples.count, Int((start - from) * file.processingFormat.sampleRate))
+        return VoiceActivity.hasVoicedRun(in: samples[...], sampleRate: Int(file.processingFormat.sampleRate), scoringFrom: scoring)
+    }
+
+    func voicedShare(from start: Double, to end: Double) -> Double? {
+        guard let samples = samples(from: max(0, start), to: min(end, start + Self.longestVoiceCheck)) else { return nil }
+        return PitchedVoice.mostVoicedShare(in: samples[...], sampleRate: file.processingFormat.sampleRate)
+    }
+
+    private func samples(from start: Double, to end: Double) -> [Float]? {
+        let sampleRate = file.processingFormat.sampleRate
+        let end = min(end, duration)
         guard end > start, sampleRate > 0,
               let buffer = AVAudioPCMBuffer(
-                  pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount((end - from) * sampleRate) + 1
+                  pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount((end - start) * sampleRate) + 1
               ) else { return nil }
-        file.framePosition = AVAudioFramePosition(from * sampleRate)
+        file.framePosition = AVAudioFramePosition(start * sampleRate)
         guard (try? file.read(into: buffer, frameCount: buffer.frameCapacity)) != nil,
               let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
-        let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
-        let scoring = min(samples.count, Int((start - from) * sampleRate))
-        return VoiceActivity.hasVoicedRun(in: samples[...], sampleRate: Int(sampleRate), scoringFrom: scoring)
+        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
     }
 }

@@ -32,10 +32,11 @@ struct SkippedOpeningRescueTests {
         }
     }
 
+    private static let talk = SyntheticRoom.mixed(SyntheticRoom.talk(seconds: 22.4), SyntheticRoom.room(seconds: 22.4))
+
     private func rescued(
-        _ fixture: BlankFallbackFixture, segment: TranscriptionSegment = skipped, reply: [TranscriptionSegment] = heard
+        _ samples: [Float], segment: TranscriptionSegment = skipped, reply: [TranscriptionSegment] = heard
     ) async throws -> (segments: [TranscriptionSegment], windows: [Int]) {
-        let samples = fixture.samples(seconds: 22.4)
         let options = WhisperKitTranscriber.decodingOptions(for: TranscriptionOptions(), pin: (language: "en", detectLanguage: false))
         let decoder = Decoder(reply: reply)
         let out = try await SkippedOpeningRescue.rescued(
@@ -46,25 +47,29 @@ struct SkippedOpeningRescueTests {
 
     @Test("a window that opened 20 s in over voice gets the 20 s decoded, and its line starts where it was spoken")
     func theSkippedSentenceComesBack() async throws {
-        let (segments, windows) = try await rescued(.speech)
+        let (segments, windows) = try await rescued(Self.talk)
         #expect(windows == [20 * Self.rate])
         #expect(segments.map(\.text) == Self.heard.map(\.text) + [Self.skipped.text])
         #expect(segments.map(\.start) == [2, 7, 20])
     }
 
-    @Test("an opening over room tone, a short one, or an unsure decode leave the window alone", arguments: [0, 1, 2])
+    /// A phone memo's room: handling noise loud enough to pass for a word, and a decode of it alone that writes "Grazie.".
+    @Test("an opening over room tone or a room's handling noise, a short one, or an unsure decode add nothing to the window's line", arguments: [0, 1, 2, 3])
     func otherOpeningsStay(_ variant: Int) async throws {
         var segment = Self.skipped
-        var fixture = BlankFallbackFixture.speech
+        var samples = Self.talk
         var reply = Self.heard
         switch variant {
-        case 0: fixture = .roomTone
+        case 0: samples = BlankFallbackFixture.roomTone.samples(seconds: 22.4)
         case 1: segment.tokens[0] = Self.timestamp(6)
-        default: reply = reply.map { var unsure = $0; unsure.avgLogprob = -1.4; return unsure }
+        case 2: reply = reply.map { var unsure = $0; unsure.avgLogprob = -1.4; return unsure }
+        default:
+            samples = SyntheticRoom.room(seconds: 22.4)
+            reply = [TranscriptionSegment(start: 0, end: 3, text: " Grazie.", avgLogprob: -0.28)]
         }
-        let (segments, windows) = try await rescued(fixture, segment: segment, reply: reply)
+        let (segments, windows) = try await rescued(samples, segment: segment, reply: reply)
         #expect(segments.map(\.text) == [Self.skipped.text])
-        #expect(segments.first?.start == 0)
+        #expect(segments.first?.start == ([0, 3].contains(variant) ? 20 : 0), "a room's opening starts where the model opened it")
         #expect(windows.count == (variant == 2 ? 1 : 0))
     }
 }

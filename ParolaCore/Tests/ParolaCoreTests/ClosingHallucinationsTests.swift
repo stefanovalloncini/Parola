@@ -156,6 +156,28 @@ struct ClosingHallucinationsTests {
         #expect(ClosingHallucinations.droppedStockLines(from: timed, probe: NoSound()).map(\.id) == [2])
     }
 
+    /// A phone memo's room between stretches of talk: handling noise loud and long enough to pass for a word by loudness.
+    @Test("a sign-off over a room with no voice in it goes, running into the next line or not; one said over talk stays")
+    func dropsSignOffsOverRoomNoise() throws {
+        let room = { (seconds: Double) in SyntheticRoom.room(seconds: seconds) }
+        let talk = { (seconds: Double) in SyntheticRoom.mixed(SyntheticRoom.talk(seconds: seconds), SyntheticRoom.room(seconds: seconds)) }
+        let audio = talk(6) + room(5) + talk(4) + room(25) + talk(7) + room(3) + talk(1) + room(9)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-room-sign-offs-\(UUID().uuidString).wav")
+        try TestAudio.write(channels: [audio], sampleRate: SyntheticRoom.rate, to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let probe = try #require(AudioFileEnergyProbe(url: url))
+        let segments = [
+            TranscriptSegment(id: 0, start: 0, end: 6, text: "Questa metrica è robusta rispetto agli outlier"),
+            TranscriptSegment(id: 1, start: 7, end: 10, text: "Grazie."),
+            TranscriptSegment(id: 2, start: 10, end: 15, text: "perché non eleva al quadrato le differenze."),
+            TranscriptSegment(id: 3, start: 20, end: 23, text: "Grazie."),
+            TranscriptSegment(id: 4, start: 40, end: 46, text: "Allora ci vediamo la settimana prossima."),
+            TranscriptSegment(id: 5, start: 46, end: 47, text: "Grazie."),
+            TranscriptSegment(id: 6, start: 49.5, end: 51.5, text: "Grazie a tutti."),
+        ]
+        #expect(ClosingHallucinations.droppedStockLines(from: segments, probe: probe).map(\.id) == [0, 2, 4, 5, 6])
+    }
+
     @Test("a closing line someone said is kept")
     func keepsARealClosingLine() {
         let spoken = speech + [TranscriptSegment(id: 2, start: 11, end: 12.5, text: "Grazie a tutti.")]
@@ -185,6 +207,16 @@ struct ClosingHallucinationsTests {
         ]
         #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 0..<6)).map(\.id) == [0, 2])
         #expect(ClosingHallucinations.droppedStockLines(from: middle, probe: Noise(voiced: 6..<8)).map(\.id) == [0, 1, 2])
+    }
+}
+
+extension ClosingHallucinationsTests {
+    @Test("outros in other languages go where no voice is under them and stay where one is, as the English and Italian ones do")
+    func weighsOutrosInOtherLanguages() {
+        let outros = ["ご視聴ありがとうございました", "Продолжение следует...", "اشتركوا في القناة", "Vielen Dank fürs Zuschauen!", "¡Gracias por ver!"]
+        let lines = outros.enumerated().map { TranscriptSegment(id: $0, start: Double($0) * 10, end: Double($0) * 10 + 2, text: $1) }
+        #expect(ClosingHallucinations.droppedStockLines(from: lines, probe: Noise(voiced: 100..<200)).isEmpty)
+        #expect(ClosingHallucinations.droppedStockLines(from: lines, probe: Noise(voiced: 0..<100)) == lines)
     }
 }
 
