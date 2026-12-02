@@ -28709,6 +28709,28 @@
         }
       }
     },
+    "Save to History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva nella cronologia"
+          }
+        }
+      }
+    },
+    "Saved to History": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvato nella cronologia"
+          }
+        }
+      }
+    },
     "Counts down in the main window before recording starts. Press Esc to cancel.": {
       "extractionState": "manual",
       "localizations": {

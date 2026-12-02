@@ -7,12 +7,14 @@ final class ScratchpadController {
     var text: String = ""
     private(set) var isFading = false
     private(set) var justCopied = false
+    private(set) var justSaved = false
 
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private let autosaveName: String?
     @ObservationIgnored private var panel: FloatingPanel?
     @ObservationIgnored private var clearTask: Task<Void, Never>?
     @ObservationIgnored private var copiedTask: Task<Void, Never>?
+    @ObservationIgnored private var savedTask: Task<Void, Never>?
 
     init(autosaveName: String? = "Scratchpad") {
         self.autosaveName = autosaveName
@@ -41,6 +43,16 @@ final class ScratchpadController {
 
     func applyKeepOnTop() {
         panel?.level = keepsOnTop ? .floating : .normal
+    }
+
+    func saveToHistory() {
+        guard model?.saveScratchpadToHistory(text) != nil else { return }
+        justSaved = true
+        savedTask?.cancel()
+        savedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled { self?.justSaved = false }
+        }
     }
 
     /// The text fades out, and ⌘Z in the panel brings it back.

@@ -33,7 +33,7 @@ struct ScratchpadView: View {
     }
 }
 
-/// Keep on Top, Clear and Copy All, in the Scratchpad's title bar.
+/// Keep on Top, Save to History, Clear and Copy All, in the Scratchpad's title bar.
 struct ScratchpadTitleControls: View {
     @Bindable var controller: ScratchpadController
 
@@ -56,6 +56,17 @@ struct ScratchpadTitleControls: View {
 
     private var textControls: some View {
         HStack(spacing: DS.Spacing.small) {
+            Button { controller.saveToHistory() } label: {
+                Image(systemName: controller.justSaved ? "checkmark" : "tray.and.arrow.down")
+                    .font(.system(size: 12))
+                    .foregroundStyle(controller.justSaved ? DS.Color.accentInk : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(GlyphButtonStyle())
+            .disabled(controller.model?.canSaveScratchpadToHistory != true)
+            .help("Save to History")
+            .accessibilityLabel("Save to History")
+            .axLeaf("Scratchpad.Button.SaveToHistory")
             Button { controller.clear() } label: {
                 Image(systemName: "trash").font(.system(size: 12))
             }
