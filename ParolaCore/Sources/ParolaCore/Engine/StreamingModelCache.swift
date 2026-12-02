@@ -1,3 +1,4 @@
+import CoreML
 import Foundation
 import os
 @preconcurrency import WhisperKit
@@ -49,8 +50,8 @@ public final class StreamingModelLease: Sendable {
 actor StreamingModelCache {
     static let shared = StreamingModelCache()
 
-    typealias Loader = @Sendable (_ modelName: String, _ store: ModelStore) async throws -> SharedWhisperKit
-    typealias ParakeetLoader = @Sendable (_ modelName: String, _ store: ModelStore) async throws -> AsrModels
+    typealias Loader = @Sendable (_ modelName: String, _ store: ModelStore, _ units: LiveComputeUnits) async throws -> SharedWhisperKit
+    typealias ParakeetLoader = @Sendable (_ modelName: String, _ store: ModelStore, _ units: LiveComputeUnits) async throws -> AsrModels
     typealias Reloader = @Sendable (SharedWhisperKit) async throws -> Void
     typealias Unloader = @Sendable (SharedWhisperKit) async -> Void
 
@@ -62,6 +63,7 @@ actor StreamingModelCache {
 
     private struct Load {
         let id: Int
+        let units: LiveComputeUnits
         let task: Task<StreamingModelPayload, Error>
         var dropUnlessLeased = false
     }
@@ -72,6 +74,7 @@ actor StreamingModelCache {
     private let unloader: Unloader
     private var idleTimeout: Duration
     private var unloadsWhenIdle = true
+    private var computeUnits = LiveComputeUnits.neuralEngine
     private let clock: any Clock<Duration>
     private var entries: [String: Entry] = [:]
     private var inFlight: [String: Load] = [:]
@@ -196,6 +199,13 @@ actor StreamingModelCache {
         armIdleUnloadIfUnleased()
     }
 
+    /// Models load on `units` from now on; a loaded one goes now, or once its last lease comes back, so the next borrow loads it on them.
+    func setComputeUnits(_ units: LiveComputeUnits) {
+        guard units != computeUnits else { return }
+        computeUnits = units
+        for name in Set(entries.keys).union(inFlight.keys) { evictWhenReleased(name) }
+    }
+
     func unloadAll() {
         idleUnload.disarm()
         for load in inFlight.values { load.task.cancel() }
@@ -211,7 +221,7 @@ actor StreamingModelCache {
         currentModelName = modelName
         entries = entries.filter { $0.key == modelName }
         if let entry = entries[modelName], entry.isResident { return entry.payload }
-        if let pending = inFlight[modelName] {
+        if let pending = inFlight[modelName], pending.units == computeUnits {
             return try await Self.awaitCancellable(pending.task)
         }
         return try await Self.awaitCancellable(startLoad(modelName, store: store))
@@ -220,6 +230,7 @@ actor StreamingModelCache {
     private func startLoad(_ modelName: String, store: ModelStore) -> Task<StreamingModelPayload, Error> {
         lastLoadID &+= 1
         let loadID = lastLoadID
+        let units = computeUnits
         let load: @Sendable () async throws -> StreamingModelPayload
         if let kept = entries[modelName], case .whisper(let shared) = kept.payload {
             let reloader = reloader
@@ -230,10 +241,10 @@ actor StreamingModelCache {
             }
         } else if ModelCatalog.variant(id: modelName)?.engineID == .parakeet {
             let parakeetLoader = parakeetLoader
-            load = { .parakeet(try await parakeetLoader(modelName, store)) }
+            load = { .parakeet(try await parakeetLoader(modelName, store, units)) }
         } else {
             let loader = loader
-            load = { .whisper(try await loader(modelName, store)) }
+            load = { .whisper(try await loader(modelName, store, units)) }
         }
         // Books its own result before any borrower resumes; Task {}, not detached, so the log scope follows the load.
         let task = Task { [weak self] in
@@ -253,7 +264,7 @@ actor StreamingModelCache {
             await self?.finishLoad(modelName, loadID: loadID, loaded: loaded)
             return loaded
         }
-        inFlight[modelName] = Load(id: loadID, task: task)
+        inFlight[modelName] = Load(id: loadID, units: units, task: task)
         return task
     }
 
@@ -364,14 +375,31 @@ actor StreamingModelCache {
         #endif
     }
 
+    /// Nil keeps WhisperKit's own choice, which puts the encoder and decoder on the Neural Engine.
+    static func whisperOptions(for units: LiveComputeUnits) -> ModelComputeOptions? {
+        switch units {
+        case .neuralEngine: liveComputeOptions
+        case .graphics: ModelComputeOptions(melCompute: melCompute, audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuAndGPU)
+        case .processor: ModelComputeOptions(melCompute: .cpuOnly, audioEncoderCompute: .cpuOnly, textDecoderCompute: .cpuOnly)
+        }
+    }
+
+    private static var melCompute: MLComputeUnits {
+        #if os(iOS)
+        .cpuOnly
+        #else
+        .cpuAndGPU
+        #endif
+    }
+
     /// A model whose files didn't load is named, so the front end can offer to download it again.
-    private static func loadKit(modelName: String, store: ModelStore) async throws -> SharedWhisperKit {
+    private static func loadKit(modelName: String, store: ModelStore, units: LiveComputeUnits) async throws -> SharedWhisperKit {
         do {
             let kit = try await WhisperKit(
                 model: modelName,
                 downloadBase: store.directory,
                 modelFolder: store.installedURL(for: modelName).path,
-                computeOptions: Self.liveComputeOptions,
+                computeOptions: Self.whisperOptions(for: units),
                 verbose: false,
                 logLevel: .none,
                 prewarm: false,
@@ -385,8 +413,8 @@ actor StreamingModelCache {
         }
     }
 
-    private static func loadParakeet(modelName: String, store: ModelStore) async throws -> AsrModels {
-        try await ParakeetTranscriber.loadModels(for: modelName, in: store)
+    private static func loadParakeet(modelName: String, store: ModelStore, units: LiveComputeUnits) async throws -> AsrModels {
+        try await ParakeetTranscriber.loadModels(for: modelName, in: store, units: units)
     }
 
     private static func reloadKit(_ shared: SharedWhisperKit) async throws {

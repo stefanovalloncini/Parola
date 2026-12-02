@@ -736,7 +736,7 @@ struct StreamingCaptureFirstTests {
         let gate = LoadGate()
         let mic = StandInMic()
         let captureUpAtLoad = Awaitable<Bool?>(nil)
-        let cache = StreamingModelCache(loader: { name, _ in
+        let cache = StreamingModelCache(loader: { name, _, _ in
             captureUpAtLoad.update { $0 = mic.captureStarted.fired }
             probe.loads.increment()
             await gate.wait(name)
@@ -1080,7 +1080,7 @@ struct StreamingCaptureFirstTests {
     }
 
     private static func failingCache(gate: LoadGate, loads: Awaitable<Int>) -> StreamingModelCache {
-        StreamingModelCache(loader: { name, _ in
+        StreamingModelCache(loader: { name, _, _ in
             loads.increment()
             await gate.wait(name)
             throw ModelLoadFailure()

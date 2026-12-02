@@ -34,6 +34,7 @@ private final class FakeStreaming: StreamingModelResidency {
     let onEvict: (@Sendable (String) -> Void)?
     private let resident = OSAllocatedUnfairLock<[String]>(initialState: [])
     private let timeouts = OSAllocatedUnfairLock<[Duration?]>(initialState: [])
+    private let units = OSAllocatedUnfairLock<[LiveComputeUnits]>(initialState: [])
 
     init(log: EventLog, warmGate: Gate? = nil, resident: [String] = [], onEvict: (@Sendable (String) -> Void)? = nil) {
         self.log = log
@@ -43,6 +44,7 @@ private final class FakeStreaming: StreamingModelResidency {
     }
 
     var idleTimeouts: [Duration?] { timeouts.withLock { $0 } }
+    var computeUnits: [LiveComputeUnits] { units.withLock { $0 } }
 
     func warm(_ name: String) async {
         log.add("warm \(name)")
@@ -58,6 +60,7 @@ private final class FakeStreaming: StreamingModelResidency {
 
     func residentModelNames() async -> [String] { resident.withLock { $0 } }
     func setIdleTimeout(_ timeout: Duration?) async { timeouts.withLock { $0.append(timeout) } }
+    func setComputeUnits(_ choice: LiveComputeUnits) async { units.withLock { $0.append(choice) } }
 }
 
 private actor FakeHolder: LoadedModelHolder {
@@ -839,6 +842,32 @@ struct ModelResidencyTests {
         let dictationWait = await rig.model.dictationController.fallbackSession.idleTimeout
         #expect(fileWait == choice.sessionIdleSeconds)
         #expect(dictationWait == choice.sessionIdleSeconds)
+    }
+
+    // MARK: - Where live models run
+
+    @Test("live text and dictation run on the Neural Engine, as before, until the setting says otherwise, and the choice is saved")
+    func liveComputeDefaultsToNeuralEngine() {
+        let defaults = temporaryDefaults()
+        let model = AppModel(skipBootstrap: true, defaults: defaults, libraryURL: makeTempLibraryURL("live-compute"))
+        #expect(model.liveComputeUnits == .neuralEngine)
+
+        model.liveComputeUnits = .graphics
+        #expect(defaults.string(forKey: "liveComputeUnits") == "graphics")
+        defaults.set("processor", forKey: "liveComputeUnits")
+        model.reloadSettings()
+        #expect(model.liveComputeUnits == .processor)
+    }
+
+    @Test("a choice reaches the live model cache, in the order it was made")
+    func liveComputeReachesTheCache() async {
+        let rig = makeRig()
+
+        rig.model.liveComputeUnits = .graphics
+        rig.model.liveComputeUnits = .processor
+
+        let forwarded = await waitUntil { rig.streaming.computeUnits == [.graphics, .processor] }
+        #expect(forwarded)
     }
 }
 

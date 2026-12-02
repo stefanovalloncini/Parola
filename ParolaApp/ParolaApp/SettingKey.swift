@@ -182,6 +182,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case mainWindowAlwaysOnTop
     case pinnedModel
     case modelKeepLoaded
+    case liveComputeUnits
     case liveCaptionsFontSize = "liveCaptions.fontSize"
     case liveCaptionsOpacity = "liveCaptions.opacity"
     case presenterFontSize = "presenter.fontSize"
@@ -479,6 +480,7 @@ extension SettingKey {
         case .mainWindowAlwaysOnTop: .bool(false, .noPane)
         case .pinnedModel: .string("", .noPane)
         case .modelKeepLoaded: .string(ModelKeepLoaded.tenMinutes.rawValue, .noPane)
+        case .liveComputeUnits: .string(LiveComputeUnits.neuralEngine.rawValue, .noPane)
         case .liveCaptionsFontSize: .double(22, .pane(.liveCaptions))
         case .liveCaptionsOpacity: .double(1, .pane(.liveCaptions))
         case .presenterFontSize: .double(96, .noPane)

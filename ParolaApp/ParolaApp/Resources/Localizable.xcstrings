@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Live text and dictation": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo in tempo reale e dettatura"
+          }
+        }
+      }
+    },
+    "Run on": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui su"
+          }
+        }
+      }
+    },
+    "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il Neural Engine consuma meno di tutti. La GPU può essere più veloce su alcuni Mac, e Solo CPU lascia liberi entrambi. Vale dalla prossima volta che si avviano il testo in tempo reale o la dettatura."
+          }
+        }
+      }
+    },
+    "Neural Engine": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neural Engine"
+          }
+        }
+      }
+    },
+    "GPU": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU"
+          }
+        }
+      }
+    },
+    "CPU only": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo CPU"
+          }
+        }
+      }
+    },
     "File": {
       "extractionState": "manual",
       "localizations": {

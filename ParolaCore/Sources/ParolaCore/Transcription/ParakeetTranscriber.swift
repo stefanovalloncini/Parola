@@ -1,3 +1,4 @@
+import CoreML
 import Foundation
 import os
 @preconcurrency import FluidAudio
@@ -74,12 +75,25 @@ actor ParakeetTranscriber: Transcriber {
         }
     }
 
-    static func loadModels(for model: String, in store: ModelStore) async throws -> AsrModels {
+    static func computeUnits(for units: LiveComputeUnits) -> MLComputeUnits? {
+        switch units {
+        case .neuralEngine: nil
+        case .graphics: .cpuAndGPU
+        case .processor: .cpuOnly
+        }
+    }
+
+    static func loadModels(for model: String, in store: ModelStore, units: LiveComputeUnits = .neuralEngine) async throws -> AsrModels {
         let version = try modelVersion(for: model)
         let targetDir = store.installedURL(for: model)
         try FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let configuration = computeUnits(for: units).map { chosen in
+            let configuration = AsrModels.defaultConfiguration()
+            configuration.computeUnits = chosen
+            return configuration
+        }
         do {
-            return try await AsrModels.downloadAndLoad(to: targetDir, version: version)
+            return try await AsrModels.downloadAndLoad(to: targetDir, configuration: configuration, version: version)
         } catch {
             if isCancellation(error) { throw CancellationError() }
             throw loadFailure(error, model: model)

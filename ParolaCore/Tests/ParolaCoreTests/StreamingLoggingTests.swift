@@ -311,7 +311,7 @@ struct StreamingLoggingTests {
     @Test("a load failure the borrowers already saw is still reported once")
     func cachedLoadFailureReported() async throws {
         try await withSink { sink in
-            let cache = StreamingModelCache { _, _ in throw StreamingLogFailure() }
+            let cache = StreamingModelCache { _, _, _ in throw StreamingLogFailure() }
             let (store, directory) = temporaryStore()
             defer { try? FileManager.default.removeItem(at: directory) }
             do {
@@ -331,7 +331,7 @@ struct StreamingLoggingTests {
     @Test("a cancelled load is not reported as a failure")
     func cancelledLoadNotReported() async throws {
         try await withSink { sink in
-            let cache = StreamingModelCache { _, _ in throw CancellationError() }
+            let cache = StreamingModelCache { _, _, _ in throw CancellationError() }
             let (store, directory) = temporaryStore()
             defer { try? FileManager.default.removeItem(at: directory) }
             do {
@@ -349,7 +349,7 @@ struct StreamingLoggingTests {
     @Test("a lease returned with none out is reported as a fault and changes nothing")
     func strayLeaseReturnReported() async throws {
         try await withSink { sink in
-            let cache = StreamingModelCache { _, _ in throw StreamingLogFailure() }
+            let cache = StreamingModelCache { _, _, _ in throw StreamingLogFailure() }
             await cache.returnLease("openai_whisper-tiny")
             let record = try #require(
                 streamingRecords(sink, message: "a model lease came back with none out").first

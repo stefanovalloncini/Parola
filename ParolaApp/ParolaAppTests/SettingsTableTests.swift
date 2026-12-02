@@ -61,7 +61,7 @@ struct SettingsTableTests {
         "automationBridgeEnabled",
         "sparkleAutomatic",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
-        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
@@ -162,7 +162,7 @@ struct SettingsTableTests {
 
     private static let unscopedKeys = [
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
-        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded",
+        "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
         "presenter.fontSize",
         "introductionComplete", "summaryOptions", "autostartSummary", "libraryGroupsByDate", "librarySortOrder", "lastRecordSource", "queueSaveToFolder",
         "shortcutsSidebarCollapsed",
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 165)
-        #expect(expected.count == 154)
+        #expect(Self.tableKeys.count == 166)
+        #expect(expected.count == 155)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -346,6 +346,7 @@ struct SettingsTableTests {
             "mainWindowAlwaysOnTop": .bool(false),
             "pinnedModel": .string(""),
             "modelKeepLoaded": .string("tenMinutes"),
+            "liveComputeUnits": .string("neuralEngine"),
             "autostartSummary": .bool(false),
             "libraryGroupsByDate": .bool(true),
             "librarySortOrder": .string("newest"),

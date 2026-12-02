@@ -23,8 +23,8 @@ struct ParakeetModelCacheTests {
 
     private static func cache(loads: Awaitable<Int>, clock: TestClock = TestClock()) -> StreamingModelCache {
         StreamingModelCache(
-            loader: { _, _ in try await StreamingModelCache.makeUnloadedKit() },
-            parakeetLoader: { _, _ in
+            loader: { _, _, _ in try await StreamingModelCache.makeUnloadedKit() },
+            parakeetLoader: { _, _, _ in
                 loads.increment()
                 return fakeModels()
             },

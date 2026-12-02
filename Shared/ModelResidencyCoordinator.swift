@@ -7,6 +7,7 @@ protocol StreamingModelResidency: Sendable {
     func evict(_ name: String) async
     func residentModelNames() async -> [String]
     func setIdleTimeout(_ timeout: Duration?) async
+    func setComputeUnits(_ units: LiveComputeUnits) async
 }
 
 struct LiveStreamingModelResidency: StreamingModelResidency {
@@ -15,6 +16,7 @@ struct LiveStreamingModelResidency: StreamingModelResidency {
     func evict(_ name: String) async { await StreamingTranscriberFactory.evict(modelName: name) }
     func residentModelNames() async -> [String] { await StreamingTranscriberFactory.residentModelNames() }
     func setIdleTimeout(_ timeout: Duration?) async { await StreamingTranscriberFactory.setIdleTimeout(timeout) }
+    func setComputeUnits(_ units: LiveComputeUnits) async { await StreamingTranscriberFactory.setComputeUnits(units) }
 }
 
 protocol LoadedModelHolder: Sendable {
@@ -118,6 +120,10 @@ final class ModelResidencyCoordinator {
 
     func setStreamingIdleTimeout(_ timeout: Duration?) async {
         await streaming.setIdleTimeout(timeout)
+    }
+
+    func setStreamingComputeUnits(_ units: LiveComputeUnits) async {
+        await streaming.setComputeUnits(units)
     }
 
     /// Warms the file session now, or once the runs in flight have ended, so it never swaps the model out from under one.

@@ -691,6 +691,14 @@ final class AppModel {
         }
     }
     @ObservationIgnored var keepLoadedApplied: Task<Void, Never>?
+
+    var liveComputeUnitsRaw: String = SettingKey.liveComputeUnits.defaultString {
+        didSet {
+            defaults.set(liveComputeUnitsRaw, for: .liveComputeUnits)
+            if !isReloadingSettings, liveComputeUnitsRaw != oldValue { applyLiveComputeUnits() }
+        }
+    }
+    @ObservationIgnored var liveComputeApplied: Task<Void, Never>?
     var mainWindowAlwaysOnTop: Bool = SettingKey.mainWindowAlwaysOnTop.defaultBool { didSet { defaults.set(mainWindowAlwaysOnTop, for: .mainWindowAlwaysOnTop) } }
     var recentFilesRaw: String = SettingKey.recentFiles.defaultString { didSet { defaults.set(recentFilesRaw, for: .recentFiles); cachedRecentFiles = nil } }
     var micHotkeyKeyCode: Int = SettingKey.micHotkeyKeyCode.defaultInt { didSet { defaults.set(micHotkeyKeyCode, for: .micHotkeyKeyCode) } } // kVK_ANSI_R
@@ -1726,6 +1734,7 @@ final class AppModel {
         self.userPrivacyMode = defaults.bool(.userPrivacyMode)
         self.pinnedModel = defaults.string(.pinnedModel)
         self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
+        self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
         self.mainWindowAlwaysOnTop = defaults.bool(.mainWindowAlwaysOnTop)
         self.recentFilesRaw = defaults.string(.recentFiles)
         self.micHotkeyKeyCode = defaults.int(.micHotkeyKeyCode)
@@ -1799,6 +1808,7 @@ final class AppModel {
     func reloadSettings() {
         let themeBefore = themeKeySnapshot()
         let keepLoadedBefore = modelKeepLoadedRaw
+        let liveComputeBefore = liveComputeUnitsRaw
 
         isReloadingSettings = true
         readPersistedSettings()
@@ -1824,6 +1834,7 @@ final class AppModel {
             repaintTheme()
         }
         if modelKeepLoadedRaw != keepLoadedBefore { applyModelKeepLoaded() }
+        if liveComputeUnitsRaw != liveComputeBefore { applyLiveComputeUnits() }
         // Re-apply only the side effects this launch actually wired (skipped under skipBootstrap tests).
         if !dictationEnabled {
             turnOffDictation()
@@ -3252,6 +3263,7 @@ final class AppModel {
         wireReadAloud()
         modelResidency.attach(fileSession: session) { [weak self] in self?.dictationController.fallbackSession }
         if modelKeepLoaded != .tenMinutes { applyModelKeepLoaded() }
+        if liveComputeUnits != .neuralEngine { applyLiveComputeUnits() }
         if features.isEnabled(.dictation) {
             wireDictationController()
         }

@@ -51,7 +51,7 @@ extension StreamingModelCache {
         gate: LoadGate? = nil
     ) -> StreamingModelCache {
         StreamingModelCache(
-            loader: { name, _ in
+            loader: { name, _, _ in
                 probe.loads.increment()
                 await gate?.wait(name)
                 return try await makeUnloadedKit()
@@ -137,7 +137,7 @@ struct StreamingModelCacheTests {
     func failedLoadRetries() async throws {
         struct LoadFailure: Error {}
         let loads = Awaitable(0)
-        let cache = StreamingModelCache { _, _ in
+        let cache = StreamingModelCache { _, _, _ in
             loads.increment()
             if loads.value == 1 { throw LoadFailure() }
             return try await StreamingModelCache.makeUnloadedKit()
@@ -319,7 +319,7 @@ struct StreamingModelCacheTests {
         let loading = TestSignal()
         let lifted = Awaitable<TaskPriority?>(nil)
         let cache = StreamingModelCache(
-            loader: { name, _ in
+            loader: { name, _, _ in
                 try await withTaskPriorityEscalationHandler {
                     loading.fire()
                     await gate.wait(name)
@@ -609,7 +609,7 @@ struct StreamingModelCacheTests {
         let unloaded = TestSignal()
         let reloadsUnderAnUnload = Awaitable(0)
         let cache = StreamingModelCache(
-            loader: { _, _ in
+            loader: { _, _, _ in
                 probe.loads.increment()
                 return try await StreamingModelCache.makeUnloadedKit()
             },
@@ -645,7 +645,7 @@ struct StreamingModelCacheTests {
         struct ReloadFailure: Error {}
         let probe = CacheProbe()
         let cache = StreamingModelCache(
-            loader: { _, _ in
+            loader: { _, _, _ in
                 probe.loads.increment()
                 return try await StreamingModelCache.makeUnloadedKit()
             },

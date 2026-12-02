@@ -48,6 +48,7 @@ struct ModelsSettingsPane: View {
         SettingsForm {
             usageCard
             memorySection
+            liveComputeSection
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,6 +152,26 @@ struct ModelsSettingsPane: View {
             }
         } header: {
             Text("Memory")
+        }
+    }
+
+    private var liveComputeSection: some View {
+        @Bindable var model = model
+        return Section {
+            SettingRow("Run on",
+                       description: "The Neural Engine uses the least power. The GPU can be quicker on some Macs, and CPU only leaves both free. Takes effect the next time live text or dictation starts.") {
+                Picker("", selection: $model.liveComputeUnits) {
+                    ForEach(LiveComputeUnits.allCases, id: \.self) { choice in
+                        Text(choice.label).tag(choice)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .axLeaf("LocalModels.Picker.LiveComputeUnits")
+            }
+        } header: {
+            Text("Live text and dictation")
         }
     }
 

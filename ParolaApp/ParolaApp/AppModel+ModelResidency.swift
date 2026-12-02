@@ -33,7 +33,33 @@ enum ModelKeepLoaded: String, CaseIterable, Identifiable {
     }
 }
 
+extension LiveComputeUnits {
+    var label: String {
+        switch self {
+        case .neuralEngine: String(localized: "Neural Engine")
+        case .graphics: String(localized: "GPU")
+        case .processor: String(localized: "CPU only")
+        }
+    }
+}
+
 extension AppModel {
+    var liveComputeUnits: LiveComputeUnits {
+        get { LiveComputeUnits(rawValue: liveComputeUnitsRaw) ?? .neuralEngine }
+        set { liveComputeUnitsRaw = newValue.rawValue }
+    }
+
+    /// Hands the choice to the live model cache, in the order the choices were made.
+    func applyLiveComputeUnits() {
+        let units = liveComputeUnits
+        let residency = modelResidency
+        let previous = liveComputeApplied
+        liveComputeApplied = Task {
+            await previous?.value
+            await residency.setStreamingComputeUnits(units)
+        }
+    }
+
     var modelKeepLoaded: ModelKeepLoaded {
         get { ModelKeepLoaded(rawValue: modelKeepLoadedRaw) ?? .tenMinutes }
         set { modelKeepLoadedRaw = newValue.rawValue }

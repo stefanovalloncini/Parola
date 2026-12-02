@@ -140,4 +140,9 @@ public enum StreamingTranscriberFactory {
     public static func setIdleTimeout(_ timeout: Duration?) async {
         await StreamingModelCache.shared.setIdleTimeout(timeout)
     }
+
+    /// Where live text and dictation models run from the next load on; a model in use keeps running until its session lets go.
+    public static func setComputeUnits(_ units: LiveComputeUnits) async {
+        await StreamingModelCache.shared.setComputeUnits(units)
+    }
 }
