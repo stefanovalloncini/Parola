@@ -16,6 +16,12 @@
             "value" : "Parola lee la dirección de la pestaña activa del navegador para aplicar tus reglas de dictado de ese sitio y para poner nombre a una llamada en esa pestaña. Nada sale de tu Mac."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola lit l'adresse de l'onglet au premier plan de votre navigateur pour appliquer vos règles de dictée propres à ce site et pour nommer un appel passé dans cet onglet. Rien ne quitte votre Mac."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +43,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola capta el audio del sistema para transcribir lo que suena en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola capte l'audio du système pour transcrire ce qui est lu sur votre Mac."
           }
         },
         "it" : {
@@ -62,6 +74,12 @@
             "value" : "Parola lee el evento del calendario en curso cuando empieza la grabación de una reunión, para ponerle su nombre. Nada sale de tu Mac."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola lit l'événement de calendrier en cours au début de l'enregistrement d'une réunion, pour donner son nom à l'enregistrement. Rien ne quitte votre Mac."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -83,6 +101,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola envía una transcripción a un webhook o a una bóveda de Obsidian de tu red local cuando añades uno en los ajustes de Enviar a."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola envoie une transcription à un webhook ou à un coffre Obsidian de votre réseau local quand vous en ajoutez un dans les réglages Envoyer vers."
           }
         },
         "it" : {
@@ -108,6 +132,12 @@
             "value" : "Parola graba audio del micrófono para transcribirlo localmente."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola enregistre l'audio du microphone pour le transcrire localement."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -131,6 +161,12 @@
             "value" : "Parola lee la ventana en primer plano para que la IA que limpia el dictado tenga más contexto sobre lo que estás haciendo. Puedes desactivarlo en Ajustes."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola lit la fenêtre au premier plan pour que l'IA qui nettoie la dictée ait plus de contexte sur votre travail. Vous pouvez désactiver cette option dans Réglages."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -152,6 +188,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola usa Apple Speech para transcribir audio localmente cuando eliges el motor Apple Speech."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola utilise Apple Speech pour transcrire l'audio localement quand vous choisissez le moteur Apple Speech."
           }
         },
         "it" : {
