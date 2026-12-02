@@ -184,8 +184,10 @@ private struct Unchanged: TextPostProcessor {
 @MainActor
 @Suite("Dictation menus closed before text goes in", .serialized)
 struct DictationMenuCloseTests {
-    private func makeController(_ name: String, presenter: ClosingPresenter, log: OSAllocatedUnfairLock<[String]>) -> DictationController {
-        let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL(name))
+    // The controller holds its model weakly, as the app's does, so the test keeps it.
+    private let model = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("dictation-close"))
+
+    private func makeController(presenter: ClosingPresenter, log: OSAllocatedUnfairLock<[String]>) -> DictationController {
         model.dictationPerAppOverridesJSON = "{}"
         let controller = DictationController()
         controller.appModel = model
@@ -211,7 +213,7 @@ struct DictationMenuCloseTests {
         let log = OSAllocatedUnfairLock<[String]>(initialState: [])
         let presenter = ClosingPresenter(log: log)
         presenter.closing = .after(.milliseconds(100))
-        let controller = makeController("dictation-close-in-time", presenter: presenter, log: log)
+        let controller = makeController(presenter: presenter, log: log)
         start(controller)
         defer { controller.stop() }
 
@@ -229,7 +231,7 @@ struct DictationMenuCloseTests {
         let log = OSAllocatedUnfairLock<[String]>(initialState: [])
         let presenter = ClosingPresenter(log: log)
         presenter.closing = .never
-        let controller = makeController("dictation-close-never", presenter: presenter, log: log)
+        let controller = makeController(presenter: presenter, log: log)
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         controller.menuClipboard = pasteboard.name
@@ -254,7 +256,7 @@ struct DictationMenuCloseTests {
     func statusMenuCloses() async {
         let log = OSAllocatedUnfairLock<[String]>(initialState: [])
         let presenter = ClosingPresenter(log: log)
-        let controller = makeController("dictation-close-status", presenter: presenter, log: log)
+        let controller = makeController(presenter: presenter, log: log)
         let statusMenu = FakeStatusMenu(log: log)
         controller.otherMenus = statusMenu
         start(controller)
@@ -271,7 +273,7 @@ struct DictationMenuCloseTests {
     @Test("with no menu open the text goes straight in")
     func noMenuNoWait() async {
         let log = OSAllocatedUnfairLock<[String]>(initialState: [])
-        let controller = makeController("dictation-close-none", presenter: ClosingPresenter(log: log), log: log)
+        let controller = makeController(presenter: ClosingPresenter(log: log), log: log)
         let started = ContinuousClock.now
         let closed = await controller.closeMenu()
         #expect(closed)
