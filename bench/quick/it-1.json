@@ -1,0 +1,89 @@
+{
+ "language": "it",
+ "utterances": [
+  {
+   "start": 0.6,
+   "end": 16.32,
+   "text": "L'australiano Mitchell Gourley ha ottenuto l'undicesimo posto nel Super-G maschile, mentre l'avversario ceco Oldrich Jelinek ha ottenuto sedicesimo posto nella stessa specialità.",
+   "id": "fleurs:1996:12758785955469357417.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  },
+  {
+   "start": 18.171,
+   "end": 34.071,
+   "text": "Anche l'acquisto di una Wild Card potrebbe risultare utile, poiché consente l'accesso a una selezione di parchi in Sudafrica oppure a tutti i parchi nazionali sudafricani.",
+   "id": "fleurs:1668:7259671666891426057.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  },
+  {
+   "start": 36.031,
+   "end": 51.031,
+   "text": "Il 15 agosto 1940 gli Alleati invasero la Francia del sud: questa azione offensiva prese il nome di \"Operazione Dragoon\".",
+   "id": "fleurs:1705:1842037167873295152.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  },
+  {
+   "start": 61.031,
+   "end": 73.511,
+   "text": "Il parco nazionale dei Laghi di Plitvice è ricco di boschi, in prevalenza di faggi, pecci e abeti, ed è caratterizzato da un misto di vegetazione alpina e mediterranea.",
+   "id": "fleurs:1831:5830689108717682239.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  },
+  {
+   "start": 75.398,
+   "end": 88.538,
+   "text": "Ogni persona partecipa alla vita sociale e usa i sistemi di trasporto, di cui quasi tutti si lamentano.",
+   "id": "fleurs:1797:17997640579627203290.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  },
+  {
+   "start": 89.942,
+   "end": 101.402,
+   "text": "Danielle Lantagne, un'esperta delle Nazioni Unite sulla malattia, ha dichiarato che il focolaio potrebbe essere stato causato dalle forze di pace.",
+   "id": "fleurs:1858:6574151596858710683.wav",
+   "speaker": "fleurs-female",
+   "language": "it"
+  }
+ ],
+ "silences": [
+  {
+   "start": 16.32,
+   "end": 18.171
+  },
+  {
+   "start": 34.071,
+   "end": 36.031
+  },
+  {
+   "start": 51.031,
+   "end": 61.031
+  },
+  {
+   "start": 73.511,
+   "end": 75.398
+  },
+  {
+   "start": 88.538,
+   "end": 89.942
+  }
+ ],
+ "sources": [
+  "fleurs:1996:12758785955469357417.wav",
+  "fleurs:1668:7259671666891426057.wav",
+  "fleurs:1705:1842037167873295152.wav",
+  "fleurs:1831:5830689108717682239.wav",
+  "fleurs:1797:17997640579627203290.wav",
+  "fleurs:1858:6574151596858710683.wav"
+ ],
+ "corpus": "FLEURS, Italian (it_it), test split",
+ "licence": "CC BY 4.0",
+ "duration": 102.402,
+ "sample_rate": 16000,
+ "pcm_sha256": "76cf6b41b7568131fc3f57987559a706259f3fa18fabd5ed9c5447dd9acd03e9",
+ "audio": "it-1.flac"
+}

@@ -1,0 +1,76 @@
+{
+ "language": "en",
+ "utterances": [
+  {
+   "start": 0.6,
+   "end": 13.91,
+   "text": "here benson entered with the candles and there followed a brief interval of silence i sitting still in my chair and he standing with his back to the fire silently triumphing in my despair",
+   "id": "ls:533-131562-0014",
+   "speaker": "533",
+   "language": "en"
+  },
+  {
+   "start": 16.061,
+   "end": 28.831,
+   "text": "not to know when you would come home i can assure you nor for any other occasion of my own but with a cousin of mine that had long designed to make herself sport with him and did not miss of her aim",
+   "id": "ls:3080-5040-0031",
+   "speaker": "3080",
+   "language": "en"
+  },
+  {
+   "start": 38.831,
+   "end": 49.601,
+   "text": "mary jane's nineteen susan's fifteen and joanna's about fourteenthat's the one that gives herself to good works and has a hare lip poor things",
+   "id": "ls:3005-163391-0015",
+   "speaker": "3005",
+   "language": "en"
+  },
+  {
+   "start": 51.866,
+   "end": 68.886,
+   "text": "the new game of begging and inventing stories to interest the people from whom it was worth while to beg went on gaily day by day and week by week and dickie by constant practice grew so clever at taking his part in the acting that mister beale was quite dazed with admiration",
+   "id": "ls:1998-29455-0027",
+   "speaker": "1998",
+   "language": "en"
+  },
+  {
+   "start": 70.244,
+   "end": 85.234,
+   "text": "these things the eyes especially with their smouldering fire might have indicated that he was to be a great american statesman or on the other hand they might simply have proved that he came from carolina or alabama",
+   "id": "ls:6128-63240-0007",
+   "speaker": "6128",
+   "language": "en"
+  }
+ ],
+ "silences": [
+  {
+   "start": 13.91,
+   "end": 16.061
+  },
+  {
+   "start": 28.831,
+   "end": 38.831
+  },
+  {
+   "start": 49.601,
+   "end": 51.866
+  },
+  {
+   "start": 68.886,
+   "end": 70.244
+  }
+ ],
+ "sources": [
+  "ls:533-131562-0014",
+  "ls:3080-5040-0031",
+  "ls:3005-163391-0015",
+  "ls:1998-29455-0027",
+  "ls:6128-63240-0007"
+ ],
+ "corpus": "LibriSpeech ASR corpus, test-other",
+ "licence": "CC BY 4.0",
+ "duration": 86.234,
+ "sample_rate": 16000,
+ "pcm_sha256": "a909c1ed4c759bca3cbabf0bc15ae9975aacf8bd0744a67988a46f77af2dee49",
+ "audio": "en-1.flac"
+}

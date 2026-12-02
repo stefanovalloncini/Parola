@@ -1,0 +1,76 @@
+{
+ "language": "en",
+ "utterances": [
+  {
+   "start": 0.6,
+   "end": 12.74,
+   "text": "the physical part of your training and also the mental part are abundantly supplied in this great house of learning she continued but the spiritual part it seems to me ought now to be strengthened",
+   "id": "ls:8188-269290-0036",
+   "speaker": "8188",
+   "language": "en"
+  },
+  {
+   "start": 15.553,
+   "end": 25.823,
+   "text": "no warrant was issued for the youngers but subsequent historians have inferentially at least accused us of taking part but as i said before there is no truth in the accusation",
+   "id": "ls:7975-280076-0003",
+   "speaker": "7975",
+   "language": "en"
+  },
+  {
+   "start": 35.823,
+   "end": 50.798,
+   "text": "how he got there was never very clear to polly but there he was flushed and a little out of breath but looking so glad to see her that she had n't the heart to be stiff and cool as she had fully intended to be when they met",
+   "id": "ls:3331-159605-0020",
+   "speaker": "3331",
+   "language": "en"
+  },
+  {
+   "start": 53.602,
+   "end": 69.867,
+   "text": "to have himself nailed up in a case and carried off like a bale of goods to live for a long time in a box to find air where there is none to economize his breath for hours to know how to stifle without dying this was one of jean valjean's gloomy talents",
+   "id": "ls:3764-168670-0045",
+   "speaker": "3764",
+   "language": "en"
+  },
+  {
+   "start": 72.081,
+   "end": 85.106,
+   "text": "said zarathustra thou shouldst also see mine animals mine eagle and my serpent their like do not at present exist on earth",
+   "id": "ls:2414-128291-0021",
+   "speaker": "2414",
+   "language": "en"
+  }
+ ],
+ "silences": [
+  {
+   "start": 12.74,
+   "end": 15.553
+  },
+  {
+   "start": 25.823,
+   "end": 35.823
+  },
+  {
+   "start": 50.798,
+   "end": 53.602
+  },
+  {
+   "start": 69.867,
+   "end": 72.081
+  }
+ ],
+ "sources": [
+  "ls:8188-269290-0036",
+  "ls:7975-280076-0003",
+  "ls:3331-159605-0020",
+  "ls:3764-168670-0045",
+  "ls:2414-128291-0021"
+ ],
+ "corpus": "LibriSpeech ASR corpus, test-other",
+ "licence": "CC BY 4.0",
+ "duration": 86.106,
+ "sample_rate": 16000,
+ "pcm_sha256": "9811cd1be4bbed08cef9c35a6d57a8696935eab4e15cd641bfd574e60e3a54be",
+ "audio": "en-2.flac"
+}
