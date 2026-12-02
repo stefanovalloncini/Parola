@@ -15,13 +15,19 @@ struct TranslateMenu: View {
         }
         .disabled(!model.mainTranscriptCommandsEnabled || !model.canTranslateTranscript)
         .axLeaf("Menu.Transcript.TranslateTo")
-        Picker("Show Translation", selection: shownLanguage) {
-            ForEach(kept, id: \.code) { language in
-                Text(verbatim: language.name).tag(language.code)
+        // SwiftUI greys a disabled picker's choices but not its own item, so one that can't be used is a plain item.
+        if model.mainTranscriptCommandsEnabled && kept.count >= 2 {
+            Picker("Show Translation", selection: shownLanguage) {
+                ForEach(kept, id: \.code) { language in
+                    Text(verbatim: language.name).tag(language.code)
+                }
             }
+            .axLeaf("Menu.Transcript.ShowTranslation")
+        } else {
+            Button("Show Translation") {}
+                .disabled(true)
+                .axLeaf("Menu.Transcript.ShowTranslation")
         }
-        .disabled(!model.mainTranscriptCommandsEnabled || kept.count < 2)
-        .axLeaf("Menu.Transcript.ShowTranslation")
         Button("Remove Translation") { Task { await model.removeTranslation() } }
             .disabled(!model.mainTranscriptCommandsEnabled || model.transcript?.translation == nil)
             .axLeaf("Menu.Transcript.RemoveTranslation")
