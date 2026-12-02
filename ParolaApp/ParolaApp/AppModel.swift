@@ -817,6 +817,13 @@ final class AppModel {
         get { DuplicateImportPolicy(rawValue: duplicateImportPolicyRaw) ?? .alwaysAsk }
         set { duplicateImportPolicyRaw = newValue.rawValue }
     }
+    var severalFilesPolicyRaw: String = SettingKey.severalFilesPolicy.defaultString {
+        didSet { defaults.set(severalFilesPolicyRaw, for: .severalFilesPolicy) }
+    }
+    var severalFilesPolicy: SeveralFilesPolicy {
+        get { SeveralFilesPolicy(rawValue: severalFilesPolicyRaw) ?? .addToQueue }
+        set { severalFilesPolicyRaw = newValue.rawValue }
+    }
     /// What the finished sound actually is. Test mode clears it; a test stubs it to count the plays.
     @ObservationIgnored var completionSoundPlayer: (@MainActor () -> Void)? = {
         NSSound(named: NSSound.Name("Glass"))?.play()
@@ -1753,6 +1760,7 @@ final class AppModel {
         self.notifyWhenFinished = defaults.bool(.notifyWhenFinished)
         self.notifyWhenFinishedMinutes = defaults.int(.notifyWhenFinishedMinutes)
         self.duplicateImportPolicyRaw = defaults.string(.duplicateImportPolicy)
+        self.severalFilesPolicyRaw = defaults.string(.severalFilesPolicy)
         self.recordingCountInSeconds = defaults.int(.recordingCountInSeconds)
         self.recordingStopActionRaw = defaults.string(.recordingStopAction)
         self.autoMuteWhileRecording = defaults.bool(.autoMuteWhileRecording)
@@ -2612,6 +2620,7 @@ final class AppModel {
     }
     @ObservationIgnored var pendingOpenedFiles: [URL] = []
     var pendingLargeDrop: PendingLargeDrop?
+    var pendingSeveralFiles: PendingSeveralFiles?
     @ObservationIgnored var openedFilesFlushTask: Task<Void, Never>?
     @ObservationIgnored private(set) var streamingSession: (any StreamingTranscriber)? {
         didSet { if oldValue != nil, streamingSession == nil { foregroundLetGo() } }
@@ -3656,19 +3665,27 @@ final class AppModel {
             }
             return
         }
+        takeIncomingMedia(files.media, repeated: files.repeatedMedia, translateOverride: translateOverride)
+    }
+
+    /// `answer` is the user's reply to the several-files question; without one, Settings decides.
+    func takeIncomingMedia(_ media: [URL], repeated: Int, translateOverride: Bool?, answer: DropHalf? = nil) {
+        let several = media.count > 1 && features.isEnabled(.batch)
         if batchIsRunning {
-            importBatchFiles(files.media, repeated: files.repeatedMedia)
-            offerConversation(for: files.media)
-        } else if parkBehindRun(files.media) {
+            importBatchFiles(media, repeated: repeated)
+            offerConversation(for: media)
+        } else if parkBehindRun(media) {
             return
-        } else if files.media.count > 1, features.isEnabled(.batch) {
-            importBatchFiles(files.media, repeated: files.repeatedMedia)
-            offerConversation(for: files.media)
+        } else if several, let half = answer ?? severalFilesPolicy.half, half == .queue {
+            importBatchFiles(media, repeated: repeated)
+            offerConversation(for: media)
+        } else if several, answer == nil, severalFilesPolicy == .alwaysAsk {
+            askAboutSeveralFiles(media, repeated: repeated)
         } else {
             showRunPage()
-            transcribe(fileURL: files.media[0], translateOverride: translateOverride)
-            deferredArrivals.append(contentsOf: files.media.dropFirst())
-            noteRepeatedMedia(files.repeatedMedia)
+            transcribe(fileURL: media[0], translateOverride: translateOverride)
+            deferredArrivals.append(contentsOf: media.dropFirst())
+            noteRepeatedMedia(repeated)
         }
     }
 

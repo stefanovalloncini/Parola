@@ -27,7 +27,7 @@ struct SettingsTableTests {
     private static let tableKeys = [
         "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
-        "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy",
+        "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy",
         "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
         "videoCaptionSize", "videoCaptionSpeakerNames", "appAccentColor", "themeIsCustom", "themeCustomPaletteJSON",
         "watchedFolders",
@@ -86,7 +86,7 @@ struct SettingsTableTests {
         .general: [
             "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
             "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
-            "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy",
+            "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy", "severalFilesPolicy",
         ],
         .customization: [
             "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
@@ -183,7 +183,7 @@ struct SettingsTableTests {
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "introductionComplete", "autostartSummary",
         "translationSideBySide", "remoteAIAcknowledged", "showMostUsedPeople", "voiceRecognitionEnabled",
         "openEntriesInNewWindow", "playSoundWhenFinished", "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode",
-        "duplicateImportPolicy", "libraryGroupsByDate", "librarySortOrder", "recordingStopAction",
+        "duplicateImportPolicy", "severalFilesPolicy", "libraryGroupsByDate", "librarySortOrder", "recordingStopAction",
         "showRecordingStatusItem", "showRecordingPill", "meetingRecordsMicrophone", "meetingLiveTranscript", "liveTextModel",
         "liveTranscriptPanelClosed", "liveTranscriptKeepOnTop", "scratchpadKeepOnTop", "readAloudRate", "readAloudVoices",
         "autoExportRecording", "autoExportSummary", "liveCaptionsTranslateTarget",
@@ -213,8 +213,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 164)
-        #expect(expected.count == 153)
+        #expect(Self.tableKeys.count == 165)
+        #expect(expected.count == 154)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -242,6 +242,7 @@ struct SettingsTableTests {
             "notifyWhenFinishedMinutes": .int(5),
             "appVisibilityMode": .string("dockAndMenuBar"),
             "duplicateImportPolicy": .string("alwaysAsk"),
+            "severalFilesPolicy": .string("addToQueue"),
             "appTheme": .string("system"),
             "monospacedTimestamps": .bool(true),
             "serifTranscript": .bool(false),

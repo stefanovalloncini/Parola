@@ -19,6 +19,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case notifyWhenFinishedMinutes
     case appVisibilityMode
     case duplicateImportPolicy
+    case severalFilesPolicy
 
     // MARK: - Customization
     case appTheme
@@ -271,6 +272,8 @@ extension SettingKey {
             .string(AppVisibilityMode.dockAndMenuBar.rawValue, .pane(.general)) { $0.appVisibilityMode = try $1.settingChoice(AppVisibilityMode.self) }
         case .duplicateImportPolicy:
             .string(DuplicateImportPolicy.alwaysAsk.rawValue, .pane(.general)) { $0.duplicateImportPolicy = try $1.settingChoice(DuplicateImportPolicy.self) }
+        case .severalFilesPolicy:
+            .string(SeveralFilesPolicy.addToQueue.rawValue, .pane(.general)) { $0.severalFilesPolicy = try $1.settingChoice(SeveralFilesPolicy.self) }
 
         case .appTheme: .string("system", .pane(.customization)) { $0.appTheme = try $1.settingString(oneOf: ["system", "light", "dark"]) }
         case .monospacedTimestamps: .bool(true, .pane(.customization)) { $0.monospacedTimestamps = try $1.settingBool() }

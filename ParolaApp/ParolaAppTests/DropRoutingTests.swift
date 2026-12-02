@@ -603,6 +603,53 @@ struct DropRoutingTests {
         model.openedFilesFlushTask?.cancel()
     }
 
+    @Test("several files opened at once go to the queue by default; Ask me holds them for an answer, and Transcribe Now starts the first")
+    func severalFilesFollowTheSetting() async {
+        let first = Self.media("one.wav")
+        let second = Self.media("two.wav")
+
+        let queued = makeModel()
+        queued.pauseBatchQueue()
+        #expect(queued.severalFilesPolicy == .addToQueue)
+        queued.handleIncomingFiles([first, second])
+        await queued.awaitBatchImport()
+        #expect(queued.pendingSeveralFiles == nil)
+        #expect(queued.batchJobs.map(\.url) == [first, second])
+
+        let asked = makeModel()
+        asked.pauseBatchQueue()
+        asked.severalFilesPolicy = .alwaysAsk
+        asked.handleIncomingFiles([first, second])
+        #expect(asked.pendingSeveralFiles?.files == [first, second])
+        #expect(asked.batchJobs.isEmpty)
+        #expect(asked.phase == .idle)
+        asked.handleIncomingFiles([Self.media("three.wav"), Self.media("four.wav")])
+        #expect(asked.pendingSeveralFiles?.files.count == 4)
+        asked.answerSeveralFiles(.queue)
+        await asked.awaitBatchImport()
+        #expect(asked.pendingSeveralFiles == nil)
+        #expect(asked.batchJobs.map(\.url.lastPathComponent) == ["one.wav", "two.wav", "three.wav", "four.wav"])
+
+        let now = makeModel()
+        now.route = .statistics
+        now.severalFilesPolicy = .alwaysAsk
+        now.handleIncomingFiles([first, second])
+        now.answerSeveralFiles(.now)
+        #expect(now.route == .transcript)
+        #expect(now.transcribeTaskRunning)
+        #expect(now.deferredArrivals == [second])
+        #expect(now.batchJobs.isEmpty)
+        now.cancelCurrentWork()
+
+        let cancelled = makeModel()
+        cancelled.severalFilesPolicy = .alwaysAsk
+        cancelled.handleIncomingFiles([first, second])
+        cancelled.cancelSeveralFiles()
+        #expect(cancelled.pendingSeveralFiles == nil)
+        #expect(cancelled.batchJobs.isEmpty)
+        #expect(cancelled.deferredArrivals.isEmpty)
+    }
+
     @Test("the Services pasteboard yields every file, not just the first")
     func servicesReadsEveryFile() {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("DropRoutingTests-\(UUID().uuidString)"))

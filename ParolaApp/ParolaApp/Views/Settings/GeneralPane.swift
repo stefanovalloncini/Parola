@@ -63,6 +63,20 @@ struct GeneralPane: View {
                     .frame(width: 180, alignment: .trailing)
                     .axLeaf("General.Picker.DuplicateImportPolicy")
                 }
+                if model.features.isEnabled(.batch) {
+                    SettingRow("When you open several files",
+                               description: "For files opened from Finder, the Dock or File ▸ Open. On the window, the card you drop them on decides.") {
+                        Picker("", selection: $model.severalFilesPolicy) {
+                            ForEach(SeveralFilesPolicy.allCases) { policy in
+                                Text(policy.label).tag(policy)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 180, alignment: .trailing)
+                        .axLeaf("General.Picker.SeveralFilesPolicy")
+                    }
+                }
             }
 
             SettingsSection("Every transcript") {

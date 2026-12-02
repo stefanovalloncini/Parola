@@ -98,6 +98,46 @@ extension AppModel {
         keepCovered(covered, take: nil)
     }
 
+    /// Several files opened at once, waiting on the alert that asks whether to queue them or start the first.
+    struct PendingSeveralFiles: Equatable {
+        var files: [URL]
+        var repeated: Int
+    }
+
+    /// Files opened while the question is up join it, so one answer covers them all.
+    func askAboutSeveralFiles(_ files: [URL], repeated: Int) {
+        guard var pending = pendingSeveralFiles else {
+            pendingSeveralFiles = PendingSeveralFiles(files: files, repeated: repeated)
+            return
+        }
+        pending.files += files.filter { !pending.files.contains($0) }
+        pending.repeated += repeated
+        pendingSeveralFiles = pending
+    }
+
+    func answerSeveralFiles(_ half: DropHalf) {
+        guard let pending = pendingSeveralFiles else { return }
+        pendingSeveralFiles = nil
+        takeIncomingMedia(pending.files, repeated: pending.repeated, translateOverride: nil, answer: half)
+    }
+
+    func cancelSeveralFiles() {
+        guard let pending = pendingSeveralFiles else { return }
+        pendingSeveralFiles = nil
+        for url in pending.files { _ = takeIntakeFolder(for: url) }
+        foregroundLetGo()
+    }
+
+    /// The question's second line: what each answer does, and what the queue writes beside each file.
+    var severalFilesMessage: String {
+        let formats = batchExportPresets.map { $0.spec.format.fileExtension.uppercased() }
+        var seen = Set<String>()
+        let list = formats.filter { seen.insert($0).inserted }.joined(separator: ", ")
+        let base = String(localized: "Transcribe Now opens the first one; the others wait their turn in the queue.")
+        guard !list.isEmpty else { return base }
+        return base + " " + String(localized: "The queue writes \(list) next to each file.")
+    }
+
     func confirmLargeDrop() {
         let pending = pendingLargeDrop
         pendingLargeDrop = nil

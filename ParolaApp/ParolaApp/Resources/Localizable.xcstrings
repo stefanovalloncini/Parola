@@ -34843,6 +34843,83 @@
           }
         }
       }
+    },
+    "When you open several files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando apri più file"
+          }
+        }
+      }
+    },
+    "For files opened from Finder, the Dock or File ▸ Open. On the window, the card you drop them on decides." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per i file aperti dal Finder, dal Dock o da File ▸ Apri. Sulla finestra decide il riquadro su cui li rilasci."
+          }
+        }
+      }
+    },
+    "Add them to the queue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungili alla coda"
+          }
+        }
+      }
+    },
+    "Transcribe the first now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascrivi subito il primo"
+          }
+        }
+      }
+    },
+    "Transcribe %lld files?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascrivere %lld file?"
+          }
+        }
+      }
+    },
+    "Transcribe Now opens the first one; the others wait their turn in the queue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascrivi ora apre il primo; gli altri aspettano il loro turno in coda."
+          }
+        }
+      }
+    },
+    "The queue writes %@ next to each file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La coda scrive %@ accanto a ogni file."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

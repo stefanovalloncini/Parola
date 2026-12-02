@@ -90,6 +90,23 @@ struct ContentView: View {
             Text("They go into the queue and are transcribed one at a time.")
         }
         .alert(
+            "Transcribe \(model.pendingSeveralFiles?.files.count ?? 0) files?",
+            isPresented: Binding(
+                get: { model.pendingSeveralFiles != nil },
+                set: { if !$0 { model.cancelSeveralFiles() } }
+            )
+        ) {
+            Button("Add to Queue") { model.answerSeveralFiles(.queue) }
+                .keyboardShortcut(.defaultAction)
+                .axLeaf("Alert.Button.AddSeveralToQueue")
+            Button("Transcribe Now") { model.answerSeveralFiles(.now) }
+                .axLeaf("Alert.Button.TranscribeSeveralNow")
+            Button("Cancel", role: .cancel) { model.cancelSeveralFiles() }
+                .axLeaf("Alert.Button.CancelSeveralFiles")
+        } message: {
+            Text(verbatim: model.severalFilesMessage)
+        }
+        .alert(
             model.pendingFolderDelete?.title ?? "",
             isPresented: Binding(
                 get: { model.pendingFolderDelete != nil },
