@@ -28,6 +28,12 @@ struct SegmentSelection: Equatable {
         if let anchor, !valid.contains(anchor) { self.anchor = nil }
     }
 
+    /// Picks exactly `ids`, the first as the row a ⇧-click extends from.
+    mutating func select(_ ids: [Int]) {
+        self.ids = Set(ids)
+        anchor = ids.first
+    }
+
     mutating func clear() {
         ids = []
         anchor = nil

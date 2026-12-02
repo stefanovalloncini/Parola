@@ -1,4 +1,5 @@
 import AppKit
+import ParolaCore
 import SwiftUI
 
 /// What a right-click on transcript text knows when its menu is built.
@@ -31,6 +32,23 @@ struct TranscriptKaraoke {
     let marked: @MainActor (TranscriptPlayback) -> NSRange?
 }
 
+/// A selection the text takes once, when it is next drawn, with the keys so Copy reaches it.
+@MainActor
+final class TranscriptTextSelection {
+    let range: NSRange
+    private var isTaken = false
+
+    init(range: NSRange) {
+        self.range = range
+    }
+
+    func take() -> NSRange? {
+        guard !isTaken else { return nil }
+        isTaken = true
+        return range
+    }
+}
+
 /// Read-only selectable transcript text whose right-click menu is ours, not the system's text menu.
 struct TranscriptTextView: NSViewRepresentable {
     let text: AttributedString
@@ -38,6 +56,7 @@ struct TranscriptTextView: NSViewRepresentable {
     var leaf: String?
     var handlers = TranscriptTextHandlers()
     var karaoke: TranscriptKaraoke?
+    var selection: TranscriptTextSelection?
 
     func makeNSView(context: Context) -> TranscriptNSTextView {
         TranscriptTextViewPool.take()
@@ -52,6 +71,7 @@ struct TranscriptTextView: NSViewRepresentable {
         let environment = context.environment
         view.handlers = handlers
         view.show(text, style: TranscriptTextStyle(environment: environment, color: color))
+        if let range = selection?.take() { view.select(range) }
         view.follow(karaoke)
         let identifier = leaf.map { (environment.accessibilityIdentifierPath + [$0]).joined(separator: ".") }
         if view.accessibilityIdentifier() != identifier ?? "" { view.setAccessibilityIdentifier(identifier) }
@@ -206,6 +226,7 @@ final class TranscriptNSTextView: NSTextView {
     private var measuring: (layout: NSLayoutManager, container: NSTextContainer)?
     private var karaoke: TranscriptKaraoke?
     private var marked: (range: NSRange, wash: NSColor)?
+    private var takesKeysInWindow = false
 
     static func make() -> TranscriptNSTextView {
         let storage = NSTextStorage()
@@ -350,6 +371,7 @@ final class TranscriptNSTextView: NSTextView {
     func clear() {
         follow(nil)
         handlers = TranscriptTextHandlers()
+        takesKeysInWindow = false
         shownText = nil
         shownStyle = nil
         heights.removeAll()
@@ -362,6 +384,40 @@ final class TranscriptNSTextView: NSTextView {
         let selection = selectedRange()
         guard selection.length > 0, let storage = textStorage, NSMaxRange(selection) <= storage.length else { return nil }
         return (storage.string as NSString).substring(with: selection)
+    }
+
+    /// The segments the selection holds a letter of, in the order the text shows them.
+    var selectedSegmentIDs: [TranscriptSegment.ID] {
+        let selection = selectedRange()
+        guard selection.length > 0, let storage = textStorage, NSMaxRange(selection) <= storage.length else { return [] }
+        let string = storage.string as NSString
+        var ids: [TranscriptSegment.ID] = []
+        storage.enumerateAttribute(.transcriptSeek, in: selection) { value, range, _ in
+            guard let id = ContinuousChunks.seekSegmentID(value as? URL), !ids.contains(id),
+                  string.substring(with: range).contains(where: { !$0.isWhitespace }) else { return }
+            ids.append(id)
+        }
+        return ids
+    }
+
+    /// Selects `range` and takes the keys, now or once the view is in a window.
+    func select(_ range: NSRange) {
+        guard let storage = textStorage, NSMaxRange(range) <= storage.length else { return }
+        if let window {
+            window.makeFirstResponder(self)
+        } else {
+            takesKeysInWindow = true
+        }
+        setSelectedRange(range)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard takesKeysInWindow, let window else { return }
+        takesKeysInWindow = false
+        let selection = selectedRange()
+        window.makeFirstResponder(self)
+        setSelectedRange(selection)
     }
 
     override func resignFirstResponder() -> Bool {

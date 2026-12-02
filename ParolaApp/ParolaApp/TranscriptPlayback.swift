@@ -64,6 +64,7 @@ final class TranscriptPlayback {
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var clickedSegmentID: TranscriptSegment.ID?
     @ObservationIgnored private var layoutAnchor: (entryID: LibraryEntry.ID?, segmentID: TranscriptSegment.ID)?
+    @ObservationIgnored private var layoutSelection: (entryID: LibraryEntry.ID?, segmentIDs: [TranscriptSegment.ID])?
     @ObservationIgnored private var scrubState: Scrub?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var lineEnd: Double?
@@ -336,6 +337,17 @@ final class TranscriptPlayback {
         defer { layoutAnchor = nil }
         guard let layoutAnchor, layoutAnchor.entryID == entryID else { return nil }
         return layoutAnchor.segmentID
+    }
+
+    func noteLayoutSelection(_ segmentIDs: [TranscriptSegment.ID], in entryID: LibraryEntry.ID?) {
+        layoutSelection = segmentIDs.isEmpty ? nil : (entryID, segmentIDs)
+    }
+
+    /// The segments picked or selected when the other layout went away, once, for the same entry.
+    func takeLayoutSelection(in entryID: LibraryEntry.ID?) -> [TranscriptSegment.ID] {
+        defer { layoutSelection = nil }
+        guard let layoutSelection, layoutSelection.entryID == entryID else { return [] }
+        return layoutSelection.segmentIDs
     }
 
     func chooseSegment(id: TranscriptSegment.ID) {

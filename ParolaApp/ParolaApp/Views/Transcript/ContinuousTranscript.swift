@@ -146,6 +146,8 @@ struct ContinuousChunks: View {
     @State private var builtFrom: ChunksSource?
     @State private var buildTask: Task<Void, Never>?
     @State private var assigningChunkID: Chunk.ID?
+    @State private var handedSelection: (chunkID: Chunk.ID, selection: TranscriptTextSelection)?
+    @State private var landing: Task<Void, Never>?
     @State private var renamingSpeaker: String?
     @State private var draftSpeakerName: String = ""
 
@@ -165,6 +167,7 @@ struct ContinuousChunks: View {
         }
         .onAppear { rebuildChunks() }
         .onDisappear {
+            landing?.cancel()
             if let builtFrom {
                 host.rowsKeptForPaneSwitch?.keep(
                     KeptChunks(
@@ -311,7 +314,8 @@ struct ContinuousChunks: View {
                 },
                 onDoubleClick: { host.requestEditHint() },
                 seeksOnDoubleClick: model.seeksOnDoubleClick
-            )
+            ),
+            selection: !translated && handedSelection?.chunkID == chunk.id ? handedSelection?.selection : nil
         )
         // Definite height; without it the inspector's constraint pass re-measures the chunk text in a loop (main-thread freeze on long audio).
         .fixedSize(horizontal: false, vertical: true)
@@ -496,21 +500,43 @@ struct ContinuousChunks: View {
         landOnCurrentSegment()
     }
 
-    /// A layout switch brings you to the segment under the playhead, or with nothing playing to the one at the top, as the other layout had it.
+    /// A layout switch selects the text of the rows the other layout had picked, else brings you to its playing or its top segment.
     private func landOnCurrentSegment() {
         guard !hasLanded else { return }
         hasLanded = true
         guard host.playback.pendingRevealSegmentID == nil else { return }
-        guard let id = host.playback.currentSegmentID else {
-            Task { @MainActor in
-                guard let top = host.playback.takeLayoutAnchor(in: host.entryID),
-                      let chunk = chunkIndexBySegment[top] else { return }
+        landing = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            let picked = host.playback.takeLayoutSelection(in: host.entryID)
+            let top = host.playback.takeLayoutAnchor(in: host.entryID)
+            if let handed = Self.textSelection(of: picked, in: chunks, chunkIndexBySegment: chunkIndexBySegment) {
+                handedSelection = (chunks[handed.chunk].id, TranscriptTextSelection(range: handed.range))
+                scrollProxy.scrollTo(handed.chunk, anchor: .center)
+            } else if let id = host.playback.currentSegmentID {
+                guard let chunk = chunkIndexBySegment[id] else { return }
+                scrollProxy.scrollTo(chunk, anchor: .center)
+            } else if let top, let chunk = chunkIndexBySegment[top] {
                 scrollProxy.scrollTo(chunk, anchor: .top)
             }
-            return
         }
-        guard let chunk = chunkIndexBySegment[id] else { return }
-        Task { @MainActor in scrollProxy.scrollTo(chunk, anchor: .center) }
+    }
+
+    /// The text of the picked segments in the paragraph holding the first one, from the first to the last of them there.
+    static func textSelection(
+        of segmentIDs: [TranscriptSegment.ID], in chunks: [Chunk], chunkIndexBySegment: [TranscriptSegment.ID: Int]
+    ) -> (chunk: Int, range: NSRange)? {
+        guard let first = segmentIDs.first, let index = chunkIndexBySegment[first], chunks.indices.contains(index) else { return nil }
+        let runs = segmentIDs.compactMap { chunks[index].runs[$0]?.offsets }
+        guard var lower = runs.map(\.lowerBound).min(), var upper = runs.map(\.upperBound).max() else { return nil }
+        let text = String(chunks[index].text.characters)
+        let characters = Array(text)
+        guard upper <= characters.count else { return nil }
+        while lower < upper, characters[lower].isWhitespace { lower += 1 }
+        while upper > lower, characters[upper - 1].isWhitespace { upper -= 1 }
+        guard lower < upper else { return nil }
+        let start = text.index(text.startIndex, offsetBy: lower)
+        let end = text.index(text.startIndex, offsetBy: upper)
+        return (index, NSRange(start..<end, in: text))
     }
 
     /// A new text size re-lays the text out under the reader; the turn under the playhead, or the first one in view, stays at the top.

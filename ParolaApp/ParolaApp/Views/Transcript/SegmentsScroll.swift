@@ -150,7 +150,10 @@ struct SegmentsScroll: View {
             .scrollPosition($scrollPosition)
             .background {
                 WindowAnchorView(anchor: rowsWindow).frame(width: 0, height: 0)
-                PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding) { id in
+                PlaybackFollower(host: host, proxy: proxy, playhead: playhead, speakerFilter: speakerFilterBinding, pick: { ids in
+                    selection.select(ids)
+                    focusedRow = ids.first
+                }) { id in
                     derived.visible.contains { $0.id == id }
                 }
                 if host.readingKey != nil {
@@ -193,6 +196,7 @@ struct SegmentsScroll: View {
                 host.playback.noteLayoutAnchor(
                     top.flatMap { $0 > 0 ? derived.visible[$0].id : nil }, in: host.entryID
                 )
+                host.playback.noteLayoutSelection(handedOverRows, in: host.entryID)
             }
         }
     }
@@ -202,6 +206,12 @@ struct SegmentsScroll: View {
         let current = host.playback.currentSegmentID.flatMap { visible.ids.contains($0) ? $0 : nil }
         guard let place = current ?? derived.visible.first(where: { visible.ids.contains($0.id) })?.id else { return }
         Task { @MainActor in proxy.scrollTo(place, anchor: .top) }
+    }
+
+    /// What the other layout selects: the picked rows in list order, or the row the keys are on.
+    private var handedOverRows: [TranscriptSegment.ID] {
+        guard selection.isEmpty else { return derived.visible.map(\.id).filter(selection.ids.contains) }
+        return showsFocusRing ? focusedRow.map { [$0] } ?? [] : []
     }
 
     private func pick(_ segment: TranscriptSegment, _ pick: SegmentPick) {
@@ -528,6 +538,7 @@ private struct PlaybackFollower: View {
     let proxy: ScrollViewProxy
     let playhead: ReadingFollowMetrics
     let speakerFilter: Binding<SpeakerFilter?>
+    let pick: ([TranscriptSegment.ID]) -> Void
     let isShown: (TranscriptSegment.ID) -> Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -562,12 +573,19 @@ private struct PlaybackFollower: View {
         }
     }
 
-    /// A layout switch brings you to the segment under the playhead, or with nothing playing to the one at the top, as the other layout had it.
+    /// A layout switch picks the rows whose text the other layout had selected, else brings you to its playing or its top segment.
     private func landOnCurrentSegment() async {
         let playback = host.playback
         guard playback.pendingRevealSegmentID == nil else { return }
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        let picked = playback.takeLayoutSelection(in: host.entryID)
+        if let first = picked.first, await PendingReveal.waitUntil({ isShown(first) }) {
+            pick(picked.filter(isShown))
+            proxy.scrollTo(first, anchor: .center)
+            return
+        }
         guard let id = playback.currentSegmentID else {
-            await Task.yield()
             guard let top = playback.takeLayoutAnchor(in: host.entryID),
                   await PendingReveal.waitUntil({ isShown(top) }) else { return }
             proxy.scrollTo(top, anchor: .top)

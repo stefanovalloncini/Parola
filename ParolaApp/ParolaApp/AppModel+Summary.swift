@@ -167,8 +167,11 @@ extension AppModel {
         transcriptPaneMode = mode
     }
 
-    /// A layout only shows on the Transcript pane, so picking one from Summary or Chat goes there too.
+    /// A layout only shows on the Transcript pane, so picking one from Summary or Chat goes there too; Paragraphs hands Segments its selection.
     func showTranscriptLayout(_ layout: TranscriptDisplayMode) {
+        if transcriptDisplayMode == .transcript, layout == .segments {
+            playback.noteLayoutSelection(selectedParagraphSegmentIDs, in: selectedEntryID)
+        }
         transcriptDisplayMode = layout
         setTranscriptPaneMode(.transcript)
     }

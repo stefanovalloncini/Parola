@@ -115,6 +115,11 @@ extension AppModel {
 
     var openEntryWindowIDs: [LibraryEntry.ID] { entryWindows.openIDs }
 
+    /// The segments whose text is selected in the main window's Paragraphs.
+    var selectedParagraphSegmentIDs: [TranscriptSegment.ID] {
+        (mainWindow?.firstResponder as? TranscriptNSTextView)?.selectedSegmentIDs ?? []
+    }
+
     // MARK: - Which window the commands act on
 
     /// Keyed by entry, so two windows trading focus can't leave the flag stuck on.
