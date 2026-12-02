@@ -121,6 +121,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case joinSentences
     case removeRepeatedLines
     case removeLeadingDashes
+    case maximumSegmentLength
     case diarize
     case diarizeFiles
     case diarizeMicrophone
@@ -405,6 +406,9 @@ extension SettingKey {
         case .joinSentences: .bool(true, .pane(.transcriptionDefaults)) { $0.joinsSentences = try $1.settingBool() }
         case .removeRepeatedLines: .bool(true, .pane(.transcriptionDefaults)) { $0.removesRepeatedLines = try $1.settingBool() }
         case .removeLeadingDashes: .bool(false, .pane(.transcriptionDefaults)) { $0.removesLeadingDashes = try $1.settingBool() }
+        case .maximumSegmentLength: .int(0, .pane(.transcriptionDefaults)) {
+            $0.maximumSegmentLength = try $1.settingInt(oneOf: AppModel.segmentLengthChoices)
+        }
         case .diarize: .bool(false, .pane(.transcriptionDefaults)) { $0.diarize = try $1.settingBool() }
         case .diarizeFiles:
             .string("", .pane(.transcriptionDefaults)) { $0.diarizeFilesRaw = try $1.settingString(oneOf: ["", "on", "off"]) }

@@ -62,4 +62,48 @@ struct SegmentShapingTests {
         let input = lines.enumerated().map { TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: $1) }
         #expect(LeadingDashes.removed(from: input).map(\.text) == lines)
     }
+
+    private func plain(_ text: String, start: Double = 0, end: Double = 10) -> TranscriptSegment {
+        TranscriptSegment(id: 0, start: start, end: end, text: text, speaker: "Speaker 1")
+    }
+
+    @Test("a segment over the limit breaks at the sentence end nearest its middle, then again until each piece fits")
+    func splitsAtSentenceEnds() async {
+        let input = transcript([plain("First sentence here. Second sentence is right here. Third one.")])
+        let kept = await TranscriptFinisher.finish(input, engine: .parakeet, options: TranscriptionOptions(), audioURL: nil)
+        let split = await TranscriptFinisher.finish(
+            input, engine: .parakeet, options: TranscriptionOptions(maximumSegmentLength: 40), audioURL: nil
+        )
+        #expect(kept.segments.count == 1)
+        #expect(split.segments.map(\.text) == ["First sentence here.", "Second sentence is right here.", "Third one."])
+        #expect(split.segments.map(\.id) == [0, 1, 2])
+        #expect(split.segments.allSatisfy { $0.speaker == "Speaker 1" })
+        #expect(split.segments.first?.start == 0)
+        #expect(split.segments.last?.end == 10)
+        #expect(zip(split.segments, split.segments.dropFirst()).allSatisfy { $0.end == $1.start && $0.start < $1.start })
+    }
+
+    @Test("with no sentence end, timed words break at the longest pause and keep their timings")
+    func splitsAtPauses() throws {
+        let words: [(String, Double, Double)] = [
+            ("so", 0, 0.2), ("we", 0.2, 0.4), ("went", 0.4, 0.7), ("to", 0.7, 0.8), ("the", 0.8, 0.9), ("market", 0.9, 1.4),
+            ("and", 2.4, 2.6), ("then", 2.6, 2.8), ("we", 2.8, 3), ("came", 3, 3.3), ("back", 3.3, 3.6), ("home", 3.6, 4),
+        ]
+        let out = SegmentLengthLimit.split([timed(0, 0, words)], maximum: 30)
+        #expect(out.map(\.text) == ["so we went to the market", "and then we came back home"])
+        #expect(out.map(\.start) == [0, 2.4])
+        #expect(out.map(\.end) == [2.4, 4])
+        #expect(try #require(out.last?.words).map(\.word) == ["and", "then", "we", "came", "back", "home"])
+    }
+
+    @Test("with neither, a comma breaks a long line, and nothing short or without spaces moves")
+    func splitsAtCommasAndLeavesTheRest() {
+        let comma = SegmentLengthLimit.split([plain("When we got there, the doors were already closed")], maximum: 30)
+        #expect(comma.map(\.text) == ["When we got there,", "the doors were already closed"])
+        #expect(comma.first.map { $0.end > 0 && $0.end < 10 } == true)
+
+        let short = [plain("Short."), plain("これは句読点のない長い一文です")]
+        #expect(SegmentLengthLimit.split(short, maximum: 10) == short)
+        #expect(SegmentLengthLimit.split([plain("A b c d e f g h i j k l m n o p.")], maximum: 0).count == 1)
+    }
 }

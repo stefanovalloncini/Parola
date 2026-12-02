@@ -584,6 +584,9 @@ final class AppModel {
     var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
     var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
     var removesLeadingDashes: Bool = SettingKey.removeLeadingDashes.defaultBool { didSet { defaults.set(removesLeadingDashes, for: .removeLeadingDashes) } }
+    /// In characters; 0 leaves segments as long as the model made them.
+    var maximumSegmentLength: Int = SettingKey.maximumSegmentLength.defaultInt { didSet { defaults.set(maximumSegmentLength, for: .maximumSegmentLength) } }
+    nonisolated static let segmentLengthChoices = [0, 40, 80, 120, 200]
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1663,6 +1666,7 @@ final class AppModel {
         self.joinsSentences = defaults.bool(.joinSentences)
         self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
         self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
+        self.maximumSegmentLength = defaults.int(.maximumSegmentLength)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -4115,7 +4119,8 @@ final class AppModel {
             filtersHallucinations: removesRepeatedLines,
             whisperDecoding: whisperDecoding,
             mergesSentences: joinsSentences,
-            removesLeadingDashes: removesLeadingDashes
+            removesLeadingDashes: removesLeadingDashes,
+            maximumSegmentLength: maximumSegmentLength > 0 ? maximumSegmentLength : nil
         )
     }
 

@@ -9,10 +9,18 @@ public struct TranscriptCleanupOptions: Sendable {
 
     public var removesLeadingDashes: Bool
 
-    public init(filtersHallucinations: Bool = true, mergesSentences: Bool = false, removesLeadingDashes: Bool = false) {
+    public var maximumSegmentLength: Int?
+
+    public init(
+        filtersHallucinations: Bool = true,
+        mergesSentences: Bool = false,
+        removesLeadingDashes: Bool = false,
+        maximumSegmentLength: Int? = nil
+    ) {
         self.filtersHallucinations = filtersHallucinations
         self.mergesSentences = mergesSentences
         self.removesLeadingDashes = removesLeadingDashes
+        self.maximumSegmentLength = maximumSegmentLength
     }
 }
 
@@ -50,6 +58,9 @@ public enum TranscriptCleanup {
         }
         if options.removesLeadingDashes {
             segments = LeadingDashes.removed(from: segments)
+        }
+        if let maximum = options.maximumSegmentLength {
+            segments = SegmentLengthLimit.split(segments, maximum: maximum)
         }
         var out = transcript
         out.segments = segments.chronologicallyOrdered()

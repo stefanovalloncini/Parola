@@ -49,6 +49,24 @@ struct TranscriptCleanupSwitchesTests {
         #expect(model.currentOptions.removesLeadingDashes)
     }
 
+    @Test("segments keep their length until a maximum is picked, and the pick reaches the run's options")
+    func maximumLengthReachesTheOptions() throws {
+        let model = makeModel("cleanup-length")
+        #expect(model.currentOptions.maximumSegmentLength == nil)
+        model.maximumSegmentLength = 80
+        #expect(model.currentOptions.maximumSegmentLength == 80)
+
+        let hosted = HostedWindow(TranscriptionDefaultsPane().environment(model), width: 760, height: 2000)
+        defer { hosted.close() }
+        let found = HostedAccessibility.elements(in: hosted.host).first {
+            $0.identifier?.hasSuffix("TranscriptionDefaults.Picker.MaximumSegmentLength") == true
+        }
+        let picker = try #require(found)
+        #expect(picker.role == NSAccessibility.Role.popUpButton.rawValue)
+        #expect(picker.name == "Maximum segment length")
+        #expect(picker.value == "80 characters")
+    }
+
     @Test("Transcription Defaults lists the clean-up switches together, hesitations first")
     func paneListsTheSwitches() {
         let model = makeModel("cleanup-switches-pane")

@@ -28492,6 +28492,50 @@
         }
       }
     },
+    "Maximum segment length": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lunghezza massima dei segmenti"
+          }
+        }
+      }
+    },
+    "Splits a longer segment at a sentence end or a pause, so the transcript and its subtitles get shorter lines.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Divide un segmento più lungo alla fine di una frase o a una pausa, così la trascrizione e i suoi sottotitoli hanno righe più corte."
+          }
+        }
+      }
+    },
+    "No limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun limite"
+          }
+        }
+      }
+    },
+    "%lld characters": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld caratteri"
+          }
+        }
+      }
+    },
     "These apply to new transcripts. Transcribe Again applies them to one you already have.": {
       "extractionState": "manual",
       "localizations": {

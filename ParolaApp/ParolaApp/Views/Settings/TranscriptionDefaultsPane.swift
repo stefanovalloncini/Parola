@@ -74,6 +74,22 @@ struct TranscriptionDefaultsPane: View {
                     Toggle("", isOn: $model.removesLeadingDashes).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
                 }
+                SettingRow("Maximum segment length",
+                           description: "Splits a longer segment at a sentence end or a pause, so the transcript and its subtitles get shorter lines.") {
+                    Picker("", selection: $model.maximumSegmentLength) {
+                        ForEach(AppModel.segmentLengthChoices, id: \.self) { length in
+                            if length == 0 {
+                                Text("No limit").tag(length)
+                            } else {
+                                Text("\(length) characters").tag(length)
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 160, alignment: .trailing)
+                    .axLeaf("TranscriptionDefaults.Picker.MaximumSegmentLength")
+                }
             }
 
             SettingHelper(text: "These apply to new transcripts. Transcribe Again applies them to one you already have.")
