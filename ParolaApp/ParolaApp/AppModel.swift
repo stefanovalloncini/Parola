@@ -566,6 +566,9 @@ final class AppModel {
         didSet { defaults.set(diarizeSystemAudioRaw, for: .diarizeSystemAudio) }
     }
     var removeHesitations: Bool = SettingKey.removeHesitations.defaultBool { didSet { defaults.set(removeHesitations, for: .removeHesitations) } }
+    var whisperChunksAtPauses: Bool = SettingKey.whisperChunksAtPauses.defaultBool {
+        didSet { defaults.set(whisperChunksAtPauses, for: .whisperChunksAtPauses) }
+    }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1639,6 +1642,7 @@ final class AppModel {
         self.diarizeMicrophoneRaw = defaults.string(.diarizeMicrophone)
         self.diarizeSystemAudioRaw = defaults.string(.diarizeSystemAudio)
         self.removeHesitations = defaults.bool(.removeHesitations)
+        self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -4070,8 +4074,13 @@ final class AppModel {
             wordTimestamps: wordTimestamps,
             initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
             diarize: (detectsSpeakers ?? self.detectsSpeakers(for: source)) && caps.supportsDiarization,
-            expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil
+            expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil,
+            whisperDecoding: whisperDecoding
         )
+    }
+
+    var whisperDecoding: WhisperDecoding {
+        WhisperDecoding(chunksAtPauses: whisperChunksAtPauses)
     }
 
     /// `ModelStore.download` calls this once per whole percent, never going backwards.

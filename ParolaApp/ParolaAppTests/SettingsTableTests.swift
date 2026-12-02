@@ -49,7 +49,7 @@ struct SettingsTableTests {
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio", "whisperChunksAtPauses",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
@@ -121,7 +121,7 @@ struct SettingsTableTests {
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio", "whisperChunksAtPauses",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
         .findReplace: ["findReplaceRules"],
@@ -210,8 +210,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 154)
-        #expect(expected.count == 144)
+        #expect(Self.tableKeys.count == 155)
+        #expect(expected.count == 145)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -312,6 +312,7 @@ struct SettingsTableTests {
             "diarizeMicrophone": .string(""),
             "diarizeSystemAudio": .string(""),
             "removeHesitations": .bool(false),
+            "whisperChunksAtPauses": .bool(true),
             "subtitleCaptionLength": .string("none"),
             "markdownTimestamps": .bool(false),
             "txtExportTimestamps": .bool(false),

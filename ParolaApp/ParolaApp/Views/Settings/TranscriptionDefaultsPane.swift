@@ -80,6 +80,14 @@ struct TranscriptionDefaultsPane: View {
                 }
             }
 
+            SettingsSection("Advanced") {
+                SettingRow("Cut long recordings at pauses",
+                           description: "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text and other engines ignore it.") {
+                    Toggle("", isOn: $model.whisperChunksAtPauses).labelsHidden()
+                        .axLeaf("TranscriptionDefaults.Toggle.ChunksAtPauses")
+                }
+            }
+
             ResetPaneButton(scope: .transcriptionDefaults)
         }
     }

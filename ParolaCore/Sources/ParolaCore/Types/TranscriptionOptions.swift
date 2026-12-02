@@ -33,6 +33,9 @@ public struct TranscriptionOptions: Sendable {
     /// so a join never crosses from one side to the other. The engine still reads the file it is given.
     public var speakerSides: SpeakerSides?
 
+    /// Whisper's own decode choices; other engines ignore them.
+    public var whisperDecoding: WhisperDecoding
+
     public init(
         model: String? = nil,
         language: String? = nil,
@@ -43,7 +46,8 @@ public struct TranscriptionOptions: Sendable {
         diarize: Bool = false,
         expectedSpeakers: Int? = nil,
         filtersHallucinations: Bool = true,
-        speakerSides: SpeakerSides? = nil
+        speakerSides: SpeakerSides? = nil,
+        whisperDecoding: WhisperDecoding = .standard
     ) {
         self.model = model
         self.language = language
@@ -55,6 +59,7 @@ public struct TranscriptionOptions: Sendable {
         self.expectedSpeakers = expectedSpeakers
         self.filtersHallucinations = filtersHallucinations
         self.speakerSides = speakerSides
+        self.whisperDecoding = whisperDecoding
     }
 
     public static let `default` = TranscriptionOptions()

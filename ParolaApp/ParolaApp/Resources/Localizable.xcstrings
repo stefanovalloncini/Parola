@@ -34413,6 +34413,28 @@
           }
         }
       }
+    },
+    "Cut long recordings at pauses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividi le registrazioni lunghe nelle pause"
+          }
+        }
+      }
+    },
+    "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text and other engines ignore it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper trascrive in parallelo i tratti tra una pausa e l'altra, ed è più veloce. Se è disattivata, legge la registrazione a finestre di 30 secondi, una dopo l'altra. Il testo in tempo reale e gli altri motori la ignorano."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

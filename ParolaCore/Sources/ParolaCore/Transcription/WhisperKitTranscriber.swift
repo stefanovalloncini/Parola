@@ -330,7 +330,7 @@ actor WhisperKitTranscriber: Transcriber {
             skipSpecialTokens: true,
             wordTimestamps: options.wordTimestamps,
             chunkingStrategy: .vad
-        )
+        ).applying(options.whisperDecoding)
     }
 
     /// `transcribe(audioPaths:)` is this load followed by `transcribe(audioArrays:)`, and its own

@@ -122,6 +122,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case diarizeFiles
     case diarizeMicrophone
     case diarizeSystemAudio
+    case whisperChunksAtPauses
 
     // MARK: - Ignored Segments and Find & Replace
     case ignoredSegmentRules
@@ -402,6 +403,7 @@ extension SettingKey {
             .string("", .pane(.transcriptionDefaults)) { $0.diarizeMicrophoneRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
         case .diarizeSystemAudio:
             .string("", .pane(.transcriptionDefaults)) { $0.diarizeSystemAudioRaw = try $1.settingString(oneOf: ["", "on", "off"]) }
+        case .whisperChunksAtPauses: .bool(true, .pane(.transcriptionDefaults))
 
         case .ignoredSegmentRules: .owner(.pane(.ignoredSegments))
         case .findReplaceRules: .owner(.pane(.findReplace), survives: true)
