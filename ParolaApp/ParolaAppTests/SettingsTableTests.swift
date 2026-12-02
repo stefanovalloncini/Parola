@@ -25,7 +25,7 @@ struct SettingsTableTests {
     }
 
     private static let tableKeys = [
-        "useStreaming", "karaokeHighlight", "generateCardMetadata", "showAITitles", "showAISummaries",
+        "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
         "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
         "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy",
         "appTheme", "monospacedTimestamps", "serifTranscript", "showTranscriptTimestamps", "showTimestampMilliseconds",
@@ -84,7 +84,7 @@ struct SettingsTableTests {
 
     private static let defaultsKeys: [SettingsPaneScope: [String]] = [
         .general: [
-            "useStreaming", "karaokeHighlight", "generateCardMetadata", "showAITitles", "showAISummaries",
+            "useStreaming", "karaokeHighlight", "seekOnDoubleClick", "generateCardMetadata", "showAITitles", "showAISummaries",
             "customTitlePrompt", "customSummaryPrompt", "openEntriesInNewWindow", "playSoundWhenFinished",
             "notifyWhenFinished", "notifyWhenFinishedMinutes", "appVisibilityMode", "duplicateImportPolicy",
         ],
@@ -170,7 +170,7 @@ struct SettingsTableTests {
     private static let dragSpotKeys = ["recordingPillOrigin", "dictationHUDSpots"]
 
     private static let writableKeys: Set<String> = [
-        "useStreaming", "wordTimestamps", "karaokeHighlight", "initialPrompt",
+        "useStreaming", "wordTimestamps", "karaokeHighlight", "seekOnDoubleClick", "initialPrompt",
         "diarize", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "showTranscriptTimestamps", "showTimestampMilliseconds", "videoCaptionSize", "videoCaptionSpeakerNames",
@@ -212,8 +212,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 162)
-        #expect(expected.count == 151)
+        #expect(Self.tableKeys.count == 163)
+        #expect(expected.count == 152)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -229,6 +229,7 @@ struct SettingsTableTests {
         var stored: [String: Scalar] = [
             "useStreaming": .bool(true),
             "karaokeHighlight": .bool(true),
+            "seekOnDoubleClick": .bool(false),
             "generateCardMetadata": .bool(true),
             "showAITitles": .bool(true),
             "showAISummaries": .bool(true),

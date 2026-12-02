@@ -464,7 +464,8 @@ struct SegmentCardSlot: View {
             isKeyFocused: isKeyFocused,
             playback: playback,
             onEditAttempt: host.isEditable ? nil : { host.requestEditHint() },
-            onPick: onPick
+            onPick: onPick,
+            seeksOnDoubleClick: model.seeksOnDoubleClick
         )
         .equatable()
         .background {

@@ -11257,6 +11257,28 @@
         }
       }
     },
+    "Double-click a word to play from it": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai doppio clic su una parola per riprodurre da lì"
+          }
+        }
+      }
+    },
+    "A single click then selects text without moving the playhead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Così un clic singolo seleziona il testo senza spostare la riproduzione."
+          }
+        }
+      }
+    },
     "Hold a key and speak. The words land where you type.": {
       "extractionState": "manual",
       "localizations": {

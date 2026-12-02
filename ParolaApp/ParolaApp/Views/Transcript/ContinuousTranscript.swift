@@ -309,7 +309,8 @@ struct ContinuousChunks: View {
                     guard let id = Self.seekSegmentID(url) else { return }
                     host.playback.chooseSegment(id: id)
                 },
-                onDoubleClick: { host.requestEditHint() }
+                onDoubleClick: { host.requestEditHint() },
+                seeksOnDoubleClick: model.seeksOnDoubleClick
             )
         )
         // Definite height; without it the inspector's constraint pass re-measures the chunk text in a loop (main-thread freeze on long audio).

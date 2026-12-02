@@ -72,6 +72,12 @@ struct GeneralPane: View {
                         .labelsHidden()
                         .axLeaf("General.Toggle.KaraokeHighlight")
                 }
+                SettingRow("Double-click a word to play from it",
+                           description: "A single click then selects text without moving the playhead.") {
+                    Toggle("", isOn: $model.seeksOnDoubleClick)
+                        .labelsHidden()
+                        .axLeaf("General.Toggle.SeekOnDoubleClick")
+                }
                 if Self.showsStreamMicrophoneRow(features: model.features) {
                     SettingRow("Stream microphone in real time",
                                descriptionVerbatim: Self.streamDescription(recordingStopAction: model.recordingStopAction)) {

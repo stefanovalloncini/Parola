@@ -15,6 +15,8 @@ struct TranscriptTextHandlers {
     /// A click that selected nothing, with the seek link under it.
     var onClick: ((URL?, NSEvent.ModifierFlags) -> Void)?
     var onDoubleClick: (() -> Void)?
+    /// A double click goes to `onClick` in place of `onDoubleClick`, and a single click leaves the text to select.
+    var seeksOnDoubleClick = false
     /// ⌘- and ⇧-clicks go to `onClick` instead of extending the text selection.
     var takesModifiedClicks = false
     /// Off where a container around the text already lists the same menu to VoiceOver, as a segment card does.
@@ -377,9 +379,9 @@ final class TranscriptNSTextView: NSTextView {
         }
         super.mouseDown(with: event)
         guard selectedRange().length == 0 || event.clickCount > 1 else { return }
-        switch event.clickCount {
-        case 1: handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
-        case 2: handlers.onDoubleClick?()
+        switch (event.clickCount, handlers.seeksOnDoubleClick) {
+        case (1, false), (2, true): handlers.onClick?(seekLink(at: characterIndex(for: event)), event.modifierFlags)
+        case (2, false): handlers.onDoubleClick?()
         default: break
         }
     }

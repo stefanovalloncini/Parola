@@ -42,6 +42,7 @@ struct SegmentCard: View {
     let playback: TranscriptPlayback
     let onEditAttempt: (() -> Void)?
     var onPick: ((SegmentPick) -> Void)? = nil
+    var seeksOnDoubleClick = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
@@ -106,7 +107,10 @@ struct SegmentCard: View {
         .overlay { rim }
         .overlay(alignment: .bottom) { hairline }
         .simultaneousGesture(TapGesture().onEnded { seekFromCard() })
-        .simultaneousGesture(TapGesture(count: 2).onEnded { onEditAttempt?() }, including: onEditAttempt == nil ? .subviews : .all)
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded { seeksOnDoubleClick ? seekFromCard(clicks: 2) : onEditAttempt?() },
+            including: onEditAttempt == nil && !seeksOnDoubleClick ? .subviews : .all
+        )
         .accessibilityElement(children: .contain)
         .menuAccessibility(menuGroups)
         .contextMenu { MenuActionGroups(groups: menuGroups).menuIcons() }
@@ -206,10 +210,11 @@ struct SegmentCard: View {
                    let seconds = url.host(percentEncoded: false).flatMap(Double.init) {
                     playback.seekAndPlay(seconds: seconds)
                 } else {
-                    seekFromCard(modifiers)
+                    seekFromCard(modifiers, clicks: seeksOnDoubleClick && !picks ? 2 : 1)
                 }
             },
             onDoubleClick: onEditAttempt,
+            seeksOnDoubleClick: seeksOnDoubleClick,
             takesModifiedClicks: isEditable,
             listsMenuAsActions: false
         )
@@ -494,16 +499,17 @@ struct SegmentCard: View {
         })
     }
 
-    private func seekFromCard(_ modifiers: NSEvent.ModifierFlags = NSEvent.modifierFlags) {
+    /// A plain click picks the row; it plays on the click count the setting names.
+    private func seekFromCard(_ modifiers: NSEvent.ModifierFlags = NSEvent.modifierFlags, clicks: Int = 1) {
         // hoveredSpeaker is set only while the pointer sits on the chip, which opens its popover instead.
         guard !isEditing, !(isEditable && hoveredSpeaker.wrappedValue != nil) else { return }
         if isEditable, modifiers.contains(.command) {
-            onPick?(.toggle)
+            if clicks == 1 { onPick?(.toggle) }
         } else if isEditable, modifiers.contains(.shift) {
-            onPick?(.extend)
+            if clicks == 1 { onPick?(.extend) }
         } else {
-            onPick?(.plain)
-            playback.choose(segment)
+            if clicks == 1 { onPick?(.plain) }
+            if clicks == (seeksOnDoubleClick ? 2 : 1) { playback.choose(segment) }
         }
     }
 

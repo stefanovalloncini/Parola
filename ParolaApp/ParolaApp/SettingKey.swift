@@ -7,6 +7,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     // MARK: - General
     case useStreaming
     case karaokeHighlight
+    case seekOnDoubleClick
     case generateCardMetadata
     case showAITitles
     case showAISummaries
@@ -253,6 +254,7 @@ extension SettingKey {
     var descriptor: SettingDescriptor {
         switch self {
         case .useStreaming: .bool(true, .pane(.general)) { $0.useStreaming = try $1.settingBool() }
+        case .seekOnDoubleClick: .bool(false, .pane(.general)) { $0.seeksOnDoubleClick = try $1.settingBool() }
         case .karaokeHighlight: .bool(true, .pane(.general)) { $0.karaokeHighlight = try $1.settingBool() }
         case .generateCardMetadata: .bool(true, .pane(.general)) { $0.generatesCardMetadata = try $1.settingBool() }
         case .showAITitles: .bool(true, .pane(.general)) { $0.showAITitles = try $1.settingBool() }

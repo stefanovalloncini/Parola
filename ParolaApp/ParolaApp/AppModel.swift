@@ -561,6 +561,7 @@ final class AppModel {
         }
     }
     var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
+    var seeksOnDoubleClick: Bool = SettingKey.seekOnDoubleClick.defaultBool { didSet { defaults.set(seeksOnDoubleClick, for: .seekOnDoubleClick) } }
     var initialPrompt: String = SettingKey.initialPrompt.defaultString { didSet { defaults.set(initialPrompt, for: .initialPrompt) } }
     var diarize: Bool = SettingKey.diarize.defaultBool { didSet { defaults.set(diarize, for: .diarize) } }
     /// "on", "off", or empty to follow `diarize`: one per kind of recording.
@@ -1650,6 +1651,7 @@ final class AppModel {
         self.useStreaming = defaults.bool(.useStreaming)
         self.wordTimestamps = defaults.bool(.wordTimestamps)
         self.karaokeHighlight = defaults.bool(.karaokeHighlight)
+        self.seeksOnDoubleClick = defaults.bool(.seekOnDoubleClick)
         let storedRate = defaults.double(.readAloudRate)
         self.readAloudRate = ReadAloudController.speeds.contains(storedRate) ? storedRate : SettingKey.readAloudRate.defaultDouble
         self.readAloudVoices = ReadAloudVoices.decodeSaved(defaults.string(forKey: SettingKey.readAloudVoices.rawValue))
