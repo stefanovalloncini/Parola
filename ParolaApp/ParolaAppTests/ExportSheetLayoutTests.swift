@@ -54,7 +54,7 @@ struct ExportSheetLayoutTests {
             let toggle = try #require(found, "no \(leaf)")
             #expect(toggle.frame.minX - heading.frame.minX < 40, "\(leaf) sits \(toggle.frame.minX - heading.frame.minX) pt in")
         }
-        let groupingDetail = elements.first { $0.words.contains("Merge a speaker's consecutive segments into one.") }
+        let groupingDetail = elements.first { $0.words.contains("Regroup segments by speaker, sentence or word.") }
         let detail = try #require(groupingDetail)
         #expect(detail.frame.height < 20, "the picker's detail wraps to \(detail.frame.height) pt")
         let sheet = try source()

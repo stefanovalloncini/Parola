@@ -61,7 +61,7 @@ enum CaptionCues {
     /// The sources a transcript's captions are cut from: segments grouped as the spec asks, or one source per segment.
     static func sources(from transcript: Transcript, spec: ExportSpec, grouped: Bool = true) -> [CaptionCueSource] {
         var ungrouped = spec
-        ungrouped.options.grouping = .none
+        if !spec.options.grouping.splits { ungrouped.options.grouping = .none }
         return sources(prepared: ungrouped.prepared(transcript), spec: spec, grouped: grouped)
     }
 

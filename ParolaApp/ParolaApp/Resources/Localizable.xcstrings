@@ -13657,13 +13657,13 @@
         }
       }
     },
-    "Merge a speaker's consecutive segments into one.": {
+    "Regroup segments by speaker, sentence or word.": {
       "extractionState": "manual",
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unisci in uno i segmenti consecutivi di chi parla."
+            "value": "Raggruppa per interlocutore, frase o parola."
           }
         }
       }
@@ -15981,6 +15981,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un paragrafo per interlocutore"
+          }
+        }
+      }
+    },
+    "Word per line": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parola per riga"
+          }
+        }
+      }
+    },
+    "Sentence per line": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una frase per riga"
           }
         }
       }

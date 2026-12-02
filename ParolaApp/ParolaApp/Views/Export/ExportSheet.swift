@@ -184,7 +184,7 @@ struct ExportSheet: View {
                 }
             }
         case .grouping:
-            pickerRow("Grouping", detail: "Merge a speaker's consecutive segments into one.", leaf: "Grouping") {
+            pickerRow("Grouping", detail: "Regroup segments by speaker, sentence or word.", leaf: "Grouping") {
                 Picker("", selection: groupingBinding) {
                     ForEach(ExportGrouping.allCases) { grouping in
                         Text(LocalizedStringKey(grouping.displayName)).tag(grouping)

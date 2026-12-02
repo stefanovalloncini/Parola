@@ -33,6 +33,8 @@ public enum ExportStyle: String, Sendable, Codable, Hashable, CaseIterable, Iden
 public enum ExportGrouping: String, Sendable, Codable, Hashable, CaseIterable, Identifiable {
     case none
     case speakerParagraphs
+    case sentences
+    case words
 
     public var id: String { rawValue }
 
@@ -40,8 +42,13 @@ public enum ExportGrouping: String, Sendable, Codable, Hashable, CaseIterable, I
         switch self {
         case .none: return "Segment per line"
         case .speakerParagraphs: return "Paragraph per speaker"
+        case .sentences: return "Sentence per line"
+        case .words: return "Word per line"
         }
     }
+
+    /// Cuts segments apart rather than joining them.
+    var splits: Bool { self == .sentences || self == .words }
 
     /// The segments in the order they would merge, one array per resulting segment.
     func runs(of segments: [TranscriptSegment]) -> [[TranscriptSegment]] {
@@ -68,6 +75,7 @@ public enum ExportGrouping: String, Sendable, Codable, Hashable, CaseIterable, I
     public func apply(
         to segments: [TranscriptSegment], translation: [Int: String]
     ) -> (segments: [TranscriptSegment], translation: [Int: String]) {
+        if splits { return ExportPieces.split(segments, translation: translation, byWord: self == .words) }
         guard self == .speakerParagraphs, let first = segments.first else { return (segments, translation) }
         var merged: [TranscriptSegment] = []
         var mergedTranslation = translation
@@ -359,23 +367,20 @@ public struct ExportSpec: Sendable, Codable, Hashable {
     func prepared(_ transcript: Transcript) -> Transcript {
         var out = transcript
         let content = resolvedContent
-        let grouped = options.grouping.apply(
-            to: transcript.segments,
-            translation: content == .original ? [:] : (transcript.translation?.segments ?? [:])
-        )
+        var segments = transcript.segments
+        var translation = content == .original ? [:] : (transcript.translation?.segments ?? [:])
+        // A translation alone is cut into its own sentences and words, so it takes the place of the text first.
+        if content == .translation, options.grouping.splits {
+            segments = segments.map { Self.translated($0, translation) }
+            translation = [:]
+        }
+        let grouped = options.grouping.apply(to: segments, translation: translation)
         out.segments = grouped.segments
         switch content {
         case .original:
             out.translation = nil
         case .translation:
-            out.segments = out.segments.map { segment in
-                guard let translated = grouped.translation[segment.id] else { return segment }
-                var segment = segment
-                segment.text = translated
-                // The word timings belong to the original wording; they would mislabel the translation.
-                segment.words = nil
-                return segment
-            }
+            out.segments = out.segments.map { Self.translated($0, grouped.translation) }
             out.translation = nil
         case .both:
             out.translation = transcript.translation.map {
@@ -385,6 +390,15 @@ public struct ExportSpec: Sendable, Codable, Hashable {
             }
         }
         return shifted(out)
+    }
+
+    private static func translated(_ segment: TranscriptSegment, _ translation: [Int: String]) -> TranscriptSegment {
+        guard let translated = translation[segment.id] else { return segment }
+        var segment = segment
+        segment.text = translated
+        // The word timings belong to the original wording; they would mislabel the translation.
+        segment.words = nil
+        return segment
     }
 
     /// The transcript with every time moved to where this export starts its clock; the media's length stays as it is.
