@@ -1,0 +1,53 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Parola
+import ParolaCore
+import ParolaTestSupport
+
+@MainActor
+@Suite("Transcript clean-up switches", .serialized)
+struct TranscriptCleanupSwitchesTests {
+    private func makeModel(_ label: String, defaults: UserDefaults = temporaryDefaults()) -> AppModel {
+        AppModel(bootstrap: AppBootstrap(
+            mode: .test, library: makeTempLibraryURL(label), defaultsOverride: defaults,
+            sideEffects: [], filePicker: TestFilePicker(), clock: ContinuousClock()
+        ))
+    }
+
+    private func switchNames(in pane: some View, model: AppModel) -> [String] {
+        let hosted = HostedWindow(pane.environment(model), width: 760, height: 2000)
+        defer { hosted.close() }
+        return HostedAccessibility.elements(in: hosted.host)
+            .filter { $0.role == NSAccessibility.Role.checkBox.rawValue }
+            .compactMap(\.name)
+    }
+
+    @Test("sentence joining and the repeat filter start on, as runs had them, and each switch reaches the run's options")
+    func joiningAndRepeatFilterReachTheOptions() {
+        let defaults = temporaryDefaults()
+        let model = makeModel("cleanup-switches", defaults: defaults)
+        #expect(model.currentOptions.mergesSentences)
+        #expect(model.currentOptions.filtersHallucinations)
+
+        model.joinsSentences = false
+        model.removesRepeatedLines = false
+        let options = model.currentOptions
+        #expect(!options.mergesSentences)
+        #expect(!options.filtersHallucinations)
+
+        let reopened = makeModel("cleanup-switches-reopened", defaults: defaults)
+        #expect(!reopened.joinsSentences)
+        #expect(!reopened.removesRepeatedLines)
+    }
+
+    @Test("Transcription Defaults lists the clean-up switches together, hesitations first")
+    func paneListsTheSwitches() {
+        let model = makeModel("cleanup-switches-pane")
+        let names = switchNames(in: TranscriptionDefaultsPane(), model: model)
+        let start = names.firstIndex(of: "Remove hesitations")
+        #expect(start != nil, "\(names)")
+        guard let start else { return }
+        #expect(Array(names[start...].prefix(3)) == ["Remove hesitations", "Join sentences", "Remove repeated lines"], "\(names)")
+    }
+}

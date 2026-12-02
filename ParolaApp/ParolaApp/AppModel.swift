@@ -581,6 +581,8 @@ final class AppModel {
     var whisperSamplingCandidates: Int = SettingKey.whisperSamplingCandidates.defaultInt {
         didSet { defaults.set(whisperSamplingCandidates, for: .whisperSamplingCandidates) }
     }
+    var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
+    var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1657,6 +1659,8 @@ final class AppModel {
         self.whisperChunksAtPauses = defaults.bool(.whisperChunksAtPauses)
         self.whisperTemperature = defaults.double(.whisperTemperature)
         self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
+        self.joinsSentences = defaults.bool(.joinSentences)
+        self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -4106,7 +4110,9 @@ final class AppModel {
             initialPrompt: initialPrompt.isEmpty ? nil : initialPrompt,
             diarize: (detectsSpeakers ?? self.detectsSpeakers(for: source)) && caps.supportsDiarization,
             expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil,
-            whisperDecoding: whisperDecoding
+            filtersHallucinations: removesRepeatedLines,
+            whisperDecoding: whisperDecoding,
+            mergesSentences: joinsSentences
         )
     }
 

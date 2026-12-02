@@ -13,7 +13,7 @@ enum TranscriptFinisher {
             transcript, engine: engine, options: options, audioURL: audioURL,
             windowEnergies: nil, readDeadline: readDeadline, readClock: ContinuousClock()
         )
-        return merged(tidied, engine: engine)
+        return merged(tidied, engine: engine, options: options)
     }
 
     /// `labelSpeakers` runs before the merge so the merger's speaker guard sees the labels.
@@ -31,7 +31,7 @@ enum TranscriptFinisher {
             transcript, engine: engine, options: options, audioURL: audioURL,
             windowEnergies: windowEnergies, readDeadline: readDeadline, readClock: readClock
         )
-        return merged(try await labelSpeakers(tidied), engine: engine)
+        return merged(try await labelSpeakers(tidied), engine: engine, options: options)
     }
 
     /// A prompted run over silence comes back with the prompt itself as its only segment, and
@@ -101,12 +101,12 @@ enum TranscriptFinisher {
         return cleaned
     }
 
-    private static func merged(_ transcript: Transcript, engine: EngineID) -> Transcript {
+    private static func merged(_ transcript: Transcript, engine: EngineID, options: TranscriptionOptions) -> Transcript {
         TranscriptCleanup.apply(
             to: transcript,
             options: TranscriptCleanupOptions(
                 filtersHallucinations: false,
-                mergesSentences: engine == .whisperKit
+                mergesSentences: engine == .whisperKit && options.mergesSentences
             )
         )
     }

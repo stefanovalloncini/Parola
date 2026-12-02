@@ -28426,6 +28426,61 @@
         }
       }
     },
+    "Join sentences": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unisci le frasi"
+          }
+        }
+      }
+    },
+    "Joins the pieces a Whisper model cuts mid-sentence back into whole sentences. Other engines write whole sentences already.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riunisce in frasi intere i pezzi che un modello Whisper taglia a metà frase. Gli altri motori scrivono già frasi intere."
+          }
+        }
+      }
+    },
+    "Remove repeated lines": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi le righe ripetute"
+          }
+        }
+      }
+    },
+    "Drops lines the model repeats in a loop or makes up over silence, such as a subtitle credit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie le righe che il modello ripete di continuo o inventa sul silenzio, come i crediti dei sottotitoli."
+          }
+        }
+      }
+    },
+    "These apply to new transcripts. Transcribe Again applies them to one you already have.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valgono per le nuove trascrizioni. Trascrivi di nuovo le applica a una che hai già."
+          }
+        }
+      }
+    },
     "There is already a folder named “%@” at the top level.": {
       "extractionState": "manual",
       "localizations": {

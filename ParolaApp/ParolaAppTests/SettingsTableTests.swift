@@ -49,7 +49,7 @@ struct SettingsTableTests {
         "readAloudVoices", "readAloudRate",
         "showMostUsedPeople", "voiceRecognitionEnabled",
         "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-        "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+        "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
         "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
@@ -122,7 +122,7 @@ struct SettingsTableTests {
         .people: ["showMostUsedPeople", "voiceRecognitionEnabled"],
         .transcriptionDefaults: [
             "selectedModel", "selectedLanguageRaw", "expectedSpeakersRaw", "pausePlayerOnAppHidden", "initialPrompt",
-            "wordTimestamps", "removeHesitations", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
+            "wordTimestamps", "removeHesitations", "joinSentences", "removeRepeatedLines", "diarize", "diarizeFiles", "diarizeMicrophone", "diarizeSystemAudio",
             "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
@@ -171,7 +171,7 @@ struct SettingsTableTests {
 
     private static let writableKeys: Set<String> = [
         "useStreaming", "wordTimestamps", "karaokeHighlight", "initialPrompt",
-        "diarize", "removeHesitations", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
+        "diarize", "removeHesitations", "joinSentences", "removeRepeatedLines", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "showTranscriptTimestamps", "showTimestampMilliseconds", "videoCaptionSize", "videoCaptionSpeakerNames",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
@@ -212,8 +212,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 158)
-        #expect(expected.count == 147)
+        #expect(Self.tableKeys.count == 160)
+        #expect(expected.count == 149)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -318,6 +318,8 @@ struct SettingsTableTests {
             "whisperChunksAtPauses": .bool(true),
             "whisperTemperature": .double(0),
             "whisperSamplingCandidates": .int(5),
+            "joinSentences": .bool(true),
+            "removeRepeatedLines": .bool(true),
             "subtitleCaptionLength": .string("none"),
             "markdownTimestamps": .bool(false),
             "txtExportTimestamps": .bool(false),

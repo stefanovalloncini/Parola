@@ -36,6 +36,10 @@ public struct TranscriptionOptions: Sendable {
     /// Whisper's own decode choices; other engines ignore them.
     public var whisperDecoding: WhisperDecoding
 
+    /// Joins the pieces Whisper cuts mid-sentence back into sentences. False keeps the engine's own segments;
+    /// other engines are never joined.
+    public var mergesSentences: Bool
+
     public init(
         model: String? = nil,
         language: String? = nil,
@@ -47,7 +51,8 @@ public struct TranscriptionOptions: Sendable {
         expectedSpeakers: Int? = nil,
         filtersHallucinations: Bool = true,
         speakerSides: SpeakerSides? = nil,
-        whisperDecoding: WhisperDecoding = .standard
+        whisperDecoding: WhisperDecoding = .standard,
+        mergesSentences: Bool = true
     ) {
         self.model = model
         self.language = language
@@ -60,6 +65,7 @@ public struct TranscriptionOptions: Sendable {
         self.filtersHallucinations = filtersHallucinations
         self.speakerSides = speakerSides
         self.whisperDecoding = whisperDecoding
+        self.mergesSentences = mergesSentences
     }
 
     public static let `default` = TranscriptionOptions()
