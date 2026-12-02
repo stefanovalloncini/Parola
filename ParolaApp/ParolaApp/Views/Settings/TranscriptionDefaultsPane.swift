@@ -69,6 +69,11 @@ struct TranscriptionDefaultsPane: View {
                     Toggle("", isOn: $model.removesRepeatedLines).labelsHidden()
                         .axLeaf("TranscriptionDefaults.Toggle.RemoveRepeatedLines")
                 }
+                SettingRow("Remove leading dashes",
+                           description: "Takes the dash off lines that start with “- ”, which a model writes where the speaker changes. A dash you type in a segment stays.") {
+                    Toggle("", isOn: $model.removesLeadingDashes).labelsHidden()
+                        .axLeaf("TranscriptionDefaults.Toggle.RemoveLeadingDashes")
+                }
             }
 
             SettingHelper(text: "These apply to new transcripts. Transcribe Again applies them to one you already have.")

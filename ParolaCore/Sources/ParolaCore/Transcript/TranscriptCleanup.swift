@@ -7,9 +7,12 @@ public struct TranscriptCleanupOptions: Sendable {
     /// this off so their own segmentation survives.
     public var mergesSentences: Bool
 
-    public init(filtersHallucinations: Bool = true, mergesSentences: Bool = false) {
+    public var removesLeadingDashes: Bool
+
+    public init(filtersHallucinations: Bool = true, mergesSentences: Bool = false, removesLeadingDashes: Bool = false) {
         self.filtersHallucinations = filtersHallucinations
         self.mergesSentences = mergesSentences
+        self.removesLeadingDashes = removesLeadingDashes
     }
 }
 
@@ -44,6 +47,9 @@ public enum TranscriptCleanup {
         }
         if options.mergesSentences {
             segments = SentenceMerger.merged(segments.chronologicallyOrdered())
+        }
+        if options.removesLeadingDashes {
+            segments = LeadingDashes.removed(from: segments)
         }
         var out = transcript
         out.segments = segments.chronologicallyOrdered()

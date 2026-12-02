@@ -41,6 +41,14 @@ struct TranscriptCleanupSwitchesTests {
         #expect(!reopened.removesRepeatedLines)
     }
 
+    @Test("leading dashes stay unless the switch is on, and the switch reaches the run's options")
+    func leadingDashesReachTheOptions() {
+        let model = makeModel("cleanup-dashes")
+        #expect(!model.currentOptions.removesLeadingDashes)
+        model.removesLeadingDashes = true
+        #expect(model.currentOptions.removesLeadingDashes)
+    }
+
     @Test("Transcription Defaults lists the clean-up switches together, hesitations first")
     func paneListsTheSwitches() {
         let model = makeModel("cleanup-switches-pane")
@@ -48,6 +56,9 @@ struct TranscriptCleanupSwitchesTests {
         let start = names.firstIndex(of: "Remove hesitations")
         #expect(start != nil, "\(names)")
         guard let start else { return }
-        #expect(Array(names[start...].prefix(3)) == ["Remove hesitations", "Join sentences", "Remove repeated lines"], "\(names)")
+        #expect(
+            Array(names[start...].prefix(4)) == ["Remove hesitations", "Join sentences", "Remove repeated lines", "Remove leading dashes"],
+            "\(names)"
+        )
     }
 }

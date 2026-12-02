@@ -106,7 +106,8 @@ enum TranscriptFinisher {
             to: transcript,
             options: TranscriptCleanupOptions(
                 filtersHallucinations: false,
-                mergesSentences: engine == .whisperKit && options.mergesSentences
+                mergesSentences: engine == .whisperKit && options.mergesSentences,
+                removesLeadingDashes: options.removesLeadingDashes
             )
         )
     }

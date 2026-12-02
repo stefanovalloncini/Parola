@@ -40,6 +40,9 @@ public struct TranscriptionOptions: Sendable {
     /// other engines are never joined.
     public var mergesSentences: Bool
 
+    /// Takes the dash off segments that start with "- ", see ``LeadingDashes``.
+    public var removesLeadingDashes: Bool
+
     public init(
         model: String? = nil,
         language: String? = nil,
@@ -52,7 +55,8 @@ public struct TranscriptionOptions: Sendable {
         filtersHallucinations: Bool = true,
         speakerSides: SpeakerSides? = nil,
         whisperDecoding: WhisperDecoding = .standard,
-        mergesSentences: Bool = true
+        mergesSentences: Bool = true,
+        removesLeadingDashes: Bool = false
     ) {
         self.model = model
         self.language = language
@@ -66,6 +70,7 @@ public struct TranscriptionOptions: Sendable {
         self.speakerSides = speakerSides
         self.whisperDecoding = whisperDecoding
         self.mergesSentences = mergesSentences
+        self.removesLeadingDashes = removesLeadingDashes
     }
 
     public static let `default` = TranscriptionOptions()

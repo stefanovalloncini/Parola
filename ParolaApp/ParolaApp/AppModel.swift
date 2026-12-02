@@ -583,6 +583,7 @@ final class AppModel {
     }
     var joinsSentences: Bool = SettingKey.joinSentences.defaultBool { didSet { defaults.set(joinsSentences, for: .joinSentences) } }
     var removesRepeatedLines: Bool = SettingKey.removeRepeatedLines.defaultBool { didSet { defaults.set(removesRepeatedLines, for: .removeRepeatedLines) } }
+    var removesLeadingDashes: Bool = SettingKey.removeLeadingDashes.defaultBool { didSet { defaults.set(removesLeadingDashes, for: .removeLeadingDashes) } }
     /// Diarizer speaker-count hint; 0 means auto-detect and threads nil into the options.
     var expectedSpeakersRaw: Int = SettingKey.expectedSpeakersRaw.defaultInt { didSet { defaults.set(expectedSpeakersRaw, for: .expectedSpeakersRaw) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
@@ -1661,6 +1662,7 @@ final class AppModel {
         self.whisperSamplingCandidates = defaults.int(.whisperSamplingCandidates)
         self.joinsSentences = defaults.bool(.joinSentences)
         self.removesRepeatedLines = defaults.bool(.removeRepeatedLines)
+        self.removesLeadingDashes = defaults.bool(.removeLeadingDashes)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
         self.showAITitles = defaults.bool(.showAITitles)
@@ -4112,7 +4114,8 @@ final class AppModel {
             expectedSpeakers: expectedSpeakersRaw > 0 ? expectedSpeakersRaw : nil,
             filtersHallucinations: removesRepeatedLines,
             whisperDecoding: whisperDecoding,
-            mergesSentences: joinsSentences
+            mergesSentences: joinsSentences,
+            removesLeadingDashes: removesLeadingDashes
         )
     }
 

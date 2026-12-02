@@ -28470,6 +28470,28 @@
         }
       }
     },
+    "Remove leading dashes": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi i trattini iniziali"
+          }
+        }
+      }
+    },
+    "Takes the dash off lines that start with “- ”, which a model writes where the speaker changes. A dash you type in a segment stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie il trattino dalle righe che iniziano con “- ”, che un modello scrive dove cambia chi parla. Un trattino che scrivi tu in un segmento resta."
+          }
+        }
+      }
+    },
     "These apply to new transcripts. Transcribe Again applies them to one you already have.": {
       "extractionState": "manual",
       "localizations": {
