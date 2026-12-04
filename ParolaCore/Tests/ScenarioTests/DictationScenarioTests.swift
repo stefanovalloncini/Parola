@@ -132,12 +132,8 @@ extension ScenarioSuite {
                 "message": "canned failure",
             ]])
 
+            // The mock fails the stream as soon as it starts, and a failed stream ends the take without a stop.
             _ = try await client.send("startDictation")
-            let listening = try await client.send("waitForDictationState", ["state": "listening", "timeoutMs": 5000])
-            #expect(listening["matched"]?.boolValue == true)
-            try await Task.sleep(for: .milliseconds(300))
-            _ = try await client.send("stopDictation")
-
             let failed = try await client.send("waitForDictationState", ["state": "failed", "timeoutMs": 5000])
             #expect(failed["matched"]?.boolValue == true)
             let inserted = try await client.send("getLastInsertedText")
