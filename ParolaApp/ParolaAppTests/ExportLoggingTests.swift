@@ -23,7 +23,7 @@ struct ExportLoggingTests {
     private func waitForRecord(
         _ sink: CapturingDiagnosticsSink, message: String
     ) async -> LogRecord? {
-        let deadline = Date().addingTimeInterval(3)
+        let deadline = Date().addingTimeInterval(30)
         while Date() < deadline {
             if let record = exportRecords(sink, message: message).first { return record }
             try? await Task.sleep(for: .milliseconds(10))

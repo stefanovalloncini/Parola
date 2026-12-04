@@ -238,6 +238,7 @@ extension TranscriberMockSuites {
             defer { try? FileManager.default.removeItem(at: audio) }
             let model = makeModel()
             model.silenceRule = AppModel.SilenceRule(microphone: 60, macAudioBeforeSound: 0.5, macAudioAfterSound: 60)
+            let launched = Date()
             startStubTake(model, StubCapture(file: audio), source: .systemAudio)
             let up = await waitUntil { model.liveSource != nil }
             #expect(up)
@@ -251,7 +252,7 @@ extension TranscriberMockSuites {
             let started = await waitUntil { model.recording?.state == .recording }
             #expect(started)
             let startedAt = try #require(model.recording?.startedAt)
-            #expect(abs(startedAt.timeIntervalSince(cameUp)) < 0.25)
+            #expect(startedAt >= launched && startedAt.timeIntervalSince(cameUp) < 0.05)
             #expect(model.takeInProgress)
             await model.discardTake()
         }
@@ -314,6 +315,7 @@ extension TranscriberMockSuites {
                     segments: [TranscriptSegmentSeed(start: 0, end: 1, text: "kept anyway")]
                 ))
                 let model = makeModel()
+                let launched = Date()
                 startStubTake(model, StubCapture(file: audio))
                 let up = await waitUntil { model.liveSource != nil }
                 #expect(up)
@@ -323,7 +325,7 @@ extension TranscriberMockSuites {
 
                 #expect(model.recording?.state == .finishing)
                 let startedAt = try #require(model.recording?.startedAt)
-                #expect(abs(startedAt.timeIntervalSince(cameUp)) < 0.25, "counted from when the capture came up")
+                #expect(startedAt >= launched && startedAt.timeIntervalSince(cameUp) < 0.05, "counted from when the capture came up")
                 let entryID = try #require(await landedEntryID(model))
                 let saved = await model.library.list().map(\.id)
                 #expect(saved == [entryID])

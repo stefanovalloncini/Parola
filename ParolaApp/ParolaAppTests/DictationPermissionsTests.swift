@@ -150,7 +150,7 @@ struct DictationPermissionsTests {
             readsAtLaunch: false
         )
         #expect(!permissions.accessibilityGranted)
-        for _ in 0..<400 where !permissions.accessibilityGranted {
+        for _ in 0..<6_000 where !permissions.accessibilityGranted {
             try? await Task.sleep(for: .milliseconds(5))
         }
         #expect(permissions.accessibilityGranted)
@@ -186,7 +186,7 @@ struct DictationPermissionsTests {
             readsAtLaunch: false
         )
         permissions.onAccessibilityGranted = { box.grantedFired += 1 }
-        for _ in 0..<400 where !permissions.accessibilityGranted {
+        for _ in 0..<6_000 where !permissions.accessibilityGranted {
             try? await Task.sleep(for: .milliseconds(5))
         }
         #expect(permissions.accessibilityGranted)

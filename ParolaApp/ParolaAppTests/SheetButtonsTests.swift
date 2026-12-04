@@ -116,7 +116,7 @@ struct SheetButtonsTests {
         let hosted = HostedWindow(SpeakersSheet(transcript: transcript).environment(model), width: 480, height: 640)
         defer { hosted.close() }
         var chips: [HostedAccessibility.Element] = []
-        for _ in 0..<100 where chips.count < 2 {
+        for _ in 0..<1_500 where chips.count < 2 {
             try await Task.sleep(for: .milliseconds(20))
             hosted.host.layoutSubtreeIfNeeded()
             chips = HostedAccessibility.elements(in: hosted.host).filter { $0.identifier?.hasSuffix("Speakers.Button.Suggestion") == true }

@@ -245,7 +245,7 @@ struct EmptyLibraryHeroRenderTests {
         window.contentViewController = NSHostingController(rootView: ContentView().environment(model))
         defer { withExtendedLifetime(controller) { window.close() } }
 
-        await settle(for: .milliseconds(400))
+        await waitUntil { (window.contentView.map { HostedAccessibility.words(in: $0) } ?? []).contains("Library") }
         #expect(heroPicker(in: window) == nil)
         let words = window.contentView.map { HostedAccessibility.words(in: $0) } ?? []
         #expect(words.contains("Library"), "the header is up: \(words)")

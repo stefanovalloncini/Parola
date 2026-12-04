@@ -219,7 +219,7 @@ struct StageStateTests {
             window.orderOut(nil)
             window.contentView = nil
         }
-        await settle(for: .milliseconds(150))
+        await waitUntil { HostedAccessibility.words(in: host).contains { $0.contains("the last words of the take") } }
 
         host.rootView = prompter("", isLive: false)
         await settle(for: .milliseconds(150))
@@ -239,9 +239,9 @@ struct StageStateTests {
         model.liveSegments = [TranscriptSegment(id: 0, start: 0, end: 1, text: "the last words of the live take")]
         let hosted = HostedWindow(StageLiveText(isOnScreen: true).environment(model), width: 800, height: 200)
         defer { hosted.close() }
-        await settle(for: .milliseconds(150))
-        let before = HostedAccessibility.words(in: hosted.host)
-        let showing = before.contains { $0.contains("the last words of the live take") }
+        let showing = await waitUntil {
+            HostedAccessibility.words(in: hosted.host).contains { $0.contains("the last words of the live take") }
+        }
         #expect(showing)
         #expect(shown.isStreaming, "a live take, whose Stage shows these words")
 
@@ -673,17 +673,17 @@ struct StageStateTests {
 
         _ = take.finish(at: Date())
         host.rootView = controls(take)
-        await settle(for: .milliseconds(50))
+        await waitUntil { shows("Stage.Label.Finishing") }
         _ = take.transcribing(progress: nil)
         host.rootView = controls(take)
         let holding = await waitUntil { clock.asked.withLock { $0 }.contains(StageControls.pillHold) }
         #expect(holding)
-        await settle(for: .milliseconds(50))
+        let finishing = await waitUntil { shows("Stage.Label.Finishing") }
 
-        #expect(shows("Stage.Label.Finishing"))
+        #expect(finishing)
         #expect(!shows("Stage.Button.StopTranscribing"))
         await clock.gate.open()
-        let replaced = await waitUntil(timeoutMs: 3_000) { shows("Stage.Button.StopTranscribing") }
+        let replaced = await waitUntil { shows("Stage.Button.StopTranscribing") }
         #expect(replaced)
     }
 
@@ -856,7 +856,7 @@ struct StageClockLayerTests {
         // Held still, so the rolls the turn adds are still on the layers however late this test looks.
         view.layer?.speed = 0
         let first = view.text
-        let turned = await waitUntil(timeoutMs: 3_000) { view.text != first }
+        let turned = await waitUntil { view.text != first }
         try #require(turned)
         let before = Dictionary(uniqueKeysWithValues: StageClock.places(first).map { ($0.place, $0.character) })
         let changed = Set(StageClock.places(view.text).filter { before[$0.place] != $0.character }.map(\.place))
@@ -931,7 +931,7 @@ struct StageClockLayerTests {
         try #require(drawn)
         #expect(clockDigits(in: hosted) == nil)
         let second = model.takeClockSeconds
-        let ticked = await waitUntil(timeoutMs: 3_000) { model.takeClockSeconds > second }
+        let ticked = await waitUntil { model.takeClockSeconds > second }
         #expect(ticked)
         await settle()
         #expect(clockDigits(in: hosted) == nil)
@@ -1110,7 +1110,7 @@ extension TranscriberMockSuites {
                     model.startRecording(source: .microphone)
                     let allIn = await waitUntil(timeoutMs: 30_000) { model.liveSegments.count == lines.count }
                     #expect(allIn)
-                    await settle(for: .milliseconds(300))
+                    await waitUntil { HostedAccessibility.words(in: hosted.host).contains { $0.contains("And the last words of all.") } }
 
                     model.stopRecordingAndTranscribe()
 
@@ -1646,7 +1646,7 @@ extension TranscriberMockSuites {
             model.startRecording(source: .microphone)
             let counting = await waitUntil { model.recordingCountdown != nil }
             #expect(counting)
-            await settle(for: .milliseconds(300))
+            await waitUntil { readers(in: routes.host).count == 1 }
             let before = readers(in: routes.host)
 
             let handedOver = await waitUntil(timeoutMs: 10_000) { model.liveSource != nil }

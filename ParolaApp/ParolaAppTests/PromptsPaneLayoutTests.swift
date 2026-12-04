@@ -21,7 +21,7 @@ struct PromptsPaneLayoutTests {
     }
 
     private func waitFor(_ condition: () -> Bool, in hosted: HostedWindow) async {
-        for _ in 0..<150 where !condition() {
+        for _ in 0..<1_500 where !condition() {
             try? await Task.sleep(for: .milliseconds(20))
             hosted.host.layoutSubtreeIfNeeded()
         }

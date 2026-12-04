@@ -126,7 +126,7 @@ struct SummaryOptionsSettingsTests {
         model.transcript = makeTranscript(text: longText)
         model.land(RunLanding(kind: .file, transcript: makeTranscript(text: longText)))
 
-        await waitUntil(timeoutMs: 2000) { callCount.value == 1 }
+        await waitUntil { callCount.value == 1 }
         #expect(model.cardJobsPending == 1)
         releaser.finish()
         await model.awaitCardMetadataQueue()

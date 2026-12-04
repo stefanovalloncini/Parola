@@ -237,7 +237,7 @@ extension TranscriberMockSuites {
                 defer { try? FileManager.default.removeItem(at: folder) }
                 let model = makeModel(library: makeTempLibraryURL("urgent"), defaults: temporaryDefaults())
                 let queueFile = model.watchedArrivalsFileURL
-                model.watchedArrivalsFile = WatchedArrivalsFile(url: queueFile, delay: .seconds(30))
+                model.watchedArrivalsFile = WatchedArrivalsFile(url: queueFile, delay: .seconds(3600))
                 let seen = OSAllocatedUnfairLock<Bool?>(initialState: nil)
                 let queueIsLanding: @Sendable () -> Bool = {
                     guard let data = try? Data(contentsOf: queueFile),
@@ -246,7 +246,7 @@ extension TranscriberMockSuites {
                     return saved.first?.isLanding == true
                 }
                 model.beforeLandingSave = {
-                    for _ in 0..<100 where !queueIsLanding() {
+                    for _ in 0..<3_000 where !queueIsLanding() {
                         try await Task.sleep(for: .milliseconds(10))
                     }
                     seen.withLock { $0 = queueIsLanding() }
@@ -255,11 +255,11 @@ extension TranscriberMockSuites {
                 _ = try await openOwnEntry(model, in: folder)
                 let file = try makeWAV("Urgent", in: folder)
                 arrive(model, [file])
-                let arrivedOnDisk = await waitUntil(timeoutMs: 800) {
+                let arrivedOnDisk = await waitUntil {
                     (try? Data(contentsOf: queueFile)).flatMap { try? JSONDecoder().decode([WatchedArrival].self, from: $0) }?.isEmpty == false
                 }
-                #expect(arrivedOnDisk, "the 30 s wait the debounce would have kept")
-                let reported = await waitUntil(timeoutMs: 10_000) { seen.withLock { $0 } != nil }
+                #expect(arrivedOnDisk, "the hour the debounce would have kept")
+                let reported = await waitUntil(timeoutMs: 40_000) { seen.withLock { $0 } != nil }
                 #expect(reported)
                 let landedBeforeSave = seen.withLock { $0 }
                 #expect(landedBeforeSave == true)
@@ -635,7 +635,7 @@ extension TranscriberMockSuites {
                 let watchedLaneIsIdleWait = await waitUntil(timeoutMs: 20_000) { model.watchedLaneIsIdle && model.fileTranscribeTask == nil }
                 #expect(watchedLaneIsIdleWait)
                 await model.awaitLandingSteps()
-                await settle()
+                await waitUntil { await model.library.list().count == 2 }
                 let titles = await model.library.list().map(LibraryEntryDisplay.title(for:)).sorted()
                 #expect(titles == ["Arrived", "Opened"])
                 #expect(model.sourceFileURL?.lastPathComponent == "Opened.wav")

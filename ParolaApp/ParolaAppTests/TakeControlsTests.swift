@@ -332,6 +332,7 @@ extension TranscriberMockSuites {
             let log = SleepLog()
             let model = makeRecordingModel("take-auto-stop", clock: SleepLogClock(log: log))
             model.recordingMaxMinutes = 2
+            let beforeTake = ContinuousClock.now
             try await startScriptedTake(model, ScriptedCapture(file: audio))
             let scheduled = await waitUntil { log.longerThan(.seconds(90)).count == 1 }
             #expect(scheduled)
@@ -348,9 +349,10 @@ extension TranscriberMockSuites {
             let limits = log.longerThan(.seconds(90))
             let first = try #require(limits.first)
             let second = try #require(limits.last)
-            let expected = first.length - first.at.duration(to: pausedAt)
-            let off = second.length - expected
-            #expect(off < .milliseconds(100) && off > .milliseconds(-100), "left \(second.length), expected about \(expected)")
+            let most = first.length - first.at.duration(to: pausedAt)
+            let least = first.length - beforeTake.duration(to: pausedAt)
+            let slack = Duration.milliseconds(100)
+            #expect(second.length < most + slack && second.length > least - slack, "left \(second.length), expected between \(least) and \(most)")
             await model.discardTake()
         }
 
@@ -362,7 +364,7 @@ extension TranscriberMockSuites {
                 let model = makeRecordingModel("take-marker")
                 await installMockTranscriber(segments: [(0, 4, "Hello"), (4, 9, "The launch is on the 14th")])
                 try await startFixtureTake(model)
-                try await Task.sleep(for: .milliseconds(1200))
+                await waitUntil { (model.recording?.elapsed(at: Date()) ?? 0) >= 1.2 }
                 #expect(model.addTakeMarker() != nil)
                 model.stopRecordingAndTranscribe()
                 let entry = try #require(await landedEntry(model))

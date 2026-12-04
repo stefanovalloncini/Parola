@@ -102,7 +102,7 @@ struct DebouncedPersistenceTests {
         let entry2 = try await Self.seedEntry(in: model)
         model.loadEntry(entry2.id)
         var switched = false
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if model.selectedEntryID == entry2.id { switched = true; break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -194,7 +194,7 @@ struct DebouncedPersistenceTests {
         model.nudgeSegmentEnd(id: 0, frames: 1)
 
         // Wait for the ImmediateClock debounce task to fire and complete
-        for _ in 0..<50 {
+        for _ in 0..<3_000 {
             if model.pendingTranscriptSaveTask == nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -240,14 +240,14 @@ struct DebouncedPersistenceTests {
         model.adoptLoadedMediaDuration()
 
         var corrected = false
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if abs((manifestDuration(of: entry) ?? 0) - 12) < 0.05 { corrected = true; break }
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(corrected, "manifest says \(String(describing: manifestDuration(of: entry)))")
 
         await gate.open()
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if model.pendingTranscriptSaveTask == nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }

@@ -445,6 +445,7 @@ struct StageFacts: View {
 struct StageNoticeLine: View {
     let take: RecordingSession
     var shownFor: Duration = ExportNoticeStrip.dismissAfter
+    var clock: any Clock<Duration> = ContinuousClock()
     @Environment(AppModel.self) private var model
     /// A notice with buttons outlasts its seconds here, waiting for the page after the Stage.
     @State private var spent: ExportNotice.ID?
@@ -483,7 +484,7 @@ struct StageNoticeLine: View {
     }
 
     private func expire(_ notice: ExportNotice) async {
-        try? await Task.sleep(for: shownFor)
+        try? await clock.sleep(for: shownFor, tolerance: nil)
         guard !Task.isCancelled else { return }
         if notice.autoDismisses, model.exportNotice?.id == notice.id {
             model.dismissExportNotice()

@@ -300,11 +300,11 @@ struct FlagsAndChaptersTests {
         let host = NSHostingView(rootView: FollowHost(probe: probe).environment(model))
         host.frame = NSRect(x: 0, y: 0, width: 100, height: 100)
         func settle() { host.layoutSubtreeIfNeeded() }
-        let first = await waitUntil(timeoutMs: 2000) { settle(); return probe.current == 2 }
+        let first = await waitUntil { settle(); return probe.current == 2 }
         #expect(first, "the chapter at 2 s holds the line at 2 s")
 
         probe.starts = [0, 0.5, 1, 2]
-        let followed = await waitUntil(timeoutMs: 2000) { settle(); return probe.current == 3 }
+        let followed = await waitUntil { settle(); return probe.current == 3 }
         #expect(followed, "a flag at 0.5 s moves the chapter at 2 s to row 3; got \(String(describing: probe.current))")
     }
 }

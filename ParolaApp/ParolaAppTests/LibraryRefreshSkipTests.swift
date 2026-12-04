@@ -143,7 +143,7 @@ struct LibraryRefreshSkipTests {
             libraryURL: libraryURL
         )
         model.refreshLibrary()
-        for _ in 0..<200 where model.libraryEntries.isEmpty {
+        for _ in 0..<3_000 where model.libraryEntries.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
         let version = model.libraryVersion
@@ -152,7 +152,7 @@ struct LibraryRefreshSkipTests {
         // Wait for the write the skipping is about: markOpened has stamped the manifest on disk, and the
         // refresh it triggers has landed. A fixed sleep would pass whether or not the refresh ever ran.
         var stamped = false
-        for _ in 0..<400 {
+        for _ in 0..<3_000 {
             await model.libraryRefreshTask?.value
             if try manifest(at: seeded.bundleURL).lastOpenedAt != nil { stamped = true; break }
             try await Task.sleep(for: .milliseconds(10))
@@ -195,7 +195,7 @@ struct LibraryRefreshSkipTests {
         )
 
         model.refreshLibrary()
-        for _ in 0..<200 where model.libraryEntries.isEmpty {
+        for _ in 0..<3_000 where model.libraryEntries.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.libraryEntries.count == 1)

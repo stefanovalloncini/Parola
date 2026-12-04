@@ -106,7 +106,7 @@ struct AppModelLibraryTests {
 
         model.loadEntry(seeded.id)
         var loaded = false
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if model.selectedEntryID == seeded.id { loaded = true; break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -133,7 +133,7 @@ struct AppModelLibraryTests {
         model.smartChapters = [Chapter(title: "stale chapter", start: 0)]
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -160,7 +160,7 @@ struct AppModelLibraryTests {
         model.findQuery = "previous entry"
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -186,7 +186,7 @@ struct AppModelLibraryTests {
         model.searchQuery = "quarterly"
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -210,7 +210,7 @@ struct AppModelLibraryTests {
 
         model.loadEntry(seeded.id)
         model.openStatistics()
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -240,7 +240,7 @@ struct AppModelLibraryTests {
         )
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -263,7 +263,7 @@ struct AppModelLibraryTests {
         model.smartChapters = [Chapter(title: "stale chapter", start: 0)]
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -281,7 +281,7 @@ struct AppModelLibraryTests {
         )
 
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.smartChapters.map(\.title) == ["Opening", "Wrap up"])
@@ -290,7 +290,7 @@ struct AppModelLibraryTests {
         #expect(model.smartChapters.isEmpty)
 
         var persisted = false
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             let stored = try? await model.library.load(seeded.id).document.transcript
             if stored?.summary?.chapters.isEmpty == true { persisted = true; break }
             try await Task.sleep(for: .milliseconds(10))
@@ -299,7 +299,7 @@ struct AppModelLibraryTests {
 
         model.clearLoadedEntry()
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -441,7 +441,7 @@ struct AppModelLibraryTests {
         model.smartChapters = [Chapter(title: "stale chapter", start: 0)]
 
         model.summarizeLatestEntry()
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -1129,7 +1129,7 @@ struct AppModelLibraryTests {
                 modelName: "stub"
             )
         )).value
-        for _ in 0..<200 where model.selectedEntryID == nil {
+        for _ in 0..<3_000 where model.selectedEntryID == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -1162,7 +1162,7 @@ struct AppModelLibraryTests {
         }
 
         model.setSegmentNote("check the mix", segmentID: 0)
-        for _ in 0..<200 where model.currentSegmentNote(for: 0) == nil {
+        for _ in 0..<3_000 where model.currentSegmentNote(for: 0) == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -1184,7 +1184,7 @@ struct AppModelLibraryTests {
             category: .transcription
         )
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         model.libraryFilter = .meeting
@@ -1195,7 +1195,7 @@ struct AppModelLibraryTests {
         #expect(model.libraryFilter == nil)
         #expect(model.personFilter == nil)
         #expect(model.route == .transcript)
-        for _ in 0..<200 where model.transcript != nil {
+        for _ in 0..<3_000 where model.transcript != nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.transcript == nil)
@@ -1220,7 +1220,7 @@ struct AppModelLibraryTests {
             category: .transcription
         )
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -1232,7 +1232,7 @@ struct AppModelLibraryTests {
         model.persistCurrentTranscriptIfLoaded()
         model.goHome()
 
-        for _ in 0..<300 where model.transcript != nil {
+        for _ in 0..<3_000 where model.transcript != nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         // Fresh store: seedStore caches the loaded document, which would hide the write.

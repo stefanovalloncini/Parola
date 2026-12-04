@@ -214,6 +214,7 @@ struct DictationMenuCloseTests {
         let presenter = ClosingPresenter(log: log)
         presenter.closing = .after(.milliseconds(100))
         let controller = makeController(presenter: presenter, log: log)
+        controller.menuCloseWait = .seconds(30)
         start(controller)
         defer { controller.stop() }
 
@@ -274,10 +275,13 @@ struct DictationMenuCloseTests {
     func noMenuNoWait() async {
         let log = OSAllocatedUnfairLock<[String]>(initialState: [])
         let controller = makeController(presenter: ClosingPresenter(log: log), log: log)
-        let started = ContinuousClock.now
+        let yielded = OSAllocatedUnfairLock(initialState: false)
+        // Runs only if closeMenu gives up the main actor, which any wait in it would.
+        Task { @MainActor in yielded.withLock { $0 = true } }
         let closed = await controller.closeMenu()
+        let gaveUpTheActor = yielded.withLock { $0 }
         #expect(closed)
-        #expect(ContinuousClock.now - started < .milliseconds(20))
+        #expect(!gaveUpTheActor)
     }
 }
 

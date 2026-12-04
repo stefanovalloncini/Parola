@@ -48,7 +48,7 @@ struct AppModelAIFailureTests {
         failure: MockLanguageModelFailure(code: .notAvailable, message: "Apple Intelligence is off.")
     )
 
-    private func waitUntil(timeoutMs: Int = 3000, _ condition: @MainActor () -> Bool) async -> Bool {
+    private func waitUntil(timeoutMs: Int = 30_000, _ condition: @MainActor () -> Bool) async -> Bool {
         var elapsed = 0
         while elapsed < timeoutMs {
             if condition() { return true }

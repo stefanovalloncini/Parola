@@ -171,7 +171,7 @@ struct OpenInNewWindowSettingTests {
             model, texts: ["alpha"], speakers: [nil], audio: nil
         )
         model.loadEntry(entry.id)
-        await waitUntil(timeoutMs: 3000) { model.hasTranscript }
+        await waitUntil { model.hasTranscript }
 
         #expect(model.mainTranscriptCommandsEnabled)
 
@@ -191,7 +191,7 @@ struct OpenInNewWindowSettingTests {
             model, texts: ["alpha"], speakers: [nil], audio: nil
         )
         model.loadEntry(entry.id)
-        await waitUntil(timeoutMs: 3000) { model.hasTranscript }
+        await waitUntil { model.hasTranscript }
 
         #expect(model.canExportSegmentNotes == false)
         model.setSegmentNote("check the mix", segmentID: 0)
@@ -210,7 +210,7 @@ struct OpenInNewWindowSettingTests {
             model, texts: ["alpha"], speakers: [nil], audio: nil
         )
         model.loadEntry(entry.id)
-        await waitUntil(timeoutMs: 3000) { model.hasTranscript }
+        await waitUntil { model.hasTranscript }
         let session = await EntryWindowTestSupport.openSession(model, entry)
         model.entryWindowKeyChanged(entry.id, isKey: true)
 

@@ -40,11 +40,11 @@ struct AssignPopoverNarrowingTests {
         #expect(offered(in: hosted) == ["Anna", "Bruno", "Marianna"])
 
         try type("ann", into: hosted)
-        let narrowed = await waitUntil(timeoutMs: 3_000) { offered(in: hosted) == ["Anna", "Marianna"] }
+        let narrowed = await waitUntil { offered(in: hosted) == ["Anna", "Marianna"] }
         #expect(narrowed, "\(offered(in: hosted))")
 
         try type("Zoe", into: hosted)
-        let none = await waitUntil(timeoutMs: 3_000) { offered(in: hosted).isEmpty }
+        let none = await waitUntil { offered(in: hosted).isEmpty }
         #expect(none, "\(offered(in: hosted))")
         #expect(element("Assign.TextField.NewPerson", in: hosted) != nil)
         #expect(element("Assign.Button.RenameLabel", in: hosted) != nil)

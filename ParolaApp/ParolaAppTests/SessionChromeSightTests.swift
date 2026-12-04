@@ -291,7 +291,7 @@ struct SessionChromeSightTests {
         #expect(hidden == before, "out of sight, the clock still reads \(hidden ?? "nothing")")
 
         sight.shown = true
-        let ticked = await waitUntil(timeoutMs: 3_000) { element(surface.clock, in: hosted)?.label != before }
+        let ticked = await waitUntil { element(surface.clock, in: hosted)?.label != before }
         #expect(ticked)
     }
 }

@@ -158,15 +158,15 @@ struct StageLiveTextTests {
         let hosted = HostedWindow(SchemedCaret(scheme: scheme), width: 60, height: 60)
         defer { hosted.close() }
         let light = try #require(ink(of: hosted.host))
-        scheme.value = .dark
-        await settle(for: .milliseconds(100))
-        let switched = try #require(ink(of: hosted.host))
-
         let darkScheme = CaretScheme()
         darkScheme.value = .dark
         let fresh = HostedWindow(SchemedCaret(scheme: darkScheme), width: 60, height: 60)
         defer { fresh.close() }
         let dark = try #require(ink(of: fresh.host))
+
+        scheme.value = .dark
+        await waitUntil { ink(of: hosted.host) == dark }
+        let switched = try #require(ink(of: hosted.host))
         #expect(light != dark, "the accent ink should differ between light and dark")
         #expect(switched == dark, "after the switch the caret reads \(switched), a dark one \(dark), the light one \(light)")
     }

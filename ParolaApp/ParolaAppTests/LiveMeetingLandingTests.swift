@@ -483,17 +483,20 @@ extension TranscriberMockSuites {
 
             handlers.onProgress?(50)
             handlers.onProgress?(30)
+            await waitUntil { model.livePassStates[id] == .running(0.5) }
             await settle()
             #expect(model.livePassStates[id] == .running(0.5))
 
             handlers.onStage?(.checkingSignOffs)
             handlers.onProgress?(20)
+            await waitUntil { model.livePassStates[id] == .checkingSignOffs(0.2) }
             await settle()
             #expect(model.livePassStates[id] == .checkingSignOffs(0.2))
 
             handlers.onStage?(.checkingLanguages)
             handlers.onProgress?(10)
             handlers.onProgress?(5)
+            await waitUntil { model.livePassStates[id] == .checkingLanguages(0.1) }
             await settle()
             #expect(model.livePassStates[id] == .checkingLanguages(0.1))
 

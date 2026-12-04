@@ -160,7 +160,7 @@ struct SavedDocumentSourceTests {
         )
     }
 
-    private func waitForBundle(at url: URL, timeoutMs: Int = 3_000) async -> Bool {
+    private func waitForBundle(at url: URL, timeoutMs: Int = 30_000) async -> Bool {
         var elapsed = 0
         while elapsed < timeoutMs {
             if FileManager.default.fileExists(atPath: url.appendingPathComponent("manifest.json").path) { return true }

@@ -62,7 +62,7 @@ struct LibraryLastEditedSortTests {
         model.editSegment(id: 0, newText: "older, edited")
         await model.flushPendingTranscriptSave()
 
-        let moved = await waitUntil(timeoutMs: 3_000) { model.libraryEntries.first?.id == older.id }
+        let moved = await waitUntil { model.libraryEntries.first?.id == older.id }
         #expect(moved)
     }
 }

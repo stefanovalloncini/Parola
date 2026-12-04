@@ -385,7 +385,7 @@ struct StageBandLayerTests {
             environment.colorScheme = scheme
             let expectedInk = DS.Color.primaryText.resolve(in: environment).cgColor
             let expectedAccent = DS.Color.accent.resolve(in: environment).cgColor
-            let followed = await waitUntil(timeoutMs: 2_000) {
+            let followed = await waitUntil {
                 sameColor(inks(view.lanes.first).first, expectedInk.copy(alpha: expectedInk.alpha * 0.55))
                     && sameColor(view.pennants.fillColor, expectedAccent)
             }

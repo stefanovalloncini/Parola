@@ -19,7 +19,7 @@ struct InfoWindowsTests {
     private func open(_ item: String, in menu: NSMenu, expecting title: String) async throws -> NSWindow {
         let index = try #require(menu.items.firstIndex { $0.title == item }, "no \(item) in \(menu.title)")
         menu.performActionForItem(at: index)
-        await waitUntil(timeoutMs: 3_000) { visibleWindow(titled: title) != nil }
+        await waitUntil { visibleWindow(titled: title) != nil }
         return try #require(visibleWindow(titled: title))
     }
 

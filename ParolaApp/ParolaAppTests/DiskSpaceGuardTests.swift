@@ -96,10 +96,9 @@ extension TranscriberMockSuites {
 
         @Test("a take refused for space ends its count-in as soon as the answer lands")
         func refusalCutsTheCountInShort() async {
-            let model = makeModel()
+            let model = makeModel(clock: TestClock())
             model.recordingCountInSeconds = 3
             model.freeDiskSpaceProvider = { 100_000_000 }
-            let start = ContinuousClock.now
 
             model.startRecording(source: .microphone)
             #expect(model.recordingCountdown == 3)
@@ -108,8 +107,7 @@ extension TranscriberMockSuites {
                 if case .failed = model.recording?.state { return true }
                 return false
             }
-            #expect(refused)
-            #expect(start.duration(to: .now) < .seconds(2), "the refusal waited for the count-in")
+            #expect(refused, "the refusal waited for the count-in")
             #expect(model.recordingCountdown == nil)
             #expect(!model.recordingActive)
         }

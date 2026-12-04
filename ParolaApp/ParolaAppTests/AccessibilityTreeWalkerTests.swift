@@ -235,7 +235,8 @@ struct OnMainThreadTests {
 
     @Test("a wedged main thread fails the call at the deadline with TIMEOUT")
     func deadlineFailsCleanly() async throws {
-        DispatchQueue.main.async { Thread.sleep(forTimeInterval: 0.2) }
+        let wedge = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { _ = wedge.wait(timeout: .now() + 5) }
         try? await Task.sleep(for: .milliseconds(20))
 
         do {
@@ -244,5 +245,6 @@ struct OnMainThreadTests {
         } catch let error as AutomationError {
             #expect(error.code == "TIMEOUT")
         }
+        wedge.signal()
     }
 }

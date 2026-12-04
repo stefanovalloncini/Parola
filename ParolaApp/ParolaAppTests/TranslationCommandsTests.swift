@@ -40,7 +40,7 @@ struct TranslationCommandsTests {
             category: .transcription
         )
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         return seeded.id

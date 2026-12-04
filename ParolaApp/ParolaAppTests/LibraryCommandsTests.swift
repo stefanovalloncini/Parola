@@ -263,7 +263,7 @@ struct LibraryCommandsTests {
         let (model, server, context, commands) = try makeRig()
         let entry = try await makeCardMetadataEntry(model)
         model.loadEntry(entry.id)
-        for _ in 0..<200 where model.selectedEntryID != entry.id {
+        for _ in 0..<3_000 where model.selectedEntryID != entry.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         let command = try #require(commands["setSegmentFavorite"])
@@ -288,7 +288,7 @@ struct LibraryCommandsTests {
         let (model, server, context, commands) = try makeRig()
         let entry = try await makeCardMetadataEntry(model)
         model.loadEntry(entry.id)
-        for _ in 0..<200 where model.selectedEntryID != entry.id {
+        for _ in 0..<3_000 where model.selectedEntryID != entry.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         let command = try #require(commands["setSegmentFavorite"])
@@ -329,7 +329,7 @@ struct LibraryCommandsTests {
         let (model, server, context, commands) = try makeRig()
         let entry = try await makeCardMetadataEntry(model)
         model.loadEntry(entry.id)
-        for _ in 0..<200 where model.selectedEntryID != entry.id {
+        for _ in 0..<3_000 where model.selectedEntryID != entry.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         let command = try #require(commands["setSegmentFavorite"])

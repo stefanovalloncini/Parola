@@ -159,7 +159,7 @@ struct AutoExportTests {
 
     @MainActor
     private func waitForMarked(_ url: URL) async -> Bool {
-        for _ in 0..<300 {
+        for _ in 0..<3_000 {
             if OutputMarker.isMarked(url) { return true }
             try? await Task.sleep(for: .milliseconds(10))
         }

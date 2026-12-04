@@ -190,7 +190,7 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Recording auto-stop", .serialized)
     struct RecordingAutoStopTests {
-        private func waitUntil(timeoutMs: Int = 3000, _ condition: @MainActor () -> Bool) async -> Bool {
+        private func waitUntil(timeoutMs: Int = 30_000, _ condition: @MainActor () -> Bool) async -> Bool {
             var elapsed = 0
             while elapsed < timeoutMs {
                 if condition() { return true }
@@ -411,7 +411,7 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("The recording pane follows the route a take took", .serialized)
     struct LiveTakeRouteTests {
-        private func waitUntilRecording(_ model: AppModel, timeoutMs: Int = 3000) async -> Bool {
+        private func waitUntilRecording(_ model: AppModel, timeoutMs: Int = 30_000) async -> Bool {
             var elapsed = 0
             while elapsed < timeoutMs {
                 if model.activeTake?.captureRequested == true { return true }

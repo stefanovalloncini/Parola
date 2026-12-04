@@ -446,7 +446,7 @@ struct DropRoutingTests {
             route(model, dropped)
 
             var opened = false
-            for _ in 0..<300 where !opened {
+            for _ in 0..<3_000 where !opened {
                 if model.transcript?.segments.first?.text == "second project" { opened = true }
                 try? await Task.sleep(for: .milliseconds(10))
             }

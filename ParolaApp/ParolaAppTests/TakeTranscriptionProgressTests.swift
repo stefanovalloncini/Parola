@@ -295,6 +295,7 @@ extension TranscriberMockSuites {
                 model.startTakeTask {
                     await model.transcribeRecordedTake(url: audio, title: "Retried take", source: .microphone)
                 }
+                await waitUntil { model.phase == .transcribing(file: audio) }
                 await settle(for: .milliseconds(900))
 
                 #expect(model.phase == .transcribing(file: audio), "the replaced file's timeout leaves the take's run on")

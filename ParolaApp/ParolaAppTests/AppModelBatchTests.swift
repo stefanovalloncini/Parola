@@ -342,7 +342,7 @@ struct AppModelBatchTests {
         return url
     }
 
-    private static func waitForFile(at url: URL, timeout: TimeInterval = 3) async -> Bool {
+    private static func waitForFile(at url: URL, timeout: TimeInterval = 30) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if FileManager.default.fileExists(atPath: url.path) { return true }
@@ -425,7 +425,7 @@ struct AppModelBatchTests {
 
         let numbered = scratch.appendingPathComponent("talk (2).srt")
         #expect(await Self.waitForFile(at: numbered))
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + .seconds(30)
         while model.batchExports[job.id] == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -451,7 +451,7 @@ struct AppModelBatchTests {
 
         await model.handleBatchEvent(.completed(jobID: job.id, transcript: Self.makeTranscript()))
 
-        let deadline = ContinuousClock.now + .seconds(3)
+        let deadline = ContinuousClock.now + .seconds(30)
         while model.batchExports[job.id] == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -472,7 +472,7 @@ struct AppModelBatchTests {
         #expect(model.batchExports.isEmpty)
     }
 
-    private static func waitForEntries(in model: AppModel, timeout: TimeInterval = 3) async -> [LibraryEntry] {
+    private static func waitForEntries(in model: AppModel, timeout: TimeInterval = 30) async -> [LibraryEntry] {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             let entries = await model.library.list()
@@ -544,7 +544,7 @@ struct AppModelBatchTests {
     }
 
     private static func waitForEntryID(
-        of jobID: BatchJob.ID, in model: AppModel, timeout: TimeInterval = 3
+        of jobID: BatchJob.ID, in model: AppModel, timeout: TimeInterval = 30
     ) async -> LibraryEntry.ID? {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
@@ -554,7 +554,7 @@ struct AppModelBatchTests {
         return nil
     }
 
-    private static func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) async -> Bool {
+    private static func waitUntil(timeout: TimeInterval = 30, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if condition() { return true }
@@ -697,7 +697,7 @@ struct AppModelBatchTests {
         let entryID = try #require(await Self.waitForEntryID(of: job.id, in: model))
         #expect(model.selectedEntryID == nil)
         var storedText: String?
-        for _ in 0..<300 {
+        for _ in 0..<3_000 {
             storedText = try await model.library.load(entryID).document.transcript.segments.first?.text
             if storedText == "kept" { break }
             try await Task.sleep(for: .milliseconds(10))

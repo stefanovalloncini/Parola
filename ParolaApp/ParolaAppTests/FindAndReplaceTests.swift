@@ -320,7 +320,7 @@ struct FindAndReplaceTests {
     }
 
     private func waitForMatches(_ model: AppModel, on segmentIDs: [Int]) async -> Bool {
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if model.matches.map(\.segmentID) == segmentIDs { return true }
             try? await Task.sleep(for: .milliseconds(10))
         }

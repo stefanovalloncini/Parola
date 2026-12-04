@@ -41,7 +41,7 @@ struct MenuBarRefreshTests {
         _ controller: MenuBarController,
         until matches: (MenuBarController.MenuSnapshot?) -> Bool
     ) async throws {
-        for _ in 0..<200 where !matches(controller.lastSnapshot) {
+        for _ in 0..<3_000 where !matches(controller.lastSnapshot) {
             try await Task.sleep(for: .milliseconds(10))
         }
     }

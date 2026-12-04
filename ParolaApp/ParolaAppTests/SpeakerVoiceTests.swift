@@ -582,8 +582,14 @@ struct SpeakerVoiceNamingTests {
         #expect(sampling)
 
         let latch = VoiceTestLatch()
-        let blocker = Task { await model.withVoiceStore { _ in await latch.wait() } }
-        await settle(for: .milliseconds(50))
+        let holding = OSAllocatedUnfairLock(initialState: false)
+        let blocker = Task {
+            await model.withVoiceStore { _ in
+                holding.withLock { $0 = true }
+                await latch.wait()
+            }
+        }
+        await waitUntil { holding.withLock { $0 } }
         fake.release()
         await settle(for: .milliseconds(500))
         let whileHeld = try await model.library.load(entry.id)

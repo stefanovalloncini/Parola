@@ -135,14 +135,17 @@ struct FullscreenVideoTests {
     @Test("one hide timer at a time: a timer cancelled by a reset never clears the next one")
     func oneHideTimer() async {
         let chrome = FullscreenChrome()
-        chrome.hideDelay = .milliseconds(50)
+        chrome.hideDelay = .seconds(3600)
         chrome.isPlaying = { false }
         chrome.noteActivity()
         chrome.reset()
         chrome.noteActivity()
         for _ in 0..<5 { await Task.yield() }
         #expect(chrome.hasHideTimer)
-        _ = await waitUntil(timeoutMs: 2000) { !chrome.hasHideTimer }
+        chrome.reset()
+        chrome.hideDelay = .milliseconds(50)
+        chrome.noteActivity()
+        _ = await waitUntil { !chrome.hasHideTimer }
         #expect(chrome.controlsShown, "paused, the controls stay")
     }
 
@@ -164,7 +167,7 @@ struct FullscreenVideoTests {
         model.enterFullscreenVideo()
         let window = try #require(model.fullscreenVideo.window)
         window.contentView?.layoutSubtreeIfNeeded()
-        let watching = await waitUntil(timeoutMs: 3000) { model.playback.clockWatcherCount > watchers }
+        let watching = await waitUntil { model.playback.clockWatcherCount > watchers }
         #expect(watching, "the full-screen caption follows the clock")
         model.enterFullscreenVideo()
         #expect(model.fullscreenVideo.window === window)
@@ -183,7 +186,7 @@ struct FullscreenVideoTests {
         #expect(model.playback.currentTime == 3.5)
         #expect(!model.playback.isPlaying)
         #expect(model.canEnterFullscreenVideo)
-        let unwatched = await waitUntil(timeoutMs: 3000) { model.playback.clockWatcherCount == watchers }
+        let unwatched = await waitUntil { model.playback.clockWatcherCount == watchers }
         #expect(unwatched, "a closed full screen leaves no caption on the clock")
     }
 
@@ -206,7 +209,7 @@ struct FullscreenVideoTests {
         let window = try #require(model.fullscreenVideo.window)
         window.contentView?.layoutSubtreeIfNeeded()
         model.hasVideo = false
-        let left = await waitUntil(timeoutMs: 3000) { !model.fullscreenVideo.isShown }
+        let left = await waitUntil { !model.fullscreenVideo.isShown }
         #expect(left)
     }
 
@@ -253,12 +256,12 @@ struct FullscreenVideoTests {
 
         main.inFullScreen = true
         NotificationCenter.default.post(name: NSWindow.didEnterFullScreenNotification, object: main)
-        let gaveUp = await waitUntil(timeoutMs: 2000) { key()?.isEmpty == true }
+        let gaveUp = await waitUntil { key()?.isEmpty == true }
         #expect(gaveUp, "the same menu leaves ⌃⌘F to the main window's Exit Full Screen")
 
         main.inFullScreen = false
         NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: main)
-        let tookBack = await waitUntil(timeoutMs: 2000) { key() == "f" }
+        let tookBack = await waitUntil { key() == "f" }
         #expect(tookBack)
         model.mainWindow = nil
     }

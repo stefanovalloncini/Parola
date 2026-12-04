@@ -50,7 +50,7 @@ struct SubtitleImportTests {
         return url
     }
 
-    private static func waitForEntries(in model: AppModel, timeout: TimeInterval = 3) async -> [LibraryEntry] {
+    private static func waitForEntries(in model: AppModel, timeout: TimeInterval = 30) async -> [LibraryEntry] {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             let entries = await model.library.list()

@@ -66,7 +66,7 @@ struct SendToPaneTests {
 
         model.removeDestination(id: notion.id)
         var gone = false
-        for _ in 0..<200 where !gone {
+        for _ in 0..<3_000 where !gone {
             gone = try await secrets.get("ref-notion") == nil
             if !gone { try await Task.sleep(for: .milliseconds(10)) }
         }
@@ -89,7 +89,7 @@ struct SendToPaneTests {
         model.updateDestination(.webhook(hook))
 
         var gone = false
-        for _ in 0..<200 where !gone {
+        for _ in 0..<3_000 where !gone {
             gone = try await secrets.get("ref-b") == nil
             if !gone { try await Task.sleep(for: .milliseconds(10)) }
         }

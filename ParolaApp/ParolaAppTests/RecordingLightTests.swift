@@ -132,7 +132,7 @@ struct RecordingLightTests {
 
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: NSWorkspace.shared)
 
-        let back = await waitUntil(timeoutMs: 2_000) {
+        let back = await waitUntil {
             loopPosition(light).map { loopGap($0, takeSecond(since: origin)) < 0.03 } ?? false
         }
         #expect(back)
@@ -170,7 +170,7 @@ struct RecordingLightTests {
         let flips: [(NSAppearance.Name, Double)] = [(.aqua, 0.769), (.darkAqua, 0.839), (.aqua, 0.769)]
         for (name, expected) in flips {
             hosted.window.appearance = NSAppearance(named: name)
-            let followed = await waitUntil(timeoutMs: 2_000) { abs(red() - expected) < 0.01 }
+            let followed = await waitUntil { abs(red() - expected) < 0.01 }
             #expect(followed, "\(name.rawValue): red \(red())")
         }
         let same = lights(in: hosted).first === light
@@ -282,8 +282,9 @@ struct RecordingLightSurfaceTests {
         defer { pill.close() }
 
         click(try #require(lights(in: capsule).first))
-        await settle(for: .milliseconds(250))
+        await waitUntil { stageShown > 0 }
         click(try #require(lights(in: pill).first))
+        await waitUntil { parolaShown > 0 }
         await settle(for: .milliseconds(250))
 
         #expect(stageShown == 1)

@@ -68,17 +68,19 @@ struct DockBadgeRestTests {
         let recording = await waitUntil { model.recording?.state == .recording }
         try #require(recording)
         let first = shown.labels.count
-        let ticking = await waitUntil(timeoutMs: 3_000) { shown.labels.count > first }
+        let ticking = await waitUntil { shown.labels.count > first }
         #expect(ticking, "the badge never turned over while the take recorded")
 
         #expect(model.pauseTake())
+        let pausedBadge = DockBadge.recordingBadge(for: try #require(model.recording), now: Date())
+        await waitUntil { shown.labels.last == .some(pausedBadge) }
         await settle()
         let atPause = shown.labels.count
         await settle(for: .milliseconds(1_300))
         #expect(shown.labels.count == atPause, "the badge turned over while the take was paused: \(shown.labels.suffix(3))")
 
         #expect(model.resumeTake())
-        let again = await waitUntil(timeoutMs: 3_000) { shown.labels.count > atPause }
+        let again = await waitUntil { shown.labels.count > atPause }
         #expect(again)
         await model.discardTake()
         let cleared = await waitUntil { shown.labels.last == .some(nil) }
@@ -164,7 +166,7 @@ struct WindowClockTests {
 
         for _ in 0..<2 {
             let second = model.takeClockSeconds
-            let turned = await waitUntil(timeoutMs: 3_000) { model.takeClockSeconds > second }
+            let turned = await waitUntil { model.takeClockSeconds > second }
             #expect(turned)
             let read = await waitUntil { readSecond(model.takeClockSeconds) }
             #expect(read, "at \(model.takeClockSeconds) s the clocks say \(spoken())")
@@ -180,7 +182,7 @@ struct WindowClockTests {
 
         #expect(model.resumeTake())
         let held = model.takeClockSeconds
-        let again = await waitUntil(timeoutMs: 3_000) { model.takeClockSeconds > held }
+        let again = await waitUntil { model.takeClockSeconds > held }
         #expect(again)
         let readAgain = await waitUntil { readSecond(model.takeClockSeconds) }
         #expect(readAgain, "after the pause the clocks say \(spoken())")
@@ -266,7 +268,7 @@ struct TakeClockSurfaceTests {
         for _ in 0..<2 {
             let second = model.takeClockSeconds
             let spoken = pill()
-            let turned = await waitUntil(timeoutMs: 3_000) { model.takeClockSeconds > second }
+            let turned = await waitUntil { model.takeClockSeconds > second }
             #expect(turned)
             let into = (model.recording?.elapsed(at: Date()) ?? 0) - Double(model.takeClockSeconds)
             #expect(into >= 0, "the clock read \(model.takeClockSeconds) s \(-into) s before that second began")
@@ -278,6 +280,7 @@ struct TakeClockSurfaceTests {
 
         #expect(model.pauseTake())
         let held = model.takeClockSeconds
+        await waitUntil { surfacesShowTheClock() }
         await settle()
         let badgesAtPause = shown.labels.count
         let faceAtPause = item.face
@@ -289,7 +292,7 @@ struct TakeClockSurfaceTests {
         #expect(pill() == pillAtPause, "the pill changed during the pause")
 
         #expect(model.resumeTake())
-        let again = await waitUntil(timeoutMs: 3_000) { model.takeClockSeconds > held }
+        let again = await waitUntil { model.takeClockSeconds > held }
         #expect(again)
         let readAgain = await waitUntil { surfacesShowTheClock() }
         #expect(readAgain)

@@ -302,7 +302,7 @@ struct DownloadCompletionPhaseTests {
         AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("download-completion"))
     }
 
-    private func waitUntil(timeoutMs: Int = 2_000, _ condition: @MainActor () -> Bool) async -> Bool {
+    private func waitUntil(timeoutMs: Int = 30_000, _ condition: @MainActor () -> Bool) async -> Bool {
         var elapsed = 0
         while elapsed < timeoutMs {
             if condition() { return true }

@@ -47,7 +47,7 @@ struct FavoriteSegmentsTests {
             transcript: transcript ?? threeSegmentTranscript(), audioSource: nil, category: .transcription
         )
         model.loadEntry(seeded.id)
-        for _ in 0..<200 where model.selectedEntryID != seeded.id {
+        for _ in 0..<3_000 where model.selectedEntryID != seeded.id {
             try await Task.sleep(for: .milliseconds(10))
         }
         return (model, seeded.id)
@@ -72,7 +72,7 @@ struct FavoriteSegmentsTests {
         let (model, entryID) = try await loadedModel()
 
         model.toggleSegmentFavorite(1)
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -85,18 +85,18 @@ struct FavoriteSegmentsTests {
         let (model, _) = try await loadedModel()
 
         model.toggleSegmentFavorite(1)
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
 
         model.mergeSegmentWithNext(id: 0)
-        for _ in 0..<200 where model.favoriteSegmentIDs != [0] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [0] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [0])
 
         model.deleteSegment(id: 0)
-        for _ in 0..<200 where !model.favoriteSegmentIDs.isEmpty {
+        for _ in 0..<3_000 where !model.favoriteSegmentIDs.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs.isEmpty)
@@ -107,7 +107,7 @@ struct FavoriteSegmentsTests {
         let (model, _) = try await loadedModel()
 
         model.toggleSegmentFavorite(1)
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -145,7 +145,7 @@ struct FavoriteSegmentsTests {
             transcript: threeSegmentTranscript(), audioSource: nil, category: .transcription
         )
         model.loadEntry(other.id)
-        for _ in 0..<200 where model.selectedEntryID != other.id {
+        for _ in 0..<3_000 where model.selectedEntryID != other.id {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -167,7 +167,7 @@ struct FavoriteSegmentsTests {
         let (model, _) = try await loadedModel()
 
         model.toggleSegmentFavorite(1)
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
         model.favoritesOnly = true
@@ -187,7 +187,7 @@ struct FavoriteSegmentsTests {
         let (model, _) = try await loadedModel(splittableTranscript())
 
         model.toggleSegmentFavorite(0)
-        for _ in 0..<200 where !model.isSegmentFavorite(0) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(0) {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -195,7 +195,7 @@ struct FavoriteSegmentsTests {
         let firstHalfID = try #require(model.transcript?.segments.first?.id)
         #expect(firstHalfID != 0)
 
-        for _ in 0..<200 where model.favoriteSegmentIDs != [firstHalfID] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [firstHalfID] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [firstHalfID])
@@ -209,20 +209,20 @@ struct FavoriteSegmentsTests {
         model.undoManager = undo
 
         model.toggleSegmentFavorite(1)
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(undo.canUndo)
 
         undo.undo()
-        for _ in 0..<200 where model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
         let afterUndo = try await model.library.load(id).entry.favoriteSegments
         #expect(afterUndo.isEmpty)
 
         undo.redo()
-        for _ in 0..<200 where !model.isSegmentFavorite(1) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(1) {
             try await Task.sleep(for: .milliseconds(10))
         }
         let afterRedo = try await model.library.load(id).entry.favoriteSegments
@@ -240,12 +240,12 @@ struct FavoriteSegmentsTests {
 
         model.loadEntry(seeded.id)
         var stored = try await model.library.load(seeded.id).entry.favoriteSegments
-        for _ in 0..<300 where stored != [1] {
+        for _ in 0..<3_000 where stored != [1] {
             try await Task.sleep(for: .milliseconds(10))
             stored = try await model.library.load(seeded.id).entry.favoriteSegments
         }
         #expect(stored == [1])
-        for _ in 0..<200 where model.favoriteSegmentIDs != [1] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [1] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [1])
@@ -259,26 +259,26 @@ struct FavoriteSegmentsTests {
         model.undoManager = undo
 
         model.toggleSegmentFavorite(0)
-        for _ in 0..<200 where !model.isSegmentFavorite(0) {
+        for _ in 0..<3_000 where !model.isSegmentFavorite(0) {
             try await Task.sleep(for: .milliseconds(10))
         }
 
         model.splitSegment(id: 0, atFraction: 0.5)
         let firstHalfID = try #require(model.transcript?.segments.first?.id)
-        for _ in 0..<200 where model.favoriteSegmentIDs != [firstHalfID] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [firstHalfID] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [firstHalfID])
 
         undo.undo()
-        for _ in 0..<200 where model.favoriteSegmentIDs != [0] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [0] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [0])
         #expect(model.transcript?.segments.first?.id == 0)
 
         undo.redo()
-        for _ in 0..<200 where model.favoriteSegmentIDs != [firstHalfID] {
+        for _ in 0..<3_000 where model.favoriteSegmentIDs != [firstHalfID] {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.favoriteSegmentIDs == [firstHalfID])

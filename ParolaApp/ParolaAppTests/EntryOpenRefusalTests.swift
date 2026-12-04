@@ -100,10 +100,11 @@ struct EntryOpenRefusalTests {
         await picker.queueInputResponse([FileManager.default.temporaryDirectory.appendingPathComponent("in.mp4")])
         await picker.queueSaveResponse(FileManager.default.temporaryDirectory.appendingPathComponent("burn-open.mp4"))
         let burned = BurnedTranscripts()
+        let (release, letGo) = AsyncStream<Void>.makeStream()
         model.burnOperation = { transcript, _, _, _, _, progress in
             await burned.record(transcript.text)
             progress(0.25)
-            try await Task.sleep(for: .milliseconds(300))
+            for await _ in release { break }
         }
         model.burnSubtitlesIntoVideo()
         await waitUntil { model.burnJob?.state == .running(progress: 0.25) }
@@ -112,6 +113,7 @@ struct EntryOpenRefusalTests {
         await waitUntil { model.selectedEntryID == entry.id && model.transcript?.text == "an older take" }
         #expect(model.burnIsRunning)
 
+        letGo.finish()
         await waitUntil { model.burnJob?.state == .finished }
         #expect(model.burnJob?.state == .finished)
         #expect(await burned.texts == ["the burned one"])

@@ -130,7 +130,7 @@ struct CardMetadataTests {
 
             model.regenerateCardMetadata()
             var written = false
-            for _ in 0..<200 {
+            for _ in 0..<3_000 {
                 if try await model.library.load(entry.id).entry.aiTitle != nil { written = true; break }
                 try await Task.sleep(for: .milliseconds(10))
             }

@@ -216,7 +216,7 @@ struct UndoTranscriptEditsTests {
         )
         model.loadEntry(entry.id)
         var switched = false
-        for _ in 0..<200 {
+        for _ in 0..<3_000 {
             if model.selectedEntryID == entry.id { switched = true; break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -356,7 +356,7 @@ struct UndoTranscriptEditsTests {
     }
 
     private func waitForPendingSave(_ model: AppModel) async throws {
-        for _ in 0..<100 {
+        for _ in 0..<3_000 {
             if model.pendingTranscriptSaveTask == nil { return }
             try await Task.sleep(for: .milliseconds(10))
         }

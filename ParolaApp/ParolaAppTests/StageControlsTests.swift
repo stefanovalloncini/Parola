@@ -86,9 +86,9 @@ extension TranscriberMockSuites {
             window.contentView = NSHostingView(rootView: FocusedDiscard())
             window.orderFront(nil)
             defer { window.close() }
-            try await Task.sleep(for: .milliseconds(500))
+            let focused = await waitUntil { PlaybackKeyMonitor.takesSpace(window.firstResponder) }
+            #expect(focused)
             let responder = window.firstResponder
-            #expect(PlaybackKeyMonitor.takesSpace(responder))
 
             try await withMocksCleared(.audioSource) {
                 let model = makeRecordingModel("stage-space-focused")

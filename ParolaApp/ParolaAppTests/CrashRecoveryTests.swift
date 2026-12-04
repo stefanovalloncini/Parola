@@ -597,7 +597,7 @@ extension TranscriberMockSuites {
             for end in title.indices { model.renameTake(String(title[...end])) }
             await model.pendingRecoveryWrite?.value
             #expect(try written().typedTitle == nil, "no write for each keystroke")
-            let landed = await waitUntil(timeoutMs: 3_000) { (try? written())?.typedTitle == title }
+            let landed = await waitUntil(timeoutMs: 30_000) { (try? written())?.typedTitle == title }
             #expect(landed)
             await settle(for: .milliseconds(500))
             await model.pendingRecoveryWrite?.value
@@ -616,7 +616,11 @@ extension TranscriberMockSuites {
             try await startMeteredTake(model)
             model.renameTake("Board meeting")
             let mark = try #require(model.addTakeMarker())
-            await settle(for: .milliseconds(1_500))
+            let file = try #require(model.activeRecoveryFileURL)
+            await waitUntil(timeoutMs: 30_000) {
+                let written = try? JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
+                return written?.typedTitle == "Board meeting" && written?.markers == [mark]
+            }
             await model.pendingRecoveryWrite?.value
 
             model.recoveryOwner = nil

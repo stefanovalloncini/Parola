@@ -624,7 +624,7 @@ struct RecordingSurfaceTests {
         let recording = await waitUntil { model.recording?.state == .recording }
         #expect(recording)
         let first = item.face?.clock
-        let ticking = await waitUntil(timeoutMs: 3_000) { item.face?.clock != first }
+        let ticking = await waitUntil { item.face?.clock != first }
         #expect(ticking, "the item still reads \(first ?? "nothing") a second into the take")
     }
 }
@@ -748,7 +748,7 @@ struct RecordingControlsMeetingsOnlyTests {
             )
             let hosted = HostedWindow(RecordMeetingsPane().environment(model), width: 700, height: 1_400)
             defer { hosted.close() }
-            await settle(for: .milliseconds(150))
+            await waitUntil { !HostedAccessibility.elements(in: hosted.host).isEmpty }
             return HostedAccessibility.elements(in: hosted.host).compactMap(\.identifier)
         }
         let meetingsOnly = await identifiers([.meetings])

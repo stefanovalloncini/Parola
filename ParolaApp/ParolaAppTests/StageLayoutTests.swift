@@ -346,13 +346,18 @@ struct StageLayoutTests {
             takeID: 1, source: .microphone, category: .transcription, title: "R", isStreaming: false, arming: .startingCapture
         )
         _ = take.markCapturing(at: Date())
-        let hosted = HostedWindow(StageNoticeLine(take: take, shownFor: .milliseconds(200)).environment(model), width: 720, height: 40)
+        let clock = TestClock()
+        let hosted = HostedWindow(
+            StageNoticeLine(take: take, shownFor: .milliseconds(200), clock: clock).environment(model), width: 720, height: 40
+        )
         defer { hosted.close() }
 
         model.noteRunWaitsForTake()
-        let drawn = await waitUntil(timeoutMs: 1_000) { drawsStageLine(hosted) }
+        let drawn = await waitUntil { drawsStageLine(hosted) }
         #expect(drawn)
-        let gone = await waitUntil(timeoutMs: 3_000) { model.exportNotice == nil }
+        await waitUntil { clock.sleeperCount == 1 }
+        clock.advance(by: .milliseconds(200))
+        let gone = await waitUntil { model.exportNotice == nil }
         #expect(gone, "the notice outlived its seconds on the Stage")
 
         let withShow = ExportNotice(
@@ -360,9 +365,11 @@ struct StageLayoutTests {
             tone: .info, actions: [ExportNotice.Action(title: "Show Recently Deleted", handler: .openRecentlyDeleted)], whileTakeRuns: true
         )
         model.exportNotice = withShow
-        let redrawn = await waitUntil(timeoutMs: 1_000) { drawsStageLine(hosted) }
+        let redrawn = await waitUntil { drawsStageLine(hosted) }
         #expect(redrawn)
-        let hidden = await waitUntil(timeoutMs: 3_000) { !drawsStageLine(hosted) }
+        await waitUntil { clock.sleeperCount == 1 }
+        clock.advance(by: .milliseconds(200))
+        let hidden = await waitUntil { !drawsStageLine(hosted) }
         #expect(hidden, "the line kept the notice past its seconds")
         #expect(model.exportNotice?.id == withShow.id, "a notice with buttons went before the page after the Stage")
     }

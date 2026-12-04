@@ -115,7 +115,7 @@ struct LibraryListLayoutTests {
     }
 
     private func settled(_ hosted: Hosted, until condition: (() -> Bool)? = nil) async -> Bool {
-        for _ in 0..<(condition == nil ? 6 : 60) {
+        for _ in 0..<(condition == nil ? 6 : 2_000) {
             hosted.host.layoutSubtreeIfNeeded()
             hosted.window.displayIfNeeded()
             if condition?() == true { return true }
@@ -438,7 +438,7 @@ struct LibraryListLayoutTests {
         )
         hosted.model.phase = .ready
         #expect(await settled(hosted) { ContentRoutes.routeID(for: hosted.model) == .phase })
-        await settle(for: .milliseconds(600))
+        _ = await settled(hosted) { table(hosted) == nil }
 
         hosted.model.transcript = nil
         hosted.model.phase = .idle

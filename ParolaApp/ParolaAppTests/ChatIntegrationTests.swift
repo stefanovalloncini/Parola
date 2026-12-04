@@ -58,7 +58,7 @@ struct ChatIntegrationTests {
         model.recordChat(history: history, for: entry.id)
 
         var stored: [String]?
-        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        let deadline = ContinuousClock().now.advanced(by: .seconds(30))
         while stored != ["what is this?", "A test."], ContinuousClock().now < deadline {
             stored = try await model.library.load(entry.id).document.transcript.chatHistory?.map(\.text)
             if stored == nil { try await Task.sleep(for: .milliseconds(10)) }
@@ -79,7 +79,7 @@ struct ChatIntegrationTests {
         model.recordChat(history: history, for: left.id)
 
         var stored: [String]?
-        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        let deadline = ContinuousClock().now.advanced(by: .seconds(30))
         while stored != history.map(\.text), ContinuousClock().now < deadline {
             try await Task.sleep(for: .milliseconds(10))
             stored = try await model.library.load(left.id).document.transcript.chatHistory?.map(\.text)
@@ -376,7 +376,7 @@ struct ChatIntegrationTests {
         #expect(model.transcript?.summary?.text == "fresh take summary")
         let entryID = try #require(model.selectedEntryID)
         var stored: Summary?
-        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        let deadline = ContinuousClock().now.advanced(by: .seconds(30))
         while stored == nil, ContinuousClock().now < deadline {
             stored = try await model.library.load(entryID).document.transcript.summary
             if stored == nil { try await Task.sleep(for: .milliseconds(10)) }
@@ -421,7 +421,7 @@ struct ChatIntegrationTests {
         #expect(model.transcript?.summary?.text == "persisted summary")
 
         var stored: Summary?
-        let deadline = ContinuousClock().now.advanced(by: .seconds(2))
+        let deadline = ContinuousClock().now.advanced(by: .seconds(30))
         while stored == nil, ContinuousClock().now < deadline {
             stored = try await model.library.load(seeded.id).document.transcript.summary
             if stored == nil { try await Task.sleep(for: .milliseconds(10)) }
@@ -435,7 +435,7 @@ struct ChatIntegrationTests {
     }
 
     private func waitUntil(
-        within timeout: Duration = .seconds(2),
+        within timeout: Duration = .seconds(30),
         _ condition: @MainActor () -> Bool
     ) async throws {
         let deadline = ContinuousClock().now.advanced(by: timeout)

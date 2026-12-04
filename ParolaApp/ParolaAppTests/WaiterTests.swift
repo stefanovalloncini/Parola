@@ -41,7 +41,7 @@ struct WaiterTests {
         let command = try #require(commands["waitForPhase"])
         let args = try command.validate(AutomationArgs([
             "phase": .string("ready"),
-            "timeoutMs": .int(300),
+            "timeoutMs": .int(30_000),
         ]))
 
         let mutate = Task { @MainActor in
@@ -62,7 +62,7 @@ struct WaiterTests {
         let command = try #require(commands["waitForRecordingState"])
         let args = try command.validate(AutomationArgs([
             "state": .string("recording"),
-            "timeoutMs": .int(1_000),
+            "timeoutMs": .int(30_000),
         ]))
 
         let install = Task { @MainActor in

@@ -211,7 +211,7 @@ struct CardMetadataQueueTests {
         let saved = try await model.land(RunLanding(kind: .file, transcript: transcript("export me"), audioSource: source)).value
         let sidecar = scratch.appendingPathComponent("memo.txt")
         var exported = false
-        for _ in 0..<300 {
+        for _ in 0..<3_000 {
             if FileManager.default.fileExists(atPath: sidecar.path) { exported = true; break }
             try await Task.sleep(for: .milliseconds(10))
         }

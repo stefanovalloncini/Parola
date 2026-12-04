@@ -187,7 +187,7 @@ struct RecordingFailureTitleTests {
         take.fail("Parola couldn't keep writing the recording to disk.")
         let hosted = HostedWindow(ErrorBanner(message: "Parola couldn't keep writing the recording to disk.", take: take), width: 700, height: 300)
         defer { hosted.close() }
-        await settle(for: .milliseconds(100))
+        await waitUntil { HostedAccessibility.words(in: hosted.host).contains("The recording stopped") }
         let words = HostedAccessibility.words(in: hosted.host)
         #expect(words.contains("The recording stopped"))
         let saysTranscribe = words.contains { $0.hasPrefix("Couldn't transcribe") }
@@ -259,7 +259,7 @@ struct NoticeIconSpeechTests {
         let model = makeRecordingModel("notice-icon")
         let hosted = HostedWindow(ExportNoticeStrip(notice: notice).environment(model), width: 700, height: 120)
         defer { hosted.close() }
-        await settle(for: .milliseconds(100))
+        await waitUntil { !HostedAccessibility.words(in: hosted.host).isEmpty }
         return HostedAccessibility.words(in: hosted.host)
     }
 

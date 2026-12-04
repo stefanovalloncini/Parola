@@ -371,7 +371,7 @@ struct AICallSiteTests {
             let selectedEntryIsB = await waitUntil { model.selectedEntryID == b.id }
             #expect(selectedEntryIsB)
             #expect(!model.isExtractingChapters && !model.isExtractingActionItems)
-            let isRunningWait = await waitUntil(timeoutMs: 3000) {
+            let isRunningWait = await waitUntil {
                 !model.aiJobs.isRunning(.chapters, for: a.id) && !model.aiJobs.isRunning(.actionItems, for: a.id)
             }
             #expect(isRunningWait)

@@ -70,7 +70,7 @@ struct LibrarySearchListTests {
 
     /// Focus lands a run loop turn after the responder moves, so conditions are polled rather than read once.
     private func settled(_ hosted: Hosted, until condition: (() -> Bool)? = nil) async -> Bool {
-        for _ in 0..<(condition == nil ? 6 : 60) {
+        for _ in 0..<(condition == nil ? 6 : 2_000) {
             hosted.host.layoutSubtreeIfNeeded()
             hosted.window.displayIfNeeded()
             if condition?() == true { return true }

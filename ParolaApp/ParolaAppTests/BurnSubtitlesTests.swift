@@ -33,7 +33,7 @@ struct BurnSubtitlesTests {
     }
 
     private static func waitUntil(
-        timeout: TimeInterval = 3,
+        timeout: TimeInterval = 30,
         _ condition: @MainActor () -> Bool
     ) async {
         let deadline = Date().addingTimeInterval(timeout)
@@ -134,9 +134,10 @@ struct BurnSubtitlesTests {
         model.transcript = Self.makeTranscript()
         model.phase = .ready
 
+        let (release, letGo) = AsyncStream<Void>.makeStream()
         await startBurn(model, picker: picker) { _, _, _, _, progress in
             progress(0.5)
-            try await Task.sleep(for: .milliseconds(100))
+            for await _ in release { break }
             progress(1.0)
         }
 
@@ -145,6 +146,7 @@ struct BurnSubtitlesTests {
         #expect(model.phase == .ready)
         #expect(model.canCancel)
 
+        letGo.finish()
         await Self.waitUntil { model.burnJob?.state == .finished }
         #expect(model.burnJob?.state == .finished)
         #expect(model.burnJob?.output.lastPathComponent == "out.mp4")
