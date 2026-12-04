@@ -12,11 +12,14 @@ concurrency:
 
 jobs:
   scenarios:
-    name: scenarios --mock
-    runs-on: macos-15
-    timeout-minutes: 30
+    name: scenarios --mock (check.sh)
+    runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Show toolchain
         run: |
@@ -24,16 +27,16 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Install xcodegen
-        run: brew install xcodegen
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
 
       - name: Cache DerivedData
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: derived-scenarios-${{ runner.os }}-${{ hashFiles('ParolaApp/project.yml', 'ParolaCore/Package.resolved') }}
+          key: derived-scenarios-${{ runner.os }}-xcode27-${{ hashFiles('ParolaApp/project.yml', 'ParolaCore/Package.resolved') }}
           restore-keys: |
-            derived-scenarios-${{ runner.os }}-
+            derived-scenarios-${{ runner.os }}-xcode27-
 
       - name: Cache SwiftPM build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -41,15 +44,11 @@ jobs:
           path: |
             ParolaCore/.build
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-${{ hashFiles('ParolaCore/Package.resolved', 'ParolaCore/Package.swift') }}
+          key: spm-${{ runner.os }}-xcode27-${{ hashFiles('ParolaCore/Package.resolved', 'ParolaCore/Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-
-
-      - name: Generate Xcode project
-        working-directory: ParolaApp
-        run: xcodegen generate
+            spm-${{ runner.os }}-xcode27-
 
       # --mock uses the streaming mock transcriber (canned events); no
       # microphone, no network, no Whisper model download required.
-      - name: Run mock scenarios
-        run: ./scripts/scenarios.sh --mock
+      - name: scripts/check.sh, mock scenarios
+        run: scripts/check.sh --only project,scenarios

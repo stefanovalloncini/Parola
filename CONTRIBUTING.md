@@ -74,7 +74,7 @@ Two scripts drive the real binaries. `scripts/scenarios.sh` builds the app, laun
 
 For the website you need Node 22.12 or later and pnpm. In `site/`, run `pnpm install`, then `pnpm gate`, which runs the type check, lint, formatting, the build and the Playwright tests.
 
-Pull requests that touch `site/` run the website checks on GitHub. The Swift suites don't run on pull requests yet, because GitHub's hosted runners don't have Xcode 27, so run `scripts/check.sh` on your Mac before you open one.
+Pull requests that touch `site/` run the website checks on GitHub. The Swift suites don't run on pull requests yet, so run `scripts/check.sh` on your Mac before you open one.
 
 ## What the tests don't check
 

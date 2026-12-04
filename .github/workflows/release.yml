@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify-version:
     name: Tag matches the version in source
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 5
     outputs:
       version: ${{ steps.check.outputs.version }}
