@@ -540,6 +540,24 @@ struct WhisperChunksTests {
         #expect(asked.retries == 0)
     }
 
+    /// Held back from its sign-offs over a far voice it couldn't follow, the decode fell back on a lone "Sì.".
+    @Test("a held-back rest that writes nothing but short replies adds nothing; one that writes talk keeps its replies too")
+    func heldBackRestsOfShortRepliesGo() {
+        let options = DecodingOptions(temperature: 0)
+        let line = { (start: Float, text: String) in
+            TranscriptionSegment(start: start, end: start + 2, text: text, temperature: 0, avgLogprob: -0.4, compressionRatio: 1)
+        }
+        let replies = TranscriptionResult(text: "", segments: [line(0, " Sì."), line(5, " Sì, sì.")], language: "it", timings: TranscriptionTimings())
+        let talk = TranscriptionResult(
+            text: "", segments: [line(0, " Sì."), line(5, " Poi passiamo alla seconda parte del lavoro.")], language: "it",
+            timings: TranscriptionTimings()
+        )
+        let keptReplies = WhisperChunks.sureTalk([replies], options: options).flatMap(\.segments)
+        let keptTalk = WhisperChunks.sureTalk([talk], options: options).flatMap(\.segments)
+        #expect(keptReplies.isEmpty)
+        #expect(keptTalk.map(\.text) == [" Sì.", " Poi passiamo alla seconda parte del lavoro."])
+    }
+
     @Test("only the rest of a piece a retry closed on a sign-off is decoded, as a piece of its own")
     func restsOfClosedPiecesAreDecoded() async throws {
         let kit = try await Self.scriptedKit()

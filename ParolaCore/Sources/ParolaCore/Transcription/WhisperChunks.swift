@@ -521,11 +521,15 @@ enum WhisperChunks {
     }
 
     /// The lines of a held-back decode Whisper is sure of, neither unsure nor looping, that say something other than a sign-off.
+    /// A decode left with short replies alone fell back on them over a voice it couldn't follow, and adds nothing.
     static func sureTalk(_ decoded: [TranscriptionResult], options: DecodingOptions) -> [TranscriptionResult] {
         for outcome in heardAsSilence(decoded, options: options) {
             outcome.segments = RepetitionLoop.collapsed(outcome.segments.filter {
                 !SpokenText.normalized($0.text).isEmpty && !isSignOff($0)
             })
+        }
+        if decoded.allSatisfy({ $0.segments.allSatisfy { PaddedSegmentSpan.isPadding($0.text) } }) {
+            for outcome in decoded { outcome.segments = [] }
         }
         return decoded
     }
